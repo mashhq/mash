@@ -10,6 +10,7 @@ const { Story } = defineMeta({
   component: ProjectTimelineChart,
   args: {
     timeline,
+    timeZone: "UTC",
     presentation: defaultThemePresentation(),
     selected: timeline.phases[0]?.id ?? "",
     start: Date.parse(timeline.coverage.start ?? ""),
@@ -21,6 +22,7 @@ const { Story } = defineMeta({
 </script>
 <Story name="Phase bands and activity" />
 <Story name="Changes hidden" args={{ markers: false }} />
+<Story name="Home time zone" args={{ timeZone: "America/New_York" }} />
 <Story name="Two weeks" args={{ end: Date.parse(timeline.coverage.start ?? "") + 14 * 86400000 }} />
 <Story name="Narrow daily phases" args={{ timeline: {
   ...timeline,

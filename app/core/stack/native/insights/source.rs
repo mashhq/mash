@@ -51,6 +51,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/analysis/controls.py"),
     ),
     (
+        "src/mash/insights/analysis/days.py",
+        include_str!("../../../../../insights/src/mash/insights/analysis/days.py"),
+    ),
+    (
         "src/mash/insights/analysis/fit.py",
         include_str!("../../../../../insights/src/mash/insights/analysis/fit.py"),
     ),

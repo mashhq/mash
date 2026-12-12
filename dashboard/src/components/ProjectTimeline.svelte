@@ -10,7 +10,7 @@ import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { timelineCrossesYears, timelineRange } from "../lib/projectTimeline";
 import type { ThemePresentation } from "../lib/themeControls";
-import { scopeLabel } from "../lib/themeScope";
+import { analysisZone, scopeLabel } from "../lib/themeScope";
 import type { ThemeOptions, ThemeResult } from "../lib/themes";
 import ProjectTimelineChart from "./ProjectTimelineChart.svelte";
 import ProjectTimelineDetails from "./ProjectTimelineDetails.svelte";
@@ -182,7 +182,7 @@ async function zoomTo(value: string): Promise<void> {
             <button class="btn sm" type="button" onclick={reset}>Reset</button>
           {/if}
         </div>
-        <ProjectTimelineChart {timeline} {presentation} {selected} {start} {end} {markers} onselect={select} onzoom={zoomTo} />
+        <ProjectTimelineChart {timeline} timeZone={analysisZone(result.provenance.request)} {presentation} {selected} {start} {end} {markers} onselect={select} onzoom={zoomTo} />
         {#if !phone.current}
           <button class="btn sm browse" type="button" aria-expanded={browse} onclick={() => browse = !browse}>
             {browse ? "Hide chronological list" : "Browse phases and changes"}

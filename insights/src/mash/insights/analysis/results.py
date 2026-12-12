@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 from typing import Annotated, Literal
 
 from pydantic import Field, TypeAdapter
@@ -14,6 +14,7 @@ from ..models import ChartSpec, Record
 from ..result import QueryResult
 from .cluster_result import ClusterResult as ClusterResult
 from .controls import AnalysisPresentation, TimelineOptions
+from .days import local_day
 from .models import (
     AnalysisCoverage,
     AnalysisPreview,
@@ -217,8 +218,9 @@ class TopicResult(Record):
     ) -> ProjectTimeline:
         """Derive recurring project phases from this run's measured topic scores.
 
-        Phases join adjacent UTC bins meeting min_share and min_units. Evidence
-        retains original source identities and timestamps, including undated units.
+        Phases join adjacent calendar bins, in the request's time zone, meeting
+        min_share and min_units. Evidence retains original source identities and
+        timestamps, including undated units.
         """
         from .timeline_build import build_timeline
 
@@ -300,7 +302,7 @@ class TopicResult(Record):
                     weight = float(weight > 0 and weight >= threshold)
                 periods = set()
                 for timestamp in member.timestamps:
-                    day = datetime.fromtimestamp(timestamp / 1000, UTC).date()
+                    day = local_day(timestamp, self.provenance.request.zone)
                     if interval == "week":
                         day -= timedelta(days=day.weekday())
                     elif interval == "month":

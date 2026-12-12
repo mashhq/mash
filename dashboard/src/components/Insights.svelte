@@ -22,9 +22,11 @@ import {
   type InsightResult,
   insightStatusOptions,
   runInsight,
+  type Scalar,
 } from "../lib/insights";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
+import { addDays, dayOf } from "../lib/zoneDays";
 import InsightActions from "./InsightActions.svelte";
 import InsightEditor from "./InsightEditor.svelte";
 import InsightFilters from "./InsightFilters.svelte";
@@ -43,9 +45,9 @@ import Usage from "./Usage.svelte";
 let { params }: { params: string } = $props();
 const client = useQueryClient();
 const status = createQuery(() => insightStatusOptions);
-// Usage, Themes and the Project timeline count days in the home time zone the
-// machine's configuration names, as Your month does, never the browser's.
-// When it cannot be read they say so and count in UTC, labelled.
+// Every tab counts days in the home time zone the machine's configuration
+// names, as Your month does, never the browser's. When it cannot be read
+// they say so and count in UTC, labelled.
 const home = createQuery(() => homeTimeZoneOptions);
 const timeZone = $derived(home.data ?? "UTC");
 // Insights opens on "Your month"; the other pages follow it in one row.
@@ -76,7 +78,15 @@ $effect(() => {
 });
 const report = $derived(new URLSearchParams(params).get("report") ?? "activity");
 const reportInfo = $derived(reportKinds.find((item) => item.id === report));
-let filters = $state(defaultInsightFilters());
+let filters = $state(defaultInsightFilters("UTC"));
+// From and Through start as the last ninety days in the home zone once it is
+// known, and again if settings change it.
+let filtersZone = "";
+$effect(() => {
+  if (home.isPending || filtersZone === timeZone) return;
+  filtersZone = timeZone;
+  filters = defaultInsightFilters(timeZone);
+});
 let submitted = $state<InsightQuery | null>(null);
 let requestId = $state(0);
 let cancelled = $state(false);
@@ -123,10 +133,10 @@ $effect(() => {
   if (result.data) displayed = result.data;
 });
 $effect(() => {
-  if (status.data?.available && tab === "overview" && loadedReport !== report) {
+  if (status.data?.available && !home.isPending && tab === "overview" && loadedReport !== report) {
     loadedReport = report;
     displayed = null;
-    const query = builtInQuery(report, filters);
+    const query = builtInQuery(report, filters, timeZone);
     submitted = query ? query : null;
     requestId += 1;
   }
@@ -163,13 +173,21 @@ function save(settings: ChartSettings): void {
     chart: specFromSettings(settings, displayed.visualization?.title ?? "My analysis"),
   };
 }
+// The rows a bar counts: its filters, and its week, as days in the zone the
+// query counted in.
 function showEvidence(row: number): void {
   const parameters = displayed?.provenance.parameters ?? {};
-  const end = new Date(String(parameters.to));
-  end.setUTCDate(end.getUTCDate() - 1);
+  const zone = typeof parameters.time_zone === "string" ? parameters.time_zone : timeZone;
+  // An open end is a far bound (year 1 or 9999), which is no filter at all.
+  const day = (value: Scalar | undefined, shift: number) => {
+    const instant = Date.parse(String(value));
+    return Number.isFinite(instant) && Math.abs(instant) < 2 ** 46
+      ? dayOf(instant + shift, zone)
+      : "";
+  };
   const active = {
-    since: String(parameters.from).slice(0, 10),
-    until: end.toISOString().slice(0, 10),
+    since: day(parameters.from, 0),
+    until: day(parameters.to, -1),
     project: String(parameters.project ?? ""),
     agent: String(parameters.agent ?? ""),
     machine: String(parameters.machine ?? ""),
@@ -183,15 +201,14 @@ function showEvidence(row: number): void {
   const week = cells?.[columns.indexOf("week")];
   if (typeof week === "string") {
     active.since = [active.since, week.slice(0, 10)].sort()[1] ?? active.since;
-    const end = new Date(week);
-    end.setUTCDate(end.getUTCDate() + 6);
-    active.until = [active.until, end.toISOString().slice(0, 10)].sort()[0] ?? active.until;
+    const end = addDays(week.slice(0, 10), 6);
+    active.until = (active.until ? [active.until, end].sort()[0] : end) ?? end;
   }
   const instruction = cells?.[columns.indexOf("instruction")];
   evidence = {
     ...(typeof instruction === "string"
-      ? repeatedEvidenceQuery(active, instruction)
-      : evidenceQuery(active)),
+      ? repeatedEvidenceQuery(active, zone, instruction)
+      : evidenceQuery(active, zone)),
     ...(filters.machine ? { nodes: [filters.machine] } : {}),
   };
   evidenceOpen = true;
@@ -213,14 +230,16 @@ function showEvidence(row: number): void {
         {#key `${tab} ${timeZone}`}{#if tab === "usage"}<Usage {timeZone} />{:else if tab === "memory"}<InsightsMemory {timeZone} />{:else}<Themes timeline={tab === "timeline"} {timeZone} />{/if}{/key}
       {/if}
     {:else if tab === "saved"}<InsightReports />
+    {:else if home.isPending}<Skeleton rows={5} />
     {:else}
-      <InsightFilters value={filters} onchange={(value) => filters = value} />
-      {#if tab === "explore"}<InsightInterpret kind="sql" {filters} onsql={(sql) => draft = { sql, parameters: {} }} /><InsightEditor {filters} {...draft ? { initial: draft } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />
+      <QueryError title="Could not read Insights' time zone, so days are counted in UTC" query={home} />
+      <InsightFilters value={filters} {timeZone} onchange={(value) => filters = value} />
+      {#if tab === "explore"}<InsightInterpret kind="sql" {filters} {timeZone} onsql={(sql) => draft = { sql, parameters: {} }} /><InsightEditor {filters} {timeZone} {...draft ? { initial: draft } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />
       {:else}
-        <div class="section-heading"><div><h2>{reportInfo?.title ?? "Activity"}</h2><p>{reportInfo?.description}</p></div>{#if builtInQuery(report, filters)}<button class="btn" type="button" disabled={result.isFetching} onclick={() => { const query = builtInQuery(report, filters); if (query) run(query); }}>{result.isFetching ? "Refreshing…" : "Refresh"}</button>{/if}</div>
+        <div class="section-heading"><div><h2>{reportInfo?.title ?? "Activity"}</h2><p>{reportInfo?.description}</p></div>{#if builtInQuery(report, filters, timeZone)}<button class="btn" type="button" disabled={result.isFetching} onclick={() => { const query = builtInQuery(report, filters, timeZone); if (query) run(query); }}>{result.isFetching ? "Refreshing…" : "Refresh"}</button>{/if}</div>
         {#if report === "repeated-instructions"}<p>Exact repeated user messages. Review their context before treating them as reusable instructions.</p>{/if}
         {#if report === "open-questions"}<p>Explicit open-question memories with their supporting messages. Project and agent filters use the linked conversations.</p>{/if}
-        {#if report === "recurring-problems" || report === "experiments"}{#key report}<InsightInterpret kind={report === "experiments" ? "experiments" : "recurring_problems"} {filters} />{/key}{/if}
+        {#if report === "recurring-problems" || report === "experiments"}{#key report}<InsightInterpret kind={report === "experiments" ? "experiments" : "recurring_problems"} {filters} {timeZone} />{/key}{/if}
       {/if}
       <QueryError title="Could not run the analysis" query={result} />
       {#if result.isFetching}<p role="status">Reading canonical history… <button class="btn sm" type="button" onclick={cancel}>Cancel</button></p>{/if}
@@ -228,7 +247,7 @@ function showEvidence(row: number): void {
       {#if invalidated}<p role="status">History changed. Previous results have been cleared. Run the analysis again to read the current history.</p>{/if}
       {#if savedNotice}<p role="status">{savedNotice} <a href="#/insights?tab=saved">Open saved reports</a></p>{/if}
       {#if displayed}<InsightResultView result={displayed} onsave={save} {...tab === "overview" && (report === "activity" || report === "repeated-instructions") ? { onevidence: showEvidence } : {}} />{/if}
-      {#if tab === "overview" && (report === "repeated-instructions" || report === "open-questions")}<details><summary>Find related patterns with your model</summary>{#key report}<InsightInterpret kind={report === "repeated-instructions" ? "repeated_instructions" : "open_questions"} {filters} />{/key}</details>{/if}
+      {#if tab === "overview" && (report === "repeated-instructions" || report === "open-questions")}<details><summary>Find related patterns with your model</summary>{#key report}<InsightInterpret kind={report === "repeated-instructions" ? "repeated_instructions" : "open_questions"} {filters} {timeZone} />{/key}</details>{/if}
       {#if tab === "overview"}<section class="reports" aria-label="Reports">{#each reportKinds as item (item.id)}<a href="#/insights?report={item.id}"><h3>{item.title}<Icon icon={ArrowRightIcon} size={16} /></h3><p>{item.description}</p></a>{/each}</section>{/if}
     {/if}
   {/if}

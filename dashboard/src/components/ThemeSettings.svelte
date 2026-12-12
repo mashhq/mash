@@ -15,6 +15,7 @@ import {
   parseThemePresentation,
   type ThemePresentation,
 } from "../lib/themeControls";
+import { supportDays } from "../lib/themeScope";
 import type { ThemeOptions } from "../lib/themes";
 import { wordcloudPalette } from "../theme/wordcloud";
 
@@ -230,7 +231,7 @@ function apply(): void {
         {:else if section === "qualification"}
           <p>A theme qualifies when its supporting dialogue meets every condition. {options.timeline ? "Qualified themes can appear as phases on the timeline." : "You can inspect excluded themes after the run."}</p>
           <div class="fields"><label>Minimum chats<input type="number" min="1" max="100000" bind:value={controls.qualification.min_chats} required /></label><label>Minimum active days<input type="number" min="0" max="100000" bind:value={controls.qualification.min_days} required /></label><label>Minimum projects<input type="number" min="0" max="100000" bind:value={controls.qualification.min_projects} required /></label>{#if !assignments}<label>Minimum association<input type="number" min="0" max="1" step="0.01" bind:value={controls.qualification.min_weight} required /></label>{/if}</div>
-          <p>Support counts distinct chats, UTC days and known projects. Zero days or projects means any.</p>
+          <p>Support counts distinct chats, {supportDays(options)} and known projects. Zero days or projects means any.</p>
           <p>{#if mode === "categories"}A chat or turn counts as support when its cosine similarity reaches both the minimum association and category thresholds.{:else if assignments}Each assigned chat or turn counts as one supporting item.{:else if controls.qualification.min_weight === 0}Any positive topic weight counts as support.{:else}A chat or turn counts as support when this theme has at least {Math.round(controls.qualification.min_weight * 100)}% of its topic weight. Lower-scoring matches remain available under View all.{/if}</p>
         {:else if section === "phases" && options.timeline}
           <p>A phase joins adjacent periods where a qualified theme reaches both thresholds.</p>

@@ -244,7 +244,13 @@ class Session:
         cancel_event: threading.Event | None = None,
         controls: AnalysisControls | None = None,
         timeline: TimelineOptions | None = None,
+        time_zone: str | None = None,
     ) -> TopicResult:
+        """Find recurring themes; days and timeline bins count in time_zone.
+
+        Without a zone they are UTC days. Name the home zone (an IANA name
+        such as "Europe/Berlin") to count the days the dashboard shows.
+        """
         result = self._analyse(
             AnalysisOptions(
                 action="topics",
@@ -258,6 +264,7 @@ class Session:
                 limits=limits or AnalysisLimits(),
                 controls=controls or AnalysisControls.cleaned(),
                 timeline=timeline,
+                time_zone=time_zone,
             ),
             cancel_event,
         )
@@ -280,6 +287,7 @@ class Session:
         interval: Interval = "week",
         min_share: float | None = None,
         min_units: int = SDK_TIMELINE_MIN_UNITS,
+        time_zone: str | None = None,
     ) -> ProjectTimeline:
         """Analyse canonical dialogue and return dated, source-linked project phases.
 
@@ -288,7 +296,8 @@ class Session:
         The default response budget is 8 MB to retain dated source evidence.
         The default min_share is twice an even share of the topics (0.25 for
         eight), so a theme that merely holds its part of every period does not
-        form a phase.
+        form a phase. Bins are calendar days, weeks or months in time_zone, UTC
+        without one.
         """
         options = TimelineOptions(
             interval=interval,
@@ -309,6 +318,7 @@ class Session:
             cancel_event=cancel_event,
             controls=controls,
             timeline=options,
+            time_zone=time_zone,
         )
         assert topics.phases is not None
         return ProjectTimeline(**topics.phases.model_dump(), units=topics.units)
@@ -326,6 +336,7 @@ class Session:
         limits: AnalysisLimits | None = None,
         cancel_event: threading.Event | None = None,
         controls: AnalysisControls | None = None,
+        time_zone: str | None = None,
     ) -> ClusterResult:
         result = self._analyse(
             AnalysisOptions(
@@ -343,6 +354,7 @@ class Session:
                     cluster_algorithm="auto",
                     projection="umap",
                 ),
+                time_zone=time_zone,
             ),
             cancel_event,
         )

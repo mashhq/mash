@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import Annotated, Literal
 
 from pydantic import Field, model_validator
@@ -10,6 +10,7 @@ from pydantic import Field, model_validator
 from ..errors import AnalyticsError
 from ..models import ChartSpec, Record
 from ..result import QueryResult
+from .days import day_start_ms, local_day
 from .models import AnalysisCoverage, AnalysisProvenance, Member, MemberPage
 from .result_common import chart_table, member_page
 
@@ -158,8 +159,8 @@ class ProjectTimeline(TimelineData):
         week or month, a band would run past the last conversation and possibly
         past today.
         """
-        end = date.fromisoformat(phase.end)
-        limit_ms = datetime.combine(end, datetime.min.time(), UTC).timestamp() * 1000
+        zone = self.provenance.request.zone
+        limit_ms = day_start_ms(date.fromisoformat(phase.end), zone)
         selected = self.provenance.request.selection.end
         if selected is not None:
             limit_ms = min(limit_ms, selected.timestamp() * 1000)
@@ -175,7 +176,7 @@ class ProjectTimeline(TimelineData):
         if latest is None:
             return phase.end
         try:
-            last = datetime.fromtimestamp(latest / 1000, UTC).date()
+            last = local_day(latest, zone)
         except (ValueError, OverflowError, OSError):
             return phase.end
         return min(phase.end, (last + timedelta(days=1)).isoformat())

@@ -511,8 +511,11 @@ at 10,000 texts and 8 MB even when a caller raises general analytical limits.
 Focus descriptions and category descriptions/examples consume this budget too.
 
 `members(..., cursor=...)` pages evidence. `table()` returns a normal result
-with a chart hint. Topic timelines count each unit in every UTC period containing selected
-dialogue, so timeline totals can exceed summary totals. Results include exclusion
+with a chart hint. Topic timelines count each unit in every period containing selected
+dialogue, so timeline totals can exceed summary totals. Periods, project
+timeline bins and qualification days are calendar days in the request's
+`time_zone` (an IANA name such as `"Europe/Berlin"`, passed to `topics`,
+`clusters` or `project_timeline`), and UTC days without one. Results include exclusion
 counts and source coverage. Analysis provenance records the operation directly.
 
 Saved definitions can use `analysis=insights.AnalysisOptions(action="topics", ...)`
@@ -567,7 +570,7 @@ multiple categories. `score_kind="cosine_similarity"` identifies these scores.
 Category summaries have `weighted_units=None` and use `matched_units` in charts.
 Unmatched members appear in `unclassified`.
 
-Qualification counts distinct `(source_id, chat_id)` pairs, UTC days and known
+Qualification counts distinct `(source_id, chat_id)` pairs, days and known
 project strings among members with positive scores at least `min_weight`.
 `min_units` counts individual chats or turns, so turn analysis can require several
 supporting turns within one conversation.

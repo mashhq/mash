@@ -1,4 +1,5 @@
 import type { InsightQuery, Scalar } from "./insights";
+import { addDays, dayOf, dayStart } from "./zoneDays";
 
 export interface InsightFilters {
   readonly since: string;
@@ -11,32 +12,39 @@ export type InsightGroup = "week" | "agent" | "project" | "machine";
 export type InsightMeasure = "conversations" | "messages";
 const dialogue = "coalesce(m.dialogue_text, m.content)";
 
-export function defaultInsightFilters(): InsightFilters {
-  const until = new Date();
-  const since = new Date(until);
-  since.setUTCDate(since.getUTCDate() - 90);
+/** The last ninety days and today, as days in the home time zone. */
+export function defaultInsightFilters(timeZone: string): InsightFilters {
+  const today = dayOf(Date.now(), timeZone);
   return {
-    since: since.toISOString().slice(0, 10),
-    until: until.toISOString().slice(0, 10),
+    since: addDays(today, -90),
+    until: today,
     project: "",
     agent: "",
     machine: "",
   };
 }
 
+/** The instant a day begins in the home time zone, or a far bound without one. */
+function bound(day: string, timeZone: string, otherwise: string): string {
+  const start = day ? dayStart(day, timeZone) : Number.NaN;
+  return Number.isFinite(start) ? new Date(start).toISOString() : otherwise;
+}
+/**
+ * The filters as SQL: From and Through are whole days in the home time zone,
+ * so `from` and `to` are the instants those days begin and end.
+ */
 function where(
   filters: InsightFilters,
+  timeZone: string,
   machineColumn: "c.node" | "s.node" = "c.node",
 ): { clause: string; parameters: Record<string, Scalar> } {
-  const end = new Date(filters.until || "9999-12-30");
-  end.setUTCDate(end.getUTCDate() + 1);
   const conditions = [
     "c.started_at >= CAST($from AS TIMESTAMPTZ)",
     "c.started_at < CAST($to AS TIMESTAMPTZ)",
   ];
   const parameters: Record<string, Scalar> = {
-    from: filters.since || "0001-01-01",
-    to: end.toISOString().slice(0, 10),
+    from: bound(filters.since, timeZone, "0001-01-01T00:00:00Z"),
+    to: bound(filters.until && addDays(filters.until, 1), timeZone, "9999-12-31T00:00:00Z"),
   };
   for (const [name, column] of [
     ["project", "c.project"],
@@ -51,14 +59,19 @@ function where(
   return { clause: conditions.join("\n  AND "), parameters };
 }
 
+/** Conversations or messages by group; weeks begin on Monday in the home time zone. */
 export function activityQuery(
   filters: InsightFilters,
+  timeZone: string,
   group: InsightGroup = "week",
   measure: InsightMeasure = "conversations",
 ): InsightQuery {
-  const { clause, parameters } = where(filters);
+  const filtered = where(filters, timeZone);
+  const clause = filtered.clause;
+  const parameters =
+    group === "week" ? { ...filtered.parameters, time_zone: timeZone } : filtered.parameters;
   const groups = {
-    week: "to_char(date_trunc('week', c.started_at), 'YYYY-MM-DD')",
+    week: "to_char(date_trunc('week', timezone(CAST($time_zone AS TEXT), c.started_at)), 'YYYY-MM-DD')",
     agent: "c.agent",
     project: "coalesce(c.project, 'Unknown project')",
     machine: "c.node",
@@ -78,17 +91,25 @@ export function activityQuery(
   };
 }
 
-export function evidenceQuery(filters: InsightFilters): InsightQuery {
-  const { clause, parameters } = where(filters);
+export function evidenceQuery(filters: InsightFilters, timeZone: string): InsightQuery {
+  const { clause, parameters } = where(filters, timeZone);
   return {
     sql: `SELECT c.id AS chat_id, c.node AS node_id, c.title, c.agent, c.project, c.started_at\nFROM chats c\nWHERE ${clause}\nORDER BY c.started_at DESC`,
     parameters,
   };
 }
 
-export function builtInQuery(report: string, filters: InsightFilters): InsightQuery | null {
-  if (report === "activity") return activityQuery(filters);
-  const { clause, parameters } = where(filters, report === "open-questions" ? "s.node" : "c.node");
+export function builtInQuery(
+  report: string,
+  filters: InsightFilters,
+  timeZone: string,
+): InsightQuery | null {
+  if (report === "activity") return activityQuery(filters, timeZone);
+  const { clause, parameters } = where(
+    filters,
+    timeZone,
+    report === "open-questions" ? "s.node" : "c.node",
+  );
   if (report === "repeated-instructions")
     return {
       sql: `SELECT ${dialogue} AS instruction, count(*) AS occurrences, count(DISTINCT (c.source_id, c.id)) AS conversations\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nWHERE m.role = 'user' AND length(trim(${dialogue})) BETWEEN 10 AND 2000\n  AND ${clause}\nGROUP BY ${dialogue} HAVING count(*) > 1\nORDER BY occurrences DESC`,
@@ -102,8 +123,12 @@ export function builtInQuery(report: string, filters: InsightFilters): InsightQu
   return null;
 }
 
-export function repeatedEvidenceQuery(filters: InsightFilters, instruction: string): InsightQuery {
-  const { clause, parameters } = where(filters);
+export function repeatedEvidenceQuery(
+  filters: InsightFilters,
+  timeZone: string,
+  instruction: string,
+): InsightQuery {
+  const { clause, parameters } = where(filters, timeZone);
   return {
     sql: `SELECT c.id AS chat_id, c.node AS node_id, m.id AS message_id, m.source_id AS source_id, c.title, c.agent, c.project, m.created_at\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nWHERE m.role = 'user' AND nullif(${dialogue}, '') IS NOT NULL AND ${dialogue} = $instruction AND ${clause}\nORDER BY m.created_at DESC`,
     parameters: { ...parameters, instruction },

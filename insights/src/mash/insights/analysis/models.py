@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated, Literal
+from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator, model_validator
 
 from ..models import ChatRef, Dataset, QueryScope, Record, Source, TurnRef
 from .controls import AnalysisControls, AnalysisPresentation, TimelineOptions
+from .days import UTC_ZONE, known_zone
 
 
 class UnitRef(ChatRef):
@@ -78,6 +80,21 @@ class AnalysisOptions(Record):
     embeddings: LocalEmbeddings = Field(default_factory=LocalEmbeddings)
     controls: AnalysisControls = Field(default_factory=AnalysisControls)
     timeline: TimelineOptions | None = None
+    time_zone: Annotated[str, Field(min_length=1, max_length=128)] | None = None
+    """The IANA zone dated evidence is binned in: theme days, timeline bins.
+
+    None counts UTC days, which every request stored before zones existed
+    meant; the dashboard sends the home zone (`[analytics] time_zone`).
+    """
+
+    @field_validator("time_zone")
+    @classmethod
+    def known_time_zone(cls, value: str | None) -> str | None:
+        return None if value is None else known_zone(value)
+
+    @property
+    def zone(self) -> ZoneInfo:
+        return UTC_ZONE if self.time_zone is None else ZoneInfo(self.time_zone)
 
     @model_validator(mode="after")
     def turn_units(self) -> AnalysisOptions:

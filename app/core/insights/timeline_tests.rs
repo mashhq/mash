@@ -215,6 +215,48 @@ fn analytics_project_timeline_request_is_optional_and_topics_only() {
     );
 }
 
+#[test]
+fn analytics_requests_carry_the_zone_their_days_are_counted_in() {
+    for (zone, valid) in [
+        (json!("America/New_York"), true),
+        (json!("Asia/Kolkata"), true),
+        (json!("UTC"), true),
+        (json!("Mars/Base"), false),
+        (json!(""), false),
+    ] {
+        for action in ["preview", "topics", "clusters"] {
+            let request: analysis::Options = serde_json::from_value(json!({
+                "action":action, "time_zone":zone
+            }))
+            .unwrap();
+            assert_eq!(
+                analysis::validate(&request).is_ok(),
+                valid,
+                "{action} {zone}"
+            );
+        }
+    }
+    // The runtime is sent the zone with the timeline it bins.
+    let request: analysis::Options = serde_json::from_value(json!({
+        "action":"topics", "timeline":{"interval":"day"}, "time_zone":"America/New_York"
+    }))
+    .unwrap();
+    let wire = serde_json::to_value(&request).unwrap();
+    assert_eq!(wire["time_zone"], "America/New_York");
+    assert_eq!(wire["timeline"]["interval"], "day");
+    // A request stored before zones, and the runtime's echo of one with an
+    // explicit null, keep meaning UTC and are written back unchanged.
+    for stored in [
+        json!({"action":"topics"}),
+        json!({"action":"topics", "time_zone":null}),
+    ] {
+        let request: analysis::Options = serde_json::from_value(stored).unwrap();
+        assert!(analysis::validate(&request).is_ok());
+        let written = serde_json::to_value(request).unwrap();
+        assert!(!written.as_object().unwrap().contains_key("time_zone"));
+    }
+}
+
 #[cfg(unix)]
 #[tokio::test]
 async fn analytics_project_timeline_process_preserves_payload() {

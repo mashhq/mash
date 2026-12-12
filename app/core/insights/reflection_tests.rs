@@ -477,8 +477,12 @@ fn reflection_requests_name_what_they_lack() {
     missing_zone.time_zone = None;
     let error = analysis::validate(&missing_zone).unwrap_err();
     assert!(error.error.message.contains("time_zone"));
+    // The same zone also counts a theme analysis's days; a name the zone
+    // database does not know is refused.
     let mut topics = options();
     topics.action = analysis::Action::Topics;
+    assert!(analysis::validate(&topics).is_ok());
+    topics.time_zone = Some("Mars/Base".into());
     assert!(analysis::validate(&topics).is_err());
     // Saving is not an analysis action.
     let saving = json!({"action": "reflection_save"});

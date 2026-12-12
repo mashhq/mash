@@ -1,5 +1,6 @@
 import { list, object, text } from "./insights";
 import type { ThemePresentation } from "./themeControls";
+import { dayOf } from "./zoneDays";
 
 interface PhaseActivity {
   readonly period: string;
@@ -190,10 +191,11 @@ export function phaseLabel(phase: ProjectPhase, presentation: ThemePresentation)
     phase.topic_label
   );
 }
-// A timeline's phases, bins, gaps and markers are the UTC calendar days,
-// weeks and months the analysis put dialogue in, so its dates are shown as
-// those UTC dates, and labelled UTC, whatever the home time zone is: naming
-// them in another zone would put a bin's edge on the wrong day.
+// A timeline's phases, bins, gaps and markers are the calendar days, weeks
+// and months the analysis put dialogue in, counted in the zone its request
+// names (the home zone; UTC for requests from before zones). Their dates are
+// "YYYY-MM-DD" labels in that zone, so they are formatted as written (read as
+// UTC midnights) and labelled with the request's zone, never shifted again.
 const dateFormatter = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric",
@@ -211,11 +213,18 @@ export function timelineCrossesYears(start: number, end: number): boolean {
 export function timelineDate(value: string, withYear = false): string {
   return (withYear ? yearFormatter : dateFormatter).format(new Date(value));
 }
+/**
+ * The day a unit was observed on, as a label's UTC midnight like the
+ * timeline's own dates. Its timestamps are instants that begin days in
+ * `timeZone`, the zone the analysis counted in.
+ */
 export function timelineEvidenceTime(
-  timestamps: readonly number[],
+  instants: readonly number[],
   phase: ProjectPhase | null,
-  marker: FocusChange | null = null,
+  marker: FocusChange | null,
+  timeZone: string,
 ): number | null {
+  const timestamps = instants.map((instant) => Date.parse(dayOf(instant, timeZone)));
   if (!phase && marker) {
     const period = Date.parse(marker.period);
     return (

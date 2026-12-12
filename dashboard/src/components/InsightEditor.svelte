@@ -16,12 +16,15 @@ import QueryError from "./QueryError.svelte";
 
 let {
   filters,
+  timeZone,
   running,
   initial,
   onrun,
   oncancel,
 }: {
   filters: InsightFilters;
+  /** The home time zone the filters' days and the weeks are counted in. */
+  timeZone: string;
   running: boolean;
   initial?: InsightQuery;
   onrun: (query: InsightQuery) => void;
@@ -35,7 +38,7 @@ let sql = $state("");
 let parameters = $state("{}");
 let failure = $state("");
 let loaded = $state<InsightQuery | undefined>();
-const generated = $derived(activityQuery(filters, group, measure));
+const generated = $derived(activityQuery(filters, timeZone, group, measure));
 $effect(() => {
   if (initial && loaded !== initial) {
     loaded = initial;

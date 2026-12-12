@@ -23,7 +23,7 @@ const filters = {
   agent: "codex",
   machine: "laptop",
 };
-const query = activityQuery(filters);
+const query = activityQuery(filters, "UTC");
 const result = insightFixture(query.sql, query.parameters, Date.UTC(2026, 10, 20));
 
 describe("Insights analytical boundary", () => {
@@ -82,29 +82,50 @@ describe("Insights analytical boundary", () => {
   it("keeps filters in bound parameters and joins by source", () => {
     expect(query.sql).not.toContain(filters.project);
     expect(query.parameters).toEqual({
-      from: "2026-10-01",
-      to: "2026-12-01",
+      from: "2026-10-01T00:00:00.000Z",
+      to: "2026-12-01T00:00:00.000Z",
+      time_zone: "UTC",
       project: filters.project,
       agent: "codex",
       machine: "laptop",
     });
-    expect(activityQuery(filters, "agent", "messages").sql).toContain(
+    expect(activityQuery(filters, "UTC", "agent", "messages").sql).toContain(
       "m.source_id = c.source_id AND m.chat_id = c.id",
     );
-    expect(evidenceQuery(filters).sql).toContain("c.node AS node_id");
+    expect(evidenceQuery(filters, "UTC").sql).toContain("c.node AS node_id");
+  });
+  it("counts From, Through and weeks in the home time zone", () => {
+    // From begins at midnight daylight time, Through ends at midnight standard time.
+    const local = activityQuery({ ...filters, since: "2026-11-01" }, "America/New_York");
+    expect(local.parameters).toMatchObject({
+      from: "2026-11-01T04:00:00.000Z",
+      to: "2026-12-01T05:00:00.000Z",
+      time_zone: "America/New_York",
+    });
+    expect(local.sql).toContain(
+      "date_trunc('week', timezone(CAST($time_zone AS TEXT), c.started_at))",
+    );
+    // India is five and a half hours ahead of UTC.
+    expect(evidenceQuery(filters, "Asia/Kolkata").parameters).toMatchObject({
+      from: "2026-09-30T18:30:00.000Z",
+      to: "2026-11-30T18:30:00.000Z",
+    });
+    expect(evidenceQuery(filters, "Asia/Kolkata").parameters).not.toHaveProperty("time_zone");
+    const open = evidenceQuery({ ...filters, since: "", until: "" }, "UTC").parameters;
+    expect([open.from, open.to]).toEqual(["0001-01-01T00:00:00Z", "9999-12-31T00:00:00Z"]);
   });
   it("uses chat machine identity in activity and evidence queries", () => {
-    const activity = activityQuery(filters, "machine", "messages");
+    const activity = activityQuery(filters, "UTC", "machine", "messages");
     expect(activity.sql).toContain("SELECT c.node AS machine");
     expect(activity.sql).toContain("count(*) AS messages");
     expect(activity.sql).not.toContain("has_dialogue");
-    for (const query of [activity, evidenceQuery(filters)]) {
+    for (const query of [activity, evidenceQuery(filters, "UTC")]) {
       expect(query.sql).toContain("c.node = $machine");
       expect(query.sql).not.toContain("JOIN sources");
     }
   });
   it("retains source machine identity for memories with optional chat evidence", () => {
-    const query = builtInQuery("open-questions", filters);
+    const query = builtInQuery("open-questions", filters, "UTC");
     expect(query?.sql).toContain("s.node AS node_id");
     expect(query?.sql).toContain("s.node = $machine");
     expect(query?.sql).toContain("JOIN sources s ON s.id = m.source_id");
@@ -131,14 +152,16 @@ describe("Insights analytical boundary", () => {
     });
   });
   it("keeps model-derived reports distinct from exact matching", () => {
-    expect(builtInQuery("repeated-instructions", filters)?.sql).toContain(
+    expect(builtInQuery("repeated-instructions", filters, "UTC")?.sql).toContain(
       "GROUP BY coalesce(m.dialogue_text, m.content)",
     );
-    expect(builtInQuery("open-questions", filters)?.sql).toContain("m.kind = 'open_question'");
-    expect(builtInQuery("experiments", filters)).toBeNull();
+    expect(builtInQuery("open-questions", filters, "UTC")?.sql).toContain(
+      "m.kind = 'open_question'",
+    );
+    expect(builtInQuery("experiments", filters, "UTC")).toBeNull();
   });
   it("repeated instructions use dialogue projection and retain legacy content fallback", () => {
-    const query = builtInQuery("repeated-instructions", filters);
+    const query = builtInQuery("repeated-instructions", filters, "UTC");
     expect(query?.sql).toContain("coalesce(m.dialogue_text, m.content) AS instruction");
     expect(query?.sql).toContain(
       "length(trim(coalesce(m.dialogue_text, m.content))) BETWEEN 10 AND 2000",
@@ -146,7 +169,7 @@ describe("Insights analytical boundary", () => {
     expect(query?.sql).toContain("c.node = $machine");
     expect(query?.sql).not.toContain("JOIN sources");
     expect(query?.sql).not.toContain("has_dialogue");
-    const evidence = repeatedEvidenceQuery(filters, "Use focused tests");
+    const evidence = repeatedEvidenceQuery(filters, "UTC", "Use focused tests");
     expect(evidence.sql).toContain("nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL");
     expect(evidence.sql).toContain("coalesce(m.dialogue_text, m.content) = $instruction");
     expect(evidence.sql).toContain("c.node AS node_id");

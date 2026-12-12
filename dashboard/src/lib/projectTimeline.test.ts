@@ -7,6 +7,7 @@ import {
   timelineRange,
 } from "./projectTimeline";
 import { defaultThemePresentation } from "./themeControls";
+import { dayStart } from "./zoneDays";
 
 const timeline = projectTimelineResult.phases;
 const units = projectTimelineResult.timelineUnits ?? [];
@@ -69,8 +70,21 @@ describe("project timeline evidence", () => {
     if (!phase) throw new Error("Missing phase fixture");
     const start = Date.parse(phase.start);
     const end = Date.parse(phase.end);
-    expect(timelineEvidenceTime([start - 86400000, end, start + 1000], phase)).toBe(start + 1000);
-    expect(timelineEvidenceTime([end], phase)).toBeNull();
+    expect(timelineEvidenceTime([start - 86400000, end, start + 1000], phase, null, "UTC")).toBe(
+      start,
+    );
+    expect(timelineEvidenceTime([end], phase, null, "UTC")).toBeNull();
+  });
+  it("dates evidence on the day its zone observed it", () => {
+    const phase = timeline?.phases[0];
+    if (!phase) throw new Error("Missing phase fixture");
+    // Midnight in India (UTC+05:30) on the phase's first day is the evening
+    // before in UTC.
+    const midnight = dayStart(phase.start, "Asia/Kolkata");
+    expect(timelineEvidenceTime([midnight], phase, null, "Asia/Kolkata")).toBe(
+      Date.parse(phase.start),
+    );
+    expect(timelineEvidenceTime([midnight], phase, null, "UTC")).toBeNull();
   });
   it("dates change evidence using the closest observation in a long turn", () => {
     const marker = timeline?.markers[0];
@@ -79,9 +93,9 @@ describe("project timeline evidence", () => {
     const old = period - 90 * 86400000;
     const previous = period - 2 * 86400000;
     const current = period + 1000;
-    expect(timelineEvidenceTime([old, previous, current], null, marker)).toBe(current);
-    expect(timelineEvidenceTime([old, previous], null, marker)).toBe(previous);
-    expect(timelineEvidenceTime([], null, marker)).toBeNull();
+    expect(timelineEvidenceTime([old, previous, current], null, marker, "UTC")).toBe(period);
+    expect(timelineEvidenceTime([old, previous], null, marker, "UTC")).toBe(previous);
+    expect(timelineEvidenceTime([], null, marker, "UTC")).toBeNull();
   });
   it("restores the suggested label after reopening a renamed saved phase", () => {
     const phase = timeline?.phases[0];

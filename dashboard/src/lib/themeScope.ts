@@ -6,12 +6,13 @@ import {
   type ThemePresentation,
 } from "./themeControls";
 import type { ThemeOptions, ThemeResult, ThemeSelection } from "./themes";
-import { addDays, dayOf, dayStart } from "./zoneDays";
+import { addDays, dayOf, dayStart, zoneName } from "./zoneDays";
 
 /**
  * The starting request: the last thirty days, today included, from midnight
- * to midnight in the home time zone. Callers that replace the selection need
- * not name a zone.
+ * to midnight in the home time zone, which the analysis also counts its days
+ * and timeline bins in. Without a zone it is UTC, as every request from before
+ * zones meant, and the request names none.
  */
 export function defaultThemeOptions(
   action: "topics" | "clusters" = "topics",
@@ -29,12 +30,22 @@ export function defaultThemeOptions(
     topic_count: 8,
     group_count: "auto",
     seed: 0,
+    ...(timeZone === "UTC" ? {} : { time_zone: timeZone }),
     controls: {
       ...defaultThemeControls(),
       ...(action === "clusters" ? { projection: "umap" as const } : {}),
-      qualification: startingThemeQualification({}),
+      qualification: startingThemeQualification({}, timeZone),
     },
   };
+}
+/** The zone a request counts its days in: the one it names, else UTC. */
+export function analysisZone(options: ThemeOptions): string {
+  return options.time_zone ?? "UTC";
+}
+/** How support names its days: "UTC days", or "days in America/New_York time". */
+export function supportDays(options: ThemeOptions): string {
+  const zone = analysisZone(options);
+  return zone === "UTC" ? "UTC days" : `days in ${zoneName(zone)}`;
 }
 /**
  * Related chats return every chat's place on the map with the groups, which
@@ -53,8 +64,10 @@ export function withClusterBudget(options: ThemeOptions): ThemeOptions {
     },
   };
 }
+/** Starting support thresholds; the selection's days are counted in `timeZone`. */
 export function startingThemeQualification(
   selection: ThemeSelection,
+  timeZone: string,
 ): ThemeControls["qualification"] {
   const refs = selection.turns ?? selection.chats;
   const chatCount = refs
@@ -66,7 +79,7 @@ export function startingThemeQualification(
   const end = Date.parse(selection.end ?? "");
   const days =
     Number.isFinite(start) && Number.isFinite(end)
-      ? Math.max(1, Math.floor((end - 1) / 86_400_000) - Math.floor(start / 86_400_000) + 1)
+      ? Math.max(1, dayCount(dayOf(start, timeZone), dayOf(end - 1, timeZone)))
       : 2;
   return {
     min_units: 1,
@@ -93,6 +106,7 @@ export function sameThemeOptions(left: ThemeOptions, right: ThemeOptions): boole
       options.timeline ?? null,
       options.embeddings ?? null,
       options.limits ?? null,
+      analysisZone(options),
       controls,
     ];
   };
@@ -140,6 +154,11 @@ export function filterSelection(
   };
 }
 
+/** Calendar days from `first` to `last`, both counted. */
+function dayCount(first: string, last: string): number {
+  return (Date.parse(last) - Date.parse(first)) / 86_400_000 + 1;
+}
+
 function pythonValue(value: unknown): string {
   if (value === null || value === undefined) return "None";
   if (typeof value === "boolean") return value ? "True" : "False";
@@ -168,6 +187,7 @@ export function themePython(
     `        seed=${request.seed},`,
     `        sample_size=${request.sample_size ?? "None"},`,
   ];
+  if (request.time_zone) lines.push(`        time_zone=${JSON.stringify(request.time_zone)},`);
   if (request.controls) {
     lines.push("        controls=insights.AnalysisControls(");
     const defaults = defaultThemeControls();
