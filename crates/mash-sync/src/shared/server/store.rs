@@ -12,6 +12,7 @@ use std::sync::Arc;
 mod analytics;
 mod archive;
 mod catalog;
+mod chapter_names;
 mod chapters;
 mod coverage;
 mod fingerprints;

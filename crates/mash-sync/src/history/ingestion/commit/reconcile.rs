@@ -25,6 +25,7 @@ pub(super) async fn chat(
             .execute(&mut *connection)
             .await
             .map_err(database)?;
+        crate::history::chapter_names::forget_chapter_names(connection, identity, id).await?;
         return crate::history::projects::prune(connection, &identity.group_id).await;
     };
     let provider: Provider = provider

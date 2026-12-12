@@ -1,6 +1,9 @@
-//! Chapters read stored vectors and history, never embed, and never go stale.
+//! Chapters read stored vectors and history, never embed, and never go
+//! stale; the names Mashy wrote are kept for their boundaries.
 use super::*;
-use crate::shared::protocol::chapters::{ChapterBasis, ChapterBoundary, Chapters, ChatChapters};
+use crate::shared::protocol::chapters::{
+    ChapterBasis, ChapterBoundary, ChapterName, ChapterNames, Chapters, ChatChapters,
+};
 
 const MINUTE: i64 = 60 * 1000;
 
@@ -214,5 +217,157 @@ async fn qdrant_chapters_fall_back_to_pauses_without_current_vectors() {
     let current = chapters(&fixture.server, &fixture.identity, "paused").await;
     assert_eq!(current.basis, ChapterBasis::Similarity);
     assert_eq!(current.chapters.len(), 2);
+    fixture.cleanup().await;
+}
+
+fn named(chapter: &crate::shared::protocol::chapters::Chapter, title: &str) -> ChapterName {
+    ChapterName {
+        message_id: chapter.message_id.clone(),
+        last_ordinal: chapter.last_ordinal,
+        messages: chapter.messages,
+        title: title.into(),
+        description: format!("What happened while {title}."),
+    }
+}
+
+async fn keep(
+    fixture: &Fixture,
+    summary: &str,
+    names: Vec<ChapterName>,
+) -> Result<ChatChapters, crate::AppError> {
+    fixture
+        .server
+        .keep_chapter_names(
+            &fixture.identity,
+            ChapterNames {
+                node_id: fixture.identity.node_id.clone(),
+                chat_id: "paused".into(),
+                summary: summary.into(),
+                chapters: names,
+            },
+        )
+        .await
+}
+
+/// Names for boundaries the chat no longer has, and text that is not
+/// plain, are refused, and nothing is kept.
+async fn refusals_keep_nothing(fixture: &Fixture, found: &ChatChapters, summary: &str) {
+    let mut stale = named(&found.chapters[1], "Second part");
+    stale.last_ordinal -= 1;
+    let refused = keep(
+        fixture,
+        summary,
+        vec![named(&found.chapters[0], "First part"), stale],
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(refused.error.kind, crate::ErrorKind::Conflict);
+    let refused = keep(
+        fixture,
+        summary,
+        vec![
+            named(&found.chapters[0], "**First**"),
+            named(&found.chapters[1], "Second part"),
+        ],
+    )
+    .await
+    .unwrap_err();
+    assert!(
+        refused.error.message.contains("chapters[1].title"),
+        "{refused:?}"
+    );
+    let untouched = fixture
+        .history
+        .chapter_names(&fixture.identity, "paused")
+        .await
+        .unwrap();
+    assert!(untouched.summary.is_none() && untouched.names.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn qdrant_chapter_names_are_kept_for_their_boundaries_and_forgotten_with_the_chat() {
+    let fixture = Fixture::new(VectorIndex::default()).await;
+    let away = |turn: usize| if turn == 7 { 5 * 60 * MINUTE } else { 0 };
+    let request = |turn: usize| format!("please look at part {turn} of the current subject");
+    let mut messages = conversation("paused", 14, request, away);
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        ingestion::source_uploads(1, "scan-1", record("paused"), &messages),
+    )
+    .await
+    .unwrap();
+    let found = chapters(&fixture.server, &fixture.identity, "paused").await;
+    assert_eq!(found.chapters.len(), 2);
+    let summary = "Worked through the first subject, came back after a break with key AKIAIOSFODNN7EXAMPLE and finished it.";
+
+    refusals_keep_nothing(&fixture, &found, summary).await;
+
+    let kept = keep(
+        &fixture,
+        summary,
+        vec![
+            named(&found.chapters[0], "First part"),
+            named(&found.chapters[1], "Second part"),
+        ],
+    )
+    .await
+    .unwrap();
+    let summary = kept.summary.as_deref().unwrap();
+    assert!(
+        summary.contains("[REDACTED") && !summary.contains("AKIA"),
+        "{summary}"
+    );
+    assert_eq!(kept.chapters[1].title.as_deref(), Some("Second part"));
+    let read = chapters(&fixture.server, &fixture.identity, "paused").await;
+    assert_eq!(read, kept);
+
+    // Indexing the same chat again replaces its row and keeps the names.
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        ingestion::source_uploads(6, "scan-2", record("paused"), &messages),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        chapters(&fixture.server, &fixture.identity, "paused").await,
+        kept
+    );
+
+    // The chat grows: the last chapter's name and the summary no longer
+    // fit it, while the first chapter keeps its name.
+    messages.extend(conversation("paused", 16, request, away).split_off(28));
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        ingestion::source_uploads(11, "scan-3", record("paused"), &messages),
+    )
+    .await
+    .unwrap();
+    let grown = chapters(&fixture.server, &fixture.identity, "paused").await;
+    assert_eq!(grown.chapters.len(), 2);
+    assert_eq!(grown.chapters[0].title.as_deref(), Some("First part"));
+    assert_eq!(grown.chapters[1].title, None);
+    assert_eq!(grown.summary, None);
+
+    // Forgetting the chat deletes what was kept for it.
+    fixture
+        .server
+        .forget(
+            &fixture.identity,
+            protocol::Forget {
+                id: "paused".into(),
+                node_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    let gone = fixture
+        .history
+        .chapter_names(&fixture.identity, "paused")
+        .await
+        .unwrap();
+    assert!(gone.summary.is_none() && gone.names.is_empty(), "{gone:?}");
     fixture.cleanup().await;
 }

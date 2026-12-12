@@ -66,7 +66,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         )
         .api_route("/v1/catalog", get(catalog))
         .api_route("/v1/chat", post(chat_page))
-        .api_route("/v1/chapters", post(super::chapters::read))
+        .merge(super::chapters::routes())
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))

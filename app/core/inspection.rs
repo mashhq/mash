@@ -6,7 +6,7 @@ mod chapters;
 mod memory;
 mod reread;
 mod status;
-pub(super) use chapters::chapters;
+pub(super) use chapters::{chapters, keep_chapter_names};
 pub use memory::ProjectMemory;
 pub use reread::Reread;
 pub(super) use status::status;

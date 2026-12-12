@@ -376,6 +376,9 @@ async fn dispatch(
         Operation::Chapters { chat_id, node } => inspection::chapters(configuration, chat_id, node)
             .await
             .map(Response::Chapters),
+        Operation::KeepChapterNames(names) => inspection::keep_chapter_names(configuration, names)
+            .await
+            .map(Response::Chapters),
         Operation::Status { coverage, project } => {
             inspection::status(configuration, coverage, project.as_deref())
                 .await

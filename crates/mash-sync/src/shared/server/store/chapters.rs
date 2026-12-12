@@ -5,8 +5,9 @@
 //! until then. Finding them takes one read of each and no model. What was
 //! found is kept in memory, keyed by the chat's fingerprint (which changes
 //! with any of its messages), the model generation and whether the chat's
-//! vectors were current, so an answer is never stale; nothing is stored, and
-//! `forget` drops the chat's entry.
+//! vectors were current, so an answer is never stale; the chapters are not
+//! stored, and `forget` drops the chat's entry. Only the names Mashy wrote
+//! for them on request are stored (`chapter_names`).
 use super::{Identity, Store};
 use crate::AppError;
 use crate::chapters::{self as rules, Boundary, Message, Unit};
@@ -76,11 +77,25 @@ impl Cache {
 }
 
 impl Store {
+    /// One chat's chapters, with the summary and names kept for them.
     pub async fn chapters(
         &self,
         identity: &Identity,
         input: Chapters,
     ) -> Result<ChatChapters, AppError> {
+        let (scope, _, mut found) = self.found_chapters(identity, &input).await?;
+        let stored = self.history.chapter_names(&scope, &input.chat_id).await?;
+        super::chapter_names::attach(&mut found, stored, self.responses);
+        Ok(found)
+    }
+
+    /// One chat's chapters as found now, with the machine they were read
+    /// for and the chat's fingerprint then.
+    pub(super) async fn found_chapters(
+        &self,
+        identity: &Identity,
+        input: &Chapters,
+    ) -> Result<(Identity, String, ChatChapters), AppError> {
         crate::shared::validation::valid_id(&input.node_id)?;
         let missing = || {
             AppError::not_found(format!(
@@ -112,8 +127,9 @@ impl Store {
             scope.node_id.clone(),
             input.chat_id.clone(),
         );
+        let fingerprint = stamp.fingerprint.clone();
         if let Some(found) = self.chapters.get(&key, &stamp) {
-            return Ok(found);
+            return Ok((scope, fingerprint, found));
         }
         let mut messages = source.messages;
         let mut vectors = false;
@@ -130,11 +146,11 @@ impl Store {
             vectors = messages.iter().any(|message| message.vector.is_some());
         }
         let responses = self.responses;
-        let chat = input.chat_id;
+        let chat = input.chat_id.clone();
         let found =
             crate::blocking(move || Ok(outline(chat, &messages, vectors, responses))).await?;
         self.chapters.put(key, stamp, found.clone());
-        Ok(found)
+        Ok((scope, fingerprint, found))
     }
 
     /// Whether the index holds this chat's vectors from the current model,
@@ -192,6 +208,7 @@ fn outline(
                     rules::quote(&messages[index].text, |text| responses.text(text))
                 }),
                 title: None,
+                description: None,
             }
         })
         .collect();
@@ -203,6 +220,7 @@ fn outline(
         },
         basis,
         notice: (found.eligible && !vectors).then(|| PAUSES_ONLY.to_owned()),
+        summary: None,
         chapters,
     }
 }

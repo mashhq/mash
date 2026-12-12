@@ -1808,6 +1808,13 @@
           "boundary": {
             "$ref": "#/components/schemas/ChapterBoundary"
           },
+          "description": {
+            "description": "One line on what happened in it, written with its title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_ordinal": {
             "format": "int64",
             "type": "integer"
@@ -1842,7 +1849,7 @@
             ]
           },
           "title": {
-            "description": "A name a model wrote for it, when the person asked for one. Nothing\nwrites one yet.",
+            "description": "A short name a model wrote for it when the person pressed Summarize,\nkept while the chapter has the same boundaries.",
             "type": [
               "string",
               "null"
@@ -1901,6 +1908,66 @@
             "type": "string"
           }
         ]
+      },
+      "ChapterName": {
+        "additionalProperties": false,
+        "description": "One chapter's name, with the boundaries it was written for.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "last_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "last_ordinal",
+          "messages",
+          "title",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ChapterNamesRequest": {
+        "additionalProperties": false,
+        "description": "Keep a chat's summary and the names of all its chapters. Every chapter\nthe service finds now is named, in order, and nothing else is.",
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterName"
+            },
+            "type": "array"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "chat_id",
+          "summary",
+          "chapters"
+        ],
+        "type": "object"
       },
       "ChapterUnit": {
         "description": "What a chat's chapters divide.",
@@ -2163,6 +2230,13 @@
           },
           "notice": {
             "description": "Why the chapters may be fewer than usual, such as search vectors not\nbeing available for this chat yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "A one-paragraph summary of the chat that a model wrote when the\nperson pressed Summarize, while every chapter is still the one it was\nwritten for.",
             "type": [
               "string",
               "null"
@@ -9511,6 +9585,63 @@
             }
           },
           "description": "Ask for one chat's chapters.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChapters"
+                }
+              }
+            },
+            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/chapters/names": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterNamesRequest"
+              }
+            }
+          },
+          "description": "Keep a chat's summary and the names of all its chapters. Every chapter\nthe service finds now is named, in order, and nothing else is.",
           "required": true
         },
         "responses": {
