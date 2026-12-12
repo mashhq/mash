@@ -123,6 +123,8 @@ impl<'a> From<&'a ChatMatch> for Excerpt<'a> {
     reason = "chat_id is the public identity field shared with search results"
 )]
 struct Chat<'a> {
+    #[serde(skip_serializing_if = "<[mash_model::references::Reference]>::is_empty")]
+    references: &'a [mash_model::references::Reference],
     chat_id: &'a str,
     provider: &'a crate::provider::Provider,
     node_id: Option<&'a str>,
@@ -139,6 +141,7 @@ struct Chat<'a> {
 impl<'a> From<&'a super::chats::Row> for Chat<'a> {
     fn from(row: &'a super::chats::Row) -> Self {
         Self {
+            references: &row.chat.references,
             chat_id: &row.chat.chat_id,
             provider: &row.chat.provider,
             node_id: Some(&row.chat.node_id),
@@ -153,6 +156,7 @@ impl<'a> From<&'a super::chats::Row> for Chat<'a> {
 impl<'a> From<&'a ChatHit> for Chat<'a> {
     fn from(value: &'a ChatHit) -> Self {
         Self {
+            references: &[],
             lookup: None,
             chat_id: &value.chat_id,
             provider: &value.provider,

@@ -62,6 +62,14 @@ pub struct Request {
     #[schemars(length(min = 1, max = 4096))]
     #[arg(long)]
     pub title_contains: Option<String>,
+    /// Identifier kind; supply together with `reference_key`.
+    #[arg(long, value_enum, requires = "reference_key")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_kind: Option<mash_model::references::Kind>,
+    /// GitHub owner/repo#number or URL; commit prefix (7–40 hex); or a whole file path suffix.
+    #[arg(long, requires = "reference_kind")]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference_key: Option<String>,
     /// Inclusive thread activity cutoff in Unix seconds.
     #[arg(
         long,
@@ -137,6 +145,8 @@ impl Default for Request {
             node: Vec::new(),
             project: Vec::new(),
             title_contains: None,
+            reference_kind: None,
+            reference_key: None,
             exclude_subagents: false,
             after: None,
             before: None,
@@ -150,7 +160,18 @@ impl Default for Request {
 }
 
 impl Request {
+    pub fn reference(&self) -> Result<Option<mash_model::references::Filter>, AppError> {
+        match (self.reference_kind, self.reference_key.as_deref()) {
+            (Some(kind), Some(key)) => mash_model::references::Filter::new(kind, key).map(Some),
+            (None, None) => Ok(None),
+            _ => Err(AppError::usage(
+                "supply reference_kind and reference_key together",
+            )),
+        }
+    }
+
     pub fn validate(&self) -> Result<(), AppError> {
+        self.reference()?;
         if !(1..=100).contains(&self.limit) || self.offset > 10_000 {
             return Err(AppError::usage(
                 "chat pages require limit 1–100 and offset 0–10000",
@@ -179,8 +200,8 @@ impl Request {
             && (self.node.is_empty() || self.node.iter().any(|value| value == node))
     }
 
-    /// Every filter but `project`, which the service applies with the
-    /// group's aliases before a chat is collected.
+    /// Metadata filters. The service applies project aliases and reference
+    /// matches before a chat is collected.
     fn matches(&self, thread: &Chat) -> bool {
         (self.provider.is_empty() || self.provider.contains(&thread.provider))
             && !(self.exclude_subagents && thread.metadata.subagent.is_some())
@@ -225,6 +246,9 @@ pub struct Chat {
     /// How many indexed chats the agent marked as subagents this chat started.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub subagents: u32,
+    /// The identifiers and evidence that matched the requested reference filter.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub references: Vec<mash_model::references::Reference>,
 }
 
 #[expect(

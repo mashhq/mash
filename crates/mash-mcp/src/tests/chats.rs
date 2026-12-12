@@ -131,25 +131,7 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
         axum::routing::post(
             move |axum::Json(request): axum::Json<crate::chat_catalog::Request>| {
                 captured.lock().unwrap().push(request);
-                async {
-                    axum::Json(crate::chat_catalog::Page {
-                        chats: vec![crate::chat_catalog::Chat {
-                            chat_id: "orientation".into(),
-                            provider: Provider::Codex,
-                            node_id: "machine".into(),
-                            metadata: crate::search_results::ChatMetadata {
-                                title: Some("cBioPortal migration".into()),
-                                project: Some("/work/cbioportal".into()),
-                                created_at: Some(1000),
-                                updated_at: Some(3000),
-                                ..Default::default()
-                            },
-                            first_message_id: None,
-                            subagents: 0,
-                        }],
-                        next_offset: None,
-                    })
-                }
+                async { axum::Json(catalog_page()) }
             },
         ),
     );
@@ -162,7 +144,8 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
             CallToolRequestParams::new("list_chats").with_arguments(
                 json!({
                     "provider":["codex"], "title_contains":"CBIOportal", "after":2,
-                    "sort":"title", "direction":"asc", "limit":1, "diagnostics":true
+                    "sort":"title", "direction":"asc", "limit":1, "diagnostics":true,
+                    "reference_kind":"commit", "reference_key":"abc1234"
                 })
                 .as_object()
                 .unwrap()
@@ -179,6 +162,11 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
     assert_eq!(body["chats"][0]["provider"], "codex");
     assert_eq!(body["chats"][0]["updated_at"], 3000);
     assert_eq!(body["chats"][0]["node_id"], "machine");
+    assert_eq!(body["chats"][0]["references"][0]["relation"], "made");
+    assert_eq!(
+        body["chats"][0]["references"][0]["message_id"],
+        "commit-message"
+    );
     assert_eq!(body["next_offset"], json!(null));
     assert_eq!(body["diagnostics"]["returned_results"], 1);
     {
@@ -188,6 +176,11 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
         assert_eq!(queries[0].title_contains.as_deref(), Some("CBIOportal"));
         assert_eq!(queries[0].after, Some(2));
         assert_eq!(queries[0].limit, 1);
+        assert_eq!(queries[0].reference_key.as_deref(), Some("abc1234"));
+        assert_eq!(
+            queries[0].reference_kind,
+            Some(mash_model::references::Kind::Commit)
+        );
         assert_eq!(serde_json::to_value(queries[0].sort).unwrap(), "title");
         assert_eq!(serde_json::to_value(queries[0].direction).unwrap(), "asc");
     }
@@ -210,4 +203,31 @@ async fn sdk_lists_metadata_without_model_or_mutation_permits() {
     }
     assert_eq!(queries.lock().unwrap().len(), 1);
     client.cancel().await.unwrap();
+}
+
+fn catalog_page() -> crate::chat_catalog::Page {
+    crate::chat_catalog::Page {
+        chats: vec![crate::chat_catalog::Chat {
+            chat_id: "orientation".into(),
+            provider: Provider::Codex,
+            node_id: "machine".into(),
+            metadata: crate::search_results::ChatMetadata {
+                title: Some("cBioPortal migration".into()),
+                project: Some("/work/cbioportal".into()),
+                created_at: Some(1000),
+                updated_at: Some(3000),
+                ..Default::default()
+            },
+            first_message_id: None,
+            subagents: 0,
+            references: vec![mash_model::references::Reference {
+                message_id: "commit-message".into(),
+                kind: mash_model::references::Kind::Commit,
+                repository: "github.com/example/atlas".into(),
+                key: "abc1234".into(),
+                relation: mash_model::references::Relation::Made,
+            }],
+        }],
+        next_offset: None,
+    }
 }

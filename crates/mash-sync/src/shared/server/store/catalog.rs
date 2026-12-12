@@ -23,12 +23,25 @@ impl Store {
         input: &Request,
     ) -> Result<Vec<Chat>, AppError> {
         let mut chats = Vec::new();
+        let reference = input.reference()?;
         for node in self.heads(&identity.group_id).await?.into_keys() {
             if !input.admits_node(&node, &identity.node_id) {
                 continue;
             }
             let scope = history::node_identity(&identity.group_id, &node);
-            chats.extend(self.history.catalog(&scope).await?);
+            let mut rows = self.history.catalog(&scope).await?;
+            if let Some(filter) = &reference {
+                let mut matches = self.history.reference_matches(&scope, filter).await?;
+                rows.retain_mut(|chat| {
+                    if let Some(references) = matches.remove(&chat.chat_id) {
+                        chat.references = references;
+                        true
+                    } else {
+                        false
+                    }
+                });
+            }
+            chats.extend(rows);
         }
         // Each chat names its project, resolved through the group's aliases
         // as they are now; nothing about it is stored on the chat.

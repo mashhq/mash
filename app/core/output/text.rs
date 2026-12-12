@@ -305,6 +305,9 @@ fn list(out: &mut String, value: &crate::core::chats::Response) -> Result<(), se
     line(out, &format!("Mash chats — {} results", value.chats.len()));
     for (index, row) in value.chats.iter().enumerate() {
         thread(out, index + 1, &Chat::from(row))?;
+        if !row.chat.references.is_empty() {
+            json(out, "Matching references", &row.chat.references)?;
+        }
     }
     json(out, "Next offset", &value.next_offset)?;
     if value.next_offset.is_some() {

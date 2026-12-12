@@ -157,6 +157,18 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
             "list_chats",
             ListChats {
                 detail: crate::core::output::Detail::Compact,
+                input: crate::chat_catalog::Request {
+                    reference_kind: Some(mash_model::references::Kind::PullRequest),
+                    reference_key: Some("example/atlas#42".into()),
+                    ..Default::default()
+                },
+                diagnostics: false,
+            },
+        )?,
+        example(
+            "list_chats",
+            ListChats {
+                detail: crate::core::output::Detail::Compact,
                 input: named,
                 diagnostics: false,
             },

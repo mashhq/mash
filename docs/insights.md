@@ -591,6 +591,28 @@ the history of saved memory in `memory_records`, `memory_events` and
 read in `memory_reads` and `memory_misses`. Joins use both `source_id` and the row's ID to keep machines
 distinct. Timestamp columns include their time zone. Missing timestamps remain null.
 
+The `references` view connects chats to exact pull requests, issues, commits
+and files. Each row has `source_id`, `chat_id`, `message_id`, `kind`,
+`repository`, `key`, `relation` and `node`. Relations distinguish `made`,
+`edited`, `read` and `mentioned`; a file key is relative to the repository,
+a commit key is its recorded SHA, and a GitHub key is
+`github.com/owner/repo#number`. For example, find commits made in chats that
+edited a particular file:
+
+```sql
+SELECT DISTINCT c.repository, c.key AS commit
+FROM references f JOIN references c
+  ON c.source_id = f.source_id AND c.chat_id = f.chat_id
+WHERE f.kind = 'file' AND f.key = 'src/reads.rs' AND f.relation = 'edited'
+  AND c.kind = 'commit' AND c.relation = 'made'
+```
+
+References keep their evidence message and follow the query's selected chats,
+turns and dates. They are derived from stored history when the server starts
+and whenever a chat changes, and disappear when their chat is forgotten.
+Only exact identifiers are taken from supported tool results; output text is
+never searched. Ambiguous bare numbers and shell file reads are skipped.
+
 To count renamed or linked repositories as one project, group by
 `project_key` and display `project_name`. Both columns are available in
 `chats`, `memory_records` and `memory_misses`; the original `project` and

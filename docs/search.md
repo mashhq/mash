@@ -90,6 +90,29 @@ Use word search with the spelling from the original chat. For examples
 and tips for Chinese or Japanese, see [searching chats in other languages](search-languages.md).
 Search by meaning uses English models and works best for English chat text.
 
+## Find chats by a pull request, issue, commit or file
+
+```bash
+mash list-chats --reference-kind pull-request --reference-key 'example/atlas#42'
+mash list-chats --reference-kind issue --reference-key 'https://github.com/example/atlas/issues/8'
+mash list-chats --reference-kind commit --reference-key abc1234
+mash list-chats --reference-kind file --reference-key reads.rs --project example/atlas
+```
+
+Each matching chat includes `references`, naming the message and whether the
+identifier was `made`, `edited`, `read` or `mentioned`. Commit filters accept
+7–40 hexadecimal characters and match the start of a recorded SHA. File
+filters match a whole path suffix: `reads.rs` finds `src/reads.rs`, and
+`src/reads.rs` narrows it further. Use `--project` to distinguish repositories.
+
+These lookups need no models or search index. Mash extracts GitHub URLs and
+explicit commit mentions from dialogue, file paths from supported tools, and
+exact identifiers printed by commit and PR/issue creation commands. It skips
+ambiguous bare issue numbers and shell file reads. Tool output text remains
+outside search. Existing stored chats gain references when the upgraded Mash
+server starts; no reindex is needed. A missing reference is not proof that a
+chat did not touch the item.
+
 ## Find a chat by title
 
 ```bash

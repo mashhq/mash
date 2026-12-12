@@ -94,6 +94,7 @@ fn compact_listing_keeps_pagination_and_view_never_truncates() {
                 metadata: ChatMetadata::default(),
                 first_message_id: None,
                 subagents: 0,
+                references: Vec::new(),
             },
             lookup: Some(super::super::chats::Lookup {
                 view: crate::search_results::lookup::View {

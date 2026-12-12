@@ -39,6 +39,11 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_data_messages AS NOT MATERIALIZED (
     SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin,content_fingerprint,context_parent
     FROM mash_query_selected_messages
+), mash_query_data_references AS NOT MATERIALIZED (
+    SELECT r.source_id,r.chat_id,r.message_id,r.kind,r.repository,r.key,r.relation,r.node_id AS node
+    FROM mash_analytics_v1.references r JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE EXISTS (SELECT 1 FROM mash_query_selected_messages m
+                  WHERE (m.source_id,m.chat_id,m.id)=(r.source_id,r.chat_id,r.message_id))
 ), mash_query_data_chats AS NOT MATERIALIZED (
     SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via,c.project_key,c.project_name
     FROM mash_query_candidate_chats c

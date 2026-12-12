@@ -32,10 +32,11 @@ async fn postgres_history_schema_35_backfills_projects_without_changing_history(
         let store = HistoryStore::open(&scratch.url).await.unwrap();
         store.detect_renames().await.unwrap();
         assert_eq!(ledger(scratch).await, applied());
-        let after: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c) FROM mash.chats c")
-            .fetch_one(&store.pool)
-            .await
-            .unwrap();
+        let after: serde_json::Value =
+            sqlx::query_scalar("SELECT to_jsonb(c)-'references_version' FROM mash.chats c")
+                .fetch_one(&store.pool)
+                .await
+                .unwrap();
         assert_eq!(before, after);
         let key: String = sqlx::query_scalar(
             "SELECT project_key FROM mash.project_lookup WHERE kind='repository'",

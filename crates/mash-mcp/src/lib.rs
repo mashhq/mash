@@ -520,7 +520,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "List chats by metadata, most recent activity first, without models. Filter by provider, node, project (an address, a name or a folder), title substring or activity time (Unix seconds); sort by updated_at, created_at or title. Returned times are Unix milliseconds. Use a row's chat_id in search (unit=messages, chat=[id]), or copy its lookup.view into view to read from the first message. Continue with offset=next_offset. The default covers every machine in the service. Filter by node to select one."
+        description = "List chats by metadata or exact reference, most recent activity first, without models. Supply reference_kind (pull_request, issue, commit, file) and reference_key together: GitHub owner/repo#number or URL, commit prefix of at least seven hex characters, or a whole file path suffix. Matching references name evidence messages and relations (made, edited, read, mentioned). Other filters: provider, node, project (address, name or folder), title substring, activity time (Unix seconds); sort by updated_at, created_at or title. Returned times are Unix milliseconds. Use chat_id in search (unit=messages, chat=[id]), or copy lookup.view into view. Continue with offset=next_offset. Defaults to every machine; node selects one."
     )]
     async fn list_chats(&self, Parameters(input): Parameters<ListChats>) -> CallToolResult {
         self.execute_detailed(

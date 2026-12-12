@@ -195,6 +195,7 @@ pub(super) async fn finish_chat(
     fingerprint: &str,
 ) -> Result<(), AppError> {
     super::turns::derive(connection, identity, &chat.id).await?;
+    super::references::derive(connection, identity, &chat.id).await?;
     // Boxed to keep the tool derivation's state out of every writer's future.
     Box::pin(super::tool_activity::derive(
         connection,

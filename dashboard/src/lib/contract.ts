@@ -1807,6 +1807,8 @@ export interface components {
              */
             project_name?: string | null;
             provider: components["schemas"]["Provider"];
+            /** @description The identifiers and evidence that matched the requested reference filter. */
+            references?: components["schemas"]["ChatReference"][];
             repository?: string | null;
             /**
              * @description Read from the Claude desktop app's copy of a session it ran over SSH on
@@ -1994,6 +1996,17 @@ export interface components {
             chat_id: string;
             source_id: string;
         };
+        ChatReference: {
+            key: string;
+            kind: components["schemas"]["ChatReferenceKind"];
+            message_id: string;
+            relation: components["schemas"]["ChatReferenceRelation"];
+            repository: string;
+        };
+        /** @enum {string} */
+        ChatReferenceKind: "pull_request" | "issue" | "commit" | "file";
+        /** @enum {string} */
+        ChatReferenceRelation: "made" | "edited" | "read" | "mentioned";
         ChatSubagent: {
             /** Format: uint32 */
             depth?: number | null;

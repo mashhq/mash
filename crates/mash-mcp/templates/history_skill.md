@@ -14,6 +14,11 @@ installed skill may describe another release; live help is authoritative.
 
 Find named chats with `list_chats`, subjects with `search`, then copy returned
 `lookup.view` arguments into `view` to inspect complete evidence and follow-ups.
+For a PR, issue, commit or file, use `list_chats` with `reference_kind` and
+`reference_key`: GitHub `owner/repo#number` or URL, a commit prefix of at least
+seven hex characters, or a whole file path suffix. Matching `references` name
+their evidence message and relation (`made`, `edited`, `read`, `mentioned`).
+Use the chat's machine with that message ID to inspect the evidence.
 `search` and `list_chats` return one page: repeat the same request with `offset`
 set to the returned `next_offset` for more; null means the last page. To keep
 reading a conversation, view the first or last returned message `id`.

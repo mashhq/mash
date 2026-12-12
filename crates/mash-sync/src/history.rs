@@ -21,6 +21,7 @@ mod ingestion;
 mod projects;
 mod reading;
 mod records;
+mod references;
 mod rows;
 mod search;
 mod starting;
@@ -185,10 +186,12 @@ impl HistoryStore {
         let pool = connect(options).await?;
         supported::refuse(&pool).await?;
         migrate(&pool, &MIGRATIONS).await?;
-        Ok(Self {
+        let store = Self {
             pool,
             analytics_pool: None,
-        })
+        };
+        references::backfill(&store).await?;
+        Ok(store)
     }
 
     pub async fn ping(&self) -> Result<(), AppError> {

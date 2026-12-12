@@ -3,6 +3,11 @@ use super::{Column, Schema, Table};
 pub fn schema() -> Schema {
     let descriptions = [
         (
+            "references",
+            "Exact identifiers derived from a chat's dialogue and allowlisted tool arguments/results. kind is pull_request, issue, commit or file; relation is made, edited, read or mentioned. repository is the normalized repository address or recorded main folder. GitHub keys are github.com/owner/repo#number; files are repository-relative paths; commits are hex SHAs (possibly abbreviated). Join messages by source_id and message_id. Tool output text is never searched. Ambiguous bare numbers and shell file reads are skipped.",
+            "source_id,chat_id,message_id,kind,repository,key,relation,node",
+        ),
+        (
             "sources",
             "Machine revisions and ingestion coverage.",
             "id,node,revision,record_revision,schema_version,coverage",

@@ -86,6 +86,7 @@ async fn shared_catalog_deadline_covers_all_pages_and_discards_partial_remote_re
                             chat_id: format!("peer-{number:03}"),
                             first_message_id: None,
                             subagents: 0,
+                            references: Vec::new(),
                             provider: Provider::Codex,
                             node_id: "peer".into(),
                             metadata: ChatMetadata {

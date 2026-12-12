@@ -54,8 +54,8 @@ pub(crate) fn fit_records<'a>(
 /// older client refuses a catalogue row with a field it does not know.
 const CHAT_PROJECTS: u32 = 2;
 
-/// Leave chats' resolved projects out of an answer to a client too old to
-/// read them.
+/// Leave chats' resolved projects and typed references out of an answer to
+/// a client too old to read them.
 pub(crate) fn fit_chats<'a>(
     client: Option<&Client>,
     chats: impl IntoIterator<Item = &'a mut mash_app::chat_catalog::Chat>,
@@ -64,6 +64,7 @@ pub(crate) fn fit_chats<'a>(
         for chat in chats {
             chat.metadata.project_key = None;
             chat.metadata.project_name = None;
+            chat.references.clear();
         }
     }
 }
@@ -123,6 +124,39 @@ mod tests {
     use mash_model::service_protocol::{
         OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER,
     };
+
+    #[test]
+    fn chat_references_are_only_sent_to_clients_that_read_them() {
+        use mash_model::references::{Kind, Reference, Relation};
+        let chat = mash_app::chat_catalog::Chat {
+            chat_id: "chat".into(),
+            first_message_id: None,
+            subagents: 0,
+            provider: mash_model::provider::Provider::Codex,
+            node_id: "node".into(),
+            metadata: mash_app::search_results::ChatMetadata::default(),
+            references: vec![Reference {
+                message_id: "message".into(),
+                kind: Kind::Commit,
+                repository: "github.com/example/atlas".into(),
+                key: "abc1234".into(),
+                relation: Relation::Made,
+            }],
+        };
+        for protocol in [1, 2] {
+            let mut rows = [chat.clone()];
+            super::fit_chats(
+                Some(&Client {
+                    protocol,
+                    version: None,
+                }),
+                &mut rows,
+            );
+            let sent = serde_json::to_value(&rows[0]).unwrap();
+            assert_eq!(sent.get("references").is_some(), protocol >= 2);
+            assert_eq!(rows[0].chat_id, chat.chat_id);
+        }
+    }
 
     #[test]
     fn analytical_project_fields_are_only_sent_to_clients_that_read_them() {

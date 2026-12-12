@@ -163,6 +163,7 @@ this to another agent.
   chats recorded, so the search index never carries a project.
 - Search covers dialogue only. Tool calls and their outputs remain in the history
   database for viewing, export and analytics. Do not add tool-output search.
+  Typed references (#342) may take exact identifiers (a commit SHA, a PR or issue URL) from tool output; tool output text is never searched or stored for search.
 - Use SQLx PostgreSQL migrations with monotonic versions and migration locking.
   Reject newer and unsupported schemas untouched. Keep released definitions
   immutable. One-off SQLite migration tooling must explicitly validate the

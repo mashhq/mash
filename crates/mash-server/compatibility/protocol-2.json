@@ -2057,6 +2057,13 @@
           "provider": {
             "$ref": "#/components/schemas/Provider"
           },
+          "references": {
+            "description": "The identifiers and evidence that matched the requested reference filter.",
+            "items": {
+              "$ref": "#/components/schemas/ChatReference"
+            },
+            "type": "array"
+          },
           "repository": {
             "type": [
               "string",
@@ -2382,6 +2389,24 @@
             },
             "type": "array"
           },
+          "reference_key": {
+            "description": "GitHub owner/repo#number or URL; commit prefix (7–40 hex); or a whole file path suffix.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatReferenceKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifier kind; supply together with `reference_key`."
+          },
           "sort": {
             "allOf": [
               {
@@ -2522,6 +2547,52 @@
           "chat_id"
         ],
         "type": "object"
+      },
+      "ChatReference": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatReferenceKind"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ChatReferenceRelation"
+          },
+          "repository": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "kind",
+          "repository",
+          "key",
+          "relation"
+        ],
+        "type": "object"
+      },
+      "ChatReferenceKind": {
+        "enum": [
+          "pull_request",
+          "issue",
+          "commit",
+          "file"
+        ],
+        "type": "string"
+      },
+      "ChatReferenceRelation": {
+        "enum": [
+          "made",
+          "edited",
+          "read",
+          "mentioned"
+        ],
+        "type": "string"
       },
       "ChatSubagent": {
         "additionalProperties": false,

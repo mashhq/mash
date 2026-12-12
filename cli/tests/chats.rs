@@ -57,6 +57,63 @@ fn chat(replied: bool) -> Chat {
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cli_reference_filters_return_evidence_and_relations_without_models() {
+    let fixture = Fixture::new().await;
+    let mut source = chat(false);
+    source.repository = Some("example/atlas".into());
+    source.project = Some("/work/atlas".into());
+    let mut messages = source.messages.inline().to_vec();
+    messages[0].content = "commit abc1234 https://github.com/example/atlas/pull/42".into();
+    source.messages = messages.into();
+    fixture.service.seed(&source).await;
+    for (kind, key) in [("commit", "ABC1234"), ("pull-request", "example/atlas#42")] {
+        let result = fixture.json(&[
+            "list-chats",
+            "--reference-kind",
+            kind,
+            "--reference-key",
+            key,
+        ]);
+        assert_eq!(result["chats"].as_array().unwrap().len(), 1);
+        assert_eq!(result["chats"][0]["references"][0]["relation"], "mentioned");
+        assert_eq!(result["chats"][0]["references"][0]["message_id"], "message");
+    }
+    let empty = fixture.json(&[
+        "list-chats",
+        "--reference-kind",
+        "commit",
+        "--reference-key",
+        "0000000",
+    ]);
+    assert_eq!(empty["chats"], json!([]));
+    let mcp = fixture.tool(
+        fixture.path(),
+        "list_chats",
+        &json!({"reference_kind":"commit", "reference_key":"abc1234"}),
+    );
+    assert_eq!(
+        mcp["structuredContent"]["chats"][0]["references"][0]["message_id"],
+        "message"
+    );
+    assert_eq!(
+        mcp["structuredContent"]["chats"][0]["references"][0]["relation"],
+        "mentioned"
+    );
+    let invalid = fixture
+        .command(&[
+            "list-chats",
+            "--reference-kind",
+            "commit",
+            "--reference-key",
+            "abc",
+        ])
+        .output()
+        .unwrap();
+    assert_eq!(error_kind(&invalid), "usage");
+    fixture.cleanup().await;
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn cli_lists_metadata_with_typed_filters_without_installed_models() {
     let fixture = Fixture::new().await;
     fixture.service.seed(&chat(false)).await;

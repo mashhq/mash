@@ -2413,6 +2413,7 @@ dependencies = [
  "futures-util",
  "indicatif",
  "jiff 1.0.1",
+ "proptest",
  "regex",
  "rusqlite",
  "rustix",

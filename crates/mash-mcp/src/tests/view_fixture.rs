@@ -56,6 +56,7 @@ async fn chats() -> axum::Json<crate::chat_catalog::Page> {
             },
             first_message_id: first.map(str::to_owned),
             subagents: 0,
+            references: Vec::new(),
         })
         .collect(),
         next_offset: None,

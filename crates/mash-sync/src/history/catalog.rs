@@ -112,6 +112,7 @@ impl CatalogRow {
         let row = self;
         let record: crate::shared::protocol::ChatRecord = row.chat.try_into()?;
         Ok(Chat {
+            references: Vec::new(),
             chat_id: record.id,
             provider: record.provider,
             node_id: identity.node_id.clone(),

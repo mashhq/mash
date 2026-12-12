@@ -48,14 +48,15 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-list_chats">
-<summary><span class="badge">READ</span><code>list_chats</code><span class="about">List chats by metadata, most recent activity first, without models.</span></summary>
+<summary><span class="badge">READ</span><code>list_chats</code><span class="about">List chats by metadata or exact reference, most recent activity first, without models.</span></summary>
 <ul>
-<li>Filter by provider, node, project (an address, a name or a folder), title substring or activity time (Unix seconds); sort by updated_at, created_at or title.</li>
+<li>Supply reference_kind (pull_request, issue, commit, file) and reference_key together: GitHub owner/repo#number or URL, commit prefix of at least seven hex characters, or a whole file path suffix.</li>
+<li>Matching references name evidence messages and relations (made, edited, read, mentioned).</li>
+<li>Other filters: provider, node, project (address, name or folder), title substring, activity time (Unix seconds); sort by updated_at, created_at or title.</li>
 <li>Returned times are Unix milliseconds.</li>
-<li>Use a row's chat_id in search (unit=messages, chat=[id]), or copy its lookup.view into view to read from the first message.</li>
+<li>Use chat_id in search (unit=messages, chat=[id]), or copy lookup.view into view.</li>
 <li>Continue with offset=next_offset.</li>
-<li>The default covers every machine in the service.</li>
-<li>Filter by node to select one.</li>
+<li>Defaults to every machine; node selects one.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
@@ -71,6 +72,8 @@ history.
 <div class="param"><span class="name"><code>offset</code><small>whole number</small></span><span class="about">Page offset, from 0 to 10000. <small>Default <code>0</code>.</small></span></div>
 <div class="param"><span class="name"><code>project</code><small>list of text</small></span><span class="about">Only chats of these projects: a repository address in any spelling (<code>owner/name</code>), a project's name, or <code>machine:/folder</code> for one without a repository, each with every address and folder it is known by; or an absolute folder for chats recorded in exactly that working directory.</span></div>
 <div class="param"><span class="name"><code>provider</code><small>list of one of <code>claude-code</code>, <code>codex</code>, <code>opencode</code>, <code>copilot</code>, <code>cursor</code>, <code>antigravity</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>reference_key</code><small>text</small></span><span class="about">GitHub owner/repo#number or URL; commit prefix (7–40 hex); or a whole file path suffix.</span></div>
+<div class="param"><span class="name"><code>reference_kind</code><small>one of <code>pull_request</code>, <code>issue</code>, <code>commit</code>, <code>file</code></small></span><span class="about">Identifier kind; supply together with <code>reference_key</code>.</span></div>
 <div class="param"><span class="name"><code>sort</code><small>one of <code>updated_at</code>, <code>created_at</code>, <code>title</code></small></span><span class="about"><small>Default <code>updated_at</code>.</small></span></div>
 <div class="param"><span class="name"><code>title_contains</code><small>text</small></span><span class="about">Literal substring, ASCII case insensitive; no wildcard syntax. Omit when unused; supplied text must be nonempty, at most 4096 bytes, without control characters.</span></div>
 </div>

@@ -19,6 +19,7 @@ pub mod progress;
 pub mod project;
 pub mod provider;
 pub mod redaction;
+pub mod references;
 pub mod role;
 pub mod scratch;
 pub mod service_protocol;
