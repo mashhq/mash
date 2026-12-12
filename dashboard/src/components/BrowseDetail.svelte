@@ -54,10 +54,19 @@ const scopedQuery = createScoped();
 const catalogue = $derived(field === "machine" ? whole : scopedQuery);
 const scoped = $derived(field === "machine" ? undefined : scopedQuery.data);
 const key = (chat: ChatSummary) =>
-  field === "agent" ? chat.agent : field === "machine" ? chat.machine : chat.project;
-const chats = $derived((catalogue.data?.chats ?? []).filter((chat) => key(chat) === value));
+  field === "agent" ? chat.agent : field === "machine" ? chat.machine : chat.projectKey;
+// A project's page is named by its key; a link from before chats were
+// grouped by project names a folder, and opens the project its chats are in.
+const selected = $derived(
+  field === "project"
+    ? ((catalogue.data?.all ?? []).find(
+        (chat) => chat.projectKey === value || chat.project === value,
+      )?.projectKey ?? value)
+    : value,
+);
+const chats = $derived((catalogue.data?.chats ?? []).filter((chat) => key(chat) === selected));
 const folded = $derived(
-  (catalogue.data?.all ?? []).filter((chat) => key(chat) === value).length - chats.length,
+  (catalogue.data?.all ?? []).filter((chat) => key(chat) === selected).length - chats.length,
 );
 const group = $derived(groupChats(chats, key)[0]);
 const named = $derived(group ? group.projects.filter(([name]) => name) : []);
@@ -65,6 +74,8 @@ const named = $derived(group ? group.projects.filter(([name]) => name) : []);
 // count above it still counts them.
 const choices = createProjectChoices();
 const listed = $derived(named.filter(([name]) => !choices.isHidden(name)));
+// What the page is called: a project's name, whichever way it was named.
+const heading = $derived(field === "project" ? (group?.name ?? title) : title);
 const latest = $derived(
   chats.reduce<ChatSummary | undefined>(
     (best, chat) => (best && (best.updatedMs ?? 0) >= (chat.updatedMs ?? 0) ? best : chat),
@@ -94,7 +105,7 @@ function rowHref(chat: ChatSummary): string {
 {:else}
 <div class="dh">
   {@render icon()}
-  <div><h1 class="h1">{title}</h1><p class="meta">{chats.length.toLocaleString()} chat{chats.length === 1 ? "" : "s"}{foldedNote(folded)}{#if field === "project"}{" · "}<code class="bd-p">{value}</code>{/if}</p>{#if scoped}<ScopeNote {scoped} />{/if}</div>
+  <div><h1 class="h1">{heading}</h1><p class="meta">{chats.length.toLocaleString()} chat{chats.length === 1 ? "" : "s"}{foldedNote(folded)}{#if field === "project"}{" · "}<code class="bd-p">{selected}</code>{/if}</p>{#if scoped}<ScopeNote {scoped} />{/if}</div>
 </div>
 {/if}
 <QueryError title="Couldn’t load chats" query={catalogue} />
@@ -102,7 +113,7 @@ function rowHref(chat: ChatSummary): string {
 {#if catalogue.data && !group && !unknown}<div class="state-c"><p>No indexed chats here.</p></div>{/if}
 {#if group}
   <nav class="bd-stats" aria-label="Summary">
-    <a href={searchHref({ [field]: value })}><span class="bd-e"><Icon icon={ChatsIcon} size={12} />Chats</span><b>{chats.length.toLocaleString()}</b></a>
+    <a href={searchHref({ [field]: selected })}><span class="bd-e"><Icon icon={ChatsIcon} size={12} />Chats</span><b>{chats.length.toLocaleString()}</b></a>
     {#if field !== "agent"}<a href={group.agents.length === 1 ? agentHref(group.agents[0]?.[0] ?? "") : "#/agents"}><span class="bd-e"><Icon icon={RobotIcon} size={12} />Agents</span><b>{group.agents.length}</b></a>{/if}
     {#if field !== "project"}<a href={named.length === 1 ? projectHref(named[0]?.[0] ?? "") : "#/projects"}><span class="bd-e"><Icon icon={FolderIcon} size={12} />Projects</span><b>{named.length}</b></a>{/if}
     {#if field !== "machine"}<a href={group.machines.length === 1 ? machineHref(group.machines[0]?.[0] ?? "") : "#/machines"}><span class="bd-e"><Icon icon={LaptopIcon} size={12} />Machines</span><b>{group.machines.length}</b></a>{/if}
@@ -112,7 +123,7 @@ function rowHref(chat: ChatSummary): string {
     <div class="c-main stack">
       {#if extra}{@render extra()}{/if}
       <section class="sec">
-        <div class="hd"><h2 class="h2"><Icon icon={ClockIcon} size={15} />Recent chats</h2><a class="a" href={searchHref({ [field]: value })} style:font-size="12.5px">All {chats.length.toLocaleString()}</a></div>
+        <div class="hd"><h2 class="h2"><Icon icon={ClockIcon} size={15} />Recent chats</h2><a class="a" href={searchHref({ [field]: selected })} style:font-size="12.5px">All {chats.length.toLocaleString()}</a></div>
         <div class="card pad0 list bd-card">
           {#each chats.slice(0, 6) as chat (chat.machine + chat.id)}
             {#if field === "machine"}
@@ -144,7 +155,7 @@ function rowHref(chat: ChatSummary): string {
       {#if field !== "project" && listed.length}
         <section class="sec"><h2 class="h2"><Icon icon={FolderIcon} size={15} />Projects</h2>
           <div class="card tight tally bd-card">
-            {#each listed.slice(0, 8) as [project, count] (project)}<a class="li" href={projectHref(project)} title={project}><Icon icon={FolderIcon} size={15} /><b class="g">{projectLabel(project)}</b><span class="num">{count.toLocaleString()}</span></a>{/each}
+            {#each listed.slice(0, 8) as [project, count] (project)}<a class="li" href={projectHref(project)} title={project}><Icon icon={FolderIcon} size={15} /><b class="g">{group.projectNames.get(project) ?? projectLabel(project)}</b><span class="num">{count.toLocaleString()}</span></a>{/each}
           </div>
         </section>
       {/if}

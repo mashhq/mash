@@ -1,10 +1,9 @@
 /**
- * Talking to Mash: finding the `mash` program and the desktop app, reading what
- * `mash search --live`, `mash list-chats` and `mash view` answer, and the
- * mash:// links that open a chat in the Mash desktop app. Everything here is
- * plain data in and out, so it is tested without Raycast.
+ * Talking to Mash: reading what `mash search --live`, `mash list-chats` and
+ * `mash view` answer, and the mash:// links that open a chat in the Mash
+ * desktop app. Finding the `mash` program and the app is in locate.ts.
+ * Everything here is plain data in and out, so it is tested without Raycast.
  */
-import { join } from "node:path";
 
 /**
  * One chat in the list: either a chat that mentions what was typed, at its best
@@ -19,6 +18,8 @@ export interface Hit {
   readonly title: string;
   readonly agent: string;
   readonly project: string;
+  /** The project the chat belongs to, by name, from a Mash that groups chats by project. */
+  readonly projectName?: string;
   readonly updatedAt: Date | undefined;
   readonly passage: string;
   /** The machine a result came from, when it is not this one. */
@@ -89,61 +90,6 @@ export interface ChatView {
 export interface Glimpse {
   readonly message: Message;
   readonly match: boolean;
-}
-
-/**
- * Where the Mash desktop app can be installed: the Applications folder for
- * everyone, or the one in the reader's home folder. The app is what opens
- * mash:// links.
- */
-export function appLocations(home: string): string[] {
-  return ["/Applications/Mash.app", join(home, "Applications/Mash.app")];
-}
-
-/** Whether the Mash desktop app is installed. */
-export function hasDesktopApp(home: string, exists: (path: string) => boolean): boolean {
-  return appLocations(home).some(exists);
-}
-
-/**
- * Where Mash's install methods put `mash`, in the order to try. Raycast starts
- * commands with a short PATH, so the usual places are named outright.
- */
-export function installLocations(home: string): string[] {
-  return [
-    join(home, ".local/bin/mash"), // the install script
-    "/opt/homebrew/bin/mash", // Homebrew on Apple silicon
-    "/usr/local/bin/mash", // Homebrew on Intel, and manual installs
-    join(home, ".cargo/bin/mash"), // cargo-binstall
-    join(home, ".local/share/mise/shims/mash"), // mise
-    // the engine inside the desktop app
-    ...appLocations(home).map((app) => join(app, "Contents/MacOS/mash")),
-  ];
-}
-
-/**
- * The `mash` to run: the file the reader chose, else the first installed.
- * Raycast's file picker gives a full path, or nothing when no file is chosen;
- * a path kept from when the preference was typed may still start with `~`.
- */
-export function findMash(
-  configured: string | undefined,
-  home: string,
-  exists: (path: string) => boolean,
-): string | undefined {
-  const chosen = configured?.trim();
-  if (!chosen) return installLocations(home).find(exists);
-  const path = chosen === "~" || chosen.startsWith("~/") ? join(home, chosen.slice(1)) : chosen;
-  return exists(path) ? path : undefined;
-}
-
-/**
- * The environment every `mash` the extension runs gets: Mash names the caller
- * of each command in its usage log from `MASH_CLIENT`, so Raycast's searches
- * and reads are told apart from ones typed in a terminal.
- */
-export function mashEnvironment(base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  return { ...base, MASH_CLIENT: "raycast" };
 }
 
 /**
@@ -239,6 +185,7 @@ function hitFromRow(row: Record<string, unknown>): Hit[] {
       title: chatTitle(row),
       agent: text(row.provider),
       project: text(row.project),
+      ...(typeof row.project_name === "string" && row.project_name ? { projectName: row.project_name } : {}),
       updatedAt: typeof row.updated_at === "number" ? new Date(row.updated_at) : undefined,
       passage: text(match?.snippet).trim(),
       ...(typeof row.node_id === "string" && row.node_id ? { machine: row.node_id } : {}),
@@ -342,6 +289,7 @@ export function parseChats(stdout: string): Hit[] {
         title: chatTitle(row),
         agent: text(row.provider),
         project: text(row.project),
+        ...(typeof row.project_name === "string" && row.project_name ? { projectName: row.project_name } : {}),
         updatedAt: typeof row.updated_at === "number" ? new Date(row.updated_at) : undefined,
         passage: "",
         ...subagentMark(row),
@@ -409,6 +357,7 @@ export function speaker(role: string, agent: string): string {
 }
 
 export * from "./links";
+export * from "./locate";
 export { literal, quoted, rendered } from "./markdown";
 export { byActivity, lastActive } from "./activity";
 export { type ChatPosition, chatPosition, messageCount } from "./position";

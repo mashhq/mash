@@ -9,6 +9,8 @@ const chat = (id: string, patch: Partial<ChatSummary> = {}): ChatSummary => ({
   agent: "codex",
   machine: "xenia",
   project: "/home/me/mash",
+  projectKey: "/home/me/mash",
+  projectName: "mash",
   updatedAt: "",
   updatedMs: Date.UTC(2026, 10, 12, 5),
   ...patch,

@@ -6,7 +6,17 @@ export interface ChatSummary {
   readonly title: string;
   readonly agent: Agent;
   readonly machine: string;
+  /** The folder the chat ran in, as the agent recorded it. */
   readonly project: string;
+  /**
+   * The project it belongs to: its repository's address, or its main
+   * checkout's folder on its machine, followed through the project's aliases,
+   * so a renamed repository's chats and a worktree's share one key. The
+   * folder for a chat the service has not resolved. Empty without either.
+   */
+  readonly projectKey: string;
+  /** What that project is called. */
+  readonly projectName: string;
   readonly updatedAt: string;
   readonly messageCount?: number;
   readonly updatedMs?: number;

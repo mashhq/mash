@@ -10,7 +10,7 @@ import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { projectLabel, whenLabel } from "../lib/browse";
+import { whenLabel } from "../lib/browse";
 import { plainTitle } from "../lib/markdown";
 import { saidText } from "../lib/message";
 import { label, type NativeRecord } from "../lib/records";
@@ -54,12 +54,12 @@ let {
 const now = Date.now();
 // How many chats the project holds, for the list's heading.
 const projectCount = $derived(
-  chat ? sessions.filter((session) => session.project === chat.project).length : 0,
+  chat ? sessions.filter((session) => session.projectKey === chat.projectKey).length : 0,
 );
 // Other chats from the same project, with this one kept in view.
 const projectSessions = $derived.by(() => {
   if (!chat) return [];
-  const same = sessions.filter((session) => session.project === chat.project).slice(0, 6);
+  const same = sessions.filter((session) => session.projectKey === chat.projectKey).slice(0, 6);
   // Compared by identity, not by object: the catalogue's two lists are copied apart.
   const listed = same.some((session) => session.id === chat.id && session.machine === chat.machine);
   return listed ? same : [chat, ...same.slice(0, 5)];
@@ -68,8 +68,8 @@ const projectSessions = $derived.by(() => {
 
 <nav class="sess" aria-label="Prompts and sessions">
   {#if closable}<button class="btn sessclose" type="button" onclick={onclose}><Icon icon={XIcon} size={15} />Back to chat</button>{/if}
-  {#if chat?.project}
-    <h2 class="cs-h"><a href={projectHref(chat.project)}><Icon icon={FolderIcon} size={14} /><span>{projectLabel(chat.project)}</span></a><span class="cs-n" title="{projectCount.toLocaleString()} chat{projectCount === 1 ? '' : 's'}"><Icon icon={ChatIcon} size={12} />{projectCount.toLocaleString()}<span class="vh">{projectCount === 1 ? " chat" : " chats"}</span></span></h2>
+  {#if chat?.projectKey}
+    <h2 class="cs-h"><a href={projectHref(chat.projectKey)}><Icon icon={FolderIcon} size={14} /><span>{chat.projectName}</span></a><span class="cs-n" title="{projectCount.toLocaleString()} chat{projectCount === 1 ? '' : 's'}"><Icon icon={ChatIcon} size={12} />{projectCount.toLocaleString()}<span class="vh">{projectCount === 1 ? " chat" : " chats"}</span></span></h2>
   {/if}
   {#if projectSessions.length}
     <div class="cs-l">

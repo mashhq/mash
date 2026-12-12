@@ -20,6 +20,8 @@ function chat(id: string, extra: Partial<ChatSummary> = {}): ChatSummary {
     agent: "claude-code",
     machine: "laptop",
     project: "/repo",
+    projectKey: "/repo",
+    projectName: "repo",
     updatedAt: "",
     ...extra,
   };

@@ -34,6 +34,9 @@ const machines = $derived.by(() => {
       agents: [],
       machines: [],
       projects: [],
+      projectNames: new Map(),
+      folders: [],
+      name: own,
     });
   return grouped;
 });

@@ -249,7 +249,7 @@ export default function Command(props: LaunchProps<{ arguments: Arguments.Search
               icon={{ value: agentIcon(hit.agent), tooltip: agentName(hit.agent) }}
               title={byMessage ? hit.passage.replace(/\s+/g, " ") || hit.title : hit.title}
               // Beside the glance a row has half the width, and the pane says the rest.
-              subtitle={glancing ? undefined : projectName(hit.project)}
+              subtitle={glancing ? undefined : hit.projectName || projectName(hit.project)}
               accessories={glancing ? undefined : hitAccessories(hit)}
               detail={
                 !glancing ? undefined : rowId(hit, byMessage) === (selected ?? firstId) ? (

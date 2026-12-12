@@ -109,7 +109,7 @@ const age = $derived.by(() => {
         {#if chat}
           <a class="ch-a" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}</a>
           <a class="ch-a" href={machineHref(chat.machine)}>{chat.machine}</a>
-          {#if chat.project}<a class="ch-a ch-p" href={projectHref(chat.project)} title={chat.project}>{folder}</a>{/if}
+          {#if chat.project}<a class="ch-a ch-p" href={projectHref(chat.projectKey || chat.project)} title={chat.project}>{folder}</a>{/if}
           <SubagentState {chat} />
         {:else}<span class="mtx">{machine}</span>{/if}
         {#if total}<span class="mtx">{total.toLocaleString()} message{total === 1 ? "" : "s"}</span>{/if}

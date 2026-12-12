@@ -1,4 +1,5 @@
 import { attachments, type Source } from "./attachments";
+import { projectLabel } from "./browse";
 import type { Answer, ReadPath, Wire } from "./routes";
 import type { Applied } from "./search";
 import { check } from "./session.svelte";
@@ -66,6 +67,8 @@ function chat(row: Wire["Chat"] | Wire["ChatHit"], localNode: string): ChatSumma
     agent: row.provider,
     machine: row.node_id ?? localNode,
     project: row.project ?? "",
+    projectKey: row.project_key ?? row.project ?? "",
+    projectName: row.project_name ?? projectLabel(row.project ?? ""),
     updatedAt: date(updatedMs),
     ...(updatedMs === undefined ? {} : { updatedMs }),
     ...(createdMs === undefined ? {} : { createdMs }),
@@ -157,7 +160,10 @@ export function browse(
   const kept = (chat: ChatSummary) =>
     (!filters.agents.length || filters.agents.includes(chat.agent)) &&
     (!filters.machines.length || filters.machines.includes(chat.machine)) &&
-    (!filters.projects.length || filters.projects.includes(chat.project)) &&
+    // A project is chosen by its key; a link from before projects names a folder.
+    (!filters.projects.length ||
+      filters.projects.includes(chat.projectKey) ||
+      filters.projects.includes(chat.project)) &&
     (filters.days === null ||
       (chat.updatedMs !== undefined && chat.updatedMs >= now - filters.days * 86_400_000));
   const listed = catalog.chats.filter(kept);
