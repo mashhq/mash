@@ -27,6 +27,13 @@ pub fn configure(text: &str, choices: &Choices) -> Result<String, AppError> {
     super::document::configure(text, choices)
 }
 
+/// Connect a kept configuration to `shared`, changing nothing else in it.
+/// Unlike [`configure`], it does not ask for history locations: the ones it
+/// names, if any, were chosen earlier.
+pub fn connect(text: &str, shared: super::SharedConfig) -> Result<String, AppError> {
+    super::document::with_shared(text, shared)
+}
+
 /// Default history locations that exist on this machine, per provider.
 pub fn detect() -> Result<ProviderRoots, AppError> {
     let directories = BaseDirs::new()
