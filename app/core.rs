@@ -17,6 +17,7 @@ mod memory;
 mod models;
 mod operation;
 pub mod output;
+mod projects;
 mod query;
 pub mod search;
 #[cfg(test)]
@@ -266,6 +267,9 @@ async fn dispatch(
         | Operation::RecordQueue(_)
         | Operation::Records(_)
         | Operation::Record(_)) => memory::read(read, configuration).await,
+        project @ (Operation::Projects(_) | Operation::ProjectChange(_)) => {
+            projects::run(project, configuration).await
+        }
         Operation::ExtractRecords(request) => {
             crate::shared::client::records::extract(required_shared(configuration)?, &request)
                 .await

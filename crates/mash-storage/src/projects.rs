@@ -1,17 +1,17 @@
-//! Projects: one named thing that chats and memory belong to, known by its
-//! identifiers. A repository address identifies it on every machine, a folder
-//! on one. What a client uploaded is never rewritten: the service derives
-//! each chat's and record's project from these identifiers.
+//! Projects: what memory (and, later, chats) belongs to. A project's key is
+//! its repository address in one spelling. An alias makes an earlier address
+//! of the repository, a fork, or a folder on one machine part of a project.
+//! Nothing is stored on a chat or a record: a read resolves its scope
+//! through the aliases, and removing an alias undoes it.
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
 use crate::AppError;
 use crate::records::Scope;
 
-pub mod changes;
-pub mod rules;
+pub mod aliases;
 
-pub use changes::{Change, Changed};
+pub use aliases::Aliases;
 
 /// Which kind of thing identifies a project.
 #[derive(
@@ -150,79 +150,6 @@ impl Source {
     }
 }
 
-/// Why an identifier is attached. The list grows: a value this build does
-/// not know reads as `unknown`.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "ProjectAttachReason")]
-pub enum Reason {
-    /// The first time this address was seen; it began the project.
-    FirstSeen,
-    /// A chat ran in this folder under the project's address.
-    SeenWithRepository,
-    /// A new address in a folder of the project that kept the repository's
-    /// name or owner: a rename or a transfer.
-    SameFolder,
-    /// A client reported this folder as a checkout of the project's address.
-    Checkout,
-    /// The person attached it.
-    Person,
-    #[serde(other)]
-    #[schemars(skip)]
-    Unknown,
-}
-
-impl Reason {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::FirstSeen => "first_seen",
-            Self::SeenWithRepository => "seen_with_repository",
-            Self::SameFolder => "same_folder",
-            Self::Checkout => "checkout",
-            Self::Person => "person",
-            Self::Unknown => "unknown",
-        }
-    }
-
-    pub fn parse(name: &str) -> Self {
-        serde_json::from_value(serde_json::Value::String(name.into())).unwrap_or(Self::Unknown)
-    }
-}
-
-/// Why two identifiers may be one project. Never a name alone. The list
-/// grows: a value this build does not know reads as `unknown`.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
-)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "ProjectEvidence")]
-pub enum Evidence {
-    /// One checkout has both addresses as remotes, as a fork has its upstream.
-    OtherRemote,
-    /// The folder's address changed and kept neither name nor owner.
-    PreviousAddress,
-    /// A chat ran in a folder of one project under the address of another.
-    SameFolderTwoProjects,
-    #[serde(other)]
-    #[schemars(skip)]
-    Unknown,
-}
-
-impl Evidence {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::OtherRemote => "other_remote",
-            Self::PreviousAddress => "previous_address",
-            Self::SameFolderTwoProjects => "same_folder_two_projects",
-            Self::Unknown => "unknown",
-        }
-    }
-
-    pub fn parse(name: &str) -> Self {
-        serde_json::from_value(serde_json::Value::String(name.into())).unwrap_or(Self::Unknown)
-    }
-}
-
 /// A colour from the dashboard's palette roles.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "ProjectColour")]
@@ -246,16 +173,6 @@ pub enum Colour {
 }
 
 impl Colour {
-    /// The colours Mash gives by itself, in order.
-    pub const DEFAULTS: [Self; 6] = [
-        Self::Chart1,
-        Self::Chart2,
-        Self::Chart3,
-        Self::Chart4,
-        Self::Chart5,
-        Self::Chart6,
-    ];
-
     pub fn name(self) -> String {
         serde_json::to_value(self)
             .ok()
@@ -268,11 +185,14 @@ impl Colour {
     }
 }
 
-/// A project as it appears beside a chat or a record.
+/// A project as it appears beside a record: its key, and the name, colour
+/// and icon the person gave it. Without a name it is called after its
+/// repository.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "ProjectReference")]
 pub struct Reference {
-    pub id: String,
+    /// The repository address key, such as `github.com/owner/name`.
+    pub key: String,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<Colour>,
@@ -281,41 +201,49 @@ pub struct Reference {
     pub icon: Option<String>,
 }
 
-/// One identifier of a project, with how it came to be attached.
+impl Reference {
+    /// A project nobody named: called after its repository.
+    pub fn unnamed(key: &str) -> Self {
+        Self {
+            key: key.to_owned(),
+            name: mash_model::project::name(key).to_owned(),
+            colour: None,
+            icon: None,
+        }
+    }
+}
+
+/// One alias: an earlier address, a fork or a folder that belongs to a
+/// project.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[schemars(rename = "ProjectAttached")]
-pub struct Attached {
+#[schemars(rename = "ProjectAlias")]
+pub struct Alias {
     pub identifier: Identifier,
+    /// `detected` for a rename Mash saw; `confirmed` for one the person made.
     pub source: Source,
-    pub reason: Reason,
     /// Unix milliseconds.
-    pub attached_at: i64,
+    pub created_at: i64,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub struct Project {
-    pub id: String,
+    pub key: String,
     pub name: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub colour: Option<Colour>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub icon: Option<String>,
-    /// Repository addresses first, then folders by machine.
-    pub identifiers: Vec<Attached>,
-    /// Chats and live records that belong to it, across the group.
+    /// What else it is known by: earlier addresses first, then folders.
+    pub aliases: Vec<Alias>,
+    /// Chats and live records under its key or any alias, across the group.
     pub chats: u64,
     pub records: u64,
-    pub created_at: i64,
-    pub updated_at: i64,
-    /// The project this one was merged into; its identifiers moved there.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub merged_into: Option<String>,
 }
 
 impl Project {
     pub fn reference(&self) -> Reference {
         Reference {
-            id: self.id.clone(),
+            key: self.key.clone(),
             name: self.name.clone(),
             colour: self.colour,
             icon: self.icon.clone(),
@@ -323,43 +251,45 @@ impl Project {
     }
 }
 
-/// Two identifiers that may be one project, for the person to join or keep
-/// separate. Nothing is joined until they say so.
+/// A folder whose chats ran under repository addresses that are not one
+/// project: worth a look, and joined only by the person.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[schemars(rename = "ProjectSuggestion")]
-pub struct Suggestion {
-    pub reason: Evidence,
-    pub identifier: Identifier,
-    pub project: Reference,
-    pub other: Identifier,
-    pub other_project: Reference,
-    /// When the two were first seen together (Unix ms).
-    pub since: i64,
+#[schemars(rename = "ProjectCase")]
+pub struct Case {
+    pub node_id: String,
+    pub folder: String,
+    /// The projects seen there, the one of the newest chat last.
+    pub projects: Vec<Seen>,
+}
+
+/// One project a folder was seen under.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[schemars(rename = "ProjectSeen")]
+pub struct Seen {
+    pub key: String,
+    /// Live records saved under it or its aliases.
+    pub records: u64,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "ProjectListRequest")]
-pub struct List {
-    /// Also list projects that were merged into another.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub include_merged: bool,
-}
+pub struct List {}
 
-/// The most projects one answer carries.
+/// The most projects, and the most cases, one answer carries.
 pub const LIMIT: usize = 512;
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "ProjectListing")]
 pub struct Listing {
-    /// Most active first.
+    /// Most records first.
     pub projects: Vec<Project>,
-    pub suggestions: Vec<Suggestion>,
-    /// More projects exist than the answer carries.
+    /// Folders seen under addresses that are not one project.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cases: Vec<Case>,
+    /// More exist than the answer carries.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub truncated: bool,
-    /// Rises with every change to a project or to what belongs to one.
-    pub revision: i64,
 }
 
 /// Where a client is: the checkout it runs in, read with the user's own
@@ -368,7 +298,7 @@ pub struct Listing {
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "ProjectPlace")]
 pub struct Place {
-    /// The checkout's top folder, or the working folder outside Git.
+    /// The checkout's top folder.
     pub folder: String,
     /// The main checkout, when `folder` is a linked Git worktree of it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -376,25 +306,55 @@ pub struct Place {
     /// The address of the `origin` remote.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<String>,
-    /// The other remotes' addresses, at most eight.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    #[schemars(length(max = 8))]
-    pub remotes: Vec<String>,
 }
 
-/// The project a place belongs to, once the rules have seen it.
+/// The project a place belongs to.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "ProjectObserved")]
 pub struct Observed {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub project: Option<Reference>,
-    /// The project's other repository addresses: where earlier memory was
-    /// saved.
+    /// The other repository addresses that are part of it: where earlier
+    /// memory was saved.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub also: Vec<String>,
-    /// Open suggestions that name this project.
-    #[serde(default)]
-    pub suggestions: usize,
+}
+
+/// One of the person's decisions about a project, from any machine of the
+/// group. Each names the state it wants, so sending it twice is safe.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(rename = "ProjectChange")]
+pub enum Change {
+    /// Make an address or a folder part of a project: one alias.
+    Join {
+        identifier: Identifier,
+        /// The project's repository address, in any spelling.
+        project: String,
+    },
+    /// Remove an alias. An address Mash joined by itself then stands alone
+    /// and is not joined again.
+    Detach { identifier: Identifier },
+    /// Set the project's name, colour and icon; null clears one.
+    Describe {
+        project: String,
+        #[serde(default)]
+        name: Option<String>,
+        #[serde(default)]
+        colour: Option<Colour>,
+        #[serde(default)]
+        icon: Option<String>,
+    },
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[schemars(rename = "ProjectChanged")]
+pub struct Changed {
+    /// The project the change concerned, as it is now.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<Reference>,
+    /// False when everything already was as asked.
+    pub changed: bool,
 }
 
 pub fn valid_name(name: &str) -> Result<String, AppError> {

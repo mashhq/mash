@@ -28,6 +28,7 @@ mod insights;
 mod join;
 mod machines;
 mod presence;
+mod projects;
 mod reads;
 mod roster;
 mod routes;

@@ -200,6 +200,8 @@ pub fn render(
         Response::RecordMatches(value) => json(&mut out, "Record suggestions", value)?,
         Response::ExtractionCheckpoint(value) => json(&mut out, "Extraction checkpoint", value)?,
         Response::ExtractRecords(value) => json(&mut out, "Extracted records", value)?,
+        Response::Projects(value) => json(&mut out, "Projects", value)?,
+        Response::ProjectChanged(value) => json(&mut out, "Project change", value)?,
         Response::Search(value) => search(&mut out, &Search::from(value))?,
         Response::Query(value) => json(&mut out, "Query", value)?,
         Response::Analytics(value) => json(&mut out, "Analytics", value)?,

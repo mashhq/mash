@@ -16,12 +16,7 @@ pub struct List {
     pub shared: bool,
     pub node_id: Option<String>,
     pub cursor: Option<Cursor>,
-    /// Records saved under this scope, or under any address or folder of
-    /// the project it belongs to.
     pub scope: Option<Scope>,
-    /// Records of this project, by its ID.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub project: Option<String>,
     pub query: Option<String>,
     /// With `query`: find its words in the statement, reason or quotes
     /// instead of the exact phrase in the statement, and order by relevance

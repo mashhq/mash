@@ -22,9 +22,14 @@ pub(super) async fn read(
         Operation::RecordMatches(request) => client::matches(shared, &request)
             .await
             .map(Response::RecordMatches),
-        Operation::RecallRecords(request) => client::recall(shared, &request)
-            .await
-            .map(Response::RecallRecords),
+        Operation::RecallRecords(request) => {
+            if let Ok(directory) = std::env::current_dir() {
+                super::projects::observe_scope(shared, &request.scope, &directory).await;
+            }
+            client::recall(shared, &request)
+                .await
+                .map(Response::RecallRecords)
+        }
         Operation::RecordQueue(request) => {
             let mut queue = client::queue(shared, &request).await?;
             let entries = queue.items.iter_mut().flat_map(|item| &mut item.records);

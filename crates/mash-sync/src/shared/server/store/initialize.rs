@@ -45,8 +45,8 @@ pub async fn initialize(
     for identity in members {
         history.admit(identity).await?;
     }
-    // Rows stored before projects, or assigned by earlier rules.
-    history.derive_projects().await?;
+    // Renamed repositories that chats stored before projects show.
+    history.detect_renames().await?;
     let views = qdrant_index::Store::connect(
         (&url, &grpc_url),
         key.as_deref(),

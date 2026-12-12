@@ -216,6 +216,6 @@ pub(super) async fn finish_chat(
         .execute(&mut *connection)
         .await
         .map_err(database)?;
-    // Derived like turns: the chat's project, from what was uploaded.
-    super::projects::assign::chat(connection, identity, &chat.id).await
+    // A folder seen under a new address may be a renamed repository.
+    super::projects::chat(connection, identity, &chat.id).await
 }

@@ -77,6 +77,7 @@ impl HistoryStore {
             .map_err(database)?;
         let mut record = reading::read(&mut transaction, identity, request).await?;
         validity::stamp(&mut transaction, identity, &mut record).await?;
+        super::projects::stamp(&mut transaction, &identity.group_id, &mut [&mut record]).await?;
         if request.reads {
             reads::attach(
                 &mut transaction,

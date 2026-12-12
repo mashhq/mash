@@ -40,7 +40,6 @@ pub(super) async fn forget(
     let changed = sqlx::query("INSERT INTO mash.tombstones(group_id,node_id,provider,chat_id,forgotten_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
         .bind(&identity.group_id).bind(&identity.node_id).bind(provider).bind(id).bind(super::records::now()?)
         .execute(&mut *connection).await.map_err(database)?.rows_affected()>0;
-    let named = super::projects::forget::of_chat(connection, identity, id).await?;
     let records: Vec<String> = sqlx::query_scalar("SELECT DISTINCT record_id FROM mash.record_evidence WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).fetch_all(&mut *connection).await.map_err(database)?;
     for record in &records {
@@ -66,7 +65,8 @@ pub(super) async fn forget(
         .map_err(database)?;
     discard_attempts(connection, identity, id).await?;
     collect_attachments(connection, identity).await?;
-    super::projects::forget::prune(connection, identity, &named).await?;
+    // A rename only this chat showed goes with it.
+    super::projects::prune(connection, &identity.group_id).await?;
     let revision = revision
         .checked_add(i64::from(changed))
         .ok_or_else(|| AppError::usage("history revision exhausted"))?;

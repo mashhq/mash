@@ -15,6 +15,7 @@ mod catalog;
 mod coverage;
 mod fingerprints;
 mod forget;
+mod projects;
 mod readiness;
 mod records;
 mod replay;

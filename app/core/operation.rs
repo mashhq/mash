@@ -15,6 +15,8 @@ impl Operation {
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_) => "records",
+            Self::Projects(_) => "projects",
+            Self::ProjectChange(_) => "project_change",
             Self::Init(_) => "init",
             Self::Index(_) => "index",
             Self::ListChats { .. } | Self::DashboardCatalog { .. } => "list_chats",
@@ -61,6 +63,7 @@ impl Operation {
             | Self::Index(_)
             | Self::RecordMutation(_)
             | Self::ExtractRecords(_)
+            | Self::ProjectChange(_)
             | Self::Forget { .. }
             | Self::ModelsInstall
             | Self::ServiceStart { .. }
@@ -78,6 +81,7 @@ impl Operation {
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_)
+            | Self::Projects(_)
             | Self::ListChats { .. }
             | Self::DashboardCatalog { .. }
             | Self::ChatContext { .. }

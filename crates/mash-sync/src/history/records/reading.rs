@@ -17,7 +17,7 @@ pub(super) async fn read(
             "history pagination requires history=true, limit 1..20 and a positive before_revision; link_offset must be at most 100000",
         ));
     }
-    let (owner, scope, current_revision, project): (String,String,i64,Option<String>) = sqlx::query_as("SELECT owner,scope,revision,project_id FROM mash.records WHERE group_id=$1 AND node_id=$2 AND id=$3 AND NOT forgotten")
+    let (owner, scope, current_revision): (String,String,i64) = sqlx::query_as("SELECT owner,scope,revision FROM mash.records WHERE group_id=$1 AND node_id=$2 AND id=$3 AND NOT forgotten")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&request.id).fetch_optional(&mut *connection).await.map_err(database)?
         .ok_or_else(|| AppError::usage("record does not exist or was forgotten"))?;
     let rows: Vec<(i64,Json<records::Body>,i64)> = sqlx::query_as("SELECT revision,body,recorded_at FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND ($4 OR revision=$5) AND ($6::bigint IS NULL OR revision<$6) ORDER BY revision DESC LIMIT $7")
@@ -57,12 +57,6 @@ pub(super) async fn read(
         .bind(&identity.group_id).bind(&identity.node_id).bind(&request.id).bind(i64::try_from(request.link_offset).unwrap_or(100_001))
         .fetch_all(&mut *connection).await.map_err(database)?;
     let next_link_offset = (rows.len() > 128).then_some(request.link_offset + 128);
-    let project = match project {
-        Some(id) => {
-            crate::history::projects::reference(connection, &identity.group_id, &id).await?
-        }
-        None => None,
-    };
     let result = records::Record {
         node_id: Some(identity.node_id.clone()),
         id: request.id.clone(),
@@ -87,7 +81,7 @@ pub(super) async fn read(
         agent: None,
         matched: Vec::new(),
         reads: None,
-        project,
+        icon: None,
     };
     if records::encode(&result)?.len() > 16 * 1024 * 1024 {
         return Err(AppError::usage(

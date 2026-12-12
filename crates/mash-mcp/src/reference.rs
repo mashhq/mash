@@ -43,6 +43,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "get_extraction_checkpoint",
         ],
     ),
+    ("Group chats and records by project", &["projects"]),
     (
         "Set up and maintain",
         &[

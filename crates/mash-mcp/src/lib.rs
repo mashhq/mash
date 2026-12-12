@@ -338,7 +338,7 @@ impl Mash {
     /// The tools as agents see them: every tool the SDK registered, each with
     /// its input schema reduced to what a model needs to call it.
     pub(crate) fn tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        let mut router = Self::tool_router() + Self::analytics_router();
+        let mut router = Self::tool_router() + Self::analytics_router() + Self::projects_router();
         for route in router.map.values_mut() {
             route.attr.input_schema = std::sync::Arc::new(schema::plain(&route.attr.input_schema));
         }

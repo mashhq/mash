@@ -7,6 +7,8 @@ use mash_silver::{Chat, NormalizedMessage};
 use serde_json::json;
 
 const ORIGIN: &str = "https://example.test/project.git";
+/// The same repository after it moved to another owner, as SSH spells it.
+const MOVED: &str = "git@example.test:moved/Project.git";
 
 /// A chat in the project's repository where the person states a choice.
 fn decided() -> Chat {
@@ -41,8 +43,21 @@ fn save(fixture: &Fixture, operation: &str, record: &Value) {
     assert_ne!(saved["isError"], true, "{saved}");
 }
 
+fn git(directory: &std::path::Path, arguments: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(arguments)
+        .current_dir(directory)
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {arguments:?}");
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn status_reports_the_projects_memory_index_against_its_budget() {
+#[expect(
+    clippy::too_many_lines,
+    reason = "one checkout is followed from its first status through a moved repository and a worktree"
+)]
+async fn status_reports_the_projects_memory_index_and_follows_a_moved_repository() {
     let fixture = Fixture::new().await;
     fixture.service.seed(&decided()).await;
     save(
@@ -62,14 +77,8 @@ async fn status_reports_the_projects_memory_index_against_its_budget() {
     );
     let project = fixture.path().join("project");
     std::fs::create_dir_all(project.join("src")).unwrap();
-    for arguments in [&["init", "-q"][..], &["remote", "add", "origin", ORIGIN]] {
-        let git = std::process::Command::new("git")
-            .args(arguments)
-            .current_dir(&project)
-            .status()
-            .unwrap();
-        assert!(git.success());
-    }
+    git(&project, &["init", "-q"]);
+    git(&project, &["remote", "add", "origin", ORIGIN]);
 
     // The index an agent's session starts with, as recall returns it.
     let scope = json!({"kind": "repository", "identity": ORIGIN});
@@ -97,9 +106,14 @@ async fn status_reports_the_projects_memory_index_against_its_budget() {
         .output()
         .unwrap();
     let status: Value = serde_json::from_slice(&output.stdout).unwrap();
+    // The checkout's project, named after its repository until the person
+    // names it.
+    let named = status["memory"]["project"].clone();
+    assert_eq!(named["name"], "project", "{status}");
+    assert!(named["id"].as_str().unwrap().starts_with("prj_"));
     assert_eq!(
         status["memory"],
-        json!({"scope": scope, "records": 1, "needs_review": 1,
+        json!({"scope": scope, "project": named, "records": 1, "needs_review": 1,
             "index_bytes": shown.len(), "index_budget": 3072, "index_omitted": 0}),
         "{status}"
     );
@@ -107,11 +121,87 @@ async fn status_reports_the_projects_memory_index_against_its_budget() {
     let told = fixture.tool(&project, "status", &json!({}));
     let text = told["content"][0]["text"].as_str().unwrap();
     let expected = format!(
-        "Memory for repository {ORIGIN}: 1 in force · 1 to review · session index {} of 3072 bytes",
+        "Memory for project (repository {ORIGIN}): 1 in force · 1 to review · session index {} of 3072 bytes",
         shown.len()
     );
     assert!(text.contains(&expected), "{text}");
     assert_eq!(told["structuredContent"]["memory"], status["memory"]);
+
+    // The repository moves to another owner. Its memory was saved under the
+    // old address; the checkout's folder carries it to the new one, in
+    // status, in the session index and from a worktree of the checkout.
+    git(&project, &["remote", "set-url", "origin", MOVED]);
+    let output = fixture
+        .command(&["status"])
+        .current_dir(&project)
+        .output()
+        .unwrap();
+    let moved: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(moved["memory"]["project"], named, "{moved}");
+    assert_eq!(moved["memory"]["records"], 1);
+    assert_eq!(moved["memory"]["also"], json!(["example.test/project"]));
+    assert_eq!(
+        moved["memory"]["scope"],
+        json!({"kind": "repository", "identity": MOVED})
+    );
+    let told = fixture.tool(&project, "status", &json!({}));
+    let text = told["content"][0]["text"].as_str().unwrap();
+    assert!(
+        text.contains(&format!(
+            "Memory for project (repository {MOVED}): 1 in force"
+        )),
+        "{text}"
+    );
+    assert!(
+        text.contains("also saved under example.test/project"),
+        "{text}"
+    );
+    git(
+        &project,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.test",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ],
+    );
+    let linked = fixture.path().join("linked");
+    git(
+        &project,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            linked.to_str().unwrap(),
+            "-b",
+            "topic",
+        ],
+    );
+    let recalled = fixture.tool(
+        &linked,
+        "recall_records",
+        &json!({"scope": {"kind": "repository", "identity": MOVED}, "format": "index"}),
+    );
+    let answer = &recalled["structuredContent"];
+    assert_eq!(
+        answer["index"]["lines"][0]["statement"], "Use stock PostgreSQL.",
+        "{recalled}"
+    );
+    assert_eq!(answer["project"], named);
+    // Each record still says where it was saved.
+    let listed = fixture.tool(
+        &linked,
+        "list_records",
+        &json!({"scope": {"kind": "repository", "identity": MOVED}}),
+    );
+    let record = &listed["structuredContent"]["records"][0];
+    assert_eq!(record["scope"], scope, "{listed}");
+    assert_eq!(record["project"], named);
 
     // Outside a checkout there is no project to report.
     let output = fixture

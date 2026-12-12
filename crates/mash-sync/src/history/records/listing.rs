@@ -95,6 +95,8 @@ impl HistoryStore {
         if request.reads {
             reads::attach(&mut transaction, &identity.group_id, &mut found).await?;
         }
+        let mut listed: Vec<&mut records::Record> = found.iter_mut().collect();
+        crate::history::projects::stamp(&mut transaction, &identity.group_id, &mut listed).await?;
         transaction.commit().await.map_err(database)?;
         Ok(records::Page {
             records: found,
@@ -117,9 +119,6 @@ fn validate(request: &records::List) -> Result<usize, AppError> {
     }
     if let Some(query) = &request.query {
         records::bounded_text(query, 1024, "record query")?;
-    }
-    if let Some(project) = &request.project {
-        records::bounded(project, 128, "project ID")?;
     }
     if request.chats.len() > 50 {
         return Err(AppError::usage("record chats must name at most 50 chats"));
@@ -144,18 +143,15 @@ async fn page(
     timestamp: i64,
 ) -> Result<Vec<Found>, AppError> {
     let sql = format!(
-        "SELECT r.node_id,r.id,{statement},{rationale},{quote} FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ($2::text IS NULL OR r.node_id=$2) AND ($3::text IS NULL OR r.scope=$3 OR ($15::text IS NOT NULL AND r.project_id=$15 AND r.scope NOT LIKE '{{_kind_:_chat_%')) AND ($16::text IS NULL OR r.project_id=$16) AND ($4::text[] IS NULL OR position((SELECT string_agg(convert_to(lower(part),'UTF8'),decode('00','hex') ORDER BY ordinal) FROM unnest($4::text[]) WITH ORDINALITY AS parts(part,ordinal)) IN v.statement_lower)>0) AND ($5::jsonb IS NULL OR r.kind=$5 #>> '{{}}') AND ($6::jsonb IS NULL OR v.display_body->'details'->>'state'=$6 #>> '{{}}') AND ($7::jsonb IS NULL OR v.display_body->>'review'=$7 #>> '{{}}') AND ($8::text[] IS NULL OR EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.chat_id=ANY($8))) AND ($11::text IS NULL OR v.search_text@@to_tsquery('pg_catalog.simple'::regconfig,$11)) AND ($14::jsonb IS NULL OR (SELECT c.provider FROM mash.record_evidence e JOIN mash.chats c ON c.group_id=e.group_id AND c.node_id=e.node_id AND c.id=e.chat_id WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=1 ORDER BY coalesce(e.purpose='endorsement',false) DESC,e.position LIMIT 1)=$14 #>> '{{}}') ORDER BY ($11::text IS NOT NULL AND v.display_body->>'review'='established' AND v.display_body->'details'->>'state' IN ('accepted','active')) DESC,{score} DESC NULLS LAST,v.recorded_at DESC,r.node_id,r.id LIMIT $9 OFFSET $10",
+        "SELECT r.node_id,r.id,{statement},{rationale},{quote} FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ($2::text IS NULL OR r.node_id=$2) AND ($3::text[] IS NULL OR r.scope=ANY($3) OR (r.scope=ANY($15) AND r.node_id=$16)) AND ($4::text[] IS NULL OR position((SELECT string_agg(convert_to(lower(part),'UTF8'),decode('00','hex') ORDER BY ordinal) FROM unnest($4::text[]) WITH ORDINALITY AS parts(part,ordinal)) IN v.statement_lower)>0) AND ($5::jsonb IS NULL OR r.kind=$5 #>> '{{}}') AND ($6::jsonb IS NULL OR v.display_body->'details'->>'state'=$6 #>> '{{}}') AND ($7::jsonb IS NULL OR v.display_body->>'review'=$7 #>> '{{}}') AND ($8::text[] IS NULL OR EXISTS(SELECT 1 FROM mash.record_evidence e WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.chat_id=ANY($8))) AND ($11::text IS NULL OR v.search_text@@to_tsquery('pg_catalog.simple'::regconfig,$11)) AND ($14::jsonb IS NULL OR (SELECT c.provider FROM mash.record_evidence e JOIN mash.chats c ON c.group_id=e.group_id AND c.node_id=e.node_id AND c.id=e.chat_id WHERE e.group_id=r.group_id AND e.node_id=r.node_id AND e.record_id=r.id AND e.revision=1 ORDER BY coalesce(e.purpose='endorsement',false) DESC,e.position LIMIT 1)=$14 #>> '{{}}') ORDER BY ($11::text IS NOT NULL AND v.display_body->>'review'='established' AND v.display_body->'details'->>'state' IN ('accepted','active')) DESC,{score} DESC NULLS LAST,v.recorded_at DESC,r.node_id,r.id LIMIT $9 OFFSET $10",
         statement = search_text::matches('a', 12),
         rationale = search_text::matches('b', 12),
         quote = search_text::matches('c', 12),
         score = search_text::score(11, 13),
     );
-    let scoped = match &request.scope {
-        Some(scope) => crate::history::projects::assign::known(connection, identity, scope).await?,
-        None => None,
-    };
-    let named = match &request.project {
-        Some(id) => Some(crate::history::projects::live(connection, &identity.group_id, id).await?),
+    // A scope lists its project's records, whichever address they are under.
+    let covered = match &request.scope {
+        Some(scope) => Some(crate::history::projects::scoped(connection, identity, scope).await?),
         None => None,
     };
     let limit = request.limit.unwrap_or(20);
@@ -164,7 +160,7 @@ async fn page(
     sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(&identity.group_id)
         .bind(&request.node_id)
-        .bind(request.scope.as_ref().map(records::encode).transpose()?)
+        .bind(covered.as_ref().map(|covered| &covered.shared))
         .bind(phrase.map(|query| query.split('\0').collect::<Vec<_>>()))
         .bind(request.kind.map(Json))
         .bind(request.state.map(Json))
@@ -176,8 +172,8 @@ async fn page(
         .bind(words.map(|words| words.any.as_str()))
         .bind(timestamp)
         .bind(request.agent.map(Json))
-        .bind(scoped)
-        .bind(named)
+        .bind(covered.as_ref().map(|covered| &covered.local))
+        .bind(&identity.node_id)
         .fetch_all(connection)
         .await
         .map_err(database)

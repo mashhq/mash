@@ -1,132 +1,200 @@
-//! Projects in the history database: the group's identifiers and the
-//! person's decisions, and the `project_id` the service derives for every
-//! chat and record from them. What a client uploaded is never rewritten.
+//! Projects in the history database: the group's aliases and the names the
+//! person gave. Which project a record belongs to is never stored: a read
+//! resolves its scope through the aliases (`crate::projects::Aliases`).
 //!
-//! Every writer here holds at least its own machine row
-//! (`HistoryStore::write`); a decision holds every machine row of the group,
-//! taken in `node_id` order. Creating a project or an identifier also takes
-//! the group's advisory lock, always after the machine rows, so two machines
-//! that see a new address at once create one project.
+//! The service writes an alias by itself in one case, a rename: the same
+//! folder on one machine seen under a new repository address that kept the
+//! repository's name or its owner. Every alias is one row inserted only if
+//! absent, so writers on different machines need no lock between them.
 use super::{HistoryStore, database};
-use crate::{AppError, projects, shared::server::Identity};
-use sqlx::{PgConnection, Postgres, Transaction};
+use crate::projects::{Aliases, Colour, Key, Kind, Reference, aliases::renames};
+use crate::{AppError, records, shared::server::Identity};
+use mash_model::project;
+use sqlx::PgConnection;
+use std::collections::{BTreeMap, HashMap};
 
-pub(super) mod assign;
 mod change;
-mod derive;
-pub(super) mod forget;
 mod listing;
-mod observe;
-pub(super) mod state;
-#[cfg(test)]
-mod tests;
+mod reads;
 
-pub(super) use listing::reference;
+pub(super) use reads::{Scoped, scoped, stamp};
 
-/// Serialize creation of projects and identifiers within one group, for the
-/// rest of the transaction.
-pub(super) async fn lock(connection: &mut PgConnection, group: &str) -> Result<(), AppError> {
-    sqlx::query("SELECT pg_advisory_xact_lock(hashtextextended('mash.projects:'||$1,0))")
-        .bind(group)
-        .execute(connection)
-        .await
-        .map_err(database)?;
+fn kind(name: &str) -> Result<Kind, AppError> {
+    Kind::parse(name).ok_or_else(|| AppError::database_data("invalid project alias kind"))
+}
+
+/// The group's aliases.
+pub(super) async fn aliases(
+    connection: &mut PgConnection,
+    group: &str,
+) -> Result<Aliases, AppError> {
+    let rows: Vec<(String, String, String, String)> = sqlx::query_as(
+        "SELECT kind,node_id,value,project_key FROM mash.project_aliases WHERE group_id=$1",
+    )
+    .bind(group)
+    .fetch_all(connection)
+    .await
+    .map_err(database)?;
+    let mut found = Vec::new();
+    for (name, node, value, project) in rows {
+        let key = Key {
+            kind: kind(&name)?,
+            node,
+            value,
+        };
+        found.push((key, project));
+    }
+    Ok(Aliases::new(found))
+}
+
+/// What the person called the group's projects, by key.
+async fn described(
+    connection: &mut PgConnection,
+    group: &str,
+) -> Result<HashMap<String, Reference>, AppError> {
+    let rows: Vec<(String, Option<String>, Option<String>, Option<String>)> =
+        sqlx::query_as("SELECT key,name,colour,icon FROM mash.projects WHERE group_id=$1")
+            .bind(group)
+            .fetch_all(connection)
+            .await
+            .map_err(database)?;
+    Ok(rows
+        .into_iter()
+        .map(|(key, name, colour, icon)| {
+            let reference = Reference {
+                name: name.unwrap_or_else(|| project::name(&key).to_owned()),
+                colour: colour.as_deref().and_then(Colour::parse),
+                icon,
+                key: key.clone(),
+            };
+            (key, reference)
+        })
+        .collect())
+}
+
+/// One address seen in a folder, with when it was last seen there.
+type Sighting = (Option<Vec<u8>>, Option<Vec<u8>>, i64);
+
+fn text(bytes: Option<&Vec<u8>>) -> Option<&str> {
+    bytes.and_then(|bytes| std::str::from_utf8(bytes).ok())
+}
+
+/// The address keys seen in `folder`, the one seen most recently last.
+fn history(sightings: &[Sighting], folder: &str) -> Vec<String> {
+    let mut seen: BTreeMap<String, i64> = BTreeMap::new();
+    for (path, repository, at) in sightings {
+        let here = text(path.as_ref()).and_then(project::folder);
+        let address = text(repository.as_ref()).and_then(project::address);
+        if let (Some(address), true) = (address, here.as_deref() == Some(folder)) {
+            let last = seen.entry(address).or_insert(*at);
+            *last = (*last).max(*at);
+        }
+    }
+    let mut ordered: Vec<(i64, String)> = seen.into_iter().map(|(key, at)| (at, key)).collect();
+    ordered.sort();
+    ordered.into_iter().map(|(_, key)| key).collect()
+}
+
+/// Write the aliases a folder's addresses imply. A row that exists stays as
+/// it is: what the person decided, and an address they detached, are never
+/// overwritten.
+async fn join(
+    connection: &mut PgConnection,
+    group: &str,
+    addresses: &[String],
+) -> Result<(), AppError> {
+    for (from, to) in renames(addresses) {
+        sqlx::query("INSERT INTO mash.project_aliases(group_id,kind,node_id,value,project_key,source,created_at) VALUES($1,'repository','',$2,$3,'detected',$4) ON CONFLICT DO NOTHING")
+            .bind(group).bind(from).bind(to).bind(super::records::now()?)
+            .execute(&mut *connection).await.map_err(database)?;
+    }
+    Ok(())
+}
+
+/// After a chat is written: if its folder has now been seen under more than
+/// one address on this machine, join the earlier ones that were renamed.
+pub(super) async fn chat(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    id: &str,
+) -> Result<(), AppError> {
+    let sightings: Vec<Sighting> = sqlx::query_as("SELECT o.project,o.repository,max(coalesce(o.updated_at,o.created_at,0)) FROM mash.chats c JOIN mash.chats o ON o.group_id=c.group_id AND o.node_id=c.node_id AND o.project=c.project WHERE c.group_id=$1 AND c.node_id=$2 AND c.id=$3 AND c.repository IS NOT NULL AND o.repository IS NOT NULL GROUP BY 1,2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    let Some(folder) = sightings
+        .first()
+        .and_then(|(path, ..)| text(path.as_ref()))
+        .and_then(project::folder)
+    else {
+        return Ok(());
+    };
+    let addresses = history(&sightings, &folder);
+    if addresses.len() > 1 {
+        join(connection, &identity.group_id, &addresses).await?;
+    }
     Ok(())
 }
 
 impl HistoryStore {
-    /// A transaction that holds every machine row of the group and its
-    /// project lock: no chat or record of the group is written beside it.
-    pub(super) async fn write_group(
-        &self,
-        group: &str,
-    ) -> Result<Transaction<'_, Postgres>, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(database)?;
-        sqlx::query(
-            "SELECT node_id FROM mash.machines WHERE group_id=$1 ORDER BY node_id FOR UPDATE",
-        )
-        .bind(group)
-        .execute(&mut *transaction)
-        .await
-        .map_err(database)?;
-        lock(&mut transaction, group).await?;
-        Ok(transaction)
-    }
-
-    /// The group's project revision: it rises with every change to a
-    /// project, an identifier or what belongs to a project.
-    pub async fn project_revision(&self, identity: &Identity) -> Result<i64, AppError> {
-        state::revision(
-            &mut *self.pool.acquire().await.map_err(database)?,
-            &identity.group_id,
-        )
-        .await
+    /// Join the renames stored chats show, for every group: once when the
+    /// service starts, for chats stored before projects existed.
+    pub async fn detect_renames(&self) -> Result<(), AppError> {
+        let rows: Vec<(String, String, Option<Vec<u8>>, Option<Vec<u8>>, i64)> = sqlx::query_as("SELECT c.group_id,c.node_id,c.project,c.repository,max(coalesce(c.updated_at,c.created_at,0)) FROM mash.chats c WHERE c.repository IS NOT NULL AND c.project IS NOT NULL AND EXISTS(SELECT 1 FROM mash.chats o WHERE o.group_id=c.group_id AND o.node_id=c.node_id AND o.project=c.project AND o.repository IS DISTINCT FROM c.repository AND o.repository IS NOT NULL) GROUP BY 1,2,3,4")
+            .fetch_all(&self.pool).await.map_err(database)?;
+        let mut folders: BTreeMap<(String, String, String), Vec<Sighting>> = BTreeMap::new();
+        for (group, node, path, repository, at) in rows {
+            let Some(folder) = text(path.as_ref()).and_then(project::folder) else {
+                continue;
+            };
+            folders
+                .entry((group, node, folder))
+                .or_default()
+                .push((path, repository, at));
+        }
+        let mut connection = self.pool.acquire().await.map_err(database)?;
+        for ((group, _, folder), sightings) in folders {
+            join(&mut connection, &group, &history(&sightings, &folder)).await?;
+        }
+        Ok(())
     }
 }
 
-/// The project a read's scope names.
-pub(super) struct Scoped {
-    pub(super) reference: projects::Reference,
-    /// Whether records saved under a folder are recalled on other machines:
-    /// only in a project known by folders alone. Where a repository address
-    /// names the project, a record saved under a path is that machine's.
-    pub(super) folders_travel: bool,
-}
-
-/// The project a read's scope names, attaching nothing: none for a scope no
-/// project is known by.
-pub(super) async fn of_scope(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    scope: &crate::records::Scope,
-) -> Result<Option<Scoped>, AppError> {
-    let Some(id) = assign::known(connection, identity, scope).await? else {
-        return Ok(None);
-    };
-    let addressed: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.project_identifiers WHERE group_id=$1 AND project_id=$2 AND kind='repository')")
-        .bind(&identity.group_id).bind(&id).fetch_one(&mut *connection).await.map_err(database)?;
-    Ok(reference(connection, &identity.group_id, &id)
-        .await?
-        .map(|reference| Scoped {
-            reference,
-            folders_travel: !addressed,
-        }))
-}
-
-/// The live project an ID names, following merges; the ID itself when no
-/// project has it, which then matches nothing.
-pub(super) async fn live(
-    connection: &mut PgConnection,
-    group: &str,
-    id: &str,
-) -> Result<String, AppError> {
-    let mut current = id.to_owned();
-    for _ in 0..16 {
-        let next: Option<Option<String>> =
-            sqlx::query_scalar("SELECT merged_into FROM mash.projects WHERE group_id=$1 AND id=$2")
-                .bind(group)
-                .bind(&current)
-                .fetch_optional(&mut *connection)
-                .await
-                .map_err(database)?;
-        match next.flatten() {
-            Some(next) => current = next,
-            None => break,
+/// Forgetting a chat or a record also forgets a rename only it showed: a
+/// detected alias whose address no retained chat or record names any more.
+/// What the person joined stays until they detach it.
+pub(super) async fn prune(connection: &mut PgConnection, group: &str) -> Result<(), AppError> {
+    let detected: Vec<String> = sqlx::query_scalar("SELECT value FROM mash.project_aliases WHERE group_id=$1 AND kind='repository' AND source='detected'")
+        .bind(group).fetch_all(&mut *connection).await.map_err(database)?;
+    if detected.is_empty() {
+        return Ok(());
+    }
+    let mut named: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
+    let repositories: Vec<Vec<u8>> = sqlx::query_scalar(
+        "SELECT DISTINCT repository FROM mash.chats WHERE group_id=$1 AND repository IS NOT NULL",
+    )
+    .bind(group)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
+    named.extend(
+        repositories
+            .iter()
+            .filter_map(|bytes| text(Some(bytes)).and_then(project::address)),
+    );
+    let scopes: Vec<String> = sqlx::query_scalar("SELECT DISTINCT scope FROM mash.records WHERE group_id=$1 AND NOT forgotten AND scope LIKE '{_kind_:_repository_%'")
+        .bind(group).fetch_all(&mut *connection).await.map_err(database)?;
+    for scope in scopes {
+        if let Ok(records::Scope::Repository { identity }) = records::decode(&scope) {
+            named.extend(project::address(&identity));
         }
     }
-    Ok(current)
-}
-
-/// A new opaque project ID.
-fn new_id() -> Result<String, AppError> {
-    Ok(format!("prj_{}", &super::token()?[..20]))
-}
-
-fn masked(value: &str) -> String {
-    crate::redaction::Policy::ON.text(value)
-}
-
-fn kind(name: &str) -> Result<projects::Kind, AppError> {
-    projects::Kind::parse(name)
-        .ok_or_else(|| AppError::database_data("invalid project identifier kind"))
+    let gone: Vec<String> = detected
+        .into_iter()
+        .filter(|address| !named.contains(address))
+        .collect();
+    if !gone.is_empty() {
+        sqlx::query("DELETE FROM mash.project_aliases WHERE group_id=$1 AND kind='repository' AND source='detected' AND value=ANY($2)")
+            .bind(group).bind(&gone).execute(connection).await.map_err(database)?;
+    }
+    Ok(())
 }

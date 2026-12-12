@@ -4,6 +4,9 @@ use mash_app::core::{Operation, output::Detail};
 use mash_model::AppError;
 use serde::{Deserialize, Serialize};
 
+// The `projects` tool: the same kind of read, and the person's decisions.
+mod projects;
+
 #[derive(Deserialize, Serialize, schemars::JsonSchema)]
 pub(crate) struct ListRecords {
     /// compact (default) gives each record's current statement, reason, scope and sources;

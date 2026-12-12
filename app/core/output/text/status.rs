@@ -119,17 +119,26 @@ pub(super) fn freshness(
 /// Saved memory for the project, and its session-start index against the
 /// budget.
 fn memory_line(memory: &crate::core::inspection::ProjectMemory) -> String {
+    use super::super::memory::scope;
+    use super::safe;
     let omitted = match memory.index_omitted {
         0 => String::new(),
         omitted => format!(" · {omitted} not listed: use recall_records"),
     };
+    // The project by its name, with where this checkout says it is.
+    let place = match &memory.project {
+        Some(project) => format!("{} ({})", safe(&project.name), scope(&memory.scope)),
+        None => scope(&memory.scope),
+    };
+    let also = if memory.also.is_empty() {
+        String::new()
+    } else {
+        let addresses: Vec<String> = memory.also.iter().map(|address| safe(address)).collect();
+        format!(" · also saved under {}", addresses.join(", "))
+    };
     format!(
-        "Memory for {}: {} in force · {} to review · session index {} of {} bytes{omitted}",
-        super::super::memory::scope(&memory.scope),
-        memory.records,
-        memory.needs_review,
-        memory.index_bytes,
-        memory.index_budget
+        "Memory for {place}: {} in force · {} to review · session index {} of {} bytes{omitted}{also}",
+        memory.records, memory.needs_review, memory.index_bytes, memory.index_budget
     )
 }
 

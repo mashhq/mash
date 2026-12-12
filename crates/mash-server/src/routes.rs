@@ -50,6 +50,14 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         )
         .api_route("/v1/records/recall", post(super::memory::recall))
         .api_route("/v1/records/queue", post(super::memory::queue))
+        .api_route("/v1/projects", post(super::projects::list))
+        .api_route("/v1/projects/observe", post(super::projects::observe))
+        .api_route(
+            "/v1/projects/change",
+            post_with(super::projects::change, |operation| {
+                operation.input::<Json<mash_app::projects::Change>>()
+            }),
+        )
         .api_route("/v1/usage/clear", post(super::usage::clear))
         .api_route(
             "/v1/forget",
