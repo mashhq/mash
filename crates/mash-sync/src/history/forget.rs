@@ -118,6 +118,8 @@ pub(super) async fn forget(
         .map_err(database)?;
     discard_attempts(connection, identity, id).await?;
     collect_attachments(connection, identity).await?;
+    // A rename only this chat showed goes with it.
+    super::projects::prune(connection, &identity.group_id).await?;
     let revision = revision
         .checked_add(i64::from(changed))
         .ok_or_else(|| AppError::usage("history revision exhausted"))?;

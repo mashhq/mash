@@ -13,7 +13,7 @@ pub(super) async fn export(
 ) -> Result<(), AppError> {
     for sql in [
         "SELECT json_build_object('type','memory','row',json_build_object('type','header','id',id,'owner',owner,'kind',kind,'scope',scope::json,'revision',revision,'forgotten',forgotten)) FROM mash.records WHERE group_id=$1 AND node_id=$2 ORDER BY id",
-        "SELECT json_build_object('type','memory','row',json_build_object('type','revision','id',record_id,'revision',revision,'body',body,'recorded_at',recorded_at)) FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision",
+        "SELECT json_build_object('type','memory','row',CASE WHEN moved_from IS NULL THEN json_build_object('type','revision','id',record_id,'revision',revision,'body',body,'recorded_at',recorded_at) ELSE json_build_object('type','revision','id',record_id,'revision',revision,'body',body,'recorded_at',recorded_at,'moved_from',moved_from::json) END) FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','link','link',jsonb_build_object('source_id',source_id,'target_id',target_id,'relation',relation))) FROM mash.record_links WHERE group_id=$1 AND node_id=$2 ORDER BY source_id,target_id,relation",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','confirmation','id',record_id,'revision',revision,'message_id',message_id,'confirmed_at',confirmed_at)) FROM mash.record_confirmations WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision,message_id",
         "SELECT jsonb_build_object('type','memory','row',jsonb_build_object('type','review','id',record_id,'revision',revision,'action',action,'related_id',related_id,'related_revision',related_revision,'reviewed_at',reviewed_at,'reviewer',nullif(reviewer_node,node_id),'via',via,'evidence_chat',evidence_chat,'evidence_message',evidence_message,'operation_id',operation_id)) FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 ORDER BY record_id,revision,action,related_id",
@@ -86,9 +86,10 @@ pub(super) async fn import(
             revision,
             body,
             recorded_at,
+            moved_from,
         } => {
             body.validate()?;
-            return crate::history::records::mutation::insert_body(
+            crate::history::records::mutation::insert_body(
                 connection,
                 identity,
                 id,
@@ -96,7 +97,14 @@ pub(super) async fn import(
                 body,
                 *recorded_at,
             )
-            .await;
+            .await?;
+            if let Some(scope) = moved_from {
+                crate::history::records::validate_scope(scope)?;
+                sqlx::query("UPDATE mash.record_revisions SET moved_from=$5 WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
+                    .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(*revision).bind(records::encode(scope)?)
+                    .execute(connection).await.map_err(database)?;
+            }
+            return Ok(());
         }
         Row::Evidence {
             id,

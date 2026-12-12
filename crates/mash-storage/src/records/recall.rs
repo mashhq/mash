@@ -106,4 +106,9 @@ pub struct Response {
     /// The lines of a `format: index` recall, which returns no `records`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub index: Option<Index>,
+    /// The project the scope belongs to. Its records are recalled whichever
+    /// of its addresses or folders they were saved under; each keeps its own
+    /// `scope`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<crate::projects::Reference>,
 }

@@ -55,7 +55,7 @@ async fn postgres_history_schema_29_gives_every_record_revision_its_search_key()
         let before = revisions(scratch, "to_jsonb(v)").await;
         let store = HistoryStore::open(&scratch.url).await.unwrap();
         assert!(ledger(scratch).await.contains(&(29, true)));
-        assert_eq!(revisions(scratch, "to_jsonb(v)-'search_text'").await, before);
+        assert_eq!(revisions(scratch, "to_jsonb(v)-'search_text'-'moved_from'").await, before);
         let keys = revisions(scratch, "search_text::text").await;
         assert_eq!(
             keys,

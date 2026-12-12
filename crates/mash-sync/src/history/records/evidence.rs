@@ -71,7 +71,15 @@ pub(super) async fn verify(
             .ok_or_else(|| records::conflict("cited message is missing"))?;
         let in_scope = match scope {
             records::Scope::Personal => true,
-            records::Scope::Repository { identity } => source.repository.as_ref() == Some(identity),
+            // One address in any spelling: the hook reads it from Git, the
+            // agent's own records may spell it another way.
+            records::Scope::Repository { identity } => {
+                source.repository.as_ref() == Some(identity)
+                    || source.repository.as_deref().is_some_and(|recorded| {
+                        let key = crate::projects::Key::repository(recorded);
+                        key.is_some() && key == crate::projects::Key::repository(identity)
+                    })
+            }
             records::Scope::LocalProject { path } => source.project.as_ref() == Some(path),
             records::Scope::Chat { id } => source.chat_id == *id,
         };

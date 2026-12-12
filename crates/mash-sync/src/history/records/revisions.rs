@@ -37,7 +37,10 @@ pub(super) async fn read(
         })
         .collect();
     let confirmations: Vec<(String,i64)> = sqlx::query_as("SELECT message_id,confirmed_at FROM mash.record_confirmations WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 ORDER BY confirmed_at,message_id")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision).fetch_all(connection).await.map_err(database)?;
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision).fetch_all(&mut *connection).await.map_err(database)?;
+    // A revision a move wrote keeps the scope the record had before it.
+    let moved_from: Option<String> = sqlx::query_scalar("SELECT moved_from FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(revision).fetch_optional(&mut *connection).await.map_err(database)?.flatten();
     Ok(records::RecordRevision {
         revision,
         body,
@@ -53,5 +56,6 @@ pub(super) async fn read(
                 confirmed_at,
             })
             .collect(),
+        moved_from: moved_from.as_deref().map(records::decode).transpose()?,
     })
 }

@@ -140,6 +140,7 @@ pub(super) async fn stored(
         reads: None,
         icon: None,
         reviews: Vec::new(),
+        project: None,
     };
     if records::encode(&result)?.len() > 16 * 1024 * 1024 {
         return Err(AppError::usage(
