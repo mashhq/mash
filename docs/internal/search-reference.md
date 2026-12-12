@@ -213,3 +213,77 @@ For a single related-discussion search, use `--vector-search exact`, or
 `vector_search: {"algorithm":"hnsw","ef_runtime":80}`.
 Omitted settings inherit the persisted group default. These overrides affect
 retrieval from compatible dense views and leave stored vectors unchanged.
+
+## Chapters
+
+A long chat's chapters are the places it moved on (mashhq/mash#328). The
+service finds them on read, for `POST /v1/chapters`, the dashboard's
+`/api/chapters` and `view` (CLI and MCP), with no model and nothing embedded.
+
+**Where they are computed, and why there.** Turns are derived in PostgreSQL
+after every canonical write; message vectors live in Qdrant and arrive after
+that commit, when the views are materialized. A derivation stored beside the
+turns would be stale until the vectors arrive and would need its own
+migration and invalidation. Instead `Store::chapters`
+(`crates/mash-sync/src/shared/server/store/chapters.rs`) reads the chat's
+fingerprint and messages from one read-only snapshot
+(`history/chapters.rs`), checks that the node's views were built with this
+group's build and model generation and that the chat's projection evidence
+names exactly that fingerprint and is complete, and then reads the stored
+`vector` payloads of the chat's dialogue messages by point ID
+(`views/qdrant/stored_vectors.rs`), keeping only vectors of the current
+generation. The pure rules are in `crates/mash-sync/src/chapters/`.
+
+**Cache.** Results stay in process memory for 256 chats, keyed by group,
+machine and chat and stamped with the chat's fingerprint (which changes with
+any of its messages), the model generation and whether its vectors were
+current. A stamp that differs is recomputed, so an answer is never stale; when
+a chat's vectors arrive, its stamp changes. Nothing is persisted, so there is
+no migration, and `forget` drops the chat's entry along with its history.
+
+**Without vectors.** When the views are behind the chat, built with another
+model, unreadable or hold no vector for it, `basis` is `pauses`, the answer
+carries a `notice`, and only long pauses divide the chat. A long agent run
+then has no chapters.
+
+**Rules** (tuned on two judges' blind labels; held-out precision 1.00, recall
+0.50, so the UI presents them as places the conversation moved on, not a
+table of contents):
+
+- Units are the person's turns. A turn whose first message is not a request
+  the person typed (a notification, another session's message, a turn the
+  assistant started) folds into the turn before and does not extend its
+  activity. A message without a turn (tool traffic, compaction markers) joins
+  its parent's turn, or with no parent in the chat the turn of the message
+  before it. An assistant-started turn is not treated as a rewind.
+- Chats under 12 turns get none. A chat of at most 2 turns with at least 20
+  agent dialogue messages is divided by those messages instead.
+- A pause of 4 hours or more, from the end of the person's own turn to the next
+  request, starts a chapter; longest pauses first.
+- Turn vector: the normalized mean of the request vectors and of the agent's
+  vectors, weighted 1:1. Similarity across each gap compares the mean of two
+  turns on either side; a gap whose similarity is at most −0.5 standard
+  deviations from the chat's own mean is a candidate, ranked by its depth below
+  the neighbouring peaks (as a z-score), deepest first, equal depths latest
+  first. A spread under 1e-9 counts as none, so identical vectors make no dips.
+- A turn of confirmations alone ("yes", "go ahead", `/loop 5m keep going`, an
+  option picked from a list, fewer than four words not counting pasted IDs)
+  never starts a chapter by a dip; a pause may.
+- At least 2 turns per chapter; at most min(20, turns ÷ 4) chapters.
+- Long runs: windows of 5 messages, z ≤ −1.0, at least 5 messages per
+  chapter, at most min(10, messages ÷ 15), no pauses.
+- Compaction, files touched and calendar-day changes were measured and add
+  nothing; they are not used.
+
+**Openings and titles.** A chapter carries `opening`: its first substantive
+request, masked whole by the service's response policy (and again by the
+client's output masking) before it is cut at a word to about 70 characters.
+It is a quote of what the person typed, never presented as a name. `title`
+is reserved for a name a model writes on request (a later change); nothing
+sets it yet. Long-run chapters have no opening.
+
+**Usage log.** Reading chapters is not logged separately: the chat page and
+`view` that show them already are.
+
+Search results do not carry a chapter yet: it would need a protocol field on
+search hits and a cache-only lookup during hydration.
