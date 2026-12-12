@@ -3,7 +3,7 @@ use crate::history::tests::{chat, message};
 use crate::role::Role;
 use records::{Body, Change, Citation, Details, Expected, Get, Mutation, NoteState, Review, Scope};
 
-pub(super) fn body(statement: &str) -> Body {
+pub(in crate::history) fn body(statement: &str) -> Body {
     Body {
         statement: statement.into(),
         rationale: String::new(),
@@ -17,7 +17,7 @@ pub(super) fn body(statement: &str) -> Body {
     }
 }
 
-pub(super) fn citation(id: &str) -> Citation {
+pub(in crate::history) fn citation(id: &str) -> Citation {
     Citation {
         message_id: id.into(),
         session_id: None,

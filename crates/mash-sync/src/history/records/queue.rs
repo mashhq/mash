@@ -108,6 +108,12 @@ impl HistoryStore {
                 });
             }
         }
+        let mut queued: Vec<&mut records::Record> = items
+            .iter_mut()
+            .flat_map(|item: &mut Item| &mut item.records)
+            .map(|entry| &mut entry.record)
+            .collect();
+        crate::history::projects::stamp(&mut transaction, &identity.group_id, &mut queued).await?;
         transaction.commit().await.map_err(database)?;
         Ok(Response {
             items,

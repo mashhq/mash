@@ -10,6 +10,7 @@ mod field;
 mod hygiene;
 mod listing;
 pub mod matches;
+pub mod moving;
 pub mod queue;
 mod reads;
 pub mod recall;
@@ -253,6 +254,9 @@ pub struct RecordRevision {
     pub evidence_current: bool,
     pub confirmations: u32,
     pub confirmation_history: Vec<Confirmation>,
+    /// The scope the record had before this revision moved it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub moved_from: Option<Scope>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
@@ -285,6 +289,10 @@ pub struct Record {
     /// How often it was read, when the request asked with `reads`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reads: Option<Reads>,
+    /// The project it belongs to, resolved from its scope when it is read:
+    /// `scope` stays the address or folder it was saved under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<crate::projects::Reference>,
     /// The topic icon to draw it with, where a reader draws one (the
     /// dashboard): the one its saver chose, else the nearest of the list by
     /// the installed embedding model. The service never fills it in.
@@ -323,14 +331,23 @@ impl Change {
     }
 }
 
+impl Scope {
+    pub fn redact(&mut self, policy: crate::redaction::Policy) {
+        match self {
+            Self::Repository { identity } => *identity = policy.text(identity),
+            Self::LocalProject { path } => *path = policy.text(path),
+            Self::Personal | Self::Chat { .. } => {}
+        }
+    }
+}
+
 impl Record {
     pub fn redact(&mut self, policy: crate::redaction::Policy) {
-        match &mut self.scope {
-            Scope::Repository { identity } => *identity = policy.text(identity),
-            Scope::LocalProject { path } => *path = policy.text(path),
-            Scope::Personal | Scope::Chat { .. } => {}
-        }
+        self.scope.redact(policy);
         for revision in &mut self.revisions {
+            if let Some(scope) = &mut revision.moved_from {
+                scope.redact(policy);
+            }
             revision.body.redact(policy);
             for source in &mut revision.evidence {
                 source.quote = policy.text(&source.quote);

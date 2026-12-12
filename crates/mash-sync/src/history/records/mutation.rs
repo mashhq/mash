@@ -188,5 +188,7 @@ pub(in crate::history) async fn purge(
     sqlx::query("UPDATE mash.records SET forgotten=true,revision=revision+1,scope='null',display_scope='null' WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).execute(&mut *connection).await.map_err(database)?;
     crate::history::usage::forget_record(connection, &identity.group_id, &identity.node_id, id)
-        .await
+        .await?;
+    // A rename only this record showed goes with it.
+    crate::history::projects::prune(connection, &identity.group_id).await
 }

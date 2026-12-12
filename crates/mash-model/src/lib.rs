@@ -16,6 +16,7 @@ pub mod message_context;
 pub mod message_origin;
 pub mod platform;
 pub mod progress;
+pub mod project;
 pub mod provider;
 pub mod redaction;
 pub mod role;

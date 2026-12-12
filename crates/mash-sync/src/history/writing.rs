@@ -213,8 +213,9 @@ pub(super) async fn finish_chat(
         .bind(&identity.node_id)
         .bind(&chat.id)
         .bind(fingerprint)
-        .execute(connection)
+        .execute(&mut *connection)
         .await
         .map_err(database)?;
-    Ok(())
+    // A folder seen under a new address may be a renamed repository.
+    super::projects::chat(connection, identity, &chat.id).await
 }

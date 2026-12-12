@@ -161,6 +161,7 @@ mod memory_upgrade;
 pub(super) mod message_analytics;
 mod metadata;
 mod origin_upgrade;
+mod projects_upgrade;
 mod reads_upgrade;
 mod schema;
 pub(super) mod scratch;

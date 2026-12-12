@@ -58,7 +58,9 @@ impl HistoryStore {
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
-        let mut found = candidates(&mut transaction, identity, request).await?;
+        let covered =
+            crate::history::projects::scoped(&mut transaction, identity, &request.scope).await?;
+        let mut found = candidates(&mut transaction, identity, request, &covered).await?;
         let scan_limited = found.len() > SCAN;
         found.truncate(SCAN);
         let scanned = found.len();
@@ -132,6 +134,7 @@ impl HistoryStore {
             truncated: listed.omitted > 0,
             local_node: Some(identity.node_id.clone()),
             index: Some(listed),
+            project: covered.project,
         })
     }
 }
@@ -182,13 +185,15 @@ async fn candidates(
     connection: &mut PgConnection,
     identity: &Identity,
     request: &Request,
+    covered: &crate::history::projects::Scoped,
 ) -> Result<Vec<Candidate>, AppError> {
     // Paths and chats name one machine; a repository or the person does not.
     let group = request.machines == Machines::Group;
-    let shared = group && matches!(request.scope, Scope::Repository { .. } | Scope::Personal);
-    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY r.scope<>$3,v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(encode(&request.scope)?).bind(request.include_personal).bind(encode(&Scope::Personal)?)
-        .bind(shared).bind(group)
+    // Personal records follow the scope's own, unless they are the scope.
+    let after = request.scope != Scope::Personal;
+    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=ANY($3) AND (r.node_id=$2 OR $6)) OR (r.scope=ANY($8) AND r.node_id=$2) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY (r.scope=$5 AND $9),v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&covered.shared).bind(request.include_personal).bind(encode(&Scope::Personal)?)
+        .bind(group).bind(group).bind(&covered.local).bind(after)
         .fetch_all(connection).await.map_err(database)
 }
 

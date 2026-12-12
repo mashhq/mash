@@ -50,14 +50,37 @@ impl HistoryStore {
             .await
             .map_err(database)?;
         let timestamp = now()?;
+        // The scope's project: its records were saved under any of its
+        // addresses, and each keeps the one it was saved under.
+        let covered =
+            crate::history::projects::scoped(&mut transaction, identity, &request.scope).await?;
         // A query of punctuation alone names no word, so it finds nothing.
         let words = request.query.as_deref().map(search_text::query);
         let mut found = match &words {
             Some(None) => Vec::new(),
             Some(Some(words)) => {
-                candidates(&mut transaction, identity, request, Some(words), timestamp).await?
+                let words = Some(words);
+                candidates(
+                    &mut transaction,
+                    identity,
+                    request,
+                    words,
+                    timestamp,
+                    &covered,
+                )
+                .await?
             }
-            None => candidates(&mut transaction, identity, request, None, timestamp).await?,
+            None => {
+                candidates(
+                    &mut transaction,
+                    identity,
+                    request,
+                    None,
+                    timestamp,
+                    &covered,
+                )
+                .await?
+            }
         };
         let scan_limited = found.len() > CANDIDATES;
         found.truncate(CANDIDATES);
@@ -112,6 +135,7 @@ impl HistoryStore {
             truncated: false,
             local_node: Some(identity.node_id.clone()),
             index: None,
+            project: covered.project,
         };
         fit(response, items, limit, request.byte_budget.unwrap_or(6000))
     }
@@ -246,12 +270,12 @@ async fn candidates(
     request: &Request,
     words: Option<&search_text::Query>,
     timestamp: i64,
+    covered: &crate::history::projects::Scoped,
 ) -> Result<Vec<Candidate>, AppError> {
     // Paths and chats name one machine; a repository or the person does not.
     let group = request.machines == Machines::Group;
-    let shared = group && matches!(request.scope, Scope::Repository { .. } | Scope::Personal);
     let sql = format!(
-        "SELECT r.node_id,r.id,r.kind,v.statement_lower,coalesce(round({score}*1000)::int4,0) AS rank,{statement} AS in_statement,{rationale} AS in_rationale,{quote} AS in_quote FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) AND ($8::text IS NULL OR v.search_text@@to_tsquery('pg_catalog.simple'::regconfig,$8)) ORDER BY rank DESC,r.node_id<>$2,v.recorded_at DESC,r.node_id,r.id LIMIT 257",
+        "SELECT r.node_id,r.id,r.kind,v.statement_lower,coalesce(round({score}*1000)::int4,0) AS rank,{statement} AS in_statement,{rationale} AS in_rationale,{quote} AS in_quote FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=ANY($3) AND (r.node_id=$2 OR $6)) OR (r.scope=ANY($10) AND r.node_id=$2) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) AND ($8::text IS NULL OR v.search_text@@to_tsquery('pg_catalog.simple'::regconfig,$8)) ORDER BY rank DESC,r.node_id<>$2,v.recorded_at DESC,r.node_id,r.id LIMIT 257",
         score = search_text::score(8, 9),
         statement = search_text::matches('a', 8),
         rationale = search_text::matches('b', 8),
@@ -260,13 +284,14 @@ async fn candidates(
     sqlx::query_as(sqlx::AssertSqlSafe(sql))
         .bind(&identity.group_id)
         .bind(&identity.node_id)
-        .bind(encode(&request.scope)?)
+        .bind(&covered.shared)
         .bind(request.include_personal)
         .bind(encode(&Scope::Personal)?)
-        .bind(shared)
+        .bind(group)
         .bind(group)
         .bind(words.map(|words| words.any.as_str()))
         .bind(timestamp)
+        .bind(&covered.local)
         .fetch_all(connection)
         .await
         .map_err(database)

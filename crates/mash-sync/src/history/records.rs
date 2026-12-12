@@ -14,6 +14,11 @@ mod extraction;
 mod extraction_tests;
 mod listing;
 mod matches;
+mod moving;
+#[cfg(test)]
+mod moving_review_tests;
+#[cfg(test)]
+mod moving_tests;
 pub(super) mod mutation;
 #[cfg(test)]
 mod nul_tests;
@@ -37,7 +42,7 @@ pub(super) use search_text::refresh as renew_search_key;
 #[cfg(test)]
 mod search_tests;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod validity;
 #[cfg(test)]
 mod validity_tests;
@@ -80,6 +85,7 @@ impl HistoryStore {
             .map_err(database)?;
         let mut record = reading::read(&mut transaction, identity, request).await?;
         validity::stamp(&mut transaction, identity, &mut record).await?;
+        super::projects::stamp(&mut transaction, &identity.group_id, &mut [&mut record]).await?;
         if request.reads {
             reads::attach(
                 &mut transaction,

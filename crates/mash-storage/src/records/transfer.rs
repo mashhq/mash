@@ -21,6 +21,10 @@ pub enum Row {
         revision: i64,
         body: Body,
         recorded_at: i64,
+        /// The scope a move took the record from, for a revision a move
+        /// wrote.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        moved_from: Option<Scope>,
     },
     Evidence {
         id: String,
@@ -72,7 +76,14 @@ pub enum Row {
 impl Row {
     pub fn redact(&mut self, policy: crate::redaction::Policy) {
         match self {
-            Self::Revision { body, .. } => body.redact(policy),
+            Self::Revision {
+                body, moved_from, ..
+            } => {
+                body.redact(policy);
+                if let Some(scope) = moved_from {
+                    scope.redact(policy);
+                }
+            }
             Self::Evidence { source, .. } => source.quote = policy.text(&source.quote),
             Self::Header {
                 scope: Some(Scope::Repository { identity }),

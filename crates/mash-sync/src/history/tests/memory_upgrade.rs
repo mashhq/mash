@@ -55,7 +55,7 @@ async fn records(scratch: &Scratch) -> serde_json::Value {
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
              'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
-             'revisions',(SELECT jsonb_agg(to_jsonb(v)-'search_text' ORDER BY record_id,revision) FROM mash.record_revisions v),
+             'revisions',(SELECT jsonb_agg(to_jsonb(v)-'search_text'-'moved_from' ORDER BY record_id,revision) FROM mash.record_revisions v),
              'links',(SELECT jsonb_agg(to_jsonb(l)-'linked_at' ORDER BY source_id) FROM mash.record_links l),
              'chats',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM mash.chats c))",
     )
