@@ -58,6 +58,14 @@ case "$area $action" in
 esac
 GH
 chmod 755 "$scratch/bin/gh"
+cat > "$scratch/bin/mash" <<'MASH'
+#!/usr/bin/env bash
+touch "$FAKE_GH/unexpected-mash"
+echo 'The release fixture must never run the installed Mash CLI.' >&2
+exit 1
+MASH
+chmod 755 "$scratch/bin/mash"
+export PATH="$scratch/bin:$PATH"
 export FAKE_GH="$scratch" MASH_GH="$scratch/bin/gh"
 export FAKE_QUEUE="$scratch/queue" FAKE_QUEUE_REMOTE="$scratch/remote.git" FAKE_QUEUE_TOOL="$repository/tools/fake-queue-gh.sh"
 mkdir -p "$FAKE_QUEUE"
@@ -252,4 +260,5 @@ grep -qx "  \"plugin_version\": \"$plugin_after\"" "$clone/plugins/mash/skills/h
 grep -q "the plugin goes from $plugin_before to $plugin_after" "$scratch/output" || fail 'the release does not say it raised the plugin version'
 rm -rf "$(dirname "$clone")"
 
+[[ ! -e "$scratch/unexpected-mash" ]] || fail 'the release draft ran Mash instead of quoting its command'
 echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct, a pre-release, the release after it and the plugin version passed (throwaway remote, fake gh).'
