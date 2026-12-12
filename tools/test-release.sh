@@ -232,4 +232,24 @@ final=${candidate%%-*}
 release --dry-run "$final" || fail "a release after its own pre-release ($candidate) was refused"
 refused 'a pre-release older than the current one' 'is older than the current' release --dry-run "$final-rc.0"
 refused 'a release older than the current pre-release' 'is older than the current' release --dry-run "$after"
-echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct, a pre-release and the release after it passed (throwaway remote, fake gh).'
+# --- A release after the plugin changed raises the plugin's version once, in all four places. ---
+plugin_before=$(sed -n 's/^  "version": "\(.*\)",$/\1/p' "$tree/plugins/mash/.claude-plugin/plugin.json")
+plugin_after="${plugin_before%.*}.$(( ${plugin_before##*.} + 1 ))"
+git -C "$tree" fetch --quiet origin
+git -C "$tree" checkout --quiet --detach origin/main
+printf '\nA change to the plugin since the last release.\n' >> "$tree/plugins/mash/skills/history/SKILL.md"
+git -C "$tree" commit --quiet -am 'Fixture: change the plugin'
+git -C "$tree" push --quiet origin HEAD:refs/heads/main
+git -C "$tree" fetch --quiet origin
+release --dry-run "$final" || fail 'dry run after a plugin change failed'
+clone=$(sed -n 's/^The clone, .*: //p' "$scratch/output")
+[[ $(git -C "$clone" show --name-only --format= HEAD | sort | tr '\n' ' ') == "Cargo.lock Cargo.toml desktop/src-tauri/Cargo.lock desktop/src-tauri/Cargo.toml $(printf '%s\n' plugins/mash/.claude-plugin/plugin.json plugins/mash/.codex-plugin/plugin.json plugins/mash/.github/plugin/plugin.json plugins/mash/skills/history/contract.json | sort | tr '\n' ' ')" ]] ||
+    fail "the release after a plugin change did not raise the plugin version alone: $(git -C "$clone" show --name-only --format= HEAD | tr '\n' ' ')"
+for manifest in .claude-plugin/plugin.json .codex-plugin/plugin.json .github/plugin/plugin.json; do
+    grep -qx "  \"version\": \"$plugin_after\"," "$clone/plugins/mash/$manifest" || fail "$manifest is not at $plugin_after"
+done
+grep -qx "  \"plugin_version\": \"$plugin_after\"" "$clone/plugins/mash/skills/history/contract.json" || fail "the history skill's stamp is not at $plugin_after"
+grep -q "the plugin goes from $plugin_before to $plugin_after" "$scratch/output" || fail 'the release does not say it raised the plugin version'
+rm -rf "$(dirname "$clone")"
+
+echo 'Release script: dry run, refusals, merge queue, CI-gated tag, resume, notes draft, winget steps, the Scoop manifest, --direct, a pre-release, the release after it and the plugin version passed (throwaway remote, fake gh).'

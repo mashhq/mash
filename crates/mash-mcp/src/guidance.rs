@@ -77,20 +77,21 @@ fn version(version: &str) -> Result<[u64; 3], String> {
         .map_err(|_| "plugin version must be major.minor.patch".to_owned())
 }
 
-/// Require a newer plugin version whenever generated guidance changes.
+/// Refuse a plugin version older than the baseline's.
+///
+/// A branch may change the contract without touching the version: the plugin
+/// version is raised once per release by `tools/release.sh`, which is what
+/// makes installed plugins update.
 ///
 /// # Errors
-/// Returns an error for malformed stamps, downgraded versions, or an unversioned change.
+/// Returns an error for malformed stamps or a downgraded version.
 pub fn validate_history_release(previous: &str, current: &str) -> Result<(), String> {
     let previous: ReleaseStamp =
         serde_json::from_str(previous).map_err(|error| error.to_string())?;
     let current: ReleaseStamp = serde_json::from_str(current).map_err(|error| error.to_string())?;
-    let old = version(&previous.plugin_version)?;
-    let new = version(&current.plugin_version)?;
-    if new < old || (previous.contract_fingerprint != current.contract_fingerprint && new == old) {
+    if version(&current.plugin_version)? < version(&previous.plugin_version)? {
         return Err(
-            "MCP contract changed: bump both history plugin versions; downgrades are forbidden"
-                .into(),
+            "the plugin version is older than the baseline's; downgrades are forbidden".into(),
         );
     }
     Ok(())
@@ -319,22 +320,16 @@ mod tests {
     }
 
     #[test]
-    fn history_skill_release_requires_version_bump() {
+    fn history_skill_release_allows_contract_changes_and_forbids_downgrades() {
         let old = r#"{"contract_fingerprint":"old","plugin_version":"0.1.6"}"#;
         assert!(validate_history_release(old, old).is_ok());
+        // The version follows the release, not each contract change.
         assert!(
             validate_history_release(
                 old,
                 r#"{"contract_fingerprint":"new","plugin_version":"0.1.6"}"#
             )
-            .is_err()
-        );
-        assert!(
-            validate_history_release(
-                old,
-                r#"{"contract_fingerprint":"new","plugin_version":"0.1.5"}"#
-            )
-            .is_err()
+            .is_ok()
         );
         assert!(
             validate_history_release(
@@ -342,6 +337,20 @@ mod tests {
                 r#"{"contract_fingerprint":"new","plugin_version":"0.1.7"}"#
             )
             .is_ok()
+        );
+        assert!(
+            validate_history_release(
+                old,
+                r#"{"contract_fingerprint":"old","plugin_version":"0.1.5"}"#
+            )
+            .is_err()
+        );
+        assert!(
+            validate_history_release(
+                old,
+                r#"{"contract_fingerprint":"old","plugin_version":"0.1"}"#
+            )
+            .is_err()
         );
     }
 }

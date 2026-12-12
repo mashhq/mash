@@ -277,15 +277,12 @@ rust_skip() {
     fi
 }
 
-# The history skill and its stamp are generated from the MCP definitions; a
-# changed contract also needs the plugins' version raised.
+# The history skill and its stamp are generated from the MCP definitions.
+# The plugins' version is raised by the release, never here; the base only
+# guards against lowering it.
 if any '^(crates/mash-mcp/|app/core/|plugins/mash/|docs/tools\.md$|tools/generate-history-skill\.sh$)'; then
-    if rust_skip 'history skill' 'run just check-skills'; then
-        :
-    elif [[ $fork == "$empty_tree" ]]; then
-        skip 'history skill: no base commit to compare the plugin version with'
-    else
-        check 'history skill' 'bash tools/generate-history-skill.sh (raise the plugins version when the contract changed), then commit plugins/' \
+    if ! rust_skip 'history skill' 'run just check-skills'; then
+        check 'history skill' 'bash tools/generate-history-skill.sh (just generate-skills), then commit plugins/' \
             env CARGO_TARGET_DIR="$target_dir" TMPDIR="$temporary_dir" CARGO_INCREMENTAL=1 RUSTC_WRAPPER= MASH_CONTRACT_BASE="$fork" \
             "${launcher[@]}" bash tools/generate-history-skill.sh --check
     fi

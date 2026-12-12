@@ -844,7 +844,7 @@ with a cold cache) to a change of the MCP surface:
 | `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
 | `dashboard/src/`, `dashboard/e2e/` | `tools/test_affected_tests.py` | Map a new spec in `e2e/affected.json`; keep a page from importing another page's code |
 | `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `app/core/stack/native/insights/source.rs` |
-| `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it; raise the plugins' version when the contract changed |
+| `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it (`just generate-skills`); the plugins' version is the release's to raise |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
 
@@ -1512,6 +1512,16 @@ make the "Release X.Y.Z" commit: the workspace version in `Cargo.toml`, the
 desktop app's `desktop/src-tauri/Cargo.toml`, and both lockfiles
 (`release.toml`; the desktop files move through the replacements in the root
 `Cargo.toml`, and crates with their own version carry `release = false`).
+When anything under `plugins/mash` changed since the previous release tag,
+the same commit raises the agent plugin's patch version in its three manifests
+(`.claude-plugin`, `.codex-plugin`, `.github/plugin`) and in the history
+skill's `contract.json`. This is the only place it moves. Claude Code and
+Codex install a plugin into a cache keyed by its version and update an
+installed one only when that version changes, so the release that ships a
+changed plugin is what has to raise it; a branch that raised it would only
+conflict with every other branch that did. Between releases the plugin on
+`main` keeps the last release's number with a newer contract, and `mash
+doctor` names the mismatch against an installed release.
 Because that commit is new and a tag publishes only a commit CI validated, the
 script pushes it as the branch `release/vX.Y.Z` and lands it through the merge
 queue like any other change (`tools/merge-queue.sh`). The queue rebases, so
@@ -1643,8 +1653,9 @@ Its generated files live in `plugins/mash/skills/history/`.
 Its small live-help bootstrap and release stamp are generated from Rust with
 `just generate-skills`; do not edit the generated `SKILL.md` or `contract.json`.
 `just check-skills` checks generation, real argument validation and CLI examples.
-Generation compares the contract stamp with the previous release and requires an increased
-version in both plugin manifests whenever the contract or workflow changes.
+Generation reads the plugin version from the three plugin manifests, which must agree,
+and refuses one lower than the base commit's. A branch never raises it: `tools/release.sh`
+does, once per release that changes the plugin (see [Releases](#releases-and-fleet-deployment)).
 Typed live-help examples also pass the real core validators. Update the installed
 plugin and reload its instructions after changing the skill; consult live help
 for current parameters instead of duplicating the API reference in the skill.
