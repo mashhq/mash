@@ -331,6 +331,7 @@ history.
 <div class="param"><span class="name"><code>query</code><small>text</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>ranked</code><small>true or false</small></span><span class="about">With <code>query</code>: find its words in the statement, reason or quotes instead of the exact phrase in the statement, and order by relevance instead of newest first. Each record then says where it <code>matched</code>.</span></div>
 <div class="param"><span class="name"><code>reads</code><small>true or false</small></span><span class="about">Add each record's <code>reads</code>: how often it was asked for or shown.</span></div>
+<div class="param"><span class="name"><code>recalled_in</code><small>object</small></span><span class="about">Records the agent in this chat asked for or was given at its start, on any machine. With <code>reads</code>, the counts are of that chat's reads.</span></div>
 <div class="param"><span class="name"><code>review</code><small>one of <code>candidate</code>, <code>established</code></small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">repository needs identity. local_project needs path. chat needs id.</span></div>
 <div class="param"><span class="name"><code>shared</code><small>true or false</small></span><span class="about"></span></div>

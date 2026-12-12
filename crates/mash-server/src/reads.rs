@@ -22,7 +22,7 @@ pub(super) async fn list_records(
         Operation::ListRecords,
         &input,
         &["query"],
-        &["chat", "chats"],
+        &["chat", "chats", "recalled_in"],
     );
     // A list filtered by chats names them, so forgetting one forgets the list.
     let chats = input.chat.iter().chain(&input.chats);
@@ -31,6 +31,16 @@ pub(super) async fn list_records(
         chat: Some(chat.clone()),
         ..Reference::default()
     }));
+    if let Some(recalled) = &input.recalled_in {
+        read.named.push(Reference {
+            node: recalled
+                .node_id
+                .clone()
+                .unwrap_or_else(|| id.node_id.clone()),
+            chat: Some(recalled.chat.clone()),
+            ..Reference::default()
+        });
+    }
     let answer = app.store.list_records(&id, input).await.map_err(Into::into);
     asking.answered(&app, &id, read, &answer, |page: &crate::records::Page| {
         let records = page

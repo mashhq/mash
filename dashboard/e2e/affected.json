@@ -137,6 +137,7 @@
     "quick.spec.ts": ["overview", "settings", "quick", "chat"],
     "reading.spec.ts": ["chat"],
     "chapters.spec.ts": ["search", "chat"],
+    "recalled.spec.ts": ["chat"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
     "review.spec.ts": ["records", "review", "record"],
     "recovery.spec.ts": ["overview", "services"],

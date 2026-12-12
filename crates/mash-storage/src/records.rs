@@ -19,7 +19,7 @@ pub mod transfer;
 
 pub use details::{DecidedBy, DecisionState, Details, NoteState, PreferenceState};
 pub use field::Field;
-pub use listing::{Cursor, Get, List, Page};
+pub use listing::{Cursor, Get, List, Page, Recalled};
 pub use mash_model::topic_icon::TopicIcon;
 pub use reads::Reads;
 

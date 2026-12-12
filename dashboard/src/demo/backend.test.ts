@@ -228,6 +228,22 @@ describe("the demo answers in the shapes mash dash sends", () => {
     expect(then.map((record) => record.validFrom)).toEqual([starts[0]]);
   });
 
+  it("lists what a chat's agent recalled, with that chat's reads", () => {
+    const recalled = parseRecordPage(
+      body("/api/records", "?recalled_in=sign-in-tokens&recalled_node=laptop"),
+    ).records;
+    expect(
+      recalled.map((record) => [record.id, record.reads?.asked, record.reads?.injected]),
+    ).toEqual([
+      ["record-export-queue", 0, 1],
+      ["record-orders-lock", 1, 1],
+      ["record-key-rotation", 2, 0],
+    ]);
+    expect(parseRecordPage(body("/api/records", "?recalled_in=refund-rounding")).records).toEqual(
+      [],
+    );
+  });
+
   it("filters server memories by their source machine", () => {
     const savedOn = (id: string) =>
       chats.find((chat) => chat.id === records.find((entry) => entry.id === id)?.source.chat)

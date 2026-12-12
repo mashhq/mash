@@ -4240,6 +4240,17 @@
             "description": "Add each record's `reads`: how often it was asked for or shown.",
             "type": "boolean"
           },
+          "recalled_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recalled"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records the agent in this chat asked for or was given at its start,\non any machine. With `reads`, the counts are of that chat's reads."
+          },
           "review": {
             "anyOf": [
               {
@@ -6005,6 +6016,26 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Recalled": {
+        "additionalProperties": false,
+        "description": "A chat whose reads of records are wanted, by its ID and machine.",
+        "properties": {
+          "chat": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The chat's machine; the caller's when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "chat"
+        ],
         "type": "object"
       },
       "Receipt": {

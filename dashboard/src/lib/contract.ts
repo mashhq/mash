@@ -4506,6 +4506,17 @@ export interface components {
              * @default false
              */
             reads: boolean;
+            /**
+             * @description A chat's ID: the memories its agent asked for or was given at its
+             *     start, on any machine, with that chat's `reads`.
+             * @default null
+             */
+            recalled_in: string | null;
+            /**
+             * @description The machine of the `recalled_in` chat.
+             * @default null
+             */
+            recalled_node: string | null;
             /** @default null */
             review: components["schemas"]["Review"] | null;
             /** @default null */
@@ -7353,6 +7364,13 @@ export interface operations {
                 ranked?: boolean;
                 /** @description Add each memory's `reads`: how often agents asked for it. */
                 reads?: boolean;
+                /**
+                 * @description A chat's ID: the memories its agent asked for or was given at its
+                 *     start, on any machine, with that chat's `reads`.
+                 */
+                recalled_in?: string;
+                /** @description The machine of the `recalled_in` chat. */
+                recalled_node?: string;
                 review?: components["schemas"]["Review"];
                 state?: components["schemas"]["Lifecycle"];
             };
