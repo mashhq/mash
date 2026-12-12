@@ -752,6 +752,12 @@ Schema 33 lets a reviewed pair span two machines, as a pair that
 for every earlier row), the decision index takes it, and `memory_reviews`
 appends `related_machine`. No stored row changes.
 
+Schema 34 adds the nullable `mash.chats.main_project` (bytea, like `project`):
+the main checkout indexing read for the chat's folder. It is written with
+`ssh_copy` after the canonical chat, outside `ChatRecord`, so neither the chat
+fingerprint nor any search view depends on it, and no analytics view exposes
+it yet ([records](records.md#chats-by-project)).
+
 A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
 full-history scopes twice, through the real HTTP service. All 54 requests matched
 the preceding schema-17 answers, column types, source revisions, scope, coverage,

@@ -199,6 +199,12 @@ Schema 33 changes no stored history and needs no reindex: a review of two
 memories that may conflict can now name two machines, and `memory_reviews`
 gains the column `related_machine`.
 
+Schema 34 changes no stored history and needs no reindex: it lets a chat
+record the main checkout of the folder it ran in, so a Git worktree's chats
+belong to the main checkout's project. Chats indexed before it keep their own
+folder until their history file changes and is indexed again; chats with a
+repository address already group by that address.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

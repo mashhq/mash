@@ -257,7 +257,12 @@ reads name its project beside it.
   repository or to your personal memory; a folder or a chat is one machine's,
   so only that machine's records move there.
 
-The dashboard's project pages come in a later release.
+Chats follow the same projects: a renamed repository's chats, a worktree's
+and those of a folder joined to a project are listed together in the
+dashboard's Projects list and found with `--project`
+([Narrow the results](search.md#narrow-the-results)). The dashboard's pages
+for describing and linking projects and moving records come in a later
+release.
 
 ## Back up records
 

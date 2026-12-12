@@ -70,7 +70,10 @@ protocol 0, a Mash from before protocol versions.
   `/v1/records/queue` read, the `/v1/records/review` write, the `review`
   record change and a record body's optional `icon`, which is left out of
   answers to protocol 1 clients because they read the body strictly
-  (`window::fit_records`); services serving protocol 2 no longer
+  (`window::fit_records`), the project routes, an ingestion chat's optional
+  `main_project`, the `list_chats` `project` filter, the search filter
+  `in_project`, and the catalogue's `project_key` and `project_name`, left out
+  for protocol 1 clients (`window::fit_chats`); services serving protocol 2 no longer
   serve Mash from before protocol versions (protocol 0).
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
