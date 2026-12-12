@@ -235,7 +235,41 @@ as the other record of a pair move to N+1, so a settled pair stays settled.
 Each owner's `record_revision` is bumped. A move writes under the owners'
 locks within one transaction and adds no ordering between separate durable
 writes, so no protocol model changes. Portable archives carry `moved_from`
-on a revision row; the project tables are not archived yet (branch 2).
+on a revision row, and (format 2) the project rows that name addresses and the
+archived machine's folders.
+
+### Chats by project
+
+Branch 2. A chat's project is its repository address key; a chat without one
+belongs to its main checkout's folder, else its own folder, on its machine
+(`projects::chats::of_chat`), followed through the aliases like a record's
+scope. Indexing records the main checkout (`platform::checkout::main_folder`,
+`git rev-parse --show-toplevel --git-common-dir`, cached per folder) as the
+ingestion chat's optional `main_project`, sent with protocol 2 and kept in
+schema 34's `mash.chats.main_project`. Like `ssh_copy` it is written beside the
+canonical `ChatRecord`, not in it, so no chat fingerprint or search view
+depends on it; a chat indexed before schema 34 gains it when its source next
+changes.
+
+Nothing about a chat's project is stored. The service resolves it whenever it
+answers (`projects::chats::Resolver`, built from the group's aliases and
+names once per answer): catalogue and `list_chats` rows and search hits carry
+`project_key` and `project_name` (left out for protocol 1 clients, which
+refuse unknown catalogue fields: `window::fit_chats`). A project filter value
+(`list_chats` `project`, search `project`) is an address in any spelling, a
+`machine:/folder` label or a name (ASCII case-insensitive, against the given
+name or the repository's or folder's); an absolute folder keeps the earlier
+exact-folder meaning. `list_chats` filters the stamped rows. Search sends a
+non-folder value as the filter `in_project`, and the service replaces it
+before searching (`projects::chats::expand`) with conditions over what each
+chat recorded: any of the project's stored repository addresses (raw
+spellings), or, per machine, one of its folders with none of the addresses
+that resolve elsewhere. The search index stays as published: an alias change
+needs no payload update, vector or freshness change, and a stored-places read
+(`SELECT DISTINCT node_id,project,main_project,repository`) costs one query per
+filtered search. A project known by more places than fit the filter limits is
+refused with a usage error. A property test checks that the expanded filter
+selects exactly the chats the listing's selector selects.
 
 ## Needs-you queue
 

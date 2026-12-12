@@ -113,8 +113,9 @@ mash search 'token' --chat CHAT_ID --unit messages
 | The agent | `mash search 'authentication' --provider codex` |
 | Roughly when | `mash search 'authentication' --days 7` |
 | A date range | `mash search 'authentication' --after 2026-10-01 --before 2026-11-01` |
-| The project directory | `mash search 'authentication' --project /absolute/path/to/project` |
-| The repository | `mash search 'authentication' --repository https://github.com/owner/repo.git` |
+| The project | `mash search 'authentication' --project owner/repo` |
+| The exact directory | `mash search 'authentication' --project /absolute/path/to/project` |
+| The exact repository address | `mash search 'authentication' --repository https://github.com/owner/repo.git` |
 | Something I said | `mash search 'authentication' --role user` |
 | The exact spelling | `mash search 'auth_token' --match-mode strict` |
 | The exact phrase | `mash search '"rotate the logs"'` |
@@ -127,8 +128,17 @@ whatever they are.
 Different filters combine: a result must satisfy all of them. Repeat one flag
 to accept alternatives, such as `--provider codex --provider claude-code`.
 
-`--project` and `--repository` must match the recorded value exactly. Copy it
-from the `project` or `repository` field of a `list-chats` or search result.
+`--project` names a project by its repository address in any spelling
+(`owner/repo`, `github.com/owner/repo` or the clone address), by its name, or,
+for a project without a repository, by `machine:/folder`. It finds the
+project's chats under every address and folder it is known by: before a
+rename, in its Git worktrees, and in folders [joined to it](records.md#projects-renamed-repositories-worktrees-and-moved-folders).
+Each result's `project_key` and `project_name` say which project a chat belongs
+to. `list-chats --project` selects chats the same way.
+
+An absolute folder given to `--project` matches that working directory alone,
+and `--repository` matches the recorded address exactly. Copy either from the
+`project` or `repository` field of a `list-chats` or search result.
 
 `--after` and `--before` accept a date (taken as UTC midnight) or an RFC3339
 timestamp. `--after` includes the boundary; `--before` excludes it. On

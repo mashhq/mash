@@ -157,6 +157,9 @@ this to another agent.
   rename (one folder, a new address that kept the name or owner); every other
   link, and every move of records (previewed, then confirmed against the
   preview's revision), is the person's, through the `projects` MCP tool.
+  A chat's project is its address, else its main checkout's or its own
+  folder; a project filter on search is resolved by the service into what
+  chats recorded, so the search index never carries a project.
 - Search covers dialogue only. Tool calls and their outputs remain in the history
   database for viewing, export and analytics. Do not add tool-output search.
 - Use SQLx PostgreSQL migrations with monotonic versions and migration locking.

@@ -98,7 +98,10 @@ The left rail is the way around. On a phone it opens from the menu button.
   lists chats you opened in this browser session; each reopens where you left
   it.
 - **agents**, **machines** and **projects:** one page each, with its recent
-  chats and how they break down by the other two.
+  chats and how they break down by the other two. A project is a repository,
+  or a folder without one: its chats under an earlier address of a renamed
+  repository, in its Git worktrees and in folders joined to it are counted
+  together, under the name you gave it or its repository's name.
 - **memory:** saved decisions, preferences and notes.
 - **services** and **fleet manager:** process and database checks, each
   machine's agent setup, and fleet actions. The fleet manager appears only
