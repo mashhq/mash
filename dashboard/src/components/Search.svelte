@@ -15,7 +15,7 @@ import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agents as agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
-import { groupChats, projectLabel } from "../lib/browse";
+import { groupChats } from "../lib/browse";
 import { chatKey, rankedMemory, savedFrom } from "../lib/memorySearch";
 import { navigate } from "../lib/navigation";
 import { searchQueryKey, stableRead } from "../lib/queries";
@@ -80,11 +80,11 @@ const options = $derived({
     count: group.chats.length,
   })),
   project: groupChats(
-    chats.filter((chat) => chat.project),
-    (chat) => chat.project,
+    chats.filter((chat) => chat.projectKey),
+    (chat) => chat.projectKey,
   ).map((group) => ({
     value: group.key,
-    label: projectLabel(group.key),
+    label: group.name,
     count: group.chats.length,
   })),
 });

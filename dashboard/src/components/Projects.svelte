@@ -23,7 +23,7 @@ import Icon from "$lib/components/Icon.svelte";
 import { createQuery } from "@tanstack/svelte-query";
 import { agents as agentInfo } from "../lib/agents";
 import { isAgent } from "../lib/api";
-import { arrangeProjects, groupChats, projectLabel, whenLabel } from "../lib/browse";
+import { arrangeProjects, groupChats, whenLabel } from "../lib/browse";
 import { createScoped } from "../lib/scoped.svelte";
 import { scope } from "../lib/scope.svelte";
 import { createProjectChoices, pinnedFirst, withoutHidden } from "../lib/projectChoices.svelte";
@@ -38,16 +38,18 @@ import Skeleton from "./Skeleton.svelte";
 // Projects follow the viewing scope chosen in the sidebar.
 const catalogue = createScoped();
 const chats = $derived(catalogue.data?.chats ?? []);
+// One row per project: a renamed repository's chats, a worktree's and those
+// of a folder joined to it are counted together.
 const projects = $derived(
   groupChats(
-    chats.filter((chat) => chat.project),
-    (chat) => chat.project,
+    chats.filter((chat) => chat.projectKey),
+    (chat) => chat.projectKey,
   ),
 );
 const choices = createProjectChoices();
 // Hidden projects stay out of the page until the reader asks to see them.
 let showHidden = $state(false);
-const hiddenHere = $derived(projects.filter((project) => choices.isHidden(project.key)).length);
+const hiddenHere = $derived(projects.filter((project) => choices.isHidden(project)).length);
 const shown = $derived(
   pinnedFirst(
     arrangeProjects(showHidden ? projects : withoutHidden(projects, choices.hidden), view),
@@ -108,11 +110,11 @@ const now = Date.now();
 {#if projects.length && !shown.length}<EmptyState card>No project matches. Change the name, agent or machine above.</EmptyState>{/if}
 <div class="sums g2">
   {#each shown.slice(0, limit) as project (project.key)}
-    {@const pinned = choices.isPinned(project.key)}
-    {@const hidden = choices.isHidden(project.key)}
+    {@const pinned = choices.isPinned(project)}
+    {@const hidden = choices.isHidden(project)}
     <div class="pinned-card" class:hidden>
     <a class="card sum" href={projectHref(project.key)} title={project.key}>
-      <span class="sum-h"><span class="ico lg projects"><Icon icon={FolderIcon} size={20} /></span><span class="sum-t"><b>{projectLabel(project.key)}</b><code>{project.key}</code></span></span>
+      <span class="sum-h"><span class="ico lg projects"><Icon icon={FolderIcon} size={20} /></span><span class="sum-t"><b>{project.name}</b><code>{project.key}</code></span></span>
       <span class="big"><b>{project.chats.length.toLocaleString()}</b><span>chat{project.chats.length === 1 ? "" : "s"}</span></span>
       <span class="bar"><i style:width="{Math.max(2, Math.round((project.chats.length / largest) * 100))}%"></i></span>
       <span class="sum-f">
@@ -124,8 +126,8 @@ const now = Date.now();
     <!-- Beside the link rather than in it: a button cannot sit inside a link. -->
     {#if choices.editable}
       <span class="acts">
-        {#if !hidden}<Tip text={pinned ? "Unpin" : "Pin to the top"}>{#snippet children(tip)}<button {...tip} class="pin" class:on={pinned} type="button" aria-pressed={pinned} aria-label="{pinned ? 'Unpin' : 'Pin'} {projectLabel(project.key)}" onclick={() => void choices.togglePin(project.key)}><Icon icon={PushPinIcon} size={16} state={pinned ? "on" : "rest"} /></button>{/snippet}</Tip>{/if}
-        <Tip text={hidden ? "Show in project lists again" : "Hide from project lists"}>{#snippet children(tip)}<button {...tip} class="pin" class:on={hidden} type="button" aria-pressed={hidden} aria-label="{hidden ? 'Show' : 'Hide'} {projectLabel(project.key)}" onclick={() => void choices.toggleHidden(project.key)}>{#if hidden}<Icon icon={EyeIcon} size={16} />{:else}<Icon icon={EyeSlashIcon} size={16} />{/if}</button>{/snippet}</Tip>
+        {#if !hidden}<Tip text={pinned ? "Unpin" : "Pin to the top"}>{#snippet children(tip)}<button {...tip} class="pin" class:on={pinned} type="button" aria-pressed={pinned} aria-label="{pinned ? 'Unpin' : 'Pin'} {project.name}" onclick={() => void choices.togglePin(project)}><Icon icon={PushPinIcon} size={16} state={pinned ? "on" : "rest"} /></button>{/snippet}</Tip>{/if}
+        <Tip text={hidden ? "Show in project lists again" : "Hide from project lists"}>{#snippet children(tip)}<button {...tip} class="pin" class:on={hidden} type="button" aria-pressed={hidden} aria-label="{hidden ? 'Show' : 'Hide'} {project.name}" onclick={() => void choices.toggleHidden(project)}>{#if hidden}<Icon icon={EyeIcon} size={16} />{:else}<Icon icon={EyeSlashIcon} size={16} />{/if}</button>{/snippet}</Tip>
       </span>
     {:else if pinned}
       <span class="acts"><Tip text="Pinned" passive>{#snippet children(tip)}<span {...tip} class="pin on" role="img" aria-label="Pinned"><Icon icon={PushPinIcon} size={16} state="on" /></span>{/snippet}</Tip></span>

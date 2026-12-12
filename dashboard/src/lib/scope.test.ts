@@ -18,6 +18,8 @@ const chat = (id: string, machine: string): ChatSummary => ({
   agent: "codex",
   machine,
   project: "",
+  projectKey: "",
+  projectName: "",
   updatedAt: "",
 });
 describe("machine scope", () => {

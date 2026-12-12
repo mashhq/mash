@@ -82,6 +82,7 @@
         "sources[].timed_out": "boolean",
         "results[].title": "string",
         "results[].project": "string",
+        "results[].project_name": "string",
         "results[].updated_at": "number",
         "results[].node_id": "string",
         "results[].matched_by": "array",
@@ -103,6 +104,7 @@
       "optional": {
         "chats[].title": "string",
         "chats[].project": "string",
+        "chats[].project_name": "string",
         "chats[].updated_at": "number",
         "chats[].subagent.label": "string"
       }

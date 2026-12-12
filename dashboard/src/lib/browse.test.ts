@@ -8,6 +8,8 @@ const chat = (id: string, change: Partial<ChatSummary>): ChatSummary => ({
   agent: "codex",
   machine: "xenia",
   project: "/work/mash",
+  projectKey: "/work/mash",
+  projectName: "mash",
   updatedAt: "",
   ...change,
 });
@@ -29,6 +31,29 @@ describe("catalogue grouping", () => {
     ]);
     expect(first?.machines.map(([machine]) => machine)).toEqual(["xenia", "mac"]);
     expect(second?.key).toBe("/work/other");
+  });
+  it("puts a renamed repository's chats and a worktree's in one project, by its name", () => {
+    const atlas = { projectKey: "github.com/atlas/atlas", projectName: "Atlas" };
+    const projects = groupChats(
+      [
+        chat("old", { project: "/src/atlas", ...atlas }),
+        chat("topic", { project: "/w/atlas-topic", ...atlas }),
+        chat("notes", {
+          project: "/src/notes",
+          projectKey: "xenia:/src/notes",
+          projectName: "notes",
+        }),
+      ],
+      (item) => item.projectKey,
+    );
+    expect(projects.map((group) => [group.key, group.name, group.chats.length])).toEqual([
+      ["github.com/atlas/atlas", "Atlas", 2],
+      ["xenia:/src/notes", "notes", 1],
+    ]);
+    expect(projects[0]?.folders.map(([folder]) => folder)).toEqual([
+      "/src/atlas",
+      "/w/atlas-topic",
+    ]);
   });
   it("labels a project by its folder and a time by how recent it is", () => {
     expect(projectLabel("/home/me/scratch/mash/")).toBe("mash");

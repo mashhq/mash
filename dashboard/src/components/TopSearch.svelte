@@ -81,11 +81,11 @@ const suggestions = $derived.by(() => {
       .filter((group) => has(group.key))
       .map((group) => ({ kind: "machine", value: group.key, label: group.key })),
     ...groupChats(
-      chats.filter((chat) => chat.project && !choices.isHidden(chat.project)),
-      (chat) => chat.project,
+      chats.filter((chat) => chat.projectKey),
+      (chat) => chat.projectKey,
     )
-      .filter((group) => has(projectLabel(group.key)))
-      .map((group) => ({ kind: "project", value: group.key, label: projectLabel(group.key) })),
+      .filter((group) => !choices.isHidden(group) && has(group.name))
+      .map((group) => ({ kind: "project", value: group.key, label: group.name })),
   ].slice(0, 5);
   return { filters, chats: chats.filter((chat) => has(chat.title)).slice(0, 4) };
 });

@@ -25,7 +25,7 @@ import WrenchIcon from "phosphor-svelte/lib/WrenchIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { asset } from "../lib/asset";
-import { groupChats, projectLabel } from "../lib/browse";
+import { groupChats } from "../lib/browse";
 import { askForSearch } from "../lib/findField";
 import { createProjectChoices, sidebarProjects } from "../lib/projectChoices.svelte";
 import { catalogOptions } from "../lib/queries";
@@ -49,15 +49,15 @@ const choices = createProjectChoices();
 const projects = $derived(
   sidebarProjects(
     groupChats(
-      chats.filter((chat) => chat.project),
-      (chat) => chat.project,
+      chats.filter((chat) => chat.projectKey),
+      (chat) => chat.projectKey,
     ).sort((a, b) => (b.latestMs ?? 0) - (a.latestMs ?? 0)),
     choices,
     6,
   ),
 );
 const allPinned = $derived(
-  projects.length > 0 && projects.every((project) => choices.isPinned(project.key)),
+  projects.length > 0 && projects.every((project) => choices.isPinned(project)),
 );
 const tools = createQuery(() => toolCountOptions);
 // Memory is marked only while something waits for the reader.
@@ -297,7 +297,7 @@ function nudge(event: KeyboardEvent): void {
     {#each projects as project (project.key)}
       {@const on = route.page === "project" && route.name === project.key}
       <div class="nav-row" class:on>
-        <a class="nav-link" href={projectHref(project.key)} title={project.key} aria-current={on ? "page" : undefined} onclick={close}><span class="nav-ico">{#if choices.isPinned(project.key)}<Icon icon={PushPinIcon} size={15} state="on" aria-label="Pinned" />{:else}<Icon icon={FolderIcon} size={15} state={on ? "on" : "rest"} />{/if}</span><span class="nav-label">{projectLabel(project.key)}</span></a>
+        <a class="nav-link" href={projectHref(project.key)} title={project.key} aria-current={on ? "page" : undefined} onclick={close}><span class="nav-ico">{#if choices.isPinned(project)}<Icon icon={PushPinIcon} size={15} state="on" aria-label="Pinned" />{:else}<Icon icon={FolderIcon} size={15} state={on ? "on" : "rest"} />{/if}</span><span class="nav-label">{project.name}</span></a>
       </div>
     {/each}
     <RailFoot unavailable={catalogue.error !== null} />

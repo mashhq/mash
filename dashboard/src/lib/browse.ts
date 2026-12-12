@@ -37,11 +37,17 @@ export function agoLabel(ms: number | undefined, now: number): string {
 /** Chats that share one value of a field, with what else is true of them. */
 export interface Group {
   readonly key: string;
+  /** What the group is called: a project's name, else the key's last part. */
+  readonly name: string;
   readonly chats: readonly ChatSummary[];
   readonly latestMs: number | undefined;
   readonly agents: readonly (readonly [Agent, number])[];
   readonly machines: readonly (readonly [string, number])[];
+  /** The projects the chats belong to, by key, with what each is called. */
   readonly projects: readonly (readonly [string, number])[];
+  readonly projectNames: ReadonlyMap<string, string>;
+  /** The folders the chats ran in. */
+  readonly folders: readonly (readonly [string, number])[];
 }
 
 function tally<T>(values: readonly T[]): (readonly [T, number])[] {
@@ -65,6 +71,7 @@ export function groupChats(
   return [...groups]
     .map(([name, members]) => ({
       key: name,
+      name: members.find((chat) => chat.projectKey === name)?.projectName || projectLabel(name),
       chats: members,
       latestMs: members.reduce<number | undefined>(
         (latest, chat) =>
@@ -75,7 +82,9 @@ export function groupChats(
       ),
       agents: tally(members.map((chat) => chat.agent)),
       machines: tally(members.map((chat) => chat.machine)),
-      projects: tally(members.map((chat) => chat.project)),
+      projects: tally(members.map((chat) => chat.projectKey)),
+      projectNames: new Map(members.map((chat) => [chat.projectKey, chat.projectName])),
+      folders: tally(members.map((chat) => chat.project)),
     }))
     .sort((a, b) => b.chats.length - a.chats.length || a.key.localeCompare(b.key));
 }
@@ -97,12 +106,11 @@ export function arrangeProjects(projects: readonly Group[], view: ProjectView): 
   const find = view.find.trim().toLowerCase();
   const kept = projects.filter(
     (project) =>
-      (!find || projectLabel(project.key).toLowerCase().includes(find)) &&
+      (!find || project.name.toLowerCase().includes(find)) &&
       (!view.agent || project.agents.some(([agent]) => agent === view.agent)) &&
       (!view.machine || project.machines.some(([machine]) => machine === view.machine)),
   );
   if (view.sort === "recent") return kept.sort((a, b) => (b.latestMs ?? 0) - (a.latestMs ?? 0));
-  if (view.sort === "name")
-    return kept.sort((a, b) => projectLabel(a.key).localeCompare(projectLabel(b.key)));
+  if (view.sort === "name") return kept.sort((a, b) => a.name.localeCompare(b.name));
   return kept;
 }

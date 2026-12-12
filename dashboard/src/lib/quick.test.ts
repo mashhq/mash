@@ -25,6 +25,8 @@ const chat = (id: string): ChatSummary => ({
   agent: "codex",
   machine: "laptop",
   project: "/work",
+  projectKey: "/work",
+  projectName: "work",
   updatedAt: "",
 });
 
