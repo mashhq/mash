@@ -225,9 +225,10 @@ impl HistoryStore {
         Ok(transaction)
     }
 
-    /// `write` for one ingestion command, whose statements get the bulk
-    /// limit once the machine lock is held. Waiting for that lock keeps the
-    /// pool's 30 seconds.
+    /// `write` for a transaction that handles a whole chat or more (an
+    /// ingestion command, an archive import, a retirement), whose statements
+    /// get the bulk limit once the machine lock is held. Waiting for that
+    /// lock keeps the pool's 30 seconds.
     pub(super) async fn write_bulk(
         &self,
         identity: &Identity,

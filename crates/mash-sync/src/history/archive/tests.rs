@@ -8,6 +8,7 @@ use crate::{
     shared::{protocol::MessageRecord, server::Identity},
 };
 use mash_storage::records::{self, Body, Details, NoteState, Review, Scope};
+mod bulk;
 mod generated;
 mod memory;
 mod planning;

@@ -29,7 +29,9 @@ impl HistoryStore {
         if file.metadata().await.map_err(io_error)?.len() > protocol::MAX_ARCHIVE_BYTES {
             return Err(invalid("archive exceeds the total size limit"));
         }
-        let mut transaction = self.write(identity).await?;
+        // Every chat and message of the archive is written in this one
+        // transaction, so its statements run under the bulk limit.
+        let mut transaction = self.write_bulk(identity).await?;
         let previous: Option<(String,Json<protocol::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.archive_imports WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
         if let Some((digest, receipt)) = previous {

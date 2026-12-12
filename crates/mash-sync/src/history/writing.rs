@@ -15,7 +15,8 @@ impl HistoryStore {
     }
 
     pub async fn retire(&self, identity: &Identity) -> Result<(), AppError> {
-        let mut transaction = self.write(identity).await?;
+        // Deleting the machine cascades through all of its history.
+        let mut transaction = self.write_bulk(identity).await?;
         super::projects::lookup::lock(&mut transaction, &identity.group_id).await?;
         sqlx::query("DELETE FROM mash.machines WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id)

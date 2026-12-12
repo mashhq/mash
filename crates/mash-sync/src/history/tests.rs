@@ -158,6 +158,7 @@ mod call_upgrade;
 mod chapter_names_upgrade;
 mod chat_parent_index;
 mod fingerprint_upgrade;
+pub(super) mod limits;
 mod machine_concurrency;
 mod main_checkout_upgrade;
 mod memory_upgrade;

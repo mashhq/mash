@@ -17,6 +17,9 @@ impl HistoryStore {
         for _ in 0..LOCK_ROUNDS {
             let mut transaction = self.pool.begin().await.map_err(database)?;
             let locked = lock_machines(&mut transaction, identity, id).await?;
+            // Deleting the chat cascades through every message and derived
+            // row, so once the locks are held it runs under the bulk limit.
+            super::bulk_limits(&mut transaction).await?;
             if let Some(result) = forget(&mut transaction, identity, id, &locked).await? {
                 transaction.commit().await.map_err(database)?;
                 return Ok(result);
