@@ -181,6 +181,7 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/services/assistant"
             | "/api/services/setup"
             | "/api/assistant"
+            | "/api/chapters/summarize"
             | "/api/insights/query"
             | "/api/insights/builder/query"
             | "/api/insights/builder/inspect"

@@ -73,6 +73,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chapters/summarize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Have Mashy write the chat's summary and a title and one-line description for each of its chapters, with the configured model service, and keep them; answers with the chapters as they are then. One request with only this chat's chapter excerpts, one correction, never retried. Chapters already named for their current boundaries keep their names. Needs Mashy on. */
+        post: operations["postApiChaptersSummarize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat": {
         parameters: {
             query?: never;
@@ -1666,6 +1683,8 @@ export interface components {
         /** @description One chapter: a run of the chat's messages in order. */
         Chapter: {
             boundary: components["schemas"]["ChapterBoundary"];
+            /** @description One line on what happened in it, written with its title. */
+            description?: string | null;
             /** Format: int64 */
             first_ordinal: number;
             /** Format: int64 */
@@ -1688,8 +1707,8 @@ export interface components {
              */
             started_at?: number | null;
             /**
-             * @description A name a model wrote for it, when the person asked for one. Nothing
-             *     writes one yet.
+             * @description A short name a model wrote for it when the person pressed Summarize,
+             *     kept while the chapter has the same boundaries.
              */
             title?: string | null;
             /**
@@ -1847,6 +1866,12 @@ export interface components {
              *     being available for this chat yet.
              */
             notice?: string | null;
+            /**
+             * @description A one-paragraph summary of the chat that a model wrote when the
+             *     person pressed Summarize, while every chapter is still the one it was
+             *     written for.
+             */
+            summary?: string | null;
             unit: components["schemas"]["ChapterUnit"];
         };
         ChatEvidence: {
@@ -5510,6 +5535,12 @@ export interface components {
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
         };
+        /** @description The chat to summarize. */
+        SummarizeRequest: {
+            id: string;
+            /** @default null */
+            node: string | null;
+        };
         Summary: {
             /** Format: uint */
             attention: number;
@@ -6111,6 +6142,72 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatChapters"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiChaptersSummarize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The chat to summarize. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SummarizeRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description The places a chat moved on. Not a table of contents: about half of the
+             *     places a careful reader would mark are found, and nearly every one found
+             *     is one such a reader marks too. Empty for a chat under twelve turns, or
+             *     one whose conversation never clearly moved on.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChapters"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

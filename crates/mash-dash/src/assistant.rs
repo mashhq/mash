@@ -747,7 +747,7 @@ fn turned_down(status: u16) -> Option<Stop> {
 
 mod answer;
 mod docs;
-mod lookups;
+pub(crate) mod lookups;
 mod reflecting;
 mod reply;
 mod wire;

@@ -2639,6 +2639,13 @@
           "boundary": {
             "$ref": "#/components/schemas/ChapterBoundary"
           },
+          "description": {
+            "description": "One line on what happened in it, written with its title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "first_ordinal": {
             "format": "int64",
             "type": "integer"
@@ -2673,7 +2680,7 @@
             ]
           },
           "title": {
-            "description": "A name a model wrote for it, when the person asked for one. Nothing\nwrites one yet.",
+            "description": "A short name a model wrote for it when the person pressed Summarize,\nkept while the chapter has the same boundaries.",
             "type": [
               "string",
               "null"
@@ -3159,6 +3166,13 @@
           },
           "notice": {
             "description": "Why the chapters may be fewer than usual, such as search vectors not\nbeing available for this chat yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "A one-paragraph summary of the chat that a model wrote when the\nperson pressed Summarize, while every chapter is still the one it was\nwritten for.",
             "type": [
               "string",
               "null"
@@ -14465,6 +14479,26 @@
         ],
         "type": "object"
       },
+      "SummarizeRequest": {
+        "additionalProperties": false,
+        "description": "The chat to summarize.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "Summary": {
         "properties": {
           "attention": {
@@ -16025,6 +16059,75 @@
           }
         },
         "summary": "The places one chat moved on."
+      }
+    },
+    "/api/chapters/summarize": {
+      "post": {
+        "operationId": "postApiChaptersSummarize",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SummarizeRequest"
+              }
+            }
+          },
+          "description": "The chat to summarize.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChapters"
+                }
+              }
+            },
+            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Have Mashy write the chat's summary and a title and one-line description for each of its chapters, with the configured model service, and keep them; answers with the chapters as they are then. One request with only this chat's chapter excerpts, one correction, never retried. Chapters already named for their current boundaries keep their names. Needs Mashy on."
       }
     },
     "/api/chat": {
