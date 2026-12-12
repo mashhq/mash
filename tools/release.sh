@@ -19,7 +19,12 @@
 #      unless the service contract kept for this protocol
 #      (crates/mash-server/compatibility) is the one being released.
 #   2. cargo release version/replace/commit: "Release X.Y.Z" changing the
-#      workspace version, the desktop app's manifest and both lockfiles.
+#      workspace version, the desktop app's manifest and both lockfiles, and,
+#      when plugins/mash changed since the previous release, the agent
+#      plugin's version (the next patch, in its three manifests and the
+#      history skill's contract stamp). Branches never raise it: Claude Code
+#      and Codex update an installed plugin only when its version changes, so
+#      it moves once per release.
 #   3. Push that commit as the branch release/vX.Y.Z and land it through the
 #      merge queue (tools/merge-queue.sh), which rebases it onto main under a
 #      new name. Check out the commit main got, and wait for ci.yml and
@@ -93,13 +98,18 @@ await() {
         sleep "$poll"
     done
 }
-# The bump must be exactly what a release commit has always been.
+# The files that carry the agent plugin's version, which must agree.
+plugin_versioned=(plugins/mash/.claude-plugin/plugin.json plugins/mash/.codex-plugin/plugin.json
+    plugins/mash/.github/plugin/plugin.json plugins/mash/skills/history/contract.json)
+# The bump must be exactly what a release commit has always been, plus the
+# plugin's version when the plugin changed.
 check_bump() {
-    local changed lines
+    local changed lines cargo='Cargo.lock Cargo.toml desktop/src-tauri/Cargo.lock desktop/src-tauri/Cargo.toml '
     changed=$(git -C "$tree" show --name-only --format= HEAD | sort | tr '\n' ' ')
-    [[ $changed == 'Cargo.lock Cargo.toml desktop/src-tauri/Cargo.lock desktop/src-tauri/Cargo.toml ' ]] ||
+    [[ $changed == "$cargo" || $changed == "$cargo$(printf '%s\n' "${plugin_versioned[@]}" | sort | tr '\n' ' ')" ]] ||
         die "the release commit changed unexpected files: $changed"
-    lines=$(git -C "$tree" show --format= --unified=0 HEAD | grep -E '^[+-][^+-]' | grep -vcE '^[+-]version = "[^"]+"$' || true)
+    lines=$(git -C "$tree" show --format= --unified=0 HEAD | grep -E '^[+-][^+-]' |
+        grep -vcE '^[+-](version = "[^"]+"|  "(plugin_)?version": "[0-9]+\.[0-9]+\.[0-9]+",?)$' || true)
     [[ $lines == 0 ]] || die 'the release commit changed something other than version lines.'
     for manifest in Cargo.toml desktop/src-tauri/Cargo.toml; do
         grep -qx "version = \"$version\"" "$tree/$manifest" || die "$manifest is not at $version after the bump."
@@ -115,11 +125,28 @@ check_protocol_contract() {
     cmp -s "$tree/docs/internal/shared-server-openapi.json" "$tree/crates/mash-server/compatibility/protocol-$protocol.json" ||
         die "crates/mash-server/compatibility/protocol-$protocol.json is not the service contract this release ships. Write it with MASH_WRITE_PROTOCOL_FIXTURE=1 on mash-server's every_served_protocol_keeps_its_contract test, land that, then release."
 }
+# Raise the agent plugin's patch version when anything under plugins/mash
+# changed since the previous release. cargo release commit records every
+# changed tracked file, so it lands in the release commit.
+bump_plugin() {
+    local current next file
+    git -C "$tree" diff --quiet "$previous" HEAD -- plugins/mash && return 0
+    current=$(sed -n 's/^  "version": "\([0-9]*\.[0-9]*\.[0-9]*\)",$/\1/p' "$tree/${plugin_versioned[0]}")
+    [[ -n $current ]] || die "could not read the plugin version from ${plugin_versioned[0]}."
+    next="${current%.*}.$(( ${current##*.} + 1 ))"
+    for file in "${plugin_versioned[@]}"; do
+        grep -qE "^  \"(plugin_)?version\": \"$current\",?$" "$tree/$file" ||
+            die "$file does not carry the plugin version $current; run just generate-skills on main first."
+        sed -i -E "s/^(  \"(plugin_)?version\": \")$current(\",?)$/\1$next\3/" "$tree/$file"
+    done
+    say "plugins/mash changed since $previous: the plugin goes from $current to $next."
+}
 bump() {
     (cd "$tree" &&
         cargo release version "$version" --execute --no-confirm --quiet &&
-        cargo release replace --execute --no-confirm --quiet &&
-        cargo release commit --execute --no-confirm --quiet) || die 'cargo release could not make the release commit.'
+        cargo release replace --execute --no-confirm --quiet) || die 'cargo release could not make the release commit.'
+    bump_plugin
+    (cd "$tree" && cargo release commit --execute --no-confirm --quiet) || die 'cargo release could not make the release commit.'
     check_bump
     say "Committed $(git -C "$tree" log -1 --format='%h %s')."
 }
