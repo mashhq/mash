@@ -7,6 +7,8 @@ use std::{str::FromStr, time::Duration};
 
 mod archive;
 mod catalog;
+mod chapters;
+pub use chapters::ChapterSource;
 mod coverage;
 pub use catalog::SearchFact;
 mod forget;

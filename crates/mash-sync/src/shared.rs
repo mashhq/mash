@@ -31,7 +31,7 @@ pub use client::freshness;
 #[cfg(any(test, feature = "test-support"))]
 pub use client::query_with_token;
 pub use client::{
-    catalog, chat_page, fingerprints, get_record, list_chats, list_records, query, view,
+    catalog, chapters, chat_page, fingerprints, get_record, list_chats, list_records, query, view,
 };
 pub use exact::search as search_exact;
 pub use output::FreshnessSummary;

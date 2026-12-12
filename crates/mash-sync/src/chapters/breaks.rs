@@ -174,8 +174,9 @@ fn gaps(units: &[Unit], window: usize) -> Vec<Gap> {
     gaps
 }
 
-/// Mean and population standard deviation; a spread of zero stays tiny and
-/// positive, so every value scores zero rather than dividing by zero.
+/// Mean and population standard deviation. A spread below a billionth is
+/// rounding, not a difference in meaning: it stays a billionth, so alike
+/// values score about zero instead of rounding error becoming a dip.
 fn spread(values: impl Iterator<Item = f64> + Clone) -> (f64, f64) {
     let count = values.clone().count();
     if count == 0 {
@@ -188,5 +189,5 @@ fn spread(values: impl Iterator<Item = f64> + Clone) -> (f64, f64) {
     let count = count as f64;
     let mean = values.clone().sum::<f64>() / count;
     let deviation = (values.map(|value| (value - mean).powi(2)).sum::<f64>() / count).sqrt();
-    (mean, if deviation > 0.0 { deviation } else { 1e-9 })
+    (mean, deviation.max(1e-9))
 }

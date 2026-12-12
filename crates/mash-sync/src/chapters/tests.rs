@@ -41,6 +41,7 @@ impl Chat {
             },
             created_at: Some(self.clock),
             turn: Some(format!("t{}", self.turns)),
+            parent: None,
             vector,
         });
     }
@@ -96,7 +97,8 @@ fn starts(outline: &Outline) -> Vec<usize> {
 fn a_chat_under_twelve_turns_has_no_chapters() {
     let mut chat = Chat::default();
     chat.subject(0, 5).subject(1, 6);
-    assert_eq!(detect(&chat.messages).chapters, vec![]);
+    let outline = detect(&chat.messages);
+    assert!(!outline.eligible && outline.chapters.is_empty());
 }
 
 #[test]
@@ -272,7 +274,10 @@ fn a_long_run_without_vectors_has_no_chapters() {
         chat.push(Role::Assistant, false, "", None);
     }
     let outline = detect(&chat.messages);
-    assert_eq!((outline.unit, outline.chapters), (Unit::Messages, vec![]));
+    assert_eq!(
+        (outline.unit, outline.eligible, outline.chapters),
+        (Unit::Messages, true, vec![])
+    );
 }
 
 #[test]
@@ -361,4 +366,28 @@ fn the_first_chapter_may_quote_the_chats_first_message() {
     chat.subject(0, 8).subject(1, 8);
     let outline = detect(&chat.messages);
     assert_eq!(outline.chapters[0].opening, Some(0));
+}
+
+#[test]
+fn a_message_without_a_turn_joins_its_parents_turn() {
+    let mut chat = Chat::default();
+    chat.turn("first request about the parser", None)
+        .turn("second request about the parser", None);
+    let mut late = chat.messages[1].clone();
+    late.id = "late".into();
+    late.ordinal = 4;
+    late.turn = None;
+    late.parent = Some("m1".into());
+    late.created_at = Some(10 * HOUR);
+    chat.messages.push(late.clone());
+    // Without a parent it follows the message before it.
+    late.id = "loose".into();
+    late.ordinal = 5;
+    late.parent = None;
+    late.created_at = Some(11 * HOUR);
+    chat.messages.push(late);
+    let units = super::units::turns(&chat.messages);
+    assert_eq!(units.len(), 2);
+    assert_eq!(units[0].end, Some(11 * HOUR));
+    assert_eq!(units[1].end, Some(4 * MINUTE));
 }

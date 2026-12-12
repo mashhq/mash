@@ -16,6 +16,7 @@ mod admission;
 mod analytics;
 mod archive;
 mod attachments;
+mod chapters;
 mod chats;
 #[cfg(test)]
 mod compatibility;
