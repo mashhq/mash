@@ -111,6 +111,11 @@ pub enum Operation {
         limit: u32,
         node: Option<String>,
     },
+    /// One machine's chat's chapters: the places it moved on.
+    Chapters {
+        chat_id: String,
+        node: Option<String>,
+    },
     Status {
         coverage: Option<super::coverage::Scope>,
         /// The directory whose project's memory is reported; none reads no
@@ -208,6 +213,7 @@ pub enum Response {
     DashboardCatalog(super::chats::DashboardCatalog),
     Search(SearchResponse),
     View(ViewResponse),
+    Chapters(crate::shared::protocol::chapters::ChatChapters),
     Status(Box<StatusResponse>),
     Installation(super::installation::Report),
     Doctor(super::doctor::Response),

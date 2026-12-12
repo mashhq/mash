@@ -54,6 +54,16 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
             ),
         )
         .api_route(
+            "/api/chapters",
+            get_with(
+                chapters,
+                reads::<mash_app::shared::protocol::chapters::ChatChapters>(
+                    "/api/chapters",
+                    "The places one chat moved on.",
+                ),
+            ),
+        )
+        .api_route(
             "/api/records",
             get_with(
                 list_records,
@@ -295,6 +305,29 @@ async fn chat(
         core::execute(Request {
             paths: state.paths.clone(),
             operation,
+        })
+        .await,
+    )
+}
+
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ChaptersParams {
+    id: String,
+    node: Option<String>,
+}
+
+async fn chapters(
+    State(state): State<Arc<Dash>>,
+    axum::extract::Query(params): axum::extract::Query<ChaptersParams>,
+) -> Response {
+    json_result(
+        core::execute(Request {
+            paths: state.paths.clone(),
+            operation: Operation::Chapters {
+                chat_id: params.id,
+                node: params.node,
+            },
         })
         .await,
     )

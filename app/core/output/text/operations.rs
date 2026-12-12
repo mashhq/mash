@@ -26,6 +26,9 @@ pub(super) fn view(out: &mut String, value: &ViewResponse) -> Result<(), serde_j
     if let Some(notice) = &value.notice {
         line(out, &format!("Notice: {}", safe(notice)));
     }
+    if let Some(chapters) = &value.chapters {
+        super::chapters::outline(out, chapters);
+    }
     for message in &value.messages {
         line(
             out,

@@ -62,6 +62,10 @@ pub struct ViewResponse {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(crate) notice: Option<String>,
     pub messages: Vec<crate::storage::Message>,
+    /// The places the chat moved on, each with its first message and
+    /// ordinals, when it has any. Only `view` reads them.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapters: Option<crate::shared::protocol::chapters::ChatChapters>,
 }
 
 impl ViewResponse {
@@ -98,6 +102,7 @@ impl ViewResponse {
             chat,
             notice,
             messages,
+            chapters: None,
         }
     }
 }

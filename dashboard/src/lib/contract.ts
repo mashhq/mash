@@ -56,6 +56,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/chapters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The places one chat moved on. */
+        get: operations["getApiChapters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/chat": {
         parameters: {
             query?: never;
@@ -1646,6 +1663,51 @@ export interface components {
             now: components["schemas"]["CitedRecord"];
             was: components["schemas"]["CitedRecord"];
         };
+        /** @description One chapter: a run of the chat's messages in order. */
+        Chapter: {
+            boundary: components["schemas"]["ChapterBoundary"];
+            /** Format: int64 */
+            first_ordinal: number;
+            /** Format: int64 */
+            last_ordinal: number;
+            /** @description Its first message, where reading it starts. */
+            message_id: string;
+            /**
+             * Format: uint64
+             * @description Messages it holds.
+             */
+            messages: number;
+            /**
+             * @description The first substantive request the person typed in it, masked and cut
+             *     short: a quote of what they asked, not a name for the chapter.
+             */
+            opening?: string | null;
+            /**
+             * Format: int64
+             * @description When its first message was written, in milliseconds since the epoch.
+             */
+            started_at?: number | null;
+            /**
+             * @description A name a model wrote for it, when the person asked for one. Nothing
+             *     writes one yet.
+             */
+            title?: string | null;
+            /**
+             * Format: uint64
+             * @description Turns it holds, when the chapters divide turns.
+             */
+            turns?: number | null;
+        };
+        /** @description What the chapters were found from. */
+        ChapterBasis: "similarity" | "pauses";
+        /** @description What started a chapter. */
+        ChapterBoundary: "start" | "pause" | "shift";
+        /** @description What a chat's chapters divide. */
+        ChapterUnit: "turns" | "messages";
+        ChaptersParams: {
+            id: string;
+            node?: string | null;
+        };
         /**
          * @description Renderer-neutral chart hint: which result columns to draw and how.
          *
@@ -1768,6 +1830,24 @@ export interface components {
             title?: string | null;
             /** Format: int64 */
             updated_at?: number | null;
+        };
+        /**
+         * @description The places a chat moved on. Not a table of contents: about half of the
+         *     places a careful reader would mark are found, and nearly every one found
+         *     is one such a reader marks too. Empty for a chat under twelve turns, or
+         *     one whose conversation never clearly moved on.
+         */
+        ChatChapters: {
+            basis: components["schemas"]["ChapterBasis"];
+            /** @default [] */
+            chapters: components["schemas"]["Chapter"][];
+            chat_id: string;
+            /**
+             * @description Why the chapters may be fewer than usual, such as search vectors not
+             *     being available for this chat yet.
+             */
+            notice?: string | null;
+            unit: components["schemas"]["ChapterUnit"];
         };
         ChatEvidence: {
             project?: components["schemas"]["Origin"] | null;
@@ -5745,6 +5825,11 @@ export interface components {
          *     mistaken for the whole conversation.
          */
         ViewResponse: {
+            /**
+             * @description The places the chat moved on, each with its first message and
+             *     ordinals, when it has any. Only `view` reads them.
+             */
+            chapters?: components["schemas"]["ChatChapters"] | null;
             /** @description The chat the viewed message belongs to. */
             chat_id?: string;
             id: string;
@@ -5989,6 +6074,43 @@ export interface operations {
                 };
                 content: {
                     "application/octet-stream": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiChapters: {
+        parameters: {
+            query: {
+                id: string;
+                node?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The places a chat moved on. Not a table of contents: about half of the
+             *     places a careful reader would mark are found, and nearly every one found
+             *     is one such a reader marks too. Empty for a chat under twelve turns, or
+             *     one whose conversation never clearly moved on.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatChapters"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
