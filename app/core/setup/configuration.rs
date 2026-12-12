@@ -93,15 +93,7 @@ pub(super) fn connect_existing(
         return Ok(None);
     }
     let base = std::fs::read_to_string(path).map_err(AppError::io)?;
-    let text = crate::config::init::configure(
-        &base,
-        &crate::config::init::Choices {
-            providers: current.providers,
-            since_days: current.since_days,
-            shared: Some(local),
-            records: current.records,
-        },
-    )?;
+    let text = crate::config::init::connect(&base, local)?;
     crate::config::init::write(path, &text)
 }
 
@@ -169,6 +161,22 @@ mod tests {
         let connected = std::fs::read_to_string(&path).unwrap();
         assert!(connect_existing(&path, local).unwrap().is_none());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), connected);
+    }
+
+    /// Found on a machine running the Mash service: a kept configuration
+    /// naming no history was refused with "select at least one history
+    /// location" when setup connected it, so the dashboard's plugin
+    /// reinstall failed there.
+    #[test]
+    fn setup_connects_a_kept_configuration_that_names_no_history() {
+        let root = tempfile::tempdir().unwrap();
+        let path = root.path().join("config.toml");
+        std::fs::write(&path, "version=1\nproviders={}\n").unwrap();
+        let local = crate::core::stack::default_connection();
+        assert!(connect_existing(&path, local.clone()).unwrap().is_some());
+        let after = crate::config::load(Some(&path)).unwrap();
+        assert_eq!(after.shared.unwrap().api_url, local.api_url);
+        assert!(after.providers.is_empty());
     }
 
     /// Found on a machine that had published to a shared index: Mash 0.4
