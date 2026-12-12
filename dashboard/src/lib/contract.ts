@@ -413,6 +413,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The group's projects with what else each is known by. */
+        get: operations["getApiProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/projects/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Join, detach, describe a project or move memories, against the projects the page read. */
+        post: operations["postApiProjectsChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/projects/choices": {
         parameters: {
             query?: never;
@@ -2264,6 +2298,24 @@ export interface components {
             local_node: string;
             truncated: boolean;
         };
+        /**
+         * @description The projects, the revision a change names, and whether this dashboard
+         *     takes one.
+         */
+        DashboardProjects: {
+            /** @description Folders seen under addresses that are not one project. */
+            cases?: components["schemas"]["ProjectCase"][];
+            editable: boolean;
+            /** @description Most records first. */
+            projects: components["schemas"]["Project2"][];
+            /**
+             * @description Names the projects' names, styles and aliases as read; counts and
+             *     folders worth a look are left out, so indexing does not change it.
+             */
+            revision: string;
+            /** @description More exist than the answer carries. */
+            truncated?: boolean;
+        };
         DatabaseDetails: {
             operation: components["schemas"]["DatabaseOperation"];
             /** Format: int32 */
@@ -3526,6 +3578,80 @@ export interface components {
             /** Format: double */
             share: number;
         };
+        Project2: {
+            /** @description What else it is known by: earlier addresses first, then folders. */
+            aliases: components["schemas"]["ProjectAlias"][];
+            /**
+             * Format: uint64
+             * @description Chats and live records under its key or any alias, across the group.
+             */
+            chats: number;
+            colour?: components["schemas"]["ProjectColour"] | null;
+            icon?: components["schemas"]["TopicIcon"] | null;
+            key: string;
+            name: string;
+            /** Format: uint64 */
+            records: number;
+        };
+        /**
+         * @description One alias: an earlier address, a fork or a folder that belongs to a
+         *     project.
+         */
+        ProjectAlias: {
+            /**
+             * Format: int64
+             * @description Unix milliseconds.
+             */
+            created_at: number;
+            identifier: components["schemas"]["ProjectIdentifier"];
+            /** @description `detected` for a rename Mash saw; `confirmed` for one the person made. */
+            source: components["schemas"]["ProjectSource"];
+        };
+        /**
+         * @description A folder whose chats ran under repository addresses that are not one
+         *     project: worth a look, and joined only by the person.
+         */
+        ProjectCase: {
+            folder: string;
+            node_id: string;
+            /** @description The projects seen there, the one of the newest chat last. */
+            projects: components["schemas"]["ProjectSeen"][];
+        };
+        /**
+         * @description One of the person's decisions about a project, from any machine of the
+         *     group. Each names the state it wants, so sending it twice is safe.
+         */
+        ProjectChange: {
+            /** @constant */
+            action: "join";
+            identifier: components["schemas"]["ProjectIdentifier"];
+            /**
+             * @description The project: its repository address in any spelling, or a
+             *     folder for a project without a repository, such as the folder a
+             *     moved folder now is.
+             */
+            project: components["schemas"]["ProjectIdentifier"];
+        } | {
+            /** @constant */
+            action: "detach";
+            identifier: components["schemas"]["ProjectIdentifier"];
+        } | {
+            /** @constant */
+            action: "describe";
+            /** @default null */
+            colour: components["schemas"]["ProjectColour"] | null;
+            /** @default null */
+            icon: components["schemas"]["TopicIcon"] | null;
+            /** @default null */
+            name: string | null;
+            project: components["schemas"]["ProjectIdentifier"];
+        };
+        ProjectChanged: {
+            /** @description False when everything already was as asked. */
+            changed: boolean;
+            /** @description The project the change concerned, as it is now. */
+            project?: components["schemas"]["ProjectReference"] | null;
+        };
         /** @description The choices, and whether this dashboard accepts a change to them. */
         ProjectChoices: {
             editable: boolean;
@@ -3537,10 +3663,39 @@ export interface components {
          * @enum {string}
          */
         ProjectColour: "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8";
+        /**
+         * @description What the browser sends: one change or one move, and the revision of the
+         *     projects the page showed.
+         */
+        ProjectEdit: {
+            /** @default null */
+            change: components["schemas"]["ProjectChange"] | null;
+            /**
+             * @description A move: a preview without `confirm`, then the confirm naming it.
+             * @default null
+             */
+            move: components["schemas"]["RecordMoveRequest"] | null;
+            revision: string;
+        };
+        ProjectEdited: {
+            changed?: components["schemas"]["ProjectChanged"] | null;
+            moved?: components["schemas"]["RecordMoved"] | null;
+        };
         /** @description Tendencies in one of the context's projects, cited from its own chats. */
         ProjectHabits: {
             repository: string;
             tendencies: components["schemas"]["Observation"][];
+        };
+        /** @description An identifier as callers name it and answers show it. */
+        ProjectIdentifier: {
+            address: string;
+            /** @constant */
+            kind: "repository";
+        } | {
+            /** @constant */
+            kind: "folder";
+            node_id: string;
+            path: string;
         };
         ProjectMemory: {
             /**
@@ -3606,6 +3761,15 @@ export interface components {
             key: string;
             name: string;
         };
+        /** @description One project a folder was seen under. */
+        ProjectSeen: {
+            key: string;
+            /**
+             * Format: uint64
+             * @description Live records saved under it or its aliases.
+             */
+            records: number;
+        };
         ProjectShare: {
             /** Format: uint64 */
             chats: number;
@@ -3613,6 +3777,11 @@ export interface components {
             /** Format: double */
             share: number;
         };
+        /**
+         * @description Whether Mash's rules or the person attached something.
+         * @enum {string}
+         */
+        ProjectSource: "detected" | "confirmed";
         ProjectTimeline: {
             activity: components["schemas"]["TimelineActivity"][];
             analysis_coverage: components["schemas"]["Coverage2"];
@@ -4093,6 +4262,65 @@ export interface components {
             saved_at: number;
             statement: string;
         };
+        RecordMoveRequest: {
+            /**
+             * Format: int64
+             * @description Records saved, as they read now, at or after this time (Unix ms).
+             */
+            after?: number | null;
+            /**
+             * Format: int64
+             * @description And before this time.
+             */
+            before?: number | null;
+            /**
+             * @description The `revision` of the preview being confirmed. Without it nothing
+             *     moves and the answer is the preview.
+             */
+            confirm?: string | null;
+            /**
+             * @description Records saved under this scope, or under any address or folder of
+             *     the project it belongs to. Give `ids`, `from` or both.
+             */
+            from?: components["schemas"]["Scope"] | null;
+            /** @description These records, by ID, whichever machine saved them. */
+            ids?: string[];
+            kind?: components["schemas"]["Kind"] | null;
+            /** @description The scope they move to. */
+            to: components["schemas"]["Scope"];
+        };
+        /** @description One record a move selects, as it is before the move. */
+        RecordMoveSelected: {
+            id: string;
+            kind: components["schemas"]["Kind"];
+            /** @description The machine that saved it. */
+            node_id: string;
+            /** Format: int64 */
+            revision: number;
+            scope: components["schemas"]["Scope"];
+        };
+        RecordMoved: {
+            /** Format: uint */
+            decisions: number;
+            /**
+             * Format: uint
+             * @description Records the selection also matches that another machine saved, when
+             *     the target is a folder or a chat of the calling machine. They stay.
+             * @default 0
+             */
+            elsewhere: number;
+            /** @description True once the records have moved; false for a preview. */
+            moved: boolean;
+            /** Format: uint */
+            notes: number;
+            /** Format: uint */
+            preferences: number;
+            /** @description What the move selects. */
+            records: components["schemas"]["RecordMoveSelected"][];
+            /** @description Names exactly this selection and target: pass it as `confirm`. */
+            revision: string;
+            to: components["schemas"]["Scope"];
+        };
         RecordParams: {
             /**
              * @description The agent whose chat first supports the record.
@@ -4121,6 +4349,12 @@ export interface components {
              * @default 0
              */
             offset: number;
+            /**
+             * @description A project's key: memories saved under any address or folder it is
+             *     known by.
+             * @default null
+             */
+            project: string | null;
             /** @default null */
             q: string | null;
             /**
@@ -6618,6 +6852,101 @@ export interface operations {
             };
         };
     };
+    getApiProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description The projects, the revision a change names, and whether this dashboard
+             *     takes one.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DashboardProjects"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiProjectsChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description What the browser sends: one change or one move, and the revision of the
+         *     projects the page showed.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectEdit"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEdited"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     getApiProjectsChoices: {
         parameters: {
             query?: never;
@@ -6754,6 +7083,11 @@ export interface operations {
                 kind?: components["schemas"]["Kind"];
                 node?: string;
                 offset?: number;
+                /**
+                 * @description A project's key: memories saved under any address or folder it is
+                 *     known by.
+                 */
+                project?: string;
                 q?: string;
                 /**
                  * @description With `q`: its words anywhere in the memory, best match first, each

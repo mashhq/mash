@@ -4,7 +4,7 @@ use serde_json::{Value, json};
 
 /// A dashboard over the stand-in service, bound to loopback or as one other
 /// machines can reach, without a services configuration.
-async fn dashboard(
+pub(super) async fn dashboard(
     paths: crate::core::Paths,
     loopback: bool,
     token: Option<&str>,
