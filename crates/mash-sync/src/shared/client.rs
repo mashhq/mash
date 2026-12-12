@@ -314,6 +314,13 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     "the record changed since it was read, or the operation ID was used for another request; read the record again",
                 ));
             }
+            // A move's confirm names its preview; a selection that changed
+            // since is refused, and only a new preview can be confirmed.
+            if status == reqwest::StatusCode::CONFLICT && matches!(endpoint, Endpoint::RecordMove) {
+                return Err(crate::records::conflict(
+                    "the records this move selects changed since its preview; preview it again",
+                ));
+            }
             let message = match status.as_u16() {
                 409 if search => "Mash service changed while searching; retry the search",
                 401 | 403 => {

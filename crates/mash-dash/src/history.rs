@@ -138,6 +138,9 @@ struct RecordParams {
     node: Option<String>,
     /// The agent whose chat first supports the record.
     agent: Option<crate::provider::Provider>,
+    /// A project's key: memories saved under any address or folder it is
+    /// known by.
+    project: Option<String>,
     /// Records that held at this time (Unix ms), replaced ones included.
     as_of: Option<i64>,
     offset: usize,
@@ -166,9 +169,22 @@ async fn list_records(
         offset: params.offset,
         reads: params.reads,
         include_inactive: true,
+        scope: params.project.as_deref().and_then(project_scope),
         ..Default::default()
     });
     json_result(with_icons(&state, operation).await)
+}
+
+/// The scope a project's key names: its repository address, or its folder.
+/// The service treats a scope as its whole project.
+fn project_scope(key: &str) -> Option<crate::records::Scope> {
+    let key = crate::projects::Key::of_label(key)?;
+    Some(match key.kind {
+        crate::projects::Kind::Repository => crate::records::Scope::Repository {
+            identity: key.value,
+        },
+        crate::projects::Kind::Folder => crate::records::Scope::LocalProject { path: key.value },
+    })
 }
 
 /// A read of records, each with the topic icon the dashboard draws it with.

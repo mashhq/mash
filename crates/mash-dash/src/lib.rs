@@ -13,8 +13,8 @@ use axum::http::{StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use mash_app::core::{self, Operation, Paths, Request};
 use mash_app::{
-    build_revision, chat_catalog, config, observability, openapi, records, runtime, search_filter,
-    search_results, shared, storage, views, watch, write_json,
+    build_revision, chat_catalog, config, observability, openapi, projects, records, runtime,
+    search_filter, search_results, shared, storage, views, watch, write_json,
 };
 use mash_mcp as mcp;
 use mash_model::{AppError, ErrorBody, ErrorKind, progress, provider, redaction};
@@ -32,6 +32,7 @@ mod history;
 mod insights;
 mod live;
 mod open_in;
+mod project_changes;
 mod project_choices;
 mod review;
 mod search;
@@ -86,11 +87,13 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
         },
         ..Default::default()
     };
-    let router = insights::routes(project_choices::routes(settings::routes(review::routes(
-        history::routes(setup::routes(assistant::routes(live::routes(
-            services::routes(server::routes(aide::axum::ApiRouter::new())),
+    let router = project_changes::routes(insights::routes(project_choices::routes(
+        settings::routes(review::routes(history::routes(setup::routes(
+            assistant::routes(live::routes(services::routes(server::routes(
+                aide::axum::ApiRouter::new(),
+            )))),
         )))),
-    ))))
+    )))
     .finish_api(&mut document);
     (router, document)
 }

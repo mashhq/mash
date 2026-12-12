@@ -277,3 +277,19 @@ async fn query_budget_errors_preserve_guidance_without_exposing_arbitrary_respon
         server.abort();
     }
 }
+
+#[tokio::test]
+async fn a_refused_move_confirm_is_a_conflict_sent_once() {
+    let (url, state, server) = fixture(StatusCode::CONFLICT, usize::MAX).await;
+    let error = response::<Reply>(
+        reqwest::Client::new().post(url).json(&42),
+        Endpoint::RecordMove,
+    )
+    .await
+    .unwrap_err();
+    assert_eq!(state.calls.load(Ordering::SeqCst), 1);
+    assert_eq!(error.error.kind, crate::ErrorKind::Conflict);
+    assert!(!error.error.retryable);
+    assert!(error.error.message.contains("preview it again"));
+    server.abort();
+}

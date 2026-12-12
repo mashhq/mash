@@ -97,4 +97,26 @@ pub(crate) fn routes() -> Router {
             }
             Json(json!({"record_id":input["record"]["id"],"revision":1,"related":null,"reused":false})).into_response()
         }))
+        .route("/v1/projects", post(|| async { Json(projects()) }))
+        .route("/v1/projects/change", post(|Json(input): Json<Value>| async move {
+            assert_eq!(input["action"], "join");
+            Json(json!({"project":{"key":"github.com/acme/atlas","name":"Atlas"},"changed":true}))
+        }))
+        // A confirm that names anything but the preview is a changed selection.
+        .route("/v1/records/move", post(|Json(input): Json<Value>| async move {
+            let confirm = input.get("confirm").and_then(Value::as_str);
+            if confirm.is_some_and(|revision| revision != "preview-1") {
+                return (axum::http::StatusCode::CONFLICT, Json(json!({"error":{"kind":"conflict","message":"the selection changed since the preview; nothing moved","retryable":false}}))).into_response();
+            }
+            Json(json!({"to":{"kind":"personal"},"records":[{"node_id":"local","id":"fixture-record","kind":"decision","scope":{"kind":"repository","identity":"github.com/acme/atlas"},"revision":1}],
+                "decisions":1,"preferences":0,"notes":0,"elsewhere":0,"revision":"preview-1","moved":confirm.is_some()})).into_response()
+        }))
+}
+
+/// One project with an earlier address and a folder joined by hand.
+pub(crate) fn projects() -> Value {
+    json!({"projects":[{"key":"github.com/acme/atlas","name":"Atlas","colour":"chart-2","icon":"rocket",
+        "aliases":[{"identifier":{"kind":"repository","address":"github.com/sam/atlas"},"source":"detected","created_at":1},
+            {"identifier":{"kind":"folder","node_id":"local","path":"/home/sam/scratch/atlas"},"source":"confirmed","created_at":2}],
+        "chats":3,"records":1}]})
 }
