@@ -37,10 +37,10 @@ WITH mash_query_nodes AS MATERIALIZED (
       AND ($2->'selection'->>'end' IS NULL OR partition_key<($2->'selection'->>'end')::bigint)
       AND (($2->'selection'->>'start' IS NULL AND $2->'selection'->>'end' IS NULL) OR created_at_ms IS NOT NULL)
 ), mash_query_data_messages AS NOT MATERIALIZED (
-    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin,content_fingerprint
+    SELECT source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node_id AS node,origin,content_fingerprint,context_parent
     FROM mash_query_selected_messages
 ), mash_query_data_chats AS NOT MATERIALIZED (
-    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via
+    SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via,c.project_key,c.project_name
     FROM mash_query_candidate_chats c
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_analytics_v1.messages m
@@ -105,7 +105,7 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.state,r.review,r.decided_by,
            r.scope_kind,r.project,r.rationale,r.effective_at,r.ended_at,r.first_saved_at,
            r.evidence_current,r.conflicted,r.chat_id,r.agent,r.machine,
-           r.review_action,r.reviewed_at,r.effective_state,r.effective_review
+           r.review_action,r.reviewed_at,r.effective_state,r.effective_review,r.project_key,r.project_name
     FROM mash_analytics_v1.memory_records r JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_messages m
@@ -143,7 +143,7 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR r.read_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
 ), mash_query_data_memory_misses AS NOT MATERIALIZED (
     SELECT m.usage_source_id,m.usage_id,m.read_at,m.tool,m.asked,m.queried,m.scope_kind,m.project,
-           m.agent,m.chat_id,m.node_id AS node
+           m.agent,m.chat_id,m.node_id AS node,m.project_key,m.project_name
     FROM mash_analytics_v1.memory_misses m JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection'->>'start' IS NULL
            OR m.read_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))

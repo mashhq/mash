@@ -37,6 +37,22 @@ counterexamples are in [Native transaction retry](native-transaction-retry.md).
 
 ## Run
 
+`ProjectLookup` checks a chat write racing an alias change on another machine.
+`Stage` represents uncommitted canonical writes under the existing machine
+locks; `Refresh` maps to `history/projects/lookup.rs`, taking the group's
+transaction advisory lock before reading current committed places and aliases.
+Alias mutations also acquire it before touching an alias row. Ingestion adds
+only missing raw values; an alias change refreshes all retained values, which
+is the full-map operation abstracted by this model.
+`Commit` publishes history and lookup together; cancellation rolls both back.
+The model assumes PostgreSQL READ COMMITTED and the existing machine lock
+order. Refresh acquires no further machine locks. The bounded model has two
+writers and two raw values; it checks lookup equality after either writer
+commits or aborts, not throughput, SQL privileges or normalization itself.
+Its three negative configurations detect a missing group lock, a snapshot
+taken before waiting for that lock, and separate history/lookup commits.
+Schema 35 uses the existing atomic writer-fenced migration boundary.
+
 Requires Bash, Java 11+, GNU `timeout`, `sha256sum`, and `curl` for installation.
 The checker is the fixed [TLA+ tools v1.7.4 release](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4),
 verified against SHA-256

@@ -77,6 +77,8 @@ class Chat(Record):
     agent: str
     title: str | None = None
     project: str | None = None
+    project_key: str | None = None
+    project_name: str | None = None
     repository: str | None = None
     started_at: int | None = None
     updated_at: int | None = None

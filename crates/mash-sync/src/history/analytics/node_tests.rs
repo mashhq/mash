@@ -4,8 +4,8 @@ use super::{
 };
 use crate::{history::replace_chat, shared::server::Identity};
 
-const CHAT_COLUMNS: &str = "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node,started,started_via";
-const MESSAGE_COLUMNS: &str = "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin,content_fingerprint";
+const CHAT_COLUMNS: &str = "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node,started,started_via,project_key,project_name";
+const MESSAGE_COLUMNS: &str = "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin,content_fingerprint,context_parent";
 const AGGREGATE: &str = "SELECT c.agent,m.node,count(*) AS prompts FROM messages m JOIN chats c ON(c.source_id,c.id)=(m.source_id,m.chat_id) WHERE m.role='user' AND m.has_dialogue GROUP BY c.agent,m.node ORDER BY m.node";
 
 #[test]

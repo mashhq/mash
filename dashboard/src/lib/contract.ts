@@ -1715,6 +1715,8 @@ export interface components {
             /** @default false */
             is_subagent: boolean;
             project?: string | null;
+            project_key?: string | null;
+            project_name?: string | null;
             repository?: string | null;
             source_id: string;
             /**

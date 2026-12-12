@@ -103,6 +103,19 @@ pub(crate) async fn negotiate(mut request: Request, next: Next) -> Response {
     response
 }
 
+/// Analytical chat rows also deny unknown fields in protocol 1.
+pub(crate) fn fit_analytics_chats(
+    client: Option<&Client>,
+    chats: &mut [mash_app::analytics::Chat],
+) {
+    if client.is_some_and(|client| client.protocol < CHAT_PROJECTS) {
+        for chat in chats {
+            chat.project_key = None;
+            chat.project_name = None;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Client, VERSION, negotiate};
@@ -110,6 +123,32 @@ mod tests {
     use mash_model::service_protocol::{
         OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER,
     };
+
+    #[test]
+    fn analytical_project_fields_are_only_sent_to_clients_that_read_them() {
+        let chat: mash_app::analytics::Chat = serde_json::from_value(serde_json::json!({
+            "source_id": "node", "id": "chat", "agent": "codex", "title": null,
+            "project": "/src/project", "repository": "owner/project",
+            "project_key": "github.com/owner/project", "project_name": "Project",
+            "started_at": null, "updated_at": null
+        }))
+        .unwrap();
+        for protocol in [1, 2] {
+            let mut rows = [chat.clone()];
+            super::fit_analytics_chats(
+                Some(&Client {
+                    protocol,
+                    version: None,
+                }),
+                &mut rows,
+            );
+            let sent = serde_json::to_value(&rows[0]).unwrap();
+            assert_eq!(sent.get("project_key").is_some(), protocol >= 2);
+            assert_eq!(sent.get("project_name").is_some(), protocol >= 2);
+            assert_eq!(rows[0].repository, chat.repository);
+            assert_eq!(rows[0].project, chat.project);
+        }
+    }
 
     #[test]
     fn a_records_icon_is_left_out_for_clients_that_would_refuse_it() {

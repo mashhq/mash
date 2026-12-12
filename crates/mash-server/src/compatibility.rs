@@ -20,6 +20,10 @@ const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
     // A chat's resolved project, from protocol 2 (`window::fit_chats`).
     "GET /v1/catalog 200[items].project_key: added where older clients refuse unknown fields",
     "GET /v1/catalog 200[items].project_name: added where older clients refuse unknown fields",
+    "POST /v1/analytics/source 200.chats[items].project_key: added where older clients refuse unknown fields",
+    "POST /v1/analytics/source 200.chats[items].project_name: added where older clients refuse unknown fields",
+    "POST /v1/analytics/catalog 200.chats[items].project_key: added where older clients refuse unknown fields",
+    "POST /v1/analytics/catalog 200.chats[items].project_name: added where older clients refuse unknown fields",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

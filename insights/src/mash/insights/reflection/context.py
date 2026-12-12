@@ -236,7 +236,18 @@ def display_name(value: str | None) -> str | None:
     return name or None
 
 
-def repository_of(_: PeriodHistory, chat: Chat) -> str | None:
+def repository_of(history: PeriodHistory, chat: Chat) -> str | None:
+    if chat.project_key is not None and chat.project_name is not None:
+        keys = {
+            other.project_key
+            for other in history.chats.values()
+            if other.project_name == chat.project_name
+        }
+        # Two distinct projects can have the same display name. The writing
+        # contract uses labels, so disambiguate those labels with their keys.
+        if len(keys) > 1:
+            return f"{chat.project_name} ({chat.project_key})"
+        return chat.project_name
     return display_name(chat.repository) or display_name(chat.project)
 
 

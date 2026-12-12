@@ -587,6 +587,22 @@ the history of saved memory in `memory_records`, `memory_events` and
 read in `memory_reads` and `memory_misses`. Joins use both `source_id` and the row's ID to keep machines
 distinct. Timestamp columns include their time zone. Missing timestamps remain null.
 
+To count renamed or linked repositories as one project, group by
+`project_key` and display `project_name`. Both columns are available in
+`chats`, `memory_records` and `memory_misses`; the original `project` and
+`repository` columns keep what was recorded. Names need not be unique.
+
+```sql
+SELECT project_key, project_name, count(*) AS chats
+FROM chats
+GROUP BY project_key, project_name
+ORDER BY chats DESC
+```
+
+Your month and the Memory tab use these resolved projects. Linking or naming
+a project changes the grouping immediately. A saved monthly reflection becomes
+stale only when the change affects chats or memory that month reads.
+
 `memories` holds the records whose quoted evidence still matches.
 `memory_records` holds every saved record, with its state, review and whether
 its evidence is current, so stale, superseded and withdrawn ones can be
@@ -775,6 +791,21 @@ measurement includes idle time. Turn timestamps likewise describe recorded
 message boundaries. Their duration can include pauses, and `turns.closed` means
 that a following turn established a boundary. Tool runtimes require explicit
 execution measurements from the originating agent.
+
+`messages.context_parent` exposes native branch ancestry by message ID within
+the same source and chat: null means linear continuation, an empty string
+means an explicit root, and a nonempty value names the parent. Compare that
+parent with preceding messages to detect a rewind; an assistant beginning a
+turn alone does not establish one.
+
+`messages.turn_id` deliberately describes semantic turns. Empty dialogue
+projections (often tool traffic) and injected instruction records have no
+turn ID. To associate such activity with prior dialogue, follow its explicit
+parent, or the preceding ordinal for a linear message, until reaching a
+message with a turn ID. Stop at an explicit root, a missing parent or a repeated
+ID. Activity before any semantic
+prompt may remain unassigned. This preserves turn identities and distinguishes
+a branch change from an assistant continuing work without visible text.
 
 ### Show shares and rankings
 

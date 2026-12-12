@@ -51,7 +51,7 @@ async fn postgres_reflection_reads_count_what_agents_asked_for_in_the_period() {
     // Most asked first; a record only shown or read by the dashboard is absent.
     let asked: Vec<_> = rows
         .iter()
-        .map(|row| (row[2].clone(), row[15].clone(), row[16].clone()))
+        .map(|row| (row[2].clone(), row[17].clone(), row[18].clone()))
         .collect();
     assert_eq!(
         asked,

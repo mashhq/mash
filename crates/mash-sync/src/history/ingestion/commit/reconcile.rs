@@ -22,10 +22,10 @@ pub(super) async fn chat(
             .bind(&identity.group_id)
             .bind(&identity.node_id)
             .bind(id)
-            .execute(connection)
+            .execute(&mut *connection)
             .await
             .map_err(database)?;
-        return Ok(());
+        return crate::history::projects::prune(connection, &identity.group_id).await;
     };
     let provider: Provider = provider
         .parse()
@@ -58,10 +58,10 @@ pub(super) async fn chat(
         .bind(metadata.ssh_copy)
         .bind(&metadata.source_session)
         .bind(metadata.main_project.as_deref().map(str::as_bytes))
-        .execute(connection)
+        .execute(&mut *connection)
         .await
         .map_err(database)?;
-    Ok(())
+    crate::history::projects::lookup::chat(connection, identity, id).await
 }
 
 pub(super) fn canonical(chat: &str, message: NormalizedMessage) -> Result<MessageRecord, AppError> {

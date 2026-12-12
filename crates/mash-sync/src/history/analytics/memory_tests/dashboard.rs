@@ -20,6 +20,8 @@ const QUERIES: [(&str, &str, &[&str]); 4] = [
             "review",
             "saved_at",
             "recorded_at",
+            "project_key",
+            "project_name",
         ],
     ),
     (
@@ -51,6 +53,8 @@ const QUERIES: [(&str, &str, &[&str]); 4] = [
             "agent",
             "chat_id",
             "node_id",
+            "project_key",
+            "project_name",
         ],
     ),
 ];

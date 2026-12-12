@@ -2943,6 +2943,18 @@
               "null"
             ]
           },
+          "project_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "repository": {
             "type": [
               "string",

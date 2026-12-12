@@ -5,7 +5,7 @@ use crate::{analytics, config::ResolvedConfig};
 use std::collections::BTreeMap;
 
 /// Changes with the fingerprint's own SQL or how its row is written.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 
 /// The fingerprint of the period's history on the selected machines, or
 /// nothing when the service cannot compute one, as a service from before
@@ -109,7 +109,7 @@ mod tests {
         };
         assert_eq!(
             written(&result(row(), 2)).as_deref(),
-            Some("2:2:3:-12:1:7:0")
+            Some("3:2:3:-12:1:7:0")
         );
         assert_ne!(written(&result(row(), 2)), written(&result(row(), 3)));
         let mut short = row();

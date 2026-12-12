@@ -41,6 +41,7 @@ impl HistoryStore {
             return Ok(receipt.0);
         }
         pristine(&mut transaction, identity).await?;
+        crate::history::projects::lookup::lock(&mut transaction, &identity.group_id).await?;
         let mut reader = Reader::new(file);
         let Frame::Header(header) = reader.next().await? else {
             return Err(invalid("header must be first"));
@@ -48,6 +49,7 @@ impl HistoryStore {
         validate_header(&header)?;
         let (chats, messages) = restore(&mut transaction, identity, &header, &mut reader).await?;
         reader.finish(&request.digest).await?;
+        crate::history::projects::lookup::refresh(&mut transaction, &identity.group_id).await?;
         super::memory::verify(&mut transaction, identity).await?;
         validate_history(&mut transaction, identity).await?;
         super::sources::preserve_unknown_coverage(&mut transaction, identity, &header).await?;

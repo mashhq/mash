@@ -8,6 +8,7 @@ WITH dialogue AS (
     SELECT count(*) AS chats,
            CAST(coalesce(sum(hashtextextended(concat_ws(E'\x1f', source_id, id, agent,
                coalesce(title, ''), coalesce(project, ''), coalesce(repository, ''),
+               coalesce(project_key, ''), coalesce(project_name, ''),
                coalesce(CAST(started_at AS TEXT), ''), is_subagent, started), 0)), 0) AS TEXT)
                AS chat_hash
     FROM chats

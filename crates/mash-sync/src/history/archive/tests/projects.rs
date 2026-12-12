@@ -122,10 +122,21 @@ async fn postgres_archive_carries_projects_and_aliases_to_another_group() {
             .await
             .unwrap();
     assert_eq!(main.as_deref(), Some(b"/src/atlas".as_slice()));
+    // Resolution is derived again for the destination machine, including
+    // project frames restored after the chats. The lookup is not archived.
+    let restored: Vec<(String, Vec<u8>, String, String)> = sqlx::query_as(
+        "SELECT kind,value,project_key,project_name FROM mash.project_lookup WHERE group_id=$1 AND node_id=$2 ORDER BY kind,value",
+    ).bind(&elsewhere.group_id).bind(&elsewhere.node_id).fetch_all(&store.pool).await.unwrap();
+    let exported: Vec<(String, Vec<u8>, String, String)> = sqlx::query_as(
+        "SELECT kind,value,replace(project_key,'source:','target:'),project_name FROM mash.project_lookup WHERE group_id=$1 AND node_id=$2 ORDER BY kind,value",
+    ).bind(&source.group_id).bind(&source.node_id).fetch_all(&store.pool).await.unwrap();
+    assert_ne!(restored, Vec::new());
+    assert_eq!(restored, exported);
 
     // The same archive written as format 1, which had no projects and no
     // main checkouts, imports into a fresh group with neither.
     let original = tokio::fs::read_to_string(&path).await.unwrap();
+    assert!(!original.contains("project_lookup"));
     let earlier = dir.path().join("format-1.ndjson");
     let mut writer = Writer::new(tokio::fs::File::create(&earlier).await.unwrap());
     for line in original.lines() {

@@ -2,6 +2,8 @@
 //! memory, groups stay apart, what the person links and detaches holds, and
 //! forgetting takes a rename only the forgotten chat showed.
 use super::HistoryStore;
+mod analytics;
+mod lookup;
 use crate::history::records::tests::{body, citation};
 use crate::history::tests::{chat, message};
 use crate::projects::{Change, Colour, Identifier, List, Listing, Place, Source};
