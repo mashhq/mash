@@ -4,7 +4,9 @@ The service reads these rows from its memory views for the period and sends
 them with the request (``MemoryRows``): every record first saved in the
 period, withdrawn in it, or on either side of a supersession made in it,
 each at its current revision with one of its cited messages when its evidence
-still holds. Nothing here reads the service. The facts count records by
+still holds. ``state`` and ``review`` are how the record reads once the
+person's reviews of that revision apply: one withdrawn by review is withdrawn
+from the review's time (its ``ended_at``), and one kept is established. Nothing here reads the service. The facts count records by
 project and show a bounded number of them, each citing its record and that
 message, so the page can open both.
 

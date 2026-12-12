@@ -108,16 +108,19 @@ known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
 home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
 month's history changes, for example a chat added later, or its memory
-changes, for example a decision saved in it is revised or replaced, it is
-shown marked as out of date, with **Write again**; Mashy does not rewrite it
-by itself. A memory saved in March marks only March.
+changes, for example a decision saved in it is revised or replaced, or you
+keep or withdraw it in a review, it is shown marked as out of date, with
+**Write again**; Mashy does not rewrite it by itself. Your month counts memory
+as you reviewed it: a memory you withdrew in a review is withdrawn in the
+month of the review, and one you kept is no longer unconfirmed. A memory saved in March marks only March.
 
 The month's facts are kept beside its reflection with a fingerprint of the
 month's history that the service computes in a fraction of a second, and are
 served again while it is unchanged, so a month you open again appears at once
 instead of being read whole. Any change to the month's messages, its chats'
 titles, projects or starts, or the machines' coverage, forgetting a chat, and
-any change to the memory saved, replaced or withdrawn in the month
+any change to the memory saved, replaced or withdrawn in the month, a
+review that keeps or withdraws one of them included,
 changes the fingerprint and has the facts measured again; so does a new
 version of the Insights runtime.
 

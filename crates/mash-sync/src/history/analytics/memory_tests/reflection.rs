@@ -156,3 +156,83 @@ async fn postgres_reflection_memory_reads_what_the_period_saved_replaced_and_wit
     assert!(left.iter().all(|row| row[2] != text(&kept.record_id)));
     store.retire(&identity).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_reflection_memory_reads_records_as_the_person_reviewed_them() {
+    use records::review::{Action, Request, Target, Via};
+    let (store, identity) = store().await;
+    let preference = |statement: &str, review| records::Body {
+        review,
+        details: records::Details::Preference {
+            state: records::PreferenceState::Active,
+            conditions: Vec::new(),
+        },
+        ..note(statement, NoteState::Active)
+    };
+    let create = |statement: &str, review, message: &str| Change::Create {
+        scope: Scope::Personal,
+        body: preference(statement, review),
+        evidence: vec![cite(message, EvidenceUse::Endorsement)],
+        on_duplicate: records::DuplicatePolicy::Report,
+    };
+    let unsure = create("Retry three times", records::Review::Candidate, "message-0");
+    let unsure = apply(&store, &identity, "unsure", unsure).await;
+    let settled = create("Answer briefly", records::Review::Established, "message-1");
+    let settled = apply(&store, &identity, "settled", settled).await;
+    let review = |receipt: &records::Receipt, action, operation: &str| Request {
+        operation_id: operation.into(),
+        record: Target {
+            node_id: None,
+            id: receipt.record_id.clone(),
+            revision: receipt.revision,
+        },
+        action,
+        related: None,
+        via: Via::Dashboard,
+        evidence: Vec::new(),
+    };
+    let row = |rows: &[Vec<Scalar>], id: &str| {
+        rows.iter().find(|row| row[2] == text(id)).unwrap().clone()
+    };
+    let saved = rows(&store, &identity, REFLECTION_MEMORY, NOW).await;
+    assert_eq!(row(&saved, &unsure.record_id)[7], text("candidate"));
+    assert_eq!(row(&saved, &settled.record_id)[11], Scalar::Null);
+
+    // Kept by review: the row reads established, so the month's memory
+    // fingerprint moves and a month written before the review is stale.
+    let keep = review(&unsure, Action::Keep, "keep");
+    store.review_record(&identity, &keep).await.unwrap();
+    let kept = rows(&store, &identity, REFLECTION_MEMORY, NOW).await;
+    assert_eq!(row(&kept, &unsure.record_id)[7], text("established"));
+    assert_ne!(kept, saved);
+
+    // Withdrawn by review: withdrawn from the review's time, at the owner's
+    // revision, and counted in the period the review was made in.
+    let withdraw = review(&settled, Action::Withdraw, "withdraw");
+    store.review_record(&identity, &withdraw).await.unwrap();
+    let ended = row(
+        &rows(&store, &identity, REFLECTION_MEMORY, NOW).await,
+        &settled.record_id,
+    );
+    assert_eq!(ended[3], Scalar::Integer(1));
+    assert_eq!(ended[6], text("withdrawn"));
+    assert!(matches!(ended[11], Scalar::Integer(at) if at > 1_500_000_000_000));
+    assert_eq!(count(&store, &identity, REFLECTION_MEMORY, PAST).await, 0);
+
+    // The owner's next revision ends the review, and the row reads as the
+    // owner wrote it again.
+    let revise = Change::Revise {
+        expected: expected(&settled),
+        body: preference("Answer briefly and plainly", records::Review::Established),
+        evidence: vec![cite("message-1", EvidenceUse::Endorsement)],
+    };
+    apply(&store, &identity, "revise", revise).await;
+    let revised = row(
+        &rows(&store, &identity, REFLECTION_MEMORY, NOW).await,
+        &settled.record_id,
+    );
+    assert_eq!(revised[6], text("active"));
+    assert_eq!(revised[11], Scalar::Null);
+    store.retire(&identity).await.unwrap();
+}

@@ -281,7 +281,11 @@ a review is stored beside the record under the owner's `node_id`, with
   a different request with the same ID is a conflict), checks the stated
   revision, writes the rows and the receipt and increments the owner's
   `record_revision`, then commits. A stale revision is refused with a
-  conflict. The protocol model is `protocol/Records.tla`.
+  conflict. Forgetting a chat that reviews made on this machine cite
+  (`forget.rs`) moves the record revision of each machine owning a reviewed
+  record; it locks those machines and its own in machine order before it
+  changes anything, and starts over when a review citing the chat appears
+  for a machine it had not locked. The protocol model is `protocol/Records.tla`.
 - **Agents.** `record` with `action: "review"` (`Change::Review`) is sent to
   `/v1/records/mutate`, which hands it to the same transaction with
   `via = agent`; `node_id` names the owner when it is not the caller.
@@ -309,7 +313,11 @@ a review is stored beside the record under the owner's `node_id`, with
   `memory_records` appends `review_action`, `reviewed_at`, `effective_state`
   and `effective_review`. Its `state`, `review` and `conflicted`, and
   `memory_events`, stay what the owner wrote, as released views keep their
-  columns' meaning.
+  columns' meaning. Your month reads the effective columns
+  (`analytics/reflection_memory.sql`): a record withdrawn by review counts as
+  withdrawn in the period of the review, and because the rows feed the
+  month's memory fingerprint, a `keep` or `withdraw` marks the months the
+  record is counted in as out of date like any other record change.
 
 ## Read limits and paging
 

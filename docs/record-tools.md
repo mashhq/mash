@@ -284,6 +284,11 @@ review applies to the revision in `expected`: when the record's own machine
 next revises it, the review stops applying, and a review of a revision the
 record has moved past is refused.
 
+An edit or a review whose `expected` revision the record has moved past is
+refused as a conflict (HTTP 409 from the service), and the error is not
+retryable: sending the same request again is refused again. Read the record
+again and send a new operation with its current revision.
+
 Reindexing a changed chat keeps its records but marks changed evidence stale.
 **Forgetting a cited chat also removes every dependent record**, including
 records that cited that chat only in an older revision. A forgotten record
