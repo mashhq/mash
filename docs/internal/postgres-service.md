@@ -746,6 +746,12 @@ as `reads` when the request sets `reads`
 the `usage_events_results` index, leaving the dashboard's own reads out of
 `asked`.
 
+Schema 32 lets a reviewed pair span two machines, as a pair that
+[may conflict](records.md#possible-conflicts) can: `record_reviews` gains
+`related_node`, the other record's machine when it is not the row's own (null
+for every schema-31 row), the decision index takes it, and `memory_reviews`
+appends `related_machine`. No stored row changes.
+
 A subsequent SDK checkpoint ran all nine catalogue queries over week, month and
 full-history scopes twice, through the real HTTP service. All 54 requests matched
 the preceding schema-17 answers, column types, source revisions, scope, coverage,

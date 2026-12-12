@@ -34,6 +34,14 @@ The `save-memory` skill handles decisions, preferences and factual notes.
 In Claude Code, use `/mash:save-memory` for any of these. Check the saved
 statement in the agent's reply, then open **memory** to see the quote in context.
 
+Before saving, the agent looks for memories that already say the same thing,
+on all your machines. After saving, Mash tells it about current memories in
+the same project that are about the same subject but may say something
+different, such as "use tabs" against "use spaces", with when and on which
+machine each was saved. The agent then asks you whether the new one replaces
+the old one or both hold. Mash only suggests these; it never links them or
+picks one.
+
 The agent also picks a topic icon for what it saves, such as a rocket for a
 deploy rule or a key for sign-in, from
 [a fixed list](record-tools.md#save-a-conclusion). The dashboard draws it
@@ -131,6 +139,10 @@ page lists them under the reason each one waits:
 
 - **Conflict:** two current, established memories in one project were linked
   as saying different things. Choose the one that holds.
+- **May conflict:** two current, established memories in one project, on the
+  same or different machines, are about the same subject but say different
+  things. Mash found them by their words; nobody linked them. Choose the one
+  that holds, or say both hold.
 - **Unconfirmed:** an agent read this from your words but was not sure. Keep
   it, fix it or withdraw it.
 - **Source changed:** the message it quotes changed or is gone, so agents no
@@ -153,8 +165,10 @@ works from any of your machines, whichever one saved the memory:
 
 - **Keep** an unconfirmed memory: it reads as established everywhere.
 - **Withdraw** one that no longer holds: agents stop seeing it.
-- **This one holds**, for a conflict: the other memory is withdrawn.
-- **Both hold**, for a conflict: the two stop being reported as conflicting.
+- **This one holds**, for a conflict or a possible one: the other memory is
+  withdrawn, on whichever machine saved it.
+- **Both hold**, for a conflict or a possible one: the two stop being
+  reported as conflicting until one of them is corrected.
 - **Still holds**, for one not asked for in 90 days: it is not raised again
   for another 90.
 

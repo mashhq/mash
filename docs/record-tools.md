@@ -80,9 +80,11 @@ its current statement, reason, scope and the messages it cites; pass
 
 - `needs_review: true` returns instead the records that
   [need the person](records.md#what-needs-you), across every machine in the
-  group: up to 50 `items`, each with a `reason` (`conflict`, `unconfirmed`,
-  `source_changed`, `unasked_90_days`, `may_conflict`), the records it concerns
-  and `since`. `total` counts every item and `queue_revision` changes when
+  group: up to 50 `items`, each with a `reason` (`conflict`, `may_conflict`,
+  `unconfirmed`, `source_changed`, `unasked_90_days`), the records it concerns
+  and `since`. A `may_conflict` item is two established records in force,
+  possibly saved on different machines, that
+  [may conflict](#possible-conflicts). `total` counts every item and `queue_revision` changes when
   the queue does. Pass it with `detail` alone. Settle an item with a
   [review](#review-a-record-on-any-machine) or an edit.
 
@@ -231,13 +233,43 @@ masking to them.
 
 Before creating a record, call `find_record_matches` with the proposed `scope`
 and `body`. It returns up to eight exact or similar-wording suggestions of the
-same kind and scope. Similar wording does not prove agreement, and suggestions
-never merge records or add confirmations.
+same kind and scope from every machine in the group, this machine's first, each
+with the `node_id` that saved it. Similar wording does not prove agreement, and
+suggestions never merge records or add confirmations.
 
-`create` reports an identical live record instead of adding a second one. To
-reuse it, set `on_duplicate: "reuse"` on the create call; the receipt
-then has `reused: true` and the existing record's ID and revision. Reuse adds
-no evidence or confirmation and never revives a retired choice.
+`create` reports an identical live record on this machine instead of adding a
+second one. To reuse it, set `on_duplicate: "reuse"` on the create call; the
+receipt then has `reused: true` and the existing record's ID and revision.
+Reuse adds no evidence or confirmation and never revives a retired choice.
+
+### Possible conflicts
+
+The receipt of a `create`, `revise` or `supersede`, and each receipt of
+`extract_records`, may carry `may_conflict`: up to three current records, on
+any machine of the group, of the same kind and scope, about the same subject
+but not saying the same thing.
+
+```json
+{"record_id": "record/…/2c1f", "revision": 1, "related": null, "reused": false,
+ "may_conflict": [{"node_id": "laptop", "id": "record/…/9a04", "revision": 1,
+   "statement": "The dev API listens on port 8790", "saved_at": 1797033600000,
+   "overlap_percent": 66,
+   "note": "This may conflict with \"The dev API listens on port 8790\" (2026-12-12, laptop)."}]}
+```
+
+Ask the person which one holds. When the new record replaces the other on the
+same machine, `supersede` it; otherwise [review](#review-a-record-on-any-machine)
+the one that holds with `decision: "holds"`, or record that both hold with
+`both_hold`. Never link the two as contradicting on a suggestion alone.
+
+The match is by words, without a model. Two statements may conflict when at
+least 60% of their subject words (every word but short function words and
+negations) are shared, at least two of them, and either one negates what the
+other does not ("never", "not", "don't", "avoid") or each has a word the other
+lacks, such as "tabs" against "spaces". Statements with the same words, or one
+that only adds words to the other, are restatements for the duplicate check
+above. The same scope is the stored scope: the same repository identity, the
+same project path, personal or the same chat.
 
 ## Correct or replace
 
@@ -270,12 +302,14 @@ changing what was saved:
 
 - `decision` is `keep` (a candidate is what the person meant: it reads as
   established), `withdraw` (it no longer holds), `holds` (of two records
-  linked as contradicting, this one holds and `target` reads as withdrawn),
-  `both_hold` (this record and `target` do not conflict) or `still_holds`
-  (it is not asked about again for 90 days).
+  linked as contradicting or that may conflict, this one holds and `target`
+  reads as withdrawn), `both_hold` (this record and `target` do not conflict)
+  or `still_holds` (it is not asked about again for 90 days).
 - `node_id` is the record's machine, from the record; leave it out for this
   machine. `target` is the other record's `{id, revision}` for `holds` and
-  `both_hold`.
+  `both_hold`, with its `node_id` when another machine holds it. Mash takes a
+  pair linked as contradicting, or two established records in force that
+  [may conflict](#possible-conflicts), and refuses any other.
 - `evidence` is exactly one citation: the person's own reply deciding it, in
   your session.
 
