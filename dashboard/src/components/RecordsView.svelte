@@ -8,6 +8,7 @@ import { slideIndicator } from "$lib/components/ui/toggle-group/slide";
 import { asset } from "../lib/asset";
 import { groupByWeek, recordKey } from "../lib/memoryView";
 import { navigate } from "../lib/navigation";
+import { projectsOptions } from "../lib/projects";
 import { stableRead } from "../lib/queries";
 import { kindIcons } from "../lib/recordIcons";
 import { kinds, label, scopedRecordPage } from "../lib/records";
@@ -29,6 +30,11 @@ let { params }: { params: string } = $props();
 const initial = untrack(() => new URLSearchParams(params));
 const kind = initial.get("kind") ?? "";
 const chat = initial.get("chat") ?? "";
+const project = initial.get("project") ?? "";
+const projects = createQuery(() => projectsOptions);
+const projectName = $derived(
+  projects.data?.projects.find((entry) => entry.key === project)?.name ?? project,
+);
 // Whose memories: the viewing scope chosen in the sidebar, the same as every page.
 const scoped = createScoped();
 const own = $derived(params);
@@ -111,6 +117,7 @@ $effect(() => {
   </nav>
   <RecordFilters {params} />
 </div>
+{#if project}<p class="card tight cream meta">Memory saved in <b>{projectName}</b>, under any address or folder it is known by. <a class="a" href="#/records?">Show all memory</a></p>{/if}
 {#if chat}<p class="card tight cream meta">Memory citing chat <code style:overflow-wrap="anywhere">{chat}</code>. <a class="a" href="#/records?">Show all memory</a></p>{/if}
 {#if page.isPending}<Skeleton rows={5} />{/if}
 <QueryError title="Couldn’t load memory" query={result} />

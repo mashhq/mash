@@ -5,6 +5,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
 import type { Snippet } from "svelte";
 import { resetReviews } from "../demo/memory";
+import { resetProjects } from "../demo/projects";
 import { stableRead } from "../lib/queries";
 import { install } from "../lib/transport";
 import { answering, type StoryData } from "./answers";
@@ -18,6 +19,7 @@ const client = new QueryClient({ defaultOptions: { queries: stableRead } });
   install(answering(data?.answers));
   // The demo keeps a page's reviews; each story starts without any.
   resetReviews();
+  resetProjects();
   const route = data?.route ?? "#/";
   if (location.hash !== route) {
     history.replaceState(history.state, "", route);

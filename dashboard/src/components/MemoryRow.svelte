@@ -5,6 +5,7 @@ import { recordHref } from "../lib/route.svelte";
 import { standingTone } from "../lib/tone";
 import { kindFallback, kindTint } from "../lib/topicIcons";
 import KindPill from "./KindPill.svelte";
+import ProjectTile from "./ProjectTile.svelte";
 import StatusBadge from "./StatusBadge.svelte";
 import TopicTile from "./TopicTile.svelte";
 import ValiditySpan from "./ValiditySpan.svelte";
@@ -25,6 +26,7 @@ const revision = $derived(
     <span class="clamp clamp3">{revision.statement}</span>
     <span class="pills">
       <KindPill kind={revision.details.kind} lower />
+      {#if record.project}<span class="mtx mproj" title={record.project.key}><ProjectTile colour={record.project.colour} icon={record.project.icon} size="mini" />{record.project.name}</span>{/if}
       {#if settled !== "established"}<StatusBadge pill tone={standingTone(settled)} words={settled} size={12} />{/if}
       {#if record.validUntil !== null}<span class="mtx"><ValiditySpan from={record.validFrom} until={record.validUntil} now={Date.now()} icon={false} /></span>{/if}
       <span class="mtx">{whenLabel(revision.recordedAt, Date.now())}</span>
@@ -33,6 +35,12 @@ const revision = $derived(
 {/if}
 
 <style>
+  /* The project sits among the details as a small tile and its name. */
+  .mproj {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
   /* The tile leads the row; the statement and the pills stack beside it. */
   .mrow {
     display: grid;

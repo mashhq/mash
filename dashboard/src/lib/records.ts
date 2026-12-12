@@ -87,6 +87,9 @@ export interface NativeRecord {
   icon: TopicIconName | null;
   /** Your reviews of the current revision; its state and review already read as decided. */
   reviews: readonly Review[];
+  /** The project its scope belongs to, followed through the aliases; its
+   * scope stays what it was saved under. */
+  project?: Wire["ProjectReference"];
 }
 /** A decision you made about a memory, kept beside it. */
 export interface Review {
@@ -180,6 +183,7 @@ export function parseRecord(row: Wire["Record"]): NativeRecord {
       null,
     ...(row.matched?.length ? { matched: row.matched } : {}),
     ...(row.reads ? { reads: parseReads(row.reads) } : {}),
+    ...(row.project ? { project: row.project } : {}),
     reviews: (row.reviews ?? []).map((review) => ({
       action: review.action,
       reviewedAt: review.reviewed_at,

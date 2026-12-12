@@ -10,6 +10,13 @@ import { reflectionMemory } from "./reflectionMemory";
 import { message, own, ref } from "./reflectionRefs";
 import { reflectionWriteup } from "./reflectionWriteup";
 
+/** What Your month calls a chat's repository: the repository's own name, so a
+ * worktree counts with its checkout; a chat without one, its folder's. */
+const repositoryName = (chat: { readonly project: string; readonly repository: string }): string =>
+  chat.repository
+    ? (chat.repository.split("/").pop() ?? chat.repository).replace(/\.git$/, "")
+    : projectLabel(chat.project);
+
 type DemoPeriod = Wire["Period"];
 /** A project's made-up habits facts: chats, share of prompts, interruptions, pushback. */
 function project(
@@ -121,7 +128,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       automated_messages_excluded: 64,
       copied_prompts_excluded: 0,
     },
-    repositories: tally((chat) => projectLabel(chat.project)).map(({ key, ...rest }) => ({
+    repositories: tally(repositoryName).map(({ key, ...rest }) => ({
       name: key,
       ...rest,
     })),
@@ -132,7 +139,7 @@ export function reflectionContext(period: DemoPeriod): Wire["Context"] {
       title: chat.title,
       first_prompt:
         chat.messages.find((message) => message.role === "user")?.content.slice(0, 280) ?? "",
-      repository: projectLabel(chat.project),
+      repository: repositoryName(chat),
       agent: chat.agent,
       machine: chat.machine,
       prompts: prompts(chat),

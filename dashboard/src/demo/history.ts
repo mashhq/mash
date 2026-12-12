@@ -56,6 +56,23 @@ export const projects = {
     path: "/home/sam/code/infra",
     repository: "https://github.com/harbor-goods/infra.git",
   },
+  // The storefront before it moved to harbor-goods: Mash joined the address.
+  storefrontEarlier: {
+    path: "/home/sam/code/storefront",
+    repository: "https://github.com/sam/storefront.git",
+  },
+  // Worktrees of the billing service, beside one another.
+  billingRefunds: {
+    path: "/home/sam/code/billing-worktrees/refund-rounding",
+    repository: "https://github.com/harbor-goods/billing-service.git",
+  },
+  billingTables: {
+    path: "/home/sam/code/billing-worktrees/rename-tables",
+    repository: "https://github.com/harbor-goods/billing-service.git",
+  },
+  // Folders without a repository: one named as a project, one in none.
+  runbooks: { path: "/srv/runbooks", repository: "" },
+  scratch: { path: "/home/sam/scratch/sign-in-debug", repository: "" },
 } satisfies Record<string, Project>;
 
 function chat(
@@ -270,7 +287,7 @@ const ownChats: readonly DemoChat[] = [
     "Rename the billing tables",
     "codex",
     "laptop",
-    projects.billing,
+    projects.billingTables,
     6.5,
     [
       user(
@@ -290,7 +307,7 @@ const ownChats: readonly DemoChat[] = [
     "Handle currency rounding in refunds",
     "copilot",
     "laptop",
-    projects.billing,
+    projects.billingRefunds,
     9.3,
     [
       user(
@@ -330,7 +347,7 @@ const ownChats: readonly DemoChat[] = [
     "Rotate the deploy keys",
     "claude-code",
     "build-box",
-    projects.infra,
+    projects.runbooks,
     15.6,
     [
       user(
@@ -350,7 +367,7 @@ const ownChats: readonly DemoChat[] = [
     "Why are image uploads slow?",
     "claude-code",
     "laptop",
-    projects.storefront,
+    projects.storefrontEarlier,
     20.2,
     [
       user(
@@ -428,7 +445,7 @@ const ownChats: readonly DemoChat[] = [
     "Depurar el inicio de sesión",
     "codex",
     "laptop",
-    projects.storefront,
+    projects.scratch,
     12.4,
     [
       user("La autenticación falla al volver de la pantalla de inicio de sesión."),

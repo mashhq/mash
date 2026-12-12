@@ -20,8 +20,8 @@ import FilterMenu from "./FilterMenu.svelte";
 
 // The memory page's filters: words in the statement, status, review, the
 // agent whose chat a memory came from, and the day to show memory as it stood
-// on. The chips are a draft until the form is submitted; the kind and the
-// chat in the address are kept.
+// on. The chips are a draft until the form is submitted; the kind, the
+// chat and the project in the address are kept.
 let { params }: { params: string } = $props();
 const initial = untrack(() => new URLSearchParams(params));
 const was = (name: string) => initial.get(name) ?? "";
@@ -52,7 +52,7 @@ function submit(event: SubmitEvent): void {
   event.preventDefault();
   const next = new URLSearchParams();
   if (query.trim()) next.set("q", query.trim());
-  for (const kept of ["kind", "chat"]) if (was(kept)) next.set(kept, was(kept));
+  for (const kept of ["kind", "chat", "project"]) if (was(kept)) next.set(kept, was(kept));
   // A day in the past shows what held then, whatever became of it since.
   if (lifecycle && !asOf) next.set("state", lifecycle);
   if (review) next.set("review", review);
