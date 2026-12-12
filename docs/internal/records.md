@@ -168,6 +168,75 @@ Preserve non-destructive duplicate suggestions and explicit supersession history
 Historical extraction is explicit, bounded and checkpointed; it does not silently
 promote inferred decisions.
 
+## Projects
+
+GitHub #319, branch 1 (memory). A project's key is a repository address in
+one spelling, `mash_model::project::address` (scheme, user, port, query,
+trailing `/` and `.git` dropped, `host:owner/name` as `host/owner/name`, a
+bare `owner/name` is GitHub's, ASCII lowercase), or a folder on one machine,
+`machine:/path` (`project::folder`: forward slashes, no trailing slash, a
+Windows drive path lowercased). There is no SQL twin: a group has tens of
+distinct scopes, which are read and keyed in Rust.
+
+Schema 32 adds two group-scoped tables and nothing to a chat or a record:
+
+- `projects(group_id, key, name, colour, icon, …)`: the person's name, palette
+  role (`chart-1`…`chart-8`) and topic icon for a key. Without a row a project
+  is called after its repository or folder.
+- `project_aliases(group_id, kind, node_id, value, project_key, source, …)`,
+  unique on `(group_id, kind, node_id, value)`: this address (`node_id` empty)
+  or folder belongs to that project. `source` is `detected` or `confirmed`. A
+  confirmed row naming its own value says a detached address stands alone.
+
+Membership is resolved at read (`mash_storage::projects::Aliases`): an
+identifier is its own project until a row says otherwise, rows are followed
+to the end (at most 16 hops) and a circle resolves to its least key, so the
+answer depends on the rows alone, not their order (property-tested).
+`history/projects/reads.rs::scoped` turns a requested repository or folder
+scope into the stored scopes it covers: every stored repository scope, from
+any machine, whose key resolves to the same project, and the caller's own
+folder scopes in it. Recall (both formats), `list_records` with a scope and
+moves use it; `stamp` names each returned record's project beside its
+unchanged `scope` (also `get_record` and the queue). Record evidence checks
+compare repository scopes by key, so a citation in a chat whose `origin`
+is spelled differently still counts.
+
+The service writes an alias by itself only for a rename
+(`aliases::renames`): the addresses seen in one folder on one machine,
+newest last, join the newest while each step back kept the repository's
+name or its owner; the first step that kept neither ends it. It looks after
+each chat write (`finish_chat`), once at service start for stored chats
+(`detect_renames`), and when a client reports its checkout
+(`/v1/projects/observe`, from `mash status` and any recall whose scope names
+the checkout the process runs in; the session-start hook starts `mash mcp`
+in the project's folder for this). Detected rows are `INSERT … ON CONFLICT DO
+NOTHING`, so a person's row is never overwritten. A linked worktree reports
+its main checkout (`git rev-parse --git-common-dir`) as its folder; its
+`origin` is the main checkout's. Forgetting a chat or record removes
+detected repository aliases whose address no retained chat or record names
+(`projects::prune`); confirmed rows stay until detached.
+
+`/v1/projects/change` (`join`, `detach`, `describe`) writes one row under the
+caller's machine lock and announces a change to every machine's lists.
+`mash doctor` reads `/v1/projects`' `cases` (a folder whose chats ran under
+addresses that are not one project, with the records saved under the
+earlier ones) and the projects that are folders of this machine that no
+longer exist, and names the `projects` tool call for each.
+
+`/v1/records/move` previews or carries out a move (`records/moving.rs`). The
+preview is a read-only repeatable-read transaction; its `revision` is a
+BLAKE3 hash of the target and each selected `(node, id, revision)`. The
+confirm reads the selection, locks the caller's and every selected owner's
+machine row in machine order (as forgets do), reads it again and refuses
+with a conflict unless it hashes to the confirmed revision. Each record
+gains revision N+1 copying N's body, `recorded_at`, search key, evidence,
+confirmations and reviews, with `moved_from` = N's scope; reviews naming it
+as the other record of a pair move to N+1, so a settled pair stays settled.
+Each owner's `record_revision` is bumped. A move writes under the owners'
+locks within one transaction and adds no ordering between separate durable
+writes, so no protocol model changes. Portable archives carry `moved_from`
+on a revision row; the project tables are not archived yet (branch 2).
+
 ## Needs-you queue
 
 `POST /v1/records/queue` (`records::queue`, store

@@ -188,6 +188,13 @@ your reviews of saved memory (keep, withdraw, this one holds), which any of
 your machines can make for a memory another one saved, and the view
 `memory_reviews`.
 
+Schema 32 changes no stored history and needs no reindex: it adds a table of
+projects and of what else each is known by (an earlier address of a renamed
+repository, a fork, a folder), and lets a saved memory's history say where a
+move took it from. When the upgraded service starts it looks through stored
+chats for renamed repositories, so memory saved under an earlier address is
+recalled under the new one.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

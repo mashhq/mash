@@ -150,6 +150,13 @@ this to another agent.
   client failures and each search's final ranking with scores included, not
   history. It never leaves the machine, keeps 90 days by default (the node's
   `[usage] retention_days`) and follows `forget`, as the service's log does.
+- A project is a repository address in one spelling
+  (`mash_model::project::address`) or a folder on one machine. Resolve
+  membership at read through the group's `project_aliases`; never store a
+  project on a chat or a record. Mash adds an alias by itself only for a
+  rename (one folder, a new address that kept the name or owner); every other
+  link, and every move of records (previewed, then confirmed against the
+  preview's revision), is the person's, through the `projects` MCP tool.
 - Search covers dialogue only. Tool calls and their outputs remain in the history
   database for viewing, export and analytics. Do not add tool-output search.
 - Use SQLx PostgreSQL migrations with monotonic versions and migration locking.

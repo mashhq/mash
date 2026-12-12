@@ -341,6 +341,52 @@ The checkpoint records the agent's claim to have reviewed that version, not
 proof that it read every message or interpreted it correctly. Review the
 candidates before establishing them.
 
+## Projects
+
+`recall_records` (with `format: "index"` too) and `list_records` read a
+repository or folder scope as its project: every address the project is
+known by, in any spelling, from every machine, and the calling machine's
+folders in it. Each record they, `get_record` and the review queue return
+keeps the `scope` it was saved under and gains `project` (`key`, `name`, and
+the `colour` and `icon` the person chose); `recall_records` names the
+scope's `project` too.
+
+`projects` lists the group's projects, each with `aliases` (an earlier
+address, a fork or a folder, `detected` for a rename Mash saw or `confirmed`
+for one the person made) and `cases`: folders whose chats ran under
+addresses that are not one project. Change something only when the person
+asks:
+
+```json
+{"action": "join", "identifier": {"kind": "repository", "address": "kojah/atlas"}, "project": {"kind": "repository", "address": "team/globe"}}
+{"action": "join", "identifier": {"kind": "folder", "node_id": "laptop", "path": "/home/you/old-atlas"}, "project": {"kind": "folder", "node_id": "laptop", "path": "/home/you/atlas"}}
+{"action": "detach", "identifier": {"kind": "repository", "address": "kojah/atlas"}}
+{"action": "describe", "project": {"kind": "repository", "address": "team/globe"}, "name": "Globe", "colour": "chart-3", "icon": "rocket"}
+```
+
+Detaching an address Mash joined by itself leaves it standing alone, so the
+rename is not joined again. `describe` without a field clears it.
+
+`move` re-scopes records, chosen by `records` (IDs) or by `from` (a scope,
+covering its whole project) with optional `kind`, `after` and `before` (Unix
+milliseconds, when the record was saved), to `to`:
+
+```json
+{"action": "move", "from": {"kind": "local_project", "path": "/home/you/scratch"}, "kind": "decision", "to": {"kind": "repository", "identity": "github.com/you/atlas"}}
+```
+
+The answer is a preview: `records` (each with `node_id`, `id`, `kind`,
+`scope` and `revision`), counts by kind, and a `revision`. Nothing moves until
+the same call is repeated with `"confirm": REVISION` after the person agreed;
+a selection that changed in between is refused with a conflict, and the
+agent previews again. A move takes at most 256 records. Each moved record
+gains a revision with the same statement, saved time, sources, confirmations
+and reviews, whose `moved_from` names the scope it left; moving it back
+undoes the move. A repository or personal target takes records every machine
+saved, each written under its own machine's lock as reviews are; a folder or
+chat target takes only the calling machine's records and counts the rest as
+`elsewhere`.
+
 ## Back up records
 
 [Portable `mash export` backups](backup.md) include records with their
