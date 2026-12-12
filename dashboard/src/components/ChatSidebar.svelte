@@ -6,15 +6,16 @@
 // so it offers a way back. The subagents a chat started are listed beside
 // the transcript instead (see TranscriptView).
 
-import { createQuery } from "@tanstack/svelte-query";
+import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 import BrainIcon from "phosphor-svelte/lib/BrainIcon";
 import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
+import { assistantOptions } from "../lib/assistant";
 import { whenLabel } from "../lib/browse";
-import { chapterAt, chatChapters } from "../lib/chapters";
+import { chapterAt, chatChapters, type Summarizing, summarize } from "../lib/chapters";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { concerns, onChange } from "../lib/live";
 import { plainTitle } from "../lib/markdown";
@@ -73,6 +74,29 @@ const chapters = createQuery(() => ({
   queryFn: ({ signal }) => chatChapters(id, chat?.machine ?? machine, signal),
 }));
 const timeZone = createQuery(() => homeTimeZoneOptions);
+// Summarize is offered only where Mashy is set up; it runs when pressed.
+const assistant = createQuery(() => assistantOptions);
+const queries = useQueryClient();
+let pressed = $state<{ chat: string; state: Summarizing } | undefined>();
+const summarizing = $derived<Summarizing | undefined>(
+  assistant.data?.enabled
+    ? pressed?.chat === `${machine}/${id}`
+      ? pressed.state
+      : { state: "idle" }
+    : undefined,
+);
+async function onsummarize() {
+  const key = `${machine}/${id}`;
+  const query = ["chapters", id, chat?.machine];
+  pressed = { chat: key, state: { state: "busy" } };
+  try {
+    queries.setQueryData(query, await summarize(id, chat?.machine ?? machine));
+    pressed = { chat: key, state: { state: "idle" } };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    pressed = { chat: key, state: { state: "failed", message } };
+  }
+}
 $effect(() => {
   const [chatId, from] = [id, machine];
   return onChange((change) => {
@@ -110,7 +134,7 @@ const projectSessions = $derived.by(() => {
     </div>
   {/if}
   {#if chapters.data?.chapters.length}
-    <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} onchapter={onprompt} />
+    <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
   {#if prompts.length >= 2}
     <div class="outl">

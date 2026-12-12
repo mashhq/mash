@@ -112,3 +112,66 @@ test("a chat without chapters shows no list", async ({ page }) => {
   await expect(page.locator("#message-m299")).toBeInViewport();
   await expect(page.getByText("Where it moved on")).toHaveCount(0);
 });
+
+test("Summarize has Mashy name the chapters, once pressed", async ({ page }) => {
+  await route(page, "**/api/assistant?**", (r) =>
+    r.fulfill({ json: { enabled: true, model: "fixture/model" } }),
+  );
+  const asked: unknown[] = [];
+  await route(page, "**/api/chapters/summarize", (r) => {
+    asked.push(r.request().postDataJSON());
+    if (asked.length === 1) {
+      return r.fulfill({
+        status: 400,
+        json: {
+          error: {
+            kind: "configuration",
+            message: "The model request failed. It was not retried.",
+            retryable: false,
+          },
+        },
+      });
+    }
+    const titles = ["Fixing sign-out", "Moving the mobile app", "Checking the release"];
+    return r.fulfill({
+      json: {
+        chat_id: "long",
+        unit: "turns",
+        basis: "similarity",
+        summary:
+          "Fixed sign-out, moved the mobile app onto the same tokens and checked the release.",
+        chapters: [
+          chapter(0, 99, "why does sign-out fail on the second device"),
+          chapter(100, 219, "now move the mobile app onto the same tokens"),
+          chapter(220, 299, "check the release workflow before tagging"),
+        ].map((entry, index) => ({
+          ...entry,
+          title: titles[index],
+          description: `What happened in part ${index + 1}.`,
+        })),
+      },
+    });
+  });
+  await page.goto("/#/chat/long");
+  const press = page.getByRole("button", { name: "Summarize" });
+  await expect(press).toBeVisible();
+  expect(asked).toHaveLength(0);
+  await press.click();
+  // A failure keeps nothing and is never retried by the page.
+  await expect(page.getByRole("alert").filter({ hasText: "It was not retried." })).toBeVisible();
+  expect(asked).toEqual([{ id: "long", node: "local" }]);
+  await press.click();
+  await expect(page.getByText("Fixed sign-out, moved the mobile app")).toBeVisible();
+  const list = page.getByRole("list").filter({ hasText: "Fixing sign-out" });
+  await expect(list.getByRole("button").nth(1)).toContainText("Moving the mobile app");
+  await expect(list.getByRole("button").nth(1)).toContainText("What happened in part 2.");
+  await expect(list.getByRole("button").nth(1)).toContainText("Dec 9, 14:40 · 60 turns");
+  await expect(press).toHaveCount(0);
+  expect(asked).toHaveLength(2);
+});
+
+test("without Mashy no Summarize is offered", async ({ page }) => {
+  await page.goto("/#/chat/long");
+  await expect(page.getByRole("list").filter({ hasText: "50 turns" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
+});

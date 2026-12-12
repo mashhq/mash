@@ -44,7 +44,7 @@ tries to install its plugin. [What the connection installs](agents.md#what-the-c
 | Connected agent tools (MCP) | An agent can search indexed chats and read matching messages with their surrounding conversation. The agent can send what it reads to its model provider. |
 | Mash plugin with hooks enabled | The plugin can give an agent recent chat details and saved memories at session start, and add chat excerpts when the agent reads a related file. Memories about a repository, and personal ones, come from every machine that shares your Mash service, so one saved on your laptop can reach an agent on your desktop. These hints can reach its model provider even without an MCP connection. [What happens automatically and how to turn it off](plugin.md#what-happens-without-asking). |
 | Indexing and multiple machines | Mash uploads selected chats and retained attachments to your server. Any computer with a token for the same group can read them. Stop future uploads by changing provider selections and stopping any watcher or catch-up indexing. Retained history remains until explicitly removed. [Review what you will upload](shared-index.md#before-sharing). |
-| Mashy in the dashboard | If you enable Mashy, it sends your questions, selected passages, and the chat text and memories it reads to the [model service you configure](configuration.md#the-dashboard-assistant). With Mashy on, opening an unwritten month on [Your month](insights.md#your-month) has Mashy write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. [Turn Mashy off](mashy.md#turn-mashy-off). |
+| Mashy in the dashboard | If you enable Mashy, it sends your questions, selected passages, and the chat text and memories it reads to the [model service you configure](configuration.md#the-dashboard-assistant). With Mashy on, opening an unwritten month on [Your month](insights.md#your-month) has Mashy write it: that sends the month's measured facts, chat titles, first prompts, a bounded sample of its messages and what up to ten lookups read, credentials masked. Pressing **Summarize** on a chat sends only that chat's chapter excerpts: the first few lines of each chapter's dialogue and the last two of a long one, never tool calls or their output, credentials masked. [Turn Mashy off](mashy.md#turn-mashy-off). |
 | Friction decisions in Your month | Only if you add [`[decisions]`](configuration.md#friction-decisions): when Mashy writes a month, Mash sends the opening of each prompt you typed in a chat you began, with the end of the agent's message before it, credentials masked, to the decision service you configure (TypeSafe), to judge whether you pushed back on the agent. Each prompt is sent once: writing a month again sends only its new or changed prompts. Remove the table to stop it. |
 
 - **A remote embedding worker** receives prepared searchable text, which may
@@ -230,7 +230,8 @@ evidence, then updates search data. It also deletes every written
 every month's kept facts, on the service and on a computer with its own
 Insights runtime, every event in the service's
 [log of history reads](#the-services-log-of-history-reads) that named the chat,
-and every call in this computer's [usage log](#the-usage-log) that named it. A persistent deletion record
+and every call in this computer's [usage log](#the-usage-log) that named it, and the
+summary and chapter names Mashy wrote for it. A persistent deletion record
 prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.
 

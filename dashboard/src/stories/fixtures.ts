@@ -288,6 +288,18 @@ export function controlled(states: Readonly<Record<string, WireService["state"]>
 
 const storyHour = 3_600_000;
 /** A made-up long storefront chat's chapters; `titled` adds model-written names. */
+/** Each chapter's line from Mashy, by its title. */
+const storyDescriptions: Readonly<Record<string, string>> = {
+  "Why sign-out fails": "Traced stale sessions to long-lived cookies that sign-out never revoked.",
+  "Short-lived tokens": "Replaced the cookies with short-lived tokens and a refresh endpoint.",
+  "Mobile keychain storage": "Checked token rotation against how the mobile app stores its keys.",
+  "Checkout test failure": "Fixed the checkout test that expected the old session cookie.",
+};
+
+/**
+ * A long chat's chapters; `titled` adds what Mashy writes when the reader
+ * presses Summarize: a name and a line for each, and a summary of the chat.
+ */
 export function storyChapters(titled = false): ChatChapters {
   const start = Date.UTC(2026, 11, 9, 13, 20);
   const chapter = (
@@ -306,12 +318,18 @@ export function storyChapters(titled = false): ChatChapters {
     started_at: start + hours * storyHour,
     boundary: first === 0 ? ("start" as const) : ("shift" as const),
     opening,
-    ...(titled ? { title } : {}),
+    ...(titled ? { title, description: storyDescriptions[title] ?? null } : {}),
   });
   return parseChapters({
     chat_id: "long-sign-in",
     unit: "turns",
     basis: "similarity",
+    ...(titled
+      ? {
+          summary:
+            "Set out to fix sign-out that left people signed in on other devices. Replaced long-lived cookies with short-lived tokens, checked the mobile app's key storage, and fixed the one test the change broke.",
+        }
+      : {}),
     chapters: [
       chapter(
         0,
