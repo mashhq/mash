@@ -17,7 +17,7 @@ pub mod records;
 mod revocation;
 pub use reads::{
     catalog, chapters, chat_page, clear_usage, coverage, events, fingerprints, forget, freshness,
-    get_record, list_chats, list_records, query, query_with_token, view,
+    get_record, keep_chapter_names, list_chats, list_records, query, query_with_token, view,
 };
 pub mod window;
 pub(super) use contexts::read as context_batch;
@@ -319,6 +319,12 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             if status == reqwest::StatusCode::CONFLICT && matches!(endpoint, Endpoint::RecordMove) {
                 return Err(crate::records::conflict(
                     "the records this move selects changed since its preview; preview it again",
+                ));
+            }
+            if status == reqwest::StatusCode::CONFLICT && matches!(endpoint, Endpoint::ChapterNames)
+            {
+                return Err(AppError::conflict(
+                    "The chat changed while Mashy wrote its summary, so nothing was kept. Press Summarize again to write it for the chat as it is now.",
                 ));
             }
             let message = match status.as_u16() {

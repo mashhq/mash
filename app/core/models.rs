@@ -116,6 +116,8 @@ pub enum Operation {
         chat_id: String,
         node: Option<String>,
     },
+    /// Keep the summary and chapter names Mashy wrote for a chat.
+    KeepChapterNames(crate::shared::protocol::chapters::ChapterNames),
     Status {
         coverage: Option<super::coverage::Scope>,
         /// The directory whose project's memory is reported; none reads no

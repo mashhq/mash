@@ -24,6 +24,7 @@ pub enum Endpoint {
     Catalog,
     ChatPage,
     Chapters,
+    ChapterNames,
     View,
     Contexts,
     Attachments,
@@ -83,6 +84,7 @@ impl Endpoint {
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::Chapters => "chapters",
+            Self::ChapterNames => "chapters/names",
             Self::View => "view",
             Self::Contexts => "contexts",
             Self::Attachments => "attachments",
@@ -143,6 +145,7 @@ impl Endpoint {
                 | Self::Coverage
                 | Self::RecordMutate
                 | Self::RecordReview
+                | Self::ChapterNames
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove
