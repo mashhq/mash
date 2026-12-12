@@ -115,9 +115,12 @@ mod tests {
                 "topic",
             ],
         );
-        let main_path = std::fs::canonicalize(&main).unwrap();
+        // Git prints `C:/…` where Rust canonicalises to `\\?\C:\…` on
+        // Windows; Mash compares folders by their key, so the test does too.
+        let key = |path: &Path| crate::project::folder(path.to_str().unwrap());
+        let main_key = key(&std::fs::canonicalize(&main).unwrap());
         let here = of(&main.join(".")).await.unwrap();
-        assert_eq!(Path::new(&here.toplevel), main_path);
+        assert_eq!(crate::project::folder(&here.toplevel), main_key);
         assert_eq!(here.main, None);
         assert_eq!(
             here.origin.as_deref(),
@@ -126,12 +129,12 @@ mod tests {
 
         let there = of(&linked).await.unwrap();
         assert_eq!(
-            Path::new(&there.toplevel),
-            std::fs::canonicalize(&linked).unwrap()
+            crate::project::folder(&there.toplevel),
+            key(&std::fs::canonicalize(&linked).unwrap())
         );
         assert_eq!(
-            there.main.as_deref().map(Path::new),
-            Some(main_path.as_path())
+            there.main.as_deref().and_then(crate::project::folder),
+            main_key
         );
         assert_eq!(there.origin, here.origin);
         assert_eq!(of(root.path()).await, None);
