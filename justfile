@@ -393,6 +393,11 @@ check-skills:
 generate-skills:
     bash tools/generate-history-skill.sh
 
+# Rewrite the generated contract files (all, or the FILES named); land runs it after a rebase
+[group('quality')]
+generate-contracts *FILES:
+    bash tools/generate-contracts.sh {{ FILES }}
+
 # Rewrite docs/tools.md from the MCP tool definitions
 [group('quality')]
 generate-docs:

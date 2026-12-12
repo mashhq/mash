@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Checks tools/worktree.sh against a throwaway bare remote and clone: new,
-# land (rebased, checked, through the merge queue a fake `gh` plays, or
+# land (rebased, with generated contract files resolved and regenerated,
+# checked, through the merge queue a fake `gh` plays, or
 # straight to main with --direct), done and its refusals, and the deploy tree.
 # Nothing here touches the network or the real repository.
 set -euo pipefail
@@ -216,6 +217,69 @@ grep -q 'past the merge queue' "$scratch/output" || fail 'land --direct does not
 [[ $(remote_main) == $(git -C "$tree" rev-parse HEAD) ]] || fail 'land --direct fast-forwards origin main to the branch'
 worktree done direct > "$scratch/output" 2>&1 || fail 'done direct'
 rm "$FAKE_QUEUE/no-queue"
+
+# Two branches change the same generated contract file and the same kept
+# service contract. The second to land stops on nothing else, so land resolves
+# its rebase, keeps main's service contract and regenerates the generated file
+# from both changes. A conflict anywhere else still stops the landing.
+git -C "$main" pull -q --ff-only origin main
+cat > "$main/tools/generate-contracts.sh" <<'GENERATE'
+#!/usr/bin/env bash
+# A stand-in for the real generator (whose files would start the pre-push
+# check's Rust builds): docs/contract.md lists the contract's entries.
+set -euo pipefail
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+[[ ${1:-} != --list ]] || { printf '%s\n' docs/contract.md docs/other.md; exit 0; }
+printf '%s\n' "$*" >> "$GENERATE_CALLS"
+cat contract/*.txt | sort > docs/contract.md
+GENERATE
+export GENERATE_CALLS=$scratch/generate-calls
+: > "$GENERATE_CALLS"
+mkdir -p "$main/contract" "$main/docs" "$main/crates/mash-server/compatibility"
+printf 'base\n' > "$main/contract/base.txt"
+printf 'base\n' > "$main/docs/contract.md"
+printf '{"release": 0}\n' > "$main/crates/mash-server/compatibility/protocol-2.json"
+git -C "$main" add -A
+git -C "$main" commit -qm 'a generated contract'
+git -C "$main" push -q origin main > /dev/null 2>&1
+contract_branch() { # contract_branch NAME: a worktree adding one contract entry
+    local path
+    path=$(worktree new "$1" 2> /dev/null)
+    printf '%s\n' "$1" > "$path/contract/$1.txt"
+    bash "$path/tools/generate-contracts.sh" docs/contract.md
+    printf '{"release": "%s"}\n' "$1" > "$path/crates/mash-server/compatibility/protocol-2.json"
+    git -C "$path" add -A
+    git -C "$path" commit -qm "contract $1"
+    printf '%s\n' "$path"
+}
+first=$(contract_branch first)
+second=$(contract_branch second)
+: > "$GENERATE_CALLS"
+worktree land first --wait > "$scratch/output" 2>&1 || fail 'land first --wait'
+[[ ! -s $GENERATE_CALLS ]] || fail 'a landing with nothing to merge regenerated a contract file'
+worktree land second --wait > "$scratch/output" 2>&1 || fail 'land through a conflict in generated files only'
+grep -q 'Resolved generated files in "contract second"' "$scratch/output" || fail 'land does not say it resolved the generated files'
+[[ $(cat "$GENERATE_CALLS") == docs/contract.md ]] || fail "land regenerated other than docs/contract.md: $(cat "$GENERATE_CALLS")"
+[[ $(git -C "$scratch/remote.git" show main:docs/contract.md | tr '\n' ' ') == 'base first second ' ]] ||
+    fail "the regenerated file lacks one side: $(git -C "$scratch/remote.git" show main:docs/contract.md | tr '\n' ' ')"
+[[ $(git -C "$scratch/remote.git" show main:crates/mash-server/compatibility/protocol-2.json) == '{"release": "first"}' ]] ||
+    fail 'land did not keep main'"'"'s service contract'
+[[ $(git -C "$scratch/remote.git" log -1 --format=%s main) == 'Regenerate the contract files after the rebase' ]] ||
+    fail 'the regenerated file is not its own commit'
+grep -q 'The rebase moved the base from' "$scratch/output" || fail 'land does not say what the rebase brought in'
+grep -q '^  docs/contract.md$' "$scratch/output" || fail 'land does not name the files both sides changed'
+worktree done first > /dev/null 2>&1 || fail 'done first'
+worktree done second > /dev/null 2>&1 || fail 'done second'
+third=$(worktree new third 2> /dev/null)
+printf 'third\n' > "$third/notes.md"
+git -C "$third" commit -qam 'notes, third'
+git -C "$main" pull -q --ff-only origin main
+printf 'main\n' > "$main/notes.md"
+git -C "$main" commit -qam 'notes, main'
+git -C "$main" push -q origin main > /dev/null 2>&1
+refused 'land through a conflict in a written file' 'rebase onto origin/main stopped' worktree land third
+git -C "$third" rebase --abort
+worktree done third --force > /dev/null 2>&1 || fail 'done third --force'
 
 # --force discards a dirty, unlanded worktree.
 tree=$(worktree new beta 2> /dev/null)
