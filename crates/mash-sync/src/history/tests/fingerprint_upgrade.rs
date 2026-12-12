@@ -89,7 +89,9 @@ async fn postgres_history_schema_26_upgrades_25_in_place_and_keeps_history() {
         for (view, earlier_columns) in views.into_iter().zip(earlier_columns) {
             let mut expected = earlier_columns;
             expected.push("content_fingerprint".into());
-            assert_eq!(columns(scratch, view).await, expected, "{view}");
+            // Later schemas may append after them; earlier ones stay in place.
+            let now = columns(scratch, view).await;
+            assert_eq!(now[..expected.len().min(now.len())], expected[..], "{view}");
         }
         let index: String = sqlx::query_scalar(
             "SELECT indexdef FROM pg_indexes WHERE indexname='message_analytics_dialogue_time'",

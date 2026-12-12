@@ -139,9 +139,12 @@ async fn postgres_history_schema_25_upgrades_24_in_place_and_keeps_history() {
         .await
         .unwrap();
         // The view keeps every earlier column in place and appends the start.
-        assert_eq!(
-            columns[columns.len() - 4..],
-            ["is_subagent", "analytical_nul", "started", "started_via"]
+        // Later schemas may append after them; the order here must hold.
+        assert!(
+            columns
+                .windows(4)
+                .any(|four| four == ["is_subagent", "analytical_nul", "started", "started_via"]),
+            "{columns:?}"
         );
 
         // The previous release's writers are fenced; reading is not.
