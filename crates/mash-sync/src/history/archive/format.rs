@@ -38,6 +38,10 @@ pub(super) enum Frame {
         chat: ChatRecord,
         ssh_copy: bool,
         source_session: Option<String>,
+        /// The main checkout indexing recorded for the chat's folder.
+        /// Format 2.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        main_project: Option<String>,
     },
     Message {
         message: MessageRecord,
@@ -75,6 +79,22 @@ pub(super) enum Frame {
     },
     Memory {
         row: transfer::Row,
+    },
+    /// What the person called a project. Format 2.
+    Project {
+        project: super::projects::Place,
+        name: Option<String>,
+        colour: Option<crate::projects::Colour>,
+        icon: Option<mash_model::topic_icon::TopicIcon>,
+        created_at: i64,
+        updated_at: i64,
+    },
+    /// An address or folder that is part of a project. Format 2.
+    ProjectAlias {
+        identifier: super::projects::Place,
+        project: super::projects::Place,
+        source: crate::projects::Source,
+        created_at: i64,
     },
     End {
         digest: String,

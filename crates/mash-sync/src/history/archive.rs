@@ -5,6 +5,7 @@ mod exporting;
 mod format;
 mod importing;
 mod memory;
+mod projects;
 mod sources;
 #[cfg(test)]
 mod tests;

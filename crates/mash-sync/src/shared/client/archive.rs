@@ -7,7 +7,7 @@ use tokio::io::AsyncWriteExt;
 use tokio_util::io::ReaderStream;
 
 pub fn validate_manifest(manifest: &archive::Manifest) -> Result<(), AppError> {
-    if manifest.format_version != archive::FORMAT_VERSION
+    if !(1..=archive::FORMAT_VERSION).contains(&manifest.format_version)
         || manifest.bytes == 0
         || manifest.bytes > archive::MAX_ARCHIVE_BYTES
     {

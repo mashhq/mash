@@ -1,7 +1,9 @@
 //! Portable canonical history. Credentials and derived search data are excluded.
 use serde::{Deserialize, Serialize};
 
-pub const FORMAT_VERSION: u32 = 1;
+/// 2: chats carry their main checkout, and the archive carries the group's
+/// projects and project aliases that name its addresses and its folders.
+pub const FORMAT_VERSION: u32 = 2;
 pub const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 pub const DEADLINE_SECONDS: u64 = 30 * 60;
 
