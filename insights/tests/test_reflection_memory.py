@@ -247,3 +247,22 @@ def test_a_forget_request_names_a_chat_or_a_record():
     answer = orjson.loads(respond(orjson.dumps({"operation": "reflection_forget"})))
     assert not answer["ok"] and answer["error"]["code"] == "invalid_request"
     assert forget(None, record_ids=["r"], chat_ids=["c"]) == 0
+
+
+def test_a_review_reads_as_the_records_state_and_changes_the_fingerprint():
+    """The service sends each row as reviewed: kept is established, and one
+    withdrawn by review is withdrawn from the review's time."""
+    saved = at(3, 9)
+    written = rows(
+        row("retries", saved, review="candidate"), row("briefly", saved, state="active")
+    )
+    reviewed = rows(
+        row("retries", saved, review="established"),
+        row("briefly", saved, state="withdrawn", ended_at=at(20, 9)),
+    )
+    assert reviewed.fingerprint() != written.fingerprint()
+    before, after = facts_of(written), facts_of(reviewed)
+    assert before is not None and after is not None
+    assert (before.saved, before.standing, before.endings) == (2, 2, 0)
+    assert (after.saved, after.standing, after.endings) == (2, 1, 1)
+    assert after.ended[0].record.record_id == "briefly"

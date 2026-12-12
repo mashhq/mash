@@ -2,10 +2,24 @@ WITH replaced AS (
     SELECT source_id, record_id, target_id FROM memory_links
     WHERE relation = 'supersedes'
       AND linked_at >= CAST($from AS TIMESTAMPTZ) AND linked_at < CAST($to AS TIMESTAMPTZ)
+), reviewed_away AS (
+    -- The person's review withdrawing a record's current revision, and when.
+    SELECT source_id, record_id, max(reviewed_at) AS at FROM memory_reviews
+    WHERE applies AND action = 'withdraw'
+    GROUP BY source_id, record_id
+), read_records AS (
+    -- Each record as it reads once the person's reviews are applied: kept
+    -- reads established, and withdrawn by review reads withdrawn from the
+    -- review's time.
+    SELECT r.source_id, r.machine, r.id, r.revision, r.kind, r.body,
+           r.effective_state AS state, r.effective_review AS review,
+           r.project, r.agent, r.chat_id, r.first_saved_at,
+           CASE WHEN r.effective_state = 'withdrawn' AND r.state IS DISTINCT FROM 'withdrawn'
+                THEN w.at ELSE r.ended_at END AS ended_at
+    FROM memory_records r LEFT JOIN reviewed_away w
+      ON w.source_id = r.source_id AND w.record_id = r.id
 ), held AS (
-    SELECT r.source_id, r.machine, r.id, r.revision, r.kind, r.body, r.state, r.review,
-           r.project, r.agent, r.chat_id, r.first_saved_at, r.ended_at
-    FROM memory_records r
+    SELECT r.* FROM read_records r
     WHERE (r.first_saved_at >= CAST($from AS TIMESTAMPTZ)
            AND r.first_saved_at < CAST($to AS TIMESTAMPTZ))
        OR (r.state = 'withdrawn' AND r.ended_at >= CAST($from AS TIMESTAMPTZ)
