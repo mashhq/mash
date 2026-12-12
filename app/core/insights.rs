@@ -11,6 +11,8 @@ mod cluster_contract_tests;
 #[cfg(test)]
 #[path = "insights/controls_tests.rs"]
 mod controls_tests;
+#[cfg(test)]
+mod deadline_tests;
 pub mod embeddings;
 pub mod forget;
 pub mod reflection;
@@ -46,22 +48,64 @@ pub async fn run_with_models(
     models: &Path,
     request: Request,
 ) -> Result<Response, AppError> {
-    let timeout_ms = match &request {
-        Request::Analysis(query) => query.request.limits.timeout_ms,
-        Request::Query(query) => query.limits.timeout_ms,
-        Request::BuilderQuery(query) => query.request.limits.timeout_ms,
-        Request::Report { .. }
-        | Request::ReflectionSave(_)
-        | Request::ReflectionPrompts(_)
-        | Request::ReflectionScored(_) => 120_000,
-        _ => 30_000,
-    };
-    tokio::time::timeout(
-        std::time::Duration::from_millis(u64::from(timeout_ms)),
-        execute(configuration, models, request),
-    )
-    .await
-    .map_err(|_| AppError::usage("analysis exceeded its execution deadline"))?
+    let limit = Limit::of(&request);
+    tokio::time::timeout(limit.wait(), execute(configuration, models, request))
+        .await
+        .map_err(|_| limit.exceeded())?
+}
+
+/// How long a request may run, and whether its caller chose that time.
+#[derive(Clone, Copy)]
+struct Limit {
+    time: std::time::Duration,
+    chosen: bool,
+}
+
+/// How much longer than a chosen limit to wait for the service's or the
+/// runtime's own answer, which says the same and stops the work there.
+const ANSWER_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
+impl Limit {
+    fn of(request: &Request) -> Self {
+        let (milliseconds, chosen) = match request {
+            Request::Analysis(query) => (query.request.limits.timeout_ms, true),
+            Request::Query(query) => (query.limits.timeout_ms, true),
+            Request::BuilderQuery(query) => (query.request.limits.timeout_ms, true),
+            Request::Report { .. }
+            | Request::ReflectionSave(_)
+            | Request::ReflectionPrompts(_)
+            | Request::ReflectionScored(_) => (120_000, false),
+            _ => (30_000, false),
+        };
+        Self {
+            time: std::time::Duration::from_millis(u64::from(milliseconds)),
+            chosen,
+        }
+    }
+
+    fn wait(self) -> std::time::Duration {
+        if self.chosen {
+            self.time + ANSWER_GRACE
+        } else {
+            self.time
+        }
+    }
+
+    /// A chosen limit can be raised; a fixed one cannot.
+    fn exceeded(self) -> AppError {
+        if self.chosen {
+            return AppError::query_timeout(self.time);
+        }
+        AppError::new(
+            12,
+            crate::ErrorKind::QueryTimeout,
+            format!(
+                "the analysis did not finish within its {} s time limit and was stopped; this limit is fixed, so narrow its period or machines",
+                self.time.as_secs_f64()
+            ),
+            false,
+        )
+    }
 }
 
 async fn execute(

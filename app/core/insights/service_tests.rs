@@ -237,10 +237,8 @@ async fn analytics_sql_is_not_queued_behind_runtime_work_or_datasets() {
     sql.chart =
         Some(serde_json::from_value(json!({"type":"bar","x":"prompts","y":"prompts"})).unwrap());
     let error = run(&configuration, Request::Query(sql)).await.unwrap_err();
-    assert_eq!(
-        error.error.message,
-        "analysis exceeded its execution deadline"
-    );
+    assert_eq!(error.error.kind, crate::ErrorKind::QueryTimeout);
+    assert!(error.error.message.contains("within its 2 s time limit"));
     for task in held {
         task.abort();
     }
