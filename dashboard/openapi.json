@@ -5492,6 +5492,11 @@
             "const": "not-admin",
             "description": "A management request without a valid admin key for the shared server.",
             "type": "string"
+          },
+          {
+            "const": "query-timeout",
+            "description": "An analytical query ran out of its own time limit and was stopped;\nthe same query would stop again.",
+            "type": "string"
           }
         ]
       },

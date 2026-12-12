@@ -8,10 +8,13 @@ use sqlparser::{
         Ident, ObjectName, Query, Select, SetExpr, Statement, TableFactor, VisitMut, VisitorMut,
     },
     dialect::PostgreSqlDialect,
-    parser::Parser,
+    parser::{Parser, ParserError},
     tokenizer::Tokenizer,
 };
-use std::{collections::BTreeMap, ops::ControlFlow};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    ops::ControlFlow,
+};
 
 mod expressions;
 #[cfg(test)]
@@ -41,6 +44,10 @@ pub struct CheckedQuery {
     pub sql: String,
     pub parameters: Vec<String>,
     pub uses_tool_calls: bool,
+    /// The query's own CTE names, by the generated names that replaced them.
+    pub ctes: BTreeMap<String, String>,
+    /// The logical tables the query reads.
+    pub tables: BTreeSet<String>,
 }
 
 pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppError> {
@@ -48,8 +55,8 @@ pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppE
         return Err(invalid("analytical SQL exceeds 100,000 bytes"));
     }
     let tokens = Tokenizer::new(&PostgreSqlDialect {}, sql)
-        .tokenize()
-        .map_err(|_| invalid("invalid analytical SQL syntax"))?;
+        .tokenize_with_location()
+        .map_err(|error| AppError::usage(syntax(&error.to_string())))?;
     if tokens.len() > 2048 {
         return Err(invalid(
             "analytical SQL exceeds the statement complexity limit",
@@ -57,14 +64,22 @@ pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppE
     }
     let mut statements = Parser::new(&PostgreSqlDialect {})
         .with_recursion_limit(32)
-        .with_tokens(tokens)
+        .with_tokens_with_locations(tokens)
         .parse_statements()
-        .map_err(|_| invalid("invalid or excessively nested analytical SQL"))?;
+        .map_err(|error| match error {
+            ParserError::RecursionLimitExceeded => {
+                invalid("the query is nested too deeply for analytics; flatten its subqueries")
+            }
+            ParserError::TokenizerError(message) | ParserError::ParserError(message) => {
+                AppError::usage(syntax(&message))
+            }
+        })?;
     if statements.len() != 1 || !matches!(statements[0], Statement::Query(_)) {
         return Err(invalid("provide one read-only SELECT query"));
     }
     let mut guard = Guard {
         ctes: BTreeMap::new(),
+        tables: BTreeSet::new(),
         parameters: parameter_names,
         used_parameters: Vec::new(),
         uses_tool_calls: false,
@@ -79,7 +94,39 @@ pub fn check(sql: &str, parameter_names: &[String]) -> Result<CheckedQuery, AppE
         sql: statements[0].to_string(),
         parameters: guard.used_parameters,
         uses_tool_calls: guard.uses_tool_calls,
+        ctes: guard
+            .ctes
+            .into_iter()
+            .map(|(name, mapped)| (mapped, name))
+            .collect(),
+        tables: guard.tables,
     })
+}
+
+/// The parser's account of a syntax error, which names what it expected and
+/// the line and column in the query as written.
+fn syntax(message: &str) -> String {
+    let mut message = message.trim().to_owned();
+    if message.len() > 300 {
+        let mut end = 300;
+        while !message.is_char_boundary(end) {
+            end -= 1;
+        }
+        message.truncate(end);
+        message.push('…');
+    }
+    format!("invalid analytical SQL syntax: {message}")
+}
+
+/// What a query naming no known table is told: the views it can read.
+fn unknown_table(name: &str) -> AppError {
+    let shown: String = name.chars().take(64).collect();
+    let closest = super::failure::closest(name, TABLES.iter().copied())
+        .map_or_default(|table| format!(" Did you mean {table}?"));
+    AppError::usage(format!(
+        "unknown table {shown}.{closest} Analytics reads these views, and the query's own WITH names: {}",
+        TABLES.join(", ")
+    ))
 }
 
 fn invalid(message: &str) -> AppError {
@@ -110,6 +157,7 @@ fn normalized(ident: &Ident) -> String {
 
 struct Guard<'a> {
     ctes: BTreeMap<String, String>,
+    tables: BTreeSet<String>,
     parameters: &'a [String],
     used_parameters: Vec<String>,
     uses_tool_calls: bool,
@@ -194,13 +242,12 @@ impl VisitorMut for Guard<'_> {
                 };
                 let mapped = if TABLES.contains(&original.as_str()) {
                     self.uses_tool_calls |= original == "tool_calls";
+                    self.tables.insert(original.clone());
                     format!("mash_query_data_{original}")
                 } else if let Some(mapped) = self.ctes.get(&original) {
                     mapped.clone()
                 } else {
-                    return ControlFlow::Break(invalid(
-                        "query references an unknown logical table",
-                    ));
+                    return ControlFlow::Break(unknown_table(&original));
                 };
                 if alias.is_none() {
                     *alias = Some(sqlparser::ast::TableAlias {

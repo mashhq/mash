@@ -239,3 +239,37 @@ fn analytics_cli_rejects_retired_snapshot_flags() {
         assert_eq!(error_kind(&output), "usage");
     }
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn analytics_cli_explains_a_query_mistake_as_a_final_usage_error() {
+    let (directory, service) = fixture().await;
+    for (sql, expected) in [
+        (
+            "select provider from chats",
+            vec![
+                "column \"provider\" does not exist (line 1, column 8)",
+                "chats has columns: source_id, id, agent,",
+            ],
+        ),
+        (
+            "SELECT created_at FROM chats",
+            vec!["created_at is a column of messages, turns", "started_at"],
+        ),
+        ("SELECT 1 / 0", vec!["division by zero"]),
+    ] {
+        let output = command(directory.path())
+            .args(["query", "--sql", sql])
+            .output()
+            .unwrap();
+        assert_eq!(output.status.code(), Some(2), "{sql}");
+        let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!(error["error"]["kind"], "usage", "{sql}: {error}");
+        assert_eq!(error["error"]["retryable"], false, "{sql}");
+        let message = error["error"]["message"].as_str().unwrap();
+        for part in expected {
+            assert!(message.contains(part), "{sql}: {message}");
+        }
+        assert!(!message.contains("mash_query"), "{message}");
+    }
+    service.cleanup().await;
+}

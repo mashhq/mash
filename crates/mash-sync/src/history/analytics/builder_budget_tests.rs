@@ -112,8 +112,9 @@ fn postgres_analytics_builder_deadline_includes_waiting_to_compile() {
         let error = answer
             .expect("deadline must cover compilation admission")
             .unwrap_err();
-        assert_eq!(error.error.kind, crate::ErrorKind::Usage);
-        assert!(error.error.message.contains("time limit"));
+        assert_eq!(error.error.kind, crate::ErrorKind::QueryTimeout);
+        assert!(!error.error.retryable);
+        assert!(error.error.message.contains("0.02 s time limit"));
         store.retire(&identity).await.unwrap();
     });
 }

@@ -21,6 +21,7 @@ import {
   type InsightQuery,
   type InsightResult,
   insightStatusOptions,
+  queryMistake,
   runInsight,
   type Scalar,
 } from "../lib/insights";
@@ -104,6 +105,9 @@ const result = createQuery(() => ({
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     submitted ? runInsight(submitted, signal) : Promise.reject(new Error("Choose a query.")),
 }));
+// A query the reader wrote that cannot run is advice under the editor, not a
+// failure to retry: running it unchanged fails the same way.
+const mistake = $derived(tab === "explore" ? queryMistake(result.error) : undefined);
 const evidenceResult = createQuery(() => ({
   ...stableRead,
   queryKey: ["insights", "evidence", evidence, requestId],
@@ -234,14 +238,14 @@ function showEvidence(row: number): void {
     {:else}
       <QueryError title="Could not read Insights' time zone, so days are counted in UTC" query={home} />
       <InsightFilters value={filters} {timeZone} onchange={(value) => filters = value} />
-      {#if tab === "explore"}<InsightInterpret kind="sql" {filters} {timeZone} onsql={(sql) => draft = { sql, parameters: {} }} /><InsightEditor {filters} {timeZone} {...draft ? { initial: draft } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />
+      {#if tab === "explore"}<InsightInterpret kind="sql" {filters} {timeZone} onsql={(sql) => draft = { sql, parameters: {} }} /><InsightEditor {filters} {timeZone} {...draft ? { initial: draft } : {}} {...mistake && !result.isFetching ? { problem: mistake } : {}} running={result.isFetching} onrun={run} oncancel={cancel} />
       {:else}
         <div class="section-heading"><div><h2>{reportInfo?.title ?? "Activity"}</h2><p>{reportInfo?.description}</p></div>{#if builtInQuery(report, filters, timeZone)}<button class="btn" type="button" disabled={result.isFetching} onclick={() => { const query = builtInQuery(report, filters, timeZone); if (query) run(query); }}>{result.isFetching ? "Refreshing…" : "Refresh"}</button>{/if}</div>
         {#if report === "repeated-instructions"}<p>Exact repeated user messages. Review their context before treating them as reusable instructions.</p>{/if}
         {#if report === "open-questions"}<p>Explicit open-question memories with their supporting messages. Project and agent filters use the linked conversations.</p>{/if}
         {#if report === "recurring-problems" || report === "experiments"}{#key report}<InsightInterpret kind={report === "experiments" ? "experiments" : "recurring_problems"} {filters} {timeZone} />{/key}{/if}
       {/if}
-      <QueryError title="Could not run the analysis" query={result} />
+      {#if !mistake}<QueryError title="Could not run the analysis" query={result} />{/if}
       {#if result.isFetching}<p role="status">Reading canonical history… <button class="btn sm" type="button" onclick={cancel}>Cancel</button></p>{/if}
       {#if cancelled}<p role="status">Query cancelled. The previous result remains below.</p>{/if}
       {#if invalidated}<p role="status">History changed. Previous results have been cleared. Run the analysis again to read the current history.</p>{/if}

@@ -89,10 +89,7 @@ pub(super) fn check(
     used: &mut Vec<String>,
 ) -> Result<(), AppError> {
     let allowed = match expression {
-        Expr::Function(function) => {
-            let name = identifier(&function.name)?;
-            !function.uses_odbc_syntax && FUNCTIONS.contains(&name.as_str())
-        }
+        Expr::Function(function) => offered(function)?,
         Expr::Cast { data_type, .. } => safe_type(data_type),
         Expr::TypedString(value) => safe_type(&value.data_type),
         Expr::BinaryOp { op, .. } => matches!(
@@ -189,6 +186,28 @@ pub(super) fn check(
             "unsupported analytical expression, function or type",
         ))
     }
+}
+
+/// Whether analytics offers the function as called; an error naming the
+/// ones it offers when it does not offer the name at all.
+fn offered(function: &sqlparser::ast::Function) -> Result<bool, AppError> {
+    let name = identifier(&function.name)?;
+    if !FUNCTIONS.contains(&name.as_str()) {
+        return Err(unknown_function(&name));
+    }
+    Ok(!function.uses_odbc_syntax)
+}
+
+/// What a query calling a function analytics does not offer is told: the
+/// ones it does, and the nearest by name.
+fn unknown_function(name: &str) -> AppError {
+    let shown: String = name.chars().take(64).collect();
+    let closest = crate::history::analytics::failure::closest(name, FUNCTIONS.iter().copied())
+        .map_or_default(|function| format!(" Did you mean {function}?"));
+    AppError::usage(format!(
+        "function {shown}() is not available in analytics.{closest} Available functions: {}",
+        FUNCTIONS.join(", ")
+    ))
 }
 
 fn safe_type(data_type: &DataType) -> bool {

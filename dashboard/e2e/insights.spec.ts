@@ -96,6 +96,18 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
           status: 400,
           json: { error: { message: "Syntax error near bad" } },
         });
+      if (request.sql === "select provider from chats")
+        return route.fulfill({
+          status: 400,
+          json: {
+            error: {
+              kind: "usage",
+              message:
+                'column "provider" does not exist (line 1, column 8). chats has columns: agent.',
+              retryable: false,
+            },
+          },
+        });
       const evidence = request.sql.includes("AS chat_id");
       const repeated = request.sql.includes("AS instruction");
       return route.fulfill({
@@ -340,6 +352,23 @@ test("SQL errors remain actionable and bound parameters reach the query", async 
   const sent = page.waitForRequest((request) => request.url().endsWith("/api/insights/query"));
   await page.getByRole("button", { name: "Run query", exact: true }).click();
   expect((await sent).postDataJSON().parameters).toEqual({ agent: "codex" });
+  await expect(page.getByRole("alert")).toBeHidden();
+});
+
+test("a mistake in the query is explained under the editor without a retry", async ({ page }) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=explore");
+  await page.getByRole("radio", { name: "SQL", exact: true }).click();
+  await page.getByLabel("Read-only SQL").fill("select provider from chats");
+  await page.getByRole("button", { name: "Run query", exact: true }).click();
+  const problem = page.locator(".editor").getByRole("alert");
+  await expect(problem).toHaveText(
+    'column "provider" does not exist (line 1, column 8). chats has columns: agent.',
+  );
+  await expect(page.getByText("Could not run the analysis")).toBeHidden();
+  await expect(page.getByRole("button", { name: "Retry" })).toBeHidden();
+  await page.getByLabel("Read-only SQL").fill("SELECT agent FROM chats");
+  await page.getByRole("button", { name: "Run query", exact: true }).click();
   await expect(page.getByRole("alert")).toBeHidden();
 });
 

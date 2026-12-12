@@ -237,14 +237,27 @@ fn decode<T: DeserializeOwned>(bytes: &[u8], status: reqwest::StatusCode) -> Res
         return serde_json::from_slice(bytes)
             .map_err(|_| AppError::shared("Mash analytics response has an incompatible format"));
     }
-    // Compiler validation contains actionable field and operation guidance.
-    // Other server failures can contain database details and stay generic.
+    // A mistake in the request (a builder field, or SQL the database could
+    // not run) and a query that ran out of its own time come back with the
+    // service's explanation, which names what to change: retrying the same
+    // request cannot help. Other server failures can contain database
+    // details and stay generic.
     if status == reqwest::StatusCode::BAD_REQUEST
         && let Ok(error) = serde_json::from_slice::<AppError>(bytes)
-        && error.error.kind == crate::ErrorKind::Usage
         && error.error.message.len() <= 4096
     {
-        return Err(AppError::usage(error.error.message));
+        match error.error.kind {
+            crate::ErrorKind::Usage => return Err(AppError::usage(error.error.message)),
+            crate::ErrorKind::QueryTimeout => {
+                return Err(AppError::new(
+                    12,
+                    crate::ErrorKind::QueryTimeout,
+                    error.error.message,
+                    false,
+                ));
+            }
+            _ => {}
+        }
     }
     Err(AppError::shared(
         "Mash analytics request was rejected; check the query, server connection and authentication",
@@ -265,6 +278,30 @@ mod tests {
         assert_eq!(error.error.kind, crate::ErrorKind::Usage);
         assert_eq!(error.error.message, "model is available on messages");
         assert!(!error.error.retryable);
+    }
+
+    #[test]
+    fn analytics_transport_reports_query_mistakes_and_time_limits_as_final() {
+        for error in [
+            AppError::usage("column \"provider\" does not exist (line 1, column 8)"),
+            AppError::query_timeout(Duration::from_secs(10)),
+        ] {
+            let kind = error.error.kind;
+            let message = error.error.message.clone();
+            let encoded = serde_json::to_vec(&error).unwrap();
+            let error = decode::<analytics::ResultSet>(&encoded, reqwest::StatusCode::BAD_REQUEST)
+                .unwrap_err();
+            assert_eq!(error.error.kind, kind);
+            assert_eq!(error.error.message, message);
+            assert!(!error.error.retryable);
+        }
+        // The same answer with another status is not a query mistake.
+        let encoded = serde_json::to_vec(&AppError::usage("named")).unwrap();
+        let error =
+            decode::<analytics::ResultSet>(&encoded, reqwest::StatusCode::SERVICE_UNAVAILABLE)
+                .unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+        assert!(error.error.retryable);
     }
 
     #[test]

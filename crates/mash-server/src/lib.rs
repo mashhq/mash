@@ -84,7 +84,9 @@ impl aide::OperationOutput for ApiError {
 impl From<AppError> for ApiError {
     fn from(error: AppError) -> Self {
         let status = match error.error.kind {
-            crate::ErrorKind::Usage | crate::ErrorKind::Configuration => StatusCode::BAD_REQUEST,
+            crate::ErrorKind::Usage
+            | crate::ErrorKind::Configuration
+            | crate::ErrorKind::QueryTimeout => StatusCode::BAD_REQUEST,
             crate::ErrorKind::Conflict => StatusCode::CONFLICT,
             _ => StatusCode::SERVICE_UNAVAILABLE,
         };
