@@ -136,7 +136,13 @@ pub(super) async fn apply(
         }
         records::Change::Forget { expected } => {
             mutation::current(connection, identity, expected).await?;
-            mutation::purge(connection, identity, &expected.id).await?;
+            // `mutate_record` took the locks of every machine whose review
+            // names the record (`HistoryStore::forgetting`).
+            let locked =
+                mutation::naming(connection, identity, std::slice::from_ref(&expected.id)).await?;
+            if !mutation::purge(connection, identity, &expected.id, &locked).await? {
+                return Err(AppError::internal("a record's forget lost its locks"));
+            }
             Ok(receipt(expected.id.clone(), expected.revision + 1))
         }
         // A review is written under the lock of the record's own machine,

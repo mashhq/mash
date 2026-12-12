@@ -1,4 +1,4 @@
--- Schema 32: a reviewed pair may be on two machines. The queue suggests two
+-- Schema 33: a reviewed pair may be on two machines. The queue suggests two
 -- current records that may conflict wherever in the group they were saved,
 -- and the person settles such a pair as they settle a linked contradiction:
 -- `holds` on the one that holds, an implied `withdraw` on the other, or
@@ -7,13 +7,13 @@
 -- one. It upgrades the previous schema in place and in one transaction; no
 -- stored row changes.
 
--- Fence the previous release's writers: this build advertises schema 32.
+-- Fence the previous release's writers: this build advertises schema 33.
 CREATE OR REPLACE FUNCTION mash.require_current_writer() RETURNS trigger
     LANGUAGE plpgsql
     SET search_path TO 'pg_catalog'
     AS $$
 BEGIN
-    IF current_setting('mash.writer_schema',true) IS DISTINCT FROM '32' THEN
+    IF current_setting('mash.writer_schema',true) IS DISTINCT FROM '33' THEN
         RAISE EXCEPTION 'history writer is superseded' USING ERRCODE='MSH01';
     END IF;
     RETURN NULL;

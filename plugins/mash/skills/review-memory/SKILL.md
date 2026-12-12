@@ -20,7 +20,7 @@ each one. Hosts may prefix the tool names.
    `since`; `total` counts items beyond those returned:
    - `conflict`: two established records in one scope linked as
      contradicting; the item holds both
-   - `may_conflict`: two established records in one scope, possibly saved
+   - `may_conflict`: two established records in one project, possibly saved
      on different machines, about the same subject but worded to say
      different things; Mash found them by their words and nobody linked
      them. The item holds both

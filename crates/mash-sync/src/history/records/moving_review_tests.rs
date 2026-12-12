@@ -21,7 +21,11 @@ fn review(
             revision: record.revision,
         },
         action,
-        related: related.cloned(),
+        related: related.map(|other| Target {
+            node_id: None,
+            id: other.id.clone(),
+            revision: other.revision,
+        }),
         via: Via::Dashboard,
         evidence: Vec::new(),
     }

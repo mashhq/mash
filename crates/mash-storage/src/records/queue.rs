@@ -25,7 +25,7 @@ pub struct Request {
 pub enum Reason {
     /// Two current, established records in one scope linked as contradicting.
     Conflict,
-    /// Two established records in force, of one kind and scope and on any
+    /// Two established records in force, of one kind and project and on any
     /// machines, about the same subject but not saying the same: they may
     /// say different things. Nobody linked them.
     MayConflict,

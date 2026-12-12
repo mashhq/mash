@@ -8,6 +8,7 @@ use records::queue::Reason;
 use records::review::{Action, Request, Target, Via};
 use records::{Body, Change, DuplicatePolicy, Expected, Mutation, Receipt, Scope};
 
+mod renamed;
 mod saved;
 
 const PORT: &str = "The dev API listens on port 8790";
