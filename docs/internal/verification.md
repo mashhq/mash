@@ -103,6 +103,28 @@ Playwright and visual runs. The merge queue repeats all of them, so locally:
 - A spec that already fails on `origin/main` is not yours to chase within the
   change: confirm it fails there, say so and file it in Beads.
 
+After a rebase, verify again only what the rebase changed. The commits it
+brought in already passed the merge queue's checks on `main`, and the queue
+runs every broad suite again on the rebased branch, so locally:
+
+- Run formatting and workspace Clippy. `just iterate` runs both, Clippy over
+  the whole workspace whatever `--package` names, alongside the tests below.
+- Run the tests that touch the files the rebase changed and the branch also
+  changes. `tools/worktree.sh land` prints them after its rebase, with the
+  command that lists everything `main` changed since the branch's previous
+  base; by hand, `git diff --name-only OLD_BASE origin/main` lists the same.
+  Choose tests as for the change itself: `just iterate 'test(...)'` for Rust,
+  `pnpm test:changed` and `pnpm e2e:affected` for the dashboard.
+- Leave the PostgreSQL and Qdrant suites, the whole browser suite and the
+  visual comparisons to the merge queue, unless the rebase changed what they
+  cover in a file the branch changes too. A rejection names the failed check;
+  fix that one and land again.
+
+Generated contract files are not re-verified by hand: `land` regenerates the
+ones both sides changed and commits them (see "Generated files in a rebase"
+in [development](development.md#generated-files-in-a-rebase)), and the
+pre-push check it runs compares the history skill and the server's contract.
+
 ### Keeping `affected.json` true
 
 The file is reviewed by hand, and the selection is only as good as it is.

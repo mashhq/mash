@@ -569,6 +569,10 @@ formatting, Clippy, then explicitly selected nextest regressions. A missing or
 empty selection fails; this mode never certifies full acceptance or builds an
 optimized release. Preserve passing evidence until relevant inputs change.
 Focused checks and relevant tooling fixtures are enough to commit and push.
+After a rebase, re-run formatting, workspace Clippy and the tests touching the
+files the rebase changed that the branch changes too (`tools/worktree.sh land`
+prints them); leave the broad suites to the merge queue, which runs them on
+the rebased commits. See "What an iteration runs" in `docs/internal/verification.md`.
 
 `just iterate` is the fast path; use it instead of raw Cargo commands. It keeps
 the warm incremental cache (the machine-wide Cargo configuration on Xenia turns
