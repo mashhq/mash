@@ -77,6 +77,8 @@
   /* Accent: links and hover, and the stronger accent for lines that mark something. */
   --accent: #f0be3c;
   --accent-strong: #f5c84b;
+  /* Every icon in the sidebar (its sections, the Chats caret and pages, Manage and the projects) in one colour; the words keep the text's colours. */
+  --rail-icon: var(--accent);
   /* Distinguishable analytical series on the dark dashboard surface. */
   --chart-1: #f0be3c;
   --chart-2: #85b8cc;
