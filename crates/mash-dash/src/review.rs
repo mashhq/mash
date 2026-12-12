@@ -113,9 +113,10 @@ struct Decision {
     operation_id: String,
     record: review::Target,
     action: review::Action,
-    /// For `holds` and `both_hold`: the other record of the pair.
+    /// For `holds` and `both_hold`: the other record of the pair, with its
+    /// machine.
     #[serde(default)]
-    related: Option<records::Expected>,
+    related: Option<review::Target>,
     /// The `queue_revision` the page read.
     queue_revision: String,
 }

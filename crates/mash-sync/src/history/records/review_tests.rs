@@ -27,6 +27,15 @@ fn review(node: &Identity, expected: &Expected, action: Action, operation: &str)
     }
 }
 
+/// The other record of a pair, on the reviewed record's machine.
+fn other(expected: &Expected) -> Target {
+    Target {
+        node_id: None,
+        id: expected.id.clone(),
+        revision: expected.revision,
+    }
+}
+
 async fn read(store: &HistoryStore, owner: &Identity, id: &str) -> records::Record {
     let get = Get {
         id: id.into(),

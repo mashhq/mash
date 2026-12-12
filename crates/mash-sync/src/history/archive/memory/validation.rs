@@ -52,6 +52,7 @@ pub(super) fn row(row: &Row) -> Result<(), AppError> {
             revision,
             related_id,
             related_revision,
+            related_node,
             reviewer,
             evidence_chat,
             evidence_message,
@@ -60,12 +61,19 @@ pub(super) fn row(row: &Row) -> Result<(), AppError> {
         } => {
             records::bounded(id, 512, "record ID")?;
             records::bounded(operation_id, 256, "memory operation ID")?;
-            let names = [related_id, reviewer, evidence_chat, evidence_message];
+            let names = [
+                related_id,
+                related_node,
+                reviewer,
+                evidence_chat,
+                evidence_message,
+            ];
             for name in names.into_iter().flatten() {
                 records::bounded(name, 512, "review reference")?;
             }
             if !(1..=1001).contains(revision)
                 || related_id.is_some() != related_revision.is_some()
+                || (related_node.is_some() && related_id.is_none())
                 || evidence_chat.is_some() != evidence_message.is_some()
             {
                 return Err(invalid("invalid memory review"));
@@ -106,7 +114,7 @@ pub(in crate::history::archive) async fn verify(
             "confirmation has no retained evidence",
         ),
         (
-            "SELECT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=$1 AND d.node_id=$2 AND d.related_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM mash.records r WHERE r.group_id=d.group_id AND r.node_id=d.node_id AND r.id=d.related_id AND NOT r.forgotten AND r.revision>=d.related_revision))",
+            "SELECT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=$1 AND d.node_id=$2 AND d.related_id IS NOT NULL AND d.related_node IS NULL AND NOT EXISTS(SELECT 1 FROM mash.records r WHERE r.group_id=d.group_id AND r.node_id=d.node_id AND r.id=d.related_id AND NOT r.forgotten AND r.revision>=d.related_revision))",
             "memory review names a missing record",
         ),
         (
@@ -126,7 +134,7 @@ pub(in crate::history::archive) async fn verify(
             "memory evidence refers to forgotten history",
         ),
         (
-            "WITH receipts AS (SELECT result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 UNION ALL SELECT item FROM mash.record_extractions x CROSS JOIN LATERAL jsonb_array_elements(x.result->'records') item WHERE x.group_id=$1 AND x.node_id=$2), targets AS (SELECT result->>'record_id' AS id,(result->>'revision')::bigint AS revision FROM receipts UNION ALL SELECT result#>>'{related,id}',(result#>>'{related,revision}')::bigint FROM receipts WHERE result#>>'{related,id}' IS NOT NULL) SELECT EXISTS(SELECT 1 FROM targets t WHERE t.revision<1 OR NOT EXISTS(SELECT 1 FROM mash.records r WHERE r.group_id=$1 AND r.node_id=$2 AND r.id=t.id AND r.revision>=t.revision))",
+            "WITH receipts AS (SELECT result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 UNION ALL SELECT item FROM mash.record_extractions x CROSS JOIN LATERAL jsonb_array_elements(x.result->'records') item WHERE x.group_id=$1 AND x.node_id=$2), targets AS (SELECT result->>'record_id' AS id,(result->>'revision')::bigint AS revision FROM receipts UNION ALL SELECT result#>>'{related,id}',(result#>>'{related,revision}')::bigint FROM receipts WHERE result#>>'{related,id}' IS NOT NULL AND result->>'related_node' IS NULL) SELECT EXISTS(SELECT 1 FROM targets t WHERE t.revision<1 OR NOT EXISTS(SELECT 1 FROM mash.records r WHERE r.group_id=$1 AND r.node_id=$2 AND r.id=t.id AND r.revision>=t.revision))",
             "memory receipt references missing history",
         ),
     ] {

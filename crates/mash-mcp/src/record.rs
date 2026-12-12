@@ -189,13 +189,15 @@ with_record_fields! {
         )]
         expected: Option<Expected>,
         /// For link, and for a review's holds or `both_hold`: the other record
-        /// and its revision.
+        /// and its revision. A review's target takes `node_id` when another
+        /// machine holds it, as a pair that may conflict can be; a link's is
+        /// on this machine.
         #[serde(
             default,
             deserialize_with = "given",
             skip_serializing_if = "Option::is_none"
         )]
-        target: Option<Expected>,
+        target: Option<crate::records::review::Target>,
         /// For link. Your explicit reading; never inferred from similar wording.
         #[serde(
             default,

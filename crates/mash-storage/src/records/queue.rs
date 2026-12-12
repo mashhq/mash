@@ -18,15 +18,16 @@ pub struct Request {
 
 /// Why a record is in the queue. An answer's enum cannot gain a value while
 /// older clients read it, so every reason the queue will ever give is here:
-/// `may_conflict` is given only once the service can tell it, and
-/// `unasked_90_days` only while the usage log covers the 90 days.
+/// `unasked_90_days` is given only while the usage log covers the 90 days.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "RecordQueueReason")]
 pub enum Reason {
     /// Two current, established records in one scope linked as contradicting.
     Conflict,
-    /// Two current records that may say different things; nobody linked them.
+    /// Two established records in force, of one kind and scope and on any
+    /// machines, about the same subject but not saying the same: they may
+    /// say different things. Nobody linked them.
     MayConflict,
     /// A current candidate: an agent's reading the person has not confirmed.
     Unconfirmed,
@@ -78,15 +79,17 @@ pub struct Item {
     pub reason: Reason,
     pub records: Vec<Entry>,
     /// Since when it has needed the person (Unix ms): when the records were
-    /// linked, or when the record's current revision was saved.
+    /// linked, when the later of a pair that may conflict was saved, or when
+    /// the record's current revision was saved.
     pub since: i64,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "RecordQueue")]
 pub struct Response {
-    /// At most [`LIMIT`] items: conflicts, then unconfirmed, then changed
-    /// sources, then records not asked for; newest first within each.
+    /// At most [`LIMIT`] items: conflicts, then pairs that may conflict,
+    /// then unconfirmed, then changed sources, then records not asked for;
+    /// newest first within each.
     pub items: Vec<Item>,
     /// How many items the queue holds, including any beyond `items`.
     pub total: usize,

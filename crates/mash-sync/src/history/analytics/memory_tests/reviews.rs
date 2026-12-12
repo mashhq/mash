@@ -87,7 +87,7 @@ async fn postgres_analytics_memory_reviews_show_each_decision_and_how_the_record
         &store,
         &identity,
         &nodes,
-        "SELECT r.body,d.action,d.via,d.reviewer_machine,d.applies,d.machine=r.machine FROM memory_reviews d JOIN memory_records r ON (r.source_id,r.id)=(d.source_id,d.record_id) ORDER BY r.body",
+        "SELECT r.body,d.action,d.via,d.reviewer_machine,d.applies,d.machine=r.machine,d.related_machine IS NULL AS unpaired FROM memory_reviews d JOIN memory_records r ON (r.source_id,r.id)=(d.source_id,d.record_id) ORDER BY r.body",
     )
     .await;
     let decided = |body, action, applies| {
@@ -97,6 +97,8 @@ async fn postgres_analytics_memory_reviews_show_each_decision_and_how_the_record
             text("dashboard"),
             text("laptop"),
             Scalar::Boolean(applies),
+            Scalar::Boolean(true),
+            // Not a pair: no other record's machine.
             Scalar::Boolean(true),
         ]
     };

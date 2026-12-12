@@ -251,6 +251,8 @@ history.
 <li>Link marks two established, current records in one scope as supports or contradicts.</li>
 <li>Forget removes every revision.</li>
 <li>Review records the person's decision about a record on any machine in the group (node_id from the record) without changing what its owner wrote: decision keep, withdraw, holds (over target), both_hold or still_holds, with their reply as the one evidence citation; it stops applying when the owner next revises.</li>
+<li>A pair's target is {id, revision}, with node_id when another machine holds it.</li>
+<li>A create, revise or supersede answers may_conflict: current records on any machine about the same subject that may say something different, each with a note; ask the person which holds, then supersede or review, and never link them yourself.</li>
 <li>Every field sits at the top level: a create is {operation_id, action: "create", scope, kind, state, statement, recorded_by, evidence: [{quote, message_id or session_id}]}.</li>
 <li>Call help with topic=records for the rules.</li>
 </ul>
@@ -278,7 +280,7 @@ history.
 <div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">Where a new record applies: {kind: personal}, {kind: repository, identity}, {kind: <code>local_project</code>, path} or {kind: chat, id}.</span></div>
 <div class="param"><span class="name"><code>state</code><small>one of <code>proposed</code>, <code>accepted</code>, <code>active</code>, <code>superseded</code>, <code>withdrawn</code></small></span><span class="about">decision: proposed, accepted, superseded, withdrawn. preference and note: active, superseded, withdrawn.</span></div>
 <div class="param"><span class="name"><code>statement</code><small>text</small></span><span class="about">The decision, preference or note itself, in a sentence or two.</span></div>
-<div class="param"><span class="name"><code>target</code><small>object</small></span><span class="about">For link, and for a review's holds or <code>both_hold</code>: the other record and its revision.</span></div>
+<div class="param"><span class="name"><code>target</code><small>object</small></span><span class="about">For link, and for a review's holds or <code>both_hold</code>: the other record and its revision. A review's target takes <code>node_id</code> when another machine holds it, as a pair that may conflict can be; a link's is on this machine.</span></div>
 </div>
 </details>
 
@@ -354,7 +356,7 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-find_record_matches">
-<summary><span class="badge">READ</span><code>find_record_matches</code><span class="about">Before creating a record, find existing records like it in the same exact scope and kind: pass its scope and its fields (kind, state, statement, recorded_by) at the top level for up to eight exact or word-overlap suggestions from 256 recent candidates (scan_limited and truncated say when more exist).</span></summary>
+<summary><span class="badge">READ</span><code>find_record_matches</code><span class="about">Before creating a record, find existing records like it in the same exact scope and kind on every machine in the group: pass its scope and its fields (kind, state, statement, recorded_by) at the top level for up to eight exact or word-overlap suggestions from 256 recent candidates, this machine's first; node_id names each one's machine (scan_limited and truncated say when more exist).</span></summary>
 <ul>
 <li>Similar wording is not agreement: read the evidence before revising or superseding.</li>
 <li>Never writes.</li>

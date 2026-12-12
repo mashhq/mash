@@ -82,9 +82,17 @@ const pair = [
 export const everyReason: Answered = {
   items: [
     item("conflict", ...pair),
+    // A possible conflict is found across machines: one subject saved on two.
     item(
       "may_conflict",
-      ...pair.map((each) => ({ ...each, record: { ...each.record, id: `${each.record.id}-may` } })),
+      ...pair.map((each, index) => ({
+        ...each,
+        record: {
+          ...each.record,
+          id: `${each.record.id}-may`,
+          node_id: index ? "desktop" : (each.record.node_id ?? null),
+        },
+      })),
     ),
     item("unconfirmed", entry(2)),
     item("unconfirmed", entry(3, { node: "desktop" })),

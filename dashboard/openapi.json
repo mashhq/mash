@@ -9896,6 +9896,13 @@
       },
       "Receipt": {
         "properties": {
+          "may_conflict": {
+            "description": "After a create, revise or supersede: current records on any machine\nof the group about the same subject that may say something\ndifferent. Suggestions only, worked out when the answer is made and\nnever stored with it: nothing is linked or changed.",
+            "items": {
+              "$ref": "#/components/schemas/RecordMayConflict"
+            },
+            "type": "array"
+          },
           "record_id": {
             "type": "string"
           },
@@ -9907,6 +9914,13 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "related_node": {
+            "description": "The machine that holds `related`, when it is not this record's: a\nreview of a pair that may conflict can name two machines.",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "reused": {
@@ -10202,6 +10216,50 @@
           }
         ]
       },
+      "RecordMayConflict": {
+        "description": "A current record on a machine of the group, in the same scope and of the\nsame kind as a record just saved, about the same subject but not saying\nthe same: it may conflict. Mash suggests it and links nothing.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The machine that holds it.",
+            "type": "string"
+          },
+          "note": {
+            "description": "The suggestion in one line: `This may conflict with \"…\" (date,\nmachine).`",
+            "type": "string"
+          },
+          "overlap_percent": {
+            "description": "How many of the two statements' subject words they share, as a\npercentage of the words either has.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saved_at": {
+            "description": "When its current revision was saved (Unix ms).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "id",
+          "revision",
+          "statement",
+          "saved_at",
+          "overlap_percent",
+          "note"
+        ],
+        "type": "object"
+      },
       "RecordParams": {
         "additionalProperties": false,
         "properties": {
@@ -10355,7 +10413,7 @@
             "type": "array"
           },
           "since": {
-            "description": "Since when it has needed the person (Unix ms): when the records were\nlinked, or when the record's current revision was saved.",
+            "description": "Since when it has needed the person (Unix ms): when the records were\nlinked, when the later of a pair that may conflict was saved, or when\nthe record's current revision was saved.",
             "format": "int64",
             "type": "integer"
           }
@@ -10368,7 +10426,7 @@
         "type": "object"
       },
       "RecordQueueReason": {
-        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`may_conflict` is given only once the service can tell it, and\n`unasked_90_days` only while the usage log covers the 90 days.",
+        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`unasked_90_days` is given only while the usage log covers the 90 days.",
         "oneOf": [
           {
             "const": "conflict",
@@ -10377,7 +10435,7 @@
           },
           {
             "const": "may_conflict",
-            "description": "Two current records that may say different things; nobody linked them.",
+            "description": "Two established records in force, of one kind and scope and on any\nmachines, about the same subject but not saying the same: they may\nsay different things. Nobody linked them.",
             "type": "string"
           },
           {
@@ -10405,6 +10463,13 @@
           },
           "related_id": {
             "description": "The other record of a pair.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "related_node": {
+            "description": "The machine that holds the other record, when it is not this\nrecord's.",
             "type": [
               "string",
               "null"
@@ -10446,12 +10511,12 @@
           },
           {
             "const": "holds",
-            "description": "Of two records that contradict, this one holds: the other reads as\nwithdrawn.",
+            "description": "Of two records that contradict, or that the queue says may conflict,\nthis one holds: the other reads as withdrawn.",
             "type": "string"
           },
           {
             "const": "both_hold",
-            "description": "Two records linked as contradicting both hold: they stop conflicting.",
+            "description": "Two records linked as contradicting, or that may conflict, both hold:\nthey stop being reported as conflicting.",
             "type": "string"
           },
           {
@@ -10463,7 +10528,7 @@
       },
       "RecordReviewTarget": {
         "additionalProperties": false,
-        "description": "The reviewed record at the revision the person saw.",
+        "description": "The reviewed record, or the other record of a pair, at the revision the\nperson saw.",
         "properties": {
           "id": {
             "type": "string"
@@ -11724,14 +11789,14 @@
           "related": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Expected"
+                "$ref": "#/components/schemas/RecordReviewTarget"
               },
               {
                 "type": "null"
               }
             ],
             "default": null,
-            "description": "For `holds` and `both_hold`: the other record of the pair."
+            "description": "For `holds` and `both_hold`: the other record of the pair, with its\nmachine."
           }
         },
         "required": [
@@ -11746,7 +11811,7 @@
         "description": "The queue, and whether this dashboard takes a review of what is in it.",
         "properties": {
           "items": {
-            "description": "At most [`LIMIT`] items: conflicts, then unconfirmed, then changed\nsources, then records not asked for; newest first within each.",
+            "description": "At most [`LIMIT`] items: conflicts, then pairs that may conflict,\nthen unconfirmed, then changed sources, then records not asked for;\nnewest first within each.",
             "items": {
               "$ref": "#/components/schemas/RecordQueueItem"
             },

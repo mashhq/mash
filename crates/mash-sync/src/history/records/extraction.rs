@@ -82,7 +82,9 @@ impl HistoryStore {
                     "extraction operation ID was already used for a different request",
                 ));
             }
-            return Ok(result.0);
+            let mut result = result.0;
+            super::suggestions::attach(&mut transaction, identity, &mut result.records).await?;
+            return Ok(result);
         }
         let fingerprint =
             source(&mut transaction, identity, &request.scope, &request.chat_id).await?;
@@ -111,13 +113,14 @@ impl HistoryStore {
         }
         sqlx::query("INSERT INTO mash.record_checkpoints(group_id,node_id,scope,chat_id,source_fingerprint) VALUES($1,$2,$3,$4,$5) ON CONFLICT(group_id,node_id,scope,chat_id) DO UPDATE SET source_fingerprint=excluded.source_fingerprint")
             .bind(&identity.group_id).bind(&identity.node_id).bind(records::encode(&request.scope)?).bind(&request.chat_id).bind(&fingerprint).execute(&mut *transaction).await.map_err(database)?;
-        let result = Receipt {
+        let mut result = Receipt {
             source_fingerprint: fingerprint,
             records,
         };
         sqlx::query("INSERT INTO mash.record_extractions(group_id,node_id,operation_id,request_digest,result) VALUES($1,$2,$3,$4,$5)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).bind(digest).bind(Json(&result)).execute(&mut *transaction).await.map_err(database)?;
         super::mutation::bump(&mut transaction, identity).await?;
+        super::suggestions::attach(&mut transaction, identity, &mut result.records).await?;
         transaction.commit().await.map_err(database)?;
         Ok(result)
     }

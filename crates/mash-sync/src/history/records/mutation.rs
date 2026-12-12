@@ -20,20 +20,33 @@ impl HistoryStore {
         let mut transaction = self.write(identity).await?;
         let previous: Option<(String,Json<records::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
-        if let Some((stored, result)) = previous {
+        // A saved statement is answered with what it may conflict with.
+        let saved = matches!(
+            request.change,
+            records::Change::Create { .. }
+                | records::Change::Revise { .. }
+                | records::Change::Supersede { .. }
+        );
+        if let Some((stored, mut result)) = previous {
             if stored != digest {
                 return Err(records::conflict(
                     "operation ID was already used for a different request",
                 ));
             }
+            if saved {
+                super::suggestions::attach(&mut transaction, identity, [&mut result.0]).await?;
+            }
             return Ok(result.0);
         }
-        let result =
+        let mut result =
             super::changes::apply(&mut transaction, identity, request, super::now()?).await?;
         sqlx::query("INSERT INTO mash.record_operations(group_id,node_id,operation_id,request_digest,result) VALUES($1,$2,$3,$4,$5)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).bind(digest).bind(Json(&result))
             .execute(&mut *transaction).await.map_err(database)?;
         bump(&mut transaction, identity).await?;
+        if saved {
+            super::suggestions::attach(&mut transaction, identity, [&mut result]).await?;
+        }
         transaction.commit().await.map_err(database)?;
         Ok(result)
     }
@@ -173,9 +186,19 @@ pub(in crate::history) async fn purge(
     .await
     .map_err(database)?;
     // Its own reviews went with its revisions; these name it as the other
-    // record of a pair.
+    // record of a pair, on its machine or another. A review that writes such
+    // a row holds this machine's lock too, so none is being written now.
+    let others: Vec<String> = sqlx::query_scalar(
+        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND COALESCE(related_node,node_id)=$2 AND related_id=$3 AND node_id<>$2 RETURNING node_id",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(id)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
     sqlx::query(
-        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND related_id=$3",
+        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND related_id=$3 AND related_node IS NULL",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)
@@ -183,6 +206,17 @@ pub(in crate::history) async fn purge(
     .execute(&mut *connection)
     .await
     .map_err(database)?;
+    // Another machine's record now reads without the review naming this
+    // one; its record revision says so, as a review's own write does. That
+    // takes its machine lock after this one's, out of machine order: a
+    // review of the same pair waiting in between is a deadlock PostgreSQL
+    // breaks: the aborted side answers a retryable error, and its operation
+    // ID makes sending it again safe.
+    if !others.is_empty() {
+        sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1 AND node_id=ANY($2)")
+            .bind(&identity.group_id).bind(&others)
+            .execute(&mut *connection).await.map_err(database)?;
+    }
     sqlx::query("DELETE FROM mash.record_links WHERE group_id=$1 AND node_id=$2 AND (source_id=$3 OR target_id=$3)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).execute(&mut *connection).await.map_err(database)?;
     sqlx::query("UPDATE mash.records SET forgotten=true,revision=revision+1,scope='null',display_scope='null' WHERE group_id=$1 AND node_id=$2 AND id=$3")

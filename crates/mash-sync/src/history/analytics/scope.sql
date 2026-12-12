@@ -124,7 +124,7 @@ WITH mash_query_nodes AS MATERIALIZED (
                       WHERE (r.source_id,r.id)=(l.source_id,l.record_id)))
 ), mash_query_data_memory_reviews AS NOT MATERIALIZED (
     SELECT d.source_id,d.record_id,d.revision,d.action,d.reviewed_at,d.via,d.reviewer_machine,
-           d.related_id,d.applies,d.machine
+           d.related_id,d.applies,d.machine,d.related_machine
     FROM mash_analytics_v1.memory_reviews d JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
            OR EXISTS (SELECT 1 FROM mash_query_data_memory_records r

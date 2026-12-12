@@ -64,8 +64,8 @@ pub fn schema() -> Schema {
         ),
         (
             "memory_reviews",
-            "The person's reviews of live memory records, one row each: action is keep, withdraw, holds, both_hold or still_holds, made via the dashboard or an agent from reviewer_machine. applies is true while the reviewed revision is the record's current one, so the review still decides how it reads; related_id is the other record of a holds, both_hold or implied withdraw.",
-            "source_id,record_id,revision,action,reviewed_at,via,reviewer_machine,related_id,applies,machine",
+            "The person's reviews of live memory records, one row each: action is keep, withdraw, holds, both_hold or still_holds, made via the dashboard or an agent from reviewer_machine. applies is true while the reviewed revision is the record's current one, so the review still decides how it reads; related_id is the other record of a holds, both_hold or implied withdraw, and related_machine the machine that holds it, which for a pair that may conflict can be another.",
+            "source_id,record_id,revision,action,reviewed_at,via,reviewer_machine,related_id,applies,machine,related_machine",
         ),
         (
             "memory_reads",

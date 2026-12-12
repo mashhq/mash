@@ -199,9 +199,10 @@ pub enum Change {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         node_id: Option<String>,
         decision: review::Action,
-        /// For `holds` and `both_hold`: the other record of the pair.
+        /// For `holds` and `both_hold`: the other record of the pair, with
+        /// its `node_id` when another machine holds it.
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        target: Option<Expected>,
+        target: Option<review::Target>,
         /// The person's own message deciding it.
         evidence: Vec<Citation>,
     },
@@ -221,8 +222,18 @@ pub struct Receipt {
     pub record_id: String,
     pub revision: i64,
     pub related: Option<Expected>,
+    /// The machine that holds `related`, when it is not this record's: a
+    /// review of a pair that may conflict can name two machines.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub related_node: Option<String>,
     #[serde(default)]
     pub reused: bool,
+    /// After a create, revise or supersede: current records on any machine
+    /// of the group about the same subject that may say something
+    /// different. Suggestions only, worked out when the answer is made and
+    /// never stored with it: nothing is linked or changed.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub may_conflict: Vec<matches::MayConflict>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]

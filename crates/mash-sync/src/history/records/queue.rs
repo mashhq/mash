@@ -2,7 +2,7 @@
 //! it changes nothing. A record leaves the queue when its owner changes it or
 //! the person reviews it: every test here reads the record as its reviews
 //! make it read.
-use super::{HistoryStore, Identity, database, now, reading, validity};
+use super::{HistoryStore, Identity, database, now, reading, suggestions, validity};
 use crate::{
     AppError,
     records::{
@@ -13,12 +13,10 @@ use crate::{
 };
 use sqlx::PgConnection;
 use std::collections::HashSet;
+use suggestions::Key;
 
 /// How many links, and how many records, one read examines.
 const SCAN: usize = 256;
-
-/// A queued record: its owning machine and its ID.
-type Key = (String, String);
 
 /// What the scan found, before any record is read in full.
 struct Found {
@@ -45,6 +43,21 @@ impl HistoryStore {
             .iter()
             .flat_map(|item| item.records.iter().cloned())
             .collect();
+        // Pairs that may conflict, each record in one item at most: the
+        // next pair it is in comes up once this one is settled.
+        let (pairs, limited) = suggestions::pairs(&mut transaction, identity, timestamp).await?;
+        scan_limited |= limited;
+        for pair in pairs {
+            if pair.records.iter().any(|key| queued.contains(key)) {
+                continue;
+            }
+            queued.extend(pair.records.iter().cloned());
+            found.push(Found {
+                reason: Reason::MayConflict,
+                records: pair.records.into(),
+                since: pair.since,
+            });
+        }
         let (suspects, limited) = suspects(&mut transaction, identity).await?;
         scan_limited |= limited;
         let mut entries = Vec::new();
@@ -131,7 +144,7 @@ async fn conflicts(
     identity: &Identity,
     timestamp: i64,
 ) -> Result<(Vec<Found>, bool), AppError> {
-    let rows: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.node_id,l.source_id,l.target_id,coalesce(l.linked_at,greatest(av.recorded_at,bv.recorded_at)) AS since FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.relation='contradicts' AND NOT a.forgotten AND NOT b.forgotten AND NOT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=a.group_id AND d.node_id=a.node_id AND d.record_id=a.id AND d.revision=a.revision AND d.action='both_hold' AND d.related_id=b.id AND d.related_revision=b.revision) AND mash.effective_body(av)->>'review'='established' AND mash.effective_body(bv)->>'review'='established' AND mash.effective_body(av)->'details'->>'state' IN ('accepted','active') AND mash.effective_body(bv)->'details'->>'state' IN ('accepted','active') AND coalesce((mash.effective_body(av)->>'effective_at')::bigint,$2)<=$2 AND coalesce((mash.effective_body(bv)->>'effective_at')::bigint,$2)<=$2 ORDER BY since DESC,l.node_id,l.source_id,l.target_id LIMIT $3")
+    let rows: Vec<(String,String,String,i64)> = sqlx::query_as("SELECT l.node_id,l.source_id,l.target_id,coalesce(l.linked_at,greatest(av.recorded_at,bv.recorded_at)) AS since FROM mash.record_links l JOIN mash.records a ON a.group_id=l.group_id AND a.node_id=l.node_id AND a.id=l.source_id JOIN mash.records b ON b.group_id=l.group_id AND b.node_id=l.node_id AND b.id=l.target_id JOIN mash.record_revisions av ON av.group_id=a.group_id AND av.node_id=a.node_id AND av.record_id=a.id AND av.revision=a.revision JOIN mash.record_revisions bv ON bv.group_id=b.group_id AND bv.node_id=b.node_id AND bv.record_id=b.id AND bv.revision=b.revision WHERE l.group_id=$1 AND l.relation='contradicts' AND NOT a.forgotten AND NOT b.forgotten AND NOT EXISTS(SELECT 1 FROM mash.record_reviews d WHERE d.group_id=a.group_id AND d.node_id=a.node_id AND d.record_id=a.id AND d.revision=a.revision AND d.action='both_hold' AND d.related_node IS NULL AND d.related_id=b.id AND d.related_revision=b.revision) AND mash.effective_body(av)->>'review'='established' AND mash.effective_body(bv)->>'review'='established' AND mash.effective_body(av)->'details'->>'state' IN ('accepted','active') AND mash.effective_body(bv)->'details'->>'state' IN ('accepted','active') AND coalesce((mash.effective_body(av)->>'effective_at')::bigint,$2)<=$2 AND coalesce((mash.effective_body(bv)->>'effective_at')::bigint,$2)<=$2 ORDER BY since DESC,l.node_id,l.source_id,l.target_id LIMIT $3")
         .bind(&identity.group_id).bind(timestamp).bind(i64::try_from(SCAN + 1).unwrap_or(i64::MAX))
         .fetch_all(connection).await.map_err(database)?;
     let limited = rows.len() > SCAN;
