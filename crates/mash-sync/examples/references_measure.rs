@@ -37,7 +37,11 @@ async fn run() -> Result<(), AppError> {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(usize::MAX);
-    for (index, chat) in catalog.chats.iter().take(maximum).enumerate() {
+    let start = std::env::var("MASH_MEASURE_START")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0);
+    for (index, chat) in catalog.chats.iter().enumerate().skip(start).take(maximum) {
         let Some(source) = catalog
             .sources
             .iter()
@@ -212,6 +216,10 @@ fn failure(mut error: AppError, stage: &str) -> AppError {
         | "Mash analytics request was rejected; check the query, server connection and authentication" => {
             "rejected"
         }
+        message if message.starts_with("could not reach the Mash service at ") => "connection",
+        message if message.starts_with("the Mash service at ") => "timeout",
+        message if message.starts_with("Mash service is unavailable or ") => "unavailable",
+        message if message.starts_with("Mash service mutation capacity is busy;") => "busy",
         _ => "other",
     };
     error.error.message = format!("{stage}_{cause}");
