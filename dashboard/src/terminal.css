@@ -200,14 +200,13 @@ summary::-webkit-details-marker {
   background: var(--selected-bg);
   box-shadow: var(--shadow-pick);
 }
-/* Each section has a plain line icon in the text's colour. */
+/* Each section has a plain line icon, in the rail's icon colour (Rail.svelte). */
 .nav-ico {
   flex: none;
   display: grid;
   place-items: center;
   width: 16px;
   height: 16px;
-  color: inherit;
 }
 .nav-link {
   flex: 1;
@@ -260,10 +259,6 @@ a.nav-group[aria-current="page"] {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-muted);
-}
-.nav-row.on .chev {
-  color: var(--selected-text);
 }
 .chev svg {
   transition: transform 0.12s;

@@ -313,6 +313,12 @@ function nudge(event: KeyboardEvent): void {
     -webkit-user-select: none;
     user-select: none;
   }
+  /* The rail's icons share one colour, whatever the row's words are drawn in. */
+  .nav-ico,
+  .nav-row .chev,
+  .sub > :global(svg) {
+    color: var(--rail-icon);
+  }
   /* What waits for the reader, where the other rows count what there is. */
   .need {
     min-width: 18px;
