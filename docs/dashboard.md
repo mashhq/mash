@@ -228,6 +228,18 @@ each step and its output. The side panel lists your prompts on the current
 page, the [subagents](#subagent-chats) the chat started, other chats from the
 same project and memory saved from this chat.
 
+In a long chat the side panel also lists **Where it moved on**: the places the
+conversation turned to something new, or picked up after four hours or more
+away. Each shows when it started, in your home time zone, and how long it ran,
+for example **Dec 9, 14:20 · 12 turns**, with the request that opened it quoted
+beneath. Choose one to jump to its first message; the one you are reading is
+marked. A chat that is one long agent run is divided by the agent's messages
+instead, as **Part 2 · 14 messages**. The list is not a complete outline: Mash
+finds these places from pauses and from the search index's vectors, without a
+model, and catches about half of the places a careful reader would mark.
+Chats of fewer than twelve turns have none. Until a chat's search vectors are
+indexed, only long pauses divide it.
+
 Pictures attached to a message show as thumbnails under it; select one to see
 it full size. Other attached files download from a card, and a file Mash did
 not keep a copy of shows a card saying why.

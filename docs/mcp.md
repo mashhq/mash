@@ -45,6 +45,14 @@ attachments, and check whether history is current. It can also refresh history,
 forget a chat, make backups, or download optional models when you request it.
 The [MCP tool reference](tools.md) lists every tool and its parameters.
 
+When your agent reads a message of a long chat with `view`, Mash adds the
+chat's chapters: the places the conversation moved on, each with the message
+it starts at, its range of message positions and the request that opened it,
+quoted and masked like any other text Mash returns. Your agent can `view` a
+chapter's first message to read from there. The list is not a complete
+outline; chats of fewer than twelve turns have none. Reading chapters never
+calls a model.
+
 Searching does not refresh the index. If new chats are missing, run
 `mash index`; for ongoing updates, see
 [keep history up to date](synchronization.md).

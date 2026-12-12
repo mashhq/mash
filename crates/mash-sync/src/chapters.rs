@@ -9,7 +9,8 @@
 //! similarity, read from the message vectors the search index already holds.
 //! A chat that is one or two long agent runs is divided by the agent's own
 //! messages instead. The rules and their numbers were tuned against blind
-//! labels in mashhq/mash#328; see "Chapters" in docs/internal/search.md.
+//! labels in mashhq/mash#328; see "Chapters" in
+//! docs/internal/search-reference.md.
 use crate::role::Role;
 
 mod breaks;
