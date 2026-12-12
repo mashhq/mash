@@ -17,6 +17,7 @@ impl Store {
         let _node = self.lock(&target).await?;
         self.views.views_configuration(&target).await?;
         let result = self.history.forget(&target, &request.id).await?;
+        self.forget_chapters(&target, &request.id);
         if result.forgotten {
             self.events.announce_all(&target, result.revision, true);
             self.refresh_search(&target).await?;

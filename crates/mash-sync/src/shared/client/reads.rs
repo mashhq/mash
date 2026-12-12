@@ -68,6 +68,13 @@ pub async fn chat_page(
 ) -> Result<protocol::HistoryWindow, AppError> {
     post(config, Endpoint::ChatPage, input).await
 }
+
+pub async fn chapters(
+    config: &SharedConfig,
+    input: &protocol::chapters::Chapters,
+) -> Result<protocol::chapters::ChatChapters, AppError> {
+    post(config, Endpoint::Chapters, input).await
+}
 pub async fn view(
     config: &SharedConfig,
     node: &str,

@@ -37,6 +37,8 @@ pub struct Message {
     /// Milliseconds since the epoch.
     pub created_at: Option<i64>,
     pub turn: Option<String>,
+    /// The message it follows: none when it simply follows the one before.
+    pub parent: Option<String>,
     /// The message's stored search vector, when the index has one.
     pub vector: Option<Vec<f64>>,
 }
@@ -87,6 +89,8 @@ pub struct Span {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Outline {
     pub unit: Unit,
+    /// Long enough for chapters, whether or not any were found.
+    pub eligible: bool,
     pub chapters: Vec<Span>,
 }
 
@@ -106,6 +110,7 @@ pub fn detect(messages: &[Message]) -> Outline {
     } else {
         return Outline {
             unit: Unit::Turns,
+            eligible: false,
             chapters: Vec::new(),
         };
     };
@@ -113,6 +118,7 @@ pub fn detect(messages: &[Message]) -> Outline {
     if cuts.is_empty() {
         return Outline {
             unit,
+            eligible: true,
             chapters: Vec::new(),
         };
     }
@@ -137,5 +143,9 @@ pub fn detect(messages: &[Message]) -> Outline {
             }
         })
         .collect();
-    Outline { unit, chapters }
+    Outline {
+        unit,
+        eligible: true,
+        chapters,
+    }
 }

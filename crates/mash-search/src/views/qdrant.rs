@@ -9,6 +9,7 @@ pub mod exact;
 pub mod ownership;
 pub mod read;
 pub mod service;
+mod stored_vectors;
 pub mod views;
 mod vocabulary;
 

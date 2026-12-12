@@ -23,21 +23,37 @@ pub(super) struct Unit {
 
 /// The person's turns, with the turns nobody typed folded into the turn
 /// before them. A message the turn derivation left without a turn (a tool
-/// call, its result, a compaction marker) belongs to the turn in progress.
+/// call, its result, a compaction marker) belongs to its parent's turn, or,
+/// with no parent recorded or one outside the chat, to the turn of the
+/// message before it.
 pub(super) fn turns(messages: &[Message]) -> Vec<Unit> {
     let mut groups: Vec<Vec<usize>> = Vec::new();
-    let mut places = std::collections::HashMap::new();
-    let mut current: Option<&str> = None;
+    let mut turns = std::collections::HashMap::new();
+    let mut placed = std::collections::HashMap::new();
+    let mut current: Option<usize> = None;
     for (index, message) in messages.iter().enumerate() {
-        if let Some(turn) = message.turn.as_deref() {
-            current = Some(turn);
-        }
-        let place = *places.entry(current).or_insert_with(|| {
-            groups.push(Vec::new());
-            groups.len() - 1
-        });
+        let place = if let Some(turn) = message.turn.as_deref() {
+            *turns.entry(turn).or_insert_with(|| {
+                groups.push(Vec::new());
+                groups.len() - 1
+            })
+        } else {
+            let followed = message
+                .parent
+                .as_deref()
+                .and_then(|parent| placed.get(parent))
+                .copied()
+                .or(current);
+            followed.unwrap_or_else(|| {
+                groups.push(Vec::new());
+                groups.len() - 1
+            })
+        };
         groups[place].push(index);
+        placed.insert(message.id.as_str(), place);
+        current = Some(place);
     }
+    groups.sort_by_key(|members| members[0]);
     let mut units: Vec<(Unit, Vec<usize>)> = Vec::new();
     for members in groups {
         let times = members

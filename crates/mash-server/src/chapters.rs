@@ -1,0 +1,20 @@
+//! A chat's chapters: the places it moved on, found when they are read.
+//! Their opening quotes are masked by the store, under the same policy as
+//! every other read. The chat page and `view` that show them are recorded
+//! in the usage log; reading the chapters alone is not.
+use super::{ApiError, App, Identity, json, protocol};
+use axum::Json;
+use axum::extract::{Extension, State, rejection::JsonRejection};
+use mash_model::AppError;
+
+pub(super) async fn read(
+    State(app): State<App>,
+    Extension(id): Extension<Identity>,
+    input: Result<Json<protocol::chapters::Chapters>, JsonRejection>,
+) -> Result<Json<protocol::chapters::ChatChapters>, ApiError> {
+    let input = json(input)?;
+    if input.chat_id.is_empty() || input.chat_id.len() > 4096 {
+        return Err(AppError::usage("invalid chapters request").into());
+    }
+    Ok(Json(app.store.chapters(&id, input).await?))
+}
