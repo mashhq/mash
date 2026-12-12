@@ -50,7 +50,9 @@ Search excerpts preserve source offsets while masking recognizable credentials.
 Text that is one JSON object or array, such as a Codex tool item stored as a
 message, is searched as serialized text and in each decoded string value, and
 masked only inside its string values: it stays valid JSON with the same keys,
-so the item's type and tool still read back.
+so the item's type and tool still read back. Interpretation version 8 re-reads
+sources so that items masked by earlier versions, whose JSON masking could
+break, are stored whole again.
 Trace events and database failures omit canonical bodies, SQL parameters and
 credentials.
 
