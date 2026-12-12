@@ -3,7 +3,8 @@
 import type { InsightResult, Scalar } from "../lib/insights";
 import { memoryQueries } from "../lib/memoryQueries";
 import type { Wire } from "../lib/routes";
-import { chats, localMachine, projects } from "./history";
+import { chats, localMachine } from "./history";
+import { places } from "./places";
 import { records } from "./records";
 
 const DAY = 86_400_000;
@@ -40,11 +41,11 @@ const reads: Readonly<
 };
 /** Made-up recalls that found nothing: days ago, project, agent, chat, and whether an agent asked. */
 const misses: readonly (readonly [number, string | null, string, string, boolean])[] = [
-  [0.02, projects.mobile.repository, "codex", "mobile-keychain-follow-up", false],
-  [0.02, projects.mobile.repository, "codex", "mobile-keychain-follow-up", true],
-  [4.2, projects.mobile.repository, "cursor", "offline-cart", false],
-  [7.5, projects.mobile.repository, "opencode", "notification-permissions", false],
-  [11.3, projects.storefront.repository, "cursor", "product-search-speed", true],
+  [0.02, places.mobile.repository, "codex", "mobile-keychain-follow-up", false],
+  [0.02, places.mobile.repository, "codex", "mobile-keychain-follow-up", true],
+  [4.2, places.mobile.repository, "cursor", "offline-cart", false],
+  [7.5, places.mobile.repository, "opencode", "notification-permissions", false],
+  [11.3, places.storefront.repository, "cursor", "product-search-speed", true],
 ];
 
 const machineOf = (entry: Entry): string =>

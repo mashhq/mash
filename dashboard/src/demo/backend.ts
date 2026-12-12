@@ -2,7 +2,7 @@
 
 import type { Answer, ReadPath, Sent } from "../lib/routes";
 import type { Transport } from "../lib/transport";
-import { chats, type DemoChat, type DemoMessage, localMachine } from "./history";
+import { chats, localMachine } from "./history";
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList, recordQueue, review } from "./memory";
 import { recordReads } from "./memoryInsights";
@@ -12,6 +12,7 @@ import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
 import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
+import type { DemoChat, DemoMessage } from "./writing";
 
 export { terms };
 

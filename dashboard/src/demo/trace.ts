@@ -2,7 +2,8 @@
 // the demo's made-up history. Runtimes and the branch are made up here: some
 // tools timed by their agent, some estimated from message times, some neither.
 import { type InsightResult, parseParameters, type Scalar, text } from "../lib/insights";
-import { chats, type DemoChat } from "./history";
+import { chats } from "./history";
+import type { DemoChat } from "./writing";
 
 const DAY = 86_400_000;
 const MINUTE = 60_000;

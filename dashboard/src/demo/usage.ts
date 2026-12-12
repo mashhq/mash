@@ -10,7 +10,8 @@ import {
   usageQuestions,
 } from "../lib/usageQueries";
 import { dayOf } from "../lib/zoneDays";
-import { chats, type DemoChat, type DemoMessage } from "./history";
+import { chats } from "./history";
+import type { DemoChat, DemoMessage } from "./writing";
 
 /** The zone the demo's own pages count days in; a request names its own. */
 const demoZone = "UTC";

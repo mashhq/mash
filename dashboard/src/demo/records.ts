@@ -1,5 +1,5 @@
 import type { TopicIconName } from "../lib/topicIcons";
-import { projects } from "./history";
+import { places } from "./places";
 
 interface DemoRecord {
   readonly id: string;
@@ -27,7 +27,7 @@ export const records: readonly DemoRecord[] = [
     rationale: "Chosen so that signing out reaches every device within fifteen minutes.",
     review: "established",
     recordedBy: "Claude Code",
-    project: projects.storefront.repository,
+    project: places.storefront.repository,
     daysAgo: 0.1,
     icon: "key",
     alternatives: ["Keep session cookies and add a server-side session table"],
@@ -46,7 +46,7 @@ export const records: readonly DemoRecord[] = [
       "A job is created in the same transaction as the export request, so it cannot be lost.",
     review: "established",
     recordedBy: "Claude Code",
-    project: projects.billing.repository,
+    project: places.billing.repository,
     daysAgo: 2.3,
     icon: "arrows-clockwise",
     alternatives: ["Redis streams", "A hosted queue"],
@@ -62,7 +62,7 @@ export const records: readonly DemoRecord[] = [
     rationale: "A locking index build stopped checkout for forty minutes.",
     review: "established",
     recordedBy: "Codex",
-    project: projects.infra.repository,
+    project: places.infra.repository,
     daysAgo: 41.3,
     icon: "database",
     source: {
@@ -78,7 +78,7 @@ export const records: readonly DemoRecord[] = [
     rationale: "Rounding each part on its own refunded more than the order total.",
     review: "candidate",
     recordedBy: "GitHub Copilot",
-    project: projects.billing.repository,
+    project: places.billing.repository,
     daysAgo: 9.3,
     icon: "receipt",
     source: { chat: "refund-rounding", message: 2, quote: "yes. and add a test for it" },
@@ -91,7 +91,7 @@ export const records: readonly DemoRecord[] = [
     rationale: "The keys had not been changed since the project started.",
     review: "established",
     recordedBy: "Claude Code",
-    project: projects.infra.repository,
+    project: places.infra.repository,
     daysAgo: 15.6,
     icon: "shield-check",
     alternatives: [],
@@ -105,7 +105,7 @@ export const records: readonly DemoRecord[] = [
     rationale: "Asked for when the dark theme was added.",
     review: "candidate",
     recordedBy: "OpenCode",
-    project: projects.storefront.repository,
+    project: places.storefront.repository,
     daysAgo: 27.1,
     source: {
       chat: "dark-theme",

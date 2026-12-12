@@ -1,6 +1,7 @@
 import type { Answer, Changed, Sent, Wire } from "../lib/routes";
-import { chats, type DemoChat } from "./history";
+import { chats } from "./history";
 import { records } from "./records";
+import type { DemoChat } from "./writing";
 
 // The demo's projects. The storefront was renamed (its earlier address is
 // joined to it, as Mash joins a rename by itself), the billing service has
