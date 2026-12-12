@@ -79,7 +79,7 @@ Paths beginning `history` are relative to `crates/mash-sync/src/`.
 | --- | --- |
 | Fixed `CompiledSchema` | `history.rs::HistoryStore::open` installs `mash.writer_schema` through `after_connect`, using the build's embedded `schema_version()`. Existing old connections retain their previous or absent setting. |
 | `Begin` | `HistoryStore::write` begins a PostgreSQL transaction. The current store becomes available after its startup migration succeeds. |
-| `AcquireTable` | `SELECT ... FROM mash.machines ... FOR UPDATE` acquires the machine-table lock before machine-row admission. |
+| `AcquireTable` | `SELECT ... FROM mash.machines ... FOR NO KEY UPDATE` (`history.rs::MACHINE_LOCK`) acquires the machine-table lock before machine-row admission. |
 | `Admit` | The same query obtains the machine row lock. Its transaction retains the table and row locks. |
 | `Stage` | Earlier writes within a canonical mutation remain transaction-local. A memory or receipt operation can touch other relations before its final guarded machine update. |
 | `GuardedStatement` | `mash.require_current_writer` compares the session marker with the installed build's literal schema. Migration 18 installed `18`, and migrations 19 to 22 replaced it with their own versions. The current build's schema 23 (`23_history.sql`) creates the function with the literal `23` and its `current_writer` statement triggers. Its statement triggers cover INSERT, UPDATE, DELETE and TRUNCATE on machines, chats and messages. A mismatch raises `MSH01`. |
@@ -109,7 +109,8 @@ model.
 
 ## Lock and failure boundaries
 
-PostgreSQL acquires ROW SHARE for SELECT FOR UPDATE and ROW EXCLUSIVE for
+PostgreSQL acquires ROW SHARE for every SELECT FOR row-lock mode, including
+the machine lock's FOR NO KEY UPDATE, and ROW EXCLUSIVE for
 ordinary writes. Both conflict with the migration's EXCLUSIVE mode. A
 transaction waiting for a machine row can already hold ROW SHARE, so the
 migration also waits for that transaction. The model retains the table lock

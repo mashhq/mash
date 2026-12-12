@@ -84,14 +84,12 @@ impl HistoryStore {
         machines.sort_unstable();
         machines.dedup();
         for machine in machines {
-            let held: Option<String> = sqlx::query_scalar(
-                "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
-            )
-            .bind(&owner.group_id)
-            .bind(machine)
-            .fetch_optional(&mut *transaction)
-            .await
-            .map_err(database)?;
+            let held: Option<String> = sqlx::query_scalar(crate::history::MACHINE_LOCK)
+                .bind(&owner.group_id)
+                .bind(machine)
+                .fetch_optional(&mut *transaction)
+                .await
+                .map_err(database)?;
             if held.is_none() {
                 return Err(AppError::usage("the record's machine is not in this group"));
             }

@@ -294,7 +294,8 @@ After taking all machine locks, a writer takes the group advisory lock before
 reading or changing aliases, then keeps it through commit. Reconciliation
 never takes machine locks. Machine deletion removes that machine's lookup
 rows by trigger; retirement also prunes aliases and reconciles the group.
-Usage cleanup selects bounded candidate IDs without locking rows, then takes
+Usage recording takes its group locks in order before inserting. Usage
+cleanup selects bounded candidate IDs without locking rows, then takes
 their group locks in order before deleting. This keeps its row locks in the
 same order as retirement's cascade; clearing a group's log does the same.
 `protocol/ProjectLookup.tla` checks the transaction ordering and rollback.

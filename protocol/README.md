@@ -53,6 +53,16 @@ Its three negative configurations detect a missing group lock, a snapshot
 taken before waiting for that lock, and separate history/lookup commits.
 Schema 35 uses the existing atomic writer-fenced migration boundary.
 
+Every model that holds a machine lock treats it as mutual exclusion between
+the transactions that take it. The lock is `SELECT ... FOR NO KEY UPDATE` on
+the machine row (`history.rs::MACHINE_LOCK`), which conflicts with itself, with
+`FOR UPDATE` and with `FOR SHARE` exactly as `FOR UPDATE` did, so moving to it
+from `FOR UPDATE` changed no modeled step. It differs only in no longer
+conflicting with `FOR KEY SHARE`, which only foreign-key checks take, and no
+model orders anything by a foreign-key check. Usage recording, whose order
+against a forget had rested on such a check, takes the group lock first
+instead (see `docs/internal/records.md`).
+
 Requires Bash, Java 11+, GNU `timeout`, `sha256sum`, and `curl` for installation.
 The checker is the fixed [TLA+ tools v1.7.4 release](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4),
 verified against SHA-256

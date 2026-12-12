@@ -1034,6 +1034,16 @@ behind it. A client names a statement stopped at its limit (SQLSTATE 57014)
 apart from a busy or unreachable service.
 Failed transactional migrations retain the preceding committed schema.
 
+Every writer of a machine's history, records or receipts takes that machine's
+row with `SELECT ... FOR NO KEY UPDATE`, which two writers cannot both hold,
+so they serialize as they did with `FOR UPDATE`; retirement's delete still
+needs, and waits for, the row's strongest lock. The weaker lock does not
+conflict with the `FOR KEY SHARE` a foreign-key check takes, so a usage event
+inserted for a machine no longer waits for a long write to that machine.
+Usage recording takes its group locks before inserting; a forget deletes the
+events naming its chat or memory under the same group lock, so the two stay
+ordered.
+
 Scope identities and foreign keys by authenticated group and source machine.
 Preserve stable chat/message IDs, branch ancestry and source provenance through
 migration. Identical provider IDs from different machines must remain addressable.

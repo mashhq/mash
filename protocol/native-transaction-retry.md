@@ -21,7 +21,7 @@ Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
 | Model boundary | Implementation |
 | --- | --- |
 | Fixed `Original` request | `HistoryStore::ingest` borrows the same `Identity` and validated `Upload` throughout its loop. `accept` derives the operation ID from installation and sequence. |
-| `BeginAttempt` | `history.rs::HistoryStore::write` opens a native transaction and acquires the machine row with `FOR UPDATE`. `ingest` increments its attempt count after admission succeeds. |
+| `BeginAttempt` | `history.rs::HistoryStore::write` opens a native transaction and acquires the machine row with `FOR NO KEY UPDATE`. `ingest` increments its attempt count after admission succeeds. |
 | `AdmissionFailure` | A failed `write` returns directly through `?`. Its error never enters the retry branch. |
 | `Accept` | `history/ingestion.rs::accept` rereads installation, sequence and revision after admission. A matching digest returns the stored receipt. Conflicting bytes return an error. A new command stages canonical changes, projection, revision, sequence and receipt in the same transaction. |
 | `AcceptFailure` | `history.rs::database` attaches the private typed `TransactionAbort::Deadlock` marker only for native SQLSTATE `40P01`. Other errors retain their existing public error information. |

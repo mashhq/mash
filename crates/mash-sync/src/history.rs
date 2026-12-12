@@ -209,14 +209,12 @@ impl HistoryStore {
         identity: &Identity,
     ) -> Result<Transaction<'_, Postgres>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(database)?;
-        let exists = sqlx::query_scalar::<_, String>(
-            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
+        let exists = sqlx::query_scalar::<_, String>(MACHINE_LOCK)
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(database)?;
         if exists.is_none() {
             return Err(AppError::configuration(
                 "machine is not admitted to this history database",
@@ -238,6 +236,18 @@ impl HistoryStore {
         Ok(transaction)
     }
 }
+
+/// Lock one machine's row (`$1` group, `$2` machine) for a transaction that
+/// writes its history, records or receipts. Every such writer takes it, so
+/// two writers of one machine serialize, and so do a writer and the
+/// machine's retirement, whose delete needs the row's strongest lock.
+/// `NO KEY UPDATE` rather than `UPDATE`: only a change to the row's key
+/// (none is ever made) or its deletion needs the stronger lock, and the
+/// weaker one leaves a foreign-key check from another transaction, such as
+/// a usage event's insert, free to proceed instead of waiting for the whole
+/// write, which for a large chat can take minutes.
+const MACHINE_LOCK: &str =
+    "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR NO KEY UPDATE";
 
 /// How long one statement may run when it handles a whole chat. Committing a
 /// source rewrites its chat: deleting the old rows cascades through every

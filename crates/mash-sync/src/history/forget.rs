@@ -66,14 +66,12 @@ pub(super) async fn lock_in_order(
     machines.sort();
     machines.dedup();
     for machine in &machines {
-        let held: Option<String> = sqlx::query_scalar(
-            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
-        )
-        .bind(&identity.group_id)
-        .bind(machine)
-        .fetch_optional(&mut *connection)
-        .await
-        .map_err(database)?;
+        let held: Option<String> = sqlx::query_scalar(super::MACHINE_LOCK)
+            .bind(&identity.group_id)
+            .bind(machine)
+            .fetch_optional(&mut *connection)
+            .await
+            .map_err(database)?;
         if held.is_none() && *machine == identity.node_id {
             return Err(AppError::configuration(
                 "machine is not admitted to this history database",

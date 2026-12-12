@@ -148,14 +148,12 @@ pub(super) async fn backfill(store: &HistoryStore) -> Result<(), AppError> {
         };
         let identity = super::node_identity(&group, &node);
         let mut transaction = store.pool.begin().await.map_err(database)?;
-        sqlx::query(
-            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
-        )
-        .bind(&group)
-        .bind(&node)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
+        sqlx::query(super::MACHINE_LOCK)
+            .bind(&group)
+            .bind(&node)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(database)?;
         // Deriving reads the whole chat back.
         super::bulk_limits(&mut transaction).await?;
         let pending: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 AND references_version=0)")

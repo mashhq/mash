@@ -160,6 +160,7 @@ mod chat_parent_index;
 mod fingerprint_upgrade;
 pub(super) mod limits;
 mod machine_concurrency;
+mod machine_lock;
 mod main_checkout_upgrade;
 mod memory_upgrade;
 pub(super) mod message_analytics;

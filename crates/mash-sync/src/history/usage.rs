@@ -157,6 +157,19 @@ impl HistoryStore {
             return Ok(0);
         }
         let mut transaction = self.pool.begin().await.map_err(database)?;
+        let groups: std::collections::BTreeSet<&str> =
+            events.iter().map(|event| event.group_id.as_str()).collect();
+        // Take the group locks, in order, before inserting. A forget deletes
+        // the events naming its chat or memory under its group's lock, held
+        // through its commit, so either it sees these once they commit or
+        // the delete below sees its tombstone. The machine lock no longer
+        // orders them: an insert's foreign-key check does not wait for it.
+        // Taking these after the inserts would also hold their key locks on
+        // the machine rows while waiting for a retirement, which deletes a
+        // machine's row after taking its group lock.
+        for group in &groups {
+            super::projects::lookup::lock(&mut transaction, group).await?;
+        }
         let mut kept = Vec::with_capacity(events.len());
         for event in events {
             let (query, parameters, results) = event.bounded();
@@ -193,8 +206,8 @@ impl HistoryStore {
             .map_err(database)?;
             kept.extend(id);
         }
-        // A forget that committed while these waited has already run its
-        // delete; the events it could not see go here instead.
+        // A forget that committed while these waited for the group lock has
+        // already run its delete; the events it could not see go here instead.
         let dropped = sqlx::query(concat!(
             "DELETE FROM mash.usage_events e WHERE e.id=ANY($1) AND ",
             names_forgotten!()
@@ -204,8 +217,6 @@ impl HistoryStore {
         .await
         .map_err(database)?
         .rows_affected();
-        let groups: std::collections::BTreeSet<&str> =
-            events.iter().map(|event| event.group_id.as_str()).collect();
         for group in groups {
             super::projects::lookup::usage(&mut transaction, group, &kept).await?;
         }

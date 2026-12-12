@@ -6,6 +6,8 @@ use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::shared::server::Identity;
 use mash_model::caller::Kind;
 
+mod ordering;
+
 async fn store() -> HistoryStore {
     HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
         .await
