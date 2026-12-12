@@ -103,6 +103,7 @@ fn hit(thread: &str, id: &str) -> SearchHit {
         role: crate::role::Role::User,
         sequence: None,
         content: id.into(),
+        chapter: None,
         copies: Vec::new(),
         created_at: Some(123),
         metadata: ChatMetadata {
@@ -697,4 +698,34 @@ fn a_disabled_policy_passes_metadata_through() {
     };
     metadata.redact(policy);
     assert_eq!(metadata.title.as_deref(), Some("password=\"hunter2\""));
+}
+
+/// The chapter the service placed a hit in stays with it through ranking,
+/// in either unit, with a credential in Mashy's title masked.
+#[test]
+fn a_hits_chapter_reaches_its_result_with_its_title_masked() {
+    let placed = |id: &str| {
+        let mut value = hit("chat", id);
+        value.chapter = Some(MatchChapter {
+            number: 2,
+            count: 5,
+            message_id: "first".into(),
+            started_at: Some(9),
+            title: Some("Rotating password=hunter2abc out".into()),
+        });
+        value
+    };
+    let Results::Chats(chats) = collect(vec![placed("m1")], SearchUnit::Chats, 5, "query") else {
+        panic!("chats");
+    };
+    let Results::Messages(messages) = collect(vec![placed("m1")], SearchUnit::Messages, 5, "query")
+    else {
+        panic!("messages");
+    };
+    for chapter in [&chats[0].matches[0].chapter, &messages[0].chapter] {
+        let chapter = chapter.as_ref().unwrap();
+        assert_eq!((chapter.number, chapter.count), (2, 5));
+        let title = chapter.title.as_deref().unwrap();
+        assert!(!title.contains("hunter2"), "{title}");
+    }
 }

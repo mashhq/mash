@@ -37,6 +37,25 @@ describe("dashboard API boundary", () => {
     expect(page.hits[0]?.chat.machine).toBe("evidence-node");
     expect(page.hits[0]?.messageId).toBe("anchor");
   });
+  it("keeps a match's chapter when Mash sends one, and reads none from an older Mash", () => {
+    const match = { message_id: "m", snippet: "match" };
+    const chapter = { number: 2, count: 5, message_id: "first", started_at: 9, title: "Tokens" };
+    const page = parseSearch(
+      {
+        results: [
+          { ...row, matches: [{ ...match, chapter }] },
+          { ...row, chat_id: "older", matches: [match] },
+          { ...row, chat_id: "partial", matches: [{ ...match, chapter: { number: 2 } }] },
+        ],
+      },
+      "local",
+    );
+    expect(page.hits.map((hit) => hit.chapter)).toEqual([
+      { number: 2, count: 5, startedMs: 9, title: "Tokens" },
+      undefined,
+      undefined,
+    ]);
+  });
   it("preserves machine identities, timestamps and partial-result warnings", () => {
     const catalog = parseCatalog({
       local_node: "local",

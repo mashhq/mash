@@ -1919,6 +1919,8 @@ export interface components {
             updated_at?: number | null;
         };
         ChatMatch: {
+            /** @description The chapter it falls in, when the service had its chat's chapters. */
+            chapter?: components["schemas"]["MatchChapter"] | null;
             /** @description Other indexed copies of this evidence, usable as view anchors. */
             copies: components["schemas"]["MessageReference"][];
             /** Format: int64 */
@@ -3233,6 +3235,35 @@ export interface components {
             /** Format: uint32 */
             schema_version: number;
             silver: components["schemas"]["IdentityState"];
+        };
+        /**
+         * @description Where a match sits among its chat's chapters: the places the chat moved
+         *     on. A chapter has no name unless a model wrote one when the person pressed
+         *     Summarize; otherwise it is known by its position and start.
+         */
+        MatchChapter: {
+            /**
+             * Format: uint64
+             * @description How many chapters the chat has.
+             */
+            count: number;
+            /** @description Its first message, where reading it starts. */
+            message_id: string;
+            /**
+             * Format: uint64
+             * @description Its position among the chat's chapters, counting from 1.
+             */
+            number: number;
+            /**
+             * Format: int64
+             * @description When its first message was written, in milliseconds since the epoch.
+             */
+            started_at?: number | null;
+            /**
+             * @description The short name a model wrote for it when the person pressed
+             *     Summarize, kept while the chapter has the same boundaries.
+             */
+            title?: string | null;
         };
         MatchEvidence: {
             kind: components["schemas"]["MatchKind"];
@@ -5054,6 +5085,11 @@ export interface components {
             ef_runtime: number;
         };
         SearchHit: {
+            /**
+             * @description The chapter the message falls in, when the service still held its
+             *     chat's chapters from a recent read; search never finds them itself.
+             */
+            chapter?: components["schemas"]["MatchChapter"] | null;
             chat_id: string;
             content: string;
             copies?: components["schemas"]["MessageReference"][];

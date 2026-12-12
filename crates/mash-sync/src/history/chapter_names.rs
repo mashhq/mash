@@ -5,6 +5,7 @@
 use super::{HistoryStore, database};
 use crate::{AppError, shared::protocol::chapters::ChapterName, shared::server::Identity};
 use sqlx::PgConnection;
+use std::collections::HashMap;
 
 /// What is kept for one chat.
 #[derive(Debug, Default)]
@@ -32,6 +33,25 @@ struct Row {
     description: String,
 }
 
+impl From<Row> for ChapterName {
+    fn from(row: Row) -> Self {
+        Self {
+            message_id: row.message_id,
+            last_ordinal: row.last_ordinal,
+            messages: u64::try_from(row.messages).unwrap_or(0),
+            title: row.title,
+            description: row.description,
+        }
+    }
+}
+
+#[derive(sqlx::FromRow)]
+struct ChatRow {
+    chat_id: String,
+    #[sqlx(flatten)]
+    name: Row,
+}
+
 impl HistoryStore {
     /// The summary and names kept for one chat, whatever chapters it has now.
     pub async fn chapter_names(
@@ -57,17 +77,33 @@ impl HistoryStore {
         .fetch_all(&self.pool)
         .await
         .map_err(database)?;
-        let names = rows
-            .into_iter()
-            .map(|row| ChapterName {
-                message_id: row.message_id,
-                last_ordinal: row.last_ordinal,
-                messages: u64::try_from(row.messages).unwrap_or(0),
-                title: row.title,
-                description: row.description,
-            })
-            .collect();
+        let names = rows.into_iter().map(ChapterName::from).collect();
         Ok(StoredNames { summary, names })
+    }
+
+    /// The names kept for several chats of one machine, in one read, by chat.
+    pub async fn chapter_names_of(
+        &self,
+        identity: &Identity,
+        chats: &[String],
+    ) -> Result<HashMap<String, Vec<ChapterName>>, AppError> {
+        let rows: Vec<ChatRow> = sqlx::query_as(
+            "SELECT chat_id,message_id,last_ordinal,messages,title,description FROM mash.chapter_names WHERE group_id=$1 AND node_id=$2 AND chat_id=ANY($3)",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chats)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database)?;
+        let mut names = HashMap::<_, Vec<_>>::new();
+        for row in rows {
+            names
+                .entry(row.chat_id)
+                .or_default()
+                .push(ChapterName::from(row.name));
+        }
+        Ok(names)
     }
 
     /// Replace one chat's summary and names, unless the chat changed or went

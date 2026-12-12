@@ -115,6 +115,7 @@ fn thread(out: &mut String, number: usize, value: &Chat<'_>) -> Result<(), serde
                 time(hit.created_at)
             ),
         );
+        chapters::placed(out, hit.chapter);
         evidence(out, &hit.snippet, hit.snippet_truncated);
         anchors(out, hit.lookup, hit.copies)?;
     }
@@ -174,6 +175,7 @@ fn search(out: &mut String, value: &Search<'_>) -> Result<(), serde_json::Error>
                     line(out, &format!("  Title: {}", self::title(Some(title))));
                 }
                 metadata(out, &hit.metadata);
+                chapters::placed(out, hit.chapter);
                 evidence(out, &hit.content, hit.content_truncated);
                 anchors(out, hit.lookup, hit.copies)?;
             }

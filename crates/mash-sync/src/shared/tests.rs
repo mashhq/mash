@@ -120,6 +120,7 @@ async fn context_deadline_preserves_completed_evidence_without_waiting_for_every
             role: crate::role::Role::User,
             sequence: None,
             content: "cache the model".into(),
+            chapter: None,
             copies: Vec::new(),
             created_at: None,
             metadata: crate::search_results::ChatMetadata::default(),

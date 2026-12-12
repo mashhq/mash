@@ -1,7 +1,9 @@
 //! Typed presentation of completed responses; retrieval and ranking are unchanged.
 use super::models::StatusResponse;
 use super::{Response, SearchMode, SearchResponse};
-use crate::search_results::{ChatHit, ChatMatch, ChatMetadata, MessageReference, Results};
+use crate::search_results::{
+    ChatHit, ChatMatch, ChatMetadata, MatchChapter, MessageReference, Results,
+};
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 
@@ -60,6 +62,8 @@ struct Message<'a> {
     node_id: Option<&'a str>,
     role: &'a crate::role::Role,
     created_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<&'a MatchChapter>,
     content: String,
     content_truncated: bool,
     metadata: ChatMetadata,
@@ -79,6 +83,8 @@ struct Excerpt<'a> {
     node_id: Option<&'a str>,
     role: &'a crate::role::Role,
     created_at: Option<i64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chapter: Option<&'a MatchChapter>,
     snippet: String,
     snippet_truncated: bool,
     #[serde(skip_serializing_if = "<[MessageReference]>::is_empty")]
@@ -95,6 +101,7 @@ impl<'a> From<&'a ChatMatch> for Excerpt<'a> {
             node_id: value.node_id.as_deref(),
             role: &value.role,
             created_at: value.created_at,
+            chapter: value.chapter.as_ref(),
             // Results were masked under the output policy before they got here.
             snippet: crate::search_results::evidence_window_with(
                 &value.snippet,
@@ -204,6 +211,7 @@ impl<'a> From<&'a SearchResponse> for Search<'a> {
                         node_id: hit.node_id.as_deref(),
                         role: &hit.role,
                         created_at: hit.created_at,
+                        chapter: hit.chapter.as_ref(),
                         content: crate::search_results::evidence_window_with(
                             &hit.content,
                             &value.query,

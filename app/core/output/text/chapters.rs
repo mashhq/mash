@@ -1,8 +1,30 @@
 //! A chat's chapters as `view` lists them: one line each, with the message
 //! range to read and the person's opening request quoted, and the summary
 //! and names Mashy wrote when the person pressed Summarize.
-use super::{line, safe};
+use super::{line, safe, time};
+use crate::search_results::MatchChapter;
 use crate::shared::protocol::chapters::{ChapterBasis, ChapterUnit, ChatChapters};
+
+/// The chapter a search match falls in, when the service held its chat's
+/// chapters: its position, start and first message, and the name Mashy
+/// wrote for it if the person pressed Summarize.
+pub(super) fn placed(out: &mut String, value: Option<&MatchChapter>) {
+    let Some(value) = value else {
+        return;
+    };
+    let mut entry = format!(
+        "  Chapter {} of {} · from {} · started {}",
+        value.number,
+        value.count,
+        safe(&value.message_id),
+        time(value.started_at)
+    );
+    if let Some(title) = &value.title {
+        entry.push_str(" · ");
+        entry.push_str(&safe(title));
+    }
+    line(out, &entry);
+}
 
 pub(super) fn outline(out: &mut String, value: &ChatChapters) {
     let basis = match value.basis {
@@ -127,6 +149,27 @@ mod tests {
             "Chapters: 1 places this chat moved on (pauses and changes of subject); not a complete outline\n\
              Summary (written by Mashy): Set up supply-chain checks.\n  \
              1. ordinals 0–9 · 4 turns · from m0 · Adding cargo-deny — Set up the licence and advisory checks. · opened with “add cargo deny”\n"
+        );
+    }
+
+    #[test]
+    fn a_search_match_names_its_chapter_by_position_or_by_mashys_title() {
+        let mut chapter = crate::search_results::MatchChapter {
+            number: 3,
+            count: 8,
+            message_id: "m40".into(),
+            started_at: Some(1_765_289_400_000),
+            title: None,
+        };
+        let mut out = String::new();
+        super::placed(&mut out, None);
+        super::placed(&mut out, Some(&chapter));
+        chapter.title = Some("Adding cargo-deny".into());
+        super::placed(&mut out, Some(&chapter));
+        assert_eq!(
+            out,
+            "  Chapter 3 of 8 · from m40 · started 2025-12-09T14:10Z\n  \
+             Chapter 3 of 8 · from m40 · started 2025-12-09T14:10Z · Adding cargo-deny\n"
         );
     }
 }

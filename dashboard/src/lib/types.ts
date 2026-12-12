@@ -126,10 +126,24 @@ export interface SearchFilters {
   readonly days: number | null;
 }
 
+/**
+ * The chapter a match falls in, when the service still held the chat's
+ * chapters from a recent read; search never finds them itself.
+ */
+export interface MatchedChapter {
+  /** Its position among the chat's chapters, from 1. */
+  readonly number: number;
+  readonly count: number;
+  readonly startedMs?: number;
+  /** The name Mashy wrote when the person pressed Summarize. */
+  readonly title?: string;
+}
+
 export interface SearchHit {
   readonly chat: ChatSummary;
   readonly messageId: string;
   readonly before: string;
   readonly match: string;
   readonly after: string;
+  readonly chapter?: MatchedChapter;
 }

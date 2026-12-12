@@ -1,7 +1,9 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
+import SignpostIcon from "phosphor-svelte/lib/SignpostIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { whenLabel } from "../lib/browse";
+import { matchedChapterLabel } from "../lib/chapters";
 import { chatMenu } from "../lib/chatMenu";
 import { contextMenu } from "../lib/contextMenu.svelte";
 import { plainTitle } from "../lib/markdown";
@@ -12,7 +14,7 @@ import { kindIcons } from "../lib/recordIcons";
 import { kindWithArticle, type NativeRecord } from "../lib/records";
 import { recordHref, recordsHref } from "../lib/route.svelte";
 import { recency } from "../lib/tone";
-import type { ChatSummary } from "../lib/types";
+import type { ChatSummary, MatchedChapter } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import ChatPlace from "./ChatPlace.svelte";
 import DecisionCount from "./DecisionCount.svelte";
@@ -22,12 +24,17 @@ import SubagentPill from "./SubagentPill.svelte";
 // One chat in the search page's list: its agent and title with its age, the
 // passage that matched with the searched words marked, then where it ran.
 // The row the preview shows is the current one. A chat that memories were
-// saved from says so under the row, each a link to its memory.
+// saved from says so under the row, each a link to its memory. When Mash
+// still held the chat's chapters, a quiet line says which one the passage is
+// in: by its start in the home time zone, or by the name Mashy wrote.
+// Search never finds chapters, so most rows have none.
 let {
   chat,
   href,
   query = "",
   snippet = "",
+  chapter,
+  timeZone,
   decisions = 0,
   saved = [],
   parentTitle,
@@ -38,6 +45,10 @@ let {
   href: string;
   query?: string;
   snippet?: string;
+  /** The chapter the passage is in, when Mash had the chat's chapters. */
+  chapter?: MatchedChapter | undefined;
+  /** The home time zone a chapter's start is told in. */
+  timeZone?: string | undefined;
   decisions?: number;
   /** The memories in force that were saved from this chat. */
   saved?: readonly NativeRecord[];
@@ -68,6 +79,7 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
     <span class="sr-when {recency(chat.updatedMs, now)}">{whenLabel(chat.updatedMs, now)}</span>
   </span>
   {#if snippet}<span class="sr-s"><Highlight text={plainTitle(snippet)} {query} /></span>{/if}
+  {#if chapter}<span class="sr-c"><Icon icon={SignpostIcon} size={12} /><span>{matchedChapterLabel(chapter, timeZone)}</span></span>{/if}
   <span class="sr-m"><ChatPlace agent={chat.agent} machine={chat.machine} project={chat.project ?? ""} led /></span>
 </a>
 {#if saved.length}
@@ -137,8 +149,22 @@ function menu(event: MouseEvent, chat: ChatSummary, href: string): void {
     color: var(--text-faint);
   }
   .sr-s,
+  .sr-c,
   .sr-m {
     padding-left: 30px;
+  }
+  .sr-c {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    font-size: 12px;
+    color: var(--text-faint);
+  }
+  .sr-c > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .sr-s {
     display: -webkit-box;

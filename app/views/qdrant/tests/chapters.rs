@@ -5,11 +5,11 @@ use crate::shared::protocol::chapters::{
     ChapterBasis, ChapterBoundary, ChapterName, ChapterNames, Chapters, ChatChapters,
 };
 
-const MINUTE: i64 = 60 * 1000;
+pub(super) const MINUTE: i64 = 60 * 1000;
 
 /// A chat of `turns` person turns, each answered once. The person asks
 /// `request(turn)`; `away` is how long they were gone before a turn.
-fn conversation(
+pub(super) fn conversation(
     chat: &str,
     turns: usize,
     request: impl Fn(usize) -> String,
@@ -48,7 +48,7 @@ fn conversation(
     messages
 }
 
-fn record(chat: &str) -> ChatRecord {
+pub(super) fn record(chat: &str) -> ChatRecord {
     ChatRecord {
         id: chat.into(),
         ..Fixture::chat()
@@ -75,7 +75,7 @@ async fn store_vector(fixture: &Fixture, message: &str, vector: [f64; 4]) {
         .unwrap();
 }
 
-async fn chapters(server: &Server, identity: &Scope, chat: &str) -> ChatChapters {
+pub(super) async fn chapters(server: &Server, identity: &Scope, chat: &str) -> ChatChapters {
     server
         .chapters(
             identity,
@@ -220,7 +220,10 @@ async fn qdrant_chapters_fall_back_to_pauses_without_current_vectors() {
     fixture.cleanup().await;
 }
 
-fn named(chapter: &crate::shared::protocol::chapters::Chapter, title: &str) -> ChapterName {
+pub(super) fn named(
+    chapter: &crate::shared::protocol::chapters::Chapter,
+    title: &str,
+) -> ChapterName {
     ChapterName {
         message_id: chapter.message_id.clone(),
         last_ordinal: chapter.last_ordinal,

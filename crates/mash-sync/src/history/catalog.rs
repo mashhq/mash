@@ -21,12 +21,15 @@ struct SearchRow {
     #[sqlx(flatten)]
     chat: CatalogRow,
     message_id: String,
+    ordinal: i64,
     turn_id: Option<String>,
     fingerprint: String,
 }
 
 pub struct SearchFact {
     pub chat: Chat,
+    /// The message's position in its chat.
+    pub ordinal: i64,
     pub turn_id: Option<String>,
     pub fingerprint: String,
 }
@@ -44,7 +47,7 @@ impl HistoryStore {
         identity: &Identity,
         messages: &[String],
     ) -> Result<BTreeMap<String, SearchFact>, AppError> {
-        let rows = sqlx::query_as::<_, SearchRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents,m.id AS message_id,m.turn_id,c.fingerprint FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=ANY($3)")
+        let rows = sqlx::query_as::<_, SearchRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents,m.id AS message_id,m.ordinal,m.turn_id,c.fingerprint FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=ANY($3)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(messages).fetch_all(&self.pool).await.map_err(database)?;
         rows.into_iter()
             .map(|row| {
@@ -52,6 +55,7 @@ impl HistoryStore {
                     row.message_id,
                     SearchFact {
                         chat: row.chat.into_chat(identity)?,
+                        ordinal: row.ordinal,
                         turn_id: row.turn_id,
                         fingerprint: row.fingerprint,
                     },

@@ -15,6 +15,7 @@ fn hit(node: &str, content: &str) -> SearchHit {
             title: Some("password=\"rosebud\"".into()),
             ..ChatMetadata::default()
         },
+        chapter: None,
         copies: Vec::new(),
         lexical_score: Some(0.25),
         lookup: None,

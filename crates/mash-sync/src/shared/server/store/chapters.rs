@@ -14,6 +14,7 @@ use crate::chapters::{self as rules, Boundary, Message, Unit};
 use crate::shared::protocol::chapters::{
     Chapter, ChapterBasis, ChapterBoundary, ChapterUnit, Chapters, ChatChapters,
 };
+use crate::views::qdrant::NodeViews;
 use std::collections::{HashMap, VecDeque};
 
 /// Chats whose chapters stay in memory.
@@ -22,14 +23,14 @@ const CACHED_CHATS: usize = 256;
 const PAUSES_ONLY: &str = "These chapters come from long pauses alone: this chat's search vectors are not current yet (the search index is behind it, or holds no vectors). `mash status` shows the search index.";
 
 /// Group, machine and chat.
-type Key = (String, String, String);
+pub(super) type Key = (String, String, String);
 
 /// What the chapters were found from.
 #[derive(Clone, PartialEq, Eq)]
-struct Stamp {
-    fingerprint: String,
-    generation: String,
-    vectors: bool,
+pub(super) struct Stamp {
+    pub(super) fingerprint: String,
+    pub(super) generation: String,
+    pub(super) vectors: bool,
 }
 
 /// Recently found chapters, oldest first out.
@@ -41,7 +42,8 @@ pub(super) struct Cache(std::sync::Mutex<Entries>);
 type Entries = (HashMap<Key, (Stamp, ChatChapters)>, VecDeque<Key>);
 
 impl Cache {
-    fn get(&self, key: &Key, stamp: &Stamp) -> Option<ChatChapters> {
+    /// A chat's chapters as found from exactly `stamp`, if still held.
+    pub(super) fn get(&self, key: &Key, stamp: &Stamp) -> Option<ChatChapters> {
         let entries = self.0.lock().ok()?;
         entries
             .0
@@ -160,6 +162,18 @@ impl Store {
         let Ok(Some(views)) = self.views.node_views(scope).await else {
             return false;
         };
+        self.vectors_in(&views, scope, chat, fingerprint)
+    }
+
+    /// Whether `views` hold this chat's vectors from the current model, for
+    /// exactly its stored revision.
+    pub(super) fn vectors_in(
+        &self,
+        views: &NodeViews,
+        scope: &Identity,
+        chat: &str,
+        fingerprint: &str,
+    ) -> bool {
         views.compatible(&self.views, scope)
             && views
                 .projections

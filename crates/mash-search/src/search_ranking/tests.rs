@@ -13,6 +13,7 @@ fn candidate(thread: &str, id: &str, content: &str) -> SearchHit {
         role: Role::User,
         sequence: None,
         content: content.into(),
+        chapter: None,
         copies: Vec::new(),
         created_at: None,
         metadata: ChatMetadata::default(),

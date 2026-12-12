@@ -11,6 +11,7 @@ fn hit(thread: &str, id: &str) -> SearchHit {
         role: crate::role::Role::User,
         sequence: None,
         content: id.into(),
+        chapter: None,
         copies: Vec::new(),
         created_at: Some(123),
         metadata: crate::search_results::ChatMetadata {

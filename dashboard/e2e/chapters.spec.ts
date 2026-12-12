@@ -175,3 +175,50 @@ test("without Mashy no Summarize is offered", async ({ page }) => {
   await expect(page.getByRole("list").filter({ hasText: "50 turns" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);
 });
+
+test("a search match names the chapter it is in, when Mash had the chat's chapters", async ({
+  page,
+}) => {
+  const match = (id: string, chapter?: object) => ({
+    chat_id: id,
+    node_id: "local",
+    provider: "codex",
+    title: `${id} fixture chat`,
+    project: "/work/project",
+    updated_at: Date.now(),
+    score: 1,
+    matches: [
+      {
+        message_id: "m120",
+        node_id: "local",
+        snippet: "the mobile app tokens",
+        ...(chapter ? { chapter } : {}),
+      },
+    ],
+  });
+  const second = {
+    number: 2,
+    count: 3,
+    message_id: "m100",
+    started_at: Date.UTC(2026, 11, 9, 14, 40),
+  };
+  let title: string | undefined;
+  await route(page, "**/api/search?**", (r) =>
+    r.fulfill({
+      json: {
+        query: "tokens",
+        unit: "chats",
+        results: [match("long", { ...second, ...(title ? { title } : {}) }), match("short")],
+        next_offset: null,
+      },
+    }),
+  );
+  await page.goto("/#/search?q=tokens");
+  const long = page.getByRole("link", { name: /long fixture chat/ });
+  await expect(long).toContainText("Dec 9, 14:40 · chapter 2 of 3");
+  await expect(page.getByRole("link", { name: /short fixture chat/ })).not.toContainText("chapter");
+  // Once Mashy has named it, the name takes the start's place.
+  title = "Moving the mobile app";
+  await page.goto("/#/search?q=mobile");
+  await expect(long).toContainText("Moving the mobile app · chapter 2 of 3");
+});

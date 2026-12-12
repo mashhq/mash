@@ -196,6 +196,7 @@ fn rrf_fusion_rewards_overlap_and_breaks_ties_by_id() {
             role: crate::role::Role::User,
             sequence: None,
             content: id.to_owned(),
+            chapter: None,
             copies: Vec::new(),
             created_at: None,
             metadata: crate::search_results::ChatMetadata::default(),
