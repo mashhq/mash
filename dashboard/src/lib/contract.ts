@@ -4785,7 +4785,9 @@ export interface components {
              */
             offset: number;
             /**
-             * @description Comma-separated recorded working directories.
+             * @description Comma-separated projects: each a project's key or name, with every
+             *     address and folder it is known by, or an absolute folder for exactly
+             *     that working directory.
              * @default
              */
             project: string;
@@ -6894,7 +6896,11 @@ export interface operations {
                 /** @description Comma-separated machine (node) IDs. */
                 machine?: string;
                 offset?: number;
-                /** @description Comma-separated recorded working directories. */
+                /**
+                 * @description Comma-separated projects: each a project's key or name, with every
+                 *     address and folder it is known by, or an absolute folder for exactly
+                 *     that working directory.
+                 */
                 project?: string;
                 /** @description Comma-separated provider names, such as `claude-code,codex`. */
                 provider?: string;
