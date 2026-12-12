@@ -195,6 +195,10 @@ move took it from. When the upgraded service starts it looks through stored
 chats for renamed repositories, so memory saved under an earlier address is
 recalled under the new one.
 
+Schema 33 changes no stored history and needs no reindex: a review of two
+memories that may conflict can now name two machines, and `memory_reviews`
+gains the column `related_machine`.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

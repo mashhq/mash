@@ -20,11 +20,14 @@ each one. Hosts may prefix the tool names.
    `since`; `total` counts items beyond those returned:
    - `conflict`: two established records in one scope linked as
      contradicting; the item holds both
+   - `may_conflict`: two established records in one scope, possibly saved
+     on different machines, about the same subject but worded to say
+     different things; Mash found them by their words and nobody linked
+     them. The item holds both
    - `unconfirmed`: a candidate nobody has confirmed
    - `source_changed`: the message the record quotes changed or is gone
    - `unasked_90_days`: established, but no agent asked for it in 90 days
      and the person has not confirmed it since
-   - `may_conflict`: two records that may say different things
 3. When the person's message names record IDs (the dashboard's "Review with
    my agent" copies `/mash:review-memory ID ...` with the reason in
    brackets), review those items first and offer the rest afterwards. An ID
@@ -53,8 +56,9 @@ machine to run `/mash:review-memory` on.
 
 Take them a few at a time, never more than five in one message. For each,
 show the statement, its kind, when it was saved and by which agent, and the
-words it was based on (`get_record` for the quote). For a conflict, show
-both records side by side.
+words it was based on (`get_record` for the quote). For a conflict or a
+possible one, show both records side by side, each with the machine that
+saved it.
 
 Ask what to do with each, and act only on the person's answer:
 
@@ -80,12 +84,15 @@ Ask what to do with each, and act only on the person's answer:
   skill for that one record: show it, say it is permanent, and get a yes.
 - **Stale evidence** (the cited message changed or is gone): `revise` with
   evidence that still matches, or withdraw it. Do not keep it on trust.
-- **A conflict:** ask which of the two holds. Never pick the winner
-  yourself. Review the one that holds with `decision: "holds"` and the
-  other record as `target` (its id and revision): the other then reads as
-  withdrawn. When the person says both hold, review either with `decision:
-  "both_hold"` and the other as `target`; the pair stops conflicting until
-  one of them changes. When the choice itself changed, `supersede` instead.
+- **A conflict, or a possible one:** ask which of the two holds. Never
+  pick the winner yourself; a possible conflict may turn out to say the
+  same thing in other words. Review the one that holds with `decision:
+  "holds"` and the other record as `target` (its id and revision, and its
+  `node_id` when it is on another machine than the reviewed one): the other
+  then reads as withdrawn. When the person says both hold, review either
+  with `decision: "both_hold"` and the other as `target`; the pair is not
+  raised again until one of them changes. When the choice itself changed,
+  `supersede` instead, on the machine that saved it.
 - **Not asked for in 90 days:** ask whether it still holds. If it does,
   review it with `decision: "still_holds"`; if not, withdraw it.
 - **Skip:** leave it as it is.

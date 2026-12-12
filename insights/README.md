@@ -217,8 +217,10 @@ made before schema 28. A selection keeps the records saved in its chats.
 
 `memory_reviews` has one row per review of a live record: `action` (`keep`,
 `withdraw`, `holds`, `both_hold`, `still_holds`), `via` (`dashboard` or
-`agent`), `reviewer_machine`, `related_id` for the other record of a pair, and
-`applies`, true while the reviewed revision is the record's current one.
+`agent`), `reviewer_machine`, `related_id` for the other record of a pair and
+`related_machine` for the machine holding it (another one for a pair that may
+conflict), and `applies`, true while the reviewed revision is the record's
+current one.
 `memory_records.state` and `review` are what the owner wrote;
 `effective_state` and `effective_review` apply the reviews of the current
 revision, and `review_action` and `reviewed_at` are the latest of them.

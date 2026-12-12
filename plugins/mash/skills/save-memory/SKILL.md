@@ -24,9 +24,12 @@ a discussion happened.
 1. Call `help` with `tool: "record"` for the current arguments. The loaded
    skill may describe another release; live help is authoritative.
 2. Call `find_record_matches` with the same scope and body you are about to
-   save. If a record already says
-   it, tell the person and stop. If one says something that this replaces,
-   supersede that record instead of adding a second one.
+   save. It looks on every machine in the group; each match has the
+   `node_id` that saved it. If a record already says it, tell the person and
+   stop. If one says something that this replaces and was saved on this
+   machine, supersede that record instead of adding a second one. If it was
+   saved on another machine, ask "Does this replace …?" and, on yes, save
+   this one and then review the old one (step 5).
 3. Call `record` with:
    - the scope and `session_id` from the Mash note at the start of this
      session (repository scope inside a repository, personal scope for
@@ -50,11 +53,23 @@ a discussion happened.
      out rather than ask.
 4. If the save fails, say so with the error. Retry once on `index-busy`.
    Never report something as saved that was not.
+5. The answer may list `may_conflict`: records on any machine about the same
+   subject that may say something different, each with a `note` such as
+   `This may conflict with "…" (2026-12-01, desktop).` Show each note and
+   ask whether the new record replaces it or both hold. Never decide
+   yourself, and never link them. Settle the answer with `record` and
+   `action: "review"`, citing the person's reply as the one `evidence`:
+   - replaces it: `decision: "holds"` on the record you saved, with the
+     other as `target` (its `id`, `revision` and `node_id`); if Mash refuses
+     because the other is a candidate, review the other with `decision:
+     "withdraw"` instead;
+   - both hold: `decision: "both_hold"`, with the other as `target`.
+   If they are unsure, leave both; the pair waits in `/mash:review-memory`.
 
 ## Afterwards
 
-Confirm in one line: the statement as saved and its scope. Do not paste IDs
-unless asked. Do not save anything else the person did not ask for.
+Confirm in one line: the statement as saved and its scope, and what was
+settled about a possible conflict. Do not paste IDs unless asked. Do not save anything else the person did not ask for.
 
 Never save credentials, tokens or other secrets, even on request: say why and
 offer to save a note about where the secret is kept instead.

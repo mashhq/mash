@@ -251,7 +251,10 @@ and `withdraw` for an unasked record).
 
 - **Reasons, in order.** `conflict` is each `contradicts` link whose two
   records are established and current (the predicate of `conflicted`), one
-  item per link. `unconfirmed` is a candidate that has not ended.
+  item per link. `may_conflict` is a pair suggested by
+  [possible conflicts](#possible-conflicts), each record in one pair at most
+  (its next pair comes up once that one is settled), `since` being the later
+  of the two saves. `unconfirmed` is a candidate that has not ended.
   `source_changed` is an established record that has not ended and whose
   `evidence_current` is false, as `get_record` computes it. A record is queued
   once, under the first reason that applies; newest first within a reason.
@@ -268,12 +271,10 @@ and `withdraw` for an unasked record).
   retention_days` is under 90), the queue gives none rather than guess. The
   day of slack is for the hourly pruning, which at the default 90-day
   retention leaves the first event just inside the window.
-- **A reason defined but not given.** `Reason` is an answer's enum, which
-  cannot gain a value inside the protocol window, so it already lists
-  `may_conflict` (suggested pairs), which no step gives yet.
-- **Bounds.** At most 256 links, 256 candidate or suspect records and 256
-  unasked records are
-  examined (`scan_limited` says when more exist) and 50 items returned;
+- **Bounds.** At most 256 links, 256 established records in force for
+  possible conflicts, 256 candidate or suspect records and 256 unasked
+  records are examined (`scan_limited` says when more exist) and 50 items
+  returned;
   `total` counts all that were examined. `count_only` answers without records.
 - **`queue_revision`** is the blake3 of the sorted items, each its reason and
   its records' `(node, id, revision)`. It changes when an item joins or leaves
@@ -304,11 +305,60 @@ The dashboard's `/api/record` always asks for `reads`, and `/api/records`
 takes `reads=true`; both are the dashboard's own reads, which the log records
 as such and the asked count leaves out.
 
+## Possible conflicts
+
+Two current records about the same subject that may say different things
+(`history/records/likeness.rs` decides, `suggestions.rs` reads). Mash only
+suggests them: it never writes a `contradicts` link, never picks a side, and
+calls no model.
+
+- **The rule.** Each statement's words are the A-weight lexemes of its
+  full-text key (`tsvector_to_array(ts_filter(search_text,'{a}'))`, schema
+  29's masked statement through the `simple` configuration). Subject words are
+  those words minus a fixed list of short function words and of negations
+  ("not", "never", "no", "don" from "don't", "avoid", "without" and the other
+  contracted negatives). A pair may conflict when they share at least two
+  subject words and at least 60% of the subject words either has (`THRESHOLD`),
+  their word sets differ, and either exactly one has a negation or each has a
+  subject word the other lacks. The same words in another order, or one
+  statement that only adds words to the other, are a restatement: the
+  duplicate check's (`find_record_matches`), not a conflict. At 60% a single
+  changed word is flagged once three subject words are shared, and a rewording
+  that changes several words at once is not: the made-up pairs in
+  `likeness_tests.rs` (contradicting, agreeing in other words, elaborating,
+  unrelated) fix where the line falls. Synonyms ("runs" and "listens") look
+  like a changed value and are flagged; "Both hold" settles them once.
+- **Same subject, same scope.** Both records have one kind and the same
+  stored `scope` text, on any machine of the group. A repository's records on
+  two machines share it; a local project's path usually differs between
+  machines and so does not pair. When projects land (their aliases resolve a
+  record's project at read), the comparison should take a project's scopes
+  together; `suggestions.rs` is the one place to change.
+- **At save.** `create`, `revise`, `supersede` and `extract_records` answer
+  each receipt with `may_conflict` (`records::matches::MayConflict`, at most
+  three, closest first) inside the saving transaction, after the receipt is
+  stored, so `record_operations` never holds another record's words and a
+  replay answers with what may conflict then. The saved record must be in
+  force (any review); candidates are records of its kind and scope in force on
+  any machine, found by a GIN probe of the key for any of its subject words,
+  the 256 newest of those compared. The field is on the lenient `Receipt`, so
+  no protocol raise.
+- **In the queue.** The 256 newest established records in force group-wide
+  are read once with their words, bucketed by kind and scope, and compared
+  pairwise in memory: at most 32,640 comparisons of small sets, no stored
+  pair and no per-record query. A pair is left out while either record has a
+  `both_hold` naming the other at both current revisions. Older records
+  beyond the scan are not compared (`scan_limited`).
+- **Settling.** `holds` and `both_hold` take a may-conflict pair as they
+  take a linked one: `review.rs::pair` accepts two records linked as
+  contradicting on one machine or a pair `suggestions::suggested` still
+  qualifies, both established and in force at the stated revisions.
+
 ## Reviews
 
 A review is the person's decision about one revision of one record
 (`records::review`, store `history/records/review.rs`, table
-`mash.record_reviews`, schema 31). Any machine of the group may write one,
+`mash.record_reviews`, schema 31; schema 32 adds `related_node`). Any machine of the group may write one,
 for a record any of them owns: the person owns every machine, and the
 dashboard and an agent on the laptop must be able to settle a record the
 desktop saved. Ownership does not change. Only the owner writes revisions;
@@ -319,8 +369,10 @@ a review is stored beside the record under the owner's `node_id`, with
   record's current one, so the owner's next revision ends it and there is
   nothing to reconcile. `keep` makes a candidate read as established;
   `withdraw` makes the record read as withdrawn, `valid_until` being the
-  review's time; `holds` settles a `contradicts` pair for the reviewed
-  record and writes a `withdraw` for the other in the same transaction;
+  review's time; `holds` settles a `contradicts` or may-conflict pair for
+  the reviewed record and writes a `withdraw` for the other in the same
+  transaction, under the other record's own machine, with `related_node`
+  naming the first record's machine when it differs;
   `both_hold` writes a row on each record of the pair, after which the pair
   is neither `conflicted` nor queued until either gains a revision;
   `still_holds` changes nothing but the 90-day clock. `reading::read`
@@ -332,8 +384,10 @@ a review is stored beside the record under the owner's `node_id`, with
 - **What each needs.** `keep`: a candidate, not ended, with current
   evidence. `withdraw`: a record not already superseded or withdrawn.
   `still_holds`: established and in force. `holds` and `both_hold`: two
-  different records on the same machine linked as contradicting, both
-  established and in force, each at the stated revision.
+  different records, linked as contradicting on one machine or a pair that
+  [may conflict](#possible-conflicts) on any, both established and in force,
+  each at the stated revision; `related.node_id` names the other record's
+  machine when it is not the reviewed record's.
 - **Evidence.** `via` is `agent` or `dashboard`. An agent's review cites
   exactly one message: the person's own (`origin = person`, user role), in a
   chat on the reviewing machine, checked by `evidence::verify` as an
@@ -345,11 +399,19 @@ a review is stored beside the record under the owner's `node_id`, with
   review (`forget.rs`) and the record reads as before it.
 - **Transaction.** `POST /v1/records/review` runs through `mutations::run`
   like every canonical write. The transaction takes the owner's machine row
-  lock (the one the owner's own mutations and forgets take), answers a
+  lock (the one the owner's own mutations and forgets take), and for a pair
+  on two machines both owners' locks in machine order, answers a
   repeated `operation_id` from `record_operations` (under the owner's node;
   a different request with the same ID is a conflict), checks the stated
-  revision, writes the rows and the receipt and increments the owner's
-  `record_revision`, then commits. A stale revision is refused with a
+  revision, writes the rows and the receipt and increments each owner's
+  `record_revision`, then commits. Forgetting a record deletes the reviews
+  that name it on any machine (`mutation::purge`; a review writing such a
+  row holds the forgotten record's machine lock too) and increments the
+  `record_revision` of each other machine it deleted one from. That update
+  takes those machines' locks after its own, out of machine order, so a
+  review of the same pair started in between can deadlock with it;
+  PostgreSQL aborts one, which answers a retryable error that its operation
+  ID makes safe to send again. A stale revision is refused with a
   conflict. Forgetting a chat that reviews made on this machine cite
   (`forget.rs`) moves the record revision of each machine owning a reviewed
   record; it locks those machines and its own in machine order before it
