@@ -83,6 +83,13 @@ pub async fn keep_chapter_names(
 ) -> Result<protocol::chapters::ChatChapters, AppError> {
     post(config, Endpoint::ChapterNames, input).await
 }
+/// One chat's typed references, in the order their evidence appears.
+pub async fn references(
+    config: &SharedConfig,
+    input: &protocol::references::Request,
+) -> Result<protocol::references::ChatReferences, AppError> {
+    post(config, Endpoint::References, input).await
+}
 pub async fn view(
     config: &SharedConfig,
     node: &str,

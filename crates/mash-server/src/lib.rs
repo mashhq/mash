@@ -31,6 +31,7 @@ mod machines;
 mod presence;
 mod projects;
 mod reads;
+mod references;
 mod roster;
 mod routes;
 mod usage;

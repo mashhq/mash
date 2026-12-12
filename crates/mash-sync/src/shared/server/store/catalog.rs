@@ -1,10 +1,11 @@
 //! Chat catalogues across a group's node silvers: every published chat with
 //! the subagent marker its node published, each parent's subagent count, and
-//! the project it belongs to.
+//! the project it belongs to; and one chat's typed references.
 use super::{Identity, Store};
 use crate::AppError;
 use crate::chat_catalog::{Chat, Collector, Page, Request};
 use crate::history;
+use crate::shared::protocol::references;
 
 impl Store {
     pub async fn list_chats(&self, identity: &Identity, input: Request) -> Result<Page, AppError> {
@@ -54,6 +55,37 @@ impl Store {
             chats.retain(|chat| selector.admits_chat(&chat.metadata));
         }
         Ok(chats)
+    }
+
+    /// One chat's typed references, from any machine of the group.
+    pub async fn chat_references(
+        &self,
+        identity: &Identity,
+        input: &references::Request,
+    ) -> Result<references::ChatReferences, AppError> {
+        crate::shared::validation::valid_id(&input.node_id)?;
+        let missing = || {
+            AppError::not_found(format!(
+                "machine {:?} has no chat with ID {:?}",
+                input.node_id, input.chat_id
+            ))
+        };
+        if !self.nodes(&identity.group_id).contains(&input.node_id) {
+            return Err(missing());
+        }
+        let scope = history::node_identity(&identity.group_id, &input.node_id);
+        let mut found = self
+            .history
+            .chat_references(&scope, &input.chat_id, references::LIMIT + 1)
+            .await?
+            .ok_or_else(missing)?;
+        let truncated = found.len() > references::LIMIT;
+        found.truncate(references::LIMIT);
+        Ok(references::ChatReferences {
+            chat_id: input.chat_id.clone(),
+            references: found,
+            truncated,
+        })
     }
 }
 

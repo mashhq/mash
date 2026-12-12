@@ -567,6 +567,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/reference": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Every chat that touched one pull request, issue, commit or file, oldest first, each with its matching references. */
+        get: operations["getApiReference"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/references": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The pull requests, issues, commits and files one chat made, edited, read or mentioned, in the order its evidence appears. */
+        get: operations["getApiReferences"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/search": {
         parameters: {
             query?: never;
@@ -1852,6 +1886,11 @@ export interface components {
             /** Format: int64 */
             updated_at?: number | null;
         };
+        ChatCatalogPage: {
+            chats: components["schemas"]["Chat"][];
+            /** Format: uint */
+            next_offset?: number | null;
+        };
         /**
          * @description The places a chat moved on. Not a table of contents: about half of the
          *     places a careful reader would mark are found, and nearly every one found
@@ -2007,6 +2046,17 @@ export interface components {
         ChatReferenceKind: "pull_request" | "issue" | "commit" | "file";
         /** @enum {string} */
         ChatReferenceRelation: "made" | "edited" | "read" | "mentioned";
+        /**
+         * @description A chat's references in the order its evidence messages appear. Empty
+         *     when nothing in it named one; a missing reference is not proof that the
+         *     chat never touched it.
+         */
+        ChatReferences: {
+            chat_id: string;
+            references: components["schemas"]["ChatReference"][];
+            /** @description The chat has more than these. */
+            truncated?: boolean;
+        };
         ChatSubagent: {
             /** Format: uint32 */
             depth?: number | null;
@@ -4644,6 +4694,23 @@ export interface components {
              * @default true
              */
             publication: boolean;
+        };
+        ReferenceParams: {
+            /**
+             * @description A GitHub `owner/repo#number` or URL, a 7–40 hex commit prefix, or a
+             *     whole file path suffix.
+             */
+            key: string;
+            kind: components["schemas"]["ChatReferenceKind"];
+            /**
+             * Format: uint
+             * @default 0
+             */
+            offset: number;
+        };
+        ReferencesParams: {
+            id: string;
+            node: string;
         };
         /** @description The reflection, with how its writing stands. */
         ReflectionPage: {
@@ -7494,6 +7561,78 @@ export interface operations {
                 };
                 content: {
                     "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiReference: {
+        parameters: {
+            query: {
+                /**
+                 * @description A GitHub `owner/repo#number` or URL, a 7–40 hex commit prefix, or a
+                 *     whole file path suffix.
+                 */
+                key: string;
+                kind: components["schemas"]["ChatReferenceKind"];
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatCatalogPage"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiReferences: {
+        parameters: {
+            query: {
+                id: string;
+                node: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /**
+             * @description A chat's references in the order its evidence messages appear. Empty
+             *     when nothing in it named one; a missing reference is not proof that the
+             *     chat never touched it.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatReferences"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

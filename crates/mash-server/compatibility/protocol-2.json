@@ -2594,6 +2594,47 @@
         ],
         "type": "string"
       },
+      "ChatReferences": {
+        "additionalProperties": false,
+        "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ChatReference"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "The chat has more than these.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chat_id",
+          "references"
+        ],
+        "type": "object"
+      },
+      "ChatReferencesRequest": {
+        "additionalProperties": false,
+        "description": "Ask for one chat's references.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "ChatSubagent": {
         "additionalProperties": false,
         "properties": {
@@ -11001,6 +11042,63 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/v1/references": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatReferencesRequest"
+              }
+            }
+          },
+          "description": "Ask for one chat's references.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReferences"
+                }
+              }
+            },
+            "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

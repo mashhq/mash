@@ -32,7 +32,7 @@ pub use client::freshness;
 pub use client::query_with_token;
 pub use client::{
     catalog, chapters, chat_page, fingerprints, get_record, keep_chapter_names, list_chats,
-    list_records, query, view,
+    list_records, query, references, view,
 };
 pub use exact::search as search_exact;
 pub use output::FreshnessSummary;

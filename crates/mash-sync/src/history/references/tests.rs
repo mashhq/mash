@@ -30,6 +30,22 @@ async fn postgres_references_upgrade_derives_stored_messages_without_native_rere
     }).await;
 }
 
+/// One chat's references come back in its order, bounded, and a chat the
+/// machine does not have is none rather than empty.
+async fn lists_one_chat(store: &HistoryStore, identity: &Identity, chat: &str) {
+    let listed = store
+        .chat_references(identity, chat, 10)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(listed.len(), 2);
+    assert!(listed.iter().all(|row| row.message_id == "evidence"));
+    let first = store.chat_references(identity, chat, 1).await.unwrap();
+    assert_eq!(first.map(|rows| rows.len()), Some(1));
+    let missing = store.chat_references(identity, "no-such-chat", 10).await;
+    assert!(missing.unwrap().is_none());
+}
+
 fn query(sql: &str) -> analytics::Query {
     analytics::Query {
         sql: sql.into(),
@@ -76,6 +92,7 @@ async fn postgres_references_are_atomic_scoped_rebuilt_backfilled_and_forgotten(
         .unwrap();
     transaction.commit().await.unwrap();
     assert_eq!(count(&store, &identity).await, 2);
+    lists_one_chat(&store, &identity, &chat.id).await;
     let filter = Filter::new(Kind::Commit, "ABC1234").unwrap();
     let matches = store.reference_matches(&identity, &filter).await.unwrap();
     assert_eq!(matches["chat"][0].relation, Relation::Mentioned);

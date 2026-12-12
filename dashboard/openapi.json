@@ -3155,6 +3155,29 @@
         ],
         "type": "object"
       },
+      "ChatCatalogPage": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/Chat"
+            },
+            "type": "array"
+          },
+          "next_offset": {
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "chats"
+        ],
+        "type": "object"
+      },
       "ChatChapters": {
         "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on.",
         "properties": {
@@ -3655,6 +3678,30 @@
           "mentioned"
         ],
         "type": "string"
+      },
+      "ChatReferences": {
+        "additionalProperties": false,
+        "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ChatReference"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "The chat has more than these.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chat_id",
+          "references"
+        ],
+        "type": "object"
       },
       "ChatSubagent": {
         "additionalProperties": false,
@@ -11553,6 +11600,45 @@
         },
         "type": "object"
       },
+      "ReferenceParams": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "A GitHub `owner/repo#number` or URL, a 7–40 hex commit prefix, or a\nwhole file path suffix.",
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatReferenceKind"
+          },
+          "offset": {
+            "default": 0,
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "ReferencesParams": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node"
+        ],
+        "type": "object"
+      },
       "ReflectionPage": {
         "description": "The reflection, with how its writing stands.",
         "properties": {
@@ -17852,6 +17938,115 @@
           }
         },
         "summary": "Record the person's decision about a queued memory."
+      }
+    },
+    "/api/reference": {
+      "get": {
+        "operationId": "getApiReference",
+        "parameters": [
+          {
+            "description": "A GitHub `owner/repo#number` or URL, a 7–40 hex commit prefix, or a\nwhole file path suffix.",
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "description": "A GitHub `owner/repo#number` or URL, a 7–40 hex commit prefix, or a\nwhole file path suffix.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ChatReferenceKind"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "schema": {
+              "default": 0,
+              "format": "uint",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatCatalogPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Every chat that touched one pull request, issue, commit or file, oldest first, each with its matching references."
+      }
+    },
+    "/api/references": {
+      "get": {
+        "operationId": "getApiReferences",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReferences"
+                }
+              }
+            },
+            "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The pull requests, issues, commits and files one chat made, edited, read or mentioned, in the order its evidence appears."
       }
     },
     "/api/search": {

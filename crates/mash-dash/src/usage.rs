@@ -34,7 +34,7 @@ pub(crate) fn counted(response: core::Response) -> Response {
 const BODY_LIMIT: usize = 64 * 1024;
 
 /// Reads of history and tool runs, recorded on GET.
-const READS: [&str; 8] = [
+const READS: [&str; 9] = [
     "/api/search",
     "/api/search/live",
     "/api/search/stream",
@@ -42,6 +42,7 @@ const READS: [&str; 8] = [
     "/api/chat",
     "/api/record",
     "/api/records",
+    "/api/reference",
     "/api/console/call",
 ];
 

@@ -2,6 +2,7 @@ use serde::{Deserialize, Serialize};
 pub mod archive;
 pub mod chapters;
 pub mod coverage;
+pub mod references;
 
 pub use crate::views::retrieval::Candidates;
 pub use crate::views::retrieval::Search;

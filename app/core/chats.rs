@@ -9,7 +9,7 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 pub struct Response {
     pub chats: Vec<Row>,
-    pub(crate) next_offset: Option<usize>,
+    pub next_offset: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub(crate) diagnostics: Option<Diagnostics>,
 }

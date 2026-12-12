@@ -1,5 +1,7 @@
 //! History and read-only console routes backed by the application client.
-use super::{Dash, Operation, Request, attachment, contract, core, json_result, open_in, search};
+use super::{
+    Dash, Operation, Request, attachment, contract, core, json_result, open_in, references, search,
+};
 use axum::{
     extract::State,
     http::StatusCode,
@@ -11,7 +13,7 @@ use std::sync::Arc;
 pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::ApiRouter<Arc<Dash>> {
     use aide::axum::routing::get_with;
     use contract::reads;
-    open_in::routes(search::routes(attachment::routes(router)))
+    references::routes(open_in::routes(search::routes(attachment::routes(router))))
         .api_route(
             "/api/health",
             get_with(

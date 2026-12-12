@@ -34,6 +34,7 @@ mod live;
 mod open_in;
 mod project_changes;
 mod project_choices;
+mod references;
 mod review;
 mod search;
 mod server;

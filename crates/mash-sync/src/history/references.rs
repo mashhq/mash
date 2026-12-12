@@ -166,6 +166,33 @@ pub(super) async fn backfill(store: &HistoryStore) -> Result<(), AppError> {
 }
 
 impl HistoryStore {
+    /// One chat's references in its messages' order, at most `limit`; `None`
+    /// when the machine has no such chat.
+    pub async fn chat_references(
+        &self,
+        identity: &Identity,
+        chat: &str,
+        limit: usize,
+    ) -> Result<Option<Vec<Reference>>, AppError> {
+        let exists: bool = sqlx::query_scalar(
+            "SELECT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3)",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(database)?;
+        if !exists {
+            return Ok(None);
+        }
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let rows: Vec<Json<Reference>> = sqlx::query_scalar("SELECT jsonb_build_object('message_id',r.message_id,'kind',r.kind,'repository',r.repository,'key',r.key,'relation',r.relation) FROM mash.chat_references r JOIN mash.messages m ON m.group_id=r.group_id AND m.node_id=r.node_id AND m.id=r.message_id WHERE r.group_id=$1 AND r.node_id=$2 AND r.chat_id=$3 ORDER BY m.ordinal,r.kind,r.repository,r.key,r.relation LIMIT $4")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(limit)
+            .fetch_all(&self.pool).await.map_err(database)?;
+        Ok(Some(rows.into_iter().map(|Json(row)| row).collect()))
+    }
+
     /// Indexed identifier lookup before catalogue sorting and pagination.
     pub async fn reference_matches(
         &self,
