@@ -85,6 +85,16 @@ impl HistoryStore {
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
+        let resolved;
+        let request = if records::recall::index::is_key(&request.id) {
+            resolved = records::Get {
+                id: by_key(&mut transaction, identity, &request.id).await?,
+                ..request.clone()
+            };
+            &resolved
+        } else {
+            request
+        };
         let mut record = reading::read(&mut transaction, identity, request).await?;
         validity::stamp(&mut transaction, identity, &mut record).await?;
         super::projects::stamp(&mut transaction, &identity.group_id, &mut [&mut record]).await?;
@@ -98,6 +108,26 @@ impl HistoryStore {
         }
         transaction.commit().await.map_err(database)?;
         Ok(record)
+    }
+}
+
+/// The ID of the machine's one live record whose digest starts with `key`,
+/// the short form an index line shows. A key no record has is passed on, to
+/// be refused as any unknown ID is; one several have is refused.
+async fn by_key(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    key: &str,
+) -> Result<String, AppError> {
+    let found: Vec<String> = sqlx::query_scalar("SELECT id FROM mash.records WHERE group_id=$1 AND node_id=$2 AND NOT forgotten AND starts_with(split_part(id,'/',3),$3) ORDER BY id LIMIT 2")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(key)
+        .fetch_all(connection).await.map_err(database)?;
+    match found.as_slice() {
+        [id] => Ok(id.clone()),
+        [] => Ok(key.to_owned()),
+        _ => Err(AppError::usage(
+            "several records start with that key; pass the record's whole ID",
+        )),
     }
 }
 

@@ -7,22 +7,42 @@ use super::{AppError, PgConnection, database, records};
 
 type Row = (i64, i64, i64, Option<i64>, Option<i64>, Vec<String>);
 
-/// Set `reads` on each of `records`, which the caller has just read and so
-/// are live. Each is looked up through the log's reference index.
-pub(super) async fn attach(
+/// Agents' asked reads of each `(node, record)` since `since` (Unix ms):
+/// how many, and the latest. The session-start index ranks by them.
+pub(super) async fn asked(
     connection: &mut PgConnection,
     group: &str,
-    records: &mut [records::Record],
-) -> Result<(), AppError> {
-    if records.is_empty() {
-        return Ok(());
+    keys: &[(&str, &str)],
+    since: i64,
+) -> Result<Vec<(u64, Option<i64>)>, AppError> {
+    let (nodes, ids): (Vec<&str>, Vec<&str>) = keys.iter().copied().unzip();
+    let mut found = vec![(0, None); keys.len()];
+    for (ordinal, asked, _, last_asked_at, _, _) in
+        counted(connection, group, &nodes, &ids, Some(since)).await?
+    {
+        if let Some(slot) = usize::try_from(ordinal - 1)
+            .ok()
+            .and_then(|index| found.get_mut(index))
+        {
+            *slot = (asked.unsigned_abs(), last_asked_at);
+        }
     }
-    let nodes: Vec<&str> = records
-        .iter()
-        .map(|record| record.node_id.as_deref().unwrap_or_default())
-        .collect();
-    let ids: Vec<&str> = records.iter().map(|record| record.id.as_str()).collect();
-    let rows: Vec<Row> = sqlx::query_as(
+    Ok(found)
+}
+
+/// The read counts of each `(nodes[i], ids[i])`, by its ordinal from 1,
+/// from the log's reads at or after `since`, else all it holds.
+async fn counted(
+    connection: &mut PgConnection,
+    group: &str,
+    nodes: &[&str],
+    ids: &[&str],
+    since: Option<i64>,
+) -> Result<Vec<Row>, AppError> {
+    if ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    sqlx::query_as(
         "SELECT w.ordinal,
                 count(*) FILTER (WHERE NOT x.injected AND NOT x.dashboard),
                 count(*) FILTER (WHERE x.injected),
@@ -43,16 +63,36 @@ pub(super) async fn attach(
                         ORDER BY (c.id=e.caller_session) DESC,c.id LIMIT 1),
                        CASE WHEN e.client NOT LIKE 'mash-%' THEN e.client END) AS agent) x
          WHERE e.outcome='ok' AND e.operation IN ('recall_records','list_records','get_record')
+           AND ($4::bigint IS NULL OR e.occurred_at>=$4)
            AND NOT EXISTS (SELECT 1 FROM mash.tombstones t WHERE t.group_id=e.group_id
                              AND t.node_id=e.node_id AND t.chat_id=e.caller_session)
          GROUP BY w.ordinal",
     )
     .bind(group)
-    .bind(&nodes)
-    .bind(&ids)
-    .fetch_all(&mut *connection)
+    .bind(nodes)
+    .bind(ids)
+    .bind(since)
+    .fetch_all(connection)
     .await
-    .map_err(database)?;
+    .map_err(database)
+}
+
+/// Set `reads` on each of `records`, which the caller has just read and so
+/// are live. Each is looked up through the log's reference index.
+pub(super) async fn attach(
+    connection: &mut PgConnection,
+    group: &str,
+    records: &mut [records::Record],
+) -> Result<(), AppError> {
+    if records.is_empty() {
+        return Ok(());
+    }
+    let nodes: Vec<&str> = records
+        .iter()
+        .map(|record| record.node_id.as_deref().unwrap_or_default())
+        .collect();
+    let ids: Vec<&str> = records.iter().map(|record| record.id.as_str()).collect();
+    let rows = counted(connection, group, &nodes, &ids, None).await?;
     // Counts are of what the log still holds: say since when.
     let since: Option<i64> = sqlx::query_scalar(
         "SELECT occurred_at FROM mash.usage_events WHERE group_id=$1 ORDER BY occurred_at LIMIT 1",

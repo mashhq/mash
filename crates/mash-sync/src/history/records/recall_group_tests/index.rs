@@ -64,7 +64,10 @@ async fn postgres_index_lists_established_records_project_first_then_newest() {
     );
     assert_eq!((listed.omitted, listed.needs_review), (0, 1));
     assert!(listed.lines.iter().all(|line| line.valid_from.is_some()));
-    let shown: usize = listed.lines.iter().map(|line| line.text().len() + 1).sum();
+    let shown: usize = index::render(&listed.lines)
+        .iter()
+        .map(|text| text.len() + 1)
+        .sum();
     assert_eq!((listed.bytes, listed.budget), (shown, index::BYTES));
     assert!(!response.truncated && !response.scan_limited);
 

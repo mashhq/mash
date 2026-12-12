@@ -3539,7 +3539,7 @@
           },
           {
             "const": "index",
-            "description": "One short line per established record in force, this scope's before\npersonal ones, newest first. Never candidates, stale, inactive or\nconflicted records. Takes no `query`, `file` or `include_review`;\n`limit` is 1..60 lines (default 25) and `byte_budget` 1024..8192\n(default 3072).",
+            "description": "One short line per established record in force, grouped by kind:\nthis scope's before personal ones, then those agents asked for in the\nlast 90 days, then those the person confirmed or reviewed in that\ntime, then newest first. Never candidates, stale, inactive or\nconflicted records. Takes no `query`, `file` or `include_review`;\n`limit` is 1..60 lines (default 50) and `byte_budget` 1024..8192\n(default 4096).",
             "type": "string"
           }
         ]
@@ -3797,12 +3797,13 @@
             "type": "integer"
           },
           "bytes": {
-            "description": "Bytes of the lines as shown, one line break each.",
+            "description": "Bytes of the lines and their groups' headings as shown, one line\nbreak each.",
             "format": "uint",
             "minimum": 0,
             "type": "integer"
           },
           "lines": {
+            "description": "Grouped by kind, each group in the index's order.",
             "items": {
               "$ref": "#/components/schemas/Line"
             },
@@ -4085,6 +4086,13 @@
           "id": {
             "type": "string"
           },
+          "key": {
+            "description": "The short form of `id` the line shows; `get_record` takes it as `id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "kind": {
             "$ref": "#/components/schemas/Kind"
           },
@@ -4096,7 +4104,7 @@
             ]
           },
           "statement": {
-            "description": "The statement on one line, cut to 120 characters with an ellipsis.",
+            "description": "The statement on one line, cut to 80 characters with an ellipsis.",
             "type": "string"
           },
           "valid_from": {

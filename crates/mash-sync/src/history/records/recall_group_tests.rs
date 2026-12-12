@@ -11,6 +11,7 @@ use records::{Body, Change, Details, Mutation, PreferenceState, Receipt, Review,
 
 mod generated;
 mod index;
+mod index_signal;
 
 async fn store() -> HistoryStore {
     HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())

@@ -38,19 +38,25 @@ model. Established current records come first, then candidates with
 ```
 
 - `index.lines` holds one line for each established record in force: `id`,
-  `kind`, `statement` (flattened to one line of at most 120 characters),
-  `valid_from`, `node_id` when another machine saved it, and `agent_decided`
-  for a decision the agent made itself. Candidates, stale, inactive and
-  conflicted records are never listed; `index.needs_review` counts those
-  awaiting review.
-- The scope's records come before personal ones, each newest first. A
+  `key` (the first 12 hex digits of the ID's digest, which `get_record` takes
+  as `id`), `kind`, `statement` (flattened to one line of at most 80
+  characters), `valid_from`, `node_id` when another machine saved it, and
+  `agent_decided` for a decision the agent made itself. Candidates, stale,
+  inactive and conflicted records are never listed; `index.needs_review`
+  counts those awaiting review.
+- The scope's records come before personal ones. Within each, records agents
+  asked for in the last 90 days come first, most asked first (the asked count
+  of a record's `reads`, limited to that window), then those the person
+  confirmed or reviewed in that time, latest first, then the newest. A
   statement several machines saved is listed once, as this machine's when it
-  holds one.
-- `limit` is the most lines (1–60, 25 by default) and `byte_budget` the most
-  bytes of them as shown to an agent (1,024–8,192, 3,072 by default).
-  `index.bytes` is what the lines use, `index.budget` the budget, and
-  `index.omitted` the records left out, which a `recall_records` query or
-  `list_records` reaches.
+  holds one. The lines that fit are then grouped by kind: decisions,
+  preferences, notes, then decisions the agent made itself, each in that
+  order.
+- `limit` is the most lines (1–60, 50 by default) and `byte_budget` the most
+  bytes of them as shown to an agent, with a heading for each kind
+  (1,024–8,192, 4,096 by default). `index.bytes` is what the lines use,
+  `index.budget` the budget, and `index.omitted` the records left out, which
+  a `recall_records` query or `list_records` reaches.
 - It takes no `query`, `file` or `include_review`.
 - Listing the index is not asking for the records on it: it adds nothing to
   a record's `reads`.
