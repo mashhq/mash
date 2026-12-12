@@ -229,8 +229,12 @@ contributions, ancestry, tool activity, retained attachment bytes, coverage,
 tombstones and memory. Credentials, provider files, models and retrieval
 indexes have separate lifecycles.
 
-The current archive contract uses format version 1 with bounded typed frames,
-a manifest, digest and terminal counts. Import validates the complete archive
+The current archive contract uses format version 2 with bounded typed frames,
+a manifest, digest and terminal counts. Format 2 adds each chat's recorded
+main checkout and, after memory, the group's `projects` and `project_aliases`
+rows that name repository addresses or the archived machine's own folders
+(written without a machine and restored as the destination's); import adds
+them only where the group has no row of its own. Format 1 still imports. Import validates the complete archive
 and remaps ownership to a fresh destination machine in one transaction.
 Its operation receipt supports recovering a repeated request's outcome.
 

@@ -11,6 +11,7 @@ use mash_storage::records::{self, Body, Details, NoteState, Review, Scope};
 mod generated;
 mod memory;
 mod planning;
+mod projects;
 mod sources;
 
 async fn fixture() -> (HistoryStore, Identity, Identity, tempfile::TempDir) {

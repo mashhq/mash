@@ -99,7 +99,9 @@ async fn pristine(connection: &mut PgConnection, identity: &Identity) -> Result<
 fn validate_header(header: &Header) -> Result<(), AppError> {
     crate::shared::validation::valid_id(&header.source_instance)?;
     crate::shared::validation::valid_id(&header.record_owner)?;
-    if header.format_version != protocol::FORMAT_VERSION
+    // Every earlier format still imports; its chats' projects are then
+    // resolved by the rules alone, as they were before it was written.
+    if !(1..=protocol::FORMAT_VERSION).contains(&header.format_version)
         || header.revision < 0
         || header.record_revision < 0
         || header.coverage.as_ref().is_some_and(|coverage| {
@@ -162,6 +164,7 @@ async fn restore(
                 chat,
                 ssh_copy,
                 source_session,
+                main_project,
             } => {
                 if chat.id <= last_chat {
                     return Err(invalid("chat IDs must be unique and ordered"));
@@ -170,8 +173,14 @@ async fn restore(
                 let fingerprint = writing::begin_chat(connection, identity, &chat)
                     .await?
                     .ok_or_else(|| invalid("chat is forgotten"))?;
-                sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5 WHERE group_id=$1 AND node_id=$2 AND id=$3")
-                    .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(ssh_copy).bind(source_session).execute(&mut *connection).await.map_err(database)?;
+                if main_project
+                    .as_deref()
+                    .is_some_and(|folder| mash_model::project::folder(folder).is_none())
+                {
+                    return Err(invalid("invalid main checkout"));
+                }
+                sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5,main_project=$6 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+                    .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(ssh_copy).bind(source_session).bind(main_project.as_deref().map(str::as_bytes)).execute(&mut *connection).await.map_err(database)?;
                 current = Some(CurrentChat {
                     chat,
                     fingerprint,
@@ -210,6 +219,12 @@ async fn restore(
             }
             Frame::Memory { row } => {
                 super::memory::import(connection, identity, &header.record_owner, &row).await?;
+            }
+            frame @ (Frame::Project { .. } | Frame::ProjectAlias { .. }) => {
+                if header.format_version < 2 {
+                    return Err(invalid("format 1 has no projects"));
+                }
+                super::projects::import(connection, identity, &frame).await?;
             }
             Frame::End {
                 chats, messages, ..
@@ -259,7 +274,9 @@ fn order(frame: &Frame) -> Result<u8, AppError> {
         Frame::Scan { .. } => 6,
         Frame::Rejection { .. } => 7,
         Frame::Memory { .. } => 8,
-        Frame::End { .. } => 9,
+        Frame::Project { .. } => 9,
+        Frame::ProjectAlias { .. } => 10,
+        Frame::End { .. } => 11,
         Frame::Header(_) => return Err(invalid("duplicate header")),
     })
 }

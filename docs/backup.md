@@ -29,8 +29,10 @@ The result reports the chat and message counts. The directory contains
 
 The archive includes chats, messages, branch relationships, retained
 attachments, saved memories with their supporting evidence and your reviews
-of them, and deletion records. It preserves the chat, message and memory identifiers that connect
-these records.
+of them, deletion records, and your projects: the names you gave them and the
+addresses and this machine's folders that belong to them. It preserves the
+chat, message and memory identifiers that connect these records. On restore,
+a project that the service already describes keeps what it says.
 
 **Keep backups private.** They contain canonical chat text, including
 credentials that may be masked in search results. Save service credentials,
@@ -58,7 +60,8 @@ operation identifier lets the service return the original receipt.
 
 An import requires a running Mash service. Keep older archive formats and the
 Mash version that created them for recovery. Current portable archives use
-format version 1 with the two files listed above.
+format version 2 with the two files listed above; format 1 archives still
+import, and their chats join projects by the rules alone.
 
 ## Make the restored chats searchable
 

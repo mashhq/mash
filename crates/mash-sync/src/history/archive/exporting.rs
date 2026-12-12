@@ -61,6 +61,7 @@ async fn export(
     rows(&mut transaction, identity, &mut writer, "SELECT jsonb_build_object('type','tombstone','provider',provider,'chat_id',chat_id,'forgotten_at',forgotten_at) FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 ORDER BY provider,chat_id").await?;
     super::sources::export(&mut transaction, identity, &mut writer).await?;
     super::memory::export(&mut transaction, identity, &mut writer).await?;
+    super::projects::export(&mut transaction, identity, &mut writer).await?;
     transaction.commit().await.map_err(database)?;
     writer.finish().await
 }
@@ -76,13 +77,14 @@ async fn chats(
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch_optional(&mut *connection).await.map_err(database)?;
         let Some(row) = row else { break };
         after.clone_from(&row.id);
-        let (ssh_copy, source_session): (bool,Option<String>) = sqlx::query_as("SELECT ssh_copy,source_session FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        let (ssh_copy, source_session, main_project): (bool,Option<String>,Option<Vec<u8>>) = sqlx::query_as("SELECT ssh_copy,source_session,main_project FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch_one(&mut *connection).await.map_err(database)?;
         writer
             .write(&Frame::Chat {
                 chat: row.try_into()?,
                 ssh_copy,
                 source_session,
+                main_project: main_project.and_then(|bytes| String::from_utf8(bytes).ok()),
             })
             .await?;
         let mut messages = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
