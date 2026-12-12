@@ -216,6 +216,11 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/search": search,
   "/api/chat": transcript,
   "/api/view": view,
+  // Demo chats are all shorter than the twelve turns chapters need.
+  "/api/chapters": (params) =>
+    chatOf(params.get("id"))
+      ? { chat_id: params.get("id") ?? "", unit: "turns", basis: "similarity", chapters: [] }
+      : refuse(404, "That chat is not in the demo's history."),
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),

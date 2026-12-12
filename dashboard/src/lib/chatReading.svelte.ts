@@ -128,6 +128,13 @@ export class ChatReading {
     this.arrival++;
   }
 
+  /** Scroll to a message already loaded, or read the chat around it. */
+  show(message: string): void {
+    const shown = document.getElementById(`message-${message}`);
+    if (shown) shown.scrollIntoView({ block: "start" });
+    else this.goTo({ at: "message", message });
+  }
+
   toStart(): void {
     if (this.atStart) window.scrollTo({ top: 0, behavior: "instant" });
     else this.goTo({ at: "offset", offset: 0 });

@@ -129,7 +129,7 @@ function remember(): void {
 }
 function jump(message: string): void {
   currentMessage = message;
-  document.getElementById(`message-${message}`)?.scrollIntoView({ block: "start" });
+  reader.show(message);
 }
 
 let transcriptPane: HTMLElement | undefined = $state();
@@ -349,7 +349,7 @@ const prompts = $derived(
   }}
 />
 <div class="chat" class:nosess={!showSessions} class:sessopen={sessionsOpen}>
-  <ChatSidebar {id} machine={displayMachine} {chat} sessions={catalogue.data?.chats ?? []} {prompts} {currentMessage} records={memories.data?.records} recordsError={memories.error} {memoryParams} closable={phone && sessionsOpen} onclose={() => closeSessions(true)} onprompt={async (message) => { await closeSessions(false); jump(message); }} />
+  <ChatSidebar {id} machine={displayMachine} {chat} sessions={catalogue.data?.chats ?? []} {prompts} {currentMessage} currentOrdinal={reader.loaded?.messages.find((message) => message.id === currentMessage)?.ordinal} records={memories.data?.records} recordsError={memories.error} {memoryParams} closable={phone && sessionsOpen} onclose={() => closeSessions(true)} onprompt={async (message) => { await closeSessions(false); jump(message); }} />
   <article class="log" bind:this={transcriptPane}>
     <ChatHeader {id} node={machine} message={currentMessage} href={chatHref(id, machine, "")} {chat} {all} machine={displayMachine} total={reader.total} local={chat ? onThisMachine(chat, catalogue.data?.localNode) : false} {phone} {sessionsShown} {findOpen} bind:exportOpen canExport={!exporting && !!reader.loaded} ontogglesessions={toggleSessions} onfind={openFind} oncopy={copySession} onexport={startExport} onnotice={(text) => (notice = text)} />
     {#if findOpen}<FindBar bind:query={findQuery} bind:input={findInput} status={findStatus} matches={matches.length} onstep={go} onclose={closeFind} />{/if}

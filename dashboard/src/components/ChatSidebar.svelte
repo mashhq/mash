@@ -1,9 +1,12 @@
 <script lang="ts">
 // Beside a chat: the other chats from the same project, as a list to move
-// between, then an outline of the reader's own prompts and the memories saved
+// between, then the places it moved on, an outline of the reader's own
+// prompts and the memories saved
 // from this chat. On a phone it takes the place of the transcript while open,
 // so it offers a way back. The subagents a chat started are listed beside
 // the transcript instead (see TranscriptView).
+
+import { createQuery } from "@tanstack/svelte-query";
 import BrainIcon from "phosphor-svelte/lib/BrainIcon";
 import ChatIcon from "phosphor-svelte/lib/ChatIcon";
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
@@ -11,12 +14,17 @@ import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { whenLabel } from "../lib/browse";
+import { chapterAt, chatChapters } from "../lib/chapters";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
+import { concerns, onChange } from "../lib/live";
 import { plainTitle } from "../lib/markdown";
 import { saidText } from "../lib/message";
+import { stableRead } from "../lib/queries";
 import { label, type NativeRecord } from "../lib/records";
 import { chatHref, projectHref, recordHref, recordsHref } from "../lib/route.svelte";
 import { recency } from "../lib/tone";
 import type { ChatSummary, Message } from "../lib/types";
+import ChatChapters from "./ChatChapters.svelte";
 import ChatPlace from "./ChatPlace.svelte";
 import KindIcon from "./KindIcon.svelte";
 import SubagentPill from "./SubagentPill.svelte";
@@ -28,6 +36,7 @@ let {
   sessions,
   prompts,
   currentMessage,
+  currentOrdinal,
   records,
   recordsError,
   memoryParams,
@@ -43,6 +52,8 @@ let {
   /** What a person said in the loaded part of the chat, in order. */
   prompts: readonly Message[];
   currentMessage: string;
+  /** Where in the chat the reader is, as a message ordinal. */
+  currentOrdinal: number | undefined;
   records: readonly NativeRecord[] | undefined;
   recordsError: Error | null;
   memoryParams: URLSearchParams;
@@ -52,6 +63,22 @@ let {
   onprompt: (message: string) => void;
 } = $props();
 const now = Date.now();
+// The places the chat moved on; most chats have none. They are found again
+// when the chat changes.
+const chapters = createQuery(() => ({
+  ...stableRead,
+  // Read once the catalogue names the machine the chat is on.
+  enabled: chat !== undefined,
+  queryKey: ["chapters", id, chat?.machine],
+  queryFn: ({ signal }) => chatChapters(id, chat?.machine ?? machine, signal),
+}));
+const timeZone = createQuery(() => homeTimeZoneOptions);
+$effect(() => {
+  const [chatId, from] = [id, machine];
+  return onChange((change) => {
+    if (concerns(change, chatId, from)) void chapters.refetch();
+  });
+});
 // How many chats the project holds, for the list's heading.
 const projectCount = $derived(
   chat ? sessions.filter((session) => session.projectKey === chat.projectKey).length : 0,
@@ -81,6 +108,9 @@ const projectSessions = $derived.by(() => {
         </a>
       {/each}
     </div>
+  {/if}
+  {#if chapters.data?.chapters.length}
+    <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} onchapter={onprompt} />
   {/if}
   {#if prompts.length >= 2}
     <div class="outl">
