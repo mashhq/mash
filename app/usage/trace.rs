@@ -96,8 +96,20 @@ pub struct Ranked {
 }
 
 /// An open note-taker for one call.
-#[derive(Debug, Clone, Default)]
-pub struct Trace(Arc<Mutex<Details>>);
+#[derive(Debug, Clone)]
+pub struct Trace {
+    details: Arc<Mutex<Details>>,
+    pub(super) call_id: Option<String>,
+}
+
+impl Default for Trace {
+    fn default() -> Self {
+        Self {
+            details: Arc::default(),
+            call_id: super::call_id(),
+        }
+    }
+}
 
 tokio::task_local! { static ACTIVE: Trace; }
 
@@ -110,13 +122,16 @@ impl Trace {
 
     /// Run `work` with this trace open.
     pub async fn scope<F: Future>(&self, work: F) -> F::Output {
-        ACTIVE.scope(self.clone(), work).await
+        crate::shared::client::caller::scope(self.call_id.clone(), ACTIVE.scope(self.clone(), work))
+            .await
     }
 
     /// Run blocking `work`, and the runtime it drives on this thread, with
     /// this trace open.
     pub fn sync_scope<T>(&self, work: impl FnOnce() -> T) -> T {
-        ACTIVE.sync_scope(self.clone(), work)
+        crate::shared::client::caller::sync_scope(self.call_id.clone(), || {
+            ACTIVE.sync_scope(self.clone(), work)
+        })
     }
 
     /// `work` with the caller's trace kept open inside it, for work moved
@@ -132,15 +147,15 @@ impl Trace {
     }
 
     pub(crate) fn note(&self, change: impl FnOnce(&mut Details)) {
-        if let Ok(mut details) = self.0.lock() {
+        if let Ok(mut details) = self.details.lock() {
             change(&mut details);
         }
     }
 
-    /// What was noted, leaving the trace empty.
+    /// What was noted, clearing the details but keeping the call's identity.
     #[must_use]
     pub fn take(&self) -> Details {
-        self.0.lock().map_or_else(
+        self.details.lock().map_or_else(
             |_| Details::default(),
             |mut details| std::mem::take(&mut *details),
         )

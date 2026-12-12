@@ -17,6 +17,7 @@ fn search(identity: &Identity, at_ms: i64, words: &str) -> Event {
         client_version: None,
         mash_version: None,
         caller_session: None,
+        call_id: Some(format!("call-{at_ms}")),
         query: Some(words.into()),
         parameters: serde_json::json!({}),
         outcome: Outcome::Ok,
@@ -62,7 +63,7 @@ async fn postgres_analytics_usage_is_scoped_like_history_and_joins_the_chats_it_
         .analyze(
             &identity,
             &own,
-            &rows("SELECT query,caller,node FROM usage"),
+            &rows("SELECT query,caller,node,call_id FROM usage"),
         )
         .await
         .unwrap()
@@ -72,7 +73,8 @@ async fn postgres_analytics_usage_is_scoped_like_history_and_joins_the_chats_it_
         vec![vec![
             Scalar::Text("own words".into()),
             Scalar::Text("raycast".into()),
-            Scalar::Text("analytics".into())
+            Scalar::Text("analytics".into()),
+            Scalar::Text("call-1000".into())
         ]]
     );
     let both = [identity.node_id.clone(), neighbour.node_id.clone()];

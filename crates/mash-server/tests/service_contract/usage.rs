@@ -6,7 +6,9 @@
 //! that returns another machine's record names that machine, not the asker.
 use super::*;
 use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
-use mash_model::caller::{CLIENT_HEADER, CLIENT_VERSION_HEADER, KIND_HEADER, SESSION_HEADER};
+use mash_model::caller::{
+    CALL_HEADER, CLIENT_HEADER, CLIENT_VERSION_HEADER, KIND_HEADER, SESSION_HEADER,
+};
 use mash_model::service_protocol::{OLDEST_CLIENT, PROTOCOL_HEADER, VERSION_HEADER};
 use serde_json::{Value, json};
 
@@ -24,7 +26,7 @@ fn query(sql: &str) -> Query {
 /// writer records them after each answer.
 async fn events(service: &Service, expected: usize) -> Vec<Vec<Scalar>> {
     let request = query(
-        "SELECT operation,caller,client,client_version,mash_version,caller_session,query,outcome,result_count
+        "SELECT operation,caller,client,client_version,mash_version,caller_session,query,outcome,result_count,call_id
          FROM usage ORDER BY id",
     );
     for _ in 0..100 {
@@ -52,6 +54,7 @@ fn recorded() -> Vec<Vec<Scalar>> {
             text("canonical"),
             text("ok"),
             Scalar::Integer(1),
+            Scalar::Null,
         ],
         vec![
             text("read_chat"),
@@ -63,6 +66,7 @@ fn recorded() -> Vec<Vec<Scalar>> {
             Scalar::Null,
             text("ok"),
             Scalar::Integer(3),
+            text("local-call-example"),
         ],
         vec![
             text("list_chats"),
@@ -74,6 +78,7 @@ fn recorded() -> Vec<Vec<Scalar>> {
             Scalar::Null,
             text("ok"),
             Scalar::Integer(1),
+            Scalar::Null,
         ],
     ]
 }
@@ -115,6 +120,7 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
         .header(CLIENT_HEADER, "claude-code")
         .header(CLIENT_VERSION_HEADER, "2.1.0")
         .header(SESSION_HEADER, "calling-chat")
+        .header(CALL_HEADER, "local-call-example")
         .json(&json!({"node_id":"first", "chat_id":"conversation", "offset":0, "limit":10}))
         .send()
         .await
@@ -123,6 +129,7 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
     let unreadable = service
         .request(reqwest::Method::POST, "chats", FIRST)
         .header(KIND_HEADER, "not a kind")
+        .header(CALL_HEADER, "x".repeat(mash_model::caller::MAX_VALUE + 1))
         .json(&json!({}))
         .send()
         .await

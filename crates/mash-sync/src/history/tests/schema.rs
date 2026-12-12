@@ -36,7 +36,7 @@ async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopeni
         assert_eq!(empty["ledger"], serde_json::Value::Null);
         assert_eq!(empty["catalog"]["schemas"], serde_json::json!(["public"]));
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(schema_version(), 36);
+        assert_eq!(schema_version(), 37);
         assert_eq!(ledger(scratch).await, applied());
         let guard: String = sqlx::query_scalar(
             "SELECT pg_get_functiondef('mash.require_current_writer()'::regprocedure)",
@@ -44,7 +44,7 @@ async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopeni
         .fetch_one(&store.pool)
         .await
         .unwrap();
-        assert!(guard.contains("IS DISTINCT FROM '36'"), "{guard}");
+        assert!(guard.contains("IS DISTINCT FROM '37'"), "{guard}");
         // The new schema serves a write at once.
         let identity = Identity {
             group_id: "first".into(),
@@ -166,8 +166,8 @@ async fn postgres_history_writer_guard_fences_connections_of_another_schema() {
             .await
             .unwrap();
         for (pool, name) in [
-            (scratch.writer(35, 1).await, "35"),
-            (scratch.writer(37, 1).await, "37"),
+            (scratch.writer(36, 1).await, "36"),
+            (scratch.writer(38, 1).await, "38"),
             (unmarked, "unmarked"),
         ] {
             for statement in GUARDED {

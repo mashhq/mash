@@ -99,6 +99,8 @@ pub struct Event {
     /// The asking machine's Mash release, from its protocol header.
     pub mash_version: Option<String>,
     pub caller_session: Option<String>,
+    /// The local call that made this request, from its optional header.
+    pub call_id: Option<String>,
     /// The words searched or filtered by, masked like displayed history.
     pub query: Option<String>,
     /// The rest of the request, without its text or vectors.
@@ -161,8 +163,8 @@ impl HistoryStore {
             let id: Option<i64> = sqlx::query_scalar(
                 "INSERT INTO mash.usage_events(group_id,node_id,occurred_at,operation,caller,client,
                      client_version,mash_version,caller_session,query,parameters,outcome,error_kind,
-                     result_count,results,latency_ms)
-                 SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16
+                     result_count,results,latency_ms,call_id)
+                 SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17
                  WHERE EXISTS (SELECT 1 FROM mash.machines WHERE group_id=$1 AND node_id=$2)
                  RETURNING id",
             )
@@ -185,6 +187,7 @@ impl HistoryStore {
             .bind(event.result_count.map(|count| i64::try_from(count).unwrap_or(i64::MAX)))
             .bind(sqlx::types::Json(results))
             .bind(i64::try_from(event.latency_ms).unwrap_or(i64::MAX))
+            .bind(&event.call_id)
             .fetch_optional(&mut *transaction)
             .await
             .map_err(database)?;

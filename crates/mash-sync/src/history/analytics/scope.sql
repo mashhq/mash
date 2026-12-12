@@ -88,7 +88,7 @@ WITH mash_query_nodes AS MATERIALIZED (
     -- within the selected period; other selections do not apply to it.
     SELECT u.source_id,u.id,u.occurred_at,u.operation,u.caller,u.client,u.client_version,
            u.mash_version,u.caller_session,u.query,u.parameters,u.outcome,u.error_kind,
-           u.result_count,u.latency_ms,u.node_id AS node
+           u.result_count,u.latency_ms,u.node_id AS node,u.call_id
     FROM mash_analytics_v1.usage u JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection'->>'start' IS NULL
            OR u.occurred_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
