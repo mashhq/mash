@@ -156,8 +156,11 @@ command_land() {
     [[ $(git -C "$tree" rev-parse --abbrev-ref HEAD) == "$branch" ]] || die "$tree is not on $branch"
     ! dirty "$tree" || die "$tree has uncommitted changes; commit them first"
     fetch
-    git -C "$tree" rebase --quiet origin/main >&2 ||
+    local before
+    before=$(git -C "$tree" merge-base HEAD origin/main)
+    rebase_onto_main ||
         die "the rebase onto origin/main stopped; resolve it in $tree (git rebase --continue), then run land again"
+    after_rebase "$before"
     local head
     head=$(git -C "$tree" rev-parse HEAD)
     if [[ $head == $(repo rev-parse origin/main) ]]; then
@@ -193,6 +196,64 @@ command_land() {
     fi
 }
 queue_tool() { bash "$(dirname "${BASH_SOURCE[0]}")/merge-queue.sh" "$@"; }
+
+# The generated contract files (tools/generate-contracts.sh --list), and the
+# release's service contracts, which a branch may have rewritten.
+generated() { [[ ! -f $tree/tools/generate-contracts.sh ]] || (cd "$tree" && bash tools/generate-contracts.sh --list); }
+kept_contract() { [[ $1 =~ ^crates/mash-server/compatibility/protocol-[0-9]+\.json$ ]]; }
+# Rebase onto origin/main. A commit that stops only on generated files is
+# continued with the branch's copy, which after_rebase rewrites; one that
+# stops only on a release's kept service contract takes main's, since a branch
+# does not move what an earlier release promised. Anything else stops as before.
+rebase_onto_main() {
+    local conflicted path files
+    git -C "$tree" rebase --quiet origin/main >&2 && return 0
+    while :; do
+        conflicted=$(git -C "$tree" diff --name-only --diff-filter=U)
+        [[ -n $conflicted ]] || return 1
+        files=$(generated)
+        while IFS= read -r path; do
+            if grep -qxF "$path" <<< "$files"; then
+                git -C "$tree" checkout --theirs -- "$path" 2> /dev/null || return 1
+            elif kept_contract "$path"; then
+                git -C "$tree" checkout --ours -- "$path" 2> /dev/null || return 1
+            else
+                return 1
+            fi
+            git -C "$tree" add -- "$path"
+        done <<< "$conflicted"
+        say "Resolved generated files in \"$(git -C "$tree" log -1 --format=%s REBASE_HEAD)\": $(tr '\n' ' ' <<< "$conflicted")"
+        if git -C "$tree" diff --cached --quiet; then
+            GIT_EDITOR=true git -C "$tree" rebase --skip >&2 && return 0
+        else
+            GIT_EDITOR=true git -C "$tree" rebase --continue >&2 && return 0
+        fi
+    done
+}
+# After the rebase: name what main brought in, so only that is verified again,
+# and regenerate the generated files both sides changed, committing them.
+after_rebase() {
+    local before=$1 after incoming mine overlap stale=()
+    after=$(git -C "$tree" rev-parse origin/main)
+    [[ $before != "$after" ]] || return 0
+    incoming=$(git -C "$tree" diff --name-only "$before" "$after")
+    mine=$(git -C "$tree" diff --name-only "$after" HEAD)
+    overlap=$(grep -xF -f <(printf '%s\n' "$mine") <<< "$incoming" || true)
+    say "The rebase moved the base from ${before:0:12} to ${after:0:12}: main changed $(grep -c . <<< "$incoming") files (git diff --name-only $before $after)."
+    if [[ -n $overlap ]]; then
+        say 'The branch changes these too; re-verify formatting, Clippy and the tests that touch them:'
+        sed 's/^/  /' <<< "$overlap" >&2
+    fi
+    mapfile -t stale < <(grep -xF -f <(generated) <<< "$overlap" || true)
+    [[ ${#stale[@]} -gt 0 ]] || return 0
+    say "Regenerating what both sides changed: ${stale[*]}"
+    (cd "$tree" && bash tools/generate-contracts.sh "${stale[@]}" >&2) ||
+        die "regenerating ${stale[*]} failed after the rebase; fix it in $tree, run tools/generate-contracts.sh ${stale[*]}, commit, then run land again"
+    git -C "$tree" add -- "${stale[@]}"
+    git -C "$tree" diff --cached --quiet && return 0
+    git -C "$tree" commit --quiet -m 'Regenerate the contract files after the rebase' >&2
+    say "Committed $(git -C "$tree" log -1 --format='%h %s')."
+}
 # Where this machine serves main's Storybook on the tailnet, a landing that
 # changed dashboard/ builds it again; the script decides both, and does
 # nothing elsewhere. The change is on main by now, so a refresh that fails is

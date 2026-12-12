@@ -696,7 +696,9 @@ address it prints, so he can watch the change from his phone; stop it with
 `--real`, which shows real chat history to the whole tailnet, unless he asks.
 
 Land finished work with `tools/worktree.sh land NAME --wait`. It rebases onto
-`origin/main`, runs `tools/pre-push.sh`, pushes the branch, opens its pull
+`origin/main` (a conflict only in generated contract files is resolved, and
+each generated file both sides changed is regenerated and committed; see
+`tools/generate-contracts.sh`), runs `tools/pre-push.sh`, pushes the branch, opens its pull
 request and puts it in the merge queue, then follows it until `main` has the
 change. The queue runs the required checks on your commits rebased onto `main`
 and whatever is queued ahead, which takes about twenty minutes for a Rust

@@ -708,8 +708,9 @@ tools/worktree.sh done search-fix
   prints the pull request's address and returns; with it, it follows the pull
   request until it is merged, or
   says why it was not and exits non-zero. A rebase conflict is left in the
-  worktree to resolve. The worktree stays until `done`. See
-  [The merge queue](#the-merge-queue).
+  worktree to resolve, unless it is only in generated contract files; see
+  [Generated files in a rebase](#generated-files-in-a-rebase). The worktree
+  stays until `done`. See [The merge queue](#the-merge-queue).
 - `land NAME --direct` pushes straight to `main`, past the queue. It is for
   emergencies and works only for an administrator.
 - `pr NAME` pushes the branch and opens a pull request with
@@ -828,6 +829,48 @@ http://xenia.example.ts.net:5242/demo/
 Previews are plain HTTP inside the tailnet. Stop one when the work is done;
 `previews` shows what is still running.
 
+### Generated files in a rebase
+
+Several files are generated from Rust definitions and committed by every
+branch that changes what they describe, so two such branches used to conflict
+in them on every landing. `tools/generate-contracts.sh` (`just
+generate-contracts`) rewrites them, all or the ones named:
+
+| File | Written by |
+|---|---|
+| `plugins/mash/skills/history/SKILL.md`, `contract.json` | `tools/generate-history-skill.sh` |
+| `docs/tools.md` | mash-mcp's `tool_reference_is_current` with `MASH_WRITE_TOOL_REFERENCE=1` |
+| `dashboard/openapi.json`, `dashboard/src/lib/contract.ts` | mash-dash's `committed_contract_matches_the_routes` with `MASH_WRITE_CONTRACT=1`, then `openapi-typescript` (`pnpm contract`) |
+| `docs/internal/shared-server-openapi.json` | mash-server's `committed_server_contract_matches_the_routes` with `MASH_WRITE_CONTRACT=1` |
+
+`land` uses it around its rebase:
+
+- **A conflict only in those files** is resolved: the replayed commit keeps
+  its own copy and the rebase continues. A conflict in any other file stops
+  the rebase as before.
+- **A release's kept service contract**
+  (`crates/mash-server/compatibility/protocol-N.json`) is not generated: it is
+  what the latest release at that protocol promised, and rewriting it from the
+  current routes would leave the compatibility test nothing to compare with. A
+  conflict there keeps `main`'s copy, which the branch's routes must still
+  satisfy. It is written again before a release, which `tools/release.sh`
+  refuses until it is.
+- **After the rebase**, each generated file that both the branch and the
+  commits it was rebased over changed is regenerated, whether or not it
+  conflicted (a clean textual merge of two generated files is not a generated
+  file), and committed as "Regenerate the contract files after the rebase".
+  The Rust builds go to the worktree's own target through `agent-test`, as the
+  pre-push check's do; a generated file only one side changed is left alone.
+- **It names what the rebase brought in**: how many files `main` changed
+  since the branch's previous base, the `git diff --name-only` that lists
+  them, and those the branch changes too. Re-verify those; see "What an
+  iteration runs" in [verification](verification.md#what-an-iteration-runs).
+
+A Git merge driver was the alternative. It would need configuring in every
+clone, would run during the merge queue's own rebase where nothing can build,
+and could only pick a side; regenerating after the rebase gives the file the
+generator would write for the combined code.
+
 ### The pre-push check
 
 `tools/pre-push.sh` runs the checks that most often turned CI red, only for the
@@ -881,7 +924,8 @@ linear. No review is required. `land` is the way in:
 tools/worktree.sh land search-fix --wait
 ```
 
-1. `land` rebases the branch, runs the pre-push check, pushes `work/NAME` and
+1. `land` rebases the branch (regenerating contract files both sides
+   changed), runs the pre-push check, pushes `work/NAME` and
    opens the pull request. Its description carries the marker `[merge queue]`,
    which makes the pull request's own CI run skip every expensive job: the
    queue is about to run them on the commit that matters. The required checks
