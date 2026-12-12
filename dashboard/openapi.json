@@ -12345,7 +12345,7 @@
           },
           "project": {
             "default": "",
-            "description": "Comma-separated recorded working directories.",
+            "description": "Comma-separated projects: each a project's key or name, with every\naddress and folder it is known by, or an absolute folder for exactly\nthat working directory.",
             "type": "string"
           },
           "provider": {
@@ -16760,12 +16760,12 @@
             "style": "form"
           },
           {
-            "description": "Comma-separated recorded working directories.",
+            "description": "Comma-separated projects: each a project's key or name, with every\naddress and folder it is known by, or an absolute folder for exactly\nthat working directory.",
             "in": "query",
             "name": "project",
             "schema": {
               "default": "",
-              "description": "Comma-separated recorded working directories.",
+              "description": "Comma-separated projects: each a project's key or name, with every\naddress and folder it is known by, or an absolute folder for exactly\nthat working directory.",
               "type": "string"
             },
             "style": "form"
