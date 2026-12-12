@@ -115,9 +115,11 @@ impl MemoryFacts {
             .iter_mut()
             .flat_map(|change| [&mut change.was, &mut change.now]);
         let ended = self.ended.iter_mut().map(|ended| &mut ended.record);
+        let leaned = self.leaned_on.iter_mut().flatten();
         settled
             .chain(changed)
             .chain(ended)
+            .chain(leaned.map(|leaned| &mut leaned.record))
             .map(|record| Slot {
                 field: String::new(),
                 words: record.statement.clone(),
