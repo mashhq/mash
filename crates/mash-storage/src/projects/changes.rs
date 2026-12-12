@@ -69,6 +69,22 @@ pub enum Change {
 }
 
 impl Change {
+    /// The identifiers the change names.
+    pub fn identifiers(&self) -> Vec<&Identifier> {
+        match self {
+            Self::Attach { identifier, .. } | Self::Detach { identifier } => vec![identifier],
+            Self::Split { identifiers, .. } => identifiers.iter().collect(),
+            Self::KeepSeparate { identifier, other } | Self::AskAgain { identifier, other } => {
+                vec![identifier, other]
+            }
+            Self::Create { .. }
+            | Self::Rename { .. }
+            | Self::Restyle { .. }
+            | Self::Merge { .. }
+            | Self::Restore { .. } => Vec::new(),
+        }
+    }
+
     pub const fn name(&self) -> &'static str {
         match self {
             Self::Create { .. } => "create",

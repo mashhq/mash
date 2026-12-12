@@ -64,6 +64,23 @@ impl Registry {
         self.identifiers.get(key).map(|held| held.project.as_str())
     }
 
+    /// The project a sighting belongs to as things are, attaching nothing:
+    /// its address's, else its folder's.
+    pub fn lookup(&self, sighting: &Sighting) -> Option<&str> {
+        let key = |kind, node: &str, value: &String| Key {
+            kind,
+            node: node.to_owned(),
+            value: value.clone(),
+        };
+        let address = sighting.address.as_ref();
+        let folder = sighting.folder.as_ref();
+        address
+            .and_then(|value| self.project_of(&key(Kind::Repository, "", value)))
+            .or_else(|| {
+                folder.and_then(|value| self.project_of(&key(Kind::Folder, &sighting.node, value)))
+            })
+    }
+
     /// The repository addresses of a project.
     pub fn addresses<'a>(&'a self, project: &'a str) -> impl Iterator<Item = &'a str> {
         self.identifiers

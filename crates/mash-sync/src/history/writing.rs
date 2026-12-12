@@ -213,8 +213,9 @@ pub(super) async fn finish_chat(
         .bind(&identity.node_id)
         .bind(&chat.id)
         .bind(fingerprint)
-        .execute(connection)
+        .execute(&mut *connection)
         .await
         .map_err(database)?;
-    Ok(())
+    // Derived like turns: the chat's project, from what was uploaded.
+    super::projects::assign::chat(connection, identity, &chat.id).await
 }

@@ -265,6 +265,10 @@ pub struct Record {
     /// How often it was read, when the request asked with `reads`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reads: Option<Reads>,
+    /// The project it belongs to, derived from its scope: `scope` stays the
+    /// address, folder or chat it was saved under.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project: Option<crate::projects::Reference>,
 }
 
 impl Change {

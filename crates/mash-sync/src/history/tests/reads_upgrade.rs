@@ -49,9 +49,9 @@ async fn earlier_schema(scratch: &Scratch) -> PgPool {
 async fn stored(scratch: &Scratch) -> serde_json::Value {
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
-             'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
+             'records',(SELECT jsonb_agg(to_jsonb(r)-'project_id' ORDER BY id) FROM mash.records r),
              'revisions',(SELECT jsonb_agg(to_jsonb(v) ORDER BY record_id,revision) FROM mash.record_revisions v),
-             'usage',(SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM mash.usage_events u))",
+             'usage',(SELECT jsonb_agg(to_jsonb(u)-'project_id' ORDER BY id) FROM mash.usage_events u))",
     )
     .fetch_one(&scratch.administrator)
     .await
@@ -85,10 +85,9 @@ async fn postgres_history_schema_30_adds_the_read_signal_views_and_keeps_every_r
         assert_eq!(stored(scratch).await, before);
         // The released views keep every column in place.
         assert_eq!(columns(scratch, "mash_analytics_v1.usage").await, usage);
-        assert_eq!(
-            columns(scratch, "mash_analytics_v1.memory_records").await,
-            records
-        );
+        // A later schema appends to this one.
+        let now = columns(scratch, "mash_analytics_v1.memory_records").await;
+        assert_eq!(now[..records.len()], records[..]);
         // The restricted reader sees the new views and still not the table.
         let granted: Vec<(String, bool)> = sqlx::query_as(
             "SELECT relation, has_table_privilege('mash_analytics_reader', relation, 'SELECT')

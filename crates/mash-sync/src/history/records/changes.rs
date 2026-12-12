@@ -203,10 +203,12 @@ async fn create(
         records::Scope::LocalProject { path } => *path = crate::redaction::Policy::ON.text(path),
         records::Scope::Personal | records::Scope::Chat { .. } => {}
     }
-    sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,display_scope,revision,analytical_nul) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8)")
+    // Derived, never sent: the scope stays what the caller named.
+    let project = crate::history::projects::assign::scope(connection, identity, scope).await?;
+    sqlx::query("INSERT INTO mash.records(group_id,node_id,id,owner,kind,scope,display_scope,revision,analytical_nul,project_id) VALUES($1,$2,$3,$4,$5,$6,$7,1,$8,$9)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).bind(owner).bind(body.details.kind())
         .bind(records::encode(scope)?).bind(records::encode(&crate::history::value::analytical_json(&display)?)?)
-        .bind(crate::history::value::contains_nul(scope)?).execute(&mut *connection).await.map_err(database)?;
+        .bind(crate::history::value::contains_nul(scope)?).bind(project).execute(&mut *connection).await.map_err(database)?;
     mutation::insert_revision(connection, identity, id, 1, body, sources, timestamp).await
 }
 

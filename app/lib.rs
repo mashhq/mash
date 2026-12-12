@@ -51,6 +51,7 @@ pub mod observability {
 }
 #[cfg(test)]
 mod progress_tests;
+pub use mash_storage::projects;
 pub use mash_storage::records;
 pub mod remote;
 pub mod runtime;

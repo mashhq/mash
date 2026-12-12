@@ -58,7 +58,9 @@ impl HistoryStore {
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
-        let mut found = candidates(&mut transaction, identity, request).await?;
+        let project =
+            crate::history::projects::of_scope(&mut transaction, identity, &request.scope).await?;
+        let mut found = candidates(&mut transaction, identity, request, project.as_ref()).await?;
         let scan_limited = found.len() > SCAN;
         found.truncate(SCAN);
         let scanned = found.len();
@@ -132,6 +134,7 @@ impl HistoryStore {
             truncated: listed.omitted > 0,
             local_node: Some(identity.node_id.clone()),
             index: Some(listed),
+            project: project.map(|project| project.reference),
         })
     }
 }
@@ -182,13 +185,18 @@ async fn candidates(
     connection: &mut PgConnection,
     identity: &Identity,
     request: &Request,
+    project: Option<&crate::history::projects::Scoped>,
 ) -> Result<Vec<Candidate>, AppError> {
     // Paths and chats name one machine; a repository or the person does not.
     let group = request.machines == Machines::Group;
-    let shared = group && matches!(request.scope, Scope::Repository { .. } | Scope::Personal);
-    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=$3 AND (r.node_id=$2 OR $6)) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY r.scope<>$3,v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
+    // A project's records come from wherever they were saved.
+    let shared = group
+        && (project.is_some()
+            || matches!(request.scope, Scope::Repository { .. } | Scope::Personal));
+    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND (((r.scope=$3 OR ($8::text IS NOT NULL AND r.project_id=$8 AND r.scope NOT LIKE '{_kind_:_chat_%')) AND (r.node_id=$2 OR ($6 AND ($9 OR r.scope NOT LIKE '{_kind_:_local_project_%')))) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY (r.scope=$5 AND $3<>$5),v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
         .bind(&identity.group_id).bind(&identity.node_id).bind(encode(&request.scope)?).bind(request.include_personal).bind(encode(&Scope::Personal)?)
-        .bind(shared).bind(group)
+        .bind(shared).bind(group).bind(project.map(|project| project.reference.id.as_str()))
+        .bind(project.is_some_and(|project| project.folders_travel))
         .fetch_all(connection).await.map_err(database)
 }
 

@@ -73,7 +73,7 @@ async fn schema_24(scratch: &Scratch) -> PgPool {
 async fn history(scratch: &Scratch) -> serde_json::Value {
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
-             'chats',(SELECT jsonb_agg(to_jsonb(c)-'started'-'started_via' ORDER BY id)
+             'chats',(SELECT jsonb_agg(to_jsonb(c)-'started'-'started_via'-'project_id'-'checkout_root'-'checkout_main' ORDER BY id)
                       FROM mash.chats c),
              'messages',(SELECT jsonb_agg(to_jsonb(m) ORDER BY id) FROM mash.messages m),
              'payloads',(SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM mash.message_payloads p))",
@@ -139,8 +139,12 @@ async fn postgres_history_schema_25_upgrades_24_in_place_and_keeps_history() {
         .await
         .unwrap();
         // The view keeps every earlier column in place and appends the start.
+        let at = columns
+            .iter()
+            .position(|name| name == "is_subagent")
+            .unwrap();
         assert_eq!(
-            columns[columns.len() - 4..],
+            columns[at..at + 4],
             ["is_subagent", "analytical_nul", "started", "started_via"]
         );
 

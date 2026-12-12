@@ -171,8 +171,17 @@ pub(in crate::history) async fn purge(
     .map_err(database)?;
     sqlx::query("DELETE FROM mash.record_links WHERE group_id=$1 AND node_id=$2 AND (source_id=$3 OR target_id=$3)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).execute(&mut *connection).await.map_err(database)?;
-    sqlx::query("UPDATE mash.records SET forgotten=true,revision=revision+1,scope='null',display_scope='null' WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    let scope: Option<String> = sqlx::query_scalar("SELECT scope FROM mash.records WHERE group_id=$1 AND node_id=$2 AND id=$3 AND NOT forgotten")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(id).fetch_optional(&mut *connection).await.map_err(database)?;
+    sqlx::query("UPDATE mash.records SET forgotten=true,revision=revision+1,scope='null',display_scope='null',project_id=NULL WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).execute(&mut *connection).await.map_err(database)?;
     crate::history::usage::forget_record(connection, &identity.group_id, &identity.node_id, id)
-        .await
+        .await?;
+    // What only this record told Mash about a project goes with it.
+    let named: Vec<crate::projects::Key> = scope
+        .and_then(|scope| records::decode::<records::Scope>(&scope).ok())
+        .and_then(|scope| crate::projects::Key::of_scope(&scope, &identity.node_id))
+        .into_iter()
+        .collect();
+    crate::history::projects::forget::prune(connection, identity, &named).await
 }

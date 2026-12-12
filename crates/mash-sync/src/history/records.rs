@@ -34,7 +34,7 @@ pub(super) use search_text::refresh as renew_search_key;
 #[cfg(test)]
 mod search_tests;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 mod validity;
 #[cfg(test)]
 mod validity_tests;

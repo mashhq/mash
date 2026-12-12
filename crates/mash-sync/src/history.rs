@@ -14,6 +14,7 @@ mod head;
 mod supported;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
+mod projects;
 mod reading;
 mod records;
 mod rows;

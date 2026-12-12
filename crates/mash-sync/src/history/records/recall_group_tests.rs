@@ -180,11 +180,27 @@ async fn postgres_recall_reaches_the_groups_machines_but_not_their_paths() {
     assert_eq!(shared.agent, Some(crate::provider::Provider::Codex));
     // Its evidence is the person's message at 1000 ms; it has not ended.
     assert_eq!((shared.valid_from, shared.valid_until), (Some(1000), None));
-    assert!(
-        recall(&store, &desktop, &request(project))
-            .await
-            .records
-            .is_empty()
+    // The desktop's own checkout of the project names the same project: its
+    // memory, and still not what the laptop saved under its path.
+    let by_path = recall(&store, &desktop, &request(project.clone())).await;
+    assert_eq!(statements(&by_path), statements(&found));
+    // The laptop recalls its own path's record with the project's.
+    let at_home = recall(&store, &laptop, &request(repository())).await;
+    assert_eq!(
+        statements(&at_home),
+        [
+            ("Use stock PostgreSQL".into(), Some("laptop".into())),
+            ("Build in /scratch".into(), Some("laptop".into())),
+            ("Keep tests bounded".into(), Some("desktop".into())),
+        ]
+    );
+    // A path no project is known by stays its machine's.
+    let stray = Scope::LocalProject {
+        path: "/home/person/elsewhere".into(),
+    };
+    assert_eq!(
+        statements(&recall(&store, &desktop, &request(stray)).await),
+        []
     );
     let personal = recall(&store, &desktop, &request(Scope::Personal)).await;
     assert_eq!(

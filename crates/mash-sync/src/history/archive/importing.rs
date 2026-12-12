@@ -50,6 +50,8 @@ impl HistoryStore {
         reader.finish(&request.digest).await?;
         super::memory::verify(&mut transaction, identity).await?;
         validate_history(&mut transaction, identity).await?;
+        // Chats were assigned as they were written; records were restored as rows.
+        crate::history::projects::assign::records(&mut transaction, identity).await?;
         super::sources::preserve_unknown_coverage(&mut transaction, identity, &header).await?;
         sqlx::query("UPDATE mash.machines SET record_owner=$3,record_revision=$4 WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&header.record_owner).bind(header.record_revision)

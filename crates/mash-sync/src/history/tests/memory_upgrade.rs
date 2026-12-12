@@ -54,10 +54,10 @@ async fn earlier_schema(scratch: &Scratch) -> PgPool {
 async fn records(scratch: &Scratch) -> serde_json::Value {
     sqlx::query_scalar(
         "SELECT jsonb_build_object(
-             'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
+             'records',(SELECT jsonb_agg(to_jsonb(r)-'project_id' ORDER BY id) FROM mash.records r),
              'revisions',(SELECT jsonb_agg(to_jsonb(v)-'search_text' ORDER BY record_id,revision) FROM mash.record_revisions v),
              'links',(SELECT jsonb_agg(to_jsonb(l)-'linked_at' ORDER BY source_id) FROM mash.record_links l),
-             'chats',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM mash.chats c))",
+             'chats',(SELECT jsonb_agg(to_jsonb(c)-'project_id'-'checkout_root'-'checkout_main' ORDER BY id) FROM mash.chats c))",
     )
     .fetch_one(&scratch.administrator)
     .await
