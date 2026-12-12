@@ -2633,6 +2633,139 @@
         ],
         "type": "object"
       },
+      "Chapter": {
+        "description": "One chapter: a run of the chat's messages in order.",
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/ChapterBoundary"
+          },
+          "first_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message_id": {
+            "description": "Its first message, where reading it starts.",
+            "type": "string"
+          },
+          "messages": {
+            "description": "Messages it holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opening": {
+            "description": "The first substantive request the person typed in it, masked and cut\nshort: a quote of what they asked, not a name for the chapter.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When its first message was written, in milliseconds since the epoch.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "A name a model wrote for it, when the person asked for one. Nothing\nwrites one yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turns": {
+            "description": "Turns it holds, when the chapters divide turns.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message_id",
+          "first_ordinal",
+          "last_ordinal",
+          "messages",
+          "boundary"
+        ],
+        "type": "object"
+      },
+      "ChapterBasis": {
+        "description": "What the chapters were found from.",
+        "oneOf": [
+          {
+            "const": "similarity",
+            "description": "Long pauses and changes in meaning, read from the search index's\nstored message vectors.",
+            "type": "string"
+          },
+          {
+            "const": "pauses",
+            "description": "Long pauses only: the chat's vectors were not available.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChapterBoundary": {
+        "description": "What started a chapter.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "The chat's start.",
+            "type": "string"
+          },
+          {
+            "const": "pause",
+            "description": "The person came back after four hours or more.",
+            "type": "string"
+          },
+          {
+            "const": "shift",
+            "description": "The conversation's subject moved.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChapterUnit": {
+        "description": "What a chat's chapters divide.",
+        "oneOf": [
+          {
+            "const": "turns",
+            "description": "The person's turns.",
+            "type": "string"
+          },
+          {
+            "const": "messages",
+            "description": "The agent's messages, in a chat that is one or two long agent runs.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChaptersParams": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "Chart": {
         "additionalProperties": false,
         "description": "Renderer-neutral chart hint: which result columns to draw and how.\n\nMash returns the data and this hint; each surface draws it with its own\ntools. Columns name the result's columns. Draw rows in their returned\norder (the query's ORDER BY is the sort), except a heatmap's numeric and\ndate axes, which ascend. Stacked kinds stack the y values of each color\ngroup from zero. `x_title` and `y_title` name the axes and carry units,\nfor example \"Seconds\".",
@@ -3005,6 +3138,40 @@
           "source_id",
           "id",
           "agent"
+        ],
+        "type": "object"
+      },
+      "ChatChapters": {
+        "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on.",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ChapterBasis"
+          },
+          "chapters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Chapter"
+            },
+            "type": "array"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "notice": {
+            "description": "Why the chapters may be fewer than usual, such as search vectors not\nbeing available for this chat yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ChapterUnit"
+          }
+        },
+        "required": [
+          "chat_id",
+          "unit",
+          "basis"
         ],
         "type": "object"
       },
@@ -15328,6 +15495,17 @@
       "ViewResponse": {
         "description": "Where a view's messages sit in their chat, so a short window is not\nmistaken for the whole conversation.",
         "properties": {
+          "chapters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatChapters"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The places the chat moved on, each with its first message and\nordinals, when it has any. Only `view` reads them."
+          },
           "chat_id": {
             "description": "The chat the viewed message belongs to.",
             "type": "string"
@@ -15800,6 +15978,53 @@
           }
         },
         "summary": "One retained attachment of a message, as its bytes."
+      }
+    },
+    "/api/chapters": {
+      "get": {
+        "operationId": "getApiChapters",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChapters"
+                }
+              }
+            },
+            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The places one chat moved on."
       }
     },
     "/api/chat": {

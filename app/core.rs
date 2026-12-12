@@ -355,8 +355,13 @@ async fn dispatch(
         } => search::live(configuration, query, limit, *filters)
             .await
             .map(Response::Search),
-        Operation::ChatContext { id, context, node } | Operation::View { id, context, node } => {
-            inspection::view(configuration, id, context, node)
+        Operation::ChatContext { id, context, node } => {
+            inspection::view(configuration, id, context, node, false)
+                .await
+                .map(Response::View)
+        }
+        Operation::View { id, context, node } => {
+            inspection::view(configuration, id, context, node, true)
                 .await
                 .map(Response::View)
         }
@@ -368,6 +373,9 @@ async fn dispatch(
         } => inspection::chat_messages(configuration, chat_id, offset, limit, node)
             .await
             .map(Response::View),
+        Operation::Chapters { chat_id, node } => inspection::chapters(configuration, chat_id, node)
+            .await
+            .map(Response::Chapters),
         Operation::Status { coverage, project } => {
             inspection::status(configuration, coverage, project.as_deref())
                 .await

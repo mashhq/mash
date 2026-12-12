@@ -2,9 +2,11 @@
 use super::{ViewResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 
+mod chapters;
 mod memory;
 mod reread;
 mod status;
+pub(super) use chapters::chapters;
 pub use memory::ProjectMemory;
 pub use reread::Reread;
 pub(super) use status::status;
@@ -51,6 +53,7 @@ pub(super) async fn view(
     id: String,
     context: u32,
     node: Option<String>,
+    with_chapters: bool,
 ) -> Result<ViewResponse, AppError> {
     let node = source_node(configuration, node)?;
     let mut window = shared::view(required_shared(configuration)?, &node, &id, context).await?;
@@ -58,7 +61,14 @@ pub(super) async fn view(
         return Err(unmatched_message(configuration, &node, &id).await?);
     }
     mask_messages(configuration, &mut window.messages);
-    Ok(ViewResponse::window(id, window.chat, window.messages))
+    let found = if with_chapters {
+        chapters::beside_view(configuration, &node, window.chat.as_ref()).await
+    } else {
+        None
+    };
+    let mut view = ViewResponse::window(id, window.chat, window.messages);
+    view.chapters = found;
+    Ok(view)
 }
 
 async fn unmatched_message(

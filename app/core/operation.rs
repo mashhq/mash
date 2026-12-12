@@ -26,6 +26,7 @@ impl Operation {
             Self::Search { .. } => "search",
             Self::LiveSearch { .. } => "live_search",
             Self::View { .. } | Self::ChatMessages { .. } | Self::ChatContext { .. } => "view",
+            Self::Chapters { .. } => "chapters",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
@@ -95,6 +96,7 @@ impl Operation {
             | Self::LiveSearch { .. }
             | Self::View { .. }
             | Self::ChatMessages { .. }
+            | Self::Chapters { .. }
             | Self::Status { .. }
             | Self::Doctor
             | Self::Installation { .. }

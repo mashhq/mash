@@ -2,6 +2,7 @@
 use super::{Chat, Detail, Response, Search, SearchResults, Status};
 use crate::search_results::{ChatMetadata, MessageReference, lookup::Lookup};
 
+mod chapters;
 mod operations;
 mod status;
 use status::status;
@@ -224,6 +225,7 @@ pub fn render(
         Response::Doctor(value) => out.push_str(&value.text()?),
         Response::Init(value) => json(&mut out, "Init", value)?,
         Response::View(value) => operations::view(&mut out, value)?,
+        Response::Chapters(value) => json(&mut out, "Chapters", value)?,
         Response::Index(value) => operations::index(&mut out, value)?,
         Response::Forget(value) => {
             line(
