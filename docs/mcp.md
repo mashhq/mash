@@ -40,7 +40,8 @@ client again after each Mash upgrade so that it starts the new executable.
 
 ## What your agent can do
 
-Your agent can search chats, list conversations, read messages and available
+Your agent can search chats, list conversations, read messages (`view` takes
+a message ID, or a chat ID to open that chat at its first message) and available
 attachments, and check whether history is current. It can also refresh history,
 forget a chat, make backups, or download optional models when you request it.
 The [MCP tool reference](tools.md) lists every tool and its parameters.

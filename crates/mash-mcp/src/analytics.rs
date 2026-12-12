@@ -25,7 +25,7 @@ pub(super) struct QuerySilver {
 #[derive(Deserialize, serde::Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct View {
-    /// Copy lookup.view from a search hit or `list_chats` row; id is a message ID, not a chat ID.
+    /// Copy lookup.view from a search hit or `list_chats` row; id is a message ID, or a chat ID, which opens the chat at its first message.
     pub(super) id: String,
     /// Number of adjacent messages on each side (default 0); message bodies are never truncated.
     pub(super) context: Option<u32>,

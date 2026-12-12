@@ -48,6 +48,8 @@ pub(super) async fn get_attachment(
     .await
 }
 
+/// `id` names a message, or a chat, which opens at its first message: the
+/// same window that message's own ID gives.
 pub(super) async fn view(
     configuration: &ResolvedConfig,
     id: String,
@@ -56,9 +58,17 @@ pub(super) async fn view(
     with_chapters: bool,
 ) -> Result<ViewResponse, AppError> {
     let node = source_node(configuration, node)?;
-    let mut window = shared::view(required_shared(configuration)?, &node, &id, context).await?;
+    let server = required_shared(configuration)?;
+    let mut window = shared::view(server, &node, &id, context).await?;
     if window.messages.is_empty() {
-        return Err(unmatched_message(configuration, &node, &id).await?);
+        let first = first_message(configuration, &node, &id).await?;
+        window = shared::view(server, &node, &first, context).await?;
+        if window.messages.is_empty() {
+            // Forgotten between the two reads.
+            return Err(AppError::not_found(format!(
+                "chat {id:?} on machine {node:?} no longer has its first message {first:?}; view it again"
+            )));
+        }
     }
     mask_messages(configuration, &mut window.messages);
     let found = if with_chapters {
@@ -71,11 +81,12 @@ pub(super) async fn view(
     Ok(view)
 }
 
-async fn unmatched_message(
+/// The first message of the chat `id` names, for an ID that is no message.
+async fn first_message(
     configuration: &ResolvedConfig,
     node: &str,
     id: &str,
-) -> Result<AppError, AppError> {
+) -> Result<String, AppError> {
     let window = shared::chat_page(
         required_shared(configuration)?,
         &shared::protocol::ChatPage {
@@ -86,17 +97,15 @@ async fn unmatched_message(
         },
     )
     .await?;
-    let message = match (window.chat, window.messages.first()) {
-        (Some(_), Some(first)) => format!(
-            "{id:?} identifies a chat on machine {node:?}. Use message ID {:?} to open its first message.",
-            first.id
-        ),
-        (Some(_), None) => format!("chat {id:?} on machine {node:?} retains no messages"),
-        (None, _) => format!(
-            "machine {node:?} has no message with ID {id:?}; view requires a message ID. Use lookup.view from a chat or search result."
-        ),
-    };
-    Ok(AppError::not_found(message))
+    match (window.chat, window.messages.into_iter().next()) {
+        (Some(_), Some(first)) => Ok(first.id),
+        (Some(_), None) => Err(AppError::not_found(format!(
+            "chat {id:?} on machine {node:?} retains no messages"
+        ))),
+        (None, _) => Err(AppError::not_found(format!(
+            "machine {node:?} has no message or chat with ID {id:?}. Use lookup.view from a chat or search result."
+        ))),
+    }
 }
 
 pub(super) async fn chat_messages(

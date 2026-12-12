@@ -96,10 +96,10 @@ async fn cli_lists_metadata_with_typed_filters_without_installed_models() {
 }
 
 /// S-001/S-002/S-003: list-chats rows name a message `view` accepts, a chat ID
-/// or unknown ID is a typed not-found error with a non-zero exit, and help
-/// describes the argument.
+/// opens the chat at its first message, an unknown ID is a typed not-found
+/// error with a non-zero exit, and help describes the argument.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-async fn cli_view_reads_list_chats_lookup_and_rejects_chat_and_unknown_ids() {
+async fn cli_view_reads_list_chats_lookup_and_chat_ids_and_rejects_unknown_ids() {
     let fixture = Fixture::new().await;
     fixture.service.seed(&chat(false)).await;
     let listed = fixture.json(&["list-chats"]);
@@ -132,24 +132,21 @@ async fn cli_view_reads_list_chats_lookup_and_rejects_chat_and_unknown_ids() {
     assert_eq!(all["messages"].as_array().unwrap().len(), 2, "{all}");
     assert_eq!(all["omitted_before"], 0, "{all}");
     assert!(all.get("notice").is_none(), "{all}");
-    for (id, expected) in [
-        ("session", "identifies a chat"),
-        ("no-such-thing", "no message with ID"),
-    ] {
-        let output = fixture
-            .command(&["view", id, "--context", "10"])
-            .output()
-            .unwrap();
-        assert_eq!(output.status.code(), Some(13), "{id}");
-        assert!(output.stdout.is_empty(), "{id}");
-        assert_eq!(error_kind(&output), "not-found", "{id}");
-        let error: Value = serde_json::from_slice(&output.stderr).unwrap();
-        let message = error["error"]["message"].as_str().unwrap();
-        assert!(message.contains(expected), "{id}: {message}");
-        if id == "session" {
-            assert!(message.contains("\"message\""), "{message}");
-        }
-    }
+    // A chat ID opens the chat at its first message, with the same window.
+    let by_chat = fixture.json(&["view", "session", "--context", "1"]);
+    assert_eq!(by_chat["id"], "session", "{by_chat}");
+    assert_eq!(by_chat["messages"], all["messages"], "{by_chat}");
+    assert_eq!(by_chat["messages"][0]["id"], "message", "{by_chat}");
+    let output = fixture
+        .command(&["view", "no-such-thing", "--context", "10"])
+        .output()
+        .unwrap();
+    assert_eq!(output.status.code(), Some(13));
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "");
+    assert_eq!(error_kind(&output), "not-found");
+    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+    let message = error["error"]["message"].as_str().unwrap();
+    assert!(message.contains("no message or chat with ID"), "{message}");
     let output = Command::cargo_bin("mash")
         .unwrap()
         .args(["view", "--help"])
