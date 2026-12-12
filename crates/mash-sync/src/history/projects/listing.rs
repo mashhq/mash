@@ -17,7 +17,14 @@ struct Held {
 
 /// One machine's chats in one folder under one address: how many, and when
 /// the last one was.
-type Chats = (String, Option<Vec<u8>>, Option<Vec<u8>>, i64, i64);
+type Chats = (
+    String,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    Option<Vec<u8>>,
+    i64,
+    i64,
+);
 /// The projects a folder's chats ran under, each with its last chat's time.
 type Folders = BTreeMap<(String, String), BTreeMap<Key, i64>>;
 
@@ -42,7 +49,7 @@ impl HistoryStore {
             .bind(group).fetch_all(&mut *transaction).await.map_err(database)?;
         let scopes: Vec<(String, String, i64)> = sqlx::query_as("SELECT node_id,scope,count(*) FROM mash.records WHERE group_id=$1 AND NOT forgotten AND (scope LIKE '{_kind_:_repository_%' OR scope LIKE '{_kind_:_local_project_%') GROUP BY 1,2")
             .bind(group).fetch_all(&mut *transaction).await.map_err(database)?;
-        let chats: Vec<Chats> = sqlx::query_as("SELECT node_id,project,repository,count(*),max(coalesce(updated_at,created_at,0)) FROM mash.chats WHERE group_id=$1 GROUP BY 1,2,3")
+        let chats: Vec<Chats> = sqlx::query_as("SELECT node_id,project,main_project,repository,count(*),max(coalesce(updated_at,created_at,0)) FROM mash.chats WHERE group_id=$1 GROUP BY 1,2,3,4")
             .bind(group).fetch_all(&mut *transaction).await.map_err(database)?;
         transaction.commit().await.map_err(database)?;
 
@@ -156,14 +163,15 @@ fn worth_a_look(
 /// ran under.
 fn count_chats(known: &Aliases, chats: Vec<Chats>, held: &mut BTreeMap<Key, Held>) -> Folders {
     let mut folders = Folders::new();
-    for (node, path, repository, count, at) in chats {
+    for (node, path, main, repository, count, at) in chats {
         let folder = text(path.as_ref()).and_then(project::folder);
         let address = text(repository.as_ref()).and_then(project::address);
-        let key = match (&address, &folder) {
-            (Some(address), _) => Key::repository(address),
-            (None, Some(folder)) => Key::folder(&node, folder),
-            (None, None) => None,
-        };
+        let key = crate::projects::chats::of_chat(
+            &node,
+            text(path.as_ref()),
+            text(main.as_ref()),
+            text(repository.as_ref()),
+        );
         let Some(project) = key.map(|key| known.project_of(&key)) else {
             continue;
         };

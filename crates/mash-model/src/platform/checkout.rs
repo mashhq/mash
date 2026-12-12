@@ -47,6 +47,38 @@ fn main_of(common: &str, toplevel: &str) -> Option<String> {
     (Path::new(main) != Path::new(toplevel)).then(|| main.to_owned())
 }
 
+/// The top folder of the main checkout `directory` belongs to, when that is
+/// not `directory` itself: the main checkout of a linked worktree, or the
+/// top of the checkout a subfolder is in. Indexing records it beside a
+/// chat's own folder, so a chat in a worktree belongs to the project of its
+/// main checkout. Blocking, for the indexer's worker threads.
+pub fn main_folder(directory: &Path) -> Option<String> {
+    if !directory.is_absolute() {
+        return None;
+    }
+    let output = std::process::Command::new("git")
+        .args([
+            "rev-parse",
+            "--path-format=absolute",
+            "--show-toplevel",
+            "--git-common-dir",
+        ])
+        .current_dir(directory)
+        .stdin(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .output()
+        .ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    let text = String::from_utf8(output.stdout).ok()?;
+    let mut lines = text.lines().map(str::trim);
+    let (toplevel, common) = (lines.next()?, lines.next()?);
+    let top = main_of(common, toplevel).unwrap_or_else(|| toplevel.to_owned());
+    let key = crate::project::folder(&top)?;
+    (crate::project::folder(directory.to_str()?).as_deref() != Some(key.as_str())).then_some(top)
+}
+
 async fn git(directory: &Path, arguments: &[&str]) -> Option<String> {
     let command = tokio::process::Command::new("git")
         .args(arguments)
@@ -138,5 +170,19 @@ mod tests {
         );
         assert_eq!(there.origin, here.origin);
         assert_eq!(of(root.path()).await, None);
+
+        // Indexing records the main checkout beside a chat's folder: for a
+        // worktree and for a subfolder, never for the main checkout itself.
+        let main_of = |path: &Path| {
+            main_folder(path)
+                .as_deref()
+                .and_then(crate::project::folder)
+        };
+        assert_eq!(main_of(&linked), main_key);
+        std::fs::create_dir(linked.join("sub")).unwrap();
+        assert_eq!(main_of(&linked.join("sub")), main_key);
+        assert_eq!(main_of(&std::fs::canonicalize(&main).unwrap()), None);
+        assert_eq!(main_folder(root.path()), None);
+        assert_eq!(main_folder(Path::new("relative")), None);
     }
 }

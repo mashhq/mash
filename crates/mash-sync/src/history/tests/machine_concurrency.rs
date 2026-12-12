@@ -53,6 +53,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
                 source_session: None,
                 title: None,
                 project: None,
+                main_project: None,
                 repository: None,
                 created_at: None,
                 updated_at: None,

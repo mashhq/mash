@@ -83,6 +83,13 @@ pub struct Chat {
     pub source_session: Option<String>,
     pub title: Option<String>,
     pub project: Option<String>,
+    /// The top folder of the main checkout `project` belongs to, when that
+    /// is another folder: a linked worktree's main checkout, or the top of
+    /// the checkout a subfolder is in. Read with the user's own `git` when
+    /// the chat is indexed, so its project is the main checkout's. Older
+    /// clients never send it. No search document or fingerprint uses it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub main_project: Option<String>,
     pub repository: Option<String>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
@@ -182,6 +189,10 @@ impl Chat {
             source_session: chat.source.session.clone(),
             title: chat.title.clone(),
             project: chat.project.clone(),
+            main_project: chat
+                .project
+                .as_deref()
+                .and_then(crate::parsers::main_project),
             repository: chat.repository.clone(),
             created_at: chat.created_at,
             updated_at: chat.updated_at,

@@ -41,6 +41,7 @@ pub(super) fn begin() -> Command {
             source_session: Some("native-session".into()),
             title: Some("Service contract history".into()),
             project: Some("/fixture/project".into()),
+            main_project: None,
             repository: None,
             created_at: Some(1000),
             updated_at: Some(3000),

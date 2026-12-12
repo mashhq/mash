@@ -18,6 +18,7 @@ async fn seed(service: &Service, id: &str, marker: Option<Subagent>, sequence: &
             source_session: None,
             title: Some(format!("Title for {id}")),
             project: None,
+            main_project: None,
             repository: None,
             created_at: None,
             updated_at: None,

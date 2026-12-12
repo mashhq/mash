@@ -406,6 +406,18 @@ fn repository_origin(project: &str) -> Option<String> {
         .clone()
 }
 
+/// The main checkout a chat's folder belongs to, read once per folder.
+pub(crate) fn main_project(project: &str) -> Option<String> {
+    static CACHE: std::sync::OnceLock<
+        std::sync::Mutex<std::collections::HashMap<String, Option<String>>>,
+    > = std::sync::OnceLock::new();
+    let mut cache = CACHE.get_or_init(Default::default).lock().ok()?;
+    cache
+        .entry(project.to_owned())
+        .or_insert_with(|| mash_model::platform::checkout::main_folder(Path::new(project)))
+        .clone()
+}
+
 pub fn stable_id(domain: &str, parts: &[&str]) -> String {
     let mut hasher = blake3::Hasher::new();
     hasher.update(domain.as_bytes());

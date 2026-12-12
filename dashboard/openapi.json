@@ -2859,6 +2859,20 @@
               "null"
             ]
           },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "provider": {
             "$ref": "#/components/schemas/Provider"
           },
@@ -3077,6 +3091,20 @@
               "null"
             ]
           },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "provider": {
             "$ref": "#/components/schemas/Provider"
           },
@@ -3234,6 +3262,20 @@
             ]
           },
           "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
             "type": [
               "string",
               "null"

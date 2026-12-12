@@ -17,7 +17,9 @@ pub(super) struct SearchParams {
     pub(super) provider: String,
     /// Comma-separated machine (node) IDs.
     pub(super) machine: String,
-    /// Comma-separated recorded working directories.
+    /// Comma-separated projects: each a project's key or name, with every
+    /// address and folder it is known by, or an absolute folder for exactly
+    /// that working directory.
     pub(super) project: String,
     pub(super) days: Option<u32>,
     /// Search intent override. Omission uses the machine's configured default.
@@ -56,6 +58,7 @@ pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppErr
         let input = crate::chat_catalog::Request {
             provider,
             node: split(&params.machine),
+            project: split(&params.project),
             ..Default::default()
         };
         return Ok(Operation::ListChats {

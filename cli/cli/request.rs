@@ -362,7 +362,10 @@ pub(super) struct SearchArguments {
     role: Vec<crate::role::Role>,
     #[arg(long = "chat")]
     chat: Vec<String>,
-    /// Exact recorded working directory; repeat for alternatives.
+    /// A project, by its repository address (owner/name), its name, or
+    /// `machine:/folder`, with every address and folder it is known by; an
+    /// absolute folder is exactly that working directory. Repeat for
+    /// alternatives.
     #[arg(long)]
     project: Vec<String>,
     /// Exact Git origin URL; repeat for alternatives.

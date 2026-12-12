@@ -11,6 +11,7 @@ use crate::records::Scope;
 use mash_model::topic_icon::TopicIcon;
 
 pub mod aliases;
+pub mod chats;
 
 pub use aliases::Aliases;
 
@@ -83,7 +84,11 @@ impl Key {
     /// The key a stored label names.
     pub fn of_label(label: &str) -> Option<Self> {
         let folder = label.split_once(':').filter(|(node, path)| {
-            !node.is_empty() && !node.contains('/') && mash_model::project::folder(path).is_some()
+            // `https://…` is an address, not a machine called `https`.
+            !node.is_empty()
+                && !node.contains('/')
+                && !path.starts_with("//")
+                && mash_model::project::folder(path).is_some()
         });
         match folder {
             Some((node, path)) => Self::folder(node, path),

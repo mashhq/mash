@@ -43,6 +43,20 @@ pub struct Request {
     )]
     #[serde(deserialize_with = "crate::search_filter::one_or_many")]
     pub node: Vec<String>,
+    /// Only chats of these projects: a repository address in any spelling
+    /// (`owner/name`), a project's name, or `machine:/folder` for one without
+    /// a repository, each with every address and folder it is known by; or an
+    /// absolute folder for chats recorded in exactly that working directory.
+    #[arg(
+        long,
+        help = "Only chats of this project: its repository address (owner/name), its name, \
+                or an absolute folder for exactly that directory (repeatable)"
+    )]
+    #[serde(
+        deserialize_with = "crate::search_filter::one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub project: Vec<String>,
     /// Literal substring, ASCII case insensitive; no wildcard syntax. Omit when unused;
     /// supplied text must be nonempty, at most 4096 bytes, without control characters.
     #[schemars(length(min = 1, max = 4096))]
@@ -121,6 +135,7 @@ impl Default for Request {
         Self {
             provider: Vec::new(),
             node: Vec::new(),
+            project: Vec::new(),
             title_contains: None,
             exclude_subagents: false,
             after: None,
@@ -143,6 +158,7 @@ impl Request {
         }
         crate::search_filter::Filter::Provider(self.provider.clone()).validate()?;
         crate::search_filter::Filter::Node(self.node.clone()).validate()?;
+        crate::search_filter::Filter::Project(self.project.clone()).validate()?;
         if let Some(title) = &self.title_contains
             && (title.trim().is_empty()
                 || title.len() > 4096
@@ -163,6 +179,8 @@ impl Request {
             && (self.node.is_empty() || self.node.iter().any(|value| value == node))
     }
 
+    /// Every filter but `project`, which the service applies with the
+    /// group's aliases before a chat is collected.
     fn matches(&self, thread: &Chat) -> bool {
         (self.provider.is_empty() || self.provider.contains(&thread.provider))
             && !(self.exclude_subagents && thread.metadata.subagent.is_some())

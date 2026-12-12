@@ -29,6 +29,7 @@ pub(super) fn begin(scan: &str, attempt: &str) -> Command {
             source_session: Some("native-session".into()),
             title: None,
             project: None,
+            main_project: None,
             repository: None,
             created_at: None,
             updated_at: None,

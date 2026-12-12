@@ -48,6 +48,7 @@ fn chat(provider: Provider) -> Chat {
         source_session: None,
         title: Some("hello enriched history".into()),
         project: Some("/work/mash".into()),
+        main_project: None,
         repository: Some("/work/repository".into()),
         created_at: Some(1000),
         updated_at: Some(1000),
