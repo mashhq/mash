@@ -18,7 +18,7 @@ pub(super) fn creation() -> Mutation {
                 },
                 effective_at: None,
                 recorded_by: "http-contract".into(),
-                icon: None,
+                icon: Some(records::TopicIcon::Archive),
             },
             evidence: vec![Citation {
                 message_id: String::new(),
@@ -68,6 +68,55 @@ async fn ranked_list(service: &Service) {
     assert!(page.records.is_empty());
 }
 
+/// The topic icon a record's saver chose comes back with the body, except to
+/// a client one protocol back, which would refuse a body field it does not
+/// know; a name outside the list is refused.
+async fn topic_icon(service: &Service, record: &records::Record, get: &Get) {
+    assert_eq!(
+        record.revisions[0].body.icon,
+        Some(records::TopicIcon::Archive)
+    );
+    for (path, request) in [
+        ("record", serde_json::to_value(get).unwrap()),
+        ("records", serde_json::json!({})),
+    ] {
+        let older = reqwest::Client::new()
+            .post(format!("{}/v1/{path}", service.url()))
+            .bearer_auth(FIRST)
+            .header(
+                mash_model::service_protocol::PROTOCOL_HEADER,
+                mash_model::service_protocol::OLDEST_CLIENT,
+            )
+            .json(&request)
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(older.status(), StatusCode::OK);
+        let answer = older.text().await.unwrap();
+        assert!(answer.contains("Preserve the complete history"), "{answer}");
+        assert!(!answer.contains("\"icon\""), "{answer}");
+    }
+    let unlisted = service
+        .post(
+            "records/mutate",
+            FIRST,
+            &serde_json::json!({"operation_id": "create-unlisted", "change": {
+                "action": "create", "scope": {"kind": "personal"}, "evidence": [],
+                "body": {"statement": "Another note", "review": "established",
+                    "details": {"kind": "note", "state": "active"}, "effective_at": null,
+                    "recorded_by": "http-contract", "icon": "sparkle"}}}),
+        )
+        .await;
+    assert!(unlisted.status().is_client_error());
+    assert!(
+        unlisted
+            .text()
+            .await
+            .unwrap()
+            .contains("icon must be one of the topic icons")
+    );
+}
+
 #[tokio::test]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn http_memory_mutation_receipts_citations_and_forget() {
@@ -95,6 +144,7 @@ async fn http_memory_mutation_receipts_citations_and_forget() {
     let record: records::Record = service.json("record", FIRST, &get).await;
     assert_eq!(record.current_revision, 1);
     assert_eq!(record.revisions[0].evidence[0].message_id, "question");
+    topic_icon(&service, &record, &get).await;
     assert!(
         service
             .post("record", OTHER, &get)
