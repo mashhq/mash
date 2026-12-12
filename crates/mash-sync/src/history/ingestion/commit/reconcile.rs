@@ -49,12 +49,15 @@ pub(super) async fn chat(
         started: metadata.started.clone(),
     };
     super::stream::write(connection, identity, &chat, messages).await?;
-    sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    // Like the copy marker, the main checkout is not part of the chat's
+    // canonical record, so no search view or fingerprint depends on it.
+    sqlx::query("UPDATE mash.chats SET ssh_copy=$4,source_session=$5,main_project=$6 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(id)
         .bind(metadata.ssh_copy)
         .bind(&metadata.source_session)
+        .bind(metadata.main_project.as_deref().map(str::as_bytes))
         .execute(connection)
         .await
         .map_err(database)?;

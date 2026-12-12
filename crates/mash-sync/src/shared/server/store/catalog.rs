@@ -1,5 +1,6 @@
 //! Chat catalogues across a group's node silvers: every published chat with
-//! the subagent marker its node published, and each parent's subagent count.
+//! the subagent marker its node published, each parent's subagent count, and
+//! the project it belongs to.
 use super::{Identity, Store};
 use crate::AppError;
 use crate::chat_catalog::{Chat, Collector, Page, Request};
@@ -28,6 +29,16 @@ impl Store {
             }
             let scope = history::node_identity(&identity.group_id, &node);
             chats.extend(self.history.catalog(&scope).await?);
+        }
+        // Each chat names its project, resolved through the group's aliases
+        // as they are now; nothing about it is stored on the chat.
+        let resolver = self.history.project_resolver(&identity.group_id).await?;
+        for chat in &mut chats {
+            resolver.stamp(&chat.node_id, &mut chat.metadata);
+        }
+        if !input.project.is_empty() {
+            let selector = resolver.selector(&input.project);
+            chats.retain(|chat| selector.admits_chat(&chat.metadata));
         }
         Ok(chats)
     }

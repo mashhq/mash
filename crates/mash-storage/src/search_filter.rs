@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppError;
 
+mod sql;
+
 /// The order of results that qualify as evidence.
 #[derive(
     Debug,
@@ -68,7 +70,11 @@ pub struct Selection {
     #[serde(rename = "chat")]
     #[serde(deserialize_with = "one_or_many")]
     pub chat: Vec<String>,
-    /// Exact recorded working directory; repeat for alternatives.
+    /// A project, by its repository address in any spelling
+    /// (`github.com/owner/name` or `owner/name`), its name, or `machine:/folder`
+    /// for one without a repository: its chats under every address and folder
+    /// it is known by. An absolute folder selects chats recorded in exactly that
+    /// working directory. Repeat for alternatives.
     #[serde(deserialize_with = "one_or_many")]
     pub project: Vec<String>,
     /// Exact Git origin URL; repeat for alternatives.
@@ -173,10 +179,30 @@ impl Selection {
         if !self.role.is_empty() {
             all.push(Filter::Role(self.role));
         }
+        // An absolute folder is a working directory; anything else names a
+        // project, which the service resolves through the group's aliases.
+        let (folders, projects): (Vec<String>, Vec<String>) = self
+            .project
+            .into_iter()
+            .partition(|value| mash_model::project::folder(value).is_some());
+        let project = match (folders.is_empty(), projects.is_empty()) {
+            (_, true) => folders,
+            (true, false) => {
+                all.push(Filter::InProject(projects));
+                Vec::new()
+            }
+            (false, false) => {
+                all.push(Filter::Any(vec![
+                    Filter::Project(folders),
+                    Filter::InProject(projects),
+                ]));
+                Vec::new()
+            }
+        };
         for (values, constructor) in [
             (self.node, Filter::Node as fn(Vec<String>) -> Filter),
             (self.chat, Filter::Chat),
-            (self.project, Filter::Project),
+            (project, Filter::Project),
             (self.repository, Filter::Repository),
         ] {
             if !values.is_empty() {
@@ -230,6 +256,10 @@ pub enum Filter {
     After(i64),
     /// Exclusive Unix timestamp in seconds.
     Before(i64),
+    /// Chats of a project, named by its address, `machine:/folder` or name.
+    /// The service replaces it with the addresses and folders the project is
+    /// known by before searching; unresolved, it matches nothing.
+    InProject(Vec<String>),
 }
 
 impl Filter {
@@ -246,7 +276,7 @@ impl Filter {
             Self::Provider(_) => Field::Provider,
             Self::Role(_) => Field::Role,
             Self::Chat(_) => Field::Chat,
-            Self::Project(_) => Field::Project,
+            Self::Project(_) | Self::InProject(_) => Field::Project,
             Self::Repository(_) => Field::Repository,
             Self::After(_) => Field::After,
             Self::Before(_) => Field::Before,
@@ -337,103 +367,18 @@ impl Filter {
 
     fn values(&self) -> Vec<&str> {
         match self {
-            Self::Node(v) | Self::Chat(v) | Self::Project(v) | Self::Repository(v) => {
-                v.iter().map(String::as_str).collect()
-            }
+            Self::Node(v)
+            | Self::Chat(v)
+            | Self::Project(v)
+            | Self::Repository(v)
+            | Self::InProject(v) => v.iter().map(String::as_str).collect(),
             Self::Provider(v) => v.iter().map(|p| p.as_str()).collect(),
             Self::Role(v) => v.iter().map(crate::role::Role::as_str).collect(),
             _ => Vec::new(),
         }
     }
-
-    /// Native message predicates over the `m` and `c` aliases.
-    pub fn sql(&self, local_node: Option<&str>) -> String {
-        self.compile(&Columns::NATIVE, local_node)
-    }
-
-    /// Identifiers come only from these fixed column maps; literals are SQL quoted.
-    /// COALESCE preserves the filter tree's Boolean semantics for absent metadata.
-    fn compile(&self, columns: &Columns, local_node: Option<&str>) -> String {
-        match self {
-            Self::All(v) => join_sql(v, " AND ", "TRUE", columns, local_node),
-            Self::Any(v) => join_sql(v, " OR ", "FALSE", columns, local_node),
-            Self::Not(v) => format!("(NOT {})", v.compile(columns, local_node)),
-            Self::After(v) => format!("COALESCE({} >= {}, FALSE)", columns.created_at, v * 1000),
-            Self::Before(v) => format!("COALESCE({} < {}, FALSE)", columns.created_at, v * 1000),
-            _ => {
-                let column = match self {
-                    Self::Node(_) => local_node.map_or_else(|| columns.node.to_owned(), quote),
-                    Self::Provider(_) => columns.provider.to_owned(),
-                    Self::Role(_) => columns.role.to_owned(),
-                    Self::Chat(_) => columns.chat.to_owned(),
-                    Self::Project(_) => columns.project.to_owned(),
-                    Self::Repository(_) => columns.repository.to_owned(),
-                    _ => unreachable!(),
-                };
-                let values = self.values();
-                if values.is_empty() {
-                    return "FALSE".to_owned();
-                }
-                format!(
-                    "COALESCE({column} IN ({}), FALSE)",
-                    values
-                        .iter()
-                        .map(|v| quote(v))
-                        .collect::<Vec<_>>()
-                        .join(",")
-                )
-            }
-        }
-    }
 }
 
-fn quote(value: &str) -> String {
-    format!("'{}'", value.replace('\'', "''"))
-}
-
-/// SQL expressions for each predicate field; `NULL` where a row has no such field.
-struct Columns {
-    node: &'static str,
-    provider: &'static str,
-    role: &'static str,
-    chat: &'static str,
-    project: &'static str,
-    repository: &'static str,
-    created_at: &'static str,
-}
-
-impl Columns {
-    const NATIVE: Self = Self {
-        node: "m.node_id",
-        provider: "c.provider",
-        role: "m.role",
-        chat: "m.chat_id",
-        project: "c.project",
-        repository: "c.repository",
-        created_at: "m.created_at",
-    };
-}
-
-fn join_sql(
-    children: &[Filter],
-    join: &str,
-    empty: &str,
-    columns: &Columns,
-    node: Option<&str>,
-) -> String {
-    if children.is_empty() {
-        empty.to_owned()
-    } else {
-        format!(
-            "({})",
-            children
-                .iter()
-                .map(|f| f.compile(columns, node))
-                .collect::<Vec<_>>()
-                .join(join)
-        )
-    }
-}
 pub fn timestamp(value: &str) -> Result<i64, AppError> {
     let time = value
         .parse::<jiff::Timestamp>()

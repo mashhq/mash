@@ -1841,6 +1841,20 @@
               "null"
             ]
           },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "provider": {
             "$ref": "#/components/schemas/Provider"
           },
@@ -2102,6 +2116,13 @@
             "minimum": 0,
             "type": "integer"
           },
+          "project": {
+            "description": "Only chats of these projects: a repository address in any spelling\n(`owner/name`), a project's name, or `machine:/folder` for one without\na repository, each with every address and folder it is known by; or an\nabsolute folder for chats recorded in exactly that working directory.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "provider": {
             "default": [],
             "items": {
@@ -2150,6 +2171,20 @@
             ]
           },
           "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
             "type": [
               "string",
               "null"
@@ -3140,6 +3175,22 @@
             },
             "required": [
               "before"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Chats of a project, named by its address, `machine:/folder` or name.\nThe service replaces it with the addresses and folders the project is\nknown by before searching; unresolved, it matches nothing.",
+            "properties": {
+              "in_project": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "in_project"
             ],
             "type": "object"
           }

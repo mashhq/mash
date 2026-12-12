@@ -520,7 +520,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "List chats by metadata, most recent activity first, without models. Filter by provider, node, title substring or activity time (Unix seconds); sort by updated_at, created_at or title. Returned times are Unix milliseconds. Use a row's chat_id in search (unit=messages, chat=[id]), or copy its lookup.view into view to read from the first message. Continue with offset=next_offset. The default covers every machine in the service. Filter by node to select one."
+        description = "List chats by metadata, most recent activity first, without models. Filter by provider, node, project (an address, a name or a folder), title substring or activity time (Unix seconds); sort by updated_at, created_at or title. Returned times are Unix milliseconds. Use a row's chat_id in search (unit=messages, chat=[id]), or copy its lookup.view into view to read from the first message. Continue with offset=next_offset. The default covers every machine in the service. Filter by node to select one."
     )]
     async fn list_chats(&self, Parameters(input): Parameters<ListChats>) -> CallToolResult {
         self.execute_detailed(

@@ -5,6 +5,7 @@ use axum::extract::{Extension, State, rejection::JsonRejection};
 use axum::http::HeaderMap;
 
 use super::usage::{Asking, Read};
+use super::window::{Client, fit_chats};
 use super::{ApiError, App, Identity, json, protocol, store};
 use mash_app::service_usage::{Operation, Reference};
 
@@ -19,6 +20,7 @@ fn reads_markers(headers: &HeaderMap) -> bool {
 pub(super) async fn list_chats(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
+    client: Option<Extension<Client>>,
     headers: HeaderMap,
     asking: Asking,
     input: Result<Json<crate::chat_catalog::Request>, JsonRejection>,
@@ -46,6 +48,7 @@ pub(super) async fn list_chats(
     if !reads_markers(&headers) {
         store::without_subagents(&mut page.chats);
     }
+    fit_chats(client.as_deref(), &mut page.chats);
     for thread in &mut page.chats {
         thread.metadata.redact(app.store.responses());
     }
@@ -55,6 +58,7 @@ pub(super) async fn list_chats(
 pub(super) async fn catalog(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
+    client: Option<Extension<Client>>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<crate::chat_catalog::Chat>>, ApiError> {
     let mut chats = app
@@ -73,6 +77,7 @@ pub(super) async fn catalog(
     if !reads_markers(&headers) {
         store::without_subagents(&mut chats);
     }
+    fit_chats(client.as_deref(), &mut chats);
     for chat in &mut chats {
         // The dashboard is this endpoint's only reader and shows one line of
         // each title and no provenance, so neither is masked or sent.

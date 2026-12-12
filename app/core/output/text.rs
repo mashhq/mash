@@ -15,8 +15,14 @@ use formatting::{exact, json, line, time, title, warning};
 /// Where and when a chat happened, and what started it. Its title is the result's heading.
 fn metadata(out: &mut String, value: &ChatMetadata) {
     let subagent = crate::subagents::describe(value.subagent.as_ref());
+    let project = value
+        .project_name
+        .as_ref()
+        .zip(value.project_key.as_ref())
+        .map(|(name, key)| format!("{name} ({key})"));
     for (name, value) in [
-        ("Project", &value.project),
+        ("Project", &project),
+        ("Folder", &value.project),
         ("Repository", &value.repository),
         ("Subagent", &subagent),
     ] {

@@ -50,6 +50,24 @@ pub(crate) fn fit_records<'a>(
     }
 }
 
+/// The first protocol whose clients read a chat's resolved project. An
+/// older client refuses a catalogue row with a field it does not know.
+const CHAT_PROJECTS: u32 = 2;
+
+/// Leave chats' resolved projects out of an answer to a client too old to
+/// read them.
+pub(crate) fn fit_chats<'a>(
+    client: Option<&Client>,
+    chats: impl IntoIterator<Item = &'a mut mash_app::chat_catalog::Chat>,
+) {
+    if client.is_some_and(|client| client.protocol < CHAT_PROJECTS) {
+        for chat in chats {
+            chat.metadata.project_key = None;
+            chat.metadata.project_name = None;
+        }
+    }
+}
+
 pub(crate) async fn negotiate(mut request: Request, next: Next) -> Response {
     let headers = request.headers();
     let protocol = headers

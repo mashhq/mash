@@ -157,6 +157,7 @@ pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
 mod chat_parent_index;
 mod fingerprint_upgrade;
 mod machine_concurrency;
+mod main_checkout_upgrade;
 mod memory_upgrade;
 pub(super) mod message_analytics;
 mod metadata;

@@ -5,6 +5,7 @@
 use super::{Identity, Store, fan_out};
 use crate::AppError;
 use crate::history;
+use crate::projects::chats as projects;
 use crate::shared::protocol;
 use crate::views::qdrant as qdrant_index;
 use std::collections::{BTreeMap, BTreeSet};
@@ -22,6 +23,7 @@ impl Store {
         input: protocol::Search,
     ) -> Result<protocol::Candidates, AppError> {
         qdrant_index::validate_search(&input, identity)?;
+        let input = self.resolve_projects(identity, input).await?;
         self.views.views_configuration(identity).await?;
         let searchable = self.searchable_nodes(identity, &input, false).await?;
         if !searchable.initialized && !input.exclude_self {
@@ -100,6 +102,7 @@ impl Store {
         input: protocol::Search,
     ) -> Result<protocol::Candidates, AppError> {
         qdrant_index::validate_search(&input, identity)?;
+        let input = self.resolve_projects(identity, input).await?;
         self.views.views_configuration(identity).await?;
         let exact = !input.intent.semantic();
         let searchable = self.searchable_nodes(identity, &input, !exact).await?;
@@ -114,6 +117,28 @@ impl Store {
             .await?;
         self.hydrate(identity, &mut candidates).await?;
         Ok(candidates)
+    }
+
+    /// A filter naming a project searches the addresses and folders the
+    /// project is known by now: resolved from the group's aliases and stored
+    /// chats for each search, so a change to the aliases needs no change to
+    /// the search index.
+    async fn resolve_projects(
+        &self,
+        identity: &Identity,
+        mut input: protocol::Search,
+    ) -> Result<protocol::Search, AppError> {
+        let Some(filter) = input
+            .filter
+            .take_if(|filter| projects::names_project(filter))
+        else {
+            return Ok(input);
+        };
+        let group = &identity.group_id;
+        let resolver = self.history.project_resolver(group).await?;
+        let places = self.history.chat_places(group).await?;
+        input.filter = Some(projects::expand(filter, &resolver, &places)?);
+        Ok(input)
     }
 
     /// Derived turns and chat facts live only in silver and never trigger
@@ -133,7 +158,7 @@ impl Store {
                 ));
             }
         }
-        let found = fan_out(wanted, |(node, messages)| async move {
+        let mut found = fan_out(wanted, |(node, messages)| async move {
             let scope = history::node_identity(&identity.group_id, &node);
             let indexed = self.views.node_views(&scope).await?;
             let ids = messages
@@ -169,6 +194,12 @@ impl Store {
                 .map(move |(id, row)| ((node.clone(), id), row))
         })
         .collect::<BTreeMap<_, _>>();
+        if !found.is_empty() {
+            let resolver = self.history.project_resolver(&identity.group_id).await?;
+            for ((node, _), (_, metadata)) in &mut found {
+                resolver.stamp(node, metadata);
+            }
+        }
         for hits in [&mut candidates.lexical, &mut candidates.semantic] {
             hits.retain_mut(|hit| {
                 let Some(node) = &hit.node_id else {

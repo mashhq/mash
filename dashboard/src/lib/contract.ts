@@ -1679,6 +1679,18 @@ export interface components {
             first_message_id?: string | null;
             node_id: string;
             project?: string | null;
+            /**
+             * @description The project the chat belongs to: its repository's address key, or
+             *     for a chat without one its main checkout's folder, or its own, as
+             *     `machine:/folder`; followed through the group's aliases, so a renamed
+             *     repository's chats and a worktree's share one key.
+             */
+            project_key?: string | null;
+            /**
+             * @description What that project is called: the name the person gave it, or its
+             *     repository's or folder's name.
+             */
+            project_name?: string | null;
             provider: components["schemas"]["Provider"];
             repository?: string | null;
             /**
@@ -1738,6 +1750,18 @@ export interface components {
             matches: components["schemas"]["ChatMatch"][];
             node_id?: string | null;
             project?: string | null;
+            /**
+             * @description The project the chat belongs to: its repository's address key, or
+             *     for a chat without one its main checkout's folder, or its own, as
+             *     `machine:/folder`; followed through the group's aliases, so a renamed
+             *     repository's chats and a worktree's share one key.
+             */
+            project_key?: string | null;
+            /**
+             * @description What that project is called: the name the person gave it, or its
+             *     repository's or folder's name.
+             */
+            project_name?: string | null;
             provider: components["schemas"]["Provider"];
             repository?: string | null;
             /** Format: float */
@@ -1777,6 +1801,18 @@ export interface components {
             created_at?: number | null;
             enrichment?: components["schemas"]["ChatEvidence"] | null;
             project?: string | null;
+            /**
+             * @description The project the chat belongs to: its repository's address key, or
+             *     for a chat without one its main checkout's folder, or its own, as
+             *     `machine:/folder`; followed through the group's aliases, so a renamed
+             *     repository's chats and a worktree's share one key.
+             */
+            project_key?: string | null;
+            /**
+             * @description What that project is called: the name the person gave it, or its
+             *     repository's or folder's name.
+             */
+            project_name?: string | null;
             repository?: string | null;
             /**
              * @description Read from the Claude desktop app's copy of a session it ran over SSH on

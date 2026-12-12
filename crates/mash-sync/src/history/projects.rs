@@ -7,6 +7,7 @@
 //! repository's name or its owner. Every alias is one row inserted only if
 //! absent, so writers on different machines need no lock between them.
 use super::{HistoryStore, database};
+use crate::projects::chats::{Place, Resolver};
 use crate::projects::{Aliases, Colour, Key, Kind, Reference, aliases::renames};
 use crate::{AppError, records, shared::server::Identity};
 use mash_model::project;
@@ -14,6 +15,8 @@ use sqlx::PgConnection;
 use std::collections::{BTreeMap, HashMap};
 
 mod change;
+#[cfg(test)]
+mod chat_tests;
 mod listing;
 mod reads;
 #[cfg(test)]
@@ -79,6 +82,36 @@ async fn described(
             (key, reference)
         })
         .collect())
+}
+
+impl HistoryStore {
+    /// The group's aliases and project names, to name many chats' projects
+    /// and select them by project.
+    pub async fn project_resolver(&self, group: &str) -> Result<Resolver, AppError> {
+        let mut connection = self.pool.acquire().await.map_err(database)?;
+        let aliases = aliases(&mut connection, group).await?;
+        Ok(Resolver::new(
+            aliases,
+            described(&mut connection, group).await?,
+        ))
+    }
+
+    /// Every distinct place the group's chats were recorded in: a machine, a
+    /// folder, its main checkout and a repository address, as stored.
+    pub async fn chat_places(&self, group: &str) -> Result<Vec<Place>, AppError> {
+        type Recorded = (String, Option<Vec<u8>>, Option<Vec<u8>>, Option<Vec<u8>>);
+        let rows: Vec<Recorded> = sqlx::query_as("SELECT DISTINCT node_id,project,main_project,repository FROM mash.chats WHERE group_id=$1")
+            .bind(group).fetch_all(&self.pool).await.map_err(database)?;
+        Ok(rows
+            .into_iter()
+            .map(|(node, project, main_project, repository)| Place {
+                node,
+                project: text(project.as_ref()).map(str::to_owned),
+                main_project: text(main_project.as_ref()).map(str::to_owned),
+                repository: text(repository.as_ref()).map(str::to_owned),
+            })
+            .collect())
+    }
 }
 
 /// A stored icon name as this build knows it; one it does not know is left

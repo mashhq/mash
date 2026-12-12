@@ -37,6 +37,7 @@ async fn seed(service: &Service, messages: Vec<NormalizedMessage>) {
             source_session: None,
             title: Some("title-only-marker".into()),
             project: Some("/work/mash".into()),
+            main_project: None,
             repository: Some("repo://mash".into()),
             created_at: None,
             updated_at: None,

@@ -31,6 +31,7 @@ pub(super) fn source_uploads(
         source_session: Some("fixture-session".into()),
         title: chat.title,
         project: chat.project,
+        main_project: None,
         repository: chat.repository,
         created_at: chat.created_at,
         updated_at: chat.updated_at,

@@ -120,6 +120,9 @@ fn condition(input: &crate::search_filter::Filter) -> api::Condition {
         ),
         F::Chat(values) => ("chat_id", values.clone()),
         F::Project(values) => ("project", values.clone()),
+        // The service resolves a project before searching; one left
+        // unresolved matches nothing, as in the compiled SQL.
+        F::InProject(_) => return api::impossible(),
         F::Repository(values) => ("repository", values.clone()),
     };
     if field.1.is_empty() {

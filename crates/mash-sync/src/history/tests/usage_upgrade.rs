@@ -31,7 +31,7 @@ async fn schema_26(scratch: &Scratch) -> PgPool {
 }
 
 async fn chats(scratch: &Scratch) -> serde_json::Value {
-    sqlx::query_scalar("SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM mash.chats c")
+    sqlx::query_scalar("SELECT jsonb_agg(to_jsonb(c)-'main_project' ORDER BY id) FROM mash.chats c")
         .fetch_one(&scratch.administrator)
         .await
         .unwrap()

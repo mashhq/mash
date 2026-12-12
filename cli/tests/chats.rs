@@ -162,3 +162,133 @@ async fn cli_view_reads_list_chats_lookup_and_rejects_chat_and_unknown_ids() {
     assert!(help.contains("before and after"), "{help}");
     fixture.cleanup().await;
 }
+
+fn git(directory: &std::path::Path, arguments: &[&str]) {
+    let status = std::process::Command::new("git")
+        .args(arguments)
+        .current_dir(directory)
+        .env("GIT_CONFIG_GLOBAL", "/dev/null")
+        .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .status()
+        .unwrap();
+    assert!(status.success(), "git {arguments:?}");
+}
+
+/// A chat with one message in `folder`.
+fn ran_in(id: &str, folder: &std::path::Path) -> Chat {
+    let message = NormalizedMessage {
+        id: format!("said-{id}"),
+        ordinal: 0,
+        context: MessageContext::Linear,
+        role: Role::User,
+        // Distinct, so search shows each chat rather than one with copies.
+        content: format!("configure logs for {id}"),
+        dialogue_text: None,
+        created_at: Some(3000),
+        attachments: Vec::new(),
+        tools: Activity::default(),
+        origin: mash_model::message_origin::MessageOrigin::Person,
+    };
+    Chat {
+        id: id.into(),
+        source: SourceIdentity::file(id),
+        project: Some(folder.to_str().unwrap().into()),
+        messages: vec![message].into(),
+        ..chat(false)
+    }
+}
+
+/// A worktree's chats belong to its main checkout's project: indexing
+/// records the main checkout, and listing and word search select the chats
+/// of a project by its name or key.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn cli_lists_and_searches_a_project_with_its_worktree() {
+    let fixture = Fixture::new().await;
+    // A repository without a remote, so its chats name its folder, and a
+    // linked worktree of it.
+    let notes = fixture.path().join("notes");
+    std::fs::create_dir_all(&notes).unwrap();
+    let notes = std::fs::canonicalize(notes).unwrap();
+    git(&notes, &["init", "-q", "--initial-branch", "main"]);
+    git(
+        &notes,
+        &[
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@example.test",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "start",
+        ],
+    );
+    let topic = fixture.path().join("notes-topic");
+    git(
+        &notes,
+        &[
+            "worktree",
+            "add",
+            "-q",
+            topic.to_str().unwrap(),
+            "-b",
+            "topic",
+        ],
+    );
+    let topic = std::fs::canonicalize(topic).unwrap();
+    let elsewhere = fixture.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    for (id, folder) in [("main", &notes), ("topic", &topic), ("other", &elsewhere)] {
+        fixture.service.seed(&ran_in(id, folder)).await;
+    }
+
+    let key = format!("machine:{}", notes.to_str().unwrap());
+    for wanted in ["notes", key.as_str()] {
+        let listed = fixture.json(&["list-chats", "--project", wanted]);
+        let mut chats: Vec<(String, String, String)> = listed["chats"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|chat| {
+                (
+                    chat["chat_id"].as_str().unwrap().to_owned(),
+                    chat["project_key"].as_str().unwrap().to_owned(),
+                    chat["project_name"].as_str().unwrap().to_owned(),
+                )
+            })
+            .collect();
+        chats.sort();
+        assert_eq!(
+            chats,
+            [
+                ("main".to_owned(), key.clone(), "notes".to_owned()),
+                ("topic".to_owned(), key.clone(), "notes".to_owned()),
+            ],
+            "{wanted}: {listed}"
+        );
+        let found = fixture.json(&[
+            "search",
+            "configure logs",
+            "--intent",
+            "exact-mention",
+            "--project",
+            wanted,
+        ]);
+        let mut ids: Vec<&str> = found["results"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|result| result["chat_id"].as_str().unwrap())
+            .collect();
+        ids.sort_unstable();
+        assert_eq!(ids, ["main", "topic"], "{wanted}: {found}");
+    }
+    // An absolute folder is still exactly that working directory.
+    let exact = fixture.json(&["list-chats", "--project", topic.to_str().unwrap()]);
+    assert_eq!(exact["chats"].as_array().unwrap().len(), 1, "{exact}");
+    assert_eq!(exact["chats"][0]["chat_id"], "topic");
+    fixture.cleanup().await;
+}

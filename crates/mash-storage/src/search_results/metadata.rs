@@ -9,6 +9,21 @@ pub struct ChatMetadata {
     pub title: Option<String>,
     pub project: Option<String>,
     pub repository: Option<String>,
+    /// The project the chat belongs to: its repository's address key, or
+    /// for a chat without one its main checkout's folder, or its own, as
+    /// `machine:/folder`; followed through the group's aliases, so a renamed
+    /// repository's chats and a worktree's share one key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_key: Option<String>,
+    /// What that project is called: the name the person gave it, or its
+    /// repository's or folder's name.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
+    /// The main checkout `project` belongs to, as indexing recorded it. Read
+    /// by the service to resolve the project; never sent.
+    #[serde(skip)]
+    #[schemars(skip)]
+    pub main_project: Option<String>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
     /// Set only when the agent marked this chat as a subagent.
@@ -32,10 +47,16 @@ impl ChatMetadata {
             .subagent
             .iter_mut()
             .flat_map(crate::subagents::Subagent::texts);
-        for value in [&mut self.title, &mut self.project, &mut self.repository]
-            .into_iter()
-            .chain(subagent)
-            .flatten()
+        for value in [
+            &mut self.title,
+            &mut self.project,
+            &mut self.repository,
+            &mut self.project_key,
+            &mut self.project_name,
+        ]
+        .into_iter()
+        .chain(subagent)
+        .flatten()
         {
             let safe = crate::redaction::text(value);
             changed |= safe != *value;

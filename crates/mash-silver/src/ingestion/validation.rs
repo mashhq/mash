@@ -249,6 +249,13 @@ impl super::Chat {
         if !self.started.is_valid() {
             return Err(AppError::usage("invalid ingestion chat start"));
         }
+        if self
+            .main_project
+            .as_deref()
+            .is_some_and(|folder| mash_model::project::folder(folder).is_none())
+        {
+            return Err(AppError::usage("invalid ingestion main checkout"));
+        }
         if let Some(parent) = self
             .subagent
             .as_ref()

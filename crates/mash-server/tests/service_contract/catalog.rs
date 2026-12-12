@@ -44,6 +44,7 @@ async fn seed(service: &Service) {
                 source_session: None,
                 title: title.map(str::to_owned),
                 project: None,
+                main_project: None,
                 repository: None,
                 created_at: created,
                 updated_at: updated,

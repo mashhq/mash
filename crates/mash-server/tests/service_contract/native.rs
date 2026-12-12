@@ -46,6 +46,7 @@ pub(super) async fn seed_messages(
             source_session: Some(format!("native-{chat_id}")),
             title: None,
             project: None,
+            main_project: None,
             repository: None,
             created_at: None,
             updated_at: None,
