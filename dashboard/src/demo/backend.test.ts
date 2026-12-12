@@ -4,6 +4,7 @@ import { parseCatalog, parseMessages, parseSearch } from "../lib/api";
 import { parseConsole } from "../lib/console";
 import { messageText } from "../lib/message";
 import { parseRecord, parseRecordPage } from "../lib/records";
+import { parseChatReferences, parseReferencePage, summaryLine, touched } from "../lib/references";
 import type { Answer, ReadPath } from "../lib/routes";
 import { parseFleetCatalog, parseFleetJob, parseMachines } from "../lib/services.svelte";
 import { parseSettings } from "../lib/settings";
@@ -299,5 +300,24 @@ describe("the demo answers in the shapes mash dash sends", () => {
     const archive = catalogue.tools.find((tool) => tool.name === "import_silver");
     expect(archive?.about).toContain("machine");
     expect(archive?.readOnly).toBe(false);
+  });
+
+  it("finds the references in the demo's chats and the chats that touched one", () => {
+    const flaky = parseChatReferences(
+      body("/api/references", "?id=flaky-checkout-test&node=workstation"),
+    );
+    expect(summaryLine(touched(flaky.references))).toBe(
+      "Opened #214 · committed 8c41d07 · edited checkout.spec.ts",
+    );
+    // Every evidence message is one of the chat's own.
+    const transcript = parseMessages(body("/api/chat", "?id=flaky-checkout-test"));
+    const ids = new Set(transcript.messages.map((message) => message.id));
+    expect(flaky.references.every((reference) => ids.has(reference.messageId))).toBe(true);
+    const commit = parseReferencePage(body("/api/reference", "?kind=commit&key=8c41d07"));
+    expect(commit.chats.map((entry) => entry.chat.id)).toEqual(["flaky-checkout-test"]);
+    const file = parseReferencePage(body("/api/reference", "?kind=file&key=session.ts"));
+    expect(file.chats.map((entry) => entry.chat.id)).toEqual(["sign-in-tokens"]);
+    expect(file.nextOffset).toBeNull();
+    expect(get("/api/references?id=nowhere&node=laptop").status).toBe(404);
   });
 });

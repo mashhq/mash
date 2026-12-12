@@ -251,7 +251,22 @@ which names only those. If Mashy's answer doesn't pass Mash's checks after
 one correction, nothing is kept and the list says why; pressing again sends
 a new request. [What Summarize sends](mashy.md#what-mashy-sends)
 
-**Recalled in this chat**, below the chapters, lists the memories the chat's
+**In this chat**, below the chapters, sums up in one line the pull requests,
+issues, commits and files the chat touched, for example
+**Opened #214 · committed 8c41d07 · edited checkout.spec.ts**. Open it to see
+each by kind with how the chat touched it: opened, committed, edited, read or
+mentioned. Choose one of those words to open the message that shows it,
+marked in the transcript, or the item's name to open its page: every chat on
+any of your machines that touched it, oldest first, with its agent, machine,
+project and how it related. Each row opens at that chat's message. A file's
+page opened from a chat shows that chat's repository; **every repository**
+widens it to the same path elsewhere. A pull request's or issue's page links
+to it on GitHub. Mash finds these only in exact shapes, as
+[finding chats by a pull request, issue, commit or file](search.md#find-chats-by-a-pull-request-issue-commit-or-file)
+describes, so a chat that touched something without naming it so isn't
+listed. A chat that named none shows nothing.
+
+**Recalled in this chat**, below that, lists the memories the chat's
 agent had from Mash: **Given at the start** for those Mash's plugin gave it
 when the session began or when it read a file, **Asked for** for those it
 recalled, listed or looked up itself, and **Given at the start, then asked

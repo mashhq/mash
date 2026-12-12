@@ -57,7 +57,8 @@ function subagent(row: Wire["Chat"] | Wire["ChatHit"]): Subagent | undefined {
     ...(marker.spawn_call_id ? { spawnCallId: marker.spawn_call_id } : {}),
   };
 }
-function chat(row: Wire["Chat"] | Wire["ChatHit"], localNode: string): ChatSummary {
+/** A catalogue or search row as the dashboard shows a chat. */
+export function summaryOf(row: Wire["Chat"] | Wire["ChatHit"], localNode: string): ChatSummary {
   const updatedMs = row.updated_at ?? row.created_at ?? undefined;
   const createdMs = row.created_at ?? undefined;
   const marker = subagent(row);
@@ -137,7 +138,7 @@ export async function read<P extends ReadPath>(
   return (await response.json()) as Answer<P>;
 }
 export function parseCatalog(body: Answer<"/api/chats">): Catalog {
-  const all = withoutCopies(body.chats.map((row) => chat(row, body.local_node)));
+  const all = withoutCopies(body.chats.map((row) => summaryOf(row, body.local_node)));
   return {
     localNode: body.local_node,
     ...fold(all),
@@ -206,7 +207,7 @@ export function parseSearch(body: Answer<"/api/search">, localNode: string): Sea
       if (!("matches" in row)) return [];
       const match = row.matches[0];
       const lookup = match?.lookup?.view;
-      const metadata = chat(row, localNode);
+      const metadata = summaryOf(row, localNode);
       const machine = lookup ? (lookup.shared ?? localNode) : (match?.node_id ?? metadata.machine);
       return [
         {

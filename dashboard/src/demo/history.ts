@@ -85,11 +85,32 @@ const ownChats: readonly DemoChat[] = [
         },
         '  27 passed\n  3 failed\n    checkout.spec.ts:41 › shows the order total\n      Expected: "42.00"\n      Received: "0.00"',
       ),
+      tool(
+        "Edit",
+        {
+          file_path: "e2e/checkout.spec.ts",
+          old_string: 'expect(await total.textContent()).toBe("42.00");',
+          new_string: 'await expect(total).toHaveText("42.00");',
+        },
+        "The file e2e/checkout.spec.ts has been updated.",
+      ),
       agent(
         "Reproduced: three failures in thirty runs. I changed the test to wait for the total to show the expected value instead of reading it once. Thirty more runs all pass.\n\nThis was a test problem, not a bug in checkout: a shopper always sees the right total once the cart loads.",
       ),
-      user("great, commit it"),
-      agent("Committed as “Wait for the cart before checking the order total”."),
+      user("great, commit it and open a PR"),
+      tool(
+        "Bash",
+        { command: 'git commit -am "Wait for the cart before checking the order total"' },
+        "[main 8c41d07] Wait for the cart before checking the order total\n 1 file changed, 1 insertion(+), 1 deletion(-)",
+      ),
+      tool(
+        "Bash",
+        { command: "gh pr create --fill" },
+        "https://github.com/harbor-goods/storefront/pull/214",
+      ),
+      agent(
+        "Committed as 8c41d07 and opened https://github.com/harbor-goods/storefront/pull/214 with the fix.",
+      ),
     ],
   ),
   chat(

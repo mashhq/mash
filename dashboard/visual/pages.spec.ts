@@ -135,6 +135,22 @@ const shots: readonly Shot[] = [
     route: "#/chat/release-0-2?node=laptop&view=trace",
     shows: "Measured tool runtime accounts for",
   },
+  {
+    name: "chat-references",
+    route: "#/chat/flaky-checkout-test?node=workstation",
+    shows: "Committed as 8c41d07",
+    // Beside the chat on a wide screen: the summary line opened to the list of what the chat touched.
+    prepare: async (page) => {
+      if (narrow(page)) return;
+      await page.locator(".refs summary").click();
+      await expect(page.locator(".refs .how").first()).toBeVisible();
+    },
+  },
+  {
+    name: "reference",
+    route: `#/ref/pull_request/${encodeURIComponent("github.com/harbor-goods/storefront#214")}`,
+    shows: "Pull request #214",
+  },
   { name: "memory", route: "#/records", shows: "What your agents saved" },
   { name: "review", route: "#/records/review", shows: "What your agents could not settle alone" },
   {

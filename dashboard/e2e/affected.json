@@ -74,6 +74,7 @@
     "record": ["src/components/RecordView.svelte"],
     "review": ["src/components/ReviewQueue.svelte"],
     "chat": ["src/components/TranscriptView.svelte", "src/components/ChatTracePage.svelte"],
+    "reference": ["src/components/ReferencePage.svelte"],
     "missing": ["src/components/Missing.svelte"],
     "assistant": ["src/components/Mashy.svelte"],
     "sign-in": ["src/components/SignIn.svelte"]
@@ -138,6 +139,7 @@
     "reading.spec.ts": ["chat"],
     "chapters.spec.ts": ["search", "chat"],
     "recalled.spec.ts": ["chat"],
+    "references.spec.ts": ["chat", "reference"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
     "review.spec.ts": ["records", "review", "record"],
     "recovery.spec.ts": ["overview", "services"],

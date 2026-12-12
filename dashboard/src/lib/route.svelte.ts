@@ -1,4 +1,5 @@
 // Hash routes keep the static bundle servable from any path: #/ and #/chat/<id>.
+import type { ReferenceKind } from "./references";
 import { withoutScope } from "./scope.svelte";
 
 export type Route =
@@ -37,6 +38,14 @@ export type Route =
       /** The chat's trace is shown in place of its transcript. */
       readonly trace?: true;
     }
+  /** Every chat that touched one pull request, issue, commit or file. */
+  | {
+      readonly page: "reference";
+      readonly kind: ReferenceKind;
+      readonly key: string;
+      /** For a file: the one repository it is shown in; empty for all. */
+      readonly repository: string;
+    }
   | { readonly page: "missing" };
 
 const plain = {
@@ -55,6 +64,9 @@ const plain = {
   "#/continue": { page: "history" },
   "#/recent": { page: "search", params: "" },
 } as const satisfies Record<string, Route>;
+
+const referenceKinds: readonly string[] = ["pull_request", "issue", "commit", "file"];
+const isKind = (value: string): value is ReferenceKind => referenceKinds.includes(value);
 
 function query(hash: string): URLSearchParams {
   return new URLSearchParams(hash.split("?")[1]);
@@ -100,6 +112,14 @@ export function parseRoute(address: string): Route {
         back: /^#\/records(?:\?|$)/.test(back) ? back : "#/records",
       };
     }
+    const reference = segment(hash, "#/ref/");
+    if (reference) {
+      const [kind = "", ...rest] = reference.split("/");
+      const key = rest.join("/");
+      return isKind(kind) && key
+        ? { page: "reference", kind, key, repository: params.get("repo") ?? "" }
+        : { page: "missing" };
+    }
     const chat = segment(hash, "#/chat/");
     if (chat)
       return {
@@ -121,6 +141,11 @@ export function chatHref(id: string, node = "", message = ""): string {
 /** A chat's trace; `message` is where its transcript is opened again. */
 export function traceHref(id: string, node = "", message = ""): string {
   return `${chatHref(id, node, message)}&view=trace`;
+}
+/** A reference's page; a file's may name the one repository it is shown in. */
+export function referenceHref(kind: ReferenceKind, key: string, repository = ""): string {
+  const at = `#/ref/${kind}/${encodeURIComponent(key)}`;
+  return repository ? `${at}?${new URLSearchParams({ repo: repository })}` : at;
 }
 export function settingsHref(section = ""): string {
   return section ? `#/settings?${new URLSearchParams({ section })}` : "#/settings";

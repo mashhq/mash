@@ -1,6 +1,7 @@
 <script lang="ts">
 // Beside a chat: the other chats from the same project, as a list to move
-// between, then the places it moved on, the memories its agent recalled, an
+// between, then the places it moved on, the pull requests, issues, commits
+// and files it touched, the memories its agent recalled, an
 // outline of the reader's own prompts and the memories saved
 // from this chat. On a phone it takes the place of the transcript while open,
 // so it offers a way back. The subagents a chat started are listed beside
@@ -22,12 +23,14 @@ import { plainTitle } from "../lib/markdown";
 import { saidText } from "../lib/message";
 import { stableRead } from "../lib/queries";
 import { label, type NativeRecord, recalledIn } from "../lib/records";
+import { chatReferences, touched } from "../lib/references";
 import { chatHref, projectHref, recordHref, recordsHref } from "../lib/route.svelte";
 import { recency } from "../lib/tone";
 import type { ChatSummary, Message } from "../lib/types";
 import ChatChapters from "./ChatChapters.svelte";
 import ChatPlace from "./ChatPlace.svelte";
 import ChatRecalled from "./ChatRecalled.svelte";
+import ChatReferences from "./ChatReferences.svelte";
 import KindIcon from "./KindIcon.svelte";
 import SubagentPill from "./SubagentPill.svelte";
 
@@ -82,6 +85,15 @@ const recalled = createQuery(() => ({
   queryKey: ["recalled", id, chat?.machine],
   queryFn: ({ signal }) => recalledIn(id, chat?.machine ?? machine, signal),
 }));
+// The pull requests, issues, commits and files it touched; none, or a
+// service too old to say, shows nothing.
+const references = createQuery(() => ({
+  ...stableRead,
+  enabled: chat !== undefined,
+  queryKey: ["references", id, chat?.machine],
+  queryFn: ({ signal }) => chatReferences(id, chat?.machine ?? machine, signal),
+}));
+const referenced = $derived(touched(references.data?.references ?? []));
 const timeZone = createQuery(() => homeTimeZoneOptions);
 // Summarize is offered only where Mashy is set up; it runs when pressed.
 const assistant = createQuery(() => assistantOptions);
@@ -112,6 +124,7 @@ $effect(() => {
     if (!concerns(change, chatId, from)) return;
     void chapters.refetch();
     void recalled.refetch();
+    void references.refetch();
   });
 });
 // How many chats the project holds, for the list's heading.
@@ -147,6 +160,7 @@ const projectSessions = $derived.by(() => {
   {#if chapters.data?.chapters.length}
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
+  <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />
   {#if prompts.length >= 2}
     <div class="outl">

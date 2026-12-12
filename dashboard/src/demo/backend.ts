@@ -8,6 +8,7 @@ import { record, recordList, recordQueue, review } from "./memory";
 import { recordReads } from "./memoryInsights";
 import { changeProject, chatProject, projectsAnswer } from "./projects";
 import { records } from "./records";
+import { demoReferences, matches } from "./references";
 import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
 import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
@@ -184,6 +185,20 @@ function view(params: URLSearchParams, now: number): Answer<"/api/view"> | Refus
   return { id, messages: messages(chat, now) };
 }
 
+/** Every demo chat that touched one reference, oldest first, as `mash dash` pages them. */
+function touching(params: URLSearchParams, now: number): Answer<"/api/reference"> {
+  const [kind, key] = [params.get("kind") ?? "", params.get("key") ?? ""];
+  const offset = Number(params.get("offset") ?? 0);
+  const found = chats
+    .flatMap((chat) => {
+      const references = demoReferences(chat).filter((row) => matches(row, kind, key));
+      return references.length ? [{ ...row(chat, now), references }] : [];
+    })
+    .sort((a, b) => (a.created_at ?? 0) - (b.created_at ?? 0));
+  const page = found.slice(offset, offset + 100);
+  return { chats: page, next_offset: offset + 100 < found.length ? offset + 100 : null };
+}
+
 type Read<P extends ReadPath> = (params: URLSearchParams, now: number) => Answer<P> | Refusal;
 
 // Every contracted read route must have a typed demo answer or refusal.
@@ -221,6 +236,13 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
     chatOf(params.get("id"))
       ? { chat_id: params.get("id") ?? "", unit: "turns", basis: "similarity", chapters: [] }
       : refuse(404, "That chat is not in the demo's history."),
+  "/api/references": (params) => {
+    const chat = chatOf(params.get("id"));
+    return chat
+      ? { chat_id: chat.id, references: demoReferences(chat) }
+      : refuse(404, "That chat is not in the demo's history.");
+  },
+  "/api/reference": (params, now) => touching(params, now),
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),

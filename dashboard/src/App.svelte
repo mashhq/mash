@@ -22,6 +22,7 @@ import QuickSearch from "./components/QuickSearch.svelte";
 import Rail from "./components/Rail.svelte";
 import RecordsView from "./components/RecordsView.svelte";
 import RecordView from "./components/RecordView.svelte";
+import ReferencePage from "./components/ReferencePage.svelte";
 import ReviewQueue from "./components/ReviewQueue.svelte";
 import Search from "./components/Search.svelte";
 import ServicesView from "./components/ServicesView.svelte";
@@ -274,6 +275,8 @@ function skip(event: MouseEvent): void {
         <ReviewQueue />
       {:else if route.page === "record"}
         {#key JSON.stringify([route.id, route.node])}<RecordView id={route.id} node={route.node} back={route.back} />{/key}
+      {:else if route.page === "reference"}
+        {#key JSON.stringify([route.kind, route.key, route.repository])}<ReferencePage kind={route.kind} referenceKey={route.key} repository={route.repository} />{/key}
       {:else if route.page === "chat"}
         {#if route.trace}<ChatTracePage id={route.id} node={route.node} messageId={route.message} />
         {:else}<TranscriptView id={route.id} node={route.node} messageId={route.message} />{/if}

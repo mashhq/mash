@@ -13,6 +13,12 @@ import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { parseResult } from "../lib/insights";
 import { type Project, type Projects, parseProjects } from "../lib/projects";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
+import {
+  parseChatReferences,
+  parseReferencePage,
+  type Reference,
+  type TouchingChat,
+} from "../lib/references";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
 import { defaultThemeControls } from "../lib/themeControls";
@@ -231,6 +237,18 @@ export function revised(
 export function recalledRecords(): readonly NativeRecord[] {
   const query = "?recalled_in=sign-in-tokens&recalled_node=laptop";
   return parseRecordPage(demoAnswer("/api/records", query)).records;
+}
+
+/** The references the demo finds in one of its chats. */
+export function chatReferences(id: string): readonly Reference[] {
+  const query = `?${new URLSearchParams({ id, node: chat(id).machine })}`;
+  return parseChatReferences(demoAnswer("/api/references", query)).references;
+}
+
+/** The demo's chats that touched one reference. */
+export function touchingChats(kind: Reference["kind"], key: string): readonly TouchingChat[] {
+  const query = `?${new URLSearchParams({ kind, key })}`;
+  return parseReferencePage(demoAnswer("/api/reference", query)).chats;
 }
 
 /** The demo has no note, so one is made from its first preference. */
