@@ -2177,7 +2177,7 @@
     },
     {
       "name": "view",
-      "description": "Read a message in full, with context messages on each side. Copy lookup.view from a search result or list_chats row; id is a message ID, not a chat ID. To read on, view the first or last returned message with the same machine identity. The shared field in lookup.view carries that machine ID.",
+      "description": "Read a message in full, with context messages on each side. Copy lookup.view from a search result or list_chats row; id is a message ID, or a chat ID, which opens the chat at its first message. To read on, view the first or last returned message with the same machine identity. The shared field in lookup.view carries that machine ID.",
       "inputSchema": {
         "properties": {
           "context": {
@@ -2186,7 +2186,7 @@
             "type": "integer"
           },
           "id": {
-            "description": "Copy lookup.view from a search hit or `list_chats` row; id is a message ID, not a chat ID.",
+            "description": "Copy lookup.view from a search hit or `list_chats` row; id is a message ID, or a chat ID, which opens the chat at its first message.",
             "type": "string"
           },
           "shared": {

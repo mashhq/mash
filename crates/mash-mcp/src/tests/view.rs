@@ -81,16 +81,31 @@ async fn sdk_list_chats_rows_carry_a_first_message_view_lookup() {
     );
 }
 
-/// S-001: chat and unknown IDs are typed not-found errors, never empty success.
+/// A chat ID opens the chat at its first message, as that message's own ID
+/// does; an empty chat and an unknown ID are typed not-found errors, never
+/// empty success.
 #[tokio::test]
-async fn sdk_view_rejects_chat_and_unknown_ids_as_not_found() {
+async fn sdk_view_opens_a_chat_id_and_rejects_empty_and_unknown_ids() {
     let directory = tempfile::tempdir().unwrap();
     let fixture = super::view_fixture::start(directory.path()).await;
     let client = fixture.client().await;
+    let by_chat = call(&client, "view", json!({"id": "log-rotation", "context": 1})).await;
+    assert_ne!(by_chat.is_error, Some(true), "{by_chat:?}");
+    let by_chat = by_chat.structured_content.unwrap();
+    let by_message = call(
+        &client,
+        "view",
+        json!({"id": "first-message", "context": 1}),
+    )
+    .await;
+    let by_message = by_message.structured_content.unwrap();
+    assert_eq!(by_chat["id"], "log-rotation", "{by_chat}");
+    assert_eq!(by_chat["messages"], by_message["messages"], "{by_chat}");
+    assert_eq!(by_chat["messages"][0]["id"], "first-message", "{by_chat}");
+    assert_eq!(by_chat["chat_id"], "log-rotation", "{by_chat}");
     for (id, expected) in [
-        ("log-rotation", "\"first-message\""),
         ("empty-chat", "retains no messages"),
-        ("no-such-thing", "view requires a message ID"),
+        ("no-such-thing", "no message or chat with ID"),
     ] {
         let result = call(&client, "view", json!({"id": id, "context": 10})).await;
         assert_eq!(result.is_error, Some(true), "{id}: {result:?}");

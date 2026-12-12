@@ -544,7 +544,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Read a message in full, with context messages on each side. Copy lookup.view from a search result or list_chats row; id is a message ID, not a chat ID. To read on, view the first or last returned message with the same machine identity. The shared field in lookup.view carries that machine ID."
+        description = "Read a message in full, with context messages on each side. Copy lookup.view from a search result or list_chats row; id is a message ID, or a chat ID, which opens the chat at its first message. To read on, view the first or last returned message with the same machine identity. The shared field in lookup.view carries that machine ID."
     )]
     async fn view(&self, Parameters(request): Parameters<View>) -> CallToolResult {
         self.execute(Operation::View {

@@ -79,13 +79,13 @@ history.
 <details class="mash-tool read" id="tool-view">
 <summary><span class="badge">READ</span><code>view</code><span class="about">Read a message in full, with context messages on each side.</span></summary>
 <ul>
-<li>Copy lookup.view from a search result or list_chats row; id is a message ID, not a chat ID.</li>
+<li>Copy lookup.view from a search result or list_chats row; id is a message ID, or a chat ID, which opens the chat at its first message.</li>
 <li>To read on, view the first or last returned message with the same machine identity.</li>
 <li>The shared field in lookup.view carries that machine ID.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>id</code><small>text</small><b>required</b></span><span class="about">Copy lookup.view from a search hit or <code>list_chats</code> row; id is a message ID, not a chat ID.</span></div>
+<div class="param"><span class="name"><code>id</code><small>text</small><b>required</b></span><span class="about">Copy lookup.view from a search hit or <code>list_chats</code> row; id is a message ID, or a chat ID, which opens the chat at its first message.</span></div>
 <div class="param"><span class="name"><code>context</code><small>whole number</small></span><span class="about">Number of adjacent messages on each side (default 0); message bodies are never truncated.</span></div>
 <div class="param"><span class="name"><code>shared</code><small>text</small></span><span class="about">Machine ID copied from the result's lookup.view.</span></div>
 </div>

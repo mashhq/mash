@@ -176,7 +176,7 @@ pub(super) enum Command {
     /// Return a message, by message ID, and adjacent context.
     View {
         /// Message ID: copy lookup.view.id from a list-chats row or search result.
-        /// A chat ID is not accepted.
+        /// A chat ID opens that chat at its first message.
         #[arg(value_name = "MESSAGE_ID")]
         id: String,
         /// Also return up to N messages before and after the message.

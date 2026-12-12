@@ -182,7 +182,7 @@ async fn service_core_requires_explicit_service_configuration() {
 }
 
 #[tokio::test]
-async fn service_core_missing_message_preserves_chat_lookup_guidance() {
+async fn service_core_view_opens_a_chat_at_its_first_message() {
     async fn chat(Json(request): Json<Value>) -> Json<Value> {
         assert_eq!(request["node_id"], "other-machine");
         assert_eq!(request["limit"], 1);
@@ -198,31 +198,54 @@ async fn service_core_missing_message_preserves_chat_lookup_guidance() {
             _ => Json(json!({"chat":null, "messages":[]})),
         }
     }
+    // Only the chat's first message is a message ID here, and it reads with
+    // the context the caller asked for.
+    async fn view(Json(request): Json<Value>) -> Json<Value> {
+        assert_eq!(request["node_id"], "other-machine");
+        if request["id"] != "first-message" {
+            return Json(json!({"chat":null, "messages":[]}));
+        }
+        assert_eq!(request["context"], 1);
+        Json(json!({
+            "chat":{"chat_id":"known", "message_count":2, "omitted_before":0, "omitted_after":0},
+            "messages":[
+                {"id":"first-message", "ordinal":0, "role":"user", "content":"hello", "created_at":null},
+                {"id":"reply", "ordinal":1, "role":"assistant", "content":"hi", "created_at":null}
+            ]
+        }))
+    }
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let root = tempfile::tempdir().unwrap();
     let paths = paths(root.path(), listener.local_addr().unwrap());
     let app = Router::new()
-        .route(
-            "/v1/view",
-            post(|| async { Json(json!({"chat":null, "messages":[]})) }),
-        )
+        .route("/v1/view", post(view))
         .route("/v1/chat", post(chat));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
-    for (id, guidance) in [
-        ("known", "\"first-message\""),
-        ("empty", "retains no messages"),
-        ("unknown", "view requires a message ID"),
-    ] {
-        let error = execute(Request {
+    let read = |id: &str| {
+        execute(Request {
             paths: paths.clone(),
             operation: Operation::View {
                 id: id.into(),
-                context: 0,
+                context: 1,
                 node: Some("other-machine".into()),
             },
         })
-        .await
-        .unwrap_err();
+    };
+    let Response::View(opened) = read("known").await.unwrap() else {
+        panic!("view answered with something else");
+    };
+    assert_eq!(opened.id, "known");
+    let ids: Vec<&str> = opened
+        .messages
+        .iter()
+        .map(|message| message.id.as_str())
+        .collect();
+    assert_eq!(ids, ["first-message", "reply"]);
+    for (id, guidance) in [
+        ("empty", "retains no messages"),
+        ("unknown", "no message or chat with ID"),
+    ] {
+        let error = read(id).await.unwrap_err();
         assert_eq!(error.error.kind, crate::ErrorKind::NotFound);
         assert!(
             error.error.message.contains(guidance),
