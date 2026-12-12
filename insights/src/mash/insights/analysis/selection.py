@@ -1,6 +1,7 @@
 """Resolve every analytical selection against one validated silver dataset."""
 
 import hashlib
+from zoneinfo import ZoneInfo
 
 import orjson
 
@@ -9,6 +10,7 @@ from ..errors import AnalyticsError
 from ..models import Chat, Dataset, Message
 from . import acknowledgements
 from .cleaning import Identity, clean
+from .days import day_floor_ms
 from .models import (
     AnalysisCoverage,
     AnalysisOptions,
@@ -113,7 +115,7 @@ def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
     if options.controls.acknowledgement_mode == "exclude":
         eligible, acknowledgement_messages = acknowledgements.exclude(eligible)
         acknowledgement_excluded = [
-            prepared_unit(key, originals[key], "", chats[key[:2]], [])
+            prepared_unit(key, originals[key], "", chats[key[:2]], [], options.zone)
             for key, items in eligible.items()
             if not any(message.content.strip() for message in items)
         ]
@@ -179,6 +181,7 @@ def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
                 content,
                 chats[(source, chat)],
                 context_refs.get((source, chat, turn), []),
+                options.zone,
             )
         )
     coverage = AnalysisCoverage(
@@ -221,6 +224,7 @@ def prepared_unit(
     content: str,
     chat: Chat,
     context_refs: list[UnitRef],
+    zone: ZoneInfo,
 ) -> PreparedUnit:
     ref = UnitRef(source_id=key[0], chat_id=key[1], turn_id=key[2])
     selected = sorted(messages, key=lambda message: message.ordinal)
@@ -235,9 +239,11 @@ def prepared_unit(
         fingerprint=hashlib.sha256(orjson.dumps(payload)).hexdigest(),
         first_message_id=selected[0].id,
         project=chat.project,
+        # Each day the unit has dialogue on, as the day's first instant in the
+        # analysis's zone: theme support counts these days.
         timestamps=sorted(
             {
-                message.created_at // 86_400_000 * 86_400_000
+                day_floor_ms(message.created_at, zone)
                 for message in selected
                 if message.created_at is not None
             }

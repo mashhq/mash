@@ -21,6 +21,7 @@ import {
 import { sameThemeSources } from "../lib/themePresentation";
 import { type SavedTheme, themeReportAction } from "../lib/themeReports";
 import {
+  analysisZone,
   defaultThemeOptions,
   sameThemeOptions,
   scopeLabel,
@@ -171,7 +172,10 @@ function scopeDefaults(next: ThemeOptions): ThemeOptions {
   if (!automaticQualification || !next.controls) return next;
   return {
     ...next,
-    controls: { ...next.controls, qualification: startingThemeQualification(next.selection) },
+    controls: {
+      ...next.controls,
+      qualification: startingThemeQualification(next.selection, analysisZone(next)),
+    },
   };
 }
 function start(action: "topics" | "clusters"): void {

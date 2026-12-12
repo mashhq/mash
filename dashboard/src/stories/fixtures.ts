@@ -126,7 +126,7 @@ export const themeExcludedResult = parseThemeResult(
     now,
   ),
 );
-const insightQuery = activityQuery(defaultInsightFilters());
+const insightQuery = activityQuery(defaultInsightFilters("UTC"), "UTC");
 export const insightResult = {
   ...insightFixture(insightQuery.sql, insightQuery.parameters, now),
   visualization: insightQuery.chart ?? null,

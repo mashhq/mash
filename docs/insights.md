@@ -498,7 +498,9 @@ what each agent recorded and which histories you indexed.
 
 ## Explore and save
 
-Start with the activity report and choose a period, project or agent. The chart
+Start with the activity report and choose a period, project or agent. From and
+Through are days in the home time zone, and the activity chart's weeks begin on
+Monday there; the filters name the zone. The chart
 and table show the same result. Source details show which indexed machines
 contributed and the revisions used for the query. Machine filters select
 history within your authorized service group.

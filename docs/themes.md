@@ -118,8 +118,13 @@ Change markers indicate shifts in the leading theme. Review their supporting
 conversations when interpreting what happened. Claims that a feature shipped
 or a project reached a milestone require evidence in the original messages.
 
-A timeline's days, weeks and months are UTC calendar bins, so its dates are
-shown and labelled in UTC whatever your home time zone is. A period labelled **No analysed conversations** has no dated
+A timeline's days, weeks and months are calendar bins in your home time zone,
+the one Your month uses (`[analytics] time_zone`, or **Settings**): a day runs
+from midnight to midnight there, including the 23- and 25-hour days when
+clocks change, and weeks begin on Monday. The axis and phase dates name the
+zone, such as "America/New_York time". A saved timeline keeps the zone it was
+built in, and one built before Mash counted in the home zone is labelled UTC
+until you build it again. A period labelled **No analysed conversations** has no dated
 analysed units in this result. Filters, sampling and missing timestamps affect
 what the timeline can show. A quiet period alone cannot establish whether
 work stopped or history is missing. Source coverage and exclusions remain
@@ -207,7 +212,7 @@ BERTopic gives each assigned chat a membership value of one. Its support counts
 are based on assigned chats. The theme must meet the chosen minimum chat, day
 and project requirements.
 
-New dashboard analyses start with support from three chats, two UTC days and
+New dashboard analyses start with support from three chats, two days and
 one project. NMF and LDA also start with a 20% association threshold. Selecting
 fewer chats or a shorter period adjusts these starting requirements. A
 single-chat selection starts with one supporting chat and no minimum days or
@@ -215,8 +220,9 @@ projects. Review the values under
 **Refine → What counts as a theme**. Once you customize them, your choices stay
 fixed when the selection changes. Saved views retain their recorded settings.
 
-Support counts use distinct chats across machines, UTC days and recorded
-project names. Chats without a project cannot contribute a project. With turn
+Support counts use distinct chats across machines, days and recorded project
+names. Days, and the weeks of **Themes over time**, are counted in the home
+time zone, as the timeline's are; the theme's details name the zone. Chats without a project cannot contribute a project. With turn
 analysis, several turns from one chat still contribute just one distinct chat.
 
 Themes below your requirements remain inspectable with the reason they were
@@ -315,6 +321,10 @@ weekly.pivot_table(
 examples = themes.members(themes.topics[0].id, limit=20)
 words = themes.wordcloud(themes.topics[0].id)  # the theme's weighted terms
 ```
+
+The SDK counts days and weeks in UTC unless you name a zone: pass
+`time_zone="Europe/Berlin"` (any IANA name) to `topics`, `clusters` or
+`project_timeline` to count them as the dashboard does in your home zone.
 
 ### Curate topics in Python
 

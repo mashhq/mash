@@ -5,11 +5,12 @@ from __future__ import annotations
 import hashlib
 import math
 from collections import defaultdict
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, timedelta
 from typing import TYPE_CHECKING
 
 from ..errors import AnalyticsError
 from .controls import AnalysisPresentation, TimelineOptions
+from .days import local_day
 from .project_timeline import (
     FocusChange,
     Interval,
@@ -48,7 +49,8 @@ def observed_periods(
     result: TopicResult, interval: Interval
 ) -> tuple[dict[date, set[int]], int]:
     periods: dict[date, set[int]] = defaultdict(set)
-    scope = result.provenance.request.selection
+    request = result.provenance.request
+    scope = request.selection
     earliest = scope.start.timestamp() * 1000 if scope.start else -math.inf
     latest = scope.end.timestamp() * 1000 if scope.end else math.inf
     discarded = 0
@@ -57,15 +59,19 @@ def observed_periods(
             if not earliest <= timestamp < latest:
                 continue
             try:
-                start, _ = period_bounds(
-                    datetime.fromtimestamp(timestamp / 1000, UTC).date(), interval
-                )
+                start, _ = period_bounds(local_day(timestamp, request.zone), interval)
             except (ValueError, OverflowError, OSError):
                 discarded += 1
                 continue
             periods[start].add(index)
             bounded(len(periods))
     return dict(sorted(periods.items())), discarded
+
+
+def zone_name(result: TopicResult) -> str:
+    """How a warning names the zone its bins are in: "UTC" or "Europe/Berlin time"."""
+    name = result.provenance.request.time_zone or "UTC"
+    return "UTC" if name == "UTC" else f"{name} time"
 
 
 def bounded(count: int) -> None:
@@ -230,8 +236,8 @@ def build_timeline(
     warnings = list(result.warnings)
     warnings.append(
         "Phases describe dated dialogue meeting the selected support thresholds. "
-        "Boundaries use UTC calendar bins. Changes mark a different leading theme "
-        "in adjacent observed bins."
+        f"Boundaries use calendar bins in {zone_name(result)}. Changes mark a "
+        "different leading theme in adjacent observed bins."
     )
     warnings.append(
         "Each unit contributes in every period containing selected dialogue. "

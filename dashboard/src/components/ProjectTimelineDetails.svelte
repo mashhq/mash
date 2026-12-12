@@ -12,7 +12,9 @@ import {
 } from "../lib/projectTimeline";
 import { chatHref } from "../lib/route.svelte";
 import type { ThemePresentation } from "../lib/themeControls";
+import { analysisZone } from "../lib/themeScope";
 import type { ThemeResult } from "../lib/themes";
+import { zoneName } from "../lib/zoneDays";
 
 let {
   result,
@@ -27,6 +29,8 @@ let {
   presentation: ThemePresentation;
   onpresentation: (value: ThemePresentation) => void;
 } = $props();
+// The zone the analysis counted its days in, which its dates are labels in.
+const zone = $derived(analysisZone(result.provenance.request));
 let editing = $state(false);
 let label = $state("");
 let evidenceLimit = $state(30);
@@ -94,7 +98,7 @@ function restoreLabel(): void {
   {:else}
     <h3>{title}</h3>
   {/if}
-  <p>{phase ? timelineRange(phase.start, phase.end, showYears) : marker ? timelineDate(marker.period, showYears) : ""} · UTC</p>
+  <p>{phase ? timelineRange(phase.start, phase.end, showYears) : marker ? timelineDate(marker.period, showYears) : ""} · {zoneName(zone)}</p>
   <p>{members.length} supporting {result.unit === "turn" ? "turns" : "conversations"}</p>
   {#if phase}
     <h4>Why this phase appears</h4>
@@ -108,7 +112,7 @@ function restoreLabel(): void {
   <div class="conversations">
     {#each members.slice(0, evidenceLimit) as member, index (`${member.ref.source_id}:${member.ref.chat_id}:${member.ref.turn_id ?? index}`)}
       {@const source = result.provenance.sources.find((source) => source.id === member.ref.source_id)}
-      {@const observed = timelineEvidenceTime(member.timestamps, phase, marker)}
+      {@const observed = timelineEvidenceTime(member.timestamps, phase, marker, zone)}
       <a href={chatHref(member.ref.chat_id, source?.node ?? "", member.first_message_id ?? "")}>
         <strong><span>{member.title || "Untitled conversation"}</span><Icon icon={ArrowSquareOutIcon} size={14} /></strong>
         <small>{observed === null ? "Undated" : `Observed ${timelineDate(new Date(observed).toISOString(), showYears)}`} · {source?.node ?? member.ref.source_id}</small>

@@ -3529,8 +3529,10 @@ export interface components {
             /** @default user */
             text: components["schemas"]["Text"];
             /**
-             * @description Reflections only: the IANA zone the period's local days are read in,
-             *     normally the node's home zone (`[analytics] time_zone`).
+             * @description The IANA zone days are counted in, normally the node's home zone
+             *     (`[analytics] time_zone`): a reflection's local days, and for Themes
+             *     the days a theme is supported on and the project timeline's day, week
+             *     and month bins. Required for reflections; elsewhere absent means UTC.
              */
             time_zone?: string | null;
             timeline?: components["schemas"]["TimelineOptions"] | null;

@@ -46,6 +46,8 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
       });
     if (path === "/api/assistant")
       return route.fulfill({ json: { enabled: true, model: "fixture-model" } });
+    if (path === "/api/insights/time-zone")
+      return route.fulfill({ json: { time_zone: "UTC", source: "configured" } });
     if (path === "/api/insights/interpret")
       return route.fulfill({
         json: {

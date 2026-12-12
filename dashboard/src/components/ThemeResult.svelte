@@ -16,7 +16,7 @@ import { chatHref } from "../lib/route.svelte";
 import { defaultThemePresentation, type ThemePresentation } from "../lib/themeControls";
 import { chartRows } from "../lib/themeGroups";
 import { presentThemes } from "../lib/themePresentation";
-import { scopeLabel } from "../lib/themeScope";
+import { scopeLabel, supportDays } from "../lib/themeScope";
 import {
   supportingExamples,
   type ThemeMember,
@@ -307,7 +307,7 @@ function exportTable(): void {
 <Dialog.Root open={selected !== null} onOpenChange={(open) => { if (!open) selected = null; }}>
   <Dialog.Content class="w-[min(700px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}>
     <div class="result-heading"><Dialog.Title>{name}</Dialog.Title><Dialog.Close class="btn icon" aria-label="Close supporting chats"><Icon icon={XIcon} size={16} /></Dialog.Close></div>
-    {#if selectedSummary?.qualification}<p>{selectedSummary.qualification.chats} chats · {selectedSummary.qualification.days} UTC days · {selectedSummary.qualification.projects} projects{#if result.score_kind !== "assignment"} · minimum association {selectedSummary.qualification.threshold}{/if}</p>{#if selectedSummary.qualification.reasons.length}<p>Below the minimum for {selectedSummary.qualification.reasons.map((reason) => reason.replace("min_", "")).join(", ")}.</p>{/if}{/if}
+    {#if selectedSummary?.qualification}<p>{selectedSummary.qualification.chats} chats · {selectedSummary.qualification.days} {supportDays(result.provenance.request)} · {selectedSummary.qualification.projects} projects{#if result.score_kind !== "assignment"} · minimum association {selectedSummary.qualification.threshold}{/if}</p>{#if selectedSummary.qualification.reasons.length}<p>Below the minimum for {selectedSummary.qualification.reasons.map((reason) => reason.replace("min_", "")).join(", ")}.</p>{/if}{/if}
     {#if selectedSummary?.signature}<form class="rename" onsubmit={(event) => { event.preventDefault(); renameSelected(); }}><label>Display name<input bind:value={rename} maxlength="200" required /></label><button class="btn" type="submit">Rename</button></form>{/if}
     {#if selectedSummary && result.kind === "topics" && result.score_kind !== "assignment"}<label class="weak"><Switch bind:checked={weak} />Include weaker associations</label>{/if}
     <p>{members.length} {selected === "focus-excluded" || selected === "unclassified" ? "" : "supporting "}{result.unit}s</p>

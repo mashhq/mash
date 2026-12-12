@@ -14,10 +14,13 @@ import InsightActions from "./InsightActions.svelte";
 let {
   kind,
   filters,
+  timeZone,
   onsql,
 }: {
   kind: AnalysisKind;
   filters: InsightFilters;
+  /** The home time zone From and Through are days in. */
+  timeZone: string;
   onsql?: (sql: string) => void;
 } = $props();
 const assistant = createQuery(() => assistantOptions);
@@ -67,7 +70,7 @@ async function analyze(): Promise<void> {
   const current = ++generation;
   controller = new AbortController();
   try {
-    const response = await interpretHistory(kind, question, filters, controller.signal);
+    const response = await interpretHistory(kind, question, filters, timeZone, controller.signal);
     if (generation === current) result = response;
   } catch (error) {
     if (generation === current)

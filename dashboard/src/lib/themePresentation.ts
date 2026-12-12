@@ -1,7 +1,9 @@
 import type { Scalar } from "./insights";
 import type { ThemePresentation } from "./themeControls";
 import { groupedChart } from "./themeGroups";
+import { analysisZone } from "./themeScope";
 import type { ThemeResult, ThemeSource } from "./themes";
+import { addDays, dayOf } from "./zoneDays";
 
 export function sameThemeSources(
   left: readonly ThemeSource[],
@@ -28,11 +30,10 @@ export function sameThemeSources(
       .sort();
   return JSON.stringify(identity(left)) === JSON.stringify(identity(right));
 }
-function week(timestamp: number): string {
-  const day = new Date(timestamp);
-  day.setUTCHours(0, 0, 0, 0);
-  day.setUTCDate(day.getUTCDate() - ((day.getUTCDay() + 6) % 7));
-  return day.toISOString().slice(0, 10);
+/** The Monday beginning the week an instant falls in, in the analysis's zone. */
+export function themeWeek(timestamp: number, timeZone: string): string {
+  const day = dayOf(timestamp, timeZone);
+  return addDays(day, -((new Date(Date.parse(day)).getUTCDay() + 6) % 7));
 }
 function topicRows(
   result: ThemeResult,
@@ -43,6 +44,7 @@ function topicRows(
   if (key === "summary") return summaries.map((topic) => [topic.id, topic.label, topic.value]);
   if (key !== "timeline") return null;
   const rows: Scalar[][] = [];
+  const zone = analysisZone(result.provenance.request);
   for (const topic of summaries) {
     const totals = new Map<string, number>();
     const members =
@@ -50,7 +52,8 @@ function topicRows(
         ? result.all_memberships[topic.id]
         : result.memberships[topic.id];
     for (const member of members ?? []) {
-      for (const period of new Set(member.timestamps.map(week))) {
+      const weeks = member.timestamps.map((time) => themeWeek(time, zone));
+      for (const period of new Set(weeks)) {
         totals.set(
           period,
           (totals.get(period) ?? 0) + (result.score_kind === "mixture" ? (member.weight ?? 0) : 1),

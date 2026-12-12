@@ -12,6 +12,7 @@ import {
 } from "../lib/projectTimeline";
 import { timelineLanes, timelinePosition } from "../lib/projectTimelineLayout";
 import type { ThemePresentation } from "../lib/themeControls";
+import { zoneName } from "../lib/zoneDays";
 
 let {
   timeline,
@@ -22,8 +23,11 @@ let {
   markers,
   onselect,
   onzoom = () => {},
+  timeZone,
 }: {
   timeline: ProjectTimeline;
+  /** The zone the analysis counted its days in, which the axis names. */
+  timeZone: string;
   presentation: ThemePresentation;
   selected: string;
   start: number;
@@ -104,7 +108,7 @@ function explore(event: KeyboardEvent, id: string): void {
 
 <div class="timeline-chart" bind:clientWidth={chartWidth}>
   <div class="axis">
-    <span>UTC</span>
+    <span>{zoneName(timeZone)}</span>
     <div>
       {#each ticks as tick (tick)}
         <time datetime={new Date(tick).toISOString()}>

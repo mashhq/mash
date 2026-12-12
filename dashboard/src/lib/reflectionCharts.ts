@@ -67,13 +67,16 @@ export function monthThemes(period: Period, sources: MonthSources): ThemeOptions
     end: period.end,
     sources: sources ? sources.map((source) => source.id) : null,
   };
-  const base = defaultThemeOptions("clusters");
+  const base = defaultThemeOptions("clusters", period.timeZone);
   return withClusterBudget({
     ...base,
     selection,
     ...(base.controls
       ? {
-          controls: { ...base.controls, qualification: startingThemeQualification(selection) },
+          controls: {
+            ...base.controls,
+            qualification: startingThemeQualification(selection, period.timeZone),
+          },
         }
       : {}),
   });

@@ -116,6 +116,7 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
       row.group_count === "auto" || row.group_count == null ? "auto" : numeric(row.group_count),
     seed: numeric(row.seed ?? 0),
     sample_size: row.sample_size == null ? null : numeric(row.sample_size),
+    ...(row.time_zone == null ? {} : { time_zone: text(row.time_zone) }),
     selection: {
       chats: selection.chats == null ? null : list(selection.chats).map(parseRef),
       turns: selection.turns == null ? null : list(selection.turns).map(parseRef),

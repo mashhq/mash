@@ -1,5 +1,6 @@
 import type { InsightFilters } from "./insightQueries";
 import { insightRequest, list, object, text } from "./insights";
+import { addDays, dayStart } from "./zoneDays";
 
 export type AnalysisKind =
   | "sql"
@@ -88,10 +89,12 @@ export async function interpretHistory(
   kind: AnalysisKind,
   question: string,
   filters: InsightFilters,
+  timeZone: string,
   signal: AbortSignal,
 ): Promise<Interpretation> {
-  const end = new Date(filters.until || "9999-12-30");
-  end.setUTCDate(end.getUTCDate() + 1);
+  // From and Through are whole days in the home time zone.
+  const from = filters.since ? dayStart(filters.since, timeZone) : Number.NaN;
+  const to = filters.until ? dayStart(addDays(filters.until, 1), timeZone) : Number.NaN;
   return parseInterpretation(
     await insightRequest("interpret", signal, {
       kind,
@@ -101,8 +104,8 @@ export async function interpretHistory(
         agents: filters.agent ? [filters.agent] : [],
         projects: filters.project ? [filters.project] : [],
         nodes: filters.machine ? [filters.machine] : [],
-        ...(filters.since ? { from: new Date(filters.since).getTime() } : {}),
-        ...(filters.until ? { to: end.getTime() } : {}),
+        ...(Number.isFinite(from) ? { from } : {}),
+        ...(Number.isFinite(to) ? { to } : {}),
       },
     }),
   );

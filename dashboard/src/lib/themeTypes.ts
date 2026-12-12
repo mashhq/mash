@@ -39,6 +39,8 @@ export interface ThemeOptions {
   readonly group_count: "auto" | number;
   readonly seed: number;
   readonly sample_size?: number | null;
+  /** The IANA zone theme days and timeline bins are counted in; absent means UTC. */
+  readonly time_zone?: string | null;
 }
 export interface ThemeCoverage {
   readonly acknowledgement_excluded_units: number;

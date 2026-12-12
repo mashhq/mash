@@ -73,6 +73,7 @@ def refresh_report(
                 embeddings=options.embeddings,
                 controls=options.controls,
                 timeline=options.timeline,
+                time_zone=options.time_zone,
             )
         else:
             analysis_result = session.clusters(
@@ -85,6 +86,7 @@ def refresh_report(
                 group_count=options.group_count,
                 embeddings=options.embeddings,
                 controls=options.controls,
+                time_zone=options.time_zone,
             )
         return store.complete_refresh(
             report.id,

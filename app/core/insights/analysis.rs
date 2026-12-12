@@ -149,8 +149,14 @@ pub(super) fn validate(options: &Options) -> std::result::Result<(), AppError> {
     if options.action.reflects() {
         return super::reflection::period(options).map(|_| ());
     }
-    if options.time_zone.is_some() {
-        return Err(AppError::usage("time_zone applies only to reflections"));
+    if options
+        .time_zone
+        .as_deref()
+        .is_some_and(|name| !crate::platform::time_zone::is_time_zone(name))
+    {
+        return Err(AppError::usage(
+            "time_zone must be an IANA time zone name such as \"Europe/Berlin\" or \"UTC\"",
+        ));
     }
     if let Some(timeline) = &options.timeline {
         timeline.validate(options.action)?;
