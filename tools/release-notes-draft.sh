@@ -57,7 +57,7 @@ cat <<NOTES
      Rewrite each section in plain language: what changed for the person using
      Mash, most noticeable first, with a bold lead sentence per theme. Drop
      what nobody would notice, name any schema upgrade or "upgrade every
-     machine together" step, say when the first `mash index` afterwards
+     machine together" step, say when the first \`mash index\` afterwards
      rereads every chat (an interpretation change), then delete these
      comments. -->
 Mash searches the chats your coding agents already saved (Claude Code, Codex, GitHub Copilot, Cursor, OpenCode and Antigravity) on every machine you use, so you can find the message behind a decision and pick up work in another agent. It is open source and self-hosted: indexing and search stay on your machine and need no account. [Try the demo](https://getmash.io/demo/) · [Quick start](https://github.com/$repo#quick-start) · [Docs](https://getmash.io/guides/)
