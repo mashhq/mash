@@ -19,6 +19,7 @@ use mash_storage::{
     silver_query, storage,
 };
 
+pub mod chapters;
 pub mod delivery;
 pub mod history;
 pub mod shared;
