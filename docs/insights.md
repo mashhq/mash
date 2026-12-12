@@ -518,7 +518,9 @@ ORDER BY conversations DESC
 
 Choose a chart using the returned columns, or inspect the table. A truncated
 result is labelled so you can narrow the query or aggregate further. The query
-is read-only and has time, memory and output limits.
+is read-only and has time, memory and output limits. A query that cannot run
+shows why under the editor, with the line and column it points to; see
+[Query errors](#query-errors).
 
 **Save report** keeps the query, parameters, chart settings, collection and
 refresh preference. Fixed periods retain their calendar dates. Rolling periods
@@ -671,6 +673,33 @@ concurrency. The structured builder uses this same execution boundary.
 An authorized query can return sensitive history within its scope. Expensive
 queries consume database resources until they finish or reach their limit.
 Choose a scope matching the question and inspect coverage before sharing results.
+
+### Query errors
+
+`mash query --sql`, `query_analytics`, `mash.sql()` and Explore report a query
+that cannot run as a `usage` error that is not retryable: running it unchanged
+fails the same way. The message is PostgreSQL's, about the query as you wrote
+it, with the line and column it points to and the database's hint:
+
+```json
+{"error":{"kind":"usage","retryable":false,"message":"column \"provider\" does not exist (line 1, column 8). chats has columns: source_id, id, agent, title, ..."}}
+```
+
+- A column that does not exist is followed by the columns of the views the
+  query reads, and by the views that do have it (`created_at is a column of
+  messages, turns, not of chats`) or the nearest name.
+- A table or function analytics does not offer is followed by the ones it
+  does, and the nearest name.
+- A syntax error names what was expected and where.
+- A value error, such as `division by zero` or `invalid input syntax for type
+  integer: "…"`, never repeats the value.
+- A query that reaches its time limit is a `query-timeout` error naming the
+  limit. Narrow its period or machines, aggregate earlier, or allow it more
+  time, up to 120 seconds.
+
+A failure of the connection, the service or the database itself keeps its
+retryable error. Messages never show the scope Mash wraps around the query, its
+internal names or history outside your authorized group and machines.
 
 ### Query from an agent
 

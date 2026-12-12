@@ -9,7 +9,10 @@ mod dataset;
 pub mod declarative;
 #[cfg(test)]
 mod derived_duration_tests;
+#[cfg(test)]
+mod errors_tests;
 mod execution;
+mod failure;
 #[cfg(test)]
 mod memory_tests;
 #[cfg(test)]

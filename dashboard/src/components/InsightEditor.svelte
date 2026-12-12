@@ -19,6 +19,7 @@ let {
   timeZone,
   running,
   initial,
+  problem,
   onrun,
   oncancel,
 }: {
@@ -27,6 +28,8 @@ let {
   timeZone: string;
   running: boolean;
   initial?: InsightQuery;
+  /** Why the last query could not run, in the service's words about it. */
+  problem?: string;
   onrun: (query: InsightQuery) => void;
   oncancel: () => void;
 } = $props();
@@ -98,6 +101,7 @@ function run(): void {
     </div>
   {/if}
   {#if failure}<p role="alert">{failure}</p>{/if}
+  {#if problem}<p class="problem" role="alert">{problem}</p>{/if}
   <div class="run"><button type="button" class="btn p" disabled={running} onclick={run}><Icon icon={PlayIcon} size={14} />{running ? "Running…" : "Run query"}</button>{#if running}<button class="btn" type="button" onclick={oncancel}>Cancel</button>{/if}</div>
 </section>
 
@@ -117,6 +121,7 @@ function run(): void {
   dl { margin-bottom: 0; } dt { font: 11px var(--type-mono); color: var(--text-body); } small { display: block; color: var(--text-faint); font-size: 10px; }
   dd { margin: 4px 0 12px; font-size: 11px; color: var(--text-muted); }
   pre { font: 11px/1.6 var(--type-mono); overflow: auto; }
+  .problem { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--status-warn); color: var(--text-body); line-height: 1.6; overflow-wrap: anywhere; }
   .run { display: flex; gap: 8px; margin-top: 20px; }
   @media (max-width: 700px) { .sql-layout { grid-template-columns: minmax(0, 1fr); } .builder { flex-wrap: wrap; } aside { max-height: 240px; } }
 </style>

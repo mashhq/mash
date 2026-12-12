@@ -21,20 +21,29 @@ pub struct Query {
 
 impl Query {
     pub(super) fn validate(&self) -> Result<(), AppError> {
-        if self.sql.is_empty()
-            || self.sql.len() > 100_000
-            || self.parameters.len() > 1000
-            || !(1..=100_000).contains(&self.limits.max_rows)
-            || !(1024..=16_000_000).contains(&self.limits.max_bytes)
-            || !(1..=120_000).contains(&self.limits.timeout_ms)
-            || self
-                .parameters
-                .values()
-                .any(|value| matches!(value, Scalar::Number(number) if !number.is_finite()))
+        let broken = if self.sql.trim().is_empty() {
+            Some("the query is empty; provide one SELECT query")
+        } else if self.sql.len() > 100_000 {
+            Some("the query exceeds 100,000 bytes")
+        } else if self.parameters.len() > 1000 {
+            Some("a query takes at most 1000 parameters")
+        } else if !(1..=100_000).contains(&self.limits.max_rows) {
+            Some("the row limit must be between 1 and 100000")
+        } else if !(1024..=16_000_000).contains(&self.limits.max_bytes) {
+            Some("the byte limit must be between 1024 and 16000000")
+        } else if !(1..=120_000).contains(&self.limits.timeout_ms) {
+            Some("the time limit must be between 1 ms and 120 s")
+        } else if self
+            .parameters
+            .values()
+            .any(|value| matches!(value, Scalar::Number(number) if !number.is_finite()))
         {
-            return Err(AppError::usage(
-                "analytics request exceeds its SQL, parameter or execution limits",
-            ));
+            Some("a number parameter must be finite")
+        } else {
+            None
+        };
+        if let Some(message) = broken {
+            return Err(AppError::usage(message));
         }
         if let Some(selection) = &self.selection {
             selection.validate()?;

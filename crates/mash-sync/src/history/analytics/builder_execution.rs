@@ -37,12 +37,13 @@ impl HistoryStore {
         if !(1..=120_000).contains(&request.limits.timeout_ms) {
             return Err(AppError::usage("invalid analytical execution deadline"));
         }
+        let limit = Duration::from_millis(u64::from(request.limits.timeout_ms));
         tokio::time::timeout(
-            Duration::from_millis(u64::from(request.limits.timeout_ms)),
+            limit,
             self.execute_builder(identity, allowed_nodes, request),
         )
         .await
-        .map_err(|_| AppError::usage("analytical query exceeded its time limit"))?
+        .map_err(|_| AppError::query_timeout(limit))?
     }
 
     async fn execute_builder(
@@ -117,9 +118,9 @@ pub fn bound_result_rows(
 ) -> Result<(), AppError> {
     while size > maximum {
         let Some(row) = rows.pop() else {
-            return Err(AppError::usage(
-                "analytical result metadata exceeds its byte limit",
-            ));
+            return Err(AppError::usage(format!(
+                "the result's columns and sources alone exceed its {maximum}-byte limit; select fewer columns or allow more bytes (up to 16000000)"
+            )));
         };
         size -= encoded_size(&row)? - 1 + usize::from(!rows.is_empty());
         if !*truncated {

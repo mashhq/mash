@@ -57,6 +57,9 @@ pub enum ErrorKind {
     CredentialRevoked,
     /// A management request without a valid admin key for the shared server.
     NotAdmin,
+    /// An analytical query ran out of its own time limit and was stopped;
+    /// the same query would stop again.
+    QueryTimeout,
 }
 
 impl ErrorKind {
@@ -234,6 +237,20 @@ impl AppError {
                 limit.as_secs()
             ),
             true,
+        )
+    }
+
+    /// An analytical query reached the time limit it was given. Running it
+    /// again unchanged stops at the same limit.
+    pub fn query_timeout(limit: std::time::Duration) -> Self {
+        let seconds = limit.as_secs_f64();
+        Self::new(
+            12,
+            ErrorKind::QueryTimeout,
+            format!(
+                "the query did not finish within its {seconds} s time limit and was stopped; narrow its period or machines, aggregate earlier, or allow it more time (up to 120 s)"
+            ),
+            false,
         )
     }
 

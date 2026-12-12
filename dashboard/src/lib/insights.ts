@@ -1,7 +1,9 @@
 import { queryOptions } from "@tanstack/svelte-query";
+import { MashError } from "./api";
 import type { ChartKind } from "./insightChart";
 import { type HistorySelection, parseHistorySelection } from "./insightScope";
 import { stableRead } from "./queries";
+import type { Wire } from "./routes";
 import { check } from "./session.svelte";
 import { send } from "./transport";
 
@@ -262,13 +264,19 @@ export async function insightRequest(
   if (!response.ok) {
     if (response.status === 401) void check();
     let detail = `Insights request failed (${response.status}). Check that the dashboard server is available.`;
+    let kind: Wire["ErrorKind"] | undefined;
+    let retryable = false;
     try {
       const value: unknown = await response.json();
-      detail = text(object(object(value).error).message);
+      const failure = object(object(value).error);
+      detail = text(failure.message);
+      // The server's typed failures name their kind; the contract lists them.
+      if (typeof failure.kind === "string") kind = failure.kind as Wire["ErrorKind"];
+      retryable = failure.retryable === true;
     } catch {
       // HTTP intermediaries and middleware may return an empty or HTML body.
     }
-    throw new Error(detail);
+    throw kind ? new MashError(detail, { kind, message: detail, retryable }) : new Error(detail);
   }
   return response.json();
 }
@@ -288,6 +296,17 @@ export const insightSchemaOptions = queryOptions({
   queryKey: ["insights", "schema"],
   queryFn: async ({ signal }) => parseSchema(await insightRequest("schema", signal)),
 });
+/**
+ * What a query the reader wrote got wrong, in the service's words, when the
+ * failure is the query's own: a mistake in it or its time limit. Running it
+ * again unchanged fails the same way, so it is shown as advice on the query,
+ * not as a failure to retry.
+ */
+export function queryMistake(error: unknown): string | undefined {
+  return error instanceof MashError && (error.kind === "usage" || error.kind === "query-timeout")
+    ? error.detail
+    : undefined;
+}
 export async function runInsight(query: InsightQuery, signal: AbortSignal): Promise<InsightResult> {
   return parseResult(await insightRequest("query", signal, query));
 }

@@ -1,4 +1,4 @@
-use super::{Query, ResultSet, SCOPE, TOOLS, output, parameters, provenance};
+use super::{Query, ResultSet, SCOPE, TOOLS, failure, output, parameters, provenance};
 use crate::{
     AppError,
     history::{HistoryStore, database},
@@ -65,7 +65,9 @@ impl HistoryStore {
             },
         )
         .await
-        .map_err(|_| AppError::usage("analytical query exceeded its time limit"))?
+        .map_err(|_| {
+            AppError::query_timeout(Duration::from_millis(u64::from(request.limits.timeout_ms)))
+        })?
     }
 
     async fn execute_analysis(
@@ -81,14 +83,18 @@ impl HistoryStore {
             .await?;
         let transaction = session.connection();
         let (arguments, types) = parameters::arguments(group, context, checked, request)?;
-        let query = format!(
-            "{SCOPE}{TOOLS} SELECT * FROM ({}) mash_query_answer",
-            checked.sql
-        );
+        let opening = format!("{SCOPE}{TOOLS} SELECT * FROM (");
+        let query = format!("{opening}{}) mash_query_answer", checked.sql);
+        let mut sent = failure::Sent {
+            written: &request.sql,
+            checked,
+            offset: opening.chars().count(),
+            timeout_ms: request.limits.timeout_ms,
+        };
         let statement = transaction
             .prepare_with(AssertSqlSafe(query.clone()).into_sql_str(), &types)
             .await
-            .map_err(database)?;
+            .map_err(|error| failure::explain(error, &sent))?;
         let columns = output::columns(statement.columns())?;
         let provenance = provenance::read(transaction, group, context, request).await?;
         let mut result = ResultSet {
@@ -103,14 +109,18 @@ impl HistoryStore {
             .len();
         let maximum_bytes = request.limits.max_bytes as usize;
         if bytes > maximum_bytes {
-            return Err(AppError::usage(
-                "analytical result metadata exceeds its byte limit",
-            ));
+            return Err(AppError::usage(format!(
+                "the result's columns and sources alone exceed its {maximum_bytes}-byte limit; select fewer columns or allow more bytes (up to 16000000)"
+            )));
         }
         // The wire receives at most one bounded scalar JSON row at a time.
         // Both LIMIT and the payload check are service-owned numeric values.
+        let opening = format!(
+            "SELECT CASE WHEN octet_length(row_to_json(mash_query_result)::text)<={maximum_bytes} THEN row_to_json(mash_query_result)::text END FROM ("
+        );
+        sent.offset += opening.chars().count();
         let bounded = format!(
-            "SELECT CASE WHEN octet_length(row_to_json(result)::text)<={maximum_bytes} THEN row_to_json(result)::text END FROM ({query}) result LIMIT {}",
+            "{opening}{query}) mash_query_result LIMIT {}",
             request.limits.max_rows + 1
         );
         if checked.uses_tool_calls {
@@ -124,7 +134,11 @@ impl HistoryStore {
         }
         let mut stream =
             sqlx::query_with(AssertSqlSafe(bounded), arguments).fetch(&mut *transaction);
-        while let Some(row) = stream.try_next().await.map_err(database)? {
+        while let Some(row) = stream
+            .try_next()
+            .await
+            .map_err(|error| failure::explain(error, &sent))?
+        {
             let text: Option<String> = row.try_get(0).map_err(database)?;
             let Some(text) = text else {
                 result.truncated = true;
@@ -167,6 +181,8 @@ mod tests {
                 sql: "SELECT current_setting('enable_mergejoin') AS setting".into(),
                 parameters: Vec::new(),
                 uses_tool_calls,
+                ctes: std::collections::BTreeMap::new(),
+                tables: std::collections::BTreeSet::new(),
             };
             let result = store
                 .execute_analysis(&identity.group_id, &nodes, &context, &request, &checked)

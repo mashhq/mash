@@ -84,6 +84,32 @@ async fn analytics_builder_mcp_discovers_inspects_executes_and_enforces_scope() 
         .await;
         assert_eq!(rejected.is_error, Some(true), "{rejected:?}");
     }
+    // A mistaken query is told what to change, and that retrying will not help.
+    let mistaken = call(
+        &client,
+        "query_analytics",
+        json!({"sql":"SELECT created_at FROM chats"}),
+    )
+    .await;
+    assert_eq!(mistaken.is_error, Some(true), "{mistaken:?}");
+    let error = &mistaken.structured_content.as_ref().unwrap()["error"];
+    assert_eq!(error["kind"], "usage");
+    assert_eq!(error["retryable"], false);
+    let message = error["message"].as_str().unwrap();
+    for part in [
+        "column \"created_at\" does not exist (line 1, column 8)",
+        "created_at is a column of messages, turns, not of chats",
+        "chats has columns:",
+    ] {
+        assert!(message.contains(part), "{message}");
+    }
+    let text = mistaken.content[0].as_text().unwrap();
+    assert!(
+        text.text.contains("does not exist (line 1, column 8)"),
+        "{}",
+        text.text
+    );
+    assert!(text.text.contains("Retryable: false"), "{}", text.text);
     client.cancel().await.unwrap();
     task.await.unwrap().unwrap();
     backend.cleanup().await;

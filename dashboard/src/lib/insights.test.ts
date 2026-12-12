@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { insightFixture, insightReads } from "../demo/insights";
 import distributions from "../stories/insightDistributions.json";
+import { MashError } from "./api";
 import { chartDomain, chartPoints, chartValues, csv } from "./insightChart";
 import { parseInterpretation } from "./insightInterpret";
 import {
@@ -10,7 +11,7 @@ import {
   repeatedEvidenceQuery,
 } from "./insightQueries";
 import { parseReport } from "./insightReports";
-import { insightRequest, parseChart, parseParameters, parseResult } from "./insights";
+import { insightRequest, parseChart, parseParameters, parseResult, queryMistake } from "./insights";
 import { parseRoute } from "./route.svelte";
 import { send } from "./transport";
 
@@ -78,6 +79,23 @@ describe("Insights analytical boundary", () => {
     await expect(insightRequest("query", new AbortController().signal, {})).rejects.toThrow(
       "Query exceeded its time limit.",
     );
+  });
+  it("tells a mistake in the query from a failure to retry", async () => {
+    for (const [status, kind, retryable, mistaken] of [
+      [400, "usage", false, true],
+      [400, "query-timeout", false, true],
+      [503, "shared-index", true, false],
+    ] as const) {
+      vi.mocked(send).mockResolvedValueOnce(
+        Response.json({ error: { kind, message: "Explained.", retryable } }, { status }),
+      );
+      const error = await insightRequest("query", new AbortController().signal, {}).catch(
+        (failure: unknown) => failure,
+      );
+      expect(error).toBeInstanceOf(MashError);
+      expect(queryMistake(error)).toBe(mistaken ? "Explained." : undefined);
+    }
+    expect(queryMistake(new Error("Explained."))).toBeUndefined();
   });
   it("keeps filters in bound parameters and joins by source", () => {
     expect(query.sql).not.toContain(filters.project);
