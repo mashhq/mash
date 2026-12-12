@@ -255,4 +255,5 @@ fn every_reason_keeps_its_wire_name() {
     );
 }
 
+mod may_conflict;
 mod unasked;

@@ -2,7 +2,7 @@
 //! machine in the group may write one, for a record any of them owns. It
 //! never changes what the owner wrote; a record reads differently only while
 //! the reviewed revision is its current one.
-use super::{Citation, Expected};
+use super::Citation;
 use rmcp::schemars::{self, JsonSchema};
 use serde::{Deserialize, Serialize};
 
@@ -15,10 +15,11 @@ pub enum Action {
     Keep,
     /// The record no longer holds: it reads as withdrawn from now.
     Withdraw,
-    /// Of two records that contradict, this one holds: the other reads as
-    /// withdrawn.
+    /// Of two records that contradict, or that the queue says may conflict,
+    /// this one holds: the other reads as withdrawn.
     Holds,
-    /// Two records linked as contradicting both hold: they stop conflicting.
+    /// Two records linked as contradicting, or that may conflict, both hold:
+    /// they stop being reported as conflicting.
     BothHold,
     /// An established record still holds: it is not asked about again for
     /// 90 days.
@@ -62,7 +63,8 @@ impl Via {
     }
 }
 
-/// The reviewed record at the revision the person saw.
+/// The reviewed record, or the other record of a pair, at the revision the
+/// person saw.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "RecordReviewTarget")]
@@ -82,10 +84,11 @@ pub struct Request {
     pub operation_id: String,
     pub record: Target,
     pub action: Action,
-    /// For `holds` and `both_hold`: the other record of the pair, on the
-    /// same machine, at the revision the person saw.
+    /// For `holds` and `both_hold`: the other record of the pair at the
+    /// revision the person saw. A pair linked as contradicting is on one
+    /// machine; a pair that may conflict may be on two.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub related: Option<Expected>,
+    pub related: Option<Target>,
     pub via: Via,
     /// An agent's review cites the person's own message deciding it, in a
     /// chat on the calling machine. The dashboard's cites nothing.
@@ -106,4 +109,8 @@ pub struct Applied {
     /// The other record of a pair.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub related_id: Option<String>,
+    /// The machine that holds the other record, when it is not this
+    /// record's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub related_node: Option<String>,
 }

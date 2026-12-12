@@ -5,7 +5,9 @@
 //! revision is checked inside that transaction; the receipt, the review and
 //! the owner's record revision commit together.
 use super::changes::first;
-use super::{HistoryStore, Identity, database, evidence, mutation, now, reading, validity};
+use super::{
+    HistoryStore, Identity, database, evidence, mutation, now, reading, suggestions, validity,
+};
 use crate::{
     AppError,
     records::{
@@ -68,17 +70,31 @@ impl HistoryStore {
         }
         let digest = blake3::hash(serialized.as_bytes()).to_hex().to_string();
         let mut transaction = self.pool.begin().await.map_err(database)?;
-        // The owner's lock: its mutations and forgets take the same one.
-        let held: Option<String> = sqlx::query_scalar(
-            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
-        )
-        .bind(&owner.group_id)
-        .bind(&owner.node_id)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
-        if held.is_none() {
-            return Err(AppError::usage("the record's machine is not in this group"));
+        // The owners' locks, in machine order: their mutations and forgets
+        // take the same ones, one each. A pair on two machines takes both.
+        let mut machines = vec![owner.node_id.as_str()];
+        if let Some(other) = request
+            .related
+            .as_ref()
+            .and_then(|other| other.node_id.as_deref())
+        {
+            records::bounded(other, 512, "machine ID")?;
+            machines.push(other);
+        }
+        machines.sort_unstable();
+        machines.dedup();
+        for machine in machines {
+            let held: Option<String> = sqlx::query_scalar(
+                "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
+            )
+            .bind(&owner.group_id)
+            .bind(machine)
+            .fetch_optional(&mut *transaction)
+            .await
+            .map_err(database)?;
+            if held.is_none() {
+                return Err(AppError::usage("the record's machine is not in this group"));
+            }
         }
         let previous: Option<(String,Json<Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&owner.group_id).bind(&owner.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
@@ -90,32 +106,37 @@ impl HistoryStore {
             }
             return Ok(result.0);
         }
-        let result = apply(&mut transaction, identity, &owner, request, now()?).await?;
+        let (result, other) = apply(&mut transaction, identity, &owner, request, now()?).await?;
         sqlx::query("INSERT INTO mash.record_operations(group_id,node_id,operation_id,request_digest,result) VALUES($1,$2,$3,$4,$5)")
             .bind(&owner.group_id).bind(&owner.node_id).bind(&request.operation_id).bind(digest).bind(Json(&result))
             .execute(&mut *transaction).await.map_err(database)?;
         mutation::bump(&mut transaction, &owner).await?;
+        if let Some(other) = other {
+            mutation::bump(&mut transaction, &other).await?;
+        }
         transaction.commit().await.map_err(database)?;
         Ok(result)
     }
 }
 
-/// One row to write: the reviewed record and revision, and the other record
-/// of its pair.
+/// One row to write: the reviewed record's machine, ID and revision, and the
+/// other record of its pair with its machine.
 struct Decision<'a> {
+    node: &'a str,
     id: &'a str,
     revision: i64,
     action: Action,
-    related: Option<(&'a str, i64)>,
+    related: Option<(&'a str, &'a str, i64)>,
 }
 
+/// The receipt, and the other machine whose record a pair's review changed.
 async fn apply(
     connection: &mut PgConnection,
     reviewer: &Identity,
     owner: &Identity,
     request: &Request,
     timestamp: i64,
-) -> Result<Receipt, AppError> {
+) -> Result<(Receipt, Option<Identity>), AppError> {
     let record = current(
         connection,
         owner,
@@ -131,14 +152,25 @@ async fn apply(
     }
     let revision = first(&record)?;
     let body = &revision.body;
+    // The machine of the other record of a pair: the record's own unless
+    // named.
+    let related = request.related.as_ref().map(|other| Identity {
+        node_id: other
+            .node_id
+            .clone()
+            .unwrap_or_else(|| owner.node_id.clone()),
+        ..owner.clone()
+    });
     let mut decisions = vec![Decision {
+        node: &owner.node_id,
         id: &request.record.id,
         revision: request.record.revision,
         action: request.action,
         related: request
             .related
             .as_ref()
-            .map(|other| (other.id.as_str(), other.revision)),
+            .zip(related.as_ref())
+            .map(|(other, machine)| (machine.node_id.as_str(), other.id.as_str(), other.revision)),
     }];
     match (request.action, &request.related) {
         (Action::Keep, _) => {
@@ -178,8 +210,10 @@ async fn apply(
             }
         }
         (Action::Holds | Action::BothHold, Some(other)) => {
-            pair(connection, owner, &record, other).await?;
+            let machine = related.as_ref().unwrap_or(owner);
+            pair(connection, owner, &record, machine, other, timestamp).await?;
             decisions.push(Decision {
+                node: &machine.node_id,
                 id: &other.id,
                 revision: other.revision,
                 action: if request.action == Action::Holds {
@@ -187,27 +221,68 @@ async fn apply(
                 } else {
                     Action::BothHold
                 },
-                related: Some((&request.record.id, request.record.revision)),
+                related: Some((&owner.node_id, &request.record.id, request.record.revision)),
             });
         }
         (Action::Holds | Action::BothHold, None) => {}
     }
-    for decision in &decisions {
+    write(
+        connection,
+        reviewer,
+        owner,
+        request,
+        cited.as_ref(),
+        &decisions,
+        timestamp,
+    )
+    .await?;
+    let other = related.filter(|other| other.node_id != owner.node_id);
+    Ok((receipt(record.id, request, other.as_ref()), other))
+}
+
+/// What the review answers: the reviewed record, and the other record of a
+/// pair with its machine when that is another.
+fn receipt(record_id: String, request: &Request, other: Option<&Identity>) -> Receipt {
+    Receipt {
+        record_id,
+        revision: request.record.revision,
+        related: request.related.as_ref().map(|other| records::Expected {
+            id: other.id.clone(),
+            revision: other.revision,
+        }),
+        related_node: other.map(|other| other.node_id.clone()),
+        reused: false,
+        may_conflict: Vec::new(),
+    }
+}
+
+/// Writes each decision as its row, under the machine that owns its record.
+async fn write(
+    connection: &mut PgConnection,
+    reviewer: &Identity,
+    owner: &Identity,
+    request: &Request,
+    cited: Option<&records::Evidence>,
+    decisions: &[Decision<'_>],
+    timestamp: i64,
+) -> Result<(), AppError> {
+    for decision in decisions {
+        // The other record's machine is named only when it is not this
+        // row's.
+        let related_node = decision
+            .related
+            .map(|other| other.0)
+            .filter(|node| *node != decision.node);
         // A decision made again is the latest word of its kind.
-        sqlx::query("INSERT INTO mash.record_reviews(group_id,node_id,record_id,revision,action,related_id,related_revision,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) ON CONFLICT (group_id,node_id,record_id,revision,action,COALESCE(related_id,''::text)) DO UPDATE SET related_revision=excluded.related_revision,reviewed_at=excluded.reviewed_at,reviewer_node=excluded.reviewer_node,via=excluded.via,evidence_chat=excluded.evidence_chat,evidence_message=excluded.evidence_message,operation_id=excluded.operation_id")
-            .bind(&owner.group_id).bind(&owner.node_id).bind(decision.id).bind(decision.revision).bind(decision.action.name())
-            .bind(decision.related.map(|other| other.0)).bind(decision.related.map(|other| other.1))
+        sqlx::query("INSERT INTO mash.record_reviews(group_id,node_id,record_id,revision,action,related_id,related_revision,related_node,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) ON CONFLICT (group_id,node_id,record_id,revision,action,COALESCE(related_node,''::text),COALESCE(related_id,''::text)) DO UPDATE SET related_revision=excluded.related_revision,reviewed_at=excluded.reviewed_at,reviewer_node=excluded.reviewer_node,via=excluded.via,evidence_chat=excluded.evidence_chat,evidence_message=excluded.evidence_message,operation_id=excluded.operation_id")
+            .bind(&owner.group_id).bind(decision.node).bind(decision.id).bind(decision.revision).bind(decision.action.name())
+            .bind(decision.related.map(|other| other.1)).bind(decision.related.map(|other| other.2)).bind(related_node)
             .bind(timestamp).bind(&reviewer.node_id).bind(request.via.name())
-            .bind(cited.as_ref().map(|source| &source.chat_id)).bind(cited.as_ref().map(|source| &source.message_id))
+            .bind(cited.map(|source| &source.chat_id)).bind(cited.map(|source| &source.message_id))
             .bind(&request.operation_id)
             .execute(&mut *connection).await.map_err(database)?;
     }
-    Ok(Receipt {
-        record_id: record.id,
-        revision: request.record.revision,
-        related: request.related.clone(),
-        reused: false,
-    })
+    Ok(())
 }
 
 /// The record as it reads now, when `revision` is still its current one.
@@ -230,26 +305,36 @@ async fn current(
     Ok(record)
 }
 
-/// Refuses unless `record` and `other` are a live contradiction: two
-/// different records linked as contradicting, both established and in force
-/// as they read now.
+/// Refuses unless `record` and `other` are a live contradiction or a pair
+/// the queue suggests: two different records, linked as contradicting on
+/// one machine or of one kind and scope saying what may conflict on any,
+/// both established and in force as they read now.
 async fn pair(
     connection: &mut PgConnection,
     owner: &Identity,
     record: &records::Record,
-    other: &records::Expected,
+    machine: &Identity,
+    other: &Target,
+    timestamp: i64,
 ) -> Result<(), AppError> {
     records::bounded(&other.id, 512, "record ID")?;
-    if other.id == record.id {
+    if other.id == record.id && machine.node_id == owner.node_id {
         return Err(AppError::usage("a pair is two different records"));
     }
-    let related = current(connection, owner, &other.id, other.revision).await?;
-    let linked: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.record_links WHERE group_id=$1 AND node_id=$2 AND relation='contradicts' AND ((source_id=$3 AND target_id=$4) OR (source_id=$4 AND target_id=$3)))")
+    let related = current(connection, machine, &other.id, other.revision).await?;
+    let linked: bool = machine.node_id == owner.node_id && sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.record_links WHERE group_id=$1 AND node_id=$2 AND relation='contradicts' AND ((source_id=$3 AND target_id=$4) OR (source_id=$4 AND target_id=$3)))")
         .bind(&owner.group_id).bind(&owner.node_id).bind(&record.id).bind(&other.id)
-        .fetch_one(connection).await.map_err(database)?;
-    if !linked {
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    let keys = [
+        (owner.node_id.clone(), record.id.clone()),
+        (machine.node_id.clone(), other.id.clone()),
+    ];
+    if !linked
+        && !suggestions::suggested(connection, &owner.group_id, &keys[0], &keys[1], timestamp)
+            .await?
+    {
         return Err(AppError::usage(
-            "the two records are not linked as contradicting",
+            "the two records are neither linked as contradicting nor a pair that may conflict",
         ));
     }
     for side in [record, &related] {

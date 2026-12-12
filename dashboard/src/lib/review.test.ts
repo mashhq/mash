@@ -41,7 +41,11 @@ describe("a review from the dashboard", () => {
       sent.push([path, init.method, JSON.parse(String(init.body))]);
       return Promise.resolve(new Response("{}", { status: 200 }));
     });
-    const [a, b] = [first().record, { ...first().record, id: "other", currentRevision: 3 }];
+    // The other memory of a pair may be on another machine.
+    const [a, b] = [
+      first().record,
+      { ...first().record, node: "desktop", id: "other", currentRevision: 3 },
+    ];
     await sendReview({ action: "holds", record: a, other: b }, "click-3", "rev");
     expect(sent).toEqual([
       [
@@ -51,7 +55,7 @@ describe("a review from the dashboard", () => {
           operation_id: "click-3",
           record: { node_id: a.node, id: a.id, revision: a.currentRevision },
           action: "holds",
-          related: { id: "other", revision: 3 },
+          related: { node_id: "desktop", id: "other", revision: 3 },
           queue_revision: "rev",
         },
       ],

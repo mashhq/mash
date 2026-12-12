@@ -153,7 +153,7 @@ proptest! {
                             evidence: vec![cite("message-0", EvidenceUse::Endorsement)],
                         }).await;
                         let retired = successor.related.clone().unwrap();
-                        let retired = Receipt { record_id: retired.id, revision: retired.revision, related: None, reused: false };
+                        let retired = Receipt { record_id: retired.id, revision: retired.revision, related: None, related_node: None, reused: false, may_conflict: Vec::new() };
                         model.push(&retired, "superseded", Some(&successor.record_id));
                         model.push(&successor, "saved", Some(&retired.record_id));
                         head = Some(Head { receipt: successor, withdrawn: false, cited: BTreeSet::from(["message-0"]) });

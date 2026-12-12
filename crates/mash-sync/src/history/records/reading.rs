@@ -9,6 +9,7 @@ type Reviewed = (
     Json<records::review::Via>,
     String,
     Option<String>,
+    Option<String>,
 );
 
 /// The record as it reads: what its owner wrote, with the person's reviews of
@@ -20,18 +21,21 @@ pub(super) async fn read(
     request: &records::Get,
 ) -> Result<records::Record, AppError> {
     let mut record = stored(connection, identity, request).await?;
-    let rows: Vec<Reviewed> = sqlx::query_as("SELECT to_jsonb(action),reviewed_at,to_jsonb(via),reviewer_node,related_id FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 ORDER BY reviewed_at,action,related_id")
+    let rows: Vec<Reviewed> = sqlx::query_as("SELECT to_jsonb(action),reviewed_at,to_jsonb(via),reviewer_node,related_id,related_node FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 ORDER BY reviewed_at,action,related_node NULLS FIRST,related_id")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&record.id).bind(record.current_revision)
         .fetch_all(connection).await.map_err(database)?;
     record.reviews = rows
         .into_iter()
         .map(
-            |(action, reviewed_at, via, reviewer_node, related_id)| records::review::Applied {
-                action: action.0,
-                reviewed_at,
-                via: via.0,
-                reviewer_node,
-                related_id,
+            |(action, reviewed_at, via, reviewer_node, related_id, related_node)| {
+                records::review::Applied {
+                    action: action.0,
+                    reviewed_at,
+                    via: via.0,
+                    reviewer_node,
+                    related_id,
+                    related_node,
+                }
             },
         )
         .collect();

@@ -159,7 +159,9 @@ pub(super) fn receipt(id: String, revision: i64) -> records::Receipt {
         record_id: id,
         revision,
         related: None,
+        related_node: None,
         reused: false,
+        may_conflict: Vec::new(),
     }
 }
 

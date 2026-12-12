@@ -42,13 +42,17 @@ pub enum Row {
         confirmed_at: i64,
     },
     /// The person's review of one revision. `reviewer` is the machine that
-    /// wrote it, absent when that is the archived machine itself.
+    /// wrote it, absent when that is the archived machine itself;
+    /// `related_node` holds the other record of a pair when another machine
+    /// does.
     Review {
         id: String,
         revision: i64,
         action: super::review::Action,
         related_id: Option<String>,
         related_revision: Option<i64>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        related_node: Option<String>,
         reviewed_at: i64,
         reviewer: Option<String>,
         via: super::review::Via,

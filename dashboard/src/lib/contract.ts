@@ -3922,8 +3922,20 @@ export interface components {
         /** @description Why an answer could not be given. */
         Reason: "failed" | "unreachable" | "refused" | "limited";
         Receipt: {
+            /**
+             * @description After a create, revise or supersede: current records on any machine
+             *     of the group about the same subject that may say something
+             *     different. Suggestions only, worked out when the answer is made and
+             *     never stored with it: nothing is linked or changed.
+             */
+            may_conflict?: components["schemas"]["RecordMayConflict"][];
             record_id: string;
             related?: components["schemas"]["Expected"] | null;
+            /**
+             * @description The machine that holds `related`, when it is not this record's: a
+             *     review of a pair that may conflict can name two machines.
+             */
+            related_node?: string | null;
             /** @default false */
             reused: boolean;
             /** Format: int64 */
@@ -4013,6 +4025,35 @@ export interface components {
         };
         /** @description A part of a record that full-text ranking reads, strongest first. */
         RecordField: ("statement" | "rationale") | "quote";
+        /**
+         * @description A current record on a machine of the group, in the same scope and of the
+         *     same kind as a record just saved, about the same subject but not saying
+         *     the same: it may conflict. Mash suggests it and links nothing.
+         */
+        RecordMayConflict: {
+            id: string;
+            /** @description The machine that holds it. */
+            node_id: string;
+            /**
+             * @description The suggestion in one line: `This may conflict with "…" (date,
+             *     machine).`
+             */
+            note: string;
+            /**
+             * Format: uint32
+             * @description How many of the two statements' subject words they share, as a
+             *     percentage of the words either has.
+             */
+            overlap_percent: number;
+            /** Format: int64 */
+            revision: number;
+            /**
+             * Format: int64
+             * @description When its current revision was saved (Unix ms).
+             */
+            saved_at: number;
+            statement: string;
+        };
         RecordParams: {
             /**
              * @description The agent whose chat first supports the record.
@@ -4088,15 +4129,15 @@ export interface components {
             /**
              * Format: int64
              * @description Since when it has needed the person (Unix ms): when the records were
-             *     linked, or when the record's current revision was saved.
+             *     linked, when the later of a pair that may conflict was saved, or when
+             *     the record's current revision was saved.
              */
             since: number;
         };
         /**
          * @description Why a record is in the queue. An answer's enum cannot gain a value while
          *     older clients read it, so every reason the queue will ever give is here:
-         *     `may_conflict` is given only once the service can tell it, and
-         *     `unasked_90_days` only while the usage log covers the 90 days.
+         *     `unasked_90_days` is given only while the usage log covers the 90 days.
          */
         RecordQueueReason: "conflict" | "may_conflict" | "unconfirmed" | "source_changed" | "unasked_90_days";
         /** @description A review of a record's current revision, as the record shows it. */
@@ -4104,6 +4145,11 @@ export interface components {
             action: components["schemas"]["RecordReviewAction"];
             /** @description The other record of a pair. */
             related_id?: string | null;
+            /**
+             * @description The machine that holds the other record, when it is not this
+             *     record's.
+             */
+            related_node?: string | null;
             /**
              * Format: int64
              * @description When it was made (Unix ms).
@@ -4115,7 +4161,10 @@ export interface components {
         };
         /** @description What the person decided. */
         RecordReviewAction: "keep" | "withdraw" | "holds" | "both_hold" | "still_holds";
-        /** @description The reviewed record at the revision the person saw. */
+        /**
+         * @description The reviewed record, or the other record of a pair, at the revision the
+         *     person saw.
+         */
         RecordReviewTarget: {
             id: string;
             /** @description The machine that holds the record; the caller's own when absent. */
@@ -4529,16 +4578,18 @@ export interface components {
             queue_revision: string;
             record: components["schemas"]["RecordReviewTarget"];
             /**
-             * @description For `holds` and `both_hold`: the other record of the pair.
+             * @description For `holds` and `both_hold`: the other record of the pair, with its
+             *     machine.
              * @default null
              */
-            related: components["schemas"]["Expected"] | null;
+            related: components["schemas"]["RecordReviewTarget"] | null;
         };
         /** @description The queue, and whether this dashboard takes a review of what is in it. */
         ReviewQueue: {
             /**
-             * @description At most [`LIMIT`] items: conflicts, then unconfirmed, then changed
-             *     sources, then records not asked for; newest first within each.
+             * @description At most [`LIMIT`] items: conflicts, then pairs that may conflict,
+             *     then unconfirmed, then changed sources, then records not asked for;
+             *     newest first within each.
              */
             items: components["schemas"]["RecordQueueItem"][];
             /**

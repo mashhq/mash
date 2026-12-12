@@ -1,8 +1,8 @@
 //! Reviews of a pair of records, and whose words a review may rest on.
 use super::{
     Action, AssertionRelation, Change, Expected, HistoryStore, Identity, MessageRecord, Reason,
-    Receipt, Request, Review, Role, Via, body, candidate, change, citation, machine, message,
-    queue, read, records, refused, review, reviews, save, store,
+    Receipt, Request, Review, Role, Target, Via, body, candidate, change, citation, machine,
+    message, other, queue, read, records, refused, review, reviews, save, store,
 };
 
 /// Text a hook put on the user side of the chat.
@@ -62,9 +62,9 @@ async fn postgres_review_settles_a_conflict_for_one_record_or_for_both() {
             .await
             .contains("other record")
     );
-    holds.related = Some(Expected {
+    holds.related = Some(Target {
         revision: 7,
-        ..cached.clone()
+        ..other(&cached)
     });
     assert!(
         refused(&store, &desktop, &holds)
@@ -72,17 +72,17 @@ async fn postgres_review_settles_a_conflict_for_one_record_or_for_both() {
             .contains("revision changed")
     );
     let lone = save(&store, &laptop, "lone", body("Use SSE")).await;
-    holds.related = Some(lone.clone());
+    holds.related = Some(other(&lone));
     assert!(
         refused(&store, &desktop, &holds)
             .await
-            .contains("not linked")
+            .contains("neither linked")
     );
     assert_eq!(reviews(&store, &group).await, Vec::new());
 
     // "This one holds": this record's review and the other's withdrawal
     // commit together.
-    holds.related = Some(cached.clone());
+    holds.related = Some(other(&cached));
     let receipt: Receipt = store.review_record(&desktop, &holds).await.unwrap();
     assert_eq!(receipt.related.unwrap().id, cached.id);
     assert_eq!(
@@ -119,7 +119,7 @@ async fn postgres_review_settles_a_conflict_for_one_record_or_for_both() {
     let (cached, fresh) = conflict(&store, &desktop).await;
     assert_eq!(queue(&store, &laptop).await.total, 1);
     let mut both = review(&desktop, &cached, Action::BothHold, "both");
-    both.related = Some(fresh.clone());
+    both.related = Some(other(&fresh));
     store.review_record(&laptop, &both).await.unwrap();
     assert_eq!(queue(&store, &laptop).await.total, 0);
     assert!(!read(&store, &desktop, &cached.id).await.conflicted);

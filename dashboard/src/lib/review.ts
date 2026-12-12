@@ -29,7 +29,11 @@ export class ReviewRefused extends Error {
   }
 }
 
-const target = (record: NativeRecord) => ({ id: record.id, revision: record.currentRevision });
+const target = (record: NativeRecord) => ({
+  node_id: record.node || null,
+  id: record.id,
+  revision: record.currentRevision,
+});
 
 export async function sendReview(
   decision: Decision,
@@ -38,7 +42,7 @@ export async function sendReview(
 ): Promise<void> {
   const body: Sent<"/api/records/review"> = {
     operation_id: operation,
-    record: { node_id: decision.record.node || null, ...target(decision.record) },
+    record: target(decision.record),
     action: decision.action,
     related: decision.other ? target(decision.other) : null,
     queue_revision: queueRevision,

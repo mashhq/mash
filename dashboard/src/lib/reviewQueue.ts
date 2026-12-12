@@ -63,7 +63,8 @@ export const wording: Readonly<Record<Reason, Wording>> = {
   },
   may_conflict: {
     title: "May conflict",
-    about: "Two current memories in one project may say different things.",
+    about:
+      "Two current memories in one project, from one machine or two, are about the same thing but may say different things. Mash found them by their words; nobody linked them.",
     ask: "may conflict: keep one, or say both hold",
     action: "Review with my agent",
   },
