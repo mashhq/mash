@@ -601,12 +601,30 @@ Detail kept out of the user guide (`docs/records.md`):
   current evidence and no conflict; candidates, stale and conflicted records
   are counted in `needs_review`, ended and not-yet-effective ones dropped.
   Statements collapse across machines as in ranked recall, except that the
-  caller's copy stands in the place of another machine's. The budget keeps a
-  prefix of that order: the first line that would pass `limit` or
-  `byte_budget` ends the list, and it and everything after it count as
-  `omitted`. Bytes are those of `recall::Line::text`, the one-line form the
-  hooks render (`- [ID] kind: "statement" since DAY (saved on NODE)`, the
-  statement a JSON string), plus a line break each. `mash status` (CLI and
+  caller's copy stands in the place of another machine's. The survivors are
+  then ordered by `recall::index::Standing::arrange`: scope first; then
+  agents' asked reads in the last 90 days (`reads::asked`, the read signal's
+  one rule bounded by time), most first, then the latest; then the person's
+  latest confirmation or non-withdrawing review of the current revision in
+  that time; then `recorded_at`, the scan order breaking ties. The scan's
+  256 are the newest, so a record older than those cannot rise by being read.
+  The budget keeps a prefix of that order (`Index::admit`): the first line
+  that would pass `limit` or `byte_budget` ends the list, and it and
+  everything after it count as `omitted`. The lines kept are then grouped by
+  kind (`Index::arrange`), order kept within each group. Bytes are those of
+  `recall::index::render`, the form the hooks render: each group's heading
+  (`Decisions:`, `Preferences:`, `Notes:`, `Decisions the agent made
+  itself:`) before its first line, and `- [KEY] "statement" (saved on NODE)`,
+  the statement a JSON string cut to 80 characters, plus a line break each.
+  `KEY` is the first 12 hex digits of the ID's digest (`record/OWNER/DIGEST`)
+  and the whole ID for an ID of another form. `get_record` takes a key,
+  12 to 64 lowercase hex digits, as `id` and reads the one live record on the
+  named machine whose digest starts with it (`records.rs::by_key`); a key no
+  record has reads as an unknown ID, one several have is refused. On the
+  person's installation in December 2026 the IDs were 104 bytes of a
+  260-byte line, so the old 3,072-byte index showed 11 of the project's 44
+  records; keys, 80 characters, headings instead of labels and no date fit
+  about 39 in 4,096 bytes. `mash status` (CLI and
   MCP) asks for the default index of the checkout it runs in, repository
   scope by its `origin` address as the hooks name it, else the local project,
   and reports `memory`; the dashboard's status asks for none.
@@ -626,8 +644,10 @@ Detail kept out of the user guide (`docs/records.md`):
   with this machine "(saved on NODE)", and pass that `node_id` to `get_record`.
   The session-start hook asks for the index and renders its lines itself,
   under a header that frames them as saved data, re-applying the line, byte
-  and statement caps whatever the service returned; an index with a line
-  whose ID or machine could break that framing is not shown. For such an
+  and statement caps whatever the service returned and grouping by kind the
+  same way (an earlier service's lines come newest first and ungrouped); an
+  index with a line whose ID, key or machine could break that framing is not
+  shown. A line without a `key`, from an earlier service, shows its whole ID. For such an
   index, and from a Mash that refuses `format`, the hook asks for the earlier
   three-record hint instead. The index is injected
   at session start only. The safety-net reminder rides

@@ -69,32 +69,37 @@ written.
 
 The plugin starts each session with an index of the project's memory, and
 brings relevant memories in again when the agent reads a file. The index is
-one short line for each established record that still holds, for this project
-first and then your personal records, newest first:
+one short line for each established record that still holds, grouped by kind:
 
 ```text
-- [rec_4f2a] decision: "Use stock PostgreSQL for the history database" since 2026-11-03
-- [rec_91c0] preference: "Prefers short answers" since 2026-10-12 (saved on laptop)
+Decisions:
+- [4f2a9c01b7e3] "Use stock PostgreSQL for the history database"
+Preferences:
+- [91c05d2e88aa] "Prefers short answers" (saved on laptop)
 +7 more: use recall_records
 ```
 
-Each line gives the record's ID, kind, statement (up to 120 characters), the
-day it began to hold and the machine that saved it when that is another one.
-The agent reads the full record, its reason and its sources with `get_record`
-only when it needs them. Candidates, records with a stale source and records
-in conflict are never listed; the last line counts them and points to
+Each line gives the record's key, its statement (up to 80 characters) and the
+machine that saved it when that is another one. The agent reads the whole
+record, its reason, dates and sources with `get_record` and the key only when
+it needs them. Candidates, records with a stale source and records in
+conflict are never listed; the last line counts them and points to
 `/mash:review-memory`.
 
-The index holds at most 25 lines and 3,072 bytes. Records beyond that stay
-behind `recall_records`, counted on the last line. Run `mash status` inside
-the project to see how much of the budget its memory uses:
+When there are more records than fit, the index shows this project's before
+your personal ones, and within each those agents asked for in the last 90
+days (most asked first), then those you confirmed or reviewed in that time,
+then the newest. Being shown at session start does not count as being asked
+for. The index holds at most 50 lines and 4,096 bytes. Records beyond that
+stay behind `recall_records`, counted on the last line. Run `mash status`
+inside the project to see how much of the budget its memory uses:
 
 ```text
-Memory for project (repository git@github.com:you/project.git): 32 in force · 2 to review · session index 3041 of 3072 bytes · 7 not listed: use recall_records
+Memory for project (repository git@github.com:you/project.git): 48 in force · 2 to review · session index 4033 of 4096 bytes · 7 not listed: use recall_records
 ```
 
 When records are left out, replace older ones that no longer hold (see
-[Correct or replace](#correct-or-replace)) so the newest stay in view. The
+[Correct or replace](#correct-or-replace)) so the useful ones stay in view. The
 index is shown once, when the session starts, never with each message. If
 Mash cannot answer, the session says so in one line and suggests
 `/mash:status` instead of staying silent. An agent can also search past chats

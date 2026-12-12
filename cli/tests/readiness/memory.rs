@@ -97,11 +97,15 @@ async fn status_reports_the_projects_memory_index_and_follows_a_moved_repository
     assert_eq!(line["statement"], "Use stock PostgreSQL.");
     assert_eq!(line["kind"], "decision");
     assert_eq!(line["valid_from"], 1_762_128_000_000_i64);
-    let shown = format!(
-        "- [{}] decision: \"Use stock PostgreSQL.\" since 2025-11-03\n",
-        line["id"].as_str().unwrap()
-    );
+    // Under its kind's heading, by the short key get_record takes.
+    let id = line["id"].as_str().unwrap();
+    let key = line["key"].as_str().unwrap();
+    assert_eq!(key.len(), 12);
+    assert!(id.rsplit('/').next().unwrap().starts_with(key), "{line}");
+    let shown = format!("Decisions:\n- [{key}] \"Use stock PostgreSQL.\"\n");
     assert_eq!(index["bytes"], shown.len());
+    let read = fixture.tool(&project, "get_record", &json!({"id": key}));
+    assert_eq!(read["structuredContent"]["id"], id, "{read}");
 
     // Status counts the same index from anywhere inside the checkout.
     let output = fixture
@@ -121,14 +125,14 @@ async fn status_reports_the_projects_memory_index_and_follows_a_moved_repository
     assert_eq!(
         status["memory"],
         json!({"scope": scope, "project": named, "records": 1, "needs_review": 1,
-            "index_bytes": shown.len(), "index_budget": 3072, "index_omitted": 0}),
+            "index_bytes": shown.len(), "index_budget": 4096, "index_omitted": 0}),
         "{status}"
     );
     assert!(status.get("memory_error").is_none());
     let told = fixture.tool(&project, "status", &json!({}));
     let text = told["content"][0]["text"].as_str().unwrap();
     let expected = format!(
-        "Memory for project (repository {ORIGIN}): 1 in force · 1 to review · session index {} of 3072 bytes",
+        "Memory for project (repository {ORIGIN}): 1 in force · 1 to review · session index {} of 4096 bytes",
         shown.len()
     );
     assert!(text.contains(&expected), "{text}");

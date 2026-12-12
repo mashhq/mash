@@ -247,7 +247,12 @@ fn bundle_for_antigravity_is_a_plugin_agy_can_install() {
         assert!(directory.join("hooks").join(script).is_file(), "{script}");
     }
     // Everything those scripts import travels with them.
-    for module in ["recall_common", "record_recall", "record_capture"] {
+    for module in [
+        "recall_common",
+        "record_recall",
+        "record_index",
+        "record_capture",
+    ] {
         assert!(directory.join(format!("hooks/{module}.py")).is_file());
     }
 

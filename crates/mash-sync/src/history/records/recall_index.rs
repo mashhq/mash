@@ -1,12 +1,12 @@
 //! The session-start index: established records in force for one scope and
 //! the person, one short line each, within a line and byte budget.
-use super::{HistoryStore, Identity, database, now, reading, validate_scope, validity};
+use super::{HistoryStore, Identity, database, now, reading, reads, validate_scope, validity};
 use crate::records::encode;
 use crate::{
     AppError,
     records::{
         Body, DecidedBy, Details, Get, Kind, Review, Scope,
-        recall::{Index, Line, Machines, Request, Response, index},
+        recall::{Index, Line, Machines, Request, Response, index, index::Standing},
     },
 };
 use sqlx::PgConnection;
@@ -23,6 +23,7 @@ struct Candidate {
     id: String,
     kind: String,
     statement_lower: Vec<u8>,
+    personal: bool,
 }
 
 /// An established record in force, before the budget applies.
@@ -31,6 +32,7 @@ struct Entry {
     revision: i64,
     body: Body,
     line: Line,
+    standing: Standing,
 }
 
 enum Assessed {
@@ -42,9 +44,9 @@ enum Assessed {
 }
 
 impl HistoryStore {
-    /// The requested scope's records before personal ones, each newest first.
-    /// A statement several machines hold is listed once, as this machine's
-    /// when it holds one.
+    /// The requested scope's records before personal ones, each in the order
+    /// `Standing::arrange` gives, then grouped by kind. A statement several
+    /// machines hold is listed once, as this machine's when it holds one.
     pub(super) async fn recall_index(
         &self,
         identity: &Identity,
@@ -78,7 +80,10 @@ impl HistoryStore {
             };
             let entry =
                 match assess(&mut transaction, &owner, candidate.id, timestamp, policy).await? {
-                    Assessed::Listed(entry) => *entry,
+                    Assessed::Listed(mut entry) => {
+                        entry.standing.personal = candidate.personal;
+                        *entry
+                    }
                     Assessed::NeedsReview => {
                         listed.needs_review += 1;
                         continue;
@@ -95,8 +100,20 @@ impl HistoryStore {
                 }
             }
         }
-        // The budget keeps a prefix of the order: once a line is left out,
-        // nothing after it is listed.
+        // Agents' asked reads move a record up; what counts as asked is the
+        // read signal's rule.
+        let keys: Vec<(&str, &str)> = entries
+            .iter()
+            .map(|entry| (entry.node_id.as_str(), entry.line.id.as_str()))
+            .collect();
+        let since = timestamp - index::RECENT_MS;
+        let asked = reads::asked(&mut transaction, &identity.group_id, &keys, since).await?;
+        for (entry, (count, last)) in entries.iter_mut().zip(asked) {
+            entry.standing.asked = count;
+            entry.standing.last_asked_at = last;
+            entry.standing.affirmed_at = entry.standing.affirmed_at.filter(|at| *at >= since);
+        }
+        Standing::arrange(&mut entries, |entry| entry.standing);
         for mut entry in entries {
             if listed.omitted > 0 || listed.lines.len() == limit {
                 listed.omitted += 1;
@@ -118,14 +135,9 @@ impl HistoryStore {
             if owner.node_id != identity.node_id {
                 entry.line.node_id = Some(owner.node_id);
             }
-            let bytes = entry.line.text().len() + 1;
-            if listed.bytes + bytes > listed.budget {
-                listed.omitted += 1;
-            } else {
-                listed.bytes += bytes;
-                listed.lines.push(entry.line);
-            }
+            listed.admit(entry.line, limit);
         }
+        listed.arrange();
         transaction.commit().await.map_err(database)?;
         Ok(Response {
             records: Vec::new(),
@@ -172,15 +184,32 @@ async fn assess(
     };
     let mut line = Line::new(id, kind, &body.statement);
     line.agent_decided = agent_decided;
+    // The person's word on this revision: a confirmation or a review that
+    // keeps it.
+    let confirmed = revision
+        .confirmation_history
+        .iter()
+        .map(|confirmation| confirmation.confirmed_at);
+    let reviewed = record
+        .reviews
+        .iter()
+        .filter(|review| review.action != crate::records::review::Action::Withdraw)
+        .map(|review| review.reviewed_at);
     Ok(Assessed::Listed(Box::new(Entry {
         node_id: owner.node_id.clone(),
         revision: revision.revision,
         body,
         line,
+        standing: Standing {
+            affirmed_at: confirmed.chain(reviewed).max(),
+            recorded_at: revision.recorded_at,
+            ..Standing::default()
+        },
     })))
 }
 
-/// The scope's records, then personal ones when asked for, each newest first.
+/// The scope's records, then personal ones when asked for, each newest first:
+/// the order equal standings keep.
 async fn candidates(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -191,7 +220,7 @@ async fn candidates(
     let group = request.machines == Machines::Group;
     // Personal records follow the scope's own, unless they are the scope.
     let after = request.scope != Scope::Personal;
-    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=ANY($3) AND (r.node_id=$2 OR $6)) OR (r.scope=ANY($8) AND r.node_id=$2) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY (r.scope=$5 AND $9),v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
+    sqlx::query_as("SELECT r.node_id,r.id,r.kind,v.statement_lower,(r.scope=$5 AND $9) AS personal FROM mash.records r JOIN mash.record_revisions v ON v.group_id=r.group_id AND v.node_id=r.node_id AND v.record_id=r.id AND v.revision=r.revision WHERE r.group_id=$1 AND NOT r.forgotten AND ((r.scope=ANY($3) AND (r.node_id=$2 OR $6)) OR (r.scope=ANY($8) AND r.node_id=$2) OR ($4 AND r.scope=$5 AND (r.node_id=$2 OR $7))) ORDER BY (r.scope=$5 AND $9),v.recorded_at DESC,r.node_id<>$2,r.node_id,r.id LIMIT 257")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&covered.shared).bind(request.include_personal).bind(encode(&Scope::Personal)?)
         .bind(group).bind(group).bind(&covered.local).bind(after)
         .fetch_all(connection).await.map_err(database)

@@ -25,6 +25,7 @@ from datetime import datetime, timezone
 from typing import Any, NamedTuple
 
 import recall_common as common
+import record_index
 import record_recall
 
 DEADLINE, BUDGET = 3.0, 2600
@@ -183,7 +184,7 @@ def context(payload: Any, end: float) -> str:
     problem: list[str] = []
     try:
         remaining = end - time.monotonic()
-        memory = record_recall.index(binary, toplevel, repository, remaining).block()
+        memory = record_index.index(binary, toplevel, repository, remaining).block()
     except record_recall.Unavailable as error:
         # Say so once, so the agent can tell no memory from no answer.
         memory, problem = [], [error.line()]

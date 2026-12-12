@@ -68,6 +68,7 @@ const SOURCES: &[Source] = &[
     source!("hooks/python.sh"),
     source!("hooks/recall_common.py"),
     source!("hooks/record_capture.py"),
+    source!("hooks/record_index.py"),
     source!("hooks/record_recall.py"),
     source!("hooks/session_start.py"),
     source!("skills/analyze/SKILL.md"),
