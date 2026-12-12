@@ -1,6 +1,5 @@
 <script lang="ts">
 import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
-import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import { tick } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import AgentMark from "./components/AgentMark.svelte";
@@ -17,6 +16,7 @@ import MachineIcon from "./components/MachineIcon.svelte";
 import Mashy from "./components/Mashy.svelte";
 import Missing from "./components/Missing.svelte";
 import Overview from "./components/Overview.svelte";
+import ProjectPage from "./components/ProjectPage.svelte";
 import Projects from "./components/Projects.svelte";
 import QuickSearch from "./components/QuickSearch.svelte";
 import Rail from "./components/Rail.svelte";
@@ -35,7 +35,6 @@ import UpdateBanner from "./components/UpdateBanner.svelte";
 import { agents } from "./lib/agents";
 import { isAgent } from "./lib/api";
 import { appUpdate } from "./lib/appUpdate.svelte";
-import { projectLabel } from "./lib/browse";
 import { connect, onChange, throttle } from "./lib/live";
 import { catalogOptions, stableRead } from "./lib/queries";
 import { router } from "./lib/route.svelte";
@@ -236,9 +235,7 @@ function skip(event: MouseEvent): void {
         <Projects />
       {:else if route.page === "project"}
         {#key route.name}
-          <BrowseDetail field="project" value={route.name} title={projectLabel(route.name)} back={{ href: "#/projects", label: "projects" }}>
-            {#snippet icon()}<span class="ico lg projects"><Icon icon={FolderIcon} size={20} /></span>{/snippet}
-          </BrowseDetail>
+          <ProjectPage name={route.name} />
         {/key}
       {:else if route.page === "agents"}
         <BrowseTiles field="agent" />

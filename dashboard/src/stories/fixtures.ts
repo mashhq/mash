@@ -7,8 +7,10 @@ import { themeFixture } from "../demo/themes";
 import { traceDemo } from "../demo/trace";
 import { usageDemo, usageFixture } from "../demo/usage";
 import { type Catalog, parseCatalog } from "../lib/api";
+import { type Group, groupChats } from "../lib/browse";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { parseResult } from "../lib/insights";
+import { type Project, type Projects, parseProjects } from "../lib/projects";
 import { type NativeRecord, parseRecordPage, type Revision } from "../lib/records";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
@@ -165,6 +167,17 @@ export function demoAnswer<P extends ReadPath>(path: P, query = ""): Answer<P> {
 
 export const catalog: Catalog = parseCatalog(demoAnswer("/api/chats"));
 const records: readonly NativeRecord[] = parseRecordPage(demoAnswer("/api/records")).records;
+
+/** The demo's projects, and each one's chats, by key. */
+export const projects: Projects = parseProjects(demoAnswer("/api/projects"));
+export const projectGroups: readonly Group[] = groupChats(catalog.chats, (chat) => chat.projectKey);
+/** A demo project by its name, with its chats. */
+export function projectNamed(name: string): { project: Project | undefined; group: Group } {
+  const project = projects.projects.find((entry) => entry.name === name);
+  const group = projectGroups.find((entry) => entry.key === project?.key || entry.name === name);
+  if (!group) throw new Error(`no project ${name} in the demo`);
+  return { project, group };
+}
 
 /** A chat by its id in the demo's history. */
 export function chat(id: string): ChatSummary {

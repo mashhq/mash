@@ -6,6 +6,7 @@ import { chats, type DemoChat, type DemoMessage, localMachine } from "./history"
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList, recordQueue, review } from "./memory";
 import { recordReads } from "./memoryInsights";
+import { changeProject, chatProject, projectsAnswer } from "./projects";
 import { records } from "./records";
 import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
@@ -50,7 +51,8 @@ function row(chat: DemoChat, now: number): Answer<"/api/chats">["chats"][number]
     node_id: chat.machine,
     title: chat.title,
     project: chat.project,
-    repository: chat.repository,
+    repository: chat.repository || null,
+    ...chatProject(chat),
     created_at: createdAt(chat, now),
     updated_at: updatedAt(chat, now),
     ...(subagents ? { subagents } : {}),
@@ -186,6 +188,7 @@ type Read<P extends ReadPath> = (params: URLSearchParams, now: number) => Answer
 // Every contracted read route must have a typed demo answer or refusal.
 const reads: { readonly [P in ReadPath]: Read<P> } = {
   ...insightReads,
+  "/api/projects": (_params, now) => projectsAnswer(now),
   "/api/insights/reflection": (params, now) => {
     const [start, end, time_zone] = ["start", "end", "tz"].map((key) => params.get(key));
     return start && end && time_zone
@@ -296,6 +299,14 @@ function reviewed(sent: Sent<"/api/records/review">): Reply {
       };
 }
 
+/** A project change or move changes this page only; nothing is kept. */
+function projectChanged(sent: Sent<"/api/projects/change">): Reply {
+  const answer = changeProject(sent);
+  return typeof answer === "string"
+    ? { status: 409, body: { error: { message: answer } } }
+    : { status: 200, body: answer };
+}
+
 /** Installed by the demo's entry point in place of requests to `mash dash`. */
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
@@ -303,9 +314,11 @@ export const transport: Transport = (path, init) => {
   const answer =
     init.method === "POST" && url.pathname === "/api/records/review"
       ? reviewed(sent)
-      : init.method === "POST" && url.pathname.startsWith("/api/insights/")
-        ? insightDemo(url.pathname, sent, Date.now())
-        : respond(path, init.method ?? "GET", Date.now());
+      : init.method === "POST" && url.pathname === "/api/projects/change"
+        ? projectChanged(sent)
+        : init.method === "POST" && url.pathname.startsWith("/api/insights/")
+          ? insightDemo(url.pathname, sent, Date.now())
+          : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
     new Response(JSON.stringify(answer.body), {
       status: answer.status,

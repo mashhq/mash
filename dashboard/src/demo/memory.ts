@@ -1,6 +1,7 @@
 import type { Answer, Changed, Sent, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { recordReads } from "./memoryInsights";
+import { recordProject, scopeOf } from "./projects";
 import { records } from "./records";
 import { terms } from "./search";
 
@@ -31,6 +32,11 @@ function savedAt(entry: Entry, now: number): number {
 function agentOf(entry: Entry): Wire["Provider"] | null {
   return chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null;
 }
+/** The project a memory's scope belongs to, when it names one. */
+function projectOf(entry: Entry): { project?: Wire["ProjectReference"] } {
+  const project = recordProject(entry, savedOn(entry));
+  return project ? { project } : {};
+}
 /** A memory preserves the identity of the machine that supplied its source. */
 export function record(entry: Entry, now: number): Answer<"/api/record"> {
   const decided = reviews.get(entry.id);
@@ -52,7 +58,8 @@ export function record(entry: Entry, now: number): Answer<"/api/record"> {
     id: entry.id,
     owner: "sam",
     node_id: savedOn(entry),
-    scope: entry.project ? { kind: "repository", identity: entry.project } : { kind: "personal" },
+    scope: scopeOf(entry),
+    ...projectOf(entry),
     current_revision: 1,
     conflicted: false,
     revisions: [
@@ -129,12 +136,14 @@ export function recordList(params: URLSearchParams, now: number): Answer<"/api/r
   const node = params.get("node");
   const agent = params.get("agent");
   const asOf = params.get("as_of");
+  const project = params.get("project");
   const current = ["accepted", "active", "current"];
   return {
     records: records
       .filter(
         (entry) =>
           (!node || savedOn(entry) === node) &&
+          (!project || recordProject(entry, savedOn(entry))?.key === project) &&
           (!agent || agentOf(entry) === agent) &&
           (!asOf || savedAt(entry, now) <= Number(asOf)) &&
           (!kind || entry.kind === kind) &&

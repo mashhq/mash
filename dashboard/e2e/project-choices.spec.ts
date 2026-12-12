@@ -43,7 +43,7 @@ async function mock(page: Page, options: { editable: boolean; refuse?: boolean }
   return saved;
 }
 
-const cards = (page: Page) => page.locator(".sums .card.sum b").first();
+const cards = (page: Page) => page.locator(".prow .prow-n b").first();
 
 test("a pinned project comes first on the projects page and in the sidebar", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -78,7 +78,7 @@ test("a hidden project leaves the project lists until it is shown again", async 
   // Hiding a pinned project unpins it.
   await page.getByRole("button", { name: "Hide billing" }).click();
   expect(saved.at(-1)).toEqual({ pinned: [], hidden: ["/home/sam/code/billing"] });
-  await expect(page.locator(".sums .card.sum")).toHaveCount(2);
+  await expect(page.locator(".prow")).toHaveCount(2);
   await expect(cards(page)).toHaveText("storefront");
   await expect(rail(page).locator(".nav-row a").filter({ hasText: "billing" })).toHaveCount(0);
   // Its chats are still listed and searchable.
@@ -86,10 +86,10 @@ test("a hidden project leaves the project lists until it is shown again", async 
   await expect(page.getByText("Work on billing")).toBeVisible();
   await page.goto("/#/projects");
   await page.getByRole("button", { name: "Show 1 hidden" }).click();
-  await expect(page.locator(".pinned-card.hidden")).toHaveCount(1);
+  await expect(page.locator(".prow.hidden")).toHaveCount(1);
   await page.getByRole("button", { name: "Show billing" }).click();
   expect(saved.at(-1)).toEqual({ pinned: [], hidden: [] });
-  await expect(page.locator(".pinned-card.hidden")).toHaveCount(0);
+  await expect(page.locator(".prow.hidden")).toHaveCount(0);
   await expect(cards(page)).toHaveText("billing");
 });
 
