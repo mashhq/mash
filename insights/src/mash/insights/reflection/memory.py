@@ -6,9 +6,10 @@ period, withdrawn in it, or on either side of a supersession made in it,
 each at its current revision with one of its cited messages when its evidence
 still holds. ``state`` and ``review`` are how the record reads once the
 person's reviews of that revision apply: one withdrawn by review is withdrawn
-from the review's time (its ``ended_at``), and one kept is established. Nothing here reads the service. The facts count records by
-project and show a bounded number of them, each citing its record and that
-message, so the page can open both.
+from the review's time (its ``ended_at``), and one kept is established.
+Nothing here reads the service. The facts count records by project and show a
+bounded number of them, each citing its record and that message, so the page
+can open both.
 
 The rows may also carry the records agents asked Mash for most in the period
 (``reads``), which the service counts from its usage log: a record counts
