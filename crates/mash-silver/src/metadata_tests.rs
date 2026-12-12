@@ -6,7 +6,8 @@ fn canonical_codex_envelope_recovers_measurements_without_provider_files() {
     let canonical = r#"{"type":"commandExecution","durationMs":0,"status":"completed"}"#;
     let mut activity = tools::Activity::call(Some("recorded-shell"), Some("call"), None);
     assert_eq!(
-        crate::codex_store::items::restore_execution(canonical, &mut activity),
+        crate::codex_store::items::restore_execution(canonical, &mut activity)
+            .map(|restored| restored.kind),
         Some("commandExecution")
     );
     assert_eq!(

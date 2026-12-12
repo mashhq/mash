@@ -4,6 +4,8 @@ pub mod builder;
 mod builder_budget_tests;
 mod builder_execution;
 #[cfg(test)]
+mod codex_tool_name_tests;
+#[cfg(test)]
 mod continuity_tests;
 mod dataset;
 pub mod declarative;

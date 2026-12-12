@@ -23,6 +23,7 @@ fn entry(id: &str, parent: Option<&str>, activity: Activity) -> Entry {
         created_at: None,
         activity,
         kind: None,
+        result_name: None,
     }
 }
 

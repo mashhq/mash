@@ -142,29 +142,38 @@ struct ToolPayload {
     context: std::collections::BTreeMap<String, serde_json::Value>,
 }
 
-/// Recover execution fields already retained in older canonical tool envelopes.
-/// The caller must establish that this is a Codex canonical message. Dialogue
-/// and ambiguous multi-tool envelopes are never interpreted as measurements.
-pub fn restore_execution(canonical: &str, activity: &mut Activity) -> Option<&'static str> {
+/// What a stored Codex envelope adds to its message's tool activity.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Restored {
+    /// The item's own type, as Codex serializes it.
+    pub kind: &'static str,
+    /// The tool a result item names. A result has no name field of its own in
+    /// tool activity, so the name travels beside it.
+    pub result_name: Option<String>,
+}
+
+/// Recover execution fields and tool names already retained in older canonical
+/// tool envelopes. The caller must establish that this is a Codex canonical
+/// message. Dialogue and ambiguous multi-tool envelopes are never interpreted.
+pub fn restore_execution(canonical: &str, activity: &mut Activity) -> Option<Restored> {
     let body = serde_json::from_str::<Body>(canonical).ok()?;
-    let (kind, payload) = match body {
-        Body::FunctionCallOutput(payload) if activity.tool_calls.is_empty() => {
-            let [result] = activity.tool_results.as_mut_slice() else {
-                return None;
-            };
-            if result.execution.is_none() {
-                result.execution = payload.execution();
-            }
-            return Some("functionCallOutput");
+    let Some((kind, payload)) = body.tool() else {
+        let Body::FunctionCallOutput(payload) = body else {
+            return None;
+        };
+        if !activity.tool_calls.is_empty() {
+            return None;
         }
-        Body::CommandExecution(payload) => ("commandExecution", payload),
-        Body::FileChange(payload) => ("fileChange", payload),
-        Body::McpToolCall(payload) => ("mcpToolCall", payload),
-        Body::DynamicToolCall(payload) => ("dynamicToolCall", payload),
-        Body::CollabAgentToolCall(payload) => ("collabAgentToolCall", payload),
-        Body::WebSearch(payload) => ("webSearch", payload),
-        Body::ImageGeneration(payload) => ("imageGeneration", payload),
-        _ => return None,
+        let [result] = activity.tool_results.as_mut_slice() else {
+            return None;
+        };
+        if result.execution.is_none() {
+            result.execution = payload.execution();
+        }
+        return Some(Restored {
+            kind: "functionCallOutput",
+            result_name: payload.name,
+        });
     };
     if !activity.tool_results.is_empty() {
         return None;
@@ -176,12 +185,41 @@ pub fn restore_execution(canonical: &str, activity: &mut Activity) -> Option<&'s
         call.execution = payload.execution();
     }
     if call.name.is_none() {
-        call.name = payload.tool.or(payload.name);
+        call.name = Some(payload.tool_name(kind));
     }
-    Some(kind)
+    Some(Restored {
+        kind,
+        result_name: None,
+    })
+}
+
+impl Body {
+    /// A tool item's type, as its serde tag writes it, and its payload.
+    fn tool(&self) -> Option<(&'static str, &ToolPayload)> {
+        match self {
+            Self::CommandExecution(payload) => Some(("commandExecution", payload)),
+            Self::FileChange(payload) => Some(("fileChange", payload)),
+            Self::McpToolCall(payload) => Some(("mcpToolCall", payload)),
+            Self::DynamicToolCall(payload) => Some(("dynamicToolCall", payload)),
+            Self::CollabAgentToolCall(payload) => Some(("collabAgentToolCall", payload)),
+            Self::WebSearch(payload) => Some(("webSearch", payload)),
+            Self::ImageGeneration(payload) => Some(("imageGeneration", payload)),
+            _ => None,
+        }
+    }
 }
 
 impl ToolPayload {
+    /// The tool the item records (`tool` on MCP, dynamic and collaboration
+    /// calls). Command, file-change, web-search and image-generation items
+    /// record none: the item's own type is their tool.
+    fn tool_name(&self, kind: &str) -> String {
+        self.tool
+            .as_ref()
+            .or(self.name.as_ref())
+            .map_or_else(|| kind.to_owned(), Clone::clone)
+    }
+
     fn execution(&self) -> Option<crate::tools::Execution> {
         crate::tools::Execution::provider(
             self.status.clone(),
@@ -251,13 +289,22 @@ impl Item {
             attachments: vec![],
             tools: Activity::default(),
         };
+        if let Some((kind, payload)) = self.body.tool() {
+            text.tools = Activity::call(
+                Some(&payload.tool_name(kind)),
+                Some(&self.id),
+                payload.arguments.as_ref(),
+            );
+            text.tools.tool_calls[0].execution = payload.execution();
+            return Ok(Some(text));
+        }
         match self.body {
             Body::UserMessage { content } => user_text(&mut text, content)?,
             Body::AgentMessage { text: message } => {
                 if message.trim().is_empty() {
                     return Ok(None);
                 }
-                text.canonical = message.clone();
+                text.canonical.clone_from(&message);
                 text.dialogue = message;
             }
             Body::Reasoning { summary, content } => {
@@ -285,25 +332,19 @@ impl Item {
                 text.tools = Activity::result(Some(&self.id), None);
                 text.tools.tool_results[0].execution = payload.execution();
             }
-            Body::CommandExecution(payload)
-            | Body::FileChange(payload)
-            | Body::McpToolCall(payload)
-            | Body::DynamicToolCall(payload)
-            | Body::CollabAgentToolCall(payload)
-            | Body::WebSearch(payload)
-            | Body::ImageGeneration(payload) => {
-                text.tools = Activity::call(
-                    payload.tool.as_deref().or(payload.name.as_deref()),
-                    Some(&self.id),
-                    payload.arguments.as_ref(),
-                );
-                text.tools.tool_calls[0].execution = payload.execution();
-            }
             Body::ImageView { path } => {
                 text.attachments
                     .push(crate::attachments::local_image(std::path::Path::new(&path)));
             }
-            Body::Plan { .. }
+            // Tool items returned above.
+            Body::CommandExecution(_)
+            | Body::FileChange(_)
+            | Body::McpToolCall(_)
+            | Body::DynamicToolCall(_)
+            | Body::CollabAgentToolCall(_)
+            | Body::WebSearch(_)
+            | Body::ImageGeneration(_)
+            | Body::Plan { .. }
             | Body::Sleep { .. }
             | Body::SubAgentActivity { .. }
             | Body::EnteredReviewMode { .. }

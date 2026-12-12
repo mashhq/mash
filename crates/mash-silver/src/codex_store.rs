@@ -427,3 +427,5 @@ pub(crate) fn origin(session: &str, column: &str) -> super::subagent::Origin {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tool_tests;

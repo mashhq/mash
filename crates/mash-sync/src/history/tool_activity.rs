@@ -88,9 +88,8 @@ async fn read(
     let mut entries = Vec::new();
     while let Some(message) = stream.try_next().await.map_err(database)? {
         let mut activity = message.tools.0;
-        let kind = if provider == Provider::Codex && !activity.is_empty() {
+        let restored = if provider == Provider::Codex && !activity.is_empty() {
             mash_silver::codex_store::items::restore_execution(&message.content, &mut activity)
-                .map(str::to_owned)
         } else {
             None
         };
@@ -108,7 +107,10 @@ async fn read(
             parent: message.context_parent,
             created_at: message.created_at,
             activity,
-            kind,
+            kind: restored.as_ref().map(|value| value.kind.to_owned()),
+            result_name: restored
+                .and_then(|value| value.result_name)
+                .map(|name| super::value::analytical(&Policy::ON.text(&name))),
         });
     }
     Ok(entries)

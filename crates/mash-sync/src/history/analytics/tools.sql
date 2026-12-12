@@ -34,7 +34,9 @@
                               CASE WHEN t.returned THEN t.result_turn_id END)
                 ELSE coalesce(CASE WHEN t.called THEN t.call_turn_id END,
                               CASE WHEN t.returned THEN t.result_turn_id END) END AS turn_id,
-           t.call_id,CASE WHEN t.called THEN t.tool_name END AS tool_name,
+           -- A row stored without a call was named by its result, as Codex names
+           -- a function output; otherwise the name belongs to the call.
+           t.call_id,CASE WHEN t.called OR t.call_message_id IS NULL THEN t.tool_name END AS tool_name,
            CASE WHEN t.called THEN t.tool_kind END AS tool_kind,
            CASE WHEN t.called THEN t.call_message_id END AS call_message_id,
            CASE WHEN t.returned THEN t.result_message_id END AS result_message_id,

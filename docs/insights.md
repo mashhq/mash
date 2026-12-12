@@ -918,7 +918,11 @@ starts read `unknown` until the first `mash index` after the upgrade.
 ### Compare tool runtimes and model usage
 
 Tool runtimes use execution measurements recorded by the agent. Include coverage
-alongside the average so you can see how many calls contributed to it.
+alongside the average so you can see how many calls contributed to it. Codex
+names its shell commands, file edits, web searches and image generation only by
+their kind, so Mash names them `commandExecution`, `fileChange`, `webSearch`
+and `imageGeneration`. Codex chats indexed before Mash recorded those names
+read without one until the first `mash index` after the upgrade.
 
 ```python
 with insights.connect(scope=scope, exclude_subagents=True) as mash:
