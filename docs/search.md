@@ -53,6 +53,15 @@ mash view MESSAGE_ID --context 3
 
 </details>
 
+A match in a long chat can also carry `chapter`: which of the chat's
+chapters (the places it moved on) the message is in, as `number` of
+`count`, with the chapter's first message (`message_id`) and when it started
+(`started_at`, milliseconds since the epoch). `title` is present when you
+had [Mashy](mashy.md) name the chapters with **Summarize** in the dashboard.
+Search never works out chapters itself, so it stays fast: a match has one
+only when that chat's chapters were read recently, for example by opening the
+chat in the dashboard or with `mash view`, and the chat has not changed since.
+
 Search uses the last index. If a conversation you expected is missing,
 [check whether it was indexed and how to search for it](find-missing-chat.md).
 

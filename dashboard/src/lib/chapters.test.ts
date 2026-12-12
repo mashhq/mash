@@ -1,5 +1,12 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { chapterAt, chapterPlace, parseChapters, summarize, unsummarized } from "./chapters";
+import {
+  chapterAt,
+  chapterPlace,
+  matchedChapterLabel,
+  parseChapters,
+  summarize,
+  unsummarized,
+} from "./chapters";
 import { install } from "./transport";
 
 const answer = parseChapters({
@@ -48,6 +55,16 @@ describe("chapters", () => {
     expect(chapterPlace(first, 0, "turns", "America/New_York")).toBe("Dec 9, 08:20 · 12 turns");
     expect(chapterPlace(second, 1, "turns", "Europe/Berlin")).toBe("Part 2 · 1 turn");
     expect(chapterPlace(first, 0, "messages", "Europe/Berlin")).toBe("Part 1 · 24 messages");
+  });
+
+  it("places a search match by its chapter's start, or by the name Mashy wrote", () => {
+    const at = Date.UTC(2026, 11, 9, 13, 20);
+    const placed = { number: 3, count: 8, startedMs: at };
+    expect(matchedChapterLabel(placed, "Europe/Berlin")).toBe("Dec 9, 14:20 · chapter 3 of 8");
+    expect(matchedChapterLabel({ ...placed, title: "Moving the mobile app" }, "UTC")).toBe(
+      "Moving the mobile app · chapter 3 of 8",
+    );
+    expect(matchedChapterLabel({ number: 1, count: 2 }, "UTC")).toBe("Chapter 1 of 2");
   });
 
   it("finds the chapter holding a message", () => {

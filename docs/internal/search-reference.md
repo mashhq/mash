@@ -308,5 +308,25 @@ them. They are not exported: they are a cache of the chat's own dialogue.
 **Usage log.** Reading chapters is not logged separately: the chat page and
 `view` that show them already are.
 
-Search results do not carry a chapter yet: it would need a protocol field on
-search hits and a cache-only lookup during hydration.
+**Search hits.** A hit may carry `chapter` (`MatchChapter`: `number` of
+`count`, the chapter's first `message_id`, `started_at` and Mashy's `title`),
+on `SearchHit` in the service protocol and on each `ChatMatch` and message
+result. Search never finds chapters: hydration
+(`store/search.rs`, `store/match_chapters.rs`) looks each hit's chat up in
+the chapter cache with exactly the stamp a chapters read would use (the
+chat's fingerprint from the same `search_facts` snapshot, the model
+generation, and whether the node's views hold the chat's current vectors) and
+places the hit by its `ordinal` (read with the facts) in the chapter whose
+ordinal range holds it. A chat with fewer than two chapters is left without.
+So a hit shows its chapter only when the chat page, `view` or Summarize read
+its chapters recently and nothing about the chat has changed since; a miss
+costs one cache lookup per chat and no query. Only when some chat hit the
+cache is `mash.chapter_names` read, once per machine for those chats
+(`chapter_names_of`), and a title is attached only to the chapter with the
+same boundaries, masked under the response policy and again by the client's
+output masking. The field is optional and lenient on every side: an older
+service sends none, an older client ignores it, and the dashboard shows
+nothing when it is absent or incomplete. The dashboard shows it as one muted
+line under the passage ("Dec 9, 14:20 · chapter 3 of 8", or the title in
+place of the time); compact CLI/MCP output passes the object through, and MCP
+text adds one `Chapter N of M` line.

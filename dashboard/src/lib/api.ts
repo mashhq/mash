@@ -1,5 +1,6 @@
 import { attachments, type Source } from "./attachments";
 import { projectLabel } from "./browse";
+import { matchedChapter } from "./matchedChapter";
 import type { Answer, ReadPath, Wire } from "./routes";
 import type { Applied } from "./search";
 import { check } from "./session.svelte";
@@ -214,6 +215,7 @@ export function parseSearch(body: Answer<"/api/search">, localNode: string): Sea
           before: match?.snippet ?? "",
           match: "",
           after: "",
+          ...matchedChapter(match?.chapter),
         },
       ];
     }),

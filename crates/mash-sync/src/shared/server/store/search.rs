@@ -2,6 +2,7 @@
 //! silver. A node whose dense views are not yet certified, such as one in the
 //! middle of its first publication, fails a related-discussion search only
 //! when the query could read its documents.
+use super::match_chapters::Placed;
 use super::{Identity, Store, fan_out};
 use crate::AppError;
 use crate::history;
@@ -142,7 +143,8 @@ impl Store {
     }
 
     /// Derived turns and chat facts live only in silver and never trigger
-    /// point rewrites.
+    /// point rewrites. A hit's chapter comes only from chapters already held
+    /// for its chat (`match_chapters`); search never finds them.
     async fn hydrate(
         &self,
         identity: &Identity,
@@ -167,6 +169,7 @@ impl Store {
                 .collect::<Vec<_>>();
             let mut facts = self.history.search_facts(&scope, &ids).await?;
             let mut rows = BTreeMap::new();
+            let mut placed = Vec::new();
             for (id, provider, chat) in messages {
                 let Some(fact) = facts.remove(&id) else {
                     continue;
@@ -183,7 +186,19 @@ impl Store {
                         "search identity disagrees with history",
                     ));
                 }
-                rows.insert(id, (fact.turn_id, fact.chat.metadata));
+                placed.push(Placed {
+                    message: id.clone(),
+                    chat,
+                    ordinal: fact.ordinal,
+                    fingerprint: fact.fingerprint,
+                });
+                rows.insert(id, (fact.turn_id, fact.chat.metadata, None));
+            }
+            let mut chapters = self
+                .match_chapters(identity, &node, indexed.as_ref(), &placed)
+                .await?;
+            for (id, (_, _, chapter)) in &mut rows {
+                *chapter = chapters.remove(id);
             }
             Ok::<_, AppError>((node, rows))
         })
@@ -196,7 +211,7 @@ impl Store {
         .collect::<BTreeMap<_, _>>();
         if !found.is_empty() {
             let resolver = self.history.project_resolver(&identity.group_id).await?;
-            for ((node, _), (_, metadata)) in &mut found {
+            for ((node, _), (_, metadata, _)) in &mut found {
                 resolver.stamp(node, metadata);
             }
         }
@@ -205,11 +220,13 @@ impl Store {
                 let Some(node) = &hit.node_id else {
                     return false;
                 };
-                let Some((turn, facts)) = found.get(&(node.clone(), hit.id.clone())) else {
+                let Some((turn, facts, chapter)) = found.get(&(node.clone(), hit.id.clone()))
+                else {
                     return false;
                 };
                 hit.turn_id.clone_from(turn);
                 hit.metadata.clone_from(facts);
+                hit.chapter.clone_from(chapter);
                 true
             });
         }

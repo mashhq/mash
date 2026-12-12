@@ -176,6 +176,7 @@ fn document_hit(
         role: d.role,
         sequence: Some(d.unit.sequence),
         content: d.unit.content,
+        chapter: None,
         copies: vec![],
         created_at: d.created_at,
         // The chat's title, times and enrichment come from silver; see

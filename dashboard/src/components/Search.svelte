@@ -16,6 +16,7 @@ import { agents as agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
+import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { chatKey, rankedMemory, savedFrom } from "../lib/memorySearch";
 import { navigate } from "../lib/navigation";
 import { searchQueryKey, stableRead } from "../lib/queries";
@@ -143,6 +144,11 @@ const remembered = $derived(
 const memoryHref = $derived(recordsHref(new URLSearchParams({ q: applied.query })));
 // A chat a memory was saved from says so, with the way to the memory.
 const saved = createQuery(() => savedFrom(applied.query ? hits.map((hit) => hit.chat.id) : []));
+// A chapter's start is told in the home time zone, read once a hit has one.
+const zone = createQuery(() => ({
+  ...homeTimeZoneOptions,
+  enabled: hits.some((hit) => hit.chapter),
+}));
 function choose(next: string): void {
   const show = shows.find((option) => option.value === next)?.value;
   if (show) navigate(appliedHref({ ...applied, show }));
@@ -309,6 +315,8 @@ function step(event: KeyboardEvent): void {
               href={chatHref(hit.chat.id, hit.chat.machine, hit.messageId)}
               query={applied.query}
               snippet={applied.query ? hit.before : ""}
+              chapter={applied.query ? hit.chapter : undefined}
+              timeZone={zone.data}
               decisions={applied.query ? 0 : (decided.get(hit.chat.id) ?? 0)}
               saved={saved.data?.get(chatKey(hit.chat.machine, hit.chat.id)) ?? []}
               parentTitle={parentTitle(hit.chat)}

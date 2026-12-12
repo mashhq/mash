@@ -9,6 +9,7 @@ import { read } from "./api";
 import type { Answer, Changed, Sent, Wire } from "./routes";
 import { check } from "./session.svelte";
 import { send } from "./transport";
+import type { MatchedChapter } from "./types";
 
 export interface Chapter {
   /** Its first message, where reading it starts. */
@@ -123,16 +124,29 @@ export function chapterPlace(
       ? plural(chapter.messages, "message")
       : plural(chapter.turns, "turn");
   if (chapter.startedMs === undefined) return `Part ${index + 1} · ${size}`;
-  const when = new Intl.DateTimeFormat("en-US", {
+  return `${startTime(chapter.startedMs, timeZone)} · ${size}`;
+}
+
+/**
+ * Where a search match sits, as one quiet line: "Dec 9, 14:20 · chapter 3 of
+ * 8" in the home time zone, or with the name Mashy wrote in place of the time.
+ */
+export function matchedChapterLabel(chapter: MatchedChapter, timeZone: string | undefined): string {
+  const of = `${chapter.number.toLocaleString()} of ${chapter.count.toLocaleString()}`;
+  if (chapter.title) return `${chapter.title} · chapter ${of}`;
+  if (chapter.startedMs === undefined) return `Chapter ${of}`;
+  return `${startTime(chapter.startedMs, timeZone)} · chapter ${of}`;
+}
+
+const startTime = (ms: number, timeZone: string | undefined): string =>
+  new Intl.DateTimeFormat("en-US", {
     ...(timeZone ? { timeZone } : {}),
     month: "short",
     day: "numeric",
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
-  }).format(chapter.startedMs);
-  return `${when} · ${size}`;
-}
+  }).format(ms);
 
 /** The chapter holding the message at `ordinal`, by its index; -1 when none does. */
 export function chapterAt(chapters: readonly Chapter[], ordinal: number | undefined): number {

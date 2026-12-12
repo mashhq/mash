@@ -251,6 +251,11 @@ which names only those. If Mashy's answer doesn't pass Mash's checks after
 one correction, nothing is kept and the list says why; pressing again sends
 a new request. [What Summarize sends](mashy.md#what-mashy-sends)
 
+A search result from a chat whose chapters were read recently says under its
+passage which chapter the passage is in, for example
+**Dec 9, 14:20 · chapter 3 of 8**, or by its name once Mashy has named it.
+Search doesn't work chapters out itself, so most results show none.
+
 Pictures attached to a message show as thumbnails under it; select one to see
 it full size. Other attached files download from a card, and a file Mash did
 not keep a copy of shows a card saying why.

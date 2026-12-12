@@ -17,6 +17,7 @@ mod chapters;
 mod coverage;
 mod fingerprints;
 mod forget;
+mod match_chapters;
 mod projects;
 mod readiness;
 mod records;

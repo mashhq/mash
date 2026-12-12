@@ -33,6 +33,10 @@ pub struct SearchHit {
     pub created_at: Option<i64>,
     #[serde(default)]
     pub metadata: crate::search_results::ChatMetadata,
+    /// The chapter the message falls in, when the service still held its
+    /// chat's chapters from a recent read; search never finds them itself.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub chapter: Option<crate::search_results::MatchChapter>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub copies: Vec<crate::search_results::MessageReference>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -44,6 +48,16 @@ pub struct SearchHit {
     pub rerank_score: Option<f32>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub node_id: Option<String>,
+}
+
+impl SearchHit {
+    /// Masks credentials in what the hit says about its chat.
+    pub fn redact_facts(&mut self, policy: crate::redaction::Policy) {
+        self.metadata.redact(policy);
+        if let Some(chapter) = &mut self.chapter {
+            chapter.redact(policy);
+        }
+    }
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

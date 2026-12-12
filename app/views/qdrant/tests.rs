@@ -16,6 +16,7 @@ mod recipe;
 mod recovery;
 mod retries;
 mod reuse;
+mod search_chapters;
 mod upgrade;
 
 /// One disposable PostgreSQL group and its Qdrant views collections.

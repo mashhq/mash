@@ -12,5 +12,4 @@
 1136 crates/mash-search/src/views/qdrant/api.rs
 604 crates/mash-search/src/views/qdrant/views.rs
 547 crates/mash-silver/src/opencode.rs
-564 crates/mash-storage/src/search_results.rs
 650 tools/ux-session.py
