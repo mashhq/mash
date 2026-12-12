@@ -40,7 +40,7 @@ includes it) with its matching `insights uninstall` (saved reports stay),
 `uninstall` (a plan unless `--yes`: removes Mash's
 services, agent connections, index, models and configuration, never the executable,
 the agents' own histories or files in `~/.mash` it did not create), `mcp`, and `dash`
-(the local web dashboard: history is read-only but for the person's review of a memory that needs them; service management is opt-in),
+(the local web dashboard: history is read-only but for the person's review of a memory that needs them and their project decisions; service management is opt-in),
 with `dash remote` to keep it running behind a sign-in at a private Tailscale
 address.
 The desktop app (`desktop/`, Tauri 2) is a window onto `mash dash`: it bundles
@@ -156,7 +156,8 @@ this to another agent.
   project on a chat or a record. Mash adds an alias by itself only for a
   rename (one folder, a new address that kept the name or owner); every other
   link, and every move of records (previewed, then confirmed against the
-  preview's revision), is the person's, through the `projects` MCP tool.
+  preview's revision), is the person's, through the `projects` MCP tool or
+  the dashboard's project screens.
   A chat's project is its address, else its main checkout's or its own
   folder; a project filter on search is resolved by the service into what
   chats recorded, so the search index never carries a project.
@@ -408,8 +409,8 @@ downloads or runs a model itself.
 Service checks must not migrate databases. Keep process liveness, schema
 compatibility and application readiness distinct. Persist action receipts before
 calling a supervisor, never retry ambiguous mutations automatically, and keep
-remote credentials server-side. History routes remain read-only, with one
-exception: `POST /api/records/review` records the person's review of a memory
+remote credentials server-side. History routes remain read-only, with two
+exceptions. `POST /api/records/review` records the person's review of a memory
 in the Needs you queue (keep, withdraw, this one holds, both hold, still
 holds). It takes only that typed decision, never record text, evidence, a
 chat or a forget, which stays a copied `/mash:forget` prompt. It is a POST
@@ -418,7 +419,17 @@ changes are. The request states the record's revision and the queue's; a
 stale one is refused and never retried automatically. The dashboard relays it
 with its machine credential to the service's review route, which commits the
 review and its receipt in one transaction, so a repeated operation ID answers
-with the stored result.
+with the stored result. `POST /api/projects/change` takes one of the person's
+project decisions: join an address or folder to a project (Merge joins
+another project's key), detach one, set a project's name, palette colour and
+topic icon, or move memories between projects. It is held to the same origin,
+sign-in and place as a review, takes only typed identifiers the service
+already knows, never a command or a path to read, and states the revision of
+`/api/projects` the page read (its names, styles and aliases, not its
+counts); a stale page is refused with a conflict and nothing is retried. A
+move is previewed first and its confirm names the preview, which the service
+refuses if the selection changed. The dashboard relays it with its machine
+credential to the service's `/v1/projects/change` or `/v1/records/move`.
 
 `dashboard/` holds the front end for `mash dash`, a local web
 dashboard (Beads mash-twg6; design mockup linked there). It uses Svelte 5, Vite,

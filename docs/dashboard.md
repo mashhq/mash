@@ -97,11 +97,16 @@ The left rail is the way around. On a phone it opens from the menu button.
 - **chats:** every chat, newest first, with a search box. **viewing history**
   lists chats you opened in this browser session; each reopens where you left
   it.
-- **agents**, **machines** and **projects:** one page each, with its recent
-  chats and how they break down by the other two. A project is a repository,
-  or a folder without one: its chats under an earlier address of a renamed
-  repository, in its Git worktrees and in folders joined to it are counted
-  together, under the name you gave it or its repository's name.
+- **agents** and **machines:** one page each, with its recent chats and how
+  they break down by the other two.
+- **projects:** one row per project, with its chats, memories, machines and
+  when it was last active. A project is a repository, or a folder without
+  one: its chats under an earlier address of a renamed repository, in its Git
+  worktrees and in folders joined to it are counted together, under the name
+  you gave it or its repository's name. Folders in no project wait in one
+  line at the end. A project's page shows a few of its chats and memories,
+  each leading to the full filtered list, its chats by week, and what it is
+  also known as. See [Organise projects](#organise-projects).
 - **memory:** saved decisions, preferences and notes.
 - **services** and **fleet manager:** process and database checks, each
   machine's agent setup, and fleet actions. The fleet manager appears only
@@ -154,6 +159,29 @@ show one again. Select the pin or the eye again to undo either choice.
 The dashboard saves these choices, so they are the same in every browser you
 open it in. They can be changed on the machine running the dashboard, or on
 a dashboard set up to manage services.
+
+### Organise projects
+
+Every change here is a link or a move, and none rewrites a chat. On a
+project's page:
+
+- **Rename or restyle** gives it a name, a colour and a topic icon. They
+  show on its tile in the content; the rail's project marks stay plain.
+- **Merge** joins another project to this one: its addresses and folders
+  count here, and agents in either share memory. Detaching it undoes this.
+- **Detach**, on the page or beside a row of **Also known as**, makes an
+  address or a folder stand alone again. Nothing is deleted. An earlier
+  address Mash joined by itself is not joined again.
+- **Move memories** sends the project's memories, or one kind of them, to
+  another project or to no project. Mash shows what would move first, and
+  moves only what that preview named; moving them back undoes it.
+
+On the projects page, open the line of folders in no project and select
+**Add to a project** beside one to join it to a project.
+
+Changes are made on the machine running the dashboard, or on a dashboard set
+up to manage services. If someone changed the projects after the page was
+loaded, the change is refused: reload the page and make it again.
 
 <span id="check-if-local-search-is-ready"></span>
 
