@@ -1,4 +1,4 @@
-use super::{Kind, Reference, Relation, dialogue, files, tool};
+use super::{Kind, Reference, Relation, checkouts::Checkouts, dialogue, files, tool};
 use crate::{provider::Provider, tools::Activity};
 use std::collections::{BTreeSet, HashMap};
 
@@ -7,6 +7,9 @@ pub struct Chat<'a> {
     pub repository: Option<&'a str>,
     pub folder: Option<&'a str>,
     pub main_folder: Option<&'a str>,
+    /// Places other chats on the same machine recorded: the checkouts a path
+    /// outside this chat's own may belong to.
+    pub places: &'a [super::Place<'a>],
 }
 
 pub struct Message<'a> {
@@ -19,6 +22,7 @@ pub struct Message<'a> {
 
 pub(super) struct Sink<'a> {
     pub chat: &'a Chat<'a>,
+    pub checkouts: &'a Checkouts,
     pub repository: Option<&'a str>,
     pub message: &'a str,
     pub rows: &'a mut BTreeSet<Reference>,
@@ -51,8 +55,9 @@ impl Sink<'_> {
         }
     }
     pub fn file(&mut self, raw: &str, cwd: Option<&str>, relation: Relation) {
-        if let Some(path) = files::path(self.chat, raw, cwd) {
-            self.local(Kind::File, &path, relation);
+        let checkouts = self.checkouts;
+        if let Some((repository, path)) = files::resolve(checkouts, self.chat, raw, cwd) {
+            self.add(Kind::File, repository, &path, relation);
         }
     }
 }
@@ -67,6 +72,7 @@ pub fn extract(chat: &Chat<'_>, messages: &[Message<'_>]) -> Vec<Reference> {
                 .or(chat.folder)
                 .and_then(crate::project::folder)
         });
+    let checkouts = Checkouts::new(chat);
     let mut calls = HashMap::new();
     for message in messages {
         for call in &message.tools.tool_calls {
@@ -78,17 +84,19 @@ pub fn extract(chat: &Chat<'_>, messages: &[Message<'_>]) -> Vec<Reference> {
             }
         }
     }
+    let mut shell = tool::Shell::new(chat);
     let mut rows = BTreeSet::new();
     for message in messages {
         let mut sink = Sink {
             chat,
+            checkouts: &checkouts,
             repository: repository.as_deref(),
             message: message.id,
             rows: &mut rows,
         };
         dialogue::extract(&crate::redaction::private(message.dialogue), &mut sink);
         for call in &message.tools.tool_calls {
-            tool::call(call, &mut sink);
+            tool::call(call, &mut shell, &mut sink);
         }
         // A combined output body cannot attribute its identifiers to one of
         // several results. Leave that ambiguity out rather than cross-pair it.
@@ -96,7 +104,13 @@ pub fn extract(chat: &Chat<'_>, messages: &[Message<'_>]) -> Vec<Reference> {
             && result.is_error != Some(true)
             && let Some(Some(call)) = result.call_id.as_deref().and_then(|id| calls.get(id))
         {
-            tool::result(call, &crate::redaction::private(message.content), &mut sink);
+            let cwd = shell.at(call);
+            tool::result(
+                call,
+                cwd.as_deref(),
+                &crate::redaction::private(message.content),
+                &mut sink,
+            );
         }
         if chat.provider == Provider::Codex
             && message.dialogue.is_empty()

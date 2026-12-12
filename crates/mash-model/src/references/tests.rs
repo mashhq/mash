@@ -1,6 +1,9 @@
 use super::*;
 use crate::{provider::Provider, tools::Activity};
 use proptest::prelude::*;
+
+mod commands;
+mod recall;
 use serde_json::json;
 
 fn chat(provider: Provider) -> Chat<'static> {
@@ -9,6 +12,7 @@ fn chat(provider: Provider) -> Chat<'static> {
         repository: Some("git@github.com:Example/Atlas.git"),
         folder: Some("/work/atlas"),
         main_folder: None,
+        places: &[],
     }
 }
 
@@ -248,7 +252,8 @@ fn quoted_commands_failed_results_and_ambiguous_pairs_are_not_made() {
         "echo 'git commit'",
         "printf 'hello; git commit'",
         "cat results",
-        "cd /outside && git commit -m done",
+        "cd \"$DIR\" && git commit -m done",
+        "git commit -m done; git cherry-pick abc",
     ] {
         let call = Activity::call(Some("Bash"), Some("c"), Some(&json!({"command":command})));
         let rows = extract(
@@ -407,6 +412,16 @@ proptest! {
         prop_assert_eq!(&first, &extract(&chat(Provider::Codex), &messages));
         let unique: std::collections::BTreeSet<_> = first.iter().collect();
         prop_assert_eq!(first.len(), unique.len());
+    }
+    #[test]
+    fn commands_and_outputs_of_any_text_never_panic(command in ".{0,300}", output in ".{0,300}") {
+        let call = Activity::call(Some("Bash"), Some("c"), Some(&serde_json::json!({"command": command})));
+        let result = Activity::result(Some("c"), Some(false));
+        let messages = [
+            Message { id: "c", dialogue: "", content: "", tools: &call },
+            Message { id: "r", dialogue: &output, content: &output, tools: &result },
+        ];
+        let _ = extract(&chat(Provider::ClaudeCode), &messages);
     }
     #[test]
     fn accepted_file_paths_cannot_escape(raw in ".{0,300}") {

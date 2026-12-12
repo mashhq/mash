@@ -19,6 +19,18 @@ struct Chat {
     main_project: Option<String>,
 }
 
+/// Another chat's recorded place on the same machine.
+#[derive(FromRow)]
+struct Place {
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
+    repository: Option<String>,
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
+    project: Option<String>,
+    #[sqlx(try_from = "super::value::OptionalUtf8")]
+    main_project: Option<String>,
+    latest: i64,
+}
+
 #[derive(FromRow)]
 struct Message {
     id: String,
@@ -36,6 +48,10 @@ pub(super) async fn derive(
 ) -> Result<(), AppError> {
     let metadata = sqlx::query_as::<_, Chat>("SELECT provider,repository,project,main_project FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_one(&mut *connection).await.map_err(database)?;
+    // Checkouts the machine's other chats recorded place paths outside this
+    // chat's own. One recorded later applies when this chat is next written.
+    let places = sqlx::query_as::<_, Place>("SELECT repository,project,main_project,max(coalesce(updated_at,created_at,0))::bigint AS latest FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id<>$3 AND project IS NOT NULL GROUP BY 1,2,3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *connection).await.map_err(database)?;
     let messages = sqlx::query_as::<_, Message>("SELECT id,content,projection,tools FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *connection).await.map_err(database)?;
     let rows = crate::blocking(move || {
@@ -43,11 +59,21 @@ pub(super) async fn derive(
             .provider
             .parse()
             .map_err(|_| AppError::database_data("invalid history provider"))?;
+        let places: Vec<_> = places
+            .iter()
+            .map(|place| references::Place {
+                folder: place.project.as_deref(),
+                main_folder: place.main_project.as_deref(),
+                repository: place.repository.as_deref(),
+                latest: place.latest,
+            })
+            .collect();
         let chat = references::Chat {
             provider,
             repository: metadata.repository.as_deref(),
             folder: metadata.project.as_deref(),
             main_folder: metadata.main_project.as_deref(),
+            places: &places,
         };
         let messages: Vec<_> = messages
             .iter()

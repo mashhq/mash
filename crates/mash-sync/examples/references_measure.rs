@@ -27,7 +27,7 @@ async fn run() -> Result<(), AppError> {
     if catalog.truncated {
         return Err(AppError::usage("catalog truncated"));
     }
-    let metadata = client::catalog(config).await?;
+    let metadata_rows = client::catalog(config).await?;
     let mut counts = BTreeMap::<String, usize>::new();
     let mut examples = BTreeMap::<String, usize>::new();
     let mut messages_count = 0;
@@ -49,7 +49,7 @@ async fn run() -> Result<(), AppError> {
         else {
             continue;
         };
-        let Some(metadata) = metadata
+        let Some(metadata) = metadata_rows
             .iter()
             .find(|row| row.chat_id == chat.id && row.node_id == source.node)
         else {
@@ -76,11 +76,26 @@ async fn run() -> Result<(), AppError> {
                 tools: &message.tools,
             })
             .collect();
+        let places: Vec<_> = metadata_rows
+            .iter()
+            .filter(|row| row.node_id == source.node && row.chat_id != chat.id)
+            .map(|row| references::Place {
+                folder: row.metadata.project.as_deref(),
+                main_folder: row.metadata.main_project.as_deref(),
+                repository: row.metadata.repository.as_deref(),
+                latest: row
+                    .metadata
+                    .updated_at
+                    .or(row.metadata.created_at)
+                    .unwrap_or(0),
+            })
+            .collect();
         let context = references::Chat {
             provider: chat.agent,
             repository: chat.repository.as_deref(),
             folder: chat.project.as_deref(),
             main_folder: metadata.metadata.main_project.as_deref(),
+            places: &places,
         };
         let rows = references::extract(&context, &input);
         count(chat.agent, &rows, &mut counts, &mut examples);

@@ -1,11 +1,10 @@
 //! Provider argument schemas; shell reads are deliberately not inferred.
-use super::{Kind, Relation, dialogue, extract::Sink};
-use crate::tools::ToolCall;
-use regex::Regex;
+use super::{Chat, Relation, command, dialogue, extract::Sink};
+use crate::{provider::Provider, tools::ToolCall};
 use serde::Deserialize;
 use serde_json::Value;
 use std::borrow::Cow;
-use std::sync::LazyLock;
+use std::collections::HashMap;
 
 #[derive(Default, Deserialize)]
 struct Arguments {
@@ -14,18 +13,49 @@ struct Arguments {
     #[serde(alias = "filePath", alias = "TargetFile")]
     path: Option<String>,
     #[serde(alias = "cmd")]
-    command: Option<String>,
+    command: Option<Command>,
     #[serde(alias = "cwd")]
     workdir: Option<String>,
     patch: Option<String>,
+    url: Option<String>,
     #[serde(default)]
     changes: Vec<Change>,
+}
+
+/// A command line, or the argument vector older Codex sessions recorded.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Command {
+    Line(String),
+    Vector(Vec<String>),
+}
+
+impl Command {
+    fn line(self) -> String {
+        match self {
+            Self::Line(line) => line,
+            Self::Vector(words) => words
+                .iter()
+                .map(|word| format!("'{}'", word.replace('\'', r"'\''")))
+                .collect::<Vec<_>>()
+                .join(" "),
+        }
+    }
 }
 
 #[derive(Deserialize)]
 struct Change {
     path: String,
 }
+
+const SHELLS: [&str; 6] = [
+    "Bash",
+    "bash",
+    "shell",
+    "exec_command",
+    "commandExecution",
+    "shell_command",
+];
 
 fn input(call: &ToolCall) -> Option<Cow<'_, Value>> {
     let input = call.input.as_ref()?;
@@ -35,40 +65,97 @@ fn input(call: &ToolCall) -> Option<Cow<'_, Value>> {
     })
 }
 
-pub(super) fn call(call: &ToolCall, sink: &mut Sink<'_>) {
-    let Some(name) = call.name.as_deref() else {
-        return;
-    };
-    let name = name.strip_prefix("functions.").unwrap_or(name);
+fn name(call: &ToolCall) -> &str {
+    let name = call.name.as_deref().unwrap_or_default();
+    name.strip_prefix("functions.").unwrap_or(name)
+}
+
+fn arguments(call: &ToolCall) -> Option<Arguments> {
+    serde_json::from_value(input(call)?.into_owned()).ok()
+}
+
+/// The working directory of each shell call. Claude Code's shell keeps a
+/// `cd` for later calls; Codex starts each command in its stated folder.
+pub(super) struct Shell {
+    keeps: bool,
+    home: Option<String>,
+    current: Option<String>,
+    at: HashMap<String, Option<String>>,
+}
+
+impl Shell {
+    pub fn new(chat: &Chat<'_>) -> Self {
+        Self {
+            keeps: chat.provider != Provider::Codex,
+            home: chat.folder.and_then(crate::project::folder),
+            current: chat.folder.and_then(crate::project::folder),
+            at: HashMap::new(),
+        }
+    }
+
+    /// Where a call ran: its stated folder, else the shell's at that call.
+    pub fn at(&self, call: &ToolCall) -> Option<String> {
+        if let Some(workdir) = arguments(call).and_then(|a| a.workdir) {
+            return crate::project::folder(&workdir);
+        }
+        match call.call_id.as_deref().and_then(|id| self.at.get(id)) {
+            Some(at) => at.clone(),
+            None if self.keeps => None,
+            None => self.current.clone(),
+        }
+    }
+
+    fn enter(&mut self, call: &ToolCall, command: &str, workdir: Option<&str>) -> Option<String> {
+        let here = match workdir {
+            Some(workdir) => crate::project::folder(workdir),
+            None => self.current.clone(),
+        };
+        if let Some(id) = &call.call_id {
+            self.at.insert(id.clone(), here.clone());
+        }
+        if self.keeps && workdir.is_none() {
+            // An unreadable command may have moved the shell anywhere. Claude
+            // Code moves a shell that left the project back into it, so only
+            // a folder inside the project is known to have been kept.
+            let after = command::walk(command, here.as_deref()).and_then(|walk| walk.after);
+            self.current = after.filter(|after| {
+                self.home.as_deref().is_some_and(|home| {
+                    after == home || after.starts_with(&format!("{}/", home.trim_end_matches('/')))
+                })
+            });
+        }
+        here
+    }
+}
+
+pub(super) fn call(call: &ToolCall, shell: &mut Shell, sink: &mut Sink<'_>) {
+    let name = name(call);
     let Some(input) = input(call) else {
         return;
     };
     if name == "apply_patch"
         && let Some(patch) = input.as_str()
     {
-        patch_paths(patch, sink);
+        patch_paths(patch, None, sink);
         return;
     }
     let Ok(args) = serde_json::from_value::<Arguments>(input.into_owned()) else {
         return;
     };
     let relation = match (sink.chat.provider, name) {
-        (
-            crate::provider::Provider::ClaudeCode,
-            "Edit" | "Write" | "MultiEdit" | "NotebookEdit",
-        )
-        | (crate::provider::Provider::Opencode, "edit" | "write")
-        | (crate::provider::Provider::Copilot, "edit" | "create")
-        | (crate::provider::Provider::Cursor, "edit_file" | "write")
+        (Provider::ClaudeCode, "Edit" | "Write" | "MultiEdit" | "NotebookEdit")
+        | (Provider::Opencode, "edit" | "write")
+        | (Provider::Copilot, "edit" | "create")
+        | (Provider::Cursor, "edit_file" | "write")
         | (
-            crate::provider::Provider::Antigravity,
+            Provider::Antigravity,
             "write_to_file" | "replace_file_content" | "multi_replace_file_content",
         ) => Some(Relation::Edited),
-        (crate::provider::Provider::ClaudeCode, "Read")
-        | (crate::provider::Provider::Opencode, "read")
-        | (crate::provider::Provider::Copilot, "view" | "read_file")
-        | (crate::provider::Provider::Cursor, "read_file")
-        | (crate::provider::Provider::Antigravity, "view_file") => Some(Relation::Read),
+        (Provider::ClaudeCode, "Read")
+        | (Provider::Opencode, "read")
+        | (Provider::Copilot, "view" | "read_file")
+        | (Provider::Cursor, "read_file")
+        | (Provider::Antigravity, "view_file") => Some(Relation::Read),
         _ => None,
     };
     if let Some(relation) = relation
@@ -79,16 +166,36 @@ pub(super) fn call(call: &ToolCall, sink: &mut Sink<'_>) {
     if name == "apply_patch"
         && let Some(patch) = args.patch
     {
-        patch_paths(&patch, sink);
+        patch_paths(&patch, args.workdir.as_deref(), sink);
     }
     if name == "fileChange" {
         for change in args.changes {
             sink.file(&change.path, args.workdir.as_deref(), Relation::Edited);
         }
     }
+    if matches!(name, "WebFetch" | "web_fetch" | "fetch")
+        && let Some(url) = args.url
+    {
+        dialogue::urls(&url, Relation::Mentioned, None, sink);
+    }
+    if SHELLS.contains(&name)
+        && let Some(command) = args.command
+    {
+        let command = command.line();
+        let here = shell.enter(call, &command, args.workdir.as_deref());
+        named(&command, here.as_deref(), sink);
+    }
 }
 
-fn patch_paths(patch: &str, sink: &mut Sink<'_>) {
+/// What a command names in its own text: GitHub addresses and `gh` items.
+fn named(command: &str, here: Option<&str>, sink: &mut Sink<'_>) {
+    dialogue::urls(command, Relation::Mentioned, None, sink);
+    if let Some(walk) = command::walk(command, here) {
+        walk.mentions(sink);
+    }
+}
+
+fn patch_paths(patch: &str, workdir: Option<&str>, sink: &mut Sink<'_>) {
     if !patch.starts_with("*** Begin Patch\n") {
         return;
     }
@@ -100,85 +207,8 @@ fn patch_paths(patch: &str, sink: &mut Sink<'_>) {
             "*** Move to: ",
         ] {
             if let Some(path) = line.strip_prefix(prefix) {
-                sink.file(path, None, Relation::Edited);
+                sink.file(path, workdir, Relation::Edited);
             }
-        }
-    }
-}
-
-static COMMIT_RESULT: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?m)^\[[^\]\r\n]+ ([0-9a-fA-F]{7,40})\] [^\r\n]+$").expect("constant regex")
-});
-
-/// Split only outside shell quotes. This recognizes simple command lists,
-/// never source text quoted to echo, Python, a shell, or another interpreter.
-fn commands(text: &str) -> Vec<&str> {
-    let mut quote = None;
-    let mut escaped = false;
-    let mut start = 0;
-    let mut parts = Vec::new();
-    for (at, ch) in text.char_indices() {
-        if escaped {
-            escaped = false;
-            continue;
-        }
-        if ch == '\\' && quote != Some('\'') {
-            escaped = true;
-            continue;
-        }
-        if quote == Some(ch) {
-            quote = None;
-            continue;
-        }
-        if quote.is_none() {
-            if matches!(ch, '\'' | '"') {
-                quote = Some(ch);
-            } else if matches!(ch, ';' | '&' | '\n') {
-                parts.push(text[start..at].trim());
-                start = at + ch.len_utf8();
-            }
-        }
-    }
-    if quote.is_some() || escaped {
-        return Vec::new();
-    }
-    parts.push(text[start..].trim());
-    parts
-}
-
-fn made(command: &str, output: &str, cwd: Option<&str>, sink: &mut Sink<'_>) {
-    // No substitutions, pipes, subshells, redirected script input or changes
-    // of working directory: the result must belong to this recorded checkout.
-    if command.contains(['`', '$', '|', '(', ')', '<', '>'])
-        || command
-            .split_whitespace()
-            .any(|word| matches!(word, "cd" | "-C" | "--git-dir" | "--work-tree"))
-    {
-        return;
-    }
-    for command in commands(command) {
-        let words: Vec<_> = command.split_whitespace().take(3).collect();
-        match words.as_slice() {
-            ["git", "commit", ..] => {
-                if super::files::path(sink.chat, "reference-check", cwd).is_none() {
-                    continue;
-                }
-                for found in COMMIT_RESULT.captures_iter(output) {
-                    sink.local(Kind::Commit, &found[1].to_ascii_lowercase(), Relation::Made);
-                }
-            }
-            ["gh", "pr", "create"] => printed_urls(output, Kind::PullRequest, sink),
-            ["gh", "issue", "create"] => printed_urls(output, Kind::Issue, sink),
-            _ => {}
-        }
-    }
-}
-
-fn printed_urls(output: &str, kind: Kind, sink: &mut Sink<'_>) {
-    for line in output.lines() {
-        let line = line.trim();
-        if dialogue::github(line).is_some() {
-            dialogue::urls(line, Relation::Made, Some(kind), sink);
         }
     }
 }
@@ -186,8 +216,16 @@ fn printed_urls(output: &str, kind: Kind, sink: &mut Sink<'_>) {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Output {
-    Envelope { output: String },
+    Envelope {
+        output: String,
+        metadata: Option<Metadata>,
+    },
     Blocks(Vec<TextBlock>),
+}
+
+#[derive(Deserialize)]
+struct Metadata {
+    exit_code: Option<i64>,
 }
 
 #[derive(Deserialize)]
@@ -203,37 +241,36 @@ enum TextBlock {
     Other,
 }
 
-pub(super) fn result(call: &ToolCall, content: &str, sink: &mut Sink<'_>) {
-    let name = call
-        .name
-        .as_deref()
-        .unwrap_or_default()
-        .trim_start_matches("functions.");
-    if !matches!(
-        name,
-        "Bash" | "bash" | "exec_command" | "commandExecution" | "shell_command"
-    ) {
+pub(super) fn result(call: &ToolCall, cwd: Option<&str>, content: &str, sink: &mut Sink<'_>) {
+    if !SHELLS.contains(&name(call)) {
         return;
     }
-    let Some(input) = input(call) else {
+    let Some(command) = arguments(call).and_then(|args| args.command) else {
         return;
     };
-    let Ok(args) = serde_json::from_value::<Arguments>(input.into_owned()) else {
-        return;
-    };
-    let Some(command) = args.command else {
-        return;
-    };
-    match serde_json::from_str::<Output>(content) {
-        Ok(Output::Envelope { output }) => made(&command, &output, args.workdir.as_deref(), sink),
-        Ok(Output::Blocks(blocks)) => {
-            for block in blocks {
-                if let TextBlock::Text { text } | TextBlock::InputText { text } = block {
-                    made(&command, &text, args.workdir.as_deref(), sink);
-                }
+    let command = command.line();
+    let outputs: Vec<Cow<'_, str>> = match serde_json::from_str::<Output>(content) {
+        Ok(Output::Envelope { output, metadata }) => {
+            if metadata
+                .and_then(|m| m.exit_code)
+                .is_some_and(|code| code != 0)
+            {
+                return;
             }
+            vec![Cow::Owned(output)]
         }
-        Err(_) => made(&command, content, args.workdir.as_deref(), sink),
+        Ok(Output::Blocks(blocks)) => blocks
+            .into_iter()
+            .filter_map(|block| match block {
+                TextBlock::Text { text } | TextBlock::InputText { text } => Some(Cow::Owned(text)),
+                TextBlock::Other => None,
+            })
+            .collect(),
+        Err(_) => vec![Cow::Borrowed(content)],
+    };
+    let walk = command::walk(&command, cwd);
+    for output in outputs {
+        command::output(&command, walk.as_ref(), &output, sink);
     }
 }
 
@@ -258,9 +295,15 @@ pub(super) fn codex(content: &str, sink: &mut Sink<'_>) {
         Ok(Codex::CommandExecution {
             command,
             cwd,
-            aggregated_output: Some(output),
-            exit_code: Some(0),
-        }) => made(&command, &output, cwd.as_deref(), sink),
+            aggregated_output,
+            exit_code,
+        }) => {
+            named(&command, cwd.as_deref(), sink);
+            if let (Some(output), Some(0)) = (aggregated_output, exit_code) {
+                let walk = command::walk(&command, cwd.as_deref());
+                command::output(&command, walk.as_ref(), &output, sink);
+            }
+        }
         Ok(Codex::FileChange { changes }) => {
             for change in changes {
                 sink.file(&change.path, None, Relation::Edited);

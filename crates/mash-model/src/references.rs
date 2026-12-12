@@ -1,10 +1,14 @@
 //! Exact identifiers derived from dialogue and allowlisted tool shapes.
 use serde::{Deserialize, Serialize};
 
+mod checkouts;
+mod command;
 mod dialogue;
 mod extract;
 mod files;
+mod shell;
 mod tool;
+pub use checkouts::Place;
 pub use extract::{Chat, Message, extract};
 
 #[derive(

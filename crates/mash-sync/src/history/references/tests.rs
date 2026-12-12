@@ -222,3 +222,52 @@ async fn postgres_references_import_rederives_and_file_suffixes_are_literal() {
     store.retire(&target).await.unwrap();
     assert_eq!(count(&store, &target).await, 0);
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL"]
+async fn postgres_references_place_paths_in_checkouts_other_chats_recorded() {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = crate::history::node_identity(&crate::history::token().unwrap(), "places");
+    store.admit(&identity).await.unwrap();
+    // A chat started in the main checkout records the repository's folder.
+    let mut main = chat();
+    main.id = "main".into();
+    main.repository = Some("https://github.com/example/atlas.git".into());
+    main.project = Some("/work/atlas".into());
+    let mut opening = message("opening", 0, Role::User);
+    opening.chat_id = "main".into();
+    // Another chat, started elsewhere, edits a file in that checkout.
+    let mut elsewhere = chat();
+    elsewhere.id = "elsewhere".into();
+    elsewhere.provider = crate::provider::Provider::ClaudeCode;
+    elsewhere.project = Some("/home/sam".into());
+    let mut edit = message("edit", 0, Role::Assistant);
+    edit.chat_id = "elsewhere".into();
+    edit.content = "tool call".into();
+    edit.projection.clear();
+    edit.tools = Activity::call(
+        Some("Edit"),
+        Some("edit"),
+        Some(&serde_json::json!({"file_path":"/work/atlas/src/reads.rs"})),
+    );
+    let mut transaction = store.write(&identity).await.unwrap();
+    replace_chat(&mut transaction, &identity, &main, &[opening])
+        .await
+        .unwrap();
+    replace_chat(&mut transaction, &identity, &elsewhere, &[edit])
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let rows = store
+        .reference_matches(&identity, &Filter::new(Kind::File, "src/reads.rs").unwrap())
+        .await
+        .unwrap();
+    let found = &rows["elsewhere"][0];
+    assert_eq!(
+        (found.repository.as_str(), found.key.as_str()),
+        ("github.com/example/atlas", "src/reads.rs")
+    );
+    store.retire(&identity).await.unwrap();
+}

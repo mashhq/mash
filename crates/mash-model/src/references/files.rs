@@ -1,4 +1,4 @@
-use super::Chat;
+use super::{Chat, checkouts::Checkouts};
 
 pub(super) fn relative(raw: &str) -> Option<String> {
     let path = raw.replace('\\', "/");
@@ -19,26 +19,50 @@ pub(super) fn relative(raw: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
-/// No filesystem access: these are paths on the machine that recorded the chat.
-pub(super) fn path(chat: &Chat<'_>, raw: &str, cwd: Option<&str>) -> Option<String> {
-    let project = chat.folder.and_then(crate::project::folder)?;
-    let main = chat.main_folder.and_then(crate::project::folder);
-    // A subfolder of the main checkout has a known root. A separate worktree
-    // uses its own recorded folder; both share the recorded repository key.
-    let root = main
-        .as_deref()
-        .filter(|m| project.starts_with(&format!("{m}/")))
-        .unwrap_or(&project);
-    let absolute = if let Some(path) = crate::project::folder(raw) {
+/// An absolute folder key for a path, relative ones against `cwd`. `..`
+/// steps back lexically, as a shell's logical `cd` does; `~` stays unknown.
+pub(super) fn absolute(raw: &str, cwd: Option<&str>) -> Option<String> {
+    let joined = if let Some(path) = crate::project::folder(raw) {
         path
     } else {
-        let cwd = cwd.and_then(crate::project::folder);
-        let cwd = cwd.as_deref().unwrap_or(&project);
-        format!("{cwd}/{}", relative(raw)?)
+        let cwd = crate::project::folder(cwd?)?;
+        format!("{}/{}", cwd.trim_end_matches('/'), raw.replace('\\', "/"))
     };
-    let suffix = absolute.strip_prefix(&format!("{root}/")).or_else(|| {
-        main.as_ref()
-            .and_then(|main| absolute.strip_prefix(&format!("{main}/")))
-    })?;
-    relative(suffix)
+    if joined.starts_with('~') || joined.contains(char::is_control) {
+        return None;
+    }
+    let at = joined.find('/')?;
+    let (prefix, rest) = joined.split_at(at);
+    let mut parts: Vec<&str> = Vec::new();
+    for part in rest.split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            _ => parts.push(part),
+        }
+    }
+    crate::project::folder(&format!("{prefix}/{}", parts.join("/")))
+}
+
+/// No filesystem access: these are paths on the machine that recorded the
+/// chat, placed in a checkout that machine's chats recorded.
+pub(super) fn resolve<'c>(
+    checkouts: &'c Checkouts,
+    chat: &Chat<'_>,
+    raw: &str,
+    cwd: Option<&str>,
+) -> Option<(&'c str, String)> {
+    let raw = raw.trim();
+    // An absolute path that steps back is not taken apart.
+    if crate::project::folder(raw).is_some() && raw.split(['/', '\\']).any(|part| part == "..") {
+        return None;
+    }
+    checkouts.locate(&absolute(raw, cwd.or(chat.folder))?)
+}
+
+#[cfg(test)]
+pub(super) fn path(chat: &Chat<'_>, raw: &str, cwd: Option<&str>) -> Option<String> {
+    resolve(&Checkouts::new(chat), chat, raw, cwd).map(|(_, path)| path)
 }

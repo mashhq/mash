@@ -105,13 +105,27 @@ identifier was `made`, `edited`, `read` or `mentioned`. Commit filters accept
 filters match a whole path suffix: `reads.rs` finds `src/reads.rs`, and
 `src/reads.rs` narrows it further. Use `--project` to distinguish repositories.
 
-These lookups need no models or search index. Mash extracts GitHub URLs and
-explicit commit mentions from dialogue, file paths from supported tools, and
-exact identifiers printed by commit and PR/issue creation commands. It skips
-ambiguous bare issue numbers and shell file reads. Tool output text remains
-outside search. Existing stored chats gain references when the upgraded Mash
-server starts; no reindex is needed. A missing reference is not proof that a
-chat did not touch the item.
+These lookups need no models or search index. Mash takes only exact
+identifiers, never guesses:
+
+- **Pull requests and issues**: GitHub URLs in dialogue, in commands and
+  in a command's output (an output listing more than five is skipped), and
+  `gh pr view 42`-style commands in a GitHub checkout. Bare `#42` is skipped.
+  The URL `gh pr create` or `gh issue create` prints is `made`.
+- **Commits**: a SHA in dialogue right after words such as "committed",
+  "pushed" or "landed as"; and, as `made`, the `[branch abc1234] subject`
+  line `git commit` prints, or for `git commit -q`, the one commit a
+  following `&& git log --oneline -1` or `git rev-parse HEAD` prints.
+- **Files**: paths in edit and read tools, made relative to the checkout
+  they are in. A checkout is known from what indexing recorded with Git for
+  this chat or another chat on the same machine; worktrees count as their
+  main checkout, including Claude Code's `.claude/worktrees`. A path in a
+  folder no chat recorded, such as a worktree removed before any chat
+  started in it, is left out. Shell file reads are skipped.
+
+Tool output text remains outside search. Existing stored chats gain
+references when the upgraded Mash server starts; no reindex is needed. A
+missing reference is not proof that a chat did not touch the item.
 
 ## Find a chat by title
 
