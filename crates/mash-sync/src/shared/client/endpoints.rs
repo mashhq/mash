@@ -17,6 +17,10 @@ pub enum Endpoint {
     RecordRecall,
     RecordQueue,
     RecordReview,
+    RecordMove,
+    Projects,
+    ProjectObserve,
+    ProjectChange,
     Catalog,
     ChatPage,
     View,
@@ -71,6 +75,10 @@ impl Endpoint {
             Self::RecordRecall => "records/recall",
             Self::RecordQueue => "records/queue",
             Self::RecordReview => "records/review",
+            Self::RecordMove => "records/move",
+            Self::Projects => "projects",
+            Self::ProjectObserve => "projects/observe",
+            Self::ProjectChange => "projects/change",
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::View => "view",
@@ -134,6 +142,8 @@ impl Endpoint {
                 | Self::RecordMutate
                 | Self::RecordReview
                 | Self::RecordExtract
+                | Self::ProjectChange
+                | Self::RecordMove
                 | Self::Forget
                 | Self::UsageClear
         ) {

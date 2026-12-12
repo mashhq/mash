@@ -131,3 +131,80 @@ fn history_an_earlier_release_read_is_a_warning_naming_the_command_and_machine()
     );
     assert_eq!(findings[1].repair.as_deref(), Some("mash index on desktop"));
 }
+
+#[test]
+fn a_folder_under_addresses_that_are_not_one_project_is_named_with_what_joins_it() {
+    use crate::projects::{Case, Seen};
+    let seen = |key: &str, records: u64| Seen {
+        key: key.into(),
+        records,
+    };
+    let case = Case {
+        node_id: "xenia".into(),
+        folder: "/src/tool".into(),
+        projects: vec![seen("github.com/sam/old", 3), seen("github.com/org/new", 1)],
+    };
+    let found = super::projects::findings(std::slice::from_ref(&case));
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].check, Check::Projects);
+    assert_eq!(found[0].state, State::Warning);
+    assert_eq!(
+        found[0].summary,
+        "The folder /src/tool on xenia has chats under github.com/sam/old and now github.com/org/new. 3 records are saved under the earlier ones and are not recalled here."
+    );
+    let repair = found[0].repair.as_deref().unwrap();
+    assert!(repair.contains("action join"), "{repair}");
+    assert!(
+        repair.contains(
+            r#"identifier {"kind":"repository","address":"github.com/sam/old"} and project {"kind":"repository","address":"github.com/org/new"}"#
+        ),
+        "{repair}"
+    );
+    // A warning, never a problem: the report stays healthy.
+    assert!(Response::new(found).healthy);
+
+    let many = vec![case; 7];
+    let found = super::projects::findings(&many);
+    assert_eq!(found.len(), 6);
+    assert!(found[5].summary.starts_with("2 more folders"));
+    assert_eq!(super::projects::findings(&[]).len(), 0);
+}
+
+#[test]
+fn records_under_a_folder_that_is_gone_are_named_with_how_to_link_or_move_them() {
+    use crate::projects::Project;
+    let project = |key: &str, records: u64| Project {
+        key: key.into(),
+        name: "notes".into(),
+        colour: None,
+        icon: None,
+        aliases: Vec::new(),
+        chats: 0,
+        records,
+    };
+    let projects = [
+        project("xenia:/old/notes", 4),
+        project("xenia:/still/here", 2),
+        project("xenia:/old/empty", 0),
+        project("laptop:/old/notes", 1),
+        project("github.com/sam/atlas", 9),
+    ];
+    let found = super::projects::moved(&projects, "xenia", |path| path == "/still/here");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found[0].state, State::Warning);
+    assert_eq!(
+        found[0].summary,
+        "4 records are saved under the folder /old/notes, which is no longer on this machine."
+    );
+    let repair = found[0].repair.as_deref().unwrap();
+    assert!(
+        repair.contains(
+            r#"action join, identifier {"kind":"folder","node_id":"xenia","path":"/old/notes"}"#
+        ),
+        "{repair}"
+    );
+    assert!(
+        repair.contains(r#"action move with from {"kind":"local_project","path":"/old/notes"}"#),
+        "{repair}"
+    );
+}

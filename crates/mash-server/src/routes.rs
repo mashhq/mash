@@ -56,6 +56,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
                 operation.input::<Json<records::review::Request>>()
             }),
         )
+        .merge(super::projects::routes())
         .api_route("/v1/usage/clear", post(super::usage::clear))
         .api_route(
             "/v1/forget",

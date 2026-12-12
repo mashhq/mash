@@ -8677,6 +8677,20 @@
         ],
         "type": "object"
       },
+      "ProjectColour": {
+        "description": "A colour from the dashboard's palette roles.",
+        "enum": [
+          "chart-1",
+          "chart-2",
+          "chart-3",
+          "chart-4",
+          "chart-5",
+          "chart-6",
+          "chart-7",
+          "chart-8"
+        ],
+        "type": "string"
+      },
       "ProjectHabits": {
         "additionalProperties": false,
         "description": "Tendencies in one of the context's projects, cited from its own chats.",
@@ -8701,6 +8715,13 @@
       },
       "ProjectMemory": {
         "properties": {
+          "also": {
+            "description": "The other repository addresses that are part of the project: where\nearlier memory was saved.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "index_budget": {
             "format": "uint",
             "minimum": 0,
@@ -8724,6 +8745,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it belongs to; its records are counted whichever address\nor folder they were saved under."
+          },
           "records": {
             "description": "Established records in force for the project and the person.",
             "format": "uint",
@@ -8736,11 +8768,12 @@
                 "$ref": "#/components/schemas/Scope"
               }
             ],
-            "description": "The project whose records were counted."
+            "description": "The address or folder the checkout is known by here."
           }
         },
         "required": [
           "scope",
+          "also",
           "records",
           "needs_review",
           "index_bytes",
@@ -8800,6 +8833,44 @@
           "end",
           "unit_indices",
           "activity"
+        ],
+        "type": "object"
+      },
+      "ProjectReference": {
+        "description": "A project as it appears beside a record: its key, and the name, colour\nand icon the person gave it. Without a name it is called after its\nrepository.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the fixed list of topic icons."
+          },
+          "key": {
+            "description": "The repository address key, such as `github.com/owner/name`, or\n`machine:path` for a project that is a folder.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
         ],
         "type": "object"
       },
@@ -9971,6 +10042,17 @@
           "owner": {
             "type": "string"
           },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it belongs to, resolved from its scope when it is read:\n`scope` stays the address or folder it was saved under."
+          },
           "reads": {
             "anyOf": [
               {
@@ -10436,6 +10518,17 @@
           },
           "evidence_current": {
             "type": "boolean"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scope the record had before this revision moved it."
           },
           "recorded_at": {
             "format": "int64",

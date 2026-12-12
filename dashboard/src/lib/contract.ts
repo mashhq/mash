@@ -3494,12 +3494,22 @@ export interface components {
             hidden: string[];
             pinned: string[];
         };
+        /**
+         * @description A colour from the dashboard's palette roles.
+         * @enum {string}
+         */
+        ProjectColour: "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-6" | "chart-7" | "chart-8";
         /** @description Tendencies in one of the context's projects, cited from its own chats. */
         ProjectHabits: {
             repository: string;
             tendencies: components["schemas"]["Observation"][];
         };
         ProjectMemory: {
+            /**
+             * @description The other repository addresses that are part of the project: where
+             *     earlier memory was saved.
+             */
+            also: string[];
             /** Format: uint */
             index_budget: number;
             /**
@@ -3519,11 +3529,16 @@ export interface components {
              */
             needs_review: number;
             /**
+             * @description The project it belongs to; its records are counted whichever address
+             *     or folder they were saved under.
+             */
+            project?: components["schemas"]["ProjectReference"] | null;
+            /**
              * Format: uint
              * @description Established records in force for the project and the person.
              */
             records: number;
-            /** @description The project whose records were counted. */
+            /** @description The address or folder the checkout is known by here. */
             scope: components["schemas"]["Scope"];
         };
         ProjectPhase: {
@@ -3536,6 +3551,22 @@ export interface components {
             topic_id: string;
             topic_label: string;
             unit_indices: number[];
+        };
+        /**
+         * @description A project as it appears beside a record: its key, and the name, colour
+         *     and icon the person gave it. Without a name it is called after its
+         *     repository.
+         */
+        ProjectReference: {
+            colour?: components["schemas"]["ProjectColour"] | null;
+            /** @description One of the fixed list of topic icons. */
+            icon?: components["schemas"]["TopicIcon"] | null;
+            /**
+             * @description The repository address key, such as `github.com/owner/name`, or
+             *     `machine:path` for a project that is a folder.
+             */
+            key: string;
+            name: string;
         };
         ProjectShare: {
             /** Format: uint64 */
@@ -3929,6 +3960,11 @@ export interface components {
             next_link_offset?: number | null;
             node_id?: string | null;
             owner: string;
+            /**
+             * @description The project it belongs to, resolved from its scope when it is read:
+             *     `scope` stays the address or folder it was saved under.
+             */
+            project?: components["schemas"]["ProjectReference"] | null;
             /** @description How often it was read, when the request asked with `reads`. */
             reads?: components["schemas"]["Reads"] | null;
             /**
@@ -4101,6 +4137,8 @@ export interface components {
             confirmations: number;
             evidence: components["schemas"]["RecordEvidence"][];
             evidence_current: boolean;
+            /** @description The scope the record had before this revision moved it. */
+            moved_from?: components["schemas"]["Scope"] | null;
             /** Format: int64 */
             recorded_at: number;
             /** Format: int64 */

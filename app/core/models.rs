@@ -59,6 +59,12 @@ pub enum Operation {
     RecordMatches(crate::records::matches::Request),
     ExtractionCheckpoint(crate::records::extraction::Inspect),
     ExtractRecords(crate::records::extraction::Request),
+    /// The group's projects and what to ask the person about them.
+    Projects(crate::projects::List),
+    /// One of the person's decisions about a project.
+    ProjectChange(crate::projects::Change),
+    /// Move records to another scope, or preview that.
+    RecordMove(crate::records::moving::Request),
     /// Configure, register with agents and index for the first time.
     Init(super::setup::InitRequest),
     Index(IndexRequest),
@@ -193,6 +199,9 @@ pub enum Response {
     RecordMatches(crate::records::matches::Response),
     ExtractionCheckpoint(crate::records::extraction::State),
     ExtractRecords(crate::records::extraction::Result),
+    Projects(crate::projects::Listing),
+    ProjectChanged(crate::projects::Changed),
+    RecordMoved(crate::records::moving::Response),
     Init(super::setup::InitResponse),
     Index(IndexResponse),
     ListChats(super::chats::Response),

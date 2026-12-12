@@ -7,8 +7,17 @@ use std::path::Path;
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct ProjectMemory {
-    /// The project whose records were counted.
+    /// The address or folder the checkout is known by here.
     pub(in crate::core) scope: Scope,
+    /// The project it belongs to; its records are counted whichever address
+    /// or folder they were saved under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) project: Option<crate::projects::Reference>,
+    /// The other repository addresses that are part of the project: where
+    /// earlier memory was saved.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(in crate::core) also: Vec<String>,
+
     /// Established records in force for the project and the person.
     pub(in crate::core) records: usize,
     /// Records the index never lists: unconfirmed, resting on changed
@@ -30,10 +39,15 @@ pub(super) async fn memory(
     let Some(checkout) = mash_model::platform::checkout::of(directory).await else {
         return (None, None);
     };
+    // The service sees the checkout first, so a renamed repository or a new
+    // worktree already resolves to its project when its records are read.
+    let observed = crate::core::projects::observe(server, &checkout)
+        .await
+        .unwrap_or_default();
     let scope = match checkout.origin {
         Some(identity) => Scope::Repository { identity },
         None => Scope::LocalProject {
-            path: checkout.toplevel,
+            path: checkout.main.unwrap_or(checkout.toplevel),
         },
     };
     let request = recall::Request {
@@ -53,6 +67,8 @@ pub(super) async fn memory(
         }) => (
             Some(ProjectMemory {
                 scope,
+                project: observed.project,
+                also: observed.also,
                 records: index.lines.len() + index.omitted,
                 needs_review: index.needs_review,
                 index_bytes: index.bytes,
