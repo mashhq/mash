@@ -1,6 +1,6 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { projectChoices } from "../lib/projects";
+import { projectChoices, unassigned } from "../lib/projects";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
 import { now, projectGroups, projects } from "../stories/fixtures";
@@ -8,7 +8,12 @@ import UnassignedFolders from "./UnassignedFolders.svelte";
 
 // Folders nobody gathered into a project: one calm line, opened to the list,
 // each with "Add to a project" where the dashboard takes changes.
-const folders = projectGroups.filter((group) => group.key.includes(":/"));
+const folders = projectGroups.filter((group) =>
+  unassigned(
+    group.key,
+    projects.projects.find((project) => project.key === group.key),
+  ),
+);
 const choices = projectChoices(projects.projects, projectGroups);
 const { Story } = defineMeta({
   title: "Blocks/UnassignedFolders",
