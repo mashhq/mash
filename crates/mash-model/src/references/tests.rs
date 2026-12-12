@@ -357,6 +357,45 @@ fn combined_results_and_private_outputs_do_not_claim_made_identifiers() {
     }
 }
 
+#[test]
+fn codex_text_block_results_keep_exact_identifiers_and_ignore_nontext_blocks() {
+    let call = Activity::call(
+        Some("functions.exec_command"),
+        Some("c"),
+        Some(&json!({"cmd":"git commit -m done"})),
+    );
+    let result = Activity::result(Some("c"), None);
+    let content = json!([
+        {"type":"input_text", "text":"Script completed\nOutput:\n[main abc1234] done"},
+        {"type":"text", "text":"[main abc1234] done"},
+        {"type":"image", "text":"[main deadbeef] must not become a reference"}
+    ])
+    .to_string();
+    let rows = extract(
+        &chat(Provider::Codex),
+        &[
+            Message {
+                id: "call",
+                dialogue: "",
+                content: "",
+                tools: &call,
+            },
+            Message {
+                id: "result",
+                dialogue: "",
+                content: &content,
+                tools: &result,
+            },
+        ],
+    );
+    assert_eq!(rows.len(), 1);
+    assert_eq!(
+        (&*rows[0].key, rows[0].relation),
+        ("abc1234", Relation::Made)
+    );
+    assert_eq!(rows[0].message_id, "result");
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     #[test]

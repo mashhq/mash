@@ -184,8 +184,23 @@ fn printed_urls(output: &str, kind: Kind, sink: &mut Sink<'_>) {
 }
 
 #[derive(Deserialize)]
-struct Output {
-    output: String,
+#[serde(untagged)]
+enum Output {
+    Envelope { output: String },
+    Blocks(Vec<TextBlock>),
+}
+
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum TextBlock {
+    Text {
+        text: String,
+    },
+    InputText {
+        text: String,
+    },
+    #[serde(other)]
+    Other,
 }
 
 pub(super) fn result(call: &ToolCall, content: &str, sink: &mut Sink<'_>) {
@@ -209,11 +224,17 @@ pub(super) fn result(call: &ToolCall, content: &str, sink: &mut Sink<'_>) {
     let Some(command) = args.command else {
         return;
     };
-    let decoded = serde_json::from_str::<Output>(content).ok();
-    let output = decoded
-        .as_ref()
-        .map_or(content, |value| value.output.as_str());
-    made(&command, output, args.workdir.as_deref(), sink);
+    match serde_json::from_str::<Output>(content) {
+        Ok(Output::Envelope { output }) => made(&command, &output, args.workdir.as_deref(), sink),
+        Ok(Output::Blocks(blocks)) => {
+            for block in blocks {
+                if let TextBlock::Text { text } | TextBlock::InputText { text } = block {
+                    made(&command, &text, args.workdir.as_deref(), sink);
+                }
+            }
+        }
+        Err(_) => made(&command, content, args.workdir.as_deref(), sink),
+    }
 }
 
 #[derive(Deserialize)]
