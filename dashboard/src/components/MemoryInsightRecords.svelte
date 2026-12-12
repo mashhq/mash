@@ -3,9 +3,13 @@ import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { type Asked, agentLabel, dateLabel } from "../lib/memoryInsights";
 import { recordHref } from "../lib/route.svelte";
+import { kindFallback, kindTint } from "../lib/topicIcons";
+import TopicTile from "./TopicTile.svelte";
 
 // The records behind a chart's mark on the Insights Memory tab: each opens
-// its own page. With `reads`, a row also says how often agents asked for it.
+// its own page, behind a tile in its kind's colour (the charts' rows carry no
+// topic icon, so the kind's own glyph is drawn). With `reads`, a row also says
+// how often agents asked for it.
 let {
   title,
   items,
@@ -53,6 +57,7 @@ function readLine(item: Asked): string {
   <ul>
     {#each shown as item (item.record.key)}
       <li>
+        <TopicTile icon={null} fallback={kindFallback[item.record.kind] ?? "pencil-simple"} tint={kindTint(item.record.kind)} dim={item.record.state === "superseded" || item.record.state === "withdrawn"} compact />
         <a href={recordHref(item.record.id, item.record.node)}>
           <span class="statement">{item.record.statement}</span>
           <span class="meta">{item.record.project} · {item.record.kind} · saved {dateLabel(item.record.savedAt, timeZone)}{item.record.state === "superseded" ? " · replaced since" : item.record.state === "withdrawn" ? " · withdrawn since" : ""}</span>
