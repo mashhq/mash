@@ -1,6 +1,6 @@
 //! The service's usage log: one event for each history read it answered,
 //! kept beside history in its own table, never part of it. Nothing here is
-//! exported, searched or replayed, and no history write waits for it.
+//! exported, searched or replayed, and the answered read never waits for it.
 //!
 //! What it keeps is bounded: an event names at most [`MAX_REFERENCES`]
 //! chats, messages or memories, and its parameters at most
@@ -201,6 +201,11 @@ impl HistoryStore {
         .await
         .map_err(database)?
         .rows_affected();
+        let groups: std::collections::BTreeSet<&str> =
+            events.iter().map(|event| event.group_id.as_str()).collect();
+        for group in groups {
+            super::projects::lookup::usage(&mut transaction, group, &kept).await?;
+        }
         transaction.commit().await.map_err(database)?;
         Ok((kept.len() as u64).saturating_sub(dropped))
     }
@@ -209,40 +214,66 @@ impl HistoryStore {
     /// that name a forgotten chat or memory (a forget racing an event's
     /// write). Returns how many went; the caller repeats while it is `batch`.
     pub async fn prune_usage(&self, before_ms: i64, batch: i64) -> Result<u64, AppError> {
-        let aged = sqlx::query(
-            "DELETE FROM mash.usage_events WHERE (group_id,node_id,id) IN
-                 (SELECT group_id,node_id,id FROM mash.usage_events WHERE occurred_at<$1 LIMIT $2)",
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        // Select without row locks, then take group locks in order before
+        // deleting. Retirement holds the group lock before cascading these
+        // rows; deleting first would invert those locks.
+        let aged: Vec<(i64, String)> = sqlx::query_as(
+            "SELECT id,group_id FROM mash.usage_events WHERE occurred_at<$1 LIMIT $2",
         )
         .bind(before_ms)
         .bind(batch)
-        .execute(&self.pool)
+        .fetch_all(&mut *transaction)
         .await
-        .map_err(database)?
-        .rows_affected();
-        let forgotten = sqlx::query(concat!(
-            "DELETE FROM mash.usage_events WHERE (group_id,node_id,id) IN
-                 (SELECT group_id,node_id,id FROM mash.usage_events e WHERE ",
+        .map_err(database)?;
+        let forgotten: Vec<(i64, String)> = sqlx::query_as(concat!(
+            "SELECT id,group_id FROM mash.usage_events e WHERE ",
             names_forgotten!(),
-            " LIMIT $1)"
+            " LIMIT $1"
         ))
         .bind(batch)
-        .execute(&self.pool)
+        .fetch_all(&mut *transaction)
         .await
-        .map_err(database)?
-        .rows_affected();
-        Ok(aged.max(forgotten))
+        .map_err(database)?;
+        let groups: std::collections::BTreeSet<&str> = aged
+            .iter()
+            .chain(&forgotten)
+            .map(|(_, group)| group.as_str())
+            .collect();
+        for group in &groups {
+            super::projects::lookup::lock(&mut transaction, group).await?;
+        }
+        let mut removed = 0;
+        for rows in [&aged, &forgotten] {
+            let ids: Vec<i64> = rows.iter().map(|(id, _)| *id).collect();
+            let count = sqlx::query("DELETE FROM mash.usage_events WHERE id=ANY($1)")
+                .bind(ids)
+                .execute(&mut *transaction)
+                .await
+                .map_err(database)?
+                .rows_affected();
+            removed = removed.max(count);
+        }
+        for group in groups {
+            super::projects::lookup::refresh(&mut transaction, group).await?;
+        }
+        transaction.commit().await.map_err(database)?;
+        Ok(removed)
     }
 
     /// Delete every event of group `group`, from all its machines.
     pub async fn clear_usage(&self, group: &str) -> Result<u64, AppError> {
-        Ok(
-            sqlx::query("DELETE FROM mash.usage_events WHERE group_id=$1")
-                .bind(group)
-                .execute(&self.pool)
-                .await
-                .map_err(database)?
-                .rows_affected(),
-        )
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        super::projects::lookup::lock(&mut transaction, group).await?;
+        let removed = sqlx::query("DELETE FROM mash.usage_events WHERE group_id=$1")
+            .bind(group)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?
+            .rows_affected();
+        super::projects::lookup::refresh(&mut transaction, group).await?;
+        transaction.commit().await.map_err(database)?;
+        Ok(removed)
     }
 }
 
@@ -288,6 +319,7 @@ async fn forget_named(
     group: &str,
     named: serde_json::Value,
 ) -> Result<(), AppError> {
+    super::projects::lookup::lock(connection, group).await?;
     sqlx::query("DELETE FROM mash.usage_events WHERE group_id=$1 AND results @> $2")
         .bind(group)
         .bind(sqlx::types::Json(named))

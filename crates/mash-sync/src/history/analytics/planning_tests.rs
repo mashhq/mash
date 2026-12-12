@@ -23,6 +23,11 @@ fn assert_narrow_plan(value: &serde_json::Value) {
                 fields.get("Relation Name").and_then(|v| v.as_str()),
                 Some("message_payloads")
             );
+            assert_ne!(
+                fields.get("Relation Name").and_then(|v| v.as_str()),
+                Some("project_lookup"),
+                "queries that do not use project resolution must prune its joins"
+            );
             for value in fields.values() {
                 assert_narrow_plan(value);
             }

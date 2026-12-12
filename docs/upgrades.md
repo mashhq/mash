@@ -205,6 +205,11 @@ belong to the main checkout's project. Chats indexed before it keep their own
 folder until their history file changes and is indexed again; chats with a
 repository address already group by that address.
 
+Schema 35 adds resolved project keys and names to the analytical views, plus
+message parent IDs. The service rebuilds the project lookup at startup from
+existing history and aliases. It changes no canonical history and needs no
+reindex or new embeddings. Exports omit this derived lookup; imports rebuild it.
+
 A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).

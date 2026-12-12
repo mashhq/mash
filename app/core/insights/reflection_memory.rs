@@ -33,6 +33,8 @@ pub struct MemoryRow {
     pub state: Option<String>,
     pub review: Option<String>,
     pub project: Option<String>,
+    pub project_key: Option<String>,
+    pub project_name: Option<String>,
     pub agent: Option<String>,
     /// Milliseconds since the epoch.
     pub first_saved_at: i64,
@@ -183,6 +185,8 @@ fn record(row: &[analytics::Scalar]) -> Option<MemoryRow> {
         state: text(row.get(6)),
         review: text(row.get(7)),
         project: text(row.get(8)),
+        project_key: text(row.get(15)),
+        project_name: text(row.get(16)),
         agent: text(row.get(9)),
         first_saved_at: integer(row.get(10))?,
         ended_at: integer(row.get(11)),
@@ -202,8 +206,8 @@ fn link(row: &[analytics::Scalar]) -> Option<MemoryLink> {
 fn asked(row: &[analytics::Scalar]) -> Option<MemoryRead> {
     Some(MemoryRead {
         record: record(row)?,
-        asked: integer(row.get(15))?,
-        agents: text(row.get(16)).map_or_else(Vec::new, |agents| {
+        asked: integer(row.get(17))?,
+        agents: text(row.get(18)).map_or_else(Vec::new, |agents| {
             agents.lines().map(str::to_owned).collect()
         }),
     })
@@ -320,6 +324,7 @@ mod tests {
         row.extend([Null, Text("github.com/acme/atlas".into()), Null]);
         row.extend([Integer(1_800_000_000_000), Null]);
         row.extend(["chat", "message", "from main"].map(|value| Text(value.into())));
+        row.extend([Text("github.com/acme/atlas".into()), Text("Atlas".into())]);
         row
     }
 
@@ -355,7 +360,7 @@ mod tests {
         assert_eq!((leaned.record.id.as_str(), leaned.asked), ("record", 14));
         assert_eq!(leaned.agents, ["claude-code", "codex"]);
         // A read that names no agent still counts.
-        read[16] = Null;
+        read[18] = Null;
         assert_eq!(asked(&read).unwrap().agents, Vec::<String>::new());
         assert_eq!(asked(&row()), None);
     }

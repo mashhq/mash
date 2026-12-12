@@ -58,6 +58,25 @@ const number = (value: Scalar | undefined): number | null =>
   typeof value === "number" && Number.isFinite(value) ? value : null;
 const key = (row: Row): string => JSON.stringify([row.source_id, row.record_id ?? row.id ?? null]);
 
+/** Use resolved names; distinct keys with the same name must stay separate. */
+function projectLabels(held: readonly Row[]): (row: Row) => string {
+  const keys = new Map<string, Set<string>>();
+  for (const row of held) {
+    const [key, name] = [text(row.project_key), text(row.project_name)];
+    if (key !== null && name !== null) {
+      const named = keys.get(name) ?? new Set<string>();
+      named.add(key);
+      keys.set(name, named);
+    }
+  }
+  return (row) => {
+    const [key, name] = [text(row.project_key), text(row.project_name)];
+    if (key !== null && name !== null)
+      return (keys.get(name)?.size ?? 0) > 1 ? `${name} (${key})` : name;
+    return projectName(text(row.scope_kind), text(row.project));
+  };
+}
+
 /** A project's address or path as its last part, as repositories are named. */
 function projectName(scope: string | null, project: string | null): string {
   if (scope === "personal") return "Personal";
@@ -76,6 +95,7 @@ export function memoryData(results: {
   readonly confirmations: InsightResult | null;
   readonly misses: InsightResult | null;
 }): MemoryData {
+  const label = projectLabels([...rows(results.records), ...rows(results.misses ?? empty)]);
   const records = rows(results.records).flatMap((row): SavedRecord[] => {
     const [node, id, savedAt] = [text(row.node_id), text(row.record_id), number(row.saved_at)];
     if (node === null || id === null || savedAt === null) return [];
@@ -86,7 +106,7 @@ export function memoryData(results: {
         id,
         kind: text(row.kind) ?? "note",
         statement: text(row.statement) ?? "",
-        project: projectName(text(row.scope_kind), text(row.project)),
+        project: label(row),
         state: text(row.state),
         review: text(row.review),
         savedAt,
@@ -117,7 +137,7 @@ export function memoryData(results: {
         at,
         tool,
         asked: row.asked === true,
-        project: projectName(text(row.scope_kind), text(row.project)),
+        project: label(row),
         agent: text(row.agent),
         chat: text(row.chat_id),
         node,

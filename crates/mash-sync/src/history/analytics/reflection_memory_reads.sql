@@ -25,7 +25,7 @@ SELECT h.source_id, h.machine AS node, h.id, h.revision, h.kind, h.body, h.state
        CAST(floor(extract(epoch FROM h.first_saved_at) * 1000) AS BIGINT) AS first_saved_at,
        CAST(floor(extract(epoch FROM h.ended_at) * 1000) AS BIGINT) AS ended_at,
        c.chat_id AS evidence_chat_id, c.message_id AS evidence_message_id,
-       c.quote AS evidence_quote, a.asked, a.agents
+       c.quote AS evidence_quote, h.project_key, h.project_name, a.asked, a.agents
 FROM asked a
 JOIN memory_records h ON h.source_id = a.source_id AND h.id = a.record_id
 LEFT JOIN cited c ON c.source_id = h.source_id AND c.record_id = h.id

@@ -91,8 +91,8 @@ pub(in crate::history) async fn bump(
     identity: &Identity,
 ) -> Result<(), AppError> {
     sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1 AND node_id=$2")
-        .bind(&identity.group_id).bind(&identity.node_id).execute(connection).await.map_err(database)?;
-    Ok(())
+        .bind(&identity.group_id).bind(&identity.node_id).execute(&mut *connection).await.map_err(database)?;
+    crate::history::projects::lookup::refresh(connection, &identity.group_id).await
 }
 
 pub(super) async fn owner(

@@ -251,7 +251,7 @@ canonical `ChatRecord`, not in it, so no chat fingerprint or search view
 depends on it; a chat indexed before schema 34 gains it when its source next
 changes.
 
-Nothing about a chat's project is stored. The service resolves it whenever it
+No resolved project is stored on a chat. The service resolves it whenever it
 answers (`projects::chats::Resolver`, built from the group's aliases and
 names once per answer): catalogue and `list_chats` rows and search hits carry
 `project_key` and `project_name` (left out for protocol 1 clients, which
@@ -270,6 +270,42 @@ needs no payload update, vector or freshness change, and a stored-places read
 filtered search. A project known by more places than fit the filter limits is
 refused with a usage error. A property test checks that the expanded filter
 selects exactly the chats the listing's selector selects.
+
+### Project resolution in analytics
+
+Schema 35 adds `mash.project_lookup`, a derived mapping from each raw place
+to the masked key and name produced by that same Rust resolver. Repository
+rows include their machine for deletion and scope; repositories still resolve
+to group-wide keys. Folder keys include their machine. SHA-256 indexes of the
+raw value and encoded scope permit long folder names. View joins use these
+unique keys and compare the bytes too, so PostgreSQL can omit the lookup
+when a query does not use project resolution. A plan test checks that. The
+restricted reader can read only the analytical views, never the lookup's raw
+values. `chats`, `memory_records` and `memory_misses` append `project_key` and
+`project_name`; the builder offers both as dimensions. Analytical source and
+catalogue rows omit these fields for protocol 1 clients.
+
+Every relevant write maintains the lookup in its transaction. Ordinary chat
+ingestion reads only that chat's missing places, and usage reads only its
+batch; aliases, names, records, moves, forgets and imports reconcile the
+group's distinct places. Startup does the same for existing data and a new
+`lookup::VERSION`. It is not exported and never invalidates search vectors.
+After taking all machine locks, a writer takes the group advisory lock before
+reading or changing aliases, then keeps it through commit. Reconciliation
+never takes machine locks. Machine deletion removes that machine's lookup
+rows by trigger; retirement also prunes aliases and reconciles the group.
+Usage cleanup selects bounded candidate IDs without locking rows, then takes
+their group locks in order before deleting. This keeps its row locks in the
+same order as retirement's cascade; clearing a group's log does the same.
+`protocol/ProjectLookup.tla` checks the transaction ordering and rollback.
+
+Your month's chat and memory fingerprints include the resolved keys and
+names of its selected rows. A project change makes those months stale, not
+months that contain no affected rows. `messages` and `message_analytics`
+also append `context_parent`: null is implicit linear continuation, the empty
+string is a recorded root, otherwise it is the parent's stable message ID in that source and
+chat. Semantic turn membership is unchanged; see the ancestry and turn
+guidance in [Insights](../insights.md).
 
 ## Needs-you queue
 

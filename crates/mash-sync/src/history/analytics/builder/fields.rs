@@ -62,6 +62,20 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
         ),
         ("title", Text, ALL, "text", "Parent conversation title."),
         (
+            "project_key",
+            Text,
+            ALL,
+            "project",
+            "Resolved project identity through current aliases.",
+        ),
+        (
+            "project_name",
+            Text,
+            ALL,
+            "text",
+            "Resolved project display name; group with project_key because names need not be unique.",
+        ),
+        (
             "is_subagent",
             Boolean,
             ALL,
@@ -292,7 +306,9 @@ pub(super) fn definition(name: &str, grain: Grain) -> Result<FieldDefinition, Ap
 pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
     definition(name, grain)?;
     let expr = match name {
-        "agent" | "project" | "title" | "is_subagent" => Expr::col(("c", name.to_owned())),
+        "agent" | "project" | "project_key" | "project_name" | "title" | "is_subagent" => {
+            Expr::col(("c", name.to_owned()))
+        }
         "machine" => Expr::col(("c", "node")),
         "chat_id" if grain == Grain::Chats => Expr::col(("r", "id")),
         "message_id" | "tool_id" => Expr::col(("r", "id")),

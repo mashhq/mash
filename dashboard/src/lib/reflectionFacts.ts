@@ -66,7 +66,8 @@ export function factsRequest(period: Period): BuilderRequest {
       { kind: "time", field: "created_at", bucket: "day", timezone: period.timeZone, alias: "day" },
       "agent",
       "machine",
-      "project",
+      "project_key",
+      "project_name",
     ],
     selection: { start: Date.parse(period.start), end: Date.parse(period.end) },
   };
@@ -98,6 +99,17 @@ export function resultFacts(result: InsightResult, period: Period): Facts {
   const agents = new Map<string, number>();
   const machines = new Map<string, number>();
   const projects = new Map<string, number>();
+  const projectKey = column("project_key");
+  const projectName = column("project_name");
+  const names = new Map<string, Set<string>>();
+  for (const row of result.rows) {
+    const [key, name] = [row[projectKey], row[projectName]];
+    if (typeof key === "string" && typeof name === "string") {
+      const keys = names.get(name) ?? new Set<string>();
+      keys.add(key);
+      names.set(name, keys);
+    }
+  }
   let total = 0;
   for (const row of result.rows) {
     const count = row[prompts ?? -1];
@@ -109,7 +121,10 @@ export function resultFacts(result: InsightResult, period: Period): Facts {
     add(agents, String(row[agent ?? -1] ?? "unknown"), count);
     add(machines, String(row[machine ?? -1] ?? "unknown"), count);
     const path = row[project ?? -1];
-    if (typeof path === "string" && path) add(projects, projectLabel(path), count);
+    const [key, name] = [row[projectKey], row[projectName]];
+    if (typeof key === "string" && typeof name === "string")
+      add(projects, (names.get(name)?.size ?? 0) > 1 ? `${name} (${key})` : name, count);
+    else if (typeof path === "string" && path) add(projects, projectLabel(path), count);
   }
   const busiest = shares(byWeekday, total)[0];
   return {

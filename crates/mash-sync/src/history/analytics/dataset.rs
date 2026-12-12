@@ -55,6 +55,10 @@ pub struct Chat {
     pub title: Option<String>,
     pub project: Option<String>,
     pub repository: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_key: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub project_name: Option<String>,
     pub started_at: Option<i64>,
     pub updated_at: Option<i64>,
     #[serde(default)]

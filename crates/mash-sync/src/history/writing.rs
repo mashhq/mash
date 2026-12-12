@@ -16,6 +16,7 @@ impl HistoryStore {
 
     pub async fn retire(&self, identity: &Identity) -> Result<(), AppError> {
         let mut transaction = self.write(identity).await?;
+        super::projects::lookup::lock(&mut transaction, &identity.group_id).await?;
         sqlx::query("DELETE FROM mash.machines WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id)
             .bind(&identity.node_id)
@@ -32,6 +33,7 @@ impl HistoryStore {
         .execute(&mut *transaction)
         .await
         .map_err(database)?;
+        super::projects::prune(&mut transaction, &identity.group_id).await?;
         transaction.commit().await.map_err(database)
     }
 

@@ -18,14 +18,16 @@ fn nodes(app: &App, identity: &Identity) -> Vec<String> {
 pub(super) async fn source(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     Json(input): Json<analytics::SourceQuery>,
 ) -> Result<Json<analytics::Dataset>, ApiError> {
-    Ok(Json(
-        app.store
-            .history()
-            .analytics_source(&identity, &nodes(&app, &identity), &input)
-            .await?,
-    ))
+    let mut result = app
+        .store
+        .history()
+        .analytics_source(&identity, &nodes(&app, &identity), &input)
+        .await?;
+    super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);
+    Ok(Json(result))
 }
 
 pub(super) async fn revision(
@@ -44,14 +46,16 @@ pub(super) async fn revision(
 pub(super) async fn catalog(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     Json(input): Json<analytics::RevisionQuery>,
 ) -> Result<Json<analytics::Catalog>, ApiError> {
-    Ok(Json(
-        app.store
-            .history()
-            .analytics_catalog(&identity, &nodes(&app, &identity), &input)
-            .await?,
-    ))
+    let mut result = app
+        .store
+        .history()
+        .analytics_catalog(&identity, &nodes(&app, &identity), &input)
+        .await?;
+    super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);
+    Ok(Json(result))
 }
 
 pub(super) async fn schema() -> Json<analytics::Schema> {

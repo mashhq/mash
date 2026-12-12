@@ -9,13 +9,13 @@ pub fn schema() -> Schema {
         ),
         (
             "chats",
-            "Conversations identified by source_id and id.",
-            "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node,started,started_via",
+            "Conversations identified by source_id and id. project_key and project_name resolve the recorded address or folder through current aliases: group by key, display the name.",
+            "source_id,id,agent,title,project,repository,started_at,updated_at,is_subagent,node,started,started_via,project_key,project_name",
         ),
         (
             "messages",
-            "Canonical messages identified by source_id and id.",
-            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin,content_fingerprint",
+            "Canonical messages identified by source_id and id. context_parent is the native parent message ID: null means linear, empty means an explicit root. turn_id names a semantic turn; empty projections and injected instruction records deliberately have none. Follow context_parent (or the preceding ordinal for a linear message) to associate skipped activity with its ancestor turn.",
+            "source_id,id,chat_id,turn_id,ordinal,role,content,dialogue_text,created_at,model_id,requested_model_id,dialogue_characters,has_dialogue,node,origin,content_fingerprint,context_parent",
         ),
         (
             "turns",
@@ -49,8 +49,8 @@ pub fn schema() -> Schema {
         ),
         (
             "memory_records",
-            "Every saved memory record at its current revision, including candidate, stale, superseded and withdrawn ones; forgotten records are absent. state is the kind's lifecycle state and review candidate or established. scope_kind is personal, repository, local_project or chat, and project the repository or path it names. ended_at is when a superseded or withdrawn record stopped applying. evidence_current is false when a cited message changed or was forgotten; memories holds only those where it is true. conflicted marks an active contradiction. chat_id is the chat whose message the first revision cites, agent that chat's agent, machine the machine that saved it. state and review are what the record's owner wrote; effective_state and effective_review are how it reads once the person's reviews of its current revision are applied (a kept candidate is established, a withdrawn record withdrawn), and review_action and reviewed_at the latest such review.",
-            "source_id,id,kind,scope,revision,body,recorded_at,state,review,decided_by,scope_kind,project,rationale,effective_at,ended_at,first_saved_at,evidence_current,conflicted,chat_id,agent,machine,review_action,reviewed_at,effective_state,effective_review",
+            "Every saved memory record at its current revision, including candidate, stale, superseded and withdrawn ones; forgotten records are absent. state is the kind's lifecycle state and review candidate or established. scope_kind is personal, repository, local_project or chat, and project the repository or path it names. project_key and project_name resolve it through current project aliases. ended_at is when a superseded or withdrawn record stopped applying. evidence_current is false when a cited message changed or was forgotten; memories holds only those where it is true. conflicted marks an active contradiction. chat_id is the chat whose message the first revision cites, agent that chat's agent, machine the machine that saved it. state and review are what the record's owner wrote; effective_state and effective_review are how it reads once the person's reviews of its current revision are applied (a kept candidate is established, a withdrawn record withdrawn), and review_action and reviewed_at the latest such review.",
+            "source_id,id,kind,scope,revision,body,recorded_at,state,review,decided_by,scope_kind,project,rationale,effective_at,ended_at,first_saved_at,evidence_current,conflicted,chat_id,agent,machine,review_action,reviewed_at,effective_state,effective_review,project_key,project_name",
         ),
         (
             "memory_events",
@@ -74,8 +74,8 @@ pub fn schema() -> Schema {
         ),
         (
             "memory_misses",
-            "Recalls that came back empty, one row each, from the usage log. tool and asked read as in memory_reads; queried is true when the recall carried words, which are not shown. scope_kind is personal, repository, local_project or chat, and project the repository or path the recall named.",
-            "usage_source_id,usage_id,read_at,tool,asked,queried,scope_kind,project,agent,chat_id,node",
+            "Recalls that came back empty, one row each, from the usage log. tool and asked read as in memory_reads; queried is true when the recall carried words, which are not shown. scope_kind is personal, repository, local_project or chat, and project the repository or path the recall named. project_key and project_name resolve it through current project aliases.",
+            "usage_source_id,usage_id,read_at,tool,asked,queried,scope_kind,project,agent,chat_id,node,project_key,project_name",
         ),
     ];
     Schema {

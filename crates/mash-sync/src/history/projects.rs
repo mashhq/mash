@@ -18,6 +18,7 @@ mod change;
 #[cfg(test)]
 mod chat_tests;
 mod listing;
+pub(super) mod lookup;
 mod reads;
 #[cfg(test)]
 mod tests;
@@ -150,13 +151,14 @@ async fn join(
     connection: &mut PgConnection,
     group: &str,
     addresses: &[String],
-) -> Result<(), AppError> {
+) -> Result<bool, AppError> {
+    let mut changed = false;
     for (from, to) in renames(addresses) {
-        sqlx::query("INSERT INTO mash.project_aliases(group_id,kind,node_id,value,project_key,source,created_at) VALUES($1,'repository','',$2,$3,'detected',$4) ON CONFLICT DO NOTHING")
+        changed |= sqlx::query("INSERT INTO mash.project_aliases(group_id,kind,node_id,value,project_key,source,created_at) VALUES($1,'repository','',$2,$3,'detected',$4) ON CONFLICT DO NOTHING")
             .bind(group).bind(from).bind(to).bind(super::records::now()?)
-            .execute(&mut *connection).await.map_err(database)?;
+            .execute(&mut *connection).await.map_err(database)?.rows_affected() > 0;
     }
-    Ok(())
+    Ok(changed)
 }
 
 /// After a chat is written: if its folder has now been seen under more than
@@ -166,6 +168,7 @@ pub(super) async fn chat(
     identity: &Identity,
     id: &str,
 ) -> Result<(), AppError> {
+    lookup::lock(connection, &identity.group_id).await?;
     let sightings: Vec<Sighting> = sqlx::query_as("SELECT o.project,o.repository,max(coalesce(o.updated_at,o.created_at,0)) FROM mash.chats c JOIN mash.chats o ON o.group_id=c.group_id AND o.node_id=c.node_id AND o.project=c.project WHERE c.group_id=$1 AND c.node_id=$2 AND c.id=$3 AND c.repository IS NOT NULL AND o.repository IS NOT NULL GROUP BY 1,2")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id)
         .fetch_all(&mut *connection).await.map_err(database)?;
@@ -174,34 +177,47 @@ pub(super) async fn chat(
         .and_then(|(path, ..)| text(path.as_ref()))
         .and_then(project::folder)
     else {
-        return Ok(());
+        return lookup::chat(connection, identity, id).await;
     };
     let addresses = history(&sightings, &folder);
-    if addresses.len() > 1 {
-        join(connection, &identity.group_id, &addresses).await?;
+    if addresses.len() > 1 && join(connection, &identity.group_id, &addresses).await? {
+        return lookup::refresh(connection, &identity.group_id).await;
     }
-    Ok(())
+    lookup::chat(connection, identity, id).await
 }
 
 impl HistoryStore {
     /// Join the renames stored chats show, for every group: once when the
     /// service starts, for chats stored before projects existed.
     pub async fn detect_renames(&self) -> Result<(), AppError> {
-        let rows: Vec<Stored> = sqlx::query_as("SELECT c.group_id,c.node_id,c.project,c.repository,max(coalesce(c.updated_at,c.created_at,0)) FROM mash.chats c WHERE c.repository IS NOT NULL AND c.project IS NOT NULL AND EXISTS(SELECT 1 FROM mash.chats o WHERE o.group_id=c.group_id AND o.node_id=c.node_id AND o.project=c.project AND o.repository IS DISTINCT FROM c.repository AND o.repository IS NOT NULL) GROUP BY 1,2,3,4")
-            .fetch_all(&self.pool).await.map_err(database)?;
-        let mut folders: BTreeMap<(String, String, String), Vec<Sighting>> = BTreeMap::new();
-        for (group, node, path, repository, at) in rows {
-            let Some(folder) = text(path.as_ref()).and_then(project::folder) else {
-                continue;
-            };
-            folders
-                .entry((group, node, folder))
-                .or_default()
-                .push((path, repository, at));
-        }
-        let mut connection = self.pool.acquire().await.map_err(database)?;
-        for ((group, _, folder), sightings) in folders {
-            join(&mut connection, &group, &history(&sightings, &folder)).await?;
+        let groups: Vec<String> =
+            sqlx::query_scalar("SELECT DISTINCT group_id FROM mash.machines ORDER BY group_id")
+                .fetch_all(&self.pool)
+                .await
+                .map_err(database)?;
+        for group in groups {
+            let mut transaction = self.pool.begin().await.map_err(database)?;
+            lookup::lock(&mut transaction, &group).await?;
+            let rows: Vec<Stored> = sqlx::query_as("SELECT c.group_id,c.node_id,c.project,c.repository,max(coalesce(c.updated_at,c.created_at,0)) FROM mash.chats c WHERE c.group_id=$1 AND c.repository IS NOT NULL AND c.project IS NOT NULL AND EXISTS(SELECT 1 FROM mash.chats o WHERE o.group_id=c.group_id AND o.node_id=c.node_id AND o.project=c.project AND o.repository IS DISTINCT FROM c.repository AND o.repository IS NOT NULL) GROUP BY 1,2,3,4")
+            .bind(&group).fetch_all(&mut *transaction).await.map_err(database)?;
+            let mut folders: BTreeMap<(String, String, String), Vec<Sighting>> = BTreeMap::new();
+            for (group, node, path, repository, at) in rows {
+                let Some(folder) = text(path.as_ref()).and_then(project::folder) else {
+                    continue;
+                };
+                folders
+                    .entry((group, node, folder))
+                    .or_default()
+                    .push((path, repository, at));
+            }
+            for ((found, _, folder), sightings) in &folders {
+                if *found == group {
+                    join(&mut transaction, &group, &history(sightings, folder)).await?;
+                }
+            }
+            // Includes schema-35 backfill and normalization version changes.
+            lookup::refresh(&mut transaction, &group).await?;
+            transaction.commit().await.map_err(database)?;
         }
         Ok(())
     }
@@ -211,10 +227,11 @@ impl HistoryStore {
 /// detected alias whose address no retained chat or record names any more.
 /// What the person joined stays until they detach it.
 pub(super) async fn prune(connection: &mut PgConnection, group: &str) -> Result<(), AppError> {
+    lookup::lock(connection, group).await?;
     let detected: Vec<String> = sqlx::query_scalar("SELECT value FROM mash.project_aliases WHERE group_id=$1 AND kind='repository' AND source='detected'")
         .bind(group).fetch_all(&mut *connection).await.map_err(database)?;
     if detected.is_empty() {
-        return Ok(());
+        return lookup::refresh(connection, group).await;
     }
     let mut named: std::collections::BTreeSet<String> = std::collections::BTreeSet::new();
     let repositories: Vec<Vec<u8>> = sqlx::query_scalar(
@@ -242,7 +259,7 @@ pub(super) async fn prune(connection: &mut PgConnection, group: &str) -> Result<
         .collect();
     if !gone.is_empty() {
         sqlx::query("DELETE FROM mash.project_aliases WHERE group_id=$1 AND kind='repository' AND source='detected' AND value=ANY($2)")
-            .bind(group).bind(&gone).execute(connection).await.map_err(database)?;
+            .bind(group).bind(&gone).execute(&mut *connection).await.map_err(database)?;
     }
-    Ok(())
+    lookup::refresh(connection, group).await
 }

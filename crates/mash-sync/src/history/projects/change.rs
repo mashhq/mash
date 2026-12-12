@@ -13,6 +13,7 @@ impl HistoryStore {
     ) -> Result<Changed, AppError> {
         let group = &identity.group_id;
         let mut transaction = self.write(identity).await?;
+        super::lookup::lock(&mut transaction, group).await?;
         let now = super::super::records::now()?;
         let known = aliases(&mut transaction, group).await?;
         let (changed, subject) = match change {
@@ -83,6 +84,7 @@ impl HistoryStore {
             }
         };
         let project = Some(reads::of_key(&mut transaction, group, &subject).await?);
+        super::lookup::refresh(&mut transaction, group).await?;
         transaction.commit().await.map_err(database)?;
         Ok(Changed { project, changed })
     }
@@ -108,6 +110,7 @@ impl HistoryStore {
         let group = &identity.group_id;
         let origin = place.origin.as_deref().and_then(project::address);
         let mut transaction = self.write(identity).await?;
+        super::lookup::lock(&mut transaction, group).await?;
         if let Some(origin) = &origin {
             let sightings: Vec<Sighting> = sqlx::query_as("SELECT project,repository,max(coalesce(updated_at,created_at,0)) FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND repository IS NOT NULL AND project IS NOT NULL GROUP BY 1,2")
                 .bind(group).bind(&identity.node_id)
@@ -135,6 +138,7 @@ impl HistoryStore {
         let known = aliases(&mut transaction, group).await?;
         let project = known.project_of(&key);
         let reference = reads::of_key(&mut transaction, group, &key).await?;
+        super::lookup::refresh(&mut transaction, group).await?;
         transaction.commit().await.map_err(database)?;
         // Where else the project's memory was saved: its other addresses.
         let also = known

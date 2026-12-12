@@ -55,6 +55,8 @@ class PeriodHistory:
         which would make every saved writeup stale within minutes.
         """
         digest = hashlib.sha256()
+        for key, chat in sorted(self.chats.items()):
+            digest.update(orjson.dumps([*key, chat.project_key, chat.project_name]))
         for key in sorted(self.messages):
             message = self.messages[key]
             digest.update(

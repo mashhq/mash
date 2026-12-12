@@ -72,6 +72,8 @@ class MemoryRow(Record):
     state: Name | None = None
     review: Name | None = None
     project: Text | None = None
+    project_key: Text | None = None
+    project_name: Text | None = None
     agent: Name | None = None
     # Milliseconds since the epoch.
     first_saved_at: int
@@ -216,6 +218,15 @@ def facts(rows: MemoryRows | None, period: Period) -> MemoryFacts | None:
         return None
     start, end = period.bounds_ms()
     zone = period.zone
+    labels = {
+        row.project_key or row.project: row.project_name or project_name(row.project)
+        for row in rows.records
+    }
+    counts = Counter(labels.values())
+    labels = {
+        key: f"{name} ({key})" if name is not None and counts[name] > 1 else name
+        for key, name in labels.items()
+    }
 
     def local(at: int) -> str:
         return datetime.fromtimestamp(at / 1000, zone).isoformat(timespec="seconds")
@@ -229,7 +240,7 @@ def facts(rows: MemoryRows | None, period: Period) -> MemoryFacts | None:
             kind=row.kind,
             statement=row.body[:MAX_STATEMENT_CHARACTERS],
             truncated=len(row.body) > MAX_STATEMENT_CHARACTERS,
-            project=project_name(row.project),
+            project=row.project_name or project_name(row.project),
             agent=row.agent,
             saved_at=local(row.first_saved_at),
             evidence=None
@@ -247,10 +258,12 @@ def facts(rows: MemoryRows | None, period: Period) -> MemoryFacts | None:
         (row for row in rows.records if start <= row.first_saved_at < end),
         key=lambda row: (row.first_saved_at, row.source_id, row.id),
     )
-    counted: Counter[str | None] = Counter(project_name(row.project) for row in saved)
+    counted: Counter[str | None] = Counter(
+        row.project_key or row.project for row in saved
+    )
     examples: dict[str | None, MemoryRow] = {}
     for row in saved:
-        name = project_name(row.project)
+        name = row.project_key or row.project
         shown = examples.get(name)
         # The earliest record that still stands and cites a message, else the
         # earliest: the same history shows the same example.
@@ -284,7 +297,9 @@ def facts(rows: MemoryRows | None, period: Period) -> MemoryFacts | None:
         standing=sum(stands(row) for row in saved),
         settled=[
             SettledProject(
-                name=name, records=counted[name], example=cited(examples[name])
+                name=labels[name],
+                records=counted[name],
+                example=cited(examples[name]),
             )
             for name in settled[:MAX_SETTLED_PROJECTS]
         ],

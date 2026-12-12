@@ -35,6 +35,7 @@ impl HistoryStore {
         // again under them, and must still be what the preview named.
         let seen = select(&mut transaction, identity, request).await?;
         let locked = lock(&mut transaction, identity, &seen.records).await?;
+        crate::history::projects::lookup::lock(&mut transaction, &identity.group_id).await?;
         let mut response = select(&mut transaction, identity, request).await?;
         if *confirmed != response.revision
             || response

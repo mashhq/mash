@@ -98,7 +98,8 @@ async fn postgres_reflection_memory_reads_what_the_period_saved_replaced_and_wit
     assert!(matches!(one[10], Scalar::Integer(at) if at > 1_500_000_000_000));
     assert_eq!(one[11], Scalar::Null);
     // The message it cites, in the chat it was saved from.
-    assert_eq!(one[12..], ["chat", "message-0", "Question 0"].map(text));
+    assert_eq!(one[12..15], ["chat", "message-0", "Question 0"].map(text));
+    assert_eq!(one[15..], [Scalar::Null, Scalar::Null]);
     // A period the records were not saved in reads none of them.
     assert_eq!(count(&store, &identity, REFLECTION_MEMORY, PAST).await, 0);
     assert_eq!(

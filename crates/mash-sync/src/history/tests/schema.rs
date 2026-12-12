@@ -36,7 +36,7 @@ async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopeni
         assert_eq!(empty["ledger"], serde_json::Value::Null);
         assert_eq!(empty["catalog"]["schemas"], serde_json::json!(["public"]));
         let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(schema_version(), 34);
+        assert_eq!(schema_version(), 35);
         assert_eq!(ledger(scratch).await, applied());
         let guard: String = sqlx::query_scalar(
             "SELECT pg_get_functiondef('mash.require_current_writer()'::regprocedure)",
@@ -44,7 +44,7 @@ async fn postgres_history_empty_database_opens_to_this_builds_ledger_and_reopeni
         .fetch_one(&store.pool)
         .await
         .unwrap();
-        assert!(guard.contains("IS DISTINCT FROM '34'"), "{guard}");
+        assert!(guard.contains("IS DISTINCT FROM '35'"), "{guard}");
         // The new schema serves a write at once.
         let identity = Identity {
             group_id: "first".into(),
@@ -116,9 +116,13 @@ async fn postgres_history_failed_first_migration_leaves_no_schema_and_can_be_rep
 
 /// Each guarded table, changed by a statement that matches no row: the guard
 /// answers for the statement, not for its rows.
-const GUARDED: [&str; 6] = [
+const GUARDED: [&str; 10] = [
     "UPDATE mash.machines SET revision=revision WHERE group_id='absent'",
     "DELETE FROM mash.machines WHERE group_id='absent'",
+    "DELETE FROM mash.projects WHERE group_id='absent'",
+    "DELETE FROM mash.project_aliases WHERE group_id='absent'",
+    "DELETE FROM mash.project_lookup WHERE group_id='absent'",
+    "DELETE FROM mash.usage_events WHERE group_id='absent'",
     "UPDATE mash.chats SET title=title WHERE group_id='absent'",
     "DELETE FROM mash.chats WHERE group_id='absent'",
     "UPDATE mash.messages SET ordinal=ordinal WHERE group_id='absent'",
@@ -162,8 +166,8 @@ async fn postgres_history_writer_guard_fences_connections_of_another_schema() {
             .await
             .unwrap();
         for (pool, name) in [
-            (scratch.writer(33, 1).await, "33"),
-            (scratch.writer(35, 1).await, "35"),
+            (scratch.writer(34, 1).await, "34"),
+            (scratch.writer(36, 1).await, "36"),
             (unmarked, "unmarked"),
         ] {
             for statement in GUARDED {

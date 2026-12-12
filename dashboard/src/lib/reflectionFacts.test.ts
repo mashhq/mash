@@ -25,6 +25,29 @@ function result(rows: InsightResult["rows"]): InsightResult {
 }
 
 describe("facts without the runtime", () => {
+  it("joins aliases by key and keeps identically named projects separate", () => {
+    const data = result([
+      ["2026-11-03", "codex", "laptop", "/old", 3, "repo/a", "Research"],
+      ["2026-11-03", "codex", "laptop", "/new", 2, "repo/a", "Research"],
+      ["2026-11-03", "codex", "laptop", "/other", 5, "repo/b", "Research"],
+    ]);
+    const facts = resultFacts(
+      {
+        ...data,
+        columns: [
+          ...data.columns,
+          { name: "project_key", type: "TEXT" },
+          { name: "project_name", type: "TEXT" },
+        ],
+      },
+      period,
+    );
+    expect(facts.repositories).toEqual([
+      { name: "Research (repo/a)", share: 0.5 },
+      { name: "Research (repo/b)", share: 0.5 },
+    ]);
+    expect(factsRequest(period).group_by).toContain("project_key");
+  });
   it("asks for prompts by local day, agent, machine and project in the period", () => {
     const request = factsRequest(period);
     expect(request.selection).toEqual({
