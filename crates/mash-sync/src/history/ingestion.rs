@@ -14,6 +14,8 @@ mod concurrency_tests;
 mod coverage_tests;
 pub(super) mod head;
 #[cfg(test)]
+mod limit_tests;
+#[cfg(test)]
 mod nul_tests;
 #[cfg(test)]
 mod privacy_tests;
@@ -33,7 +35,7 @@ impl HistoryStore {
         loop {
             upload.validate()?;
             let mut transaction = self
-                .write(identity)
+                .write_bulk(identity)
                 .await
                 .map_err(|error| phase(error, "admission", attempts + 1))?;
             attempts += 1;

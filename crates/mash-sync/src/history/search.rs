@@ -28,13 +28,17 @@ impl HistoryStore {
     }
 
     /// Fetch only dialogue projection and ancestry, excluding tool payloads and canonical text.
+    /// The whole chat is one statement, so it runs under the bulk limit.
     pub async fn search_messages(
         &self,
         identity: &Identity,
         chat: &str,
     ) -> Result<Vec<SearchMessage>, AppError> {
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        super::bulk_limits(&mut transaction).await?;
         let rows = sqlx::query_as::<_, SearchRow>("SELECT id,chat_id,ordinal,role,projection,created_at,context_parent FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&self.pool).await.map_err(database)?;
+            .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *transaction).await.map_err(database)?;
+        transaction.commit().await.map_err(database)?;
         Ok(rows
             .into_iter()
             .map(|row| SearchMessage {

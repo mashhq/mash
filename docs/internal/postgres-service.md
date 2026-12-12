@@ -1022,8 +1022,15 @@ Startup schema migrations use a dedicated acquired connection with a bounded
 30-minute statement timeout for bulk backfills and advisory-lock acquisition.
 This bounds each statement, so a series of migrations can take longer. The
 startup connection closes on success, failure or cancellation. Ordinary pooled
-connections retain their 30-second timeout. Failed transactional migrations
-retain the preceding committed schema.
+connections retain their 30-second timeout. An ingestion command's transaction,
+and reading a chat back for the search index, handle a whole chat in one
+statement (a rewrite's cascading delete, the full read), so they set a local
+10-minute statement limit and a 30-second lock limit, ingestion only once it
+holds the machine lock. At 30 seconds a large chat's rewrite failed on every
+attempt while the disk was busy and held back every upload behind it. A client
+names a statement stopped at its limit (SQLSTATE 57014) apart from a busy or
+unreachable service.
+Failed transactional migrations retain the preceding committed schema.
 
 Scope identities and foreign keys by authenticated group and source machine.
 Preserve stable chat/message IDs, branch ancestry and source provenance through

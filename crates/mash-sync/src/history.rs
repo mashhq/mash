@@ -224,4 +224,42 @@ impl HistoryStore {
         }
         Ok(transaction)
     }
+
+    /// `write` for one ingestion command, whose statements get the bulk
+    /// limit once the machine lock is held. Waiting for that lock keeps the
+    /// pool's 30 seconds.
+    pub(super) async fn write_bulk(
+        &self,
+        identity: &Identity,
+    ) -> Result<Transaction<'_, Postgres>, AppError> {
+        let mut transaction = self.write(identity).await?;
+        bulk_limits(&mut transaction).await?;
+        Ok(transaction)
+    }
+}
+
+/// How long one statement may run when it handles a whole chat. Committing a
+/// source rewrites its chat: deleting the old rows cascades through every
+/// message, payload, tool call and derived row, and reading the chat back for
+/// the search index reads every message. For a chat of thousands of messages
+/// either can take minutes while the disk is busy; 30 seconds failed such a
+/// commit on every attempt, which held back every upload queued behind it.
+/// The service's 30-minute bound on an ingestion request stays the outer limit.
+const BULK_STATEMENT_LIMIT: &str = "10min";
+/// Waiting for a lock stays as short as for any other statement, so a bulk
+/// transaction never queues for minutes behind another writer.
+const LOCK_LIMIT: &str = "30s";
+
+/// Give the rest of this transaction the bulk statement limit. Both settings
+/// end with the transaction, so the pooled connection keeps 30 seconds.
+async fn bulk_limits(connection: &mut sqlx::PgConnection) -> Result<(), AppError> {
+    sqlx::query(
+        "SELECT set_config('statement_timeout',$1,true),set_config('lock_timeout',$2,true)",
+    )
+    .bind(BULK_STATEMENT_LIMIT)
+    .bind(LOCK_LIMIT)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    Ok(())
 }
