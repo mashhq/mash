@@ -5,22 +5,72 @@ use crate::{
 };
 use sqlx::PgConnection;
 
+/// How often a forget starts again because a review citing its chat was
+/// written for another machine's record while it took its locks.
+const LOCK_ROUNDS: usize = 4;
+
 impl HistoryStore {
     /// Delete one chat and every memory that cited it, including old revisions.
     pub async fn forget(&self, identity: &Identity, id: &str) -> Result<ForgetResult, AppError> {
         crate::records::bounded(id, 512, "chat ID")?;
-        let mut transaction = self.write(identity).await?;
-        let result = forget(&mut transaction, identity, id).await?;
-        transaction.commit().await.map_err(database)?;
-        Ok(result)
+        for _ in 0..LOCK_ROUNDS {
+            let mut transaction = self.pool.begin().await.map_err(database)?;
+            let locked = lock_machines(&mut transaction, identity, id).await?;
+            if let Some(result) = forget(&mut transaction, identity, id, &locked).await? {
+                transaction.commit().await.map_err(database)?;
+                return Ok(result);
+            }
+            transaction.rollback().await.map_err(database)?;
+        }
+        Err(crate::records::conflict(
+            "reviews citing this chat kept changing while it was forgotten; forget it again",
+        ))
     }
 }
 
+/// Lock every machine whose record revision this forget moves, in machine
+/// order: the forgetting machine, and each machine owning a record that a
+/// review made here decided by citing the chat. Two forgets that each hold
+/// the other's review evidence therefore wait for one another instead of
+/// deadlocking. The owners are read before any lock is held, so a review
+/// written in between is found by `forget_reviews`, which starts over.
+async fn lock_machines(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<Vec<String>, AppError> {
+    let mut machines: Vec<String> = sqlx::query_scalar("SELECT DISTINCT node_id FROM mash.record_reviews WHERE group_id=$1 AND reviewer_node=$2 AND evidence_chat=$3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    machines.push(identity.node_id.clone());
+    machines.sort();
+    machines.dedup();
+    for machine in &machines {
+        let held: Option<String> = sqlx::query_scalar(
+            "SELECT node_id FROM mash.machines WHERE group_id=$1 AND node_id=$2 FOR UPDATE",
+        )
+        .bind(&identity.group_id)
+        .bind(machine)
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(database)?;
+        if held.is_none() && *machine == identity.node_id {
+            return Err(AppError::configuration(
+                "machine is not admitted to this history database",
+            ));
+        }
+    }
+    Ok(machines)
+}
+
+/// Forget the chat under the locks of `locked`; `None` when a review of a
+/// record on a machine outside them cites it, and nothing may be committed.
 pub(super) async fn forget(
     connection: &mut PgConnection,
     identity: &Identity,
     id: &str,
-) -> Result<ForgetResult, AppError> {
+    locked: &[String],
+) -> Result<Option<ForgetResult>, AppError> {
     let revision: i64 =
         sqlx::query_scalar("SELECT revision FROM mash.machines WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id)
@@ -31,11 +81,11 @@ pub(super) async fn forget(
     let provider: Option<String> = sqlx::query_scalar("SELECT provider FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 UNION SELECT provider FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 UNION SELECT provider FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 LIMIT 1")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).fetch_optional(&mut *connection).await.map_err(database)?;
     let Some(provider) = provider else {
-        return Ok(ForgetResult {
+        return Ok(Some(ForgetResult {
             id: id.into(),
             forgotten: false,
             revision,
-        });
+        }));
     };
     let changed = sqlx::query("INSERT INTO mash.tombstones(group_id,node_id,provider,chat_id,forgotten_at) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING")
         .bind(&identity.group_id).bind(&identity.node_id).bind(provider).bind(id).bind(super::records::now()?)
@@ -45,7 +95,9 @@ pub(super) async fn forget(
     for record in &records {
         super::records::mutation::purge(connection, identity, record).await?;
     }
-    forget_reviews(connection, identity, id).await?;
+    if !forget_reviews(connection, identity, id, locked).await? {
+        return Ok(None);
+    }
     sqlx::query(
         "DELETE FROM mash.record_checkpoints WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
     )
@@ -73,23 +125,29 @@ pub(super) async fn forget(
         super::records::mutation::bump(connection, identity).await?;
         super::ingestion::head::commit(connection, identity, revision, true).await?;
     }
-    Ok(ForgetResult {
+    Ok(Some(ForgetResult {
         id: id.into(),
         forgotten: true,
         revision,
-    })
+    }))
 }
 
 /// A review that cited the forgotten chat goes with it, whichever machine
 /// owns the record it decided: the record reads as it did before the review.
+/// Each owner's record revision moves under its lock, taken in `locked`;
+/// false when an owner is not among them, and the forget must start over.
 async fn forget_reviews(
     connection: &mut PgConnection,
     identity: &Identity,
     chat: &str,
-) -> Result<(), AppError> {
+    locked: &[String],
+) -> Result<bool, AppError> {
     let owners: Vec<String> = sqlx::query_scalar("WITH gone AS (DELETE FROM mash.record_reviews WHERE group_id=$1 AND reviewer_node=$2 AND evidence_chat=$3 RETURNING node_id) SELECT DISTINCT node_id FROM gone ORDER BY node_id")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(&mut *connection).await.map_err(database)?;
+    if owners.iter().any(|owner| !locked.contains(owner)) {
+        return Ok(false);
+    }
     for node_id in owners {
         let owner = Identity {
             node_id,
@@ -97,7 +155,7 @@ async fn forget_reviews(
         };
         super::records::mutation::bump(connection, &owner).await?;
     }
-    Ok(())
+    Ok(true)
 }
 
 async fn forget_contributions(

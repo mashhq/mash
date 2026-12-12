@@ -8,6 +8,7 @@ use records::queue::Reason;
 use records::review::{Action, Request, Target, Via};
 use records::{AssertionRelation, Change, Expected, Get, Receipt, Review};
 
+mod forgets;
 mod generated;
 mod pairs;
 
