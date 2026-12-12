@@ -1,6 +1,6 @@
 // Demo chats that started subagents, and the subagents themselves, for both
 // Claude Code and Codex. Made up, like the rest of the demo's history.
-import type { DemoChat, DemoMessage } from "./history";
+import type { DemoChat, DemoMessage } from "./writing";
 
 /** What an agent recorded about a subagent chat it started. */
 export interface DemoSubagent {

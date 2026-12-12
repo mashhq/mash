@@ -1,104 +1,10 @@
 // The demo's history. Every project, machine and conversation here is made
 // up; none of it comes from a real index.
-import type { Agent } from "../lib/types";
-import { type DemoSubagent, subagentChats } from "./subagents";
+import { places } from "./places";
+import { subagentChats } from "./subagents";
+import { agent, chat, type DemoChat, tool, user } from "./writing";
 
-export interface DemoMessage {
-  readonly role: "user" | "assistant" | "tool";
-  readonly content: string;
-  readonly call?: { readonly name: string; readonly input: unknown };
-  /** Set on a tool's output: the position of the call it answers. */
-  readonly answers?: number;
-}
-export interface DemoChat {
-  readonly id: string;
-  readonly title: string;
-  readonly agent: Agent;
-  readonly machine: string;
-  readonly project: string;
-  readonly repository: string;
-  /** How long before the page was opened the chat last changed. */
-  readonly daysAgo: number;
-  readonly messages: readonly DemoMessage[];
-  /** Set on a chat an agent started as a subagent. */
-  readonly subagent?: DemoSubagent;
-}
 export const localMachine = "laptop";
-
-const user = (content: string): DemoMessage => ({ role: "user", content });
-const agent = (content: string): DemoMessage => ({ role: "assistant", content });
-/** A tool call and its output, as the two messages an agent's history holds. */
-function tool(name: string, input: unknown, output: string): DemoMessage[] {
-  return [
-    { role: "assistant", content: "", call: { name, input } },
-    { role: "tool", content: output, answers: -1 },
-  ];
-}
-
-interface Project {
-  readonly path: string;
-  readonly repository: string;
-}
-export const projects = {
-  storefront: {
-    path: "/home/sam/code/storefront",
-    repository: "https://github.com/harbor-goods/storefront.git",
-  },
-  billing: {
-    path: "/home/sam/code/billing-service",
-    repository: "https://github.com/harbor-goods/billing-service.git",
-  },
-  mobile: {
-    path: "/home/sam/code/mobile-app",
-    repository: "https://github.com/harbor-goods/mobile-app.git",
-  },
-  infra: {
-    path: "/home/sam/code/infra",
-    repository: "https://github.com/harbor-goods/infra.git",
-  },
-  // The storefront before it moved to harbor-goods: Mash joined the address.
-  storefrontEarlier: {
-    path: "/home/sam/code/storefront",
-    repository: "https://github.com/sam/storefront.git",
-  },
-  // Worktrees of the billing service, beside one another.
-  billingRefunds: {
-    path: "/home/sam/code/billing-worktrees/refund-rounding",
-    repository: "https://github.com/harbor-goods/billing-service.git",
-  },
-  billingTables: {
-    path: "/home/sam/code/billing-worktrees/rename-tables",
-    repository: "https://github.com/harbor-goods/billing-service.git",
-  },
-  // Folders without a repository: one named as a project, one in none.
-  runbooks: { path: "/srv/runbooks", repository: "" },
-  scratch: { path: "/home/sam/scratch/sign-in-debug", repository: "" },
-} satisfies Record<string, Project>;
-
-function chat(
-  id: string,
-  title: string,
-  by: Agent,
-  machine: string,
-  project: Project,
-  daysAgo: number,
-  messages: readonly (DemoMessage | DemoMessage[])[],
-): DemoChat {
-  return {
-    id,
-    title,
-    agent: by,
-    machine,
-    project: project.path,
-    repository: project.repository,
-    daysAgo,
-    messages: messages
-      .flat()
-      .map((message, position) =>
-        message.answers === undefined ? message : { ...message, answers: position - 1 },
-      ),
-  };
-}
 
 const ownChats: readonly DemoChat[] = [
   chat(
@@ -106,7 +12,7 @@ const ownChats: readonly DemoChat[] = [
     "Pick up mobile sign-in in Codex",
     "codex",
     "workstation",
-    projects.mobile,
+    places.mobile,
     0.02,
     [
       user("Use the Mash resume skill to tell me where we left off on mobile sign-in."),
@@ -124,7 +30,7 @@ const ownChats: readonly DemoChat[] = [
     "Move sign-in to short-lived tokens",
     "claude-code",
     "laptop",
-    projects.storefront,
+    places.storefront,
     0.1,
     [
       user(
@@ -162,7 +68,7 @@ const ownChats: readonly DemoChat[] = [
     "Fix the flaky checkout test",
     "codex",
     "workstation",
-    projects.storefront,
+    places.storefront,
     1.2,
     [
       user(
@@ -191,7 +97,7 @@ const ownChats: readonly DemoChat[] = [
     "Choose a queue for invoice exports",
     "claude-code",
     "workstation",
-    projects.billing,
+    places.billing,
     2.3,
     [
       user(
@@ -215,7 +121,7 @@ const ownChats: readonly DemoChat[] = [
     "Speed up the product search page",
     "cursor",
     "laptop",
-    projects.storefront,
+    places.storefront,
     3.1,
     [
       user("the search page takes almost two seconds to show results. where is the time going?"),
@@ -229,36 +135,28 @@ const ownChats: readonly DemoChat[] = [
       user("perfect"),
     ],
   ),
-  chat(
-    "offline-cart",
-    "Offline cart for the mobile app",
-    "cursor",
-    "laptop",
-    projects.mobile,
-    4.4,
-    [
-      user(
-        "People lose their cart when they go through a tunnel. I want the cart to keep working offline and sync when the connection is back.",
-      ),
-      agent(
-        "The cart currently lives only on the server, so every change needs a connection. To work offline it has to be stored on the phone and synced.\n\nThe simplest sound design: keep the cart on the device as a list of changes (added, removed, quantity set), apply them locally at once, and send them to the server in order when a connection is available. The server stays the authority on price and stock.",
-      ),
-      user("what if the same account changes the cart on two phones while both are offline?"),
-      agent(
-        "Then both lists of changes arrive and are applied in the order the server receives them. Adding the same product twice gives a quantity of two, and a removal wins over an earlier quantity change. Nothing is lost silently: if an item sold out in the meantime, the app says so when it syncs.",
-      ),
-      user("ok. and it should use the same sign-in as the website"),
-      agent(
-        "The sync can use the website’s sign-in once the mobile flow is ready. Until then, keep the queued changes on the phone. If the session expires, ask the user to sign in before retrying the queue.",
-      ),
-    ],
-  ),
+  chat("offline-cart", "Offline cart for the mobile app", "cursor", "laptop", places.mobile, 4.4, [
+    user(
+      "People lose their cart when they go through a tunnel. I want the cart to keep working offline and sync when the connection is back.",
+    ),
+    agent(
+      "The cart currently lives only on the server, so every change needs a connection. To work offline it has to be stored on the phone and synced.\n\nThe simplest sound design: keep the cart on the device as a list of changes (added, removed, quantity set), apply them locally at once, and send them to the server in order when a connection is available. The server stays the authority on price and stock.",
+    ),
+    user("what if the same account changes the cart on two phones while both are offline?"),
+    agent(
+      "Then both lists of changes arrive and are applied in the order the server receives them. Adding the same product twice gives a quantity of two, and a removal wins over an earlier quantity change. Nothing is lost silently: if an item sold out in the meantime, the app says so when it syncs.",
+    ),
+    user("ok. and it should use the same sign-in as the website"),
+    agent(
+      "The sync can use the website’s sign-in once the mobile flow is ready. Until then, keep the queued changes on the phone. If the session expires, ask the user to sign in before retrying the queue.",
+    ),
+  ]),
   chat(
     "staging-database-costs",
     "Cut staging database costs",
     "antigravity",
     "build-box",
-    projects.infra,
+    places.infra,
     5.2,
     [
       user(
@@ -287,7 +185,7 @@ const ownChats: readonly DemoChat[] = [
     "Rename the billing tables",
     "codex",
     "laptop",
-    projects.billingTables,
+    places.billingTables,
     6.5,
     [
       user(
@@ -307,7 +205,7 @@ const ownChats: readonly DemoChat[] = [
     "Handle currency rounding in refunds",
     "copilot",
     "laptop",
-    projects.billingRefunds,
+    places.billingRefunds,
     9.3,
     [
       user(
@@ -327,7 +225,7 @@ const ownChats: readonly DemoChat[] = [
     "Push notification permissions flow",
     "opencode",
     "workstation",
-    projects.mobile,
+    places.mobile,
     12.4,
     [
       user(
@@ -347,7 +245,7 @@ const ownChats: readonly DemoChat[] = [
     "Rotate the deploy keys",
     "claude-code",
     "build-box",
-    projects.runbooks,
+    places.runbooks,
     15.6,
     [
       user(
@@ -367,7 +265,7 @@ const ownChats: readonly DemoChat[] = [
     "Why are image uploads slow?",
     "claude-code",
     "laptop",
-    projects.storefrontEarlier,
+    places.storefrontEarlier,
     20.2,
     [
       user(
@@ -382,7 +280,7 @@ const ownChats: readonly DemoChat[] = [
       ),
     ],
   ),
-  chat("dark-theme", "Add a dark theme", "opencode", "laptop", projects.storefront, 27.1, [
+  chat("dark-theme", "Add a dark theme", "opencode", "laptop", places.storefront, 27.1, [
     user("add a dark theme to the storefront. it should follow the system setting by default"),
     agent(
       "The colours are written directly into about sixty components, so a theme can't be switched in one place yet. I'll first move them into named variables (background, surface, text, accent), then define a dark set of the same names.",
@@ -397,7 +295,7 @@ const ownChats: readonly DemoChat[] = [
     "Authentication between services",
     "claude-code",
     "workstation",
-    projects.billing,
+    places.billing,
     33.5,
     [
       user(
@@ -421,7 +319,7 @@ const ownChats: readonly DemoChat[] = [
     "Review of the checkout outage",
     "claude-code",
     "build-box",
-    projects.infra,
+    places.infra,
     41.3,
     [
       user(
@@ -440,33 +338,25 @@ const ownChats: readonly DemoChat[] = [
       ),
     ],
   ),
-  chat(
-    "spanish-sign-in",
-    "Depurar el inicio de sesión",
-    "codex",
-    "laptop",
-    projects.scratch,
-    12.4,
-    [
-      user("La autenticación falla al volver de la pantalla de inicio de sesión."),
-      agent(
-        "La prueba solo cubría el inicio de sesión inicial. Añadamos otra para la vuelta a la aplicación.",
-      ),
-    ],
-  ),
+  chat("spanish-sign-in", "Depurar el inicio de sesión", "codex", "laptop", places.scratch, 12.4, [
+    user("La autenticación falla al volver de la pantalla de inicio de sesión."),
+    agent(
+      "La prueba solo cubría el inicio de sesión inicial. Añadamos otra para la vuelta a la aplicación.",
+    ),
+  ]),
   chat(
     "french-pagination",
     "Valider le correctif de pagination",
     "claude-code",
     "workstation",
-    projects.billing,
+    places.billing,
     17.2,
     [
       user("J’ai corrigé le calcul du décalage dans la liste des commandes."),
       agent("Ajoutons un test pour le cas où la dernière page ne contient qu’une commande."),
     ],
   ),
-  chat("chinese-token-update", "更新身份验证令牌", "opencode", "laptop", projects.mobile, 20.1, [
+  chat("chinese-token-update", "更新身份验证令牌", "opencode", "laptop", places.mobile, 20.1, [
     user("我们更新了身份验证令牌。移动端需要重新登录吗？"),
     agent("先用测试账号走一遍更新流程，确认现有会话是否仍然有效。"),
   ]),
@@ -475,7 +365,7 @@ const ownChats: readonly DemoChat[] = [
     "認証トークンの更新手順",
     "cursor",
     "workstation",
-    projects.mobile,
+    places.mobile,
     21.3,
     [
       user("認証トークンの更新手順を見直した。次のリリースで確認したい。"),
@@ -484,6 +374,6 @@ const ownChats: readonly DemoChat[] = [
   ),
 ];
 export const chats: readonly DemoChat[] = [
-  ...subagentChats(projects.storefront, projects.mobile),
+  ...subagentChats(places.storefront, places.mobile),
   ...ownChats,
 ];
