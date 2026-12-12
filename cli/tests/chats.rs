@@ -245,7 +245,12 @@ async fn cli_lists_and_searches_a_project_with_its_worktree() {
         fixture.service.seed(&ran_in(id, folder)).await;
     }
 
-    let key = format!("machine:{}", notes.to_str().unwrap());
+    // Mash names a folder by its key (forward slashes, a Windows drive
+    // lowercased, no `\\?\` prefix); Rust canonicalises differently there.
+    let key = format!(
+        "machine:{}",
+        mash_model::project::folder(notes.to_str().unwrap()).unwrap()
+    );
     for wanted in ["notes", key.as_str()] {
         let listed = fixture.json(&["list-chats", "--project", wanted]);
         let mut chats: Vec<(String, String, String)> = listed["chats"]
