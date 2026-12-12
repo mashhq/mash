@@ -82,7 +82,7 @@ behind `recall_records`, counted on the last line. Run `mash status` inside
 the project to see how much of the budget its memory uses:
 
 ```text
-Memory for repository git@github.com:you/project.git: 32 in force · 2 to review · session index 3041 of 3072 bytes · 7 not listed: use recall_records
+Memory for project (repository git@github.com:you/project.git): 32 in force · 2 to review · session index 3041 of 3072 bytes · 7 not listed: use recall_records
 ```
 
 When records are left out, replace older ones that no longer hold (see
@@ -209,6 +209,41 @@ Choose a machine in the dashboard to inspect its memory and supporting chats.
 [Read a record's source](dashboard.md#inspect-conversation-records)
 
 In the terminal, run `mash memory --all-machines` to include the service group.
+
+### Projects: renamed repositories, worktrees and moved folders
+
+Memory belongs to a project: a repository, known by its address in any
+spelling (`https://github.com/you/atlas.git`, `git@github.com:you/atlas` and
+`you/atlas` are one), or a folder on one machine when there is no
+repository. Each record keeps the address or folder it was saved under, and
+reads name its project beside it.
+
+- **A renamed or transferred repository** keeps its memory. When chats in one
+  folder on one machine move to a new address that kept the repository's name
+  or its owner (`you/atlas` becoming `team/atlas`, or `you/atlas` becoming
+  `you/globe`), Mash joins the old address to the new one by itself. The
+  first session after the rename already recalls what was saved before it.
+  `mash status` names the project and the earlier addresses its memory is
+  also saved under.
+- **A Git worktree** recalls its main checkout's memory: it has the same
+  `origin`, and Mash takes its folder for the main checkout's.
+- **Anything else is joined by hand**: a fork, a repository whose name and
+  owner both changed, a folder without a repository, or a folder that moved.
+  `mash doctor` names the cases it sees, with the step to take. Ask your
+  agent, for example “Make kojah/atlas part of team/globe in Mash”; it uses
+  the `projects` tool, and the link is one entry that changes nothing saved,
+  so detaching it undoes it.
+- **Records saved in the wrong place** move. Ask “Move the decisions saved
+  under /home/you/scratch to the atlas project” or “Make this chat's notes
+  part of the project”. The agent shows what would move, such as “7
+  decisions, 2 preferences from /home/you/scratch to github.com/you/atlas”,
+  and moves nothing until you agree. A moved record keeps its statement,
+  sources and review, and its history shows where it came from, so moving it
+  back undoes the move. Records any of your machines saved move to a
+  repository or to your personal memory; a folder or a chat is one machine's,
+  so only that machine's records move there.
+
+The dashboard's project pages come in a later release.
 
 ## Back up records
 
