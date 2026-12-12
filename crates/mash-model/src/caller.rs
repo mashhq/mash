@@ -18,6 +18,8 @@ pub const CLIENT_HEADER: &str = "x-mash-client";
 pub const CLIENT_VERSION_HEADER: &str = "x-mash-client-version";
 /// The calling agent's ID for its session: the chat the request serves.
 pub const SESSION_HEADER: &str = "x-mash-caller-session";
+/// The local usage call this request belongs to; not an authentication value.
+pub const CALL_HEADER: &str = "x-mash-call";
 
 /// The longest value any of these headers may carry.
 pub const MAX_VALUE: usize = 128;
@@ -101,6 +103,7 @@ pub struct Caller {
     pub client: Option<String>,
     pub client_version: Option<String>,
     pub session: Option<String>,
+    pub call_id: Option<String>,
 }
 
 impl Caller {
@@ -115,6 +118,7 @@ impl Caller {
             (CLIENT_HEADER, self.client.clone()),
             (CLIENT_VERSION_HEADER, self.client_version.clone()),
             (SESSION_HEADER, self.session.clone()),
+            (CALL_HEADER, self.call_id.clone()),
         ]
         .into_iter()
         .filter_map(|(name, value)| Some((name, value.as_deref().and_then(text)?)))
@@ -135,6 +139,7 @@ impl Caller {
             client: value(CLIENT_HEADER),
             client_version: value(CLIENT_VERSION_HEADER),
             session: value(SESSION_HEADER),
+            call_id: value(CALL_HEADER),
         }
     }
 }
@@ -185,6 +190,7 @@ mod tests {
             client: Some("claude-code".into()),
             client_version: Some("2.1.0".into()),
             session: Some("0b7e2c1a-session".into()),
+            call_id: Some("example-call".into()),
         };
         let sent: HashMap<&str, String> = caller.headers().into_iter().collect();
         let read = Caller::from_headers(|name| sent.get(name).map(String::as_bytes));

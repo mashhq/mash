@@ -27,6 +27,7 @@ async fn postgres_project_lookup_empty_recalls_and_usage_retention() {
             client_version: None,
             mash_version: None,
             caller_session: None,
+            call_id: None,
             query: None,
             parameters: serde_json::json!({"scope": {"kind": "repository", "identity": KOJAH}}),
             outcome: Outcome::Ok,

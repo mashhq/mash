@@ -172,7 +172,7 @@ fn a_version_two_log_gains_the_chat_of_each_result() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 3);
+    assert_eq!(version, 4);
     let kept: (String, Option<String>) = connection
         .query_row("SELECT id, chat_id FROM call_results", [], |row| {
             Ok((row.get(0)?, row.get(1)?))

@@ -240,6 +240,7 @@ impl Asking {
             client_version: self.said.client_version,
             mash_version: self.mash_version,
             caller_session: self.said.session,
+            call_id: self.said.call_id,
             query: read.query.map(|query| redaction::Policy::ON.text(&query)),
             parameters: read.parameters,
             outcome,

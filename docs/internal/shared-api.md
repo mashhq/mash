@@ -185,7 +185,8 @@ search (`/v1/search/typing`) and the dashboard's whole catalogue
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody
 asked for.
 Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
-`crates/mash-sync/src/history/usage.rs` and schema 27.
+`crates/mash-sync/src/history/usage.rs`, schema 27 and schema 37's nullable
+`call_id` addition.
 
 - **Caller.** The machine comes from the credential and its release from
   `x-mash-version`. Four optional headers (`mash_model::caller`) say the rest:
@@ -204,6 +205,18 @@ Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
   `CLAUDE_CODE_SESSION_ID`, which Claude Code gives the commands and MCP
   servers it starts, else `CODEX_THREAD_ID`, which Codex gives its shell
   commands; the dashboard never sends one.
+- **Local call.** The optional `x-mash-call` header uses the same printable
+  ASCII, trimming and 128-byte bound as the caller headers. Missing or invalid
+  values become null. It is diagnostic data, never authorization or an
+  idempotency key. A local trace generates a random 128-bit hex ID before its
+  requests and carries it through async, blocking and explicitly carried
+  tasks; concurrent traces have separate IDs even with the pooled HTTP client.
+  The local `calls.call_id` and service `usage.call_id` expose the same value.
+  If randomness is unavailable, the call proceeds without an ID. Schema 37
+  appends the column to the released usage view; SQLite usage schema 4 adds
+  it locally. Neither old row set is backfilled. The header changes no typed
+  route, protocol number or protocol-2 fixture. One local call may issue many
+  reads, each with its own service event ID and the same call ID.
 - **What an event keeps.** Query words (masked with the credential masking
   used for displayed history, at most 4 KiB), the other request fields
   without text, vectors or the IDs a reference already holds (at most 4 KiB),
@@ -243,6 +256,38 @@ Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
   portable, replayable canonical history of one machine, and the log is an
   operational record of reads across machines whose references may not exist
   in the restoring service. It is not searched or replayed into Qdrant.
+
+To compare offered search candidates with the client's final ranking, read
+the service through its scoped analytics API, for example with `mash query
+--sql` and this SQL (no chat or query text):
+
+```sql
+SELECT u.call_id,u.node,u.id AS usage_id,r.node AS result_node,
+       r.chat_id,r.message_id,r.rank,r.via
+FROM usage u JOIN usage_results r
+  ON (r.usage_source_id,r.usage_id)=(u.source_id,u.id)
+WHERE u.operation='search' AND u.call_id IS NOT NULL
+ORDER BY u.occurred_at DESC,r.position LIMIT 100
+```
+
+On the originating machine, query `~/.mash/usage.sqlite3` with SQLite:
+
+```sql
+SELECT c.call_id,c.node,r.node AS result_node,r.id,r.position,
+       r.score,r.fusion_score,r.rerank_score
+FROM calls c JOIN call_results r ON r.call_id=c.id
+WHERE c.call_id IS NOT NULL ORDER BY c.id DESC,r.position LIMIT 100;
+```
+
+The person or their script joins these outputs on the text `call_id`, then
+matches machine-qualified result IDs; the service never reads the local
+file or joins the logs. SQLite's `call_results.call_id` remains an integer
+foreign key to `calls.id`, distinct from the shared `calls.call_id`. Keep the
+service event ID when a call made several reads. Null IDs, independently
+disabled recording, failed requests, dropped events and retention can leave
+unmatched rows, and both result lists are bounded. The local log stays on
+one machine; this correlation sends only its random ID with the ordinary
+request, never its final scores or query diagnostics.
 
 ## Search and result context
 

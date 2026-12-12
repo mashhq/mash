@@ -135,6 +135,40 @@ a plain SQLite file you can query yourself.
 - Delete everything recorded with `mash usage clear`. It asks first; pass
   `--yes` in a script. It also clears the service's log below.
 
+### Compare service candidates with the final ranking
+
+The two logs share a random `call_id`. It identifies one local call without
+containing chat text, a machine name or credentials. Mash sends that ID with
+the call's service requests; the local log itself stays on this computer.
+You or a script can read both logs and match their non-null `call_id` values.
+The service never opens your local SQLite file or performs that join.
+
+Read the service's search candidates through Mash:
+
+```sh
+mash query --sql 'SELECT u.call_id,u.node,u.id AS usage_id,r.node AS result_node,r.chat_id,r.message_id,r.rank,r.via
+FROM usage u JOIN usage_results r ON (r.usage_source_id,r.usage_id)=(u.source_id,u.id)
+WHERE u.operation = '\''search'\'' AND u.call_id IS NOT NULL
+ORDER BY u.occurred_at DESC,r.position LIMIT 100'
+```
+
+On the computer that made the call, read the final ranking and scores:
+
+```sh
+sqlite3 -header -csv ~/.mash/usage.sqlite3 'SELECT c.call_id,c.node,r.node AS result_node,r.id,r.position,r.score,r.fusion_score,r.rerank_score
+FROM calls c JOIN call_results r ON r.call_id=c.id
+WHERE c.call_id IS NOT NULL ORDER BY c.id DESC,r.position LIMIT 100;'
+```
+
+Here `call_results.call_id` is the local numeric row reference; `calls.call_id`
+is the shared text ID. Match that text ID first, then the result's machine and
+chat ID to compare positions. A local call can make several service reads,
+so several service events can share an ID. Older rows and older clients have
+no shared ID; failures before a request, disabled recording, retention and
+dropped log entries can also leave a call on only one side. Each log bounds
+the results it keeps, so these rows are diagnostic evidence, not a complete
+record of every candidate or proof that an agent used a result.
+
 ### The service's log of history reads
 
 The Mash service keeps its own log of the history reads it answers: each

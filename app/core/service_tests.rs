@@ -77,6 +77,60 @@ async fn service_core_reads_own_machine_and_preserves_chat_window() {
 }
 
 #[tokio::test]
+async fn service_core_sends_the_id_stored_in_the_local_call() {
+    use crate::usage::{self, Started, Surface, Trace};
+    let received = Arc::new(Mutex::new(Vec::<String>::new()));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let root = tempfile::tempdir().unwrap();
+    let paths = paths(root.path(), listener.local_addr().unwrap());
+    let captured = received.clone();
+    let app = Router::new().route(
+        "/v1/view",
+        post(move |headers: axum::http::HeaderMap| {
+            let captured = captured.clone();
+            async move {
+                captured.lock().unwrap().push(
+                    headers[mash_model::caller::CALL_HEADER]
+                        .to_str()
+                        .unwrap()
+                        .into(),
+                );
+                Json(json!({"chat":null,"messages":[{
+                    "id":"message","ordinal":0,"role":"user","content":"fixture","created_at":null
+                }]}))
+            }
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let trace = Trace::default();
+    let started = Started::now();
+    trace
+        .scope(execute(Request {
+            paths: paths.clone(),
+            operation: Operation::View {
+                id: "message".into(),
+                context: 0,
+                node: None,
+            },
+        }))
+        .await
+        .unwrap();
+    let mut call = started.call(Surface::Mcp, "view", json!({}));
+    call.traced(&trace);
+    let expected = call.call_id.clone().unwrap();
+    let configuration = paths.config.unwrap();
+    usage::record(&configuration, call);
+    assert!(usage::flush(std::time::Duration::from_secs(5)));
+    let log = rusqlite::Connection::open(usage::path_for(&configuration)).unwrap();
+    let stored: String = log
+        .query_row("SELECT call_id FROM calls", [], |row| row.get(0))
+        .unwrap();
+    assert_eq!(stored, expected);
+    assert_eq!(*received.lock().unwrap(), vec![expected]);
+    server.abort();
+}
+
+#[tokio::test]
 async fn service_core_outage_fails_reads_search_and_forget_without_local_state() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let root = tempfile::tempdir().unwrap();

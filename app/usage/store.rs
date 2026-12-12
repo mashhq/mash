@@ -8,7 +8,7 @@ use super::Call;
 use crate::AppError;
 use rusqlite::{Connection, OptionalExtension, params};
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 
 /// The tables are internal and may change between versions. The `calls` and
 /// `call_results` views are the documented surface people query (see
@@ -72,10 +72,16 @@ CREATE INDEX call_rows_caller ON call_rows (caller_session, at_ms);
 /// Version 3 keeps the chat a returned message or attachment belongs to, so
 /// forgetting a chat finds every call that returned part of it, and indexes
 /// what forgetting looks up.
-const VERSION_3: &str = "
+pub(super) const VERSION_3: &str = "
 ALTER TABLE result_rows ADD COLUMN chat_id TEXT;
 CREATE INDEX result_rows_named ON result_rows (item_id);
 CREATE INDEX result_rows_chat ON result_rows (chat_id) WHERE chat_id IS NOT NULL;
+";
+
+/// Version 4 links a call to the service requests made while serving it.
+pub(super) const VERSION_4: &str = "
+ALTER TABLE call_rows ADD COLUMN call_id TEXT;
+CREATE INDEX call_rows_call ON call_rows (call_id) WHERE call_id IS NOT NULL;
 ";
 
 /// The views over the current tables; a migration drops and recreates them.
@@ -106,7 +112,8 @@ CREATE VIEW calls AS SELECT
     node,
     platform,
     caller_session,
-    details
+    details,
+    call_id
 FROM call_rows;
 CREATE VIEW call_results AS SELECT
     call_id,
@@ -181,9 +188,10 @@ fn migrate(connection: &Connection) -> Result<(), AppError> {
         .map_err(|error| io(&error))?;
     let upgraded = version(connection).and_then(|version| {
         let steps = match version {
-            0 => format!("{SCHEMA} {VERSION_2} {VERSION_3} {VIEWS}"),
-            1 => format!("{VERSION_2} {VERSION_3} {VIEWS}"),
-            2 => format!("{VERSION_3} {VIEWS}"),
+            0 => format!("{SCHEMA} {VERSION_2} {VERSION_3} {VERSION_4} {VIEWS}"),
+            1 => format!("{VERSION_2} {VERSION_3} {VERSION_4} {VIEWS}"),
+            2 => format!("{VERSION_3} {VERSION_4} {VIEWS}"),
+            3 => format!("{VERSION_4} {VIEWS}"),
             _ => String::new(),
         };
         let stamp = if steps.is_empty() {
@@ -244,9 +252,9 @@ pub(super) fn insert(
                 "INSERT INTO call_rows (at_ms, surface, client, client_version, tool, arguments,
                  outcome, error_kind, error_message, duration_ms, result_count, response_bytes,
                  results_total, session, process_id, build, cwd, node, platform, caller_session,
-                 details)
+                 details, call_id)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                 ?18, ?19, ?20, ?21)",
+                 ?18, ?19, ?20, ?21, ?22)",
             )
             .and_then(|mut statement| {
                 statement.execute(params![
@@ -274,6 +282,7 @@ pub(super) fn insert(
                     row.details
                         .as_ref()
                         .and_then(|details| serde_json::to_string(details).ok()),
+                    row.call_id,
                 ])
             })
             .map_err(|error| io(&error))?;

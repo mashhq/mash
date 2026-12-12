@@ -45,6 +45,7 @@ fn event(identity: &Identity, at_ms: i64, results: Vec<Reference>) -> Event {
         client_version: Some("2.1.0".into()),
         mash_version: Some("0.5.0".into()),
         caller_session: Some("session-1".into()),
+        call_id: None,
         query: Some("deploy steps".into()),
         parameters: serde_json::json!({"days": 7}),
         outcome: Outcome::Ok,

@@ -72,6 +72,9 @@ impl Outcome {
 /// One recorded call.
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct Call {
+    /// Opaque ID shared with the service's usage event, when available.
+    #[serde(default)]
+    pub call_id: Option<String>,
     /// When the call started, in milliseconds since the Unix epoch.
     pub at_ms: i64,
     pub surface: Surface,
@@ -146,6 +149,7 @@ impl Started {
             i64::try_from(since.as_millis()).unwrap_or(i64::MAX)
         });
         Call {
+            call_id: call_id(),
             at_ms,
             surface,
             client: None,
@@ -185,6 +189,7 @@ impl Call {
 
     /// Keep what the core noted in `trace` while it served the call.
     pub fn traced(&mut self, trace: &Trace) {
+        self.call_id.clone_from(&trace.call_id);
         let mut details = trace.take();
         self.node = details.node.take();
         self.details = Some(details);
@@ -199,6 +204,14 @@ impl Call {
         }
         self.result_count = result_count(response);
     }
+}
+
+/// An independent random ID, with no machine, history or credential data.
+/// Failure to obtain randomness must not fail the call being diagnosed.
+fn call_id() -> Option<String> {
+    let mut bytes = [0; 16];
+    getrandom::fill(&mut bytes).ok()?;
+    Some(hex::encode(bytes))
 }
 
 /// How many results a response carries, for the responses that list some.
@@ -310,6 +323,7 @@ pub fn name_caller(surface: Surface, client: Option<(String, String)>) {
         client,
         client_version,
         session,
+        call_id: None,
     });
 }
 
@@ -377,6 +391,8 @@ fn scrub_text(text: &str) -> String {
         .collect()
 }
 
+#[cfg(test)]
+mod link_tests;
 #[cfg(test)]
 mod retention_tests;
 #[cfg(test)]

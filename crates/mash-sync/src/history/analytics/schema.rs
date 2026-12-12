@@ -40,7 +40,7 @@ pub fn schema() -> Schema {
         (
             "usage",
             "The usage log: each search, view or list of history the service answered, by the machine that asked.",
-            "source_id,id,occurred_at,operation,caller,client,client_version,mash_version,caller_session,query,parameters,outcome,error_kind,result_count,latency_ms,node",
+            "source_id,id,occurred_at,operation,caller,client,client_version,mash_version,caller_session,query,parameters,outcome,error_kind,result_count,latency_ms,node,call_id",
         ),
         (
             "usage_results",

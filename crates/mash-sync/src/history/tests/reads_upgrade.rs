@@ -51,7 +51,7 @@ async fn stored(scratch: &Scratch) -> serde_json::Value {
         "SELECT jsonb_build_object(
              'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
              'revisions',(SELECT jsonb_agg(to_jsonb(v)-'moved_from' ORDER BY record_id,revision) FROM mash.record_revisions v),
-             'usage',(SELECT jsonb_agg(to_jsonb(u) ORDER BY id) FROM mash.usage_events u))",
+             'usage',(SELECT jsonb_agg(to_jsonb(u)-'call_id' ORDER BY id) FROM mash.usage_events u))",
     )
     .fetch_one(&scratch.administrator)
     .await
@@ -83,8 +83,19 @@ async fn postgres_history_schema_30_adds_the_read_signal_views_and_keeps_every_r
         assert_eq!(ledger(scratch).await, applied());
         assert!(ledger(scratch).await.contains(&(30, true)));
         assert_eq!(stored(scratch).await, before);
-        // The released views keep every column in place.
-        assert_eq!(columns(scratch, "mash_analytics_v1.usage").await, usage);
+        // Schema 37 appends the optional call ID; every earlier column stays in place.
+        let mut linked_usage = usage;
+        linked_usage.push("call_id".into());
+        assert_eq!(
+            columns(scratch, "mash_analytics_v1.usage").await,
+            linked_usage
+        );
+        let linked: i64 =
+            sqlx::query_scalar("SELECT count(*) FROM mash.usage_events WHERE call_id IS NOT NULL")
+                .fetch_one(&scratch.administrator)
+                .await
+                .unwrap();
+        assert_eq!(linked, 0);
         // Schema 31 appends how a record reads once its reviews apply.
         let mut reviewed = records;
         reviewed.extend(
