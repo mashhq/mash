@@ -278,9 +278,32 @@ table of contents):
 **Openings and titles.** A chapter carries `opening`: its first substantive
 request, masked whole by the service's response policy (and again by the
 client's output masking) before it is cut at a word to about 70 characters.
-It is a quote of what the person typed, never presented as a name. `title`
-is reserved for a name a model writes on request (a later change); nothing
-sets it yet. Long-run chapters have no opening.
+It is a quote of what the person typed, never presented as a name. Long-run
+chapters have no opening.
+
+**Summaries and titles.** `title`, `description` and the chat's `summary` are
+written only when the person presses Summarize in the dashboard
+(`POST /api/chapters/summarize`, `crates/mash-dash/src/summaries.rs`). The
+dashboard reads each chapter's first 24 messages and its last 12 through the
+masked chat pages, keeps the dialogue (5 lines from the start, 2 from the
+end, 320 characters each; no tool calls or output), and sends one request to
+the `[assistant]` service (`reflection_model`, else `model`; 8,000 reply
+tokens, 120 s, no tools). Chapters that already have a title are sent with it
+and only the others are named. The reply is checked (`check_names`: titles 3–60
+characters, descriptions 10–160, the summary 40–900, one line of plain text;
+exactly the untitled chapters, none twice, no repeated title); one correction
+names the failing fields; nothing is retried. What passes is sent to
+`POST /v1/chapters/names`, where the service recomputes the chapters, refuses
+(409) names whose boundaries are not the current ones, checks the text again,
+and replaces the chat's rows in `mash.chapter_names` (one per chapter, keyed by
+its first message with its last ordinal and size) and `mash.chapter_summaries`
+(with a digest of every chapter's boundaries) under the machine's write lock,
+only if the chat's fingerprint is still the one the chapters were found from.
+Reads attach a name to the chapter with the same boundaries and the summary
+only while the digest matches, masked under the response policy. The rows
+refer to the machine rather than the chat row, which every write of the chat
+replaces; `forget`, and reconciliation removing a chat's last source, delete
+them. They are not exported: they are a cache of the chat's own dialogue.
 
 **Usage log.** Reading chapters is not logged separately: the chat page and
 `view` that show them already are.

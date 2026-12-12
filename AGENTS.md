@@ -396,7 +396,12 @@ writes the monthly reflection: the model gets the month's measured context
 and only two of those lookups, reading a chat around a message or from its
 start and searching within the month, at most ten in all, then writes; Mash
 checks the draft and allows one correction turn naming the failing fields,
-and saves nothing that still fails. Never give it a tool that writes,
+and saves nothing that still fails. Mashy also writes a chat's summary and its
+chapters' titles, only when the person presses Summarize on that chat, under
+the same rules (the opt-in service, one bounded single-attempt request with
+one correction, untrusted output) and with only that chat's chapter excerpts,
+dialogue alone and masked; the service keeps them as a derived cache by
+chapter boundaries, and `forget` deletes them. Never give it a tool that writes,
 runs commands, reads files or reaches the network, and do not adopt an agent
 framework for it. The key stays server-side; lookups pass through output
 masking; requests are bounded, single-attempt and never retried. The one

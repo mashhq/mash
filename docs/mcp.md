@@ -50,8 +50,10 @@ chat's chapters: the places the conversation moved on, each with the message
 it starts at, its range of message positions and the request that opened it,
 quoted and masked like any other text Mash returns. Your agent can `view` a
 chapter's first message to read from there. The list is not a complete
-outline; chats of fewer than twelve turns have none. Reading chapters never
-calls a model.
+outline; chats of fewer than twelve turns have none. When you pressed
+**Summarize** on the chat in the dashboard, the chapters also carry Mashy's
+summary and each chapter's title and one-line description, while the chat
+still has those chapters. Reading chapters never calls a model.
 
 Searching does not refresh the index. If new chats are missing, run
 `mash index`; for ongoing updates, see

@@ -47,6 +47,16 @@ anew. A month whose chats changed keeps its writeup with **Write again**.
 `reflection_model` in [the configuration](configuration.md#the-dashboard-assistant)
 lets a stronger model write months. [Your month](insights.md#your-month)
 
+## Summarize a chat
+
+In a long chat, choose **Summarize** above **Where it moved on** in the side
+panel. Mashy writes a short summary of the chat and names each of its
+[chapters](dashboard.md#find-and-read-a-chat) with a title and one line. It reads only
+that chat's chapter excerpts and asks nothing else. Mash checks the answer,
+allows one correction, and keeps nothing that still fails. What passes is kept
+with the chat, so every dashboard and your agent's `view` show it until the
+chat changes those chapters. [Find and read a chat](dashboard.md#find-and-read-a-chat)
+
 ## Ask about a passage
 
 Select text in a transcript and choose **Ask Mashy**. The selection appears
@@ -84,8 +94,12 @@ Your question, recent turns from the conversation with Mashy, any passage
 you’ve pinned, and the chat text and memories Mashy looks up go to your
 configured model service. Writing a month sends its measured facts, its
 chat titles and first prompts, a bounded sample of its messages and what up
-to ten lookups read. By default, Mash masks recognizable credentials in
-lookup results. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
+to ten lookups read. **Summarize** sends that chat's title-less chapters as
+excerpts: for each chapter, the first few lines of its dialogue, starting with
+the request that opened it, and for a long chapter its last two lines, with no
+tool calls or tool output, each line cut short, plus the names already written
+for its other chapters. It sends nothing until you press it. By default, Mash
+masks recognizable credentials in lookup results and excerpts. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between
 dashboard pages. Reloading or closing the tab clears it. Choose **Start over**
