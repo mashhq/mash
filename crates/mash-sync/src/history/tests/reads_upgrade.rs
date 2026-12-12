@@ -96,10 +96,9 @@ async fn postgres_history_schema_30_adds_the_read_signal_views_and_keeps_every_r
             ]
             .map(str::to_owned),
         );
-        assert_eq!(
-            columns(scratch, "mash_analytics_v1.memory_records").await,
-            reviewed
-        );
+        // Later schemas may append after them; earlier ones stay in place.
+        let now = columns(scratch, "mash_analytics_v1.memory_records").await;
+        assert_eq!(now[..reviewed.len().min(now.len())], reviewed[..]);
         // The restricted reader sees the new views and still not the table.
         let granted: Vec<(String, bool)> = sqlx::query_as(
             "SELECT relation, has_table_privilege('mash_analytics_reader', relation, 'SELECT')
