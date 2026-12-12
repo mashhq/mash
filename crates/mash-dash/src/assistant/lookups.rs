@@ -173,7 +173,7 @@ fn quoted(text: &str) -> String {
 }
 
 /// At most `limit` characters of `text`.
-pub(super) fn clip(text: &str, limit: usize) -> String {
+pub(crate) fn clip(text: &str, limit: usize) -> String {
     match text.char_indices().nth(limit) {
         Some((end, _)) => format!("{}…", &text[..end]),
         None => text.to_owned(),
@@ -648,7 +648,7 @@ static WRAPPED: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock:
 
 /// What a message says, when it is dialogue: tool calls, tool output, an
 /// agent's notes to itself and harness text are not.
-fn said(message: &crate::storage::Message) -> Option<(&'static str, String)> {
+pub(crate) fn said(message: &crate::storage::Message) -> Option<(&'static str, String)> {
     let who = match message.role.as_str() {
         "user" => "reader",
         "assistant" => "agent",

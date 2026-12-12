@@ -41,6 +41,7 @@ mod services;
 mod settings;
 mod setup;
 mod startup;
+mod summaries;
 mod usage;
 
 pub use assets::has_web_dashboard;
@@ -89,8 +90,8 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
     };
     let router = project_changes::routes(insights::routes(project_choices::routes(
         settings::routes(review::routes(history::routes(setup::routes(
-            assistant::routes(live::routes(services::routes(server::routes(
-                aide::axum::ApiRouter::new(),
+            assistant::routes(live::routes(summaries::routes(services::routes(
+                server::routes(aide::axum::ApiRouter::new()),
             )))),
         )))),
     )))

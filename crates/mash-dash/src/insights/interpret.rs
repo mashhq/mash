@@ -140,7 +140,7 @@ pub(super) fn permit(state: &Dash) -> Result<tokio::sync::SemaphorePermit<'_>, A
 }
 
 /// The configuration with Mashy's model service and key, when Mashy is on.
-pub(super) async fn assistant(
+pub(crate) async fn assistant(
     state: &Dash,
 ) -> Result<(config::ResolvedConfig, config::Assistant, String), AppError> {
     let path = state.paths.config.clone();
