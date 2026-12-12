@@ -249,6 +249,13 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
     let plain: Value = service.json("record", SECOND, &lookup).await;
     assert_eq!(plain.get("reads"), None);
 
+    index_listing_is_no_read(&service, request).await;
+    service.cleanup().await;
+}
+
+/// Listing the index is recorded in the usage log but reads no record.
+async fn index_listing_is_no_read(service: &Service, request: mash_app::records::recall::Request) {
+    use mash_app::records::recall;
     // Listing the index, as `mash status` does, is recorded but asks for no
     // record: it adds no read to the signal and is not a miss.
     let index = recall::Request {
@@ -279,5 +286,4 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
         signal.rows,
         vec![vec![Scalar::Integer(1)], vec![Scalar::Integer(0)]]
     );
-    service.cleanup().await;
 }
