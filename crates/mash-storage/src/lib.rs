@@ -10,6 +10,7 @@ use mash_model::{
 pub use mash_silver as silver;
 
 pub mod chat_catalog;
+pub mod projects;
 pub mod records;
 pub mod search_filter;
 pub mod search_query;
