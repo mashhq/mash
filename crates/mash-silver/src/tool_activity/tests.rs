@@ -12,6 +12,7 @@ fn entry(id: &str, parent: Option<&str>, at: Option<i64>, activity: Activity) ->
         created_at: at,
         activity,
         kind: None,
+        result_name: None,
     }
 }
 
@@ -292,4 +293,27 @@ proptest::proptest! {
             );
         }
     }
+}
+
+#[test]
+fn a_result_only_row_takes_the_name_its_provider_records_on_the_result() {
+    let mut output = entry("result", None, None, returned("a"));
+    output.result_name = Some("list_artifacts".into());
+    let rows = derive(vec![output, entry("other", None, None, returned("b"))]);
+    let observed = rows
+        .iter()
+        .map(|row| (row.pairing_status, row.tool_name.as_deref()))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        observed,
+        [
+            (PairingStatus::ResultOnly, None),
+            (PairingStatus::ResultOnly, Some("list_artifacts")),
+        ]
+    );
+    // A call's own name decides a paired row.
+    let mut result = entry("result", None, None, returned("a"));
+    result.result_name = Some("other".into());
+    let paired = derive(vec![entry("call", None, None, call("a")), result]).remove(0);
+    assert_eq!(paired.tool_name.as_deref(), Some("shell"));
 }

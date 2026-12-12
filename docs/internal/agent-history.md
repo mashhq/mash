@@ -192,13 +192,24 @@ further scoping. The flat measurement prefers a result with duration, a call
 with duration, a result observation, then a call observation. It takes one whole
 observation and never combines unrelated recorded timestamps. The two
 endpoint fields hold only what the agent recorded, never an estimate. Names and native tool
-kinds belong to the call. Further filtering of an already ambiguous snapshot
+kinds belong to the call, except on a row stored without one whose result names its
+tool, as a Codex `functionCallOutput` does. Further filtering of an already ambiguous snapshot
 keeps that ambiguity because excluded ancestry cannot establish a unique pair.
 
 Older Codex canonical tool envelopes retain `durationMs` and status in their
 stored content. The reader recovers those fields with the typed item decoder,
 including from imported archives, without opening provider files. Fields that
 were discarded before reaching canonical storage still need provider replay.
+
+Codex paginated history records a tool's name only on items that call a named
+tool: `mcpToolCall`, `dynamicToolCall` and `collabAgentToolCall` carry `tool`,
+and `functionCallOutput` carries `name`. `commandExecution`, `fileChange`,
+`webSearch` and `imageGeneration` carry none, so their item type is their tool
+name, as Codex writes it; Mash never maps them to the model-facing names of a
+Codex version (`exec`, `shell`, `apply_patch`). Rollout `function_call` and
+`custom_tool_call` records carry `name`. Interpretation version 7 introduced
+these names; the service also recovers them from stored envelopes whenever it
+derives a chat's tool rows, which happens when the chat is written.
 
 PostgreSQL stores chats, messages, and turns in separate tables. Chat provenance
 and message fingerprints live on their canonical rows; ingestion checkpoints and

@@ -22,6 +22,9 @@ pub struct Entry {
     pub created_at: Option<i64>,
     pub activity: crate::tools::Activity,
     pub kind: Option<String>,
+    /// The tool a result-only provider item names, where the provider records
+    /// it on the result rather than on a call.
+    pub result_name: Option<String>,
 }
 
 #[derive(Clone, Copy)]
@@ -200,7 +203,9 @@ fn row(
         call_id: called
             .and_then(|call| call.call_id.clone())
             .or_else(|| returned.and_then(|result| result.call_id.clone())),
-        tool_name: called.and_then(|call| call.name.clone()),
+        tool_name: called
+            .and_then(|call| call.name.clone())
+            .or_else(|| result.and_then(|endpoint| entries[endpoint.entry].result_name.clone())),
         tool_kind: call.and_then(|endpoint| entries[endpoint.entry].kind.clone()),
         call_message_id: call.map(|endpoint| entries[endpoint.entry].id.clone()),
         result_message_id: result.map(|endpoint| entries[endpoint.entry].id.clone()),
