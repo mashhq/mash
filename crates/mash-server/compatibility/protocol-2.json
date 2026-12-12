@@ -4788,6 +4788,438 @@
         ],
         "type": "string"
       },
+      "Project": {
+        "properties": {
+          "aliases": {
+            "description": "What else it is known by: earlier addresses first, then folders.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectAlias"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "description": "Chats and live records under its key or any alias, across the group.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "records": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "aliases",
+          "chats",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ProjectAlias": {
+        "description": "One alias: an earlier address, a fork or a folder that belongs to a\nproject.",
+        "properties": {
+          "created_at": {
+            "description": "Unix milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "identifier": {
+            "$ref": "#/components/schemas/ProjectIdentifier"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSource"
+              }
+            ],
+            "description": "`detected` for a rename Mash saw; `confirmed` for one the person made."
+          }
+        },
+        "required": [
+          "identifier",
+          "source",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ProjectCase": {
+        "description": "A folder whose chats ran under repository addresses that are not one\nproject: worth a look, and joined only by the person.",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "The projects seen there, the one of the newest chat last.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSeen"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "node_id",
+          "folder",
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectChange": {
+        "description": "One of the person's decisions about a project, from any machine of the\ngroup. Each names the state it wants, so sending it twice is safe.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Make an address or a folder part of a project: one alias.",
+            "properties": {
+              "action": {
+                "const": "join",
+                "type": "string"
+              },
+              "identifier": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              },
+              "project": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectIdentifier"
+                  }
+                ],
+                "description": "The project: its repository address in any spelling, or a\nfolder for a project without a repository, such as the folder a\nmoved folder now is."
+              }
+            },
+            "required": [
+              "action",
+              "identifier",
+              "project"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Remove an alias. An address Mash joined by itself then stands alone\nand is not joined again.",
+            "properties": {
+              "action": {
+                "const": "detach",
+                "type": "string"
+              },
+              "identifier": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              }
+            },
+            "required": [
+              "action",
+              "identifier"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Set the project's name, colour and icon; null clears one.",
+            "properties": {
+              "action": {
+                "const": "describe",
+                "type": "string"
+              },
+              "colour": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectColour"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TopicIcon"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "name": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              }
+            },
+            "required": [
+              "action",
+              "project"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProjectChanged": {
+        "properties": {
+          "changed": {
+            "description": "False when everything already was as asked.",
+            "type": "boolean"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project the change concerned, as it is now."
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "type": "object"
+      },
+      "ProjectColour": {
+        "description": "A colour from the dashboard's palette roles.",
+        "enum": [
+          "chart-1",
+          "chart-2",
+          "chart-3",
+          "chart-4",
+          "chart-5",
+          "chart-6",
+          "chart-7",
+          "chart-8"
+        ],
+        "type": "string"
+      },
+      "ProjectIdentifier": {
+        "description": "An identifier as callers name it and answers show it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A repository address in any spelling; answers give its key, such as\n`github.com/owner/name`.",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "repository",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "address"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An absolute folder on one machine.",
+            "properties": {
+              "kind": {
+                "const": "folder",
+                "type": "string"
+              },
+              "node_id": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node_id",
+              "path"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProjectListRequest": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "ProjectListing": {
+        "properties": {
+          "cases": {
+            "description": "Folders seen under addresses that are not one project.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectCase"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "description": "Most records first.",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "More exist than the answer carries.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectObserved": {
+        "description": "The project a place belongs to.",
+        "properties": {
+          "also": {
+            "description": "The other repository addresses that are part of it: where earlier\nmemory was saved.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProjectPlace": {
+        "additionalProperties": false,
+        "description": "Where a client is: the checkout it runs in, read with the user's own\n`git`. The machine is the one the request's credential names.",
+        "properties": {
+          "folder": {
+            "description": "The checkout's top folder.",
+            "type": "string"
+          },
+          "main_folder": {
+            "description": "The main checkout, when `folder` is a linked Git worktree of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "The address of the `origin` remote.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "type": "object"
+      },
+      "ProjectReference": {
+        "description": "A project as it appears beside a record: its key, and the name, colour\nand icon the person gave it. Without a name it is called after its\nrepository.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the fixed list of topic icons."
+          },
+          "key": {
+            "description": "The repository address key, such as `github.com/owner/name`, or\n`machine:path` for a project that is a folder.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProjectSeen": {
+        "description": "One project a folder was seen under.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "records": {
+            "description": "Live records saved under it or its aliases.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ProjectSource": {
+        "description": "Whether Mash's rules or the person attached something.",
+        "enum": [
+          "detected",
+          "confirmed"
+        ],
+        "type": "string"
+      },
       "Provenance": {
         "additionalProperties": false,
         "properties": {
@@ -5407,6 +5839,17 @@
           "owner": {
             "type": "string"
           },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it belongs to, resolved from its scope when it is read:\n`scope` stays the address or folder it was saved under."
+          },
           "reads": {
             "anyOf": [
               {
@@ -5524,6 +5967,161 @@
             "type": "string"
           }
         ]
+      },
+      "RecordMoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "Records saved, as they read now, at or after this time (Unix ms).",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "before": {
+            "description": "And before this time.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirm": {
+            "description": "The `revision` of the preview being confirmed. Without it nothing\nmoves and the answer is the preview.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records saved under this scope, or under any address or folder of\nthe project it belongs to. Give `ids`, `from` or both."
+          },
+          "ids": {
+            "description": "These records, by ID, whichever machine saved them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              }
+            ],
+            "description": "The scope they move to."
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "type": "object"
+      },
+      "RecordMoveSelected": {
+        "description": "One record a move selects, as it is before the move.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "node_id": {
+            "description": "The machine that saved it.",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "node_id",
+          "id",
+          "kind",
+          "scope",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "RecordMoved": {
+        "properties": {
+          "decisions": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "elsewhere": {
+            "default": 0,
+            "description": "Records the selection also matches that another machine saved, when\nthe target is a folder or a chat of the calling machine. They stay.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "moved": {
+            "description": "True once the records have moved; false for a preview.",
+            "type": "boolean"
+          },
+          "notes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "preferences": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "records": {
+            "description": "What the move selects.",
+            "items": {
+              "$ref": "#/components/schemas/RecordMoveSelected"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "description": "Names exactly this selection and target: pass it as `confirm`.",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "to",
+          "records",
+          "decisions",
+          "preferences",
+          "notes",
+          "revision",
+          "moved"
+        ],
+        "type": "object"
       },
       "RecordQueue": {
         "properties": {
@@ -5823,6 +6421,17 @@
           },
           "evidence_current": {
             "type": "boolean"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scope the record had before this revision moved it."
           },
           "recorded_at": {
             "format": "int64",
@@ -6143,6 +6752,17 @@
               "string",
               "null"
             ]
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project the scope belongs to. Its records are recalled whichever\nof its addresses or folders they were saved under; each keeps its own\n`scope`."
           },
           "records": {
             "items": {
@@ -9045,6 +9665,146 @@
         }
       }
     },
+    "/v1/projects": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListing"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/projects/change": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChange"
+              }
+            }
+          },
+          "description": "One of the person's decisions about a project, from any machine of the\ngroup. Each names the state it wants, so sending it twice is safe.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectChanged"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/projects/observe": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPlace"
+              }
+            }
+          },
+          "description": "Where a client is: the checkout it runs in, read with the user's own\n`git`. The machine is the one the request's credential names.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectObserved"
+                }
+              }
+            },
+            "description": "The project a place belongs to."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/query": {
       "post": {
         "requestBody": {
@@ -9401,6 +10161,32 @@
               }
             },
             "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/move": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordMoved"
+                }
+              }
+            },
+            "description": ""
           }
         }
       }

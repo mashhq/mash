@@ -12,6 +12,7 @@ use std::path::Path;
 
 mod copies;
 mod legacy;
+mod projects;
 use copies::processes;
 mod retention;
 pub(in crate::core) use retention::claude_cleanup_advice;
@@ -36,6 +37,8 @@ pub enum Check {
     Retention,
     /// The Mash Insights runtime of a service without containers here.
     Insights,
+    /// Folders seen under repository addresses that are not one project.
+    Projects,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -194,6 +197,9 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
                 });
             }
             findings.extend(rereads(&status.rereads));
+            if status.history.is_some() {
+                findings.extend(projects::cases(configuration).await);
+            }
             if status.history.is_some() && !status.ready {
                 let finding = Finding::found(
                     Check::Search,

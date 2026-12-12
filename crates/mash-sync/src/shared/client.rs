@@ -10,6 +10,7 @@ mod body;
 pub mod caller;
 mod contexts;
 pub mod ingestion;
+pub mod projects;
 mod query_error;
 mod reads;
 pub mod records;

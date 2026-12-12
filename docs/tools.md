@@ -427,6 +427,35 @@ history.
 </div>
 </details>
 
+## Group chats and records by project
+
+<details class="mash-tool write" id="tool-projects">
+<summary><span class="badge">WRITE</span><code>projects</code><span class="about">List the group's projects, link an address or folder to one, or move records to another scope; change something only when the person asks.</span></summary>
+<ul>
+<li>A project is a repository, keyed by its address in one spelling (github.com/owner/name), or a folder on one machine when there is no repository; records saved under a scope belong to its project on every machine.</li>
+<li>Link (join) says two things are the same: an alias makes an earlier address of the repository, a fork, a folder, or a folder that moved part of a project, and nothing is rewritten.</li>
+<li>Mash adds an alias by itself only for a rename: the same folder seen under a new address that kept the repository's name or owner. list shows each project's aliases, detected or confirmed, and cases: folders whose chats ran under addresses that are not one project. detach removes an alias (an address Mash had joined then stands alone and is not joined again). describe sets the project's name, colour and icon. move says records belong somewhere else: name them by records (IDs) or by from (a scope, with optional kind, after, before) and give to; the first call is a preview that counts and lists what would move and returns a revision, and nothing moves until the same call is repeated with confirm set to that revision, after the person agreed to the preview.</li>
+<li>A moved record gains a revision that keeps the scope it moved from, so moving it back undoes it; its statement, saved time, review state, evidence and confirmations are unchanged.</li>
+<li>Records of every machine move to an address or to personal; a folder or a chat is this machine's, so only its records move there and elsewhere counts the others.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>action</code><small>one of <code>join</code>, <code>detach</code>, <code>describe</code>, <code>move</code>, <code>list</code></small></span><span class="about">list (the default) reads; every other action is the person's decision. <small>Default <code>list</code>.</small></span></div>
+<div class="param"><span class="name"><code>after</code><small>whole number</small></span><span class="about">move: only records saved at or after this time (Unix ms).</span></div>
+<div class="param"><span class="name"><code>before</code><small>whole number</small></span><span class="about">move: and before this time.</span></div>
+<div class="param"><span class="name"><code>colour</code><small>one of <code>chart-1</code>, <code>chart-2</code>, <code>chart-3</code>, <code>chart-4</code>, <code>chart-5</code>, <code>chart-6</code>, <code>chart-7</code>, <code>chart-8</code></small></span><span class="about">describe: a palette colour; without it the colour is cleared.</span></div>
+<div class="param"><span class="name"><code>confirm</code><small>text</small></span><span class="about">move: the revision of the preview being confirmed. Without it the answer is the preview and nothing moves.</span></div>
+<div class="param"><span class="name"><code>from</code><small>object</small></span><span class="about">move: records saved under this scope or anything of its project.</span></div>
+<div class="param"><span class="name"><code>icon</code><small>one of <code>database</code>, <code>hard-drives</code>, <code>table</code>, <code>cloud-arrow-up</code>, <code>archive</code>, <code>lock</code>, <code>key</code>, <code>shield-check</code>, <code>rocket</code>, <code>git-branch</code>, <code>git-commit</code>, <code>terminal-window</code>, <code>bell</code>, <code>flag</code>, <code>arrows-clockwise</code>, <code>wrench</code>, <code>paint-brush</code>, <code>layout</code>, <code>device-mobile</code>, <code>chart-bar</code>, <code>sliders-horizontal</code>, <code>test-tube</code>, <code>bug</code>, <code>check-circle</code>, <code>lightning</code>, <code>gauge</code>, <code>heartbeat</code>, <code>magnifying-glass</code>, <code>funnel</code>, <code>book-open</code>, <code>pencil-simple</code>, <code>chat-text</code>, <code>users</code>, <code>handshake</code>, <code>list-checks</code>, <code>question</code>, <code>credit-card</code>, <code>receipt</code>, <code>clock</code>, <code>calendar-blank</code>, <code>hourglass</code>, <code>moon</code>, <code>globe</code>, <code>plugs-connected</code>, <code>package</code>, <code>code</code>, <code>broom</code>, <code>envelope-simple</code>, <code>dots-three-circle</code></small></span><span class="about">describe: a topic icon's name; without it the icon is cleared.</span></div>
+<div class="param"><span class="name"><code>identifier</code><small>object</small></span><span class="about">join, detach: a repository address in any spelling, or a machine and an absolute folder.</span></div>
+<div class="param"><span class="name"><code>kind</code><small>one of <code>decision</code>, <code>preference</code>, <code>note</code></small></span><span class="about">move: only records of this kind.</span></div>
+<div class="param"><span class="name"><code>name</code><small>text</small></span><span class="about">describe: the name; without it the project is called after its repository.</span></div>
+<div class="param"><span class="name"><code>project</code><small>object</small></span><span class="about">join, describe: the project, by its repository address in any spelling, or by a folder for a project without a repository.</span></div>
+<div class="param"><span class="name"><code>records</code><small>list of text</small></span><span class="about">move: these records, by ID, saved on any machine.</span></div>
+<div class="param"><span class="name"><code>to</code><small>object</small></span><span class="about">move: the scope the records move to.</span></div>
+</div>
+</details>
+
 ## Set up and maintain
 
 <details class="mash-tool read" id="tool-status">

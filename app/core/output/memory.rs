@@ -18,6 +18,9 @@ struct Memory<'a> {
     #[serde(skip_serializing_if = "str::is_empty")]
     rationale: &'a str,
     scope: &'a crate::records::Scope,
+    /// The project it belongs to; `scope` is what it was saved under.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    project: Option<&'a crate::projects::Reference>,
     review: crate::records::Review,
     recorded_by: &'a str,
     recorded_at: i64,
@@ -73,6 +76,7 @@ impl<'a> Memory<'a> {
             statement: &revision.body.statement,
             rationale: &revision.body.rationale,
             scope: &record.scope,
+            project: record.project.as_ref(),
             review: revision.body.review,
             recorded_by: &revision.body.recorded_by,
             recorded_at: revision.recorded_at,
@@ -143,6 +147,9 @@ pub(super) fn text(out: &mut String, page: &crate::records::Page) -> Result<(), 
                 scope(record.scope)
             ),
         );
+        if let Some(project) = record.project {
+            line(out, &format!("  Project: {}", safe(&project.name)));
+        }
         line(out, &format!("  Statement: {}", safe(record.statement)));
         if !record.rationale.is_empty() {
             line(out, &format!("  Why: {}", safe(record.rationale)));

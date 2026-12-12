@@ -7,9 +7,10 @@ impl Operation {
     /// The name its request is logged under.
     pub fn name(&self) -> &'static str {
         match self {
-            Self::RecordMutation(_) | Self::RecordReview(_) | Self::ExtractRecords(_) => {
-                "record_mutation"
-            }
+            Self::RecordMutation(_)
+            | Self::RecordReview(_)
+            | Self::ExtractRecords(_)
+            | Self::RecordMove(_) => "record_mutation",
             Self::Records(_)
             | Self::Record(_)
             | Self::RecallRecords(_)
@@ -17,6 +18,8 @@ impl Operation {
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_) => "records",
+            Self::Projects(_) => "projects",
+            Self::ProjectChange(_) => "project_change",
             Self::Init(_) => "init",
             Self::Index(_) => "index",
             Self::ListChats { .. } | Self::DashboardCatalog { .. } => "list_chats",
@@ -59,11 +62,14 @@ impl Operation {
     pub fn writes(&self) -> bool {
         match self {
             Self::Analytics(super::insights::Request::Report { request, .. }) => request.writes(),
+            // Without a confirm a move only previews.
+            Self::RecordMove(request) => request.confirm.is_some(),
             Self::Analytics(super::insights::Request::ReflectionSave(_))
             | Self::Index(_)
             | Self::RecordMutation(_)
             | Self::RecordReview(_)
             | Self::ExtractRecords(_)
+            | Self::ProjectChange(_)
             | Self::Forget { .. }
             | Self::ModelsInstall
             | Self::ServiceStart { .. }
@@ -81,6 +87,7 @@ impl Operation {
             | Self::RecordCapture(_)
             | Self::RecordMatches(_)
             | Self::ExtractionCheckpoint(_)
+            | Self::Projects(_)
             | Self::ListChats { .. }
             | Self::DashboardCatalog { .. }
             | Self::ChatContext { .. }

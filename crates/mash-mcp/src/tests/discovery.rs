@@ -151,6 +151,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "list_chats",
             "list_records",
             "models_install",
+            "projects",
             "query_analytics",
             "query_analytics_builder",
             "query_silver",

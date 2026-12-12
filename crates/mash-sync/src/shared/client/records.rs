@@ -75,3 +75,11 @@ pub async fn review(
 ) -> Result<records::Receipt, AppError> {
     post(config, Endpoint::RecordReview, request).await
 }
+
+/// Preview a move of records to another scope, or carry out a confirmed one.
+pub async fn relocate(
+    config: &SharedConfig,
+    request: &records::moving::Request,
+) -> Result<records::moving::Response, AppError> {
+    post(config, Endpoint::RecordMove, request).await
+}
