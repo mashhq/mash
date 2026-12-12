@@ -16,6 +16,7 @@ const blocks = [
   "AgentChecks",
   "AgentMark",
   "AgentSetupList",
+  "ChatChapters",
   "ChatPlace",
   "ChatRow",
   "ChatTrace",

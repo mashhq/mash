@@ -8,6 +8,7 @@ import { traceDemo } from "../demo/trace";
 import { usageDemo, usageFixture } from "../demo/usage";
 import { type Catalog, parseCatalog } from "../lib/api";
 import { type Group, groupChats } from "../lib/browse";
+import { type ChatChapters, parseChapters } from "../lib/chapters";
 import { activityQuery, defaultInsightFilters } from "../lib/insightQueries";
 import { parseResult } from "../lib/insights";
 import { type Project, type Projects, parseProjects } from "../lib/projects";
@@ -283,4 +284,83 @@ export function controlled(states: Readonly<Record<string, WireService["state"]>
     };
   });
   return required(parseMachines({ machines: [wire] })[0], "machine");
+}
+
+const storyHour = 3_600_000;
+/** A made-up long storefront chat's chapters; `titled` adds model-written names. */
+export function storyChapters(titled = false): ChatChapters {
+  const start = Date.UTC(2026, 11, 9, 13, 20);
+  const chapter = (
+    first: number,
+    last: number,
+    turns: number,
+    hours: number,
+    opening: string,
+    title: string,
+  ) => ({
+    message_id: `long-sign-in-${first}`,
+    first_ordinal: first,
+    last_ordinal: last,
+    messages: last - first + 1,
+    turns,
+    started_at: start + hours * storyHour,
+    boundary: first === 0 ? ("start" as const) : ("shift" as const),
+    opening,
+    ...(titled ? { title } : {}),
+  });
+  return parseChapters({
+    chat_id: "long-sign-in",
+    unit: "turns",
+    basis: "similarity",
+    chapters: [
+      chapter(
+        0,
+        41,
+        6,
+        0,
+        "Sign-out is unreliable: people stay signed in on other devices for days",
+        "Why sign-out fails",
+      ),
+      chapter(
+        42,
+        97,
+        9,
+        1.5,
+        "OK, go with the tokens. Keep the mobile app on the same scheme.",
+        "Short-lived tokens",
+      ),
+      chapter(
+        98,
+        130,
+        5,
+        19,
+        "can you check the refresh token rotation against the mobile keychain…",
+        "Mobile keychain storage",
+      ),
+      chapter(
+        131,
+        170,
+        4,
+        21,
+        "why does the checkout test fail after the token change",
+        "Checkout test failure",
+      ),
+    ],
+  });
+}
+
+/** One long agent run's chapters, which have no names without a model. */
+export function storyRunChapters(): ChatChapters {
+  return parseChapters({
+    chat_id: "invoice-run",
+    unit: "messages",
+    basis: "similarity",
+    chapters: [0, 23, 61].map((first, index, starts) => ({
+      message_id: `invoice-run-${first}`,
+      first_ordinal: first,
+      last_ordinal: (starts[index + 1] ?? 90) - 1,
+      messages: (starts[index + 1] ?? 90) - first,
+      boundary: first === 0 ? ("start" as const) : ("shift" as const),
+    })),
+  });
 }
