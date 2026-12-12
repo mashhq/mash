@@ -538,7 +538,7 @@ name the forgotten record as the other record of a pair in the same
 transaction. The model has one reviewer and one review; a review's receipt
 uses the same `record_operations` row and transaction boundary as `Commit`, so
 `CompleteReceipt` is not modeled again for it. A review with a pair (`holds`,
-`both_hold`) writes both rows in that one transaction. Since schema 32 the
+`both_hold`) writes both rows in that one transaction. Since schema 33 the
 pair may be on two machines (a pair that may conflict); the review then takes
 both owners' machine row locks, in machine order, before it reads either
 record, so each row is written under its owner's lock as a one-machine review
@@ -553,14 +553,18 @@ The owners are read before the locks are held; a review citing the chat that
 commits for another owner in between is seen by the delete, which rolls the
 transaction back and starts it again with that owner locked, at most four
 times before the forget is refused as a conflict. A review of a pair on two
-machines takes its two locks in the same machine order. A record's `Forget`
-also deletes the reviews naming it on other machines and increments their
-record revisions, taking those machines' locks after its own; against a
-review of that pair started in between this is a deadlock that PostgreSQL
-breaks by aborting one transaction, which answers a retryable error and
-commits nothing. These orderings are lock disciplines of one transaction and
+machines takes its two locks in the same machine order. A record's `Forget`,
+alone or with a chat that a record cites, also deletes the reviews naming
+it on other machines and increments their record revisions; it takes those
+machines' locks with its own in the same machine order before it changes
+anything (`HistoryStore::forgetting`, `forget.rs::lock_machines`), reads the
+machines again once its own lock is held (a review that adds one holds that
+lock), and starts over if they grew, so it waits for a review of the same
+pair instead of deadlocking with it
+(`postgres_a_forget_and_a_review_of_the_same_pair_on_two_machines_do_not_deadlock`).
+These orderings are lock disciplines of one transaction and
 are not modeled: `Records.tla` has one owner, and its `Forget` is unchanged.
-The suggestions of schema 32 (`suggestions.rs`) are reads inside the saving
+The suggestions of schema 33 (`suggestions.rs`) are reads inside the saving
 or queue transaction and write nothing, so they add no modeled step.
 `IngestionForgetting` needs no change: purge still runs in one transaction.
 

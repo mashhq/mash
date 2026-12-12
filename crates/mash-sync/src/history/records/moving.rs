@@ -271,10 +271,11 @@ async fn relocate(
         "INSERT INTO mash.record_revisions(group_id,node_id,record_id,revision,body,recorded_at,display_body,analytical_nul,statement_lower,search_text,moved_from) SELECT group_id,node_id,record_id,$5,body,recorded_at,display_body,analytical_nul,statement_lower,search_text,$6 FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4",
         "INSERT INTO mash.record_evidence(group_id,node_id,record_id,revision,position,chat_id,message_id,fingerprint,quote,purpose,source_role,display_quote) SELECT group_id,node_id,record_id,$5,position,chat_id,message_id,fingerprint,quote,purpose,source_role,display_quote FROM mash.record_evidence WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 AND $6::text IS NOT NULL",
         "INSERT INTO mash.record_confirmations(group_id,node_id,record_id,revision,message_id,confirmed_at) SELECT group_id,node_id,record_id,$5,message_id,confirmed_at FROM mash.record_confirmations WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 AND $6::text IS NOT NULL",
-        "INSERT INTO mash.record_reviews(group_id,node_id,record_id,revision,action,related_id,related_revision,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id) SELECT group_id,node_id,record_id,$5,action,related_id,related_revision,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 AND $6::text IS NOT NULL",
+        "INSERT INTO mash.record_reviews(group_id,node_id,record_id,revision,action,related_id,related_revision,related_node,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id) SELECT group_id,node_id,record_id,$5,action,related_id,related_revision,related_node,reviewed_at,reviewer_node,via,evidence_chat,evidence_message,operation_id FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND record_id=$3 AND revision=$4 AND $6::text IS NOT NULL",
         // A pair the person settled stays settled: the other record's
-        // review names this one at its new revision.
-        "UPDATE mash.record_reviews SET related_revision=$5 WHERE group_id=$1 AND node_id=$2 AND related_id=$3 AND related_revision=$4 AND $6::text IS NOT NULL",
+        // review, on this machine or another, names this one at its new
+        // revision. A review writing such a row holds this machine's lock.
+        "UPDATE mash.record_reviews SET related_revision=$5 WHERE group_id=$1 AND COALESCE(related_node,node_id)=$2 AND related_id=$3 AND related_revision=$4 AND $6::text IS NOT NULL",
     ] {
         sqlx::query(statement)
             .bind(&owner.group_id)

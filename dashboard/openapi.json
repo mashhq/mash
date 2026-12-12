@@ -10217,7 +10217,7 @@
         ]
       },
       "RecordMayConflict": {
-        "description": "A current record on a machine of the group, in the same scope and of the\nsame kind as a record just saved, about the same subject but not saying\nthe same: it may conflict. Mash suggests it and links nothing.",
+        "description": "A current record on a machine of the group, in the same project (or both\npersonal) and of the same kind as a record just saved, about the same\nsubject but not saying the same: it may conflict. Mash suggests it and\nlinks nothing.",
         "properties": {
           "id": {
             "type": "string"
@@ -10435,7 +10435,7 @@
           },
           {
             "const": "may_conflict",
-            "description": "Two established records in force, of one kind and scope and on any\nmachines, about the same subject but not saying the same: they may\nsay different things. Nobody linked them.",
+            "description": "Two established records in force, of one kind and project and on any\nmachines, about the same subject but not saying the same: they may\nsay different things. Nobody linked them.",
             "type": "string"
           },
           {

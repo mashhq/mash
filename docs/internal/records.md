@@ -328,12 +328,14 @@ calls no model.
   `likeness_tests.rs` (contradicting, agreeing in other words, elaborating,
   unrelated) fix where the line falls. Synonyms ("runs" and "listens") look
   like a changed value and are flagged; "Both hold" settles them once.
-- **Same subject, same scope.** Both records have one kind and the same
-  stored `scope` text, on any machine of the group. A repository's records on
-  two machines share it; a local project's path usually differs between
-  machines and so does not pair. When projects land (their aliases resolve a
-  record's project at read), the comparison should take a project's scopes
-  together; `suggestions.rs` is the one place to change.
+- **Same subject, same place.** Both records have one kind and one place
+  (`suggestions::place`), on any machine of the group. A repository or folder
+  scope's place is its project, resolved through `project_aliases` as recall
+  and the queue resolve it, so a renamed repository's old and new addresses,
+  and a folder joined to the project, are one place. A personal record's
+  place is the person's on every machine; a chat's is that chat on its
+  machine. At save the group's distinct stored scopes of the record's kind
+  (tens) are keyed in Rust and the candidates read by `(node_id, scope)`.
 - **At save.** `create`, `revise`, `supersede` and `extract_records` answer
   each receipt with `may_conflict` (`records::matches::MayConflict`, at most
   three, closest first) inside the saving transaction, after the receipt is
@@ -358,7 +360,7 @@ calls no model.
 
 A review is the person's decision about one revision of one record
 (`records::review`, store `history/records/review.rs`, table
-`mash.record_reviews`, schema 31; schema 32 adds `related_node`). Any machine of the group may write one,
+`mash.record_reviews`, schema 31; schema 33 adds `related_node`). Any machine of the group may write one,
 for a record any of them owns: the person owns every machine, and the
 dashboard and an agent on the laptop must be able to settle a record the
 desktop saved. Ownership does not change. Only the owner writes revisions;
@@ -405,13 +407,16 @@ a review is stored beside the record under the owner's `node_id`, with
   a different request with the same ID is a conflict), checks the stated
   revision, writes the rows and the receipt and increments each owner's
   `record_revision`, then commits. Forgetting a record deletes the reviews
-  that name it on any machine (`mutation::purge`; a review writing such a
-  row holds the forgotten record's machine lock too) and increments the
-  `record_revision` of each other machine it deleted one from. That update
-  takes those machines' locks after its own, out of machine order, so a
-  review of the same pair started in between can deadlock with it;
-  PostgreSQL aborts one, which answers a retryable error that its operation
-  ID makes safe to send again. A stale revision is refused with a
+  that name it on any machine (`mutation::purge`) and increments the
+  `record_revision` of each other machine it deleted one from. It first takes
+  the locks of its own machine and of those machines in machine order
+  (`HistoryStore::forgetting` for a record, `forget.rs::lock_machines` for a
+  chat's records, both through `forget::lock_in_order`), so it waits for a
+  review of the same pair rather than deadlocking with it. The machines are
+  read before the locks; a review naming the record written in between held
+  the record's machine lock, so the set is read again once that lock is held
+  and the forget starts over, at most four times, if it grew; `purge`
+  refuses to run without them. A stale revision is refused with a
   conflict. Forgetting a chat that reviews made on this machine cite
   (`forget.rs`) moves the record revision of each machine owning a reviewed
   record; it locks those machines and its own in machine order before it

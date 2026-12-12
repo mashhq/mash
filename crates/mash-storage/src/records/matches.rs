@@ -33,9 +33,10 @@ pub struct Response {
     pub truncated: bool,
 }
 
-/// A current record on a machine of the group, in the same scope and of the
-/// same kind as a record just saved, about the same subject but not saying
-/// the same: it may conflict. Mash suggests it and links nothing.
+/// A current record on a machine of the group, in the same project (or both
+/// personal) and of the same kind as a record just saved, about the same
+/// subject but not saying the same: it may conflict. Mash suggests it and
+/// links nothing.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[schemars(rename = "RecordMayConflict")]
 pub struct MayConflict {

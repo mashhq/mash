@@ -5,9 +5,10 @@ use crate::{
 };
 use sqlx::PgConnection;
 
-/// How often a forget starts again because a review citing its chat was
-/// written for another machine's record while it took its locks.
-const LOCK_ROUNDS: usize = 4;
+/// How often a forget starts again because a review citing its chat, or
+/// naming a record it removes, was written for another machine while it took
+/// its locks.
+pub(super) const LOCK_ROUNDS: usize = 4;
 
 impl HistoryStore {
     /// Delete one chat and every memory that cited it, including old revisions.
@@ -29,11 +30,13 @@ impl HistoryStore {
 }
 
 /// Lock every machine whose record revision this forget moves, in machine
-/// order: the forgetting machine, and each machine owning a record that a
-/// review made here decided by citing the chat. Two forgets that each hold
-/// the other's review evidence therefore wait for one another instead of
-/// deadlocking. The owners are read before any lock is held, so a review
-/// written in between is found by `forget_reviews`, which starts over.
+/// order: the forgetting machine, each machine owning a record that a review
+/// made here decided by citing the chat, and each machine holding a review
+/// that names a record citing it. Two forgets that each hold the other's
+/// review evidence, or a forget and a review of a pair it removes, therefore
+/// wait for one another instead of deadlocking. The machines are read before
+/// any lock is held, so a review written in between is found by
+/// `forget_reviews` or `purge`, which start over.
 async fn lock_machines(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -42,6 +45,20 @@ async fn lock_machines(
     let mut machines: Vec<String> = sqlx::query_scalar("SELECT DISTINCT node_id FROM mash.record_reviews WHERE group_id=$1 AND reviewer_node=$2 AND evidence_chat=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(&mut *connection).await.map_err(database)?;
+    let records: Vec<String> = sqlx::query_scalar("SELECT DISTINCT record_id FROM mash.record_evidence WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    machines.extend(super::records::mutation::naming(connection, identity, &records).await?);
+    lock_in_order(connection, identity, machines).await
+}
+
+/// Lock this machine and `machines` in machine order, the one order every
+/// transaction that takes more than one machine lock uses.
+pub(super) async fn lock_in_order(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    mut machines: Vec<String>,
+) -> Result<Vec<String>, AppError> {
     machines.push(identity.node_id.clone());
     machines.sort();
     machines.dedup();
@@ -93,7 +110,9 @@ pub(super) async fn forget(
     let records: Vec<String> = sqlx::query_scalar("SELECT DISTINCT record_id FROM mash.record_evidence WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(id).fetch_all(&mut *connection).await.map_err(database)?;
     for record in &records {
-        super::records::mutation::purge(connection, identity, record).await?;
+        if !super::records::mutation::purge(connection, identity, record, locked).await? {
+            return Ok(None);
+        }
     }
     if !forget_reviews(connection, identity, id, locked).await? {
         return Ok(None);

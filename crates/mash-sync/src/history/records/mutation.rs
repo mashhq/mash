@@ -17,7 +17,10 @@ impl HistoryStore {
         if let Some(review) = super::review::of(request) {
             return self.review_record(identity, &review).await;
         }
-        let mut transaction = self.write(identity).await?;
+        let mut transaction = match &request.change {
+            records::Change::Forget { expected } => self.forgetting(identity, &expected.id).await?,
+            _ => self.write(identity).await?,
+        };
         let previous: Option<(String,Json<records::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
         // A saved statement is answered with what it may conflict with.
@@ -49,6 +52,37 @@ impl HistoryStore {
         }
         transaction.commit().await.map_err(database)?;
         Ok(result)
+    }
+}
+
+impl HistoryStore {
+    /// The transaction a record's forget runs in: it holds this machine's
+    /// lock and those of the machines holding reviews that name the record,
+    /// taken in machine order (`forget::lock_in_order`) like a chat's forget
+    /// and a review of a pair. The machines are read before any lock is
+    /// held; a review naming the record written in between holds this
+    /// machine's lock, so once it is held the set is read again and the
+    /// forget starts over if it grew.
+    async fn forgetting(
+        &self,
+        identity: &Identity,
+        id: &str,
+    ) -> Result<sqlx::Transaction<'_, sqlx::Postgres>, AppError> {
+        let ids = [id.to_owned()];
+        for _ in 0..crate::history::forget::LOCK_ROUNDS {
+            let mut transaction = self.pool.begin().await.map_err(database)?;
+            let machines = naming(&mut transaction, identity, &ids).await?;
+            let locked =
+                crate::history::forget::lock_in_order(&mut transaction, identity, machines).await?;
+            let now = naming(&mut transaction, identity, &ids).await?;
+            if now.iter().all(|machine| locked.contains(machine)) {
+                return Ok(transaction);
+            }
+            transaction.rollback().await.map_err(database)?;
+        }
+        Err(records::conflict(
+            "reviews naming this record kept changing while it was forgotten; forget it again",
+        ))
     }
 }
 
@@ -171,11 +205,32 @@ pub(in crate::history) async fn insert_evidence(
     super::search_text::refresh(connection, identity, id, revision).await
 }
 
+/// The other machines holding reviews that name any of `ids`, this
+/// machine's records, as the other record of a pair: the machines whose
+/// locks a forget of them takes, with its own, in machine order.
+pub(in crate::history) async fn naming(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    ids: &[String],
+) -> Result<Vec<String>, AppError> {
+    sqlx::query_scalar("SELECT DISTINCT node_id FROM mash.record_reviews WHERE group_id=$1 AND related_node=$2 AND related_id=ANY($3) ORDER BY node_id")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(ids)
+        .fetch_all(connection).await.map_err(database)
+}
+
+/// Remove a record and everything that names it. False, changing nothing,
+/// when a review on a machine outside `locked` names it: the forget must
+/// start over with that machine locked.
 pub(in crate::history) async fn purge(
     connection: &mut PgConnection,
     identity: &Identity,
     id: &str,
-) -> Result<(), AppError> {
+    locked: &[String],
+) -> Result<bool, AppError> {
+    let others = naming(connection, identity, &[id.to_owned()]).await?;
+    if others.iter().any(|other| !locked.contains(other)) {
+        return Ok(false);
+    }
     sqlx::query(
         "DELETE FROM mash.record_revisions WHERE group_id=$1 AND node_id=$2 AND record_id=$3",
     )
@@ -186,19 +241,10 @@ pub(in crate::history) async fn purge(
     .await
     .map_err(database)?;
     // Its own reviews went with its revisions; these name it as the other
-    // record of a pair, on its machine or another. A review that writes such
-    // a row holds this machine's lock too, so none is being written now.
-    let others: Vec<String> = sqlx::query_scalar(
-        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND COALESCE(related_node,node_id)=$2 AND related_id=$3 AND node_id<>$2 RETURNING node_id",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(id)
-    .fetch_all(&mut *connection)
-    .await
-    .map_err(database)?;
+    // record of a pair, on its machine or another, each under a lock this
+    // transaction holds.
     sqlx::query(
-        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND node_id=$2 AND related_id=$3 AND related_node IS NULL",
+        "DELETE FROM mash.record_reviews WHERE group_id=$1 AND COALESCE(related_node,node_id)=$2 AND related_id=$3",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)
@@ -207,11 +253,7 @@ pub(in crate::history) async fn purge(
     .await
     .map_err(database)?;
     // Another machine's record now reads without the review naming this
-    // one; its record revision says so, as a review's own write does. That
-    // takes its machine lock after this one's, out of machine order: a
-    // review of the same pair waiting in between is a deadlock PostgreSQL
-    // breaks: the aborted side answers a retryable error, and its operation
-    // ID makes sending it again safe.
+    // one; its record revision says so, as a review's own write does.
     if !others.is_empty() {
         sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1 AND node_id=ANY($2)")
             .bind(&identity.group_id).bind(&others)
@@ -224,5 +266,6 @@ pub(in crate::history) async fn purge(
     crate::history::usage::forget_record(connection, &identity.group_id, &identity.node_id, id)
         .await?;
     // A rename only this record showed goes with it.
-    crate::history::projects::prune(connection, &identity.group_id).await
+    crate::history::projects::prune(connection, &identity.group_id).await?;
+    Ok(true)
 }

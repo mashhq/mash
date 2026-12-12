@@ -4026,9 +4026,10 @@ export interface components {
         /** @description A part of a record that full-text ranking reads, strongest first. */
         RecordField: ("statement" | "rationale") | "quote";
         /**
-         * @description A current record on a machine of the group, in the same scope and of the
-         *     same kind as a record just saved, about the same subject but not saying
-         *     the same: it may conflict. Mash suggests it and links nothing.
+         * @description A current record on a machine of the group, in the same project (or both
+         *     personal) and of the same kind as a record just saved, about the same
+         *     subject but not saying the same: it may conflict. Mash suggests it and
+         *     links nothing.
          */
         RecordMayConflict: {
             id: string;

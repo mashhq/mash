@@ -295,9 +295,11 @@ async fn postgres_usage_forgetting_a_memory_deletes_the_events_that_named_it() {
         .await
         .unwrap();
     let mut transaction = store.write(&holder).await.unwrap();
-    crate::history::records::mutation::purge(&mut transaction, &holder, "forgotten")
-        .await
-        .unwrap();
+    let purged =
+        crate::history::records::mutation::purge(&mut transaction, &holder, "forgotten", &[])
+            .await
+            .unwrap();
+    assert!(purged);
     transaction.commit().await.unwrap();
     let left = events(&store, &group).await;
     assert_eq!(left.len(), 1);

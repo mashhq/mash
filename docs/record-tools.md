@@ -246,7 +246,7 @@ Reuse adds no evidence or confirmation and never revives a retired choice.
 
 The receipt of a `create`, `revise` or `supersede`, and each receipt of
 `extract_records`, may carry `may_conflict`: up to three current records, on
-any machine of the group, of the same kind and scope, about the same subject
+any machine of the group, of the same kind and project, about the same subject
 but not saying the same thing.
 
 ```json
@@ -268,8 +268,10 @@ negations) are shared, at least two of them, and either one negates what the
 other does not ("never", "not", "don't", "avoid") or each has a word the other
 lacks, such as "tabs" against "spaces". Statements with the same words, or one
 that only adds words to the other, are restatements for the duplicate check
-above. The same scope is the stored scope: the same repository identity, the
-same project path, personal or the same chat.
+above. The same scope means the same project, on any machine: a renamed
+repository's old and new addresses, or a folder joined to the project, count
+as one. Personal records compare with personal ones, and a chat's with that
+chat's.
 
 ## Correct or replace
 
