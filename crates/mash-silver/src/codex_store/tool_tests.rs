@@ -93,6 +93,33 @@ fn stored_codex_tool_envelopes_restore_their_names_and_kinds() {
     assert_eq!(recorded.tool_calls[0].name.as_deref(), Some("shell"));
 }
 
+/// Publication masks credentials in the stored envelope; the envelope still
+/// names its kind, tool and execution afterwards.
+#[test]
+fn masked_codex_tool_envelopes_still_restore_their_names_and_kinds() {
+    let output = "curl -d \"token=s3cr3tv4lue\" x\nexport password=\"s3cr3tv4lue";
+    for (mut value, name) in items().into_iter().zip(NAMES) {
+        value["aggregatedOutput"] = output.into();
+        let canonical = item(&value).normalize().unwrap().unwrap().canonical;
+        let masked = crate::redaction::text(&canonical);
+        assert!(!masked.contains("s3cr3tv4lue"));
+        let (mut plain, mut stored) = (
+            Activity::call(None, value["id"].as_str(), None),
+            Activity::call(None, value["id"].as_str(), None),
+        );
+        let expected = items::restore_execution(&canonical, &mut plain).unwrap();
+        assert_eq!(
+            items::restore_execution(&masked, &mut stored),
+            Some(expected)
+        );
+        assert_eq!(stored.tool_calls[0].name.as_deref(), Some(name));
+        assert_eq!(
+            stored.tool_calls[0].execution,
+            plain.tool_calls[0].execution
+        );
+    }
+}
+
 #[test]
 fn codex_function_call_output_names_its_tool_beside_the_result() {
     let value = serde_json::json!({"type":"functionCallOutput","id":"call-output",

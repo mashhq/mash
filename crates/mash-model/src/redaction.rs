@@ -1,4 +1,5 @@
 mod detection;
+mod json;
 pub use detection::{private, projection, text};
 use serde::{Deserialize, Serialize};
 
@@ -96,8 +97,8 @@ pub fn private_text(value: &mut String) {
 }
 
 /// Whether the credential detector behind masking finds anything in `text`.
-pub fn credentials(text: &str) -> bool {
-    !detection::ranges(text).is_empty()
+pub fn credentials(value: &str) -> bool {
+    text(value) != value
 }
 
 /// Chat-template markers that would let stored text pose as another turn or a

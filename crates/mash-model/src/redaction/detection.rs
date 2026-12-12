@@ -2,7 +2,7 @@
 use regex::Regex;
 use std::{borrow::Cow, ops::Range, sync::OnceLock};
 
-const MARKER: &str = "[REDACTED_SECRET]";
+pub(super) const MARKER: &str = "[REDACTED_SECRET]";
 const PRIVATE_MARKER: &str = "[PRIVATE]";
 const MAX_BYTES: usize = 2 * 1024 * 1024;
 const MAX_MATCHES: usize = 4096;
@@ -140,6 +140,11 @@ pub fn ranges(text: &str) -> Vec<Range<usize>> {
             }
         }
     }
+    merge(ranges)
+}
+
+/// `ranges` in order, overlapping and touching ones joined.
+pub(super) fn merge(mut ranges: Vec<Range<usize>>) -> Vec<Range<usize>> {
     ranges.sort_unstable_by_key(|r| (r.start, r.end));
     let mut merged: Vec<Range<usize>> = Vec::new();
     for range in ranges {
@@ -179,8 +184,19 @@ pub fn private(text: &str) -> Cow<'_, str> {
     }
 }
 
+/// `text` with every credential replaced by a marker. A JSON object or array
+/// (a provider's serialized tool item) stays valid JSON with the same keys.
 pub fn text(text: &str) -> String {
-    replace(text, &ranges(text), false)
+    masked(text, &ranges(text))
+}
+
+/// `text` with `found` replaced: inside the string literals of a JSON
+/// document, whose decoded values are searched too, else as plain text.
+pub(super) fn masked(text: &str, found: &[Range<usize>]) -> String {
+    if found.is_empty() && !text.trim_start().starts_with(['{', '[']) {
+        return text.to_owned();
+    }
+    super::json::document(text, found).unwrap_or_else(|| replace(text, found, false))
 }
 
 // Excerpts retain source character offsets. Mask the full source before slicing,

@@ -47,6 +47,10 @@ when captured.
 
 Credential detection is best effort. Arbitrary or obfuscated secrets may remain.
 Search excerpts preserve source offsets while masking recognizable credentials.
+Text that is one JSON object or array, such as a Codex tool item stored as a
+message, is searched as serialized text and in each decoded string value, and
+masked only inside its string values: it stays valid JSON with the same keys,
+so the item's type and tool still read back.
 Trace events and database failures omit canonical bodies, SQL parameters and
 credentials.
 
