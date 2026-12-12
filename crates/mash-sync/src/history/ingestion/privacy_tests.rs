@@ -143,8 +143,10 @@ async fn postgres_ingestion_forget_drains_queued_sources_without_resurrection() 
     }
     // Drop a transaction after every deletion write but before commit.
     let mut transaction = store.write(&identity).await.unwrap();
-    let interrupted = crate::history::forget::forget(&mut transaction, &identity, "chat")
+    let locked = [identity.node_id.clone()];
+    let interrupted = crate::history::forget::forget(&mut transaction, &identity, "chat", &locked)
         .await
+        .unwrap()
         .unwrap();
     assert!(interrupted.forgotten);
     transaction.rollback().await.unwrap();

@@ -541,10 +541,18 @@ uses the same `record_operations` row and transaction boundary as `Commit`, so
 `both_hold`) writes both rows in that one transaction, and both records are on
 the locked machine. Forgetting a chat on the reviewer's machine deletes the
 reviews that cite it inside that machine's forget transaction and increments
-each owner's record revision without first taking the owner's lock; two such
-forgets on two machines that each hold the other's review evidence can
-deadlock, which PostgreSQL resolves by aborting one, and the aborted forget
-is retried by its caller. That ordering is not modeled.
+each owner's record revision. That transaction takes the machine row locks
+of the forgetting machine and of every such owner first, in machine order
+(`forget.rs::lock_machines`), so two forgets on two machines that each hold
+the other's review evidence wait for one another and neither deadlocks
+(`postgres_forgets_of_chats_cited_by_each_others_reviews_do_not_deadlock`).
+The owners are read before the locks are held; a review citing the chat that
+commits for another owner in between is seen by the delete, which rolls the
+transaction back and starts it again with that owner locked, at most four
+times before the forget is refused as a conflict. A review transaction holds
+one machine lock only, so the order has no other participant. This ordering
+is a lock discipline of one transaction and is not modeled: `Records.tla`
+has one owner, and its `Forget` is unchanged.
 `IngestionForgetting` needs no change: purge still runs in one transaction.
 
 `RecordsSplitReceipt` must violate `CompleteReceipt`,
