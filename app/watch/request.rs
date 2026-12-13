@@ -9,10 +9,10 @@
 //! The watcher deletes the file just before each pass starts reading
 //! histories, so a request written before the deletion is served by that
 //! pass, and one written after it stays on disk for the next. Requests made
-//! during a pass, or several at once, come to one more pass, and that pass
-//! starts no sooner than `Intervals::asked` and the last pass's own length
-//! after the last one ended: a flood of requests keeps the watcher indexing
-//! at most half the time. The request names nothing and carries no data;
+//! during a pass, or several at once, come to one more pass, which starts
+//! `Intervals::asked` after the last one ended, or, when a request started
+//! that one too, no sooner than its length: a flood of requests keeps the
+//! watcher indexing at most half the time. The request names nothing and carries no data;
 //! a lost one only costs the asker its wait, never a write.
 use std::path::{Path, PathBuf};
 

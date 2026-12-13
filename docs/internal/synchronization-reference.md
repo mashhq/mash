@@ -26,8 +26,9 @@ watcher sees the file through its watch on the configuration's directory and
 starts an ordinary incremental pass without waiting out its rest, deleting the
 file just before the pass reads histories, so a request written before that is
 served by the pass and one written later waits for the next. Requests coalesce:
-any number of them come to one more pass, which starts at least 2 seconds, and
-at least as long as the last pass took, after that pass ended. A request is
+any number of them come to one more pass, which starts 2 seconds after the
+last pass ended, or, when a request started that pass too, no sooner than its
+length, so requests keep the watcher indexing at most half the time. A request is
 written only while a watcher leads, so nothing is left for a hook-started
 `mash index`; with no other process owning the queue, the save indexes itself.
 

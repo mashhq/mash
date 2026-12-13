@@ -26,7 +26,8 @@ const REST: Duration = Duration::from_secs(30);
 /// whose histories never stop changing spends at most a fifth of its time indexing.
 const REST_FACTOR: u32 = 4;
 /// The shortest pause after a pass before a request (`request`) may start
-/// another; the pause is also at least as long as that pass took.
+/// another; after a pass a request started, the pause is also at least as
+/// long as that pass took.
 const ASKED: Duration = Duration::from_secs(2);
 
 /// Observe the leader lock without creating files or registering a watcher.
@@ -355,6 +356,9 @@ where
         let deadline = dirty
             .deadline(debounce)
             .map_or(due, |event| event.max(rested).min(due));
+        // A pass a request started is followed by one only after as long
+        // again, so a flood of requests keeps the watcher idle half the time.
+        let requested = answer.is_some_and(|answer| answer < deadline);
         let deadline = answer.map_or(deadline, |answer| answer.min(deadline));
         tokio::select! {
             biased;
@@ -391,7 +395,7 @@ where
                     .max(intervals.rest)
                     .min(intervals.reconcile);
                 rested = finished + rest;
-                spaced = finished + (finished - started).max(intervals.asked);
+                spaced = finished + if requested { (finished - started).max(intervals.asked) } else { intervals.asked };
                 due = finished + if retry { intervals.retry.max(rest) } else { intervals.reconcile };
                 if request::pending(&pass_request) {
                     answer = Some(spaced);
@@ -725,7 +729,10 @@ mod tests {
         result.unwrap();
         assert_eq!(passes, 3, "five requests during a pass come to one more");
         let times = times.lock().unwrap();
-        let (second, third) = (times[1], times[2]);
+        let (first, second, third) = (times[0], times[1], times[2]);
+        // A request after a pass the watcher started itself waits only the
+        // short pause, not the minute's rest.
+        assert!(second.0 - first.1 < Duration::from_secs(5));
         // The follow-up waits at least as long as the pass before it took.
         assert!(third.0 - second.1 >= second.1 - second.0);
         assert!(!request::pending(&asking));
