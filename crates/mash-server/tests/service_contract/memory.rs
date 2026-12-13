@@ -111,7 +111,12 @@ async fn topic_icon(service: &Service, record: &records::Record, get: &Get) {
         assert_eq!(older.status(), StatusCode::OK);
         let answer = older.text().await.unwrap();
         assert!(answer.contains("Preserve the complete history"), "{answer}");
-        assert!(!answer.contains("\"icon\""), "{answer}");
+        // Icons entered protocol 2; the oldest served client may already read them.
+        assert_eq!(
+            answer.contains("\"icon\""),
+            mash_model::service_protocol::OLDEST_CLIENT >= 2,
+            "{answer}"
+        );
     }
     let unlisted = service
         .post(
