@@ -14,7 +14,9 @@
 #                 `own-check` (a required check fails on the pull request
 #                 itself, so it is never queued), `invalid` (remove it as an
 #                 invalid merge commit until it has been closed and reopened)
-#                 or `invalid-always` (whatever is done)
+#                 or `invalid-always` (whatever is done), or `merge-late`
+#                 (merge, but report the removal from the queue as "merged"
+#                 before main moves and before the pull request says so)
 #   no-queue      when present, queueing fails as it does without a queue
 #   keep-branch   when present, a merged branch is left on the remote
 set -euo pipefail
@@ -113,6 +115,13 @@ case "$area $action" in
             [[ $verdict != invalid-always && ( $verdict != invalid || -e $state/prs/$number/reopened ) ]] || invalid=yes
             if [[ $looks -lt 2 ]]; then
                 row OPEN - AWAITING_CHECKS 1 "$(field "$number" head)" - - "$added" "${removed:--}" - -
+            elif [[ $verdict == merge-late ]]; then
+                # First the removal alone; at the next look main moves while
+                # the pull request still reads as open.
+                removed=${added/:00:00Z/:30:00Z}
+                [[ ! -e $state/prs/$number/announced ]] || merge "$number"
+                touch "$state/prs/$number/announced"
+                row OPEN - - - - - - "$added" "$removed" "$(field "$number" head)" MERGED
             elif [[ $verdict == reject || $invalid == yes ]]; then
                 rm "$state/prs/$number/queued"
                 removed=${added/:00:00Z/:30:00Z}

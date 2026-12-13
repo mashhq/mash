@@ -22,8 +22,9 @@
 # Run it inside the repository. MASH_GH names another `gh`, MASH_ARTIFACT_REPO
 # another repository (OWNER/NAME), MASH_QUEUE_POLL the seconds between looks
 # (20), MASH_QUEUE_ENTER how long to wait for the pull request's own checks
-# before giving up on queueing it (1200) and MASH_QUEUE_WAIT how long to
-# follow it in the queue (5400).
+# before giving up on queueing it (1200), MASH_QUEUE_WAIT how long to
+# follow it in the queue (5400) and MASH_QUEUE_SETTLE how long to wait for
+# origin's main to show a merge the queue has reported (120).
 set -euo pipefail
 
 # A pull request this script opens exists only to be queued. The queue runs
@@ -43,6 +44,7 @@ gh=${MASH_GH:-gh}
 poll=${MASH_QUEUE_POLL:-20}
 patience=${MASH_QUEUE_WAIT:-5400}
 entering=${MASH_QUEUE_ENTER:-1200}
+settling=${MASH_QUEUE_SETTLE:-120}
 repository=${MASH_ARTIFACT_REPO:-}
 repository() {
     [[ -n $repository ]] || repository=$("$gh" repo view --json nameWithOwner --jq .nameWithOwner) ||
@@ -129,10 +131,18 @@ command_wait() {
         [[ $queue_commit == - ]] || queued_commit=$queue_commit
         case "$state" in
             MERGED)
+                settle "$number" "$queued_commit" "$merged" > /dev/null
                 say "Pull request #$number is merged: main has it as ${merged:0:12} ($((SECONDS - started))s after this wait began)."
                 return 0 ;;
             CLOSED) die "pull request #$number was closed without being merged." ;;
         esac
+        # The queue removes a pull request it has merged a moment before the
+        # pull request itself says so: that removal is a success.
+        if [[ $queue == - && ${reason,,} == merged && $removed != - && $removed > $since ]]; then
+            merged=$(settle "$number" "$queued_commit" -)
+            say "Pull request #$number is merged: main has it as ${merged:0:12} ($((SECONDS - started))s after this wait began)."
+            return 0
+        fi
         if [[ $queue != - ]]; then
             note="in the merge queue at position $position ($queue)"
             unqueued=0
@@ -167,6 +177,33 @@ command_wait() {
         fi
         [[ $note == "$last" ]] || say "Pull request #$number: $note..."
         last=$note
+        sleep "$poll"
+    done
+}
+
+# settle PR QUEUE_COMMIT MERGE_COMMIT: wait, a bounded time, until origin's
+# main holds the merge GitHub reported, fetching it again each look, and print
+# the commit main has for the pull request. GitHub reports a merge before
+# every reader sees main move, and before the pull request names its merge
+# commit; the queue's own commit for it is the one main is moved to.
+settle() {
+    local number=$1 queued=$2 target=$3 deadline=$((SECONDS + settling)) line state merged
+    while :; do
+        if [[ $target == - ]] && line=$(pull_request_state "$number"); then
+            IFS=$'\t' read -r state merged _ <<< "$line"
+            [[ $state != MERGED || $merged == - ]] || target=$merged
+        fi
+        if git fetch --quiet origin main 2> /dev/null; then
+            local commit
+            for commit in "$target" "$queued"; do
+                if [[ $commit != - ]] && git merge-base --is-ancestor "$commit" FETCH_HEAD 2> /dev/null; then
+                    printf '%s\n' "$commit"
+                    return 0
+                fi
+            done
+        fi
+        (( SECONDS < deadline )) ||
+            die "GitHub reports pull request #$number merged, but origin's main did not show it within ${settling}s; look with: git fetch origin && git log origin/main"
         sleep "$poll"
     done
 }

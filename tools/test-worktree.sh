@@ -163,13 +163,19 @@ worktree done alpha > "$scratch/output" 2>&1 || fail 'done alpha'
 [[ -d $scratch/targets/integrated ]] || fail 'done removes the main checkout'"'"'s target'
 ! git -C "$main" show-ref --verify --quiet refs/heads/work/alpha || fail 'done deletes the merged branch'
 
-# done removes a merged branch that GitHub left on the remote.
+# done removes a merged branch that GitHub left on the remote. The queue
+# reports this one merged before main moves and before the pull request says
+# so; land waits for main to show it.
 touch "$FAKE_QUEUE/keep-branch"
+echo merge-late > "$FAKE_QUEUE/verdict"
 tree=$(worktree new kept 2> /dev/null)
 printf 'kept\n' > "$tree/kept.md"
 git -C "$tree" add kept.md
 git -C "$tree" commit -qm kept
-worktree land kept --wait > "$scratch/output" 2>&1 || fail 'land kept --wait'
+worktree land kept --wait > "$scratch/output" 2>&1 || fail 'land kept --wait, reported merged before main moved'
+grep -q 'Pull request #[0-9]* is merged: main has it as [0-9a-f]\{12\}' "$scratch/output" || fail 'land does not name the commit main has for a late merge'
+[[ $(git -C "$scratch/remote.git" show main:kept.md) == kept ]] || fail 'the late merge did not reach main'
+echo merge > "$FAKE_QUEUE/verdict"
 git -C "$scratch/remote.git" show-ref --verify --quiet refs/heads/work/kept || fail 'the fake queue deleted a branch it was told to keep'
 worktree done kept > "$scratch/output" 2>&1 || fail 'done kept'
 ! git -C "$scratch/remote.git" show-ref --verify --quiet refs/heads/work/kept || fail 'done leaves the merged branch on the remote'
