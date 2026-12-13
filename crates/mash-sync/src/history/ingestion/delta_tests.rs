@@ -27,6 +27,8 @@ enum Change {
     Removed,
     /// The client sends a delta but loses its acknowledgement and resends.
     LostAcknowledgement,
+    /// The service restarts between commits, with new connections.
+    Restart,
 }
 
 fn change() -> impl Strategy<Value = Change> {
@@ -38,6 +40,7 @@ fn change() -> impl Strategy<Value = Change> {
         1 => Just(Change::Forget),
         1 => Just(Change::Removed),
         1 => Just(Change::LostAcknowledgement),
+        1 => Just(Change::Restart),
     ]
 }
 
@@ -216,7 +219,9 @@ struct Seen {
     rejected: u64,
 }
 
-async fn case(store: &HistoryStore, changes: &[Change], seen: &mut Seen) {
+async fn case(first: &HistoryStore, changes: &[Change], seen: &mut Seen) {
+    let mut restarted: Option<HistoryStore> = None;
+    let store = first;
     let group = crate::history::token().unwrap();
     let machine = |node: &str| Machine {
         identity: Identity {
@@ -234,6 +239,14 @@ async fn case(store: &HistoryStore, changes: &[Change], seen: &mut Seen) {
     let mut source = Source::default();
     let mut base: Option<SourceBase> = None;
     for change in changes {
+        if matches!(change, Change::Restart) {
+            restarted = Some(
+                HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+                    .await
+                    .unwrap(),
+            );
+        }
+        let store = restarted.as_ref().unwrap_or(store);
         source.apply(change);
         match change {
             Change::Forget => {
@@ -282,6 +295,11 @@ async fn case(store: &HistoryStore, changes: &[Change], seen: &mut Seen) {
             snapshot(store, &whole.identity).await,
             "{change:?}"
         );
+        // The analytical projection follows canonical rows, column for column.
+        for machine in [&delta, &whole] {
+            crate::history::tests::message_analytics::assert_projection(store, &machine.identity)
+                .await;
+        }
     }
     store.retire(&delta.identity).await.unwrap();
     store.retire(&whole.identity).await.unwrap();

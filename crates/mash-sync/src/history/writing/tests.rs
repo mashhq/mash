@@ -279,6 +279,9 @@ async fn case(store: &HistoryStore, steps: &[Step], seen: &mut Seen) {
             snapshot(store, &whole).await,
             "{step:?}"
         );
+        for identity in [&difference, &whole] {
+            crate::history::tests::message_analytics::assert_projection(store, identity).await;
+        }
         if let Some(written) = written {
             expected(store, &difference, &state, forgotten).await;
             seen.written += 1;
