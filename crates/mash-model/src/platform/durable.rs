@@ -1,7 +1,7 @@
 //! Private filesystem operations with explicit persistence ordering.
 use std::{
     fs,
-    io::{self, Read, Write},
+    io::{self, Read, Seek, Write},
     path::Path,
 };
 
@@ -36,6 +36,30 @@ pub fn read(path: &Path, limit: usize) -> io::Result<Vec<u8>> {
         return Err(io::Error::other("state file exceeds its byte limit"));
     }
     Ok(bytes)
+}
+
+/// Open exactly the retained prefix of a regular file, within a byte bound.
+pub fn prefix(path: &Path, length: u64, limit: u64) -> io::Result<io::Take<fs::File>> {
+    let file = fs::File::open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || length > limit || metadata.len() < length {
+        return Err(io::Error::other("invalid retained file length"));
+    }
+    Ok(file.take(length))
+}
+
+/// Discard an unfinished tail and durably append to a retained regular file.
+/// The caller publishes the new retained length only after this succeeds.
+pub fn append(path: &Path, retained: u64, bytes: &[u8]) -> io::Result<()> {
+    let mut file = fs::OpenOptions::new().write(true).open(path)?;
+    let metadata = file.metadata()?;
+    if !metadata.is_file() || metadata.len() < retained {
+        return Err(io::Error::other("retained file was truncated"));
+    }
+    file.set_len(retained)?;
+    file.seek(io::SeekFrom::End(0))?;
+    file.write_all(bytes)?;
+    file.sync_all()
 }
 
 pub fn lock(path: &Path) -> io::Result<Option<crate::file_lock::FileLock>> {

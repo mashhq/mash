@@ -6,8 +6,10 @@ use proptest::prelude::*;
 use std::io::Write;
 use std::path::Path;
 
+mod cache_tests;
+
 /// Everything a parse says, in one comparable value.
-fn described(parsed: &ParsedFile) -> serde_json::Value {
+pub(crate) fn described(parsed: &ParsedFile) -> serde_json::Value {
     let chat = parsed.chat.as_ref().map(|chat| {
         let messages = chat
             .messages
@@ -21,6 +23,8 @@ fn described(parsed: &ParsedFile) -> serde_json::Value {
             "source": format!("{:?}", chat.source),
             "lineage": chat.claude_lineage,
             "origin": format!("{:?}", chat.origin),
+            "title_origin": chat.title_origin,
+            "timestamp_origins": chat.timestamp_origins,
             "project": chat.project,
             "repository": chat.repository,
             "title": chat.title,
@@ -45,8 +49,18 @@ fn outcome(parsed: Result<ParsedFile, crate::AppError>) -> serde_json::Value {
 }
 
 fn whole(path: &Path, provider: Provider) -> serde_json::Value {
-    let mut stamp = crate::source_stamp(path).unwrap();
-    outcome(resume::parse(path, provider, &mut stamp, None).map(|(parsed, _)| parsed))
+    outcome(match provider {
+        Provider::ClaudeCode => crate::parsers::parse_claude(path),
+        Provider::Codex => crate::parsers::parse_codex(path),
+        _ => unreachable!(),
+    })
+}
+
+fn cache(directory: &Path) -> resume::Kept {
+    resume::Kept {
+        manifest: directory.join("manifest.json"),
+        log: directory.join("messages.jsonl"),
+    }
 }
 
 /// Write `first` and read it, then append `then` and read again from where
@@ -56,9 +70,10 @@ fn check(provider: Provider, first: &str, then: &str) -> bool {
     let path = directory.path().join("history.jsonl");
     std::fs::write(&path, first).unwrap();
     let mut stamp = crate::source_stamp(&path).unwrap();
-    let kept = resume::parse(&path, provider, &mut stamp, None)
-        .ok()
-        .and_then(|(_, kept)| kept);
+    let kept = cache(directory.path());
+    // A cut inside a compaction replay may fail until its boundary arrives.
+    // The on-disk pass must still resume, including its saved original parents.
+    let _ = resume::parse(&path, provider, &mut stamp, &kept);
     std::fs::OpenOptions::new()
         .append(true)
         .open(&path)
@@ -66,8 +81,9 @@ fn check(provider: Provider, first: &str, then: &str) -> bool {
         .write_all(then.as_bytes())
         .unwrap();
     let mut stamp = crate::source_stamp(&path).unwrap();
-    let used = kept.is_some();
-    let resumed = resume::parse(&path, provider, &mut stamp, kept).map(|(parsed, _)| parsed);
+    let resumed = resume::parse(&path, provider, &mut stamp, &kept);
+    let used = resumed.as_ref().is_ok_and(|(_, read)| read.resumed);
+    let resumed = resumed.map(|(parsed, _)| parsed);
     let resumed = outcome(resumed);
     assert_eq!(resumed, whole(&path, provider));
     used && resumed["chat"].is_object()
@@ -215,14 +231,14 @@ fn a_rewritten_file_is_read_whole() {
         .collect::<String>();
     std::fs::write(&path, &text).unwrap();
     let mut stamp = crate::source_stamp(&path).unwrap();
-    let (_, kept) = resume::parse(&path, Provider::ClaudeCode, &mut stamp, None).unwrap();
-    let kept = kept.unwrap();
-    assert_eq!(kept.offset(), text.len() as u64);
+    let kept = cache(directory.path());
+    resume::parse(&path, Provider::ClaudeCode, &mut stamp, &kept).unwrap();
     // Same length, one byte different just before the offset.
     let rewritten = text.replace("request 5", "request 6");
     std::fs::write(&path, &rewritten).unwrap();
     let mut stamp = crate::source_stamp(&path).unwrap();
-    let (resumed, _) = resume::parse(&path, Provider::ClaudeCode, &mut stamp, Some(kept)).unwrap();
+    let (resumed, read) = resume::parse(&path, Provider::ClaudeCode, &mut stamp, &kept).unwrap();
+    assert!(!read.resumed);
     assert_eq!(described(&resumed), whole(&path, Provider::ClaudeCode));
     // The rewrite is in what was read: a resumed read would still say 5.
     assert!(described(&resumed).to_string().contains("request 6"));

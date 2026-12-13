@@ -1,5 +1,6 @@
 //! What a source's last read leaves for its next (GitHub #351): where the
-//! parse of its file stopped, and each message's digest as it was sent.
+//! parse of its file stopped (`mash_silver::resume`, a small manifest and an
+//! append-only log), and each message's digest as it was sent.
 //!
 //! Both are caches of this computer's own reading, not of what the service
 //! holds: a missing, unreadable or outdated one only makes the next read do
@@ -10,14 +11,11 @@ use mash_model::platform::durable;
 use mash_silver::{
     NormalizedMessage,
     ingestion::{Source, chain::Chain},
-    resume::Resume,
+    resume::Kept,
 };
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 
-/// A parse holds every message read so far; a long agent session's is a few
-/// hundred megabytes at most.
-const MAX_RESUME_BYTES: usize = 1024 * 1024 * 1024;
 const MAX_PREPARED_BYTES: usize = 256 * 1024 * 1024;
 
 /// Each message's digest as it was last sent, by position, with the digest
@@ -60,18 +58,12 @@ impl Queue {
         self.directory.join(format!("{kind}-{key}.json"))
     }
 
-    /// Where this source's last parse stopped.
-    pub(super) fn resume(&self, source: &Source) -> Option<Resume> {
-        let bytes = durable::read(&self.cache_path("parse", source), MAX_RESUME_BYTES).ok()?;
-        serde_json::from_slice(&bytes).ok()
-    }
-
-    pub(super) fn keep_resume(
-        &self,
-        source: &Source,
-        resume: Option<&Resume>,
-    ) -> Result<(), AppError> {
-        keep(&self.cache_path("parse", source), resume)
+    /// Where this source's last parse stopped is kept.
+    pub(super) fn kept(&self, source: &Source) -> Kept {
+        Kept {
+            manifest: self.cache_path("parse", source),
+            log: self.cache_path("parse-log", source),
+        }
     }
 
     pub(super) fn prepared(&self, source: &Source, recipe: &str) -> Prepared {

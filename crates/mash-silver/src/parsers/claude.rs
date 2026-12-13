@@ -1,5 +1,5 @@
 //! Translate native UUID ancestry, including non-message intermediate events.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use super::super::claude::{Lineage, reconcile};
 use super::super::json::ParentLink;
@@ -28,7 +28,7 @@ pub struct Identity {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-enum Ancestry {
+pub enum Ancestry {
     Known(ParentLink),
     Ambiguous,
 }
@@ -40,12 +40,11 @@ struct MessageIdentity {
     position: Option<usize>,
 }
 
-/// An [`Identity`]'s contents, which a resumed pass restores.
+/// An [`Identity`]'s contents but its keys and ancestry, which a resumed
+/// pass restores; the keys and ancestry are logged apart, as they grow.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct State {
-    parents: Vec<(String, Ancestry)>,
-    keys: Vec<Option<String>>,
     agent: Option<String>,
     conflicting_agents: bool,
     unmarked_agent_record: bool,
@@ -55,13 +54,16 @@ pub struct State {
     replay: replay::State,
 }
 
+/// One logged change to an [`Identity`]'s keys or ancestry.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Logged {
+    Key(Option<String>),
+    Parent(String, Ancestry),
+}
+
 impl Identity {
     pub fn state(&self) -> Result<State, AppError> {
         Ok(State {
-            parents: entries(&self.parents)?,
-            keys: (0..self.keys.len())
-                .map(|position| self.keys.get(position))
-                .collect::<Result<_, _>>()?,
             agent: self.agent.clone(),
             conflicting_agents: self.conflicting_agents,
             unmarked_agent_record: self.unmarked_agent_record,
@@ -72,13 +74,37 @@ impl Identity {
         })
     }
 
-    pub fn restore(state: State) -> Result<Self, AppError> {
+    pub fn keys(&self) -> usize {
+        self.keys.len()
+    }
+
+    /// Keys from position `from` on.
+    pub fn keys_from(&self, from: usize) -> Result<Vec<Option<String>>, AppError> {
+        (from..self.keys.len())
+            .map(|position| self.keys.get(position))
+            .collect()
+    }
+
+    pub fn ancestry(&self) -> Result<BTreeMap<String, Ancestry>, AppError> {
+        Ok(entries(&self.parents)?.into_iter().collect())
+    }
+
+    /// The identity `state` describes, with keys and ancestry from `logged`
+    /// in order: a later entry for a message replaces an earlier one.
+    pub fn restore(
+        state: State,
+        logged: impl IntoIterator<Item = Logged>,
+    ) -> Result<Self, AppError> {
         let mut keys = Keys::default();
-        for key in state.keys {
-            keys.push(key)?;
+        let mut parents = Parents::default();
+        for entry in logged {
+            match entry {
+                Logged::Key(key) => keys.push(key)?,
+                Logged::Parent(key, ancestry) => parents.insert(&key, ancestry)?,
+            }
         }
         Ok(Self {
-            parents: restored(state.parents)?,
+            parents,
             keys,
             agent: state.agent,
             conflicting_agents: state.conflicting_agents,
@@ -182,7 +208,7 @@ impl Identity {
 }
 
 /// Every entry of a table of ancestry, in key order.
-fn entries(parents: &Parents) -> Result<Vec<(String, Ancestry)>, AppError> {
+pub(super) fn entries(parents: &Parents) -> Result<Vec<(String, Ancestry)>, AppError> {
     let mut entries = Vec::new();
     parents.visit(|key, value| {
         entries.push((key.to_owned(), value));
@@ -191,7 +217,7 @@ fn entries(parents: &Parents) -> Result<Vec<(String, Ancestry)>, AppError> {
     Ok(entries)
 }
 
-fn restored(entries: Vec<(String, Ancestry)>) -> Result<Parents, AppError> {
+pub(super) fn restored(entries: Vec<(String, Ancestry)>) -> Result<Parents, AppError> {
     let mut parents = Parents::default();
     for (key, value) in entries {
         parents.insert(&key, value)?;

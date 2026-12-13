@@ -2,7 +2,9 @@
 //! complete record and resume there from a snapshot (GitHub #351).
 //!
 //! The snapshot holds everything the pass has gathered: the messages so far
-//! and every piece of state the next record or the end of the file reads.
+//! and every piece of state the next record or the end of the file reads. Its
+//! messages, Claude keys and ancestry only grow, so they are kept as an
+//! append-only log and a pass writes only what it added.
 //! Resuming it and reading the records after it gives what reading the whole
 //! file gives; `fold_tests.rs` checks that at every record boundary.
 use super::super::json::Kind;
@@ -30,12 +32,14 @@ pub(crate) struct Fold<'a> {
     ended: Option<Result<ParsedFile, AppError>>,
     /// Records read, counting blank ones, for diagnostics' line numbers.
     pub(super) lines: usize,
+    baseline: Option<Baseline>,
 }
 
-/// A pass stopped after a complete record.
+/// A pass stopped after a complete record, but for its messages, keys and
+/// ancestry, which grow and are logged apart (see [`Logged`]).
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Snapshot {
+pub struct State {
     provider: Provider,
     lines: usize,
     rejected: Rejected,
@@ -47,7 +51,31 @@ pub struct Snapshot {
     codex_subagent: Option<crate::subagent::Subagent>,
     start: start::Observer,
     named: Option<String>,
-    messages: Vec<NormalizedMessage>,
+}
+
+/// One entry of a pass's log: a message, or a Claude key or ancestry change.
+/// The log in order, with the [`State`], is the pass.
+#[derive(Serialize, Deserialize)]
+pub enum Logged {
+    Message(Box<NormalizedMessage>),
+    Claude(claude::Logged),
+}
+
+/// What a pass gathered since it was resumed (or since its start).
+pub struct Increment {
+    pub state: State,
+    pub logged: Vec<Logged>,
+    /// Ancestry entries the pass holds, and those in `logged`, for deciding
+    /// when to rewrite a log that repeats them.
+    pub ancestry: usize,
+    pub logged_ancestry: usize,
+}
+
+/// What a resumed pass started from, to log only what it adds.
+struct Baseline {
+    messages: usize,
+    keys: usize,
+    ancestry: std::collections::BTreeMap<String, claude::Ancestry>,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -75,68 +103,109 @@ impl<'a> Fold<'a> {
             named: None,
             ended: None,
             lines: 0,
+            baseline: None,
         }
     }
 
-    /// Resume a pass that stopped at `snapshot` over the same file.
-    pub(crate) fn resume(path: &'a Path, snapshot: Snapshot) -> Result<Self, AppError> {
+    /// Resume a pass over the same file from its state and log.
+    pub(crate) fn resume(
+        path: &'a Path,
+        state: State,
+        log: impl IntoIterator<Item = Logged>,
+    ) -> Result<Self, AppError> {
         let mut messages = super::super::messages::Builder::default();
-        for message in snapshot.messages {
-            messages.push(message)?;
+        let mut claude = Vec::new();
+        for entry in log {
+            match entry {
+                Logged::Message(message) => {
+                    messages.push(*message)?;
+                }
+                Logged::Claude(entry) => claude.push(entry),
+            }
         }
+        let claude = claude::Identity::restore(state.claude, claude)?;
+        let baseline = Baseline {
+            messages: messages.len(),
+            keys: claude.keys(),
+            ancestry: claude.ancestry()?,
+        };
         Ok(Self {
             path,
-            provider: snapshot.provider,
+            provider: state.provider,
             rejected: RejectedRecords {
-                count: snapshot.rejected.count,
-                first: snapshot.rejected.first,
-                readable_after: snapshot.rejected.readable_after,
+                count: state.rejected.count,
+                first: state.rejected.first,
+                readable_after: state.rejected.readable_after,
             },
             messages,
-            session_id: snapshot.session_id,
-            project: snapshot.project,
-            repository: snapshot.repository,
-            claude: claude::Identity::restore(snapshot.claude)?,
-            codex: snapshot.codex,
-            codex_subagent: snapshot.codex_subagent,
-            start: snapshot.start,
-            named: snapshot.named,
+            session_id: state.session_id,
+            project: state.project,
+            repository: state.repository,
+            claude,
+            codex: state.codex,
+            codex_subagent: state.codex_subagent,
+            start: state.start,
+            named: state.named,
             ended: None,
-            lines: snapshot.lines,
+            lines: state.lines,
+            baseline: Some(baseline),
         })
     }
 
-    /// The pass so far, or `None` once its result is decided.
-    pub(crate) fn snapshot(&mut self) -> Result<Option<Snapshot>, AppError> {
+    /// What the pass gathered since it was resumed, or all of it when
+    /// `whole`, or `None` once its result is decided.
+    pub(crate) fn increment(&mut self, whole: bool) -> Result<Option<Increment>, AppError> {
         if self.ended.is_some() {
             return Ok(None);
         }
-        let mut messages = Vec::with_capacity(self.messages.len());
-        for index in 0..self.messages.len() {
-            messages.push(
-                self.messages
-                    .get(index)?
-                    .ok_or_else(|| AppError::internal("parsed message is missing"))?
-                    .into_owned(),
-            );
+        let baseline = self.baseline.as_ref().filter(|_| !whole);
+        let mut logged = Vec::new();
+        for index in baseline.map_or(0, |baseline| baseline.messages)..self.messages.len() {
+            let message = self
+                .messages
+                .get(index)?
+                .ok_or_else(|| AppError::internal("parsed message is missing"))?
+                .into_owned();
+            logged.push(Logged::Message(Box::new(message)));
         }
-        Ok(Some(Snapshot {
-            provider: self.provider,
-            lines: self.lines,
-            rejected: Rejected {
-                count: self.rejected.count,
-                first: self.rejected.first.clone(),
-                readable_after: self.rejected.readable_after,
+        let ancestry = self.claude.ancestry()?;
+        let live = ancestry.len();
+        // Keys only grow; ancestry entries are added and changed, never
+        // removed, so the changed ones replay over the logged ones.
+        for key in self
+            .claude
+            .keys_from(baseline.map_or(0, |baseline| baseline.keys))?
+        {
+            logged.push(Logged::Claude(claude::Logged::Key(key)));
+        }
+        let mut logged_ancestry = 0;
+        for (key, value) in ancestry {
+            if baseline.is_none_or(|baseline| baseline.ancestry.get(&key) != Some(&value)) {
+                logged.push(Logged::Claude(claude::Logged::Parent(key, value)));
+                logged_ancestry += 1;
+            }
+        }
+        Ok(Some(Increment {
+            state: State {
+                provider: self.provider,
+                lines: self.lines,
+                rejected: Rejected {
+                    count: self.rejected.count,
+                    first: self.rejected.first.clone(),
+                    readable_after: self.rejected.readable_after,
+                },
+                session_id: self.session_id.clone(),
+                project: self.project.clone(),
+                repository: self.repository.clone(),
+                claude: self.claude.state()?,
+                codex: self.codex.clone(),
+                codex_subagent: self.codex_subagent.clone(),
+                start: self.start.clone(),
+                named: self.named.clone(),
             },
-            session_id: self.session_id.clone(),
-            project: self.project.clone(),
-            repository: self.repository.clone(),
-            claude: self.claude.state()?,
-            codex: self.codex.clone(),
-            codex_subagent: self.codex_subagent.clone(),
-            start: self.start.clone(),
-            named: self.named.clone(),
-            messages,
+            logged,
+            ancestry: live,
+            logged_ancestry,
         }))
     }
 

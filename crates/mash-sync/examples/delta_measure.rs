@@ -2,7 +2,7 @@
 //! records, sent whole and as a delta (GitHub #351). Reads a Claude Code or
 //! Codex JSONL file without changing it: a private copy without its last
 //! records stands for the previous read, then the copy is completed. Prints
-//! counts and sizes only; no history leaves memory.
+//! counts and sizes only; caches stay in the private copy.
 //!
 //! `delta_measure claude|codex PATH RECORDS_TO_DROP`
 use mash_model::AppError;
@@ -21,19 +21,22 @@ fn main() {
 fn read(
     path: &std::path::Path,
     provider: &str,
-    kept: Option<mash_silver::resume::Resume>,
-) -> Result<(mash_silver::Chat, Option<mash_silver::resume::Resume>), AppError> {
+    kept: Option<&mash_silver::resume::Kept>,
+) -> Result<mash_silver::Chat, AppError> {
     let provider = if provider == "codex" {
         mash_model::provider::Provider::Codex
     } else {
         mash_model::provider::Provider::ClaudeCode
     };
-    let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(path))?;
-    let (parsed, kept) = mash_silver::resume::parse(path, provider, &mut stamp, kept)?;
-    let chat = parsed
+    let parsed = if let Some(kept) = kept {
+        let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(path))?;
+        mash_silver::resume::parse(path, provider, &mut stamp, kept)?.0
+    } else {
+        mash_silver::Parser::Native(provider).parse(&mash_silver::HistorySource::file(path))?
+    };
+    parsed
         .chat
-        .ok_or_else(|| AppError::usage("the file holds no chat"))?;
-    Ok((chat, kept))
+        .ok_or_else(|| AppError::usage("the file holds no chat"))
 }
 
 /// Send what is queued, applied, and count it: bytes, messages and lineage.
@@ -120,9 +123,13 @@ fn run() -> Result<(), AppError> {
     let mut clients = Vec::new();
     for name in ["before", "after"] {
         let mut queue = Queue::open(&scratch.path().join(name), "measure")?;
-        let (parsed, kept) = read(&copy, provider, None)?;
+        let kept = mash_silver::resume::Kept {
+            manifest: scratch.path().join(format!("{name}-manifest.json")),
+            log: scratch.path().join(format!("{name}-log.jsonl")),
+        };
+        let parsed = read(&copy, provider, Some(&kept))?;
         send(&mut queue, parsed, "first", true)?;
-        let (parsed, kept) = read(&copy, provider, kept)?;
+        let parsed = read(&copy, provider, Some(&kept))?;
         send(&mut queue, parsed, "again", false)?;
         clients.push((queue, kept));
     }
@@ -131,7 +138,6 @@ fn run() -> Result<(), AppError> {
     for (name, (mut queue, kept)) in ["before", "after"].into_iter().zip(clients) {
         // The client before this change kept neither.
         let kept = if name == "before" {
-            let _ = kept;
             for entry in std::fs::read_dir(scratch.path().join(name)).map_err(AppError::io)? {
                 let path = entry.map_err(AppError::io)?.path();
                 if path
@@ -144,25 +150,10 @@ fn run() -> Result<(), AppError> {
             }
             None
         } else {
-            kept
+            Some(&kept)
         };
-        // The client keeps its parse in a file between passes.
-        let file = scratch.path().join(format!("{name}-parse.json"));
-        std::fs::write(
-            &file,
-            serde_json::to_vec(&kept).map_err(|_| AppError::internal("encode"))?,
-        )
-        .map_err(AppError::io)?;
         let started = std::time::Instant::now();
-        let kept: Option<mash_silver::resume::Resume> =
-            serde_json::from_slice(&std::fs::read(&file).map_err(AppError::io)?)
-                .map_err(|_| AppError::internal("decode"))?;
-        let (parsed, next) = read(&copy, provider, kept)?;
-        std::fs::write(
-            &file,
-            serde_json::to_vec(&next).map_err(|_| AppError::internal("encode"))?,
-        )
-        .map_err(AppError::io)?;
+        let parsed = read(&copy, provider, kept)?;
         let (bytes, sent, lineage, base) = send(&mut queue, parsed, name, false)?;
         report.push(format!(
             "{name}: base {base:?}, {sent} messages, {:.3} MB uploaded ({:.3} MB lineage), read and queued in {} ms",

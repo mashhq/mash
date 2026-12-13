@@ -1,35 +1,65 @@
 //! Read a growing JSONL history from where the last read stopped (#351).
 //!
-//! A read keeps a [`Resume`]: the pass's [`Snapshot`] after the file's last
-//! complete record, how far that is, and digests of the file's first bytes
-//! and of the bytes just before it. The next read resumes from there and
-//! reads only what follows, when the same build reads it, the file still
-//! begins with those bytes and holds them where they were, and the last
-//! whole read is less than a day old. Anything else, or any doubt, reads the
-//! whole file. The result is what reading the whole file gives: the pass
-//! resumes exactly where it stopped, and `parsers/fold_tests.rs` checks that.
-use crate::parsers::Snapshot;
+//! A read keeps, in two files the caller names ([`Kept`]), where its pass
+//! stopped: after the file's last complete record. A small manifest holds the
+//! pass's [`State`], how far that is, and a digest of every byte through that
+//! position; an append-only log holds the messages,
+//! Claude keys and ancestry the pass gathered, which only grow. The next read
+//! hashes the retained prefix and parses only what follows, when the same build
+//! reads it, every retained byte still matches, and the last whole read is
+//! less than a day old; it then appends
+//! what it gathered to the log and rewrites the manifest. Anything else, or
+//! any doubt, reads the whole file and writes both anew. The result is what
+//! reading the whole file gives: `parsers/fold_tests.rs` checks that.
+use crate::parsers::{Fold, Increment, Logged, State};
 use crate::prefix;
 use crate::provider::Provider;
 use crate::{AppError, ParsedFile, SourceStamp};
+use mash_model::platform::durable;
 use serde::{Deserialize, Serialize};
-use std::path::Path;
+use std::io::BufRead;
+use std::path::{Path, PathBuf};
 
 /// How long a file is read from where it stopped before it is read whole.
 const WHOLE_EVERY_SECONDS: i64 = 24 * 60 * 60;
+/// A log may hold ancestry entries it replaced as many again as it holds
+/// live ones, plus this margin, before it is written anew.
+const LOG_SLACK: usize = 4096;
+const MAX_MANIFEST_BYTES: usize = 64 * 1024 * 1024;
+const MAX_LOG_BYTES: u64 = 1024 * 1024 * 1024;
 
+/// Where a source's kept pass lives.
+#[derive(Clone, Debug)]
+pub struct Kept {
+    pub manifest: PathBuf,
+    pub log: PathBuf,
+}
+
+/// Where a pass stopped in its history.
 #[derive(Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct Resume {
+struct Position {
     /// The interpretation and the build that read it.
     reader: String,
     provider: Provider,
-    /// Bytes through the last complete record.
+    /// Bytes of the history through the last complete record.
     offset: u64,
-    windows: prefix::Windows,
-    /// When the file was last read whole, in seconds since 1970.
+    digest: String,
+    /// When the history was last read whole, in seconds since 1970.
     whole_at: i64,
-    snapshot: Snapshot,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Manifest {
+    position: Position,
+    state: State,
+    /// Bytes of the log that hold the pass; anything past them was written
+    /// by a read that did not finish and is dropped.
+    log_bytes: u64,
+    /// Ancestry entries in the log, and those the pass holds.
+    logged_ancestry: usize,
+    ancestry: usize,
 }
 
 fn reader() -> String {
@@ -48,58 +78,163 @@ fn now() -> i64 {
         })
 }
 
-/// Read a native JSONL history as `stamp` describes it, from where
-/// `previous` stopped when it can be trusted, else whole. Returns the parse
-/// and what the next read may resume, and records the bytes read in `stamp`
-/// so it can verify the file did not change while it was read.
+impl Kept {
+    /// Read a bounded cache of this build. Capture verifies its source digest.
+    fn load(&self, provider: Provider) -> Option<(Manifest, Vec<Logged>)> {
+        let bytes = mash_model::platform::durable::read(&self.manifest, MAX_MANIFEST_BYTES).ok()?;
+        let manifest: Manifest = serde_json::from_slice(&bytes).ok()?;
+        let position = &manifest.position;
+        let trusted = position.reader == reader()
+            && position.provider == provider
+            && now().saturating_sub(position.whole_at) < WHOLE_EVERY_SECONDS;
+        if !trusted {
+            return None;
+        }
+        let file = durable::prefix(&self.log, manifest.log_bytes, MAX_LOG_BYTES).ok()?;
+        let mut reader = std::io::BufReader::new(file);
+        let mut logged = Vec::new();
+        let mut read = 0;
+        let mut line = Vec::new();
+        while reader.read_until(b'\n', &mut line).ok()? != 0 {
+            if line.last() != Some(&b'\n') {
+                return None;
+            }
+            read += line.len() as u64;
+            logged.push(serde_json::from_slice(&line).ok()?);
+            line.clear();
+        }
+        (read == manifest.log_bytes).then_some((manifest, logged))
+    }
+
+    /// Keep `increment`: appended to the log when `append` says how many of
+    /// its bytes and ancestry entries hold the earlier pass, else as a new
+    /// log. Returns the bytes written.
+    fn save(
+        &self,
+        position: Position,
+        increment: Increment,
+        append: Option<(u64, usize)>,
+    ) -> Result<u64, AppError> {
+        let mut entries = Vec::new();
+        for entry in &increment.logged {
+            serde_json::to_writer(&mut entries, entry)
+                .map_err(|_| AppError::internal("could not encode a kept parse"))?;
+            entries.push(b'\n');
+        }
+        let (log_bytes, logged_ancestry) = if let Some((kept, logged)) = append {
+            // Only what a finished read kept is extended; a torn tail goes.
+            durable::append(&self.log, kept, &entries).map_err(AppError::io)?;
+            (
+                kept + entries.len() as u64,
+                logged + increment.logged_ancestry,
+            )
+        } else {
+            // No manifest may describe part of a log being written anew.
+            durable::remove_file(&self.manifest).map_err(AppError::io)?;
+            durable::replace(&self.log, &entries).map_err(AppError::io)?;
+            (entries.len() as u64, increment.logged_ancestry)
+        };
+        let manifest = Manifest {
+            position,
+            state: increment.state,
+            log_bytes,
+            logged_ancestry,
+            ancestry: increment.ancestry,
+        };
+        let bytes = serde_json::to_vec(&manifest)
+            .map_err(|_| AppError::internal("could not encode a kept parse"))?;
+        mash_model::platform::durable::replace(&self.manifest, &bytes).map_err(AppError::io)?;
+        Ok(entries.len() as u64 + bytes.len() as u64)
+    }
+
+    /// Forget the kept pass: the manifest first, which makes the log unused.
+    fn remove(&self) {
+        for path in [&self.manifest, &self.log] {
+            let _ = mash_model::platform::durable::remove_file(path);
+        }
+    }
+}
+
+/// What one read did, for measurement.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Read {
+    /// Whether it resumed a kept pass.
+    pub resumed: bool,
+    /// Bytes it wrote to keep its pass.
+    pub kept_bytes: u64,
+}
+
+/// Read a native JSONL history as `stamp` describes it, from where the pass
+/// in `kept` stopped when it can be trusted, else whole, and keep the pass
+/// for the next read. Records the bytes read in `stamp` so it can verify the
+/// file did not change while it was read.
 pub fn parse(
     path: &Path,
     provider: Provider,
     stamp: &mut SourceStamp,
-    previous: Option<Resume>,
-) -> Result<(ParsedFile, Option<Resume>), AppError> {
-    let previous = previous.filter(|previous| {
-        previous.reader == reader()
-            && previous.provider == provider
-            && now().saturating_sub(previous.whole_at) < WHOLE_EVERY_SECONDS
-            && previous
-                .windows
-                .hold(path, previous.offset)
-                .unwrap_or(false)
-    });
-    let (start, whole_at) = previous
+    kept: &Kept,
+) -> Result<(ParsedFile, Read), AppError> {
+    let loaded = kept.load(provider);
+    let previous = loaded
         .as_ref()
-        .map_or((0, now()), |previous| (previous.offset, previous.whole_at));
-    let capture = prefix::capture_from(path, stamp, start)?;
+        .map(|(manifest, _)| (manifest.position.offset, manifest.position.digest.as_str()));
+    let capture = prefix::capture_from(path, stamp, previous)?;
+    let loaded = loaded.filter(|_| capture.resumed);
+    let whole_at = loaded
+        .as_ref()
+        .map_or_else(now, |(manifest, _)| manifest.position.whole_at);
     stamp.prefix = Some(capture.proof.clone());
-    let mut fold = match previous {
-        Some(previous) => crate::parsers::Fold::resume(path, previous.snapshot)?,
-        None => crate::parsers::Fold::new(path, provider),
+    let (mut fold, mut append) = match loaded {
+        Some((manifest, logged)) => (
+            Fold::resume(path, manifest.state, logged)?,
+            Some((manifest.log_bytes, manifest.logged_ancestry)),
+        ),
+        None => (Fold::new(path, provider), None),
+    };
+    let mut read = Read {
+        resumed: append.is_some(),
+        kept_bytes: 0,
     };
     fold.read(capture.complete)?;
-    let snapshot = fold.snapshot()?;
+    // The pass is kept before its end is read, even when that end fails: a
+    // replay still being written stays resumable.
+    let increment = match fold.increment(append.is_none())? {
+        // A log that holds more replaced ancestry than live is written anew.
+        Some(increment)
+            if append.is_some_and(|(_, logged)| {
+                logged + increment.logged_ancestry > 2 * increment.ancestry + LOG_SLACK
+            }) =>
+        {
+            append = None;
+            fold.increment(true)?
+        }
+        increment => increment,
+    };
+    match increment {
+        Some(increment) => {
+            let position = Position {
+                reader: reader(),
+                provider,
+                offset: capture.boundary,
+                digest: capture.digest,
+                whole_at,
+            };
+            read.kept_bytes = kept.save(position, increment, append)?;
+        }
+        None => kept.remove(),
+    }
     fold.read(capture.partial)?;
-    let parsed = fold.finish()?;
-    let resume = snapshot.map(|snapshot| Resume {
-        reader: reader(),
-        provider,
-        offset: capture.boundary,
-        windows: capture.windows,
-        whole_at,
-        snapshot,
-    });
-    Ok((parsed, resume))
+    Ok((fold.finish()?, read))
 }
 
 /// [`crate::parse_source_with_retries`] for a native JSONL history, reading
-/// from where `previous` stopped when it can be trusted.
+/// from where the pass in `kept` stopped when it can be trusted.
 pub fn parse_with_retries(
     source: &crate::HistorySource,
     stamp: &mut SourceStamp,
     provider: Provider,
-    previous: Option<Resume>,
-) -> Result<(ParsedFile, Option<Resume>), AppError> {
-    let mut previous = previous;
+    kept: &Kept,
+) -> Result<ParsedFile, AppError> {
     for attempt in 0..crate::SOURCE_ATTEMPTS {
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(50));
@@ -110,9 +245,8 @@ pub fn parse_with_retries(
             Err(error) => return Err(error),
         };
         stamp.verify(&source.identity)?;
-        // A failed attempt may have consumed what it resumed; read whole.
-        let result = parse(&source.identity.path, provider, stamp, previous.take());
-        let result = result.and_then(|parsed| stamp.verify(&source.identity).map(|()| parsed));
+        let result = parse(&source.identity.path, provider, stamp, kept)
+            .and_then(|(parsed, _)| stamp.verify(&source.identity).map(|()| parsed));
         match result {
             Err(error) if error.error.kind == crate::ErrorKind::SourceChanged => {}
             result => return result,
@@ -127,10 +261,4 @@ pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
     matches!(provider, Provider::ClaudeCode | Provider::Codex)
         && source.identity.session.is_none()
         && source.dependencies.is_empty()
-}
-
-impl Resume {
-    pub fn offset(&self) -> u64 {
-        self.offset
-    }
 }

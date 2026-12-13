@@ -74,7 +74,10 @@ protocol 0, a Mash from before protocol versions.
   `main_project`, the `list_chats` `project` filter, the search filter
   `in_project`, and the catalogue's `project_key` and `project_name`, left out
   for protocol 1 clients (`window::fit_chats`); services serving protocol 2 no longer
-  serve Mash from before protocol versions (protocol 0).
+  serve Mash from before protocol versions (protocol 0). Protocol 3 adds
+  `base.lineage` to ingestion source deltas. A protocol 2 service rejects
+  that unknown field, so the service must upgrade before clients send it;
+  protocol 3 services still accept protocol 2 clients' whole lineage.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
@@ -164,21 +167,41 @@ full on every change (GitHub #351).
   outdated base file only costs a whole snapshot, because the service, not
   the client, decides whether the base holds. A reread, an interpretation or
   recipe change and every other agent send whole sources. `base` is an
-  optional request field of protocol 2, which is unreleased, sent only to a
-  service that has said it speaks protocol 2; a stale delta is answered with
+  optional request field of protocol 2; `base.lineage` requires protocol 3.
+  The client checks the service's protocol before preparing sources and
+  preserves pending uploads when an older service refuses it. A stale delta is answered with
   the ordinary `Rejected` outcome, so no response enum grows.
 
 - **The client reads from where it stopped.** Parsing a Claude Code or Codex
   file is a fold over its records that can stop after any complete record and
-  resume there (`mash_silver::parsers::Snapshot`). Each read keeps the fold's
-  snapshot at the file's last complete record beside the upload queue
-  (`mash_silver::resume`), with digests of the file's first 64 KiB and of the
-  64 KiB before that point; the next read resumes it and copies, hashes and
-  parses only what follows, when the same build reads it, those bytes still
-  hold and the last whole read is under a day old. Anything else reads the
-  whole file. Each message's digest as sent is kept too, so finding a delta's
+  resume there (`mash_silver::parsers::State`). Each read keeps a small
+  manifest at the file's last complete record beside the upload queue,
+  and appends new messages, identity keys and changed ancestry to its log
+  (`mash_silver::resume`), with a digest of every source byte through that
+  point. The next read hashes the retained prefix and, if it matches,
+  copies and parses only what follows, when the same build reads it and the
+  last whole parse is under a day old. Anything else parses the whole file.
+  Boundary windows alone cannot detect an interior rewrite followed by an
+  append. The full prefix is verified again before accepting the source, so
+  rewrites during the read are detected too.
+  The log is synced before publishing the manifest's retained
+  length; an unpublished tail is discarded on reopening. Replacing a log
+  first removes the old manifest, so an interruption costs a whole read.
+  Repeated ancestry changes eventually compact the log through that same
+  ordering. A pass still loads the retained log, but writes only its new
+  entries and the manifest. Each message's digest as sent is kept too, so finding a delta's
   base does not mask the whole source again. Both are caches of the client's
   own reading, never of what the service holds.
+
+The append-only cache was measured on the same real files on December 13,
+2026 (release build, private copies on Xenia). Adding 300 records to the
+148 MB Claude file added 14 messages and wrote 15,461 cache bytes, instead of
+rewriting its 27 MB cache; adding ten records to the 619 MB Codex file wrote
+3,113 bytes, instead of its 109 MB cache. With the full retained-prefix check,
+the resumed parses took 749 ms and 1,793 ms respectively, against 1,510 ms
+and 3,579 ms for independent whole parses, with identical results.
+These are measurements, not latency guarantees:
+the log is still read whole and file synchronization depends on disk load.
 
 What this does not change: the service still reads a changed source's stored
 messages whole and reconciles the chat from them, and derives it from all of

@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 /// not take; never for a change only the service makes.
 ///
 /// 2: ingestion takes `ObserveSources`, a batch of unchanged sources.
-pub const PROTOCOL: u32 = 2;
+/// 3: source deltas may send `base.lineage`, a digest of the resulting ancestry.
+pub const PROTOCOL: u32 = 3;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

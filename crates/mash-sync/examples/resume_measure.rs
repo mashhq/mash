@@ -2,7 +2,7 @@
 //! read stopped, with a check that both give the same chat (GitHub #351).
 //! Reads a Claude Code or Codex JSONL file without changing it: a private
 //! copy without its last records stands for the earlier file, then the copy
-//! is completed. Prints sizes and times only; no history leaves memory.
+//! is completed. Prints sizes and times only; caches stay in the private copy.
 //!
 //! `resume_measure claude|codex PATH RECORDS_TO_DROP`
 use mash_model::AppError;
@@ -70,27 +70,34 @@ fn run() -> Result<(), AppError> {
     }
     file.sync_all().map_err(AppError::io)?;
     let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(&copy))?;
-    let (_, kept) = resume::parse(&copy, provider, &mut stamp, None)?;
-    let kept_bytes = serde_json::to_vec(&kept).map_or(0, |encoded| encoded.len());
+    let kept = resume::Kept {
+        manifest: scratch.path().join("manifest.json"),
+        log: scratch.path().join("log.jsonl"),
+    };
+    let (_, first) = resume::parse(&copy, provider, &mut stamp, &kept)?;
     for line in &lines[earlier..] {
         writeln!(file, "{line}").map_err(AppError::io)?;
     }
     file.sync_all().map_err(AppError::io)?;
     let started = std::time::Instant::now();
     let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(&copy))?;
-    let (resumed, _) = resume::parse(&copy, provider, &mut stamp, kept)?;
+    let (resumed, read) = resume::parse(&copy, provider, &mut stamp, &kept)?;
     let resumed_ms = started.elapsed().as_millis();
     let started = std::time::Instant::now();
-    let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(&copy))?;
-    let (whole, _) = resume::parse(&copy, provider, &mut stamp, None)?;
+    let whole =
+        mash_silver::Parser::Native(provider).parse(&mash_silver::HistorySource::file(&copy))?;
     let whole_ms = started.elapsed().as_millis();
     let size = std::fs::metadata(&copy).map_err(AppError::io)?.len();
+    if digest(&resumed)? != digest(&whole)? {
+        return Err(AppError::internal("resumed and whole reads differ"));
+    }
     println!(
-        "{} records, {} MB: whole read {whole_ms} ms, resumed after {earlier} records {resumed_ms} ms; kept parse {} MB; same chat: {}",
+        "{} records, {} MB: whole read {whole_ms} ms, resumed after {earlier} records {resumed_ms} ms; initial cache {} bytes; appended cache {} bytes; resumed {}; same chat: true",
         lines.len(),
         size / 1_000_000,
-        kept_bytes / 1_000_000,
-        digest(&resumed)? == digest(&whole)?,
+        first.kept_bytes,
+        read.kept_bytes,
+        read.resumed,
     );
     Ok(())
 }

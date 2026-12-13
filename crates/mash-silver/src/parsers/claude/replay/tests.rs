@@ -76,6 +76,33 @@ fn boundary(uuid: &str, anchor: &str, tail: &str) -> Record {
 }
 
 #[test]
+fn saved_replay_changes_restore_ancestry_after_reopening() {
+    for limit in [0, 4096] {
+        let mut replay = Replay::with_limit(limit);
+        let mut parents = Parents::with_limit(limit);
+        for input in [
+            record("root", None),
+            record("answer", Some("root")),
+            record("anchor", Some("answer")),
+            record("answer", None),
+        ] {
+            replay.observe(&input, &mut parents).unwrap();
+        }
+        assert_eq!(parents.get("answer").unwrap(), Some(Ancestry::Ambiguous));
+        let bytes = serde_json::to_vec(&replay.state().unwrap()).unwrap();
+        drop(replay);
+        let mut replay = Replay::restore(serde_json::from_slice(&bytes).unwrap()).unwrap();
+        replay
+            .observe(&boundary("boundary", "anchor", "anchor"), &mut parents)
+            .unwrap();
+        assert_eq!(
+            parents.get("answer").unwrap(),
+            Some(Ancestry::Known(ParentLink::Parent("root".into())))
+        );
+    }
+}
+
+#[test]
 fn staged_replay_matches_original_rules_after_every_arrival() {
     for limit in [0, 4096] {
         let mut replay = Replay {

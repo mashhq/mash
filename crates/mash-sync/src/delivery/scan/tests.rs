@@ -1,7 +1,9 @@
 use super::*;
 use axum::{Router, routing::post};
+use mash_model::service_protocol::PROTOCOL;
 
 mod capture;
+mod protocol;
 
 #[tokio::test]
 async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() {
@@ -162,7 +164,7 @@ fn claude_session(directory: &Path, name: &str, text: &str) {
 #[tokio::test]
 async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent() {
     for (protocol, unchanged) in [
-        (Some(2), vec!["observe-sources:3".to_owned()]),
+        (Some(PROTOCOL), vec!["observe-sources:3".to_owned()]),
         (None, vec!["observe-source".to_owned(); 3]),
     ] {
         let (config, seen) = recording_service(protocol, false).await;
@@ -223,15 +225,15 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
     }
 }
 
-/// A grown Claude Code session is sent as a delta to a service at protocol 2;
+/// A grown Claude Code session is sent as a delta to a compatible service;
 /// a delta the service rejects is sent whole in the same pass, and a service
 /// that has not said it takes deltas gets the whole source.
 #[tokio::test]
 async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
     for (protocol, reject, expected) in [
-        (Some(2), false, vec!["begin-delta", "commit-source"]),
+        (Some(PROTOCOL), false, vec!["begin-delta", "commit-source"]),
         (
-            Some(2),
+            Some(PROTOCOL),
             true,
             vec![
                 "begin-delta",
@@ -275,7 +277,7 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
                     .starts_with("parse-")
             })
             .count();
-        assert_eq!(kept, 1);
+        assert_eq!(kept, 2);
         seen.lock().unwrap().clear();
         let mut file = std::fs::OpenOptions::new()
             .append(true)

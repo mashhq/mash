@@ -10,7 +10,7 @@ mod claude;
 mod codex;
 mod fold;
 pub(crate) use fold::Fold;
-pub use fold::Snapshot;
+pub use fold::{Increment, Logged, State};
 
 struct ExtractedMessage {
     attachments: Vec<crate::attachments::Source>,

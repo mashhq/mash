@@ -323,7 +323,8 @@ message, change what the transaction reads, not its steps. Schemas 39 to 41
 only add columns and replace the writer guard in their migration transactions,
 as every schema does. Resuming a file's parse from where it stopped is the
 client's own cache of its reading: a resumed read gives what a whole read
-gives (`parsers/fold_tests.rs`), so it adds no step to this or any model. `postgres_writing_by_difference_equals_writing_whole`
+gives (`parsers/fold_tests.rs`), so it adds no ingestion step. Its separate
+durable writes are covered by `ParserCache` below. `postgres_writing_by_difference_equals_writing_whole`
 (`history/writing/tests.rs`) checks the chat writer against deleting and
 rewriting the chat; `postgres_a_source_sent_as_deltas_equals_it_sent_whole`
 (`history/ingestion/delta_tests.rs`) checks deltas, rewinds, truncation,
@@ -331,6 +332,30 @@ removal, forgetting and replayed commits against whole sources through the
 service's ingestion; `delivery/base/tests.rs` checks the client's choice of
 base against the messages themselves and the base it keeps after applied and
 rejected commits.
+
+### Resumable parser cache
+
+`ParserCache` checks the ordering of `mash_silver::resume::Kept::save` and
+`mash_model::platform::durable::{append,replace,remove_file}`. `BeginAppend`
+truncates an unpublished tail to the manifest's retained length; `AppendLog`
+extends and syncs it. `BeginReplace` removes and syncs the old manifest
+before `ReplaceLog` atomically replaces the log. `Publish` atomically
+replaces the manifest only after the log is durable. `Crash` discards only
+in-memory progress at any of these boundaries. `Recoverable` requires every
+retained manifest to describe an exact prefix of its log; no manifest means
+the source is read again. `ParserCacheOldManifest` omits invalidation before
+replacement, and `ParserCacheEarlyManifest` publishes an append before its
+log: both must violate `Recoverable`.
+
+The model has one writer (the upload queue's existing lock), two abstract
+records with two possible values, atomic file replacement and successful
+file and directory synchronization. It checks safety, not liveness, source
+fingerprint strength, disk corruption or power-loss behavior of filesystems.
+Parser state equality and a torn append within an unpublished tail are
+checked in Rust: `parsers/fold_tests.rs` and its `cache_tests` module compare
+recovery to an independent whole-file parse. Cache log compaction uses the
+same invalidate, replace and publish sequence. The service never trusts a
+cache as evidence of acknowledged history; `SourceDelta` still checks that.
 
 ### Forgetting during ingestion
 

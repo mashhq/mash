@@ -1359,6 +1359,17 @@
               "null"
             ]
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons; optional."
+          },
           "rationale": {
             "default": "",
             "description": "Why, when known.",
@@ -1740,8 +1751,255 @@
               "expected"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "The person's decision about a record on any machine in the group. It\nis stored beside the record and never changes what its owner wrote.",
+            "properties": {
+              "action": {
+                "const": "review",
+                "type": "string"
+              },
+              "decision": {
+                "$ref": "#/components/schemas/RecordReviewAction"
+              },
+              "evidence": {
+                "description": "The person's own message deciding it.",
+                "items": {
+                  "$ref": "#/components/schemas/Citation"
+                },
+                "type": "array"
+              },
+              "expected": {
+                "$ref": "#/components/schemas/Expected"
+              },
+              "node_id": {
+                "description": "The machine that holds the record, when it is not this one.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "target": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RecordReviewTarget"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "For `holds` and `both_hold`: the other record of the pair, with\nits `node_id` when another machine holds it."
+              }
+            },
+            "required": [
+              "action",
+              "expected",
+              "decision",
+              "evidence"
+            ],
+            "type": "object"
           }
         ]
+      },
+      "Chapter": {
+        "description": "One chapter: a run of the chat's messages in order.",
+        "properties": {
+          "boundary": {
+            "$ref": "#/components/schemas/ChapterBoundary"
+          },
+          "description": {
+            "description": "One line on what happened in it, written with its title.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "first_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message_id": {
+            "description": "Its first message, where reading it starts.",
+            "type": "string"
+          },
+          "messages": {
+            "description": "Messages it holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "opening": {
+            "description": "The first substantive request the person typed in it, masked and cut\nshort: a quote of what they asked, not a name for the chapter.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "description": "When its first message was written, in milliseconds since the epoch.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "A short name a model wrote for it when the person pressed Summarize,\nkept while the chapter has the same boundaries.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turns": {
+            "description": "Turns it holds, when the chapters divide turns.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "message_id",
+          "first_ordinal",
+          "last_ordinal",
+          "messages",
+          "boundary"
+        ],
+        "type": "object"
+      },
+      "ChapterBasis": {
+        "description": "What the chapters were found from.",
+        "oneOf": [
+          {
+            "const": "similarity",
+            "description": "Long pauses and changes in meaning, read from the search index's\nstored message vectors.",
+            "type": "string"
+          },
+          {
+            "const": "pauses",
+            "description": "Long pauses only: the chat's vectors were not available.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChapterBoundary": {
+        "description": "What started a chapter.",
+        "oneOf": [
+          {
+            "const": "start",
+            "description": "The chat's start.",
+            "type": "string"
+          },
+          {
+            "const": "pause",
+            "description": "The person came back after four hours or more.",
+            "type": "string"
+          },
+          {
+            "const": "shift",
+            "description": "The conversation's subject moved.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChapterName": {
+        "additionalProperties": false,
+        "description": "One chapter's name, with the boundaries it was written for.",
+        "properties": {
+          "description": {
+            "type": "string"
+          },
+          "last_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "last_ordinal",
+          "messages",
+          "title",
+          "description"
+        ],
+        "type": "object"
+      },
+      "ChapterNamesRequest": {
+        "additionalProperties": false,
+        "description": "Keep a chat's summary and the names of all its chapters. Every chapter\nthe service finds now is named, in order, and nothing else is.",
+        "properties": {
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterName"
+            },
+            "type": "array"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "summary": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "chat_id",
+          "summary",
+          "chapters"
+        ],
+        "type": "object"
+      },
+      "ChapterUnit": {
+        "description": "What a chat's chapters divide.",
+        "oneOf": [
+          {
+            "const": "turns",
+            "description": "The person's turns.",
+            "type": "string"
+          },
+          {
+            "const": "messages",
+            "description": "The agent's messages, in a chat that is one or two long agent runs.",
+            "type": "string"
+          }
+        ]
+      },
+      "ChaptersRequest": {
+        "additionalProperties": false,
+        "description": "Ask for one chat's chapters.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "chat_id"
+        ],
+        "type": "object"
       },
       "Chat": {
         "additionalProperties": false,
@@ -1782,8 +2040,29 @@
               "null"
             ]
           },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "provider": {
             "$ref": "#/components/schemas/Provider"
+          },
+          "references": {
+            "description": "The identifiers and evidence that matched the requested reference filter.",
+            "items": {
+              "$ref": "#/components/schemas/ChatReference"
+            },
+            "type": "array"
           },
           "repository": {
             "type": [
@@ -1847,6 +2126,18 @@
             "type": "boolean"
           },
           "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_key": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
             "type": [
               "string",
               "null"
@@ -1925,6 +2216,47 @@
         },
         "required": [
           "chats"
+        ],
+        "type": "object"
+      },
+      "ChatChapters": {
+        "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on.",
+        "properties": {
+          "basis": {
+            "$ref": "#/components/schemas/ChapterBasis"
+          },
+          "chapters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Chapter"
+            },
+            "type": "array"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "notice": {
+            "description": "Why the chapters may be fewer than usual, such as search vectors not\nbeing available for this chat yet.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "summary": {
+            "description": "A one-paragraph summary of the chat that a model wrote when the\nperson pressed Summarize, while every chapter is still the one it was\nwritten for.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unit": {
+            "$ref": "#/components/schemas/ChapterUnit"
+          }
+        },
+        "required": [
+          "chat_id",
+          "unit",
+          "basis"
         ],
         "type": "object"
       },
@@ -2043,12 +2375,37 @@
             "minimum": 0,
             "type": "integer"
           },
+          "project": {
+            "description": "Only chats of these projects: a repository address in any spelling\n(`owner/name`), a project's name, or `machine:/folder` for one without\na repository, each with every address and folder it is known by; or an\nabsolute folder for chats recorded in exactly that working directory.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "provider": {
             "default": [],
             "items": {
               "$ref": "#/components/schemas/Provider"
             },
             "type": "array"
+          },
+          "reference_key": {
+            "description": "GitHub owner/repo#number or URL; commit prefix (7–40 hex); or a whole file path suffix.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reference_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatReferenceKind"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identifier kind; supply together with `reference_key`."
           },
           "sort": {
             "allOf": [
@@ -2091,6 +2448,20 @@
             ]
           },
           "project": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_key": {
+            "description": "The project the chat belongs to: its repository's address key, or\nfor a chat without one its main checkout's folder, or its own, as\n`machine:/folder`; followed through the group's aliases, so a renamed\nrepository's chats and a worktree's share one key.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project_name": {
+            "description": "What that project is called: the name the person gave it, or its\nrepository's or folder's name.",
             "type": [
               "string",
               "null"
@@ -2173,6 +2544,93 @@
         },
         "required": [
           "source_id",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "ChatReference": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ChatReferenceKind"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/ChatReferenceRelation"
+          },
+          "repository": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "message_id",
+          "kind",
+          "repository",
+          "key",
+          "relation"
+        ],
+        "type": "object"
+      },
+      "ChatReferenceKind": {
+        "enum": [
+          "pull_request",
+          "issue",
+          "commit",
+          "file"
+        ],
+        "type": "string"
+      },
+      "ChatReferenceRelation": {
+        "enum": [
+          "made",
+          "edited",
+          "read",
+          "mentioned"
+        ],
+        "type": "string"
+      },
+      "ChatReferences": {
+        "additionalProperties": false,
+        "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "references": {
+            "items": {
+              "$ref": "#/components/schemas/ChatReference"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "The chat has more than these.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chat_id",
+          "references"
+        ],
+        "type": "object"
+      },
+      "ChatReferencesRequest": {
+        "additionalProperties": false,
+        "description": "Ask for one chat's references.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
           "chat_id"
         ],
         "type": "object"
@@ -2353,6 +2811,20 @@
         },
         "required": [
           "quote"
+        ],
+        "type": "object"
+      },
+      "Cleared": {
+        "description": "How many events a clear deleted.",
+        "properties": {
+          "deleted": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
         ],
         "type": "object"
       },
@@ -3069,6 +3541,22 @@
               "before"
             ],
             "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Chats of a project, named by its address, `machine:/folder` or name.\nThe service replaces it with the addresses and folders the project is\nknown by before searching; unresolved, it matches nothing.",
+            "properties": {
+              "in_project": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "in_project"
+            ],
+            "type": "object"
           }
         ]
       },
@@ -3152,6 +3640,21 @@
           "revision"
         ],
         "type": "object"
+      },
+      "Format": {
+        "description": "What a recall returns.",
+        "oneOf": [
+          {
+            "const": "records",
+            "description": "Whole records, ranked.",
+            "type": "string"
+          },
+          {
+            "const": "index",
+            "description": "One short line per established record in force, grouped by kind:\nthis scope's before personal ones, then those agents asked for in the\nlast 90 days, then those the person confirmed or reviewed in that\ntime, then newest first. Never candidates, stale, inactive or\nconflicted records. Takes no `query`, `file` or `include_review`;\n`limit` is 1..60 lines (default 50) and `byte_budget` 1024..8192\n(default 4096).",
+            "type": "string"
+          }
+        ]
       },
       "Freshness": {
         "properties": {
@@ -3250,6 +3753,10 @@
               "string",
               "null"
             ]
+          },
+          "reads": {
+            "description": "Add the record's `reads`: how often it was asked for or shown.",
+            "type": "boolean"
           }
         },
         "required": [
@@ -3393,6 +3900,49 @@
         ],
         "type": "object"
       },
+      "Index": {
+        "properties": {
+          "budget": {
+            "description": "The byte budget the lines were held to.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "bytes": {
+            "description": "Bytes of the lines and their groups' headings as shown, one line\nbreak each.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "lines": {
+            "description": "Grouped by kind, each group in the index's order.",
+            "items": {
+              "$ref": "#/components/schemas/Line"
+            },
+            "type": "array"
+          },
+          "needs_review": {
+            "description": "Records the index never lists because they are unconfirmed, rest on\nchanged evidence or conflict with another record.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "omitted": {
+            "description": "Established records in force that the budget left out.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "lines",
+          "omitted",
+          "bytes",
+          "budget",
+          "needs_review"
+        ],
+        "type": "object"
+      },
       "Inspect": {
         "additionalProperties": false,
         "properties": {
@@ -3425,6 +3975,24 @@
       },
       "Item": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
+          "also_on": {
+            "description": "Other machines holding a record of the same kind with the same\nstatement, collapsed into this one.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "body": {
             "$ref": "#/components/schemas/Body"
           },
@@ -3446,6 +4014,20 @@
               "null"
             ]
           },
+          "matched": {
+            "description": "With a query: where its words were found.",
+            "items": {
+              "$ref": "#/components/schemas/RecordField"
+            },
+            "type": "array"
+          },
+          "node_id": {
+            "description": "The machine that saved the record; read it with `get_record` and this\n`node_id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "owner": {
             "type": "string"
           },
@@ -3463,6 +4045,22 @@
           },
           "status": {
             "$ref": "#/components/schemas/Status"
+          },
+          "valid_from": {
+            "description": "Since when the statement holds (Unix ms): its effective time, else its\nearliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "When it stopped holding: its successor's effective time, or when it was\nsuperseded or withdrawn. Only inactive records have one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -3591,6 +4189,52 @@
         },
         "type": "object"
       },
+      "Line": {
+        "properties": {
+          "agent_decided": {
+            "description": "A decision the agent made itself, not the person's word.",
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string"
+          },
+          "key": {
+            "description": "The short form of `id` the line shows; `get_record` takes it as `id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "node_id": {
+            "description": "The machine that saved it, when that is not the one asking: read the\nrecord with `get_record` and this `node_id`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "statement": {
+            "description": "The statement on one line, cut to 80 characters with an ellipsis.",
+            "type": "string"
+          },
+          "valid_from": {
+            "description": "Since when it holds (Unix ms).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "statement"
+        ],
+        "type": "object"
+      },
       "Link": {
         "properties": {
           "relation": {
@@ -3613,12 +4257,40 @@
       "List": {
         "additionalProperties": false,
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records whose first supporting chat was with this agent."
+          },
+          "as_of": {
+            "description": "Records that held at this time (Unix ms): those whose `valid_from` is\nat or before it and whose `valid_until` is after it or absent. Ones\nsuperseded or withdrawn since are included, as they read now; ones\nwhose start is unknown are not.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "chat": {
             "description": "Records citing this chat in any retained revision, regardless of scope.",
             "type": [
               "string",
               "null"
             ]
+          },
+          "chats": {
+            "description": "Records citing any of these chats, at most 50, like `chat`.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 50,
+            "type": "array"
           },
           "cursor": {
             "anyOf": [
@@ -3671,6 +4343,25 @@
               "string",
               "null"
             ]
+          },
+          "ranked": {
+            "description": "With `query`: find its words in the statement, reason or quotes\ninstead of the exact phrase in the statement, and order by relevance\ninstead of newest first. Each record then says where it `matched`.",
+            "type": "boolean"
+          },
+          "reads": {
+            "description": "Add each record's `reads`: how often it was asked for or shown.",
+            "type": "boolean"
+          },
+          "recalled_in": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Recalled"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records the agent in this chat asked for or was given at its start,\non any machine. With `reads`, the counts are of that chat's reads."
           },
           "review": {
             "anyOf": [
@@ -3771,6 +4462,14 @@
         ],
         "type": "object"
       },
+      "Machines": {
+        "description": "Which machines' records a recall reads.",
+        "enum": [
+          "group",
+          "this"
+        ],
+        "type": "string"
+      },
       "Manifest": {
         "additionalProperties": false,
         "properties": {
@@ -3816,6 +4515,11 @@
           "id": {
             "type": "string"
           },
+          "node_id": {
+            "default": "",
+            "description": "The machine that holds it: matches come from every machine of the\ngroup.",
+            "type": "string"
+          },
           "overlap_percent": {
             "format": "uint32",
             "minimum": 0,
@@ -3841,6 +4545,48 @@
           "review",
           "evidence_current",
           "overlap_percent"
+        ],
+        "type": "object"
+      },
+      "MatchChapter": {
+        "description": "Where a match sits among its chat's chapters: the places the chat moved\non. A chapter has no name unless a model wrote one when the person pressed\nSummarize; otherwise it is known by its position and start.",
+        "properties": {
+          "count": {
+            "description": "How many chapters the chat has.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message_id": {
+            "description": "Its first message, where reading it starts.",
+            "type": "string"
+          },
+          "number": {
+            "description": "Its position among the chat's chapters, counting from 1.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "started_at": {
+            "description": "When its first message was written, in milliseconds since the epoch.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "description": "The short name a model wrote for it when the person pressed\nSummarize, kept while the chapter has the same boundaries.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "number",
+          "count",
+          "message_id"
         ],
         "type": "object"
       },
@@ -4523,6 +5269,438 @@
         ],
         "type": "string"
       },
+      "Project": {
+        "properties": {
+          "aliases": {
+            "description": "What else it is known by: earlier addresses first, then folders.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectAlias"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "description": "Chats and live records under its key or any alias, across the group.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "records": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "name",
+          "aliases",
+          "chats",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ProjectAlias": {
+        "description": "One alias: an earlier address, a fork or a folder that belongs to a\nproject.",
+        "properties": {
+          "created_at": {
+            "description": "Unix milliseconds.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "identifier": {
+            "$ref": "#/components/schemas/ProjectIdentifier"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProjectSource"
+              }
+            ],
+            "description": "`detected` for a rename Mash saw; `confirmed` for one the person made."
+          }
+        },
+        "required": [
+          "identifier",
+          "source",
+          "created_at"
+        ],
+        "type": "object"
+      },
+      "ProjectCase": {
+        "description": "A folder whose chats ran under repository addresses that are not one\nproject: worth a look, and joined only by the person.",
+        "properties": {
+          "folder": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "projects": {
+            "description": "The projects seen there, the one of the newest chat last.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectSeen"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "node_id",
+          "folder",
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectChange": {
+        "description": "One of the person's decisions about a project, from any machine of the\ngroup. Each names the state it wants, so sending it twice is safe.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Make an address or a folder part of a project: one alias.",
+            "properties": {
+              "action": {
+                "const": "join",
+                "type": "string"
+              },
+              "identifier": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              },
+              "project": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectIdentifier"
+                  }
+                ],
+                "description": "The project: its repository address in any spelling, or a\nfolder for a project without a repository, such as the folder a\nmoved folder now is."
+              }
+            },
+            "required": [
+              "action",
+              "identifier",
+              "project"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Remove an alias. An address Mash joined by itself then stands alone\nand is not joined again.",
+            "properties": {
+              "action": {
+                "const": "detach",
+                "type": "string"
+              },
+              "identifier": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              }
+            },
+            "required": [
+              "action",
+              "identifier"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Set the project's name, colour and icon; null clears one.",
+            "properties": {
+              "action": {
+                "const": "describe",
+                "type": "string"
+              },
+              "colour": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/ProjectColour"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/TopicIcon"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null
+              },
+              "name": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "project": {
+                "$ref": "#/components/schemas/ProjectIdentifier"
+              }
+            },
+            "required": [
+              "action",
+              "project"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProjectChanged": {
+        "properties": {
+          "changed": {
+            "description": "False when everything already was as asked.",
+            "type": "boolean"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project the change concerned, as it is now."
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "type": "object"
+      },
+      "ProjectColour": {
+        "description": "A colour from the dashboard's palette roles.",
+        "enum": [
+          "chart-1",
+          "chart-2",
+          "chart-3",
+          "chart-4",
+          "chart-5",
+          "chart-6",
+          "chart-7",
+          "chart-8"
+        ],
+        "type": "string"
+      },
+      "ProjectIdentifier": {
+        "description": "An identifier as callers name it and answers show it.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "A repository address in any spelling; answers give its key, such as\n`github.com/owner/name`.",
+            "properties": {
+              "address": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "repository",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "address"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "An absolute folder on one machine.",
+            "properties": {
+              "kind": {
+                "const": "folder",
+                "type": "string"
+              },
+              "node_id": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node_id",
+              "path"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ProjectListRequest": {
+        "additionalProperties": false,
+        "type": "object"
+      },
+      "ProjectListing": {
+        "properties": {
+          "cases": {
+            "description": "Folders seen under addresses that are not one project.",
+            "items": {
+              "$ref": "#/components/schemas/ProjectCase"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "description": "Most records first.",
+            "items": {
+              "$ref": "#/components/schemas/Project"
+            },
+            "type": "array"
+          },
+          "truncated": {
+            "description": "More exist than the answer carries.",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "projects"
+        ],
+        "type": "object"
+      },
+      "ProjectObserved": {
+        "description": "The project a place belongs to.",
+        "properties": {
+          "also": {
+            "description": "The other repository addresses that are part of it: where earlier\nmemory was saved.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ProjectPlace": {
+        "additionalProperties": false,
+        "description": "Where a client is: the checkout it runs in, read with the user's own\n`git`. The machine is the one the request's credential names.",
+        "properties": {
+          "folder": {
+            "description": "The checkout's top folder.",
+            "type": "string"
+          },
+          "main_folder": {
+            "description": "The main checkout, when `folder` is a linked Git worktree of it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "origin": {
+            "description": "The address of the `origin` remote.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "folder"
+        ],
+        "type": "object"
+      },
+      "ProjectReference": {
+        "description": "A project as it appears beside a record: its key, and the name, colour\nand icon the person gave it. Without a name it is called after its\nrepository.",
+        "properties": {
+          "colour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectColour"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "One of the fixed list of topic icons."
+          },
+          "key": {
+            "description": "The repository address key, such as `github.com/owner/name`, or\n`machine:path` for a project that is a folder.",
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "name"
+        ],
+        "type": "object"
+      },
+      "ProjectSeen": {
+        "description": "One project a folder was seen under.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "records": {
+            "description": "Live records saved under it or its aliases.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "key",
+          "records"
+        ],
+        "type": "object"
+      },
+      "ProjectSource": {
+        "description": "Whether Mash's rules or the person attached something.",
+        "enum": [
+          "detected",
+          "confirmed"
+        ],
+        "type": "string"
+      },
       "Provenance": {
         "additionalProperties": false,
         "properties": {
@@ -4891,8 +6069,96 @@
         ],
         "type": "string"
       },
+      "Reads": {
+        "description": "Reads of one record by the group's machines. A record nobody read has\nzero counts, and so has every record on a service that keeps no usage\nlog: `recording` and `since` tell the two apart.",
+        "properties": {
+          "agents": {
+            "default": [],
+            "description": "The agents that asked for it, by name.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "asked": {
+            "default": 0,
+            "description": "Times an agent or a command asked for it: a recall, a list or a\nlookup. The dashboard's own reads are not counted.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "injected": {
+            "default": 0,
+            "description": "Times Mash's plugin hook showed it to an agent unasked.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "last_asked_at": {
+            "default": null,
+            "description": "When it was last asked for, in milliseconds since the Unix epoch.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "last_injected_at": {
+            "default": null,
+            "description": "When the hook last showed it.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "recording": {
+            "description": "Whether the service keeps a usage log now (`[usage] record`). Absent\nfrom a service that does not say.",
+            "type": [
+              "boolean",
+              "null"
+            ]
+          },
+          "since": {
+            "description": "The oldest read the log still holds for the group, in milliseconds\nsince the Unix epoch: the counts are of reads since then. Absent when\nthe log holds nothing.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Recalled": {
+        "additionalProperties": false,
+        "description": "A chat whose reads of records are wanted, by its ID and machine.",
+        "properties": {
+          "chat": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The chat's machine; the caller's when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "chat"
+        ],
+        "type": "object"
+      },
       "Receipt": {
         "properties": {
+          "may_conflict": {
+            "description": "After a create, revise or supersede: current records on any machine\nof the group about the same subject that may say something\ndifferent. Suggestions only, worked out when the answer is made and\nnever stored with it: nothing is linked or changed.",
+            "items": {
+              "$ref": "#/components/schemas/RecordMayConflict"
+            },
+            "type": "array"
+          },
           "record_id": {
             "type": "string"
           },
@@ -4904,6 +6170,13 @@
               {
                 "type": "null"
               }
+            ]
+          },
+          "related_node": {
+            "description": "The machine that holds `related`, when it is not this record's: a\nreview of a pair that may conflict can name two machines.",
+            "type": [
+              "string",
+              "null"
             ]
           },
           "reused": {
@@ -5012,6 +6285,17 @@
       },
       "Record": {
         "properties": {
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
           "conflicted": {
             "type": "boolean"
           },
@@ -5019,12 +6303,30 @@
             "format": "int64",
             "type": "integer"
           },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The topic icon to draw it with, where a reader draws one (the\ndashboard): the one its saver chose, else the nearest of the list by\nthe installed embedding model. The service never fills it in."
+          },
           "id": {
             "type": "string"
           },
           "links": {
             "items": {
               "$ref": "#/components/schemas/Link"
+            },
+            "type": "array"
+          },
+          "matched": {
+            "description": "In a ranked list: where the query's words were found.",
+            "items": {
+              "$ref": "#/components/schemas/RecordField"
             },
             "type": "array"
           },
@@ -5052,6 +6354,35 @@
           "owner": {
             "type": "string"
           },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project it belongs to, resolved from its scope when it is read:\n`scope` stays the address or folder it was saved under."
+          },
+          "reads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Reads"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How often it was read, when the request asked with `reads`."
+          },
+          "reviews": {
+            "description": "The person's reviews of the current revision. `keep` and `withdraw`\nare already applied to how that revision reads here.",
+            "items": {
+              "$ref": "#/components/schemas/RecordReview"
+            },
+            "type": "array"
+          },
           "revisions": {
             "items": {
               "$ref": "#/components/schemas/RecordRevision"
@@ -5060,6 +6391,22 @@
           },
           "scope": {
             "$ref": "#/components/schemas/Scope"
+          },
+          "valid_from": {
+            "description": "Since when the current statement holds (Unix ms): its effective time,\nelse its earliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "valid_until": {
+            "description": "When it stopped holding: its successor's effective time, or when it was\nsuperseded or withdrawn. Only such records have one.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
           }
         },
         "required": [
@@ -5119,6 +6466,503 @@
         ],
         "type": "object"
       },
+      "RecordField": {
+        "description": "A part of a record that full-text ranking reads, strongest first.",
+        "oneOf": [
+          {
+            "enum": [
+              "statement",
+              "rationale"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "quote",
+            "description": "A quote the record cites from a chat.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordMayConflict": {
+        "description": "A current record on a machine of the group, in the same project (or both\npersonal) and of the same kind as a record just saved, about the same\nsubject but not saying the same: it may conflict. Mash suggests it and\nlinks nothing.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The machine that holds it.",
+            "type": "string"
+          },
+          "note": {
+            "description": "The suggestion in one line: `This may conflict with \"…\" (date,\nmachine).`",
+            "type": "string"
+          },
+          "overlap_percent": {
+            "description": "How many of the two statements' subject words they share, as a\npercentage of the words either has.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "saved_at": {
+            "description": "When its current revision was saved (Unix ms).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node_id",
+          "id",
+          "revision",
+          "statement",
+          "saved_at",
+          "overlap_percent",
+          "note"
+        ],
+        "type": "object"
+      },
+      "RecordMoveRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "after": {
+            "description": "Records saved, as they read now, at or after this time (Unix ms).",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "before": {
+            "description": "And before this time.",
+            "format": "int64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "confirm": {
+            "description": "The `revision` of the preview being confirmed. Without it nothing\nmoves and the answer is the preview.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Records saved under this scope, or under any address or folder of\nthe project it belongs to. Give `ids`, `from` or both."
+          },
+          "ids": {
+            "description": "These records, by ID, whichever machine saved them.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 256,
+            "type": "array"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Kind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "to": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              }
+            ],
+            "description": "The scope they move to."
+          }
+        },
+        "required": [
+          "to"
+        ],
+        "type": "object"
+      },
+      "RecordMoveSelected": {
+        "description": "One record a move selects, as it is before the move.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "node_id": {
+            "description": "The machine that saved it.",
+            "type": "string"
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "node_id",
+          "id",
+          "kind",
+          "scope",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "RecordMoved": {
+        "properties": {
+          "decisions": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "elsewhere": {
+            "default": 0,
+            "description": "Records the selection also matches that another machine saved, when\nthe target is a folder or a chat of the calling machine. They stay.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "moved": {
+            "description": "True once the records have moved; false for a preview.",
+            "type": "boolean"
+          },
+          "notes": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "preferences": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "records": {
+            "description": "What the move selects.",
+            "items": {
+              "$ref": "#/components/schemas/RecordMoveSelected"
+            },
+            "type": "array"
+          },
+          "revision": {
+            "description": "Names exactly this selection and target: pass it as `confirm`.",
+            "type": "string"
+          },
+          "to": {
+            "$ref": "#/components/schemas/Scope"
+          }
+        },
+        "required": [
+          "to",
+          "records",
+          "decisions",
+          "preferences",
+          "notes",
+          "revision",
+          "moved"
+        ],
+        "type": "object"
+      },
+      "RecordQueue": {
+        "properties": {
+          "items": {
+            "description": "At most [`LIMIT`] items: conflicts, then pairs that may conflict,\nthen unconfirmed, then changed sources, then records not asked for;\nnewest first within each.",
+            "items": {
+              "$ref": "#/components/schemas/RecordQueueItem"
+            },
+            "type": "array"
+          },
+          "queue_revision": {
+            "description": "Names the queue's exact contents: it changes when an item joins or\nleaves or a queued record gains a revision.",
+            "type": "string"
+          },
+          "scan_limited": {
+            "description": "More may exist than the bounded scan read; `total` counts what it read.",
+            "type": "boolean"
+          },
+          "total": {
+            "description": "How many items the queue holds, including any beyond `items`.",
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total",
+          "queue_revision"
+        ],
+        "type": "object"
+      },
+      "RecordQueueEntry": {
+        "description": "One queued record at its current revision, with what the stored record\ndoes not say about itself.",
+        "properties": {
+          "actions": {
+            "description": "The reviews the service takes of this record for this item without a\ncitation, as the dashboard makes them. `keep` is among them only when\nthe record already cites the person's own message; an agent that\ncites the person's reply may keep any candidate.",
+            "items": {
+              "$ref": "#/components/schemas/RecordReviewAction"
+            },
+            "type": "array"
+          },
+          "agent": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Provider"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The agent whose chat first supports the record."
+          },
+          "record": {
+            "$ref": "#/components/schemas/Record"
+          },
+          "valid_from": {
+            "description": "Since when the statement holds (Unix ms): its effective time, else its\nearliest cited message.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "record"
+        ],
+        "type": "object"
+      },
+      "RecordQueueItem": {
+        "description": "One thing to settle: a record, or the two records of a conflict.",
+        "properties": {
+          "reason": {
+            "$ref": "#/components/schemas/RecordQueueReason"
+          },
+          "records": {
+            "items": {
+              "$ref": "#/components/schemas/RecordQueueEntry"
+            },
+            "type": "array"
+          },
+          "since": {
+            "description": "Since when it has needed the person (Unix ms): when the records were\nlinked, when the later of a pair that may conflict was saved, or when\nthe record's current revision was saved.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "reason",
+          "records",
+          "since"
+        ],
+        "type": "object"
+      },
+      "RecordQueueReason": {
+        "description": "Why a record is in the queue. An answer's enum cannot gain a value while\nolder clients read it, so every reason the queue will ever give is here:\n`unasked_90_days` is given only while the usage log covers the 90 days.",
+        "oneOf": [
+          {
+            "const": "conflict",
+            "description": "Two current, established records in one scope linked as contradicting.",
+            "type": "string"
+          },
+          {
+            "const": "may_conflict",
+            "description": "Two established records in force, of one kind and project and on any\nmachines, about the same subject but not saying the same: they may\nsay different things. Nobody linked them.",
+            "type": "string"
+          },
+          {
+            "const": "unconfirmed",
+            "description": "A current candidate: an agent's reading the person has not confirmed.",
+            "type": "string"
+          },
+          {
+            "const": "source_changed",
+            "description": "A current record whose cited message changed or is gone.",
+            "type": "string"
+          },
+          {
+            "const": "unasked_90_days",
+            "description": "Established and current, but no agent asked for it in 90 days and the\nperson has not confirmed it since.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordQueueRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "count_only": {
+            "description": "Answer with `total` and `queue_revision` only, and no items.",
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "RecordReview": {
+        "description": "A review of a record's current revision, as the record shows it.",
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RecordReviewAction"
+          },
+          "related_id": {
+            "description": "The other record of a pair.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "related_node": {
+            "description": "The machine that holds the other record, when it is not this\nrecord's.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "reviewed_at": {
+            "description": "When it was made (Unix ms).",
+            "format": "int64",
+            "type": "integer"
+          },
+          "reviewer_node": {
+            "description": "The machine whose credential wrote it.",
+            "type": "string"
+          },
+          "via": {
+            "$ref": "#/components/schemas/RecordReviewVia"
+          }
+        },
+        "required": [
+          "action",
+          "reviewed_at",
+          "via",
+          "reviewer_node"
+        ],
+        "type": "object"
+      },
+      "RecordReviewAction": {
+        "description": "What the person decided.",
+        "oneOf": [
+          {
+            "const": "keep",
+            "description": "A candidate is what the person meant: it reads as established.",
+            "type": "string"
+          },
+          {
+            "const": "withdraw",
+            "description": "The record no longer holds: it reads as withdrawn from now.",
+            "type": "string"
+          },
+          {
+            "const": "holds",
+            "description": "Of two records that contradict, or that the queue says may conflict,\nthis one holds: the other reads as withdrawn.",
+            "type": "string"
+          },
+          {
+            "const": "both_hold",
+            "description": "Two records linked as contradicting, or that may conflict, both hold:\nthey stop being reported as conflicting.",
+            "type": "string"
+          },
+          {
+            "const": "still_holds",
+            "description": "An established record still holds: it is not asked about again for\n90 days.",
+            "type": "string"
+          }
+        ]
+      },
+      "RecordReviewRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "$ref": "#/components/schemas/RecordReviewAction"
+          },
+          "evidence": {
+            "description": "An agent's review cites the person's own message deciding it, in a\nchat on the calling machine. The dashboard's cites nothing.",
+            "items": {
+              "$ref": "#/components/schemas/Citation"
+            },
+            "type": "array"
+          },
+          "operation_id": {
+            "description": "A stable ID for this decision, so a retry is safe.",
+            "type": "string"
+          },
+          "record": {
+            "$ref": "#/components/schemas/RecordReviewTarget"
+          },
+          "related": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecordReviewTarget"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For `holds` and `both_hold`: the other record of the pair at the\nrevision the person saw. A pair linked as contradicting is on one\nmachine; a pair that may conflict may be on two."
+          },
+          "via": {
+            "$ref": "#/components/schemas/RecordReviewVia"
+          }
+        },
+        "required": [
+          "operation_id",
+          "record",
+          "action",
+          "via"
+        ],
+        "type": "object"
+      },
+      "RecordReviewTarget": {
+        "additionalProperties": false,
+        "description": "The reviewed record, or the other record of a pair, at the revision the\nperson saw.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node_id": {
+            "description": "The machine that holds the record; the caller's own when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "revision": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "revision"
+        ],
+        "type": "object"
+      },
+      "RecordReviewVia": {
+        "description": "Where the decision was made. Attribution, as `recorded_by` is: the\ndashboard's is the signed-in person's click, an agent's cites the\nperson's own message.",
+        "enum": [
+          "dashboard",
+          "agent"
+        ],
+        "type": "string"
+      },
       "RecordRevision": {
         "properties": {
           "body": {
@@ -5143,6 +6987,17 @@
           },
           "evidence_current": {
             "type": "boolean"
+          },
+          "moved_from": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Scope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The scope the record had before this revision moved it."
           },
           "recorded_at": {
             "format": "int64",
@@ -5302,6 +7157,14 @@
               "null"
             ]
           },
+          "format": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Format"
+              }
+            ],
+            "description": "`records` (the default) returns whole records; `index` one short line\nfor each established record in force, for the start of a session."
+          },
           "include_personal": {
             "default": false,
             "type": "boolean"
@@ -5317,6 +7180,14 @@
               "integer",
               "null"
             ]
+          },
+          "machines": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Machines"
+              }
+            ],
+            "description": "`group` (the default) recalls repository and personal records saved on\nevery machine in the group; `this` only this machine's. Local-project\nand chat records always come from this machine, whose paths and chats\nthey name."
           },
           "query": {
             "type": [
@@ -5430,6 +7301,35 @@
       },
       "Response3": {
         "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Index"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The lines of a `format: index` recall, which returns no `records`."
+          },
+          "local_node": {
+            "description": "The machine that asked; records with another `node_id` were saved\nelsewhere in the group.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectReference"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The project the scope belongs to. Its records are recalled whichever\nof its addresses or folders they were saved under; each keeps its own\n`scope`."
+          },
           "records": {
             "items": {
               "$ref": "#/components/schemas/Item"
@@ -5771,6 +7671,17 @@
       },
       "SearchHit": {
         "properties": {
+          "chapter": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MatchChapter"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chapter the message falls in, when the service still held its\nchat's chapters from a recent read; search never finds them itself."
+          },
           "chat_id": {
             "type": "string"
           },
@@ -6901,6 +8812,65 @@
         },
         "type": "object"
       },
+      "TopicIcon": {
+        "description": "What something is about, from the fixed list of topic icons.",
+        "oneOf": [
+          {
+            "enum": [
+              "database",
+              "hard-drives",
+              "table",
+              "cloud-arrow-up",
+              "archive",
+              "lock",
+              "key",
+              "shield-check",
+              "rocket",
+              "git-branch",
+              "git-commit",
+              "terminal-window",
+              "bell",
+              "flag",
+              "arrows-clockwise",
+              "wrench",
+              "paint-brush",
+              "layout",
+              "device-mobile",
+              "chart-bar",
+              "sliders-horizontal",
+              "test-tube",
+              "bug",
+              "check-circle",
+              "lightning",
+              "gauge",
+              "heartbeat",
+              "magnifying-glass",
+              "funnel",
+              "book-open",
+              "pencil-simple",
+              "chat-text",
+              "users",
+              "handshake",
+              "list-checks",
+              "question",
+              "credit-card",
+              "receipt",
+              "clock",
+              "calendar-blank",
+              "hourglass",
+              "moon",
+              "globe",
+              "plugs-connected",
+              "package",
+              "code",
+              "broom",
+              "envelope-simple",
+              "dots-three-circle"
+            ],
+            "type": "string"
+          }
+        ]
+      },
       "Turn": {
         "additionalProperties": false,
         "properties": {
@@ -7019,7 +8989,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "1"
+    "version": "3"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -7808,6 +9778,120 @@
         }
       }
     },
+    "/v1/chapters": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChaptersRequest"
+              }
+            }
+          },
+          "description": "Ask for one chat's chapters.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChapters"
+                }
+              }
+            },
+            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/chapters/names": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChapterNamesRequest"
+              }
+            }
+          },
+          "description": "Keep a chat's summary and the names of all its chapters. Every chapter\nthe service finds now is named, in order, and nothing else is.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatChapters"
+                }
+              }
+            },
+            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/chat": {
       "post": {
         "requestBody": {
@@ -8272,6 +10356,146 @@
         }
       }
     },
+    "/v1/projects": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectListRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectListing"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/projects/change": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectChange"
+              }
+            }
+          },
+          "description": "One of the person's decisions about a project, from any machine of the\ngroup. Each names the state it wants, so sending it twice is safe.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectChanged"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/projects/observe": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectPlace"
+              }
+            }
+          },
+          "description": "Where a client is: the checkout it runs in, read with the user's own\n`git`. The machine is the one the request's credential names.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectObserved"
+                }
+              }
+            },
+            "description": "The project a place belongs to."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/query": {
       "post": {
         "requestBody": {
@@ -8632,6 +10856,32 @@
         }
       }
     },
+    "/v1/records/move": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordMoveRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordMoved"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
     "/v1/records/mutate": {
       "post": {
         "requestBody": {
@@ -8658,6 +10908,62 @@
         }
       }
     },
+    "/v1/records/queue": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordQueueRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordQueue"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/records/recall": {
       "post": {
         "requestBody": {
@@ -8680,6 +10986,89 @@
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/records/review": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordReviewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Receipt"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/references": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatReferencesRequest"
+              }
+            }
+          },
+          "description": "Ask for one chat's references.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatReferences"
+                }
+              }
+            },
+            "description": "A chat's references in the order its evidence messages appear. Empty\nwhen nothing in it named one; a missing reference is not proof that the\nchat never touched it."
           },
           "400": {
             "content": {
@@ -8838,6 +11227,22 @@
               }
             },
             "description": "A group as any of its machines may read it."
+          }
+        }
+      }
+    },
+    "/v1/usage/clear": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Cleared"
+                }
+              }
+            },
+            "description": "How many events a clear deleted."
           }
         }
       }
