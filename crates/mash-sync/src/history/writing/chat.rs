@@ -196,9 +196,41 @@ impl ChatWrite {
         let absent: Vec<String> = self.stored.into_keys().collect();
         written.removed = absent.len() as u64;
         remove(connection, identity, &chat.id, &absent).await?;
+        if written.inserted >= BULK {
+            statistics(connection, written.inserted).await?;
+        }
         super::derive(connection, identity, chat, &self.fingerprint.finish()).await?;
         Ok(written)
     }
+}
+
+/// Messages inserted at once beyond which the derivations' plans need the
+/// tables' statistics to account for them.
+const BULK: u64 = 2_000;
+
+/// Statistics for tables this transaction just filled. A new service's
+/// tables have none until autovacuum, which cannot see an uncommitted chat:
+/// a first chat of thousands of messages was then joined row by row against
+/// whole tables and took minutes. When the stored count is far below what
+/// was just inserted, analyze the tables the derivations read inside this
+/// transaction, which sees its own rows, as archive import does.
+async fn statistics(connection: &mut PgConnection, inserted: u64) -> Result<(), AppError> {
+    let estimated: f64 = sqlx::query_scalar(
+        "SELECT greatest(reltuples,0)::float8 FROM pg_class WHERE oid='mash.messages'::regclass",
+    )
+    .fetch_one(&mut *connection)
+    .await
+    .map_err(database)?;
+    #[expect(clippy::cast_precision_loss, reason = "a rough comparison of counts")]
+    let inserted = inserted as f64;
+    if estimated >= inserted * 4.0 {
+        return Ok(());
+    }
+    sqlx::query("ANALYZE mash.messages,mash.message_payloads,mash.message_analytics,mash.turns,mash.tool_activity,mash.chat_references")
+        .execute(connection)
+        .await
+        .map_err(database)?;
+    Ok(())
 }
 
 async fn place(
