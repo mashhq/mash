@@ -39,10 +39,10 @@ pub(super) async fn begin(
         .map(|base| i64::try_from(base.messages))
         .transpose()
         .map_err(|_| AppError::usage("invalid ingestion source base"))?;
-    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id,base_messages,base_chain) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
+    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id,base_messages,base_chain,base_lineage) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(scan).bind(source.provider.as_str()).bind(&source.key)
         .bind(Json(stamp)).bind((!forgotten).then_some(JsonText(&chat))).bind(&chat.id)
-        .bind(base_messages).bind(base.as_ref().map(|base| &base.chain)).execute(connection).await.map_err(database)?;
+        .bind(base_messages).bind(base.as_ref().map(|base| &base.chain)).bind(base.as_ref().and_then(|base| base.lineage.as_ref())).execute(connection).await.map_err(database)?;
     Ok(())
 }
 

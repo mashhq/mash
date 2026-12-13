@@ -82,18 +82,35 @@ pub(super) async fn messages(
     Ok(written.rows_affected())
 }
 
-/// The source's lineage becomes the attempt's, which is always whole.
+/// The source's lineage becomes the attempt's. A whole one replaces what is
+/// stored by difference; one sent against a base (`expected` set) only adds
+/// and changes entries, and the source's whole lineage must then have the
+/// digest the client computed, or the commit is rejected and the client
+/// sends it whole.
 pub(super) async fn lineage(
     connection: &mut PgConnection,
     identity: &Identity,
     attempt: &str,
     source: &Source,
+    expected: Option<&str>,
 ) -> Result<(), AppError> {
-    sqlx::query("DELETE FROM mash.source_lineage l WHERE l.group_id=$1 AND l.node_id=$2 AND l.provider=$4 AND l.source_key=$5 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_lineage i WHERE i.group_id=l.group_id AND i.node_id=l.node_id AND i.attempt_id=$3 AND i.message_id=l.message_id AND i.parent_id IS NOT DISTINCT FROM l.parent_id)")
+    if expected.is_none() {
+        sqlx::query("DELETE FROM mash.source_lineage l WHERE l.group_id=$1 AND l.node_id=$2 AND l.provider=$4 AND l.source_key=$5 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_lineage i WHERE i.group_id=l.group_id AND i.node_id=l.node_id AND i.attempt_id=$3 AND i.message_id=l.message_id AND i.parent_id IS NOT DISTINCT FROM l.parent_id)")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
+            .execute(&mut *connection).await.map_err(database)?;
+    }
+    sqlx::query("INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT i.group_id,i.node_id,$4,$5,i.message_id,i.parent_id FROM mash.ingestion_lineage i WHERE i.group_id=$1 AND i.node_id=$2 AND i.attempt_id=$3 AND NOT EXISTS(SELECT 1 FROM mash.source_lineage l WHERE l.group_id=i.group_id AND l.node_id=i.node_id AND l.provider=$4 AND l.source_key=$5 AND l.message_id=i.message_id AND l.parent_id IS NOT DISTINCT FROM i.parent_id) ON CONFLICT(group_id,node_id,provider,source_key,message_id) DO UPDATE SET parent_id=EXCLUDED.parent_id")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
         .execute(&mut *connection).await.map_err(database)?;
-    sqlx::query("INSERT INTO mash.source_lineage(group_id,node_id,provider,source_key,message_id,parent_id) SELECT i.group_id,i.node_id,$4,$5,i.message_id,i.parent_id FROM mash.ingestion_lineage i WHERE i.group_id=$1 AND i.node_id=$2 AND i.attempt_id=$3 AND NOT EXISTS(SELECT 1 FROM mash.source_lineage l WHERE l.group_id=i.group_id AND l.node_id=i.node_id AND l.provider=$4 AND l.source_key=$5 AND l.message_id=i.message_id)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(source.provider.as_str()).bind(&source.key)
-        .execute(&mut *connection).await.map_err(database)?;
+    let Some(expected) = expected else {
+        return Ok(());
+    };
+    let stored: Vec<(String, Option<String>)> = sqlx::query_as("SELECT message_id,parent_id FROM mash.source_lineage WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
+        .fetch_all(&mut *connection).await.map_err(database)?;
+    let stored: mash_silver::claude::Lineage = stored.into_iter().collect();
+    if mash_silver::ingestion::chain::lineage(&stored) != expected {
+        return Err(AppError::usage(super::STALE_BASE));
+    }
     Ok(())
 }

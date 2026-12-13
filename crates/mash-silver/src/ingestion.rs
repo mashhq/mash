@@ -84,6 +84,12 @@ pub struct Observation {
 pub struct Base {
     pub messages: u64,
     pub chain: String,
+    /// When set, the attempt's lineage holds only entries that are new or
+    /// changed since the base, and this is [`chain::lineage`] of the source's
+    /// whole lineage once they are applied. The service rejects the commit
+    /// unless the lineage it then holds has this digest.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

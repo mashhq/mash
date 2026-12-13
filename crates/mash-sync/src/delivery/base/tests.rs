@@ -23,6 +23,7 @@ fn chain(labels: &[u8]) -> Vec<Chain> {
 fn acknowledged(labels: &[u8]) -> SourceBase {
     let values = chain(labels);
     SourceBase {
+        lineage: None,
         interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         recipe: String::new(),
         messages: labels.len() as u64,
@@ -124,8 +125,8 @@ proptest! {
                 }
             }
         }
-        prop_assert_eq!(whole.base(""), delta.base(""));
-        prop_assert_eq!(whole.base(""), Some(acknowledged(&labels)));
+        prop_assert_eq!(whole.base("", None), delta.base("", None));
+        prop_assert_eq!(whole.base("", None), Some(acknowledged(&labels)));
     }
 }
 
@@ -270,4 +271,29 @@ fn an_earlier_generation_takes_its_bases_with_it() {
     std::fs::write(directory.path().join("base-old.json"), b"{}").unwrap();
     drop(Queue::open(directory.path(), "target").unwrap());
     assert!(!directory.path().join("base-old.json").exists());
+}
+
+#[test]
+fn a_lineage_that_only_grew_is_sent_as_what_changed_and_one_that_lost_an_entry_whole() {
+    let entry = |key: &str, parent: Option<&str>| (key.to_owned(), parent.map(str::to_owned));
+    let acknowledged =
+        mash_silver::claude::Lineage::from([entry("a", None), entry("b", Some("a"))]);
+    let grown = mash_silver::claude::Lineage::from([
+        entry("a", None),
+        entry("b", Some("a")),
+        entry("c", Some("b")),
+    ]);
+    let (changed, digest) = lineage_delta(&acknowledged, &grown).unwrap();
+    assert_eq!(
+        changed,
+        mash_silver::claude::Lineage::from([entry("c", Some("b"))])
+    );
+    assert_eq!(digest, mash_silver::ingestion::chain::lineage(&grown));
+    let moved = mash_silver::claude::Lineage::from([entry("a", None), entry("b", None)]);
+    assert_eq!(
+        lineage_delta(&acknowledged, &moved).unwrap().0,
+        mash_silver::claude::Lineage::from([entry("b", None)])
+    );
+    let shrunk = mash_silver::claude::Lineage::from([entry("a", None)]);
+    assert!(lineage_delta(&acknowledged, &shrunk).is_none());
 }

@@ -52,6 +52,26 @@ impl Chain {
     }
 }
 
+/// A digest of a whole Claude lineage, entry by entry in key order.
+pub fn lineage(lineage: &crate::claude::Lineage) -> String {
+    let mut hasher = blake3::Hasher::new();
+    for (message, parent) in lineage {
+        hasher.update(&(message.len() as u64).to_le_bytes());
+        hasher.update(message.as_bytes());
+        match parent {
+            Some(parent) => {
+                hasher.update(&[1]);
+                hasher.update(&(parent.len() as u64).to_le_bytes());
+                hasher.update(parent.as_bytes());
+            }
+            None => {
+                hasher.update(&[0]);
+            }
+        }
+    }
+    hasher.finalize().to_hex().to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::Chain;

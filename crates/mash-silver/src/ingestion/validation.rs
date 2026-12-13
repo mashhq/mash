@@ -224,6 +224,9 @@ impl super::Source {
 impl super::Base {
     fn validate(&self) -> Result<(), AppError> {
         digest(&self.chain)?;
+        if let Some(lineage) = &self.lineage {
+            digest(lineage)?;
+        }
         if self.messages == 0 || self.messages > MAX_SOURCE_MESSAGES {
             return Err(AppError::usage("invalid ingestion source base"));
         }

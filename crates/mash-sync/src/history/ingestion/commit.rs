@@ -16,6 +16,7 @@ pub(super) struct Attempt {
     messages: i64,
     base_messages: Option<i64>,
     base_chain: Option<String>,
+    base_lineage: Option<String>,
 }
 
 /// What a delta's base no longer matching tells the client; the commit is
@@ -29,7 +30,7 @@ pub(super) async fn source(
     attempt: &str,
     count: u64,
 ) -> Result<(), AppError> {
-    let staged = sqlx::query_as::<_, Attempt>("SELECT scan_id,provider,source_key,stamp,metadata,messages,base_messages,base_chain FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3")
+    let staged = sqlx::query_as::<_, Attempt>("SELECT scan_id,provider,source_key,stamp,metadata,messages,base_messages,base_chain,base_lineage FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).fetch_optional(&mut *connection).await.map_err(database)?
         .ok_or_else(|| AppError::usage("source attempt does not exist"))?;
     if u64::try_from(staged.messages).ok() != Some(count) {
@@ -92,7 +93,14 @@ pub(super) async fn source(
         .bind(crate::history::value::JsonText(&metadata.0)).bind(&staged.stamp).bind(staged.stamp.modified_ns).bind(i64::from(staged.stamp.interpretation_version))
         .execute(&mut *connection).await.map_err(database)?;
     contribution::messages(connection, identity, attempt, &source, base.as_ref()).await?;
-    contribution::lineage(connection, identity, attempt, &source).await?;
+    contribution::lineage(
+        connection,
+        identity,
+        attempt,
+        &source,
+        staged.base_lineage.as_deref().filter(|_| base.is_some()),
+    )
+    .await?;
     sqlx::query("INSERT INTO mash.attachments(group_id,node_id,digest,content) SELECT group_id,node_id,digest,content FROM mash.ingestion_attachments WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3 ON CONFLICT DO NOTHING")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).execute(&mut *connection).await.map_err(database)?;
     reconcile::chat(connection, identity, &metadata.id).await?;

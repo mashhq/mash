@@ -45,7 +45,7 @@ async fn reject(
     attempt: &str,
 ) -> Result<(), AppError> {
     let staged = sqlx::query_as::<_, commit::Attempt>(
-        "SELECT scan_id,provider,source_key,stamp,metadata,messages,base_messages,base_chain FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3",
+        "SELECT scan_id,provider,source_key,stamp,metadata,messages,base_messages,base_chain,base_lineage FROM mash.ingestion_attempts WHERE group_id=$1 AND node_id=$2 AND id=$3",
     ).bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
         .fetch_optional(&mut *connection).await.map_err(database)?
         .ok_or_else(|| AppError::usage("source attempt does not exist"))?;

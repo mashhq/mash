@@ -63,6 +63,7 @@ pub fn enqueue(
                         Some(ingestion::Base {
                             messages,
                             chain: value.hex(),
+                            lineage: None,
                         }),
                         Tail::new(messages, &chain[..position]),
                     )
@@ -72,6 +73,25 @@ pub fn enqueue(
         }
         None => (None, Tail::new(0, &[])),
     };
+    let lineage = chat.claude_lineage.unwrap_or_default();
+    // With a delta, a Claude lineage that only grew is sent as what changed.
+    let mut start = start;
+    let sent = match (
+        start.as_mut(),
+        reading.base.as_ref().and_then(|base| base.lineage.as_ref()),
+    ) {
+        (Some(start), Some(acknowledged)) if !lineage.is_empty() => {
+            match base::lineage_delta(acknowledged, &lineage) {
+                Some((changed, digest)) => {
+                    start.lineage = Some(digest);
+                    changed
+                }
+                None => lineage.clone(),
+            }
+        }
+        _ => lineage.clone(),
+    };
+    let kept = (eligible && !lineage.is_empty()).then_some(lineage);
     let skip = usize::try_from(tail.messages)
         .map_err(|_| AppError::internal("source base is out of range"))?;
     let delta = start.is_some();
@@ -86,7 +106,7 @@ pub fn enqueue(
     let mut capture = Capture {
         header: Some(header),
         attempt,
-        lineage: chat.claude_lineage.unwrap_or_default().into_iter(),
+        lineage: sent.into_iter(),
         rows: chat.messages.into_rows()?,
         skip,
         attachments: reading.attachments,
@@ -106,7 +126,7 @@ pub fn enqueue(
                 .tail
                 .as_ref()
                 .filter(|_| capture.finished)
-                .and_then(|tail| tail.base(&recipe)),
+                .and_then(|tail| tail.base(&recipe, kept)),
             delta,
         },
     )

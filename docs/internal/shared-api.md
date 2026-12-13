@@ -133,10 +133,15 @@ full on every change (GitHub #351).
   except its ordinal; an equal digest leaves the row alone (a changed ordinal
   alone is updated in place), a different one replaces the message, and a
   message the rebuilt chat no longer has is deleted, as the old
-  delete-and-rewrite did. Turns, the messages' turns, tool calls, references
-  and the analytical projection are derived from the whole stored chat as
-  before and written by difference against what is stored, so they equal a
-  fresh write. Tombstones are checked first, as before. Everything stays in
+  delete-and-rewrite did. Each row also records a digest of what it was
+  written from (the message, the chat's NUL flag, the writer's statement and
+  code and the masking rules), so an equal message is kept without masking it
+  again. Turns, the messages' turns, tool calls, references and the
+  analytical projection are derived from the whole chat, as the write carries
+  it rather than read back, and written by difference against what is
+  stored, so they equal a fresh write. A first write of thousands of
+  messages into tables without statistics analyzes them first. Tombstones are
+  checked first, as before. Everything stays in
   the command's one transaction with its receipt; search refresh, which
   already compares each chat's documents with Qdrant and reuses vectors,
   publishes only the changed messages.
@@ -145,8 +150,11 @@ full on every change (GitHub #351).
   messages the service acknowledged and the chain values of the last 16.
   When it next reads the source it computes the new chain; where one of those
   values recurs at the same position, it begins the source with
-  `base: {messages, chain}` and sends only the messages after it, plus the
-  whole lineage. The service checks the base in the commit transaction
+  `base: {messages, chain}` and sends only the messages after it. A Claude
+  Code lineage that lost no acknowledged entry is sent as the entries that
+  changed, with `base.lineage`, the digest of the whole lineage: the service
+  applies them and rejects the commit unless what it then holds has that
+  digest. The service checks the base in the commit transaction
   against its stored chain, the contribution's chat and its interpretation
   version; a mismatch (a forget, a retired machine, a rewrite, an earlier
   interpretation) rejects the commit like any rejected source, keeping the
@@ -160,18 +168,29 @@ full on every change (GitHub #351).
   service that has said it speaks protocol 2; a stale delta is answered with
   the ordinary `Rejected` outcome, so no response enum grows.
 
-What this does not change: the service still reads a changed chat's source
-messages and stored rows whole to rebuild and derive it, and the client still
-parses the whole native file and prepares every message to compute its chain;
-both are reads. Claude Code's lineage is still sent whole, about 4% of a long
-session. On a generated 20,000-message Codex chat (`examples/ingestion_measure.rs`,
+- **The client reads from where it stopped.** Parsing a Claude Code or Codex
+  file is a fold over its records that can stop after any complete record and
+  resume there (`mash_silver::parsers::Snapshot`). Each read keeps the fold's
+  snapshot at the file's last complete record beside the upload queue
+  (`mash_silver::resume`), with digests of the file's first 64 KiB and of the
+  64 KiB before that point; the next read resumes it and copies, hashes and
+  parses only what follows, when the same build reads it, those bytes still
+  hold and the last whole read is under a day old. Anything else reads the
+  whole file. Each message's digest as sent is kept too, so finding a delta's
+  base does not mask the whole source again. Both are caches of the client's
+  own reading, never of what the service holds.
+
+What this does not change: the service still reads a changed source's stored
+messages whole and reconciles the chat from them, and derives it from all of
+its messages. On a generated 20,000-message Codex chat (`examples/ingestion_measure.rs`,
 release build, disposable PostgreSQL) committing it with three more messages
-took 17.4 s and 139 MB of WAL rewriting 215,000 rows before; whole, by
-difference, 1.8 s, 18 MB of WAL (the staged upload) and 33 canonical rows plus
-a machine row per command; as a delta, 1.9 s, 1.4 MB and 33 rows, with a few
-kilobytes uploaded instead of 31 MB. On Xenia's longest Claude Code session (17,927
-messages) a pass that found 14 to 929 new messages uploaded 0.8 to 1.9 MB instead
-of 24 MB (`examples/delta_measure.rs`). The bounded model is
+took 17.4 s and 139 MB of WAL rewriting 215,000 rows before #351; it now
+takes 0.9 s and writes 17 rows, with a few kilobytes uploaded instead of 31
+MB, and the chat's first write 17 s instead of 3 minutes. On Xenia's longest
+sessions, read-only, a pass that found a few new records takes 1.4 to 3.0 s
+instead of 3.2 to 6.9 s (Claude Code, 148 and 317 MB) and 1.8 s instead of
+26 s (Codex, 619 MB), and uploads 2 to 14 kB for up to 14 new messages
+instead of 0.76 MB (`examples/delta_measure.rs`, `examples/resume_measure.rs`). The bounded model is
 `protocol/SourceDelta.tla`.
 
 Authentication and mutation admission precede body buffering. Admitted work

@@ -44,11 +44,14 @@ fn change() -> impl Strategy<Value = Change> {
     ]
 }
 
-/// The source: each message's identity and text.
+/// The source: each message's identity and text. A Claude Code source also
+/// has lineage: each message's parent is the one before, and every third
+/// message has a parent-only node of its own.
 #[derive(Default)]
 struct Source {
     messages: Vec<(u16, u8)>,
     next: u16,
+    claude: bool,
 }
 
 impl Source {
@@ -85,7 +88,13 @@ impl Source {
                 } else {
                     Role::Assistant
                 },
-                context: MessageContext::Linear,
+                context: match (self.claude, ordinal) {
+                    (false, _) => MessageContext::Linear,
+                    (true, 0) => MessageContext::Root,
+                    (true, _) => MessageContext::Parent {
+                        id: format!("m{}", self.messages[ordinal - 1].0),
+                    },
+                },
                 content: format!("text {text} of m{id}"),
                 dialogue_text: None,
                 created_at: Some(1000 + i64::try_from(ordinal).unwrap()),
@@ -95,12 +104,30 @@ impl Source {
             })
             .collect()
     }
+
+    fn lineage(&self) -> mash_silver::claude::Lineage {
+        let mut lineage = mash_silver::claude::Lineage::new();
+        if !self.claude {
+            return lineage;
+        }
+        let mut parent: Option<String> = None;
+        for (id, _) in &self.messages {
+            let id = format!("m{id}");
+            lineage.insert(id.clone(), parent.clone());
+            if id.len() % 3 == 0 {
+                lineage.insert(format!("p{id}"), Some(id.clone()));
+            }
+            parent = Some(id);
+        }
+        lineage
+    }
 }
 
 struct Machine {
     identity: Identity,
     sequence: u64,
     attempts: u64,
+    claude: bool,
 }
 
 impl Machine {
@@ -113,11 +140,33 @@ impl Machine {
             .outcome
     }
 
-    /// One scan that sends `rows` from `from` on, continuing `base`.
+    fn start(&self, scan: &str) -> Command {
+        let mut command = start(scan);
+        if let Command::StartScan { provider, .. } = &mut command
+            && self.claude
+        {
+            *provider = crate::provider::Provider::ClaudeCode;
+        }
+        command
+    }
+
+    fn begin(&self, scan: &str, attempt: &str) -> Command {
+        let mut command = begin(scan, attempt);
+        if let Command::BeginSource { source, .. } = &mut command
+            && self.claude
+        {
+            source.provider = crate::provider::Provider::ClaudeCode;
+        }
+        command
+    }
+
+    /// One scan that sends `rows` from `from` on, continuing `base`, and
+    /// `lineage`, whole or what changed since the base.
     async fn commit(
         &mut self,
         store: &HistoryStore,
         rows: &[NormalizedMessage],
+        lineage: &mash_silver::claude::Lineage,
         base: Option<Base>,
         lose_acknowledgement: bool,
     ) -> Outcome {
@@ -127,12 +176,24 @@ impl Machine {
         let from = base
             .as_ref()
             .map_or(0, |base| usize::try_from(base.messages).unwrap());
-        self.send(store, start(&scan)).await;
-        let mut header = begin(&scan, &attempt);
+        self.send(store, self.start(&scan)).await;
+        let mut header = self.begin(&scan, &attempt);
         if let Command::BeginSource { base: sent, .. } = &mut header {
             *sent = base;
         }
         self.send(store, header).await;
+        let entries: Vec<_> = lineage.iter().collect();
+        for chunk in entries.chunks(3) {
+            let parents = chunk
+                .iter()
+                .map(|(key, parent)| ((*key).clone(), (*parent).clone()))
+                .collect();
+            let command = Command::AppendLineage {
+                attempt: attempt.clone(),
+                parents,
+            };
+            self.send(store, command).await;
+        }
         let tail = &rows[from..];
         for (index, chunk) in tail.chunks(4).enumerate() {
             let command = Command::AppendMessages {
@@ -168,10 +229,10 @@ impl Machine {
     async fn remove(&mut self, store: &HistoryStore) {
         self.attempts += 1;
         let scan = format!("scan-{}", self.attempts);
-        let Command::BeginSource { source, stamp, .. } = begin(&scan, "unused") else {
+        let Command::BeginSource { source, stamp, .. } = self.begin(&scan, "unused") else {
             unreachable!()
         };
-        self.send(store, start(&scan)).await;
+        self.send(store, self.start(&scan)).await;
         let removed = Command::RemoveSource {
             scan: scan.clone(),
             source,
@@ -199,8 +260,9 @@ fn chain(rows: &[NormalizedMessage]) -> Vec<Chain> {
         .collect()
 }
 
-fn acknowledged(chain: &[Chain]) -> Option<SourceBase> {
+fn acknowledged(chain: &[Chain], lineage: &mash_silver::claude::Lineage) -> Option<SourceBase> {
     (!chain.is_empty()).then(|| SourceBase {
+        lineage: (!lineage.is_empty()).then(|| lineage.clone()),
         interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         recipe: String::new(),
         messages: chain.len() as u64,
@@ -211,15 +273,39 @@ fn acknowledged(chain: &[Chain]) -> Option<SourceBase> {
     })
 }
 
+/// The base a delta continues, and its lineage: what changed since the
+/// base when the lineage only grew, else all of it.
+fn continuing(
+    base: Option<&SourceBase>,
+    messages: u64,
+    value: Chain,
+    lineage: &mash_silver::claude::Lineage,
+) -> (Base, mash_silver::claude::Lineage) {
+    let grown = base
+        .and_then(|base| base.lineage.as_ref())
+        .and_then(|acknowledged| crate::delivery::base::lineage_delta(acknowledged, lineage));
+    let (sent, digest) = grown.map_or_else(
+        || (lineage.clone(), None),
+        |(grown, digest)| (grown, Some(digest)),
+    );
+    let base = Base {
+        messages,
+        chain: value.hex(),
+        lineage: digest,
+    };
+    (base, sent)
+}
+
 /// Counts over all cases, so the property is known to have sent deltas,
 /// rejected stale ones and kept prefixes.
 #[derive(Default)]
 struct Seen {
     deltas: u64,
     rejected: u64,
+    lineage_deltas: u64,
 }
 
-async fn case(first: &HistoryStore, changes: &[Change], seen: &mut Seen) {
+async fn case(first: &HistoryStore, claude: bool, changes: &[Change], seen: &mut Seen) {
     let mut restarted: Option<HistoryStore> = None;
     let store = first;
     let group = crate::history::token().unwrap();
@@ -232,11 +318,15 @@ async fn case(first: &HistoryStore, changes: &[Change], seen: &mut Seen) {
         },
         sequence: 0,
         attempts: 0,
+        claude,
     };
     let (mut delta, mut whole) = (machine("delta"), machine("whole"));
     store.admit(&delta.identity).await.unwrap();
     store.admit(&whole.identity).await.unwrap();
-    let mut source = Source::default();
+    let mut source = Source {
+        claude,
+        ..Source::default()
+    };
     let mut base: Option<SourceBase> = None;
     for change in changes {
         if matches!(change, Change::Restart) {
@@ -262,32 +352,33 @@ async fn case(first: &HistoryStore, changes: &[Change], seen: &mut Seen) {
             _ => {}
         }
         let rows = source.rows();
+        let lineage = source.lineage();
         let chain = chain(&rows);
         let continued = base.as_ref().and_then(|base| base.continues(&chain));
         let lose = matches!(change, Change::LostAcknowledgement);
         let outcome = match continued {
             Some((messages, value)) => {
                 seen.deltas += 1;
-                let sent = Base {
-                    messages,
-                    chain: value.hex(),
-                };
-                delta.commit(store, &rows, Some(sent), lose).await
+                let (sent, sent_lineage) = continuing(base.as_ref(), messages, value, &lineage);
+                seen.lineage_deltas += u64::from(sent.lineage.is_some());
+                delta
+                    .commit(store, &rows, &sent_lineage, Some(sent), lose)
+                    .await
             }
-            None => delta.commit(store, &rows, None, lose).await,
+            None => delta.commit(store, &rows, &lineage, None, lose).await,
         };
         if outcome != Outcome::Applied {
             // The client's answer to any delta not applied: the whole source.
             assert!(continued.is_some(), "{outcome:?}");
             seen.rejected += 1;
             assert_eq!(
-                delta.commit(store, &rows, None, false).await,
+                delta.commit(store, &rows, &lineage, None, false).await,
                 Outcome::Applied
             );
         }
-        base = acknowledged(&chain);
+        base = acknowledged(&chain, &lineage);
         assert_eq!(
-            whole.commit(store, &rows, None, false).await,
+            whole.commit(store, &rows, &lineage, None, false).await,
             Outcome::Applied
         );
         assert_eq!(
@@ -323,23 +414,29 @@ fn postgres_a_source_sent_as_deltas_equals_it_sent_whole() {
         Change::Removed,
         Change::Append(vec![6]),
     ];
-    runtime.block_on(case(&store, &known, &mut seen.borrow_mut()));
+    for claude in [false, true] {
+        runtime.block_on(case(&store, claude, &known, &mut seen.borrow_mut()));
+    }
     let mut runner = proptest::test_runner::TestRunner::new(ProptestConfig {
         cases: 24,
         failure_persistence: None,
         ..ProptestConfig::default()
     });
     runner
-        .run(&proptest::collection::vec(change(), 1..10), |changes| {
-            runtime.block_on(case(&store, &changes, &mut seen.borrow_mut()));
-            Ok(())
-        })
+        .run(
+            &(any::<bool>(), proptest::collection::vec(change(), 1..10)),
+            |(claude, changes)| {
+                runtime.block_on(case(&store, claude, &changes, &mut seen.borrow_mut()));
+                Ok(())
+            },
+        )
         .unwrap();
     let seen = seen.into_inner();
     assert!(
-        seen.deltas > 1 && seen.rejected > 0,
-        "{} {}",
+        seen.deltas > 1 && seen.rejected > 0 && seen.lineage_deltas > 0,
+        "{} {} {}",
         seen.deltas,
-        seen.rejected
+        seen.rejected,
+        seen.lineage_deltas
     );
 }

@@ -19,7 +19,8 @@ use std::path::PathBuf;
 /// still sends only them.
 pub const WINDOW: usize = 16;
 
-const MAX_BYTES: usize = 64 * 1024;
+/// A long Claude Code session's lineage is a few megabytes.
+const MAX_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -31,6 +32,28 @@ pub struct SourceBase {
     pub messages: u64,
     /// The chain values after the last `chain.len()` of them, oldest first.
     pub chain: Vec<String>,
+    /// A Claude Code source's whole lineage as acknowledged, against which
+    /// only changed entries are sent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lineage: Option<mash_silver::claude::Lineage>,
+}
+
+/// The lineage entries to send with a delta, and the digest the whole
+/// lineage then has: those new or changed since `acknowledged`. `None` when
+/// an acknowledged entry is gone, which only a whole lineage can say.
+pub fn lineage_delta(
+    acknowledged: &mash_silver::claude::Lineage,
+    current: &mash_silver::claude::Lineage,
+) -> Option<(mash_silver::claude::Lineage, String)> {
+    if acknowledged.keys().any(|key| !current.contains_key(key)) {
+        return None;
+    }
+    let changed = current
+        .iter()
+        .filter(|(key, parent)| acknowledged.get(*key) != Some(parent))
+        .map(|(key, parent)| (key.clone(), parent.clone()))
+        .collect();
+    Some((changed, mash_silver::ingestion::chain::lineage(current)))
 }
 
 /// Sources whose reads mostly grow at the end. Other agents rewrite in place
@@ -98,12 +121,17 @@ impl Tail {
         Ok(())
     }
 
-    pub(super) fn base(&self, recipe: &str) -> Option<SourceBase> {
+    pub(super) fn base(
+        &self,
+        recipe: &str,
+        lineage: Option<mash_silver::claude::Lineage>,
+    ) -> Option<SourceBase> {
         (self.messages > 0).then(|| SourceBase {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             recipe: recipe.to_owned(),
             messages: self.messages,
             chain: self.chain.iter().map(|value| value.hex()).collect(),
+            lineage,
         })
     }
 }

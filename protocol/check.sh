@@ -105,6 +105,9 @@ for model in "${models[@]}"; do
         if [[ $model == MutationAdmission ]]; then
             check MutationAdmission MutationAdmissionTwoSlots
         fi
+        if [[ $model == SourceDelta ]]; then
+            check SourceDelta SourceDeltaLooseLineage
+        fi
         if [[ $model == RuntimeMigration ]]; then
             check RuntimeMigration RuntimeMigrationViewUpdate
         fi
@@ -118,6 +121,7 @@ for model in "${models[@]}"; do
         SourceDelta)
             check SourceDelta SourceDeltaNoBaseCheck Equivalent
             check SourceDelta SourceDeltaBaseAtSend BaseWasApplied
+            check SourceDelta SourceDeltaNoLineageCheck Equivalent
             ;;
         RejectedSourceDelivery)
             check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection

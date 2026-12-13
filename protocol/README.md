@@ -294,10 +294,21 @@ source and violates `Equivalent`. `SourceDeltaBaseAtSend` keeps the base when
 the job is sealed rather than on its applied receipt, so a commit whose answer
 is lost becomes a base that was never applied, violating `BaseWasApplied`. With
 the service's check that base costs a rejected delta, not history; the model
-keeps the client honest anyway. It assumes one admitted client, durable files,
-messages abstracted to two values, sources of at most two messages, at most
-two reads and one removal, and collision-resistant chain values, which lets
-prefix identity stand for chain equality. Writing the base file after the
+keeps the client honest anyway.
+
+A Claude Code source's lineage is modeled as a set of entries beside its
+messages. With a delta the client sends only the entries its kept base lacks,
+and only when the source lost none of the base's
+(`delivery/base.rs::lineage_delta`); the service adds them and rejects the
+commit unless its lineage then has the client's digest of the whole one
+(`commit/contribution.rs::lineage`). `SourceDeltaLooseLineage` drops the
+client's condition and still passes: the service's check refuses such a delta.
+`SourceDeltaNoLineageCheck` drops both, and a source that lost an entry
+violates `Equivalent`. The model assumes one admitted client, durable files,
+messages abstracted to two values and lineage to two entries, sources of at
+most two messages, one read and one removal, and collision-resistant chain
+and lineage digests, which lets prefix and set identity stand for digest
+equality. Writing the base file after the
 queue state is not atomic with it; the model needs no step for that, because
 a base the client lost costs only a whole snapshot and one it kept too long is
 refused by the check.
@@ -306,9 +317,13 @@ The service's application by difference adds no modeled step: the stored
 source, the chat and every derived row are written in the same `Apply`
 transaction as before, with the same receipt, and the search refresh still
 follows the commit, so `SourceIngestion`, `RejectedSourceDelivery`,
-`IngestionForgetting` and `CommitCertify` are unchanged. Schema 39 only adds
-columns and replaces the writer guard in its migration transaction, as every
-schema does. `postgres_writing_by_difference_equals_writing_whole`
+`IngestionForgetting` and `CommitCertify` are unchanged. Deriving a written
+chat from the messages it writes, and keeping a row written from an equal
+message, change what the transaction reads, not its steps. Schemas 39 to 41
+only add columns and replace the writer guard in their migration transactions,
+as every schema does. Resuming a file's parse from where it stopped is the
+client's own cache of its reading: a resumed read gives what a whole read
+gives (`parsers/fold_tests.rs`), so it adds no step to this or any model. `postgres_writing_by_difference_equals_writing_whole`
 (`history/writing/tests.rs`) checks the chat writer against deleting and
 rewriting the chat; `postgres_a_source_sent_as_deltas_equals_it_sent_whole`
 (`history/ingestion/delta_tests.rs`) checks deltas, rewinds, truncation,
