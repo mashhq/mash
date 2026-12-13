@@ -186,11 +186,15 @@ export async function search(
 ): Promise<SearchPage> {
   const params = new URLSearchParams({
     q: applied.query,
-    agent: applied.agents.join(","),
+    provider: applied.agents.join(","),
     machine: applied.machines.join(","),
     project: applied.projects.join(","),
     offset: String(applied.offset),
   });
+  if (applied.agents.some((agent) => agent.startsWith("custom:"))) {
+    params.delete("provider");
+    params.set("agent", applied.agents.join(","));
+  }
   if (applied.days !== null) params.set("days", String(applied.days));
   if (limit !== undefined) params.set("limit", String(limit));
   if (applied.rank !== "relevance") params.set("sort", applied.rank);

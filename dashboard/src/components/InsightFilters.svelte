@@ -24,7 +24,7 @@ function change(key: keyof InsightFilters, text: string): void {
   <label>From<input type="date" value={value.since} onchange={(event) => change("since", event.currentTarget.value)} /></label>
   <label>Through<input type="date" value={value.until} onchange={(event) => change("until", event.currentTarget.value)} /></label>
   <label>Project<input placeholder="All projects" value={value.project} onchange={(event) => change("project", event.currentTarget.value)} /></label>
-  <label>Agent<input placeholder="All agents, or custom:exporter" value={value.agent} onchange={(event) => change("agent", event.currentTarget.value)} /></label>
+  <label>Agent<input placeholder="All agents" value={value.agent} onchange={(event) => change("agent", event.currentTarget.value)} /></label>
   <label>Machine<input placeholder="All machines" value={value.machine} onchange={(event) => change("machine", event.currentTarget.value)} /></label>
   <p>Dates are days in {zoneName(timeZone)}.</p>
 </fieldset>

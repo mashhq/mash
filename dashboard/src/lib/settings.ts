@@ -129,7 +129,7 @@ const zone = (name: string | null) => name ?? "this machine's zone";
 export function differences(
   settings: Settings,
   draft: Draft,
-  names: Record<Agent, string>,
+  names: Readonly<Partial<Record<Agent, string>>>,
 ): Difference[] {
   const changed: Difference[] = [];
   for (const entry of settings.agents) {
@@ -137,7 +137,7 @@ export function differences(
     if (wanted !== entry.indexed)
       changed.push({
         key: `agent:${entry.agent}`,
-        label: `index ${names[entry.agent]}`,
+        label: `index ${names[entry.agent] ?? agentInfo(entry.agent).name}`,
         from: onOff(entry.indexed),
         to: onOff(wanted),
       });
@@ -258,3 +258,5 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
     }),
   );
 }
+
+import { agentInfo } from "./agents";

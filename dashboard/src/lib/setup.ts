@@ -135,12 +135,14 @@ export interface Line {
 export function summary(
   setup: FirstRun,
   answers: Answers,
-  names: Readonly<Record<Agent, string>>,
+  names: Readonly<Partial<Record<Agent, string>>>,
 ): Line[] {
-  const indexed = selectedHistories(setup, answers).map((entry) => names[entry.agent]);
+  const indexed = selectedHistories(setup, answers).map(
+    (entry) => names[entry.agent] ?? agentInfo(entry.agent).name,
+  );
   const connected = setup.integrations
     .filter((entry) => answers.connect.includes(entry.agent))
-    .map((entry) => names[entry.agent]);
+    .map((entry) => names[entry.agent] ?? agentInfo(entry.agent).name);
   return [
     { label: "configuration file", value: setup.path },
     { label: "histories to index", value: indexed.join(", ") || "none" },
@@ -258,3 +260,5 @@ export function shortPath(path: string, most = 34): string {
   }
   return `…${separator}${tail}`;
 }
+
+import { agentInfo } from "./agents";

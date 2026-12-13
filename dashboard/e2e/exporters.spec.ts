@@ -12,7 +12,7 @@ for (const phone of [false, true]) {
     test.use({ viewport: { width: phone ? 390 : 1280, height: 900 } });
     test("names each exporter, shows rejected files, and sends mixed agent choices", async ({
       page,
-    }) => {
+    }, testInfo) => {
       const searches: string[] = [];
       let repaired = false;
       await route(page, "**/api/**", (fixture) => {
@@ -83,7 +83,7 @@ for (const phone of [false, true]) {
         }),
       ).toBeVisible();
       await page.screenshot({
-        path: `/home/james/scratch/mash-artifacts/delta/exporters-${phone ? "phone" : "desktop"}.png`,
+        path: testInfo.outputPath("exporters.png"),
         fullPage: true,
       });
       repaired = true;

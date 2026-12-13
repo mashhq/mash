@@ -12,7 +12,7 @@ import { tick } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { agentInfo } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { asset } from "../lib/asset";
 import { mashCommand } from "../lib/command";
 import { catalogOptions } from "../lib/queries";
@@ -36,7 +36,6 @@ import {
 } from "../lib/setup";
 import { inDesktopApp } from "../lib/shareLink";
 import { statusOptions } from "../lib/status";
-import type { Agent } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import CommandLine from "./CommandLine.svelte";
 import ServerConnection from "./ServerConnection.svelte";
@@ -56,9 +55,7 @@ const serverReady = $derived(file?.server?.state === "ready");
 function startedHere(url: string): boolean {
   return /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url);
 }
-const names = Object.fromEntries(
-  Object.entries(agentInfo).map(([agent, info]) => [agent, info.name]),
-) as Record<Agent, string>;
+const names = Object.fromEntries(Object.entries(agents).map(([agent, info]) => [agent, info.name]));
 
 const steps = ["histories", "range", "agents", "review"] as const;
 const stepNames = {

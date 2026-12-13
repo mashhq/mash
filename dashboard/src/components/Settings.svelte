@@ -7,7 +7,7 @@ import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { agentInfo } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { router } from "../lib/route.svelte";
@@ -21,7 +21,6 @@ import {
   timeZoneChoices,
 } from "../lib/settings";
 import { statusOptions } from "../lib/status";
-import type { Agent } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import AssistantKeyForm from "./AssistantKeyForm.svelte";
 import QueryError from "./QueryError.svelte";
@@ -58,9 +57,7 @@ const models = createQuery(() => ({
   ...assistantModelsOptions,
   enabled: !!settings.data?.assistant && settings.data.editable,
 }));
-const names = Object.fromEntries(
-  Object.entries(agentInfo).map(([agent, info]) => [agent, info.name]),
-) as Record<Agent, string>;
+const names = Object.fromEntries(Object.entries(agents).map(([agent, info]) => [agent, info.name]));
 
 let draft = $state<Draft | null>(null);
 let based = $state("");
