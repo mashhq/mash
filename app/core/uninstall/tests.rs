@@ -25,6 +25,7 @@ fn populate(target: &Target) {
         ("config.toml.bak", 4),
         ("ingestion/state.json", 100),
         ("ingestion.watch-lock", 20),
+        ("ingestion.pass-request", 0),
         ("ingestion/pending/a", 3),
         ("models/embedding/model.onnx", 40),
         ("node.env", 7),

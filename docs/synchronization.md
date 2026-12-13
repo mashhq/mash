@@ -33,7 +33,9 @@ mash index --watch
 ```
 
 It indexes once, then refreshes when history changes settle. It waits at least
-30 seconds between passes, and can wait longer after a slow pass. Ctrl-C lets
+30 seconds between passes, and can wait longer after a slow pass. When an agent
+saves a memory citing its own session, Mash asks the watcher for a pass at once,
+so the session's newest messages arrive within seconds. Ctrl-C lets
 the active pass finish and stops watching. Closing the terminal also stops it.
 
 Your configured providers, age limit, and service connection apply. To include

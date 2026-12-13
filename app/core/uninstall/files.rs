@@ -20,6 +20,7 @@ pub(super) fn files(target: &Target, request: Request) -> (Vec<Item>, Vec<Kept>)
             vec![
                 target.state.join("ingestion"),
                 target.state.join("ingestion.watch-lock"),
+                target.state.join(crate::watch::request::NAME),
                 target.state.join("dashboard-projects.json"),
                 target.runtime.clone(),
             ],

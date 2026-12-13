@@ -12,7 +12,10 @@ use crate::AppError;
 use mash_model::file_lock::{self, FileLock};
 
 mod heartbeat;
+pub(crate) mod request;
+mod service;
 pub use heartbeat::check_in;
+pub(crate) use service::{Service, installed_definition, service};
 
 const RETRY: Duration = Duration::from_secs(30);
 const RECONCILE: Duration = Duration::from_secs(300);
@@ -22,6 +25,9 @@ const REST: Duration = Duration::from_secs(30);
 /// A pass is followed by a pause this many times its own length, so a machine
 /// whose histories never stop changing spends at most a fifth of its time indexing.
 const REST_FACTOR: u32 = 4;
+/// The shortest pause after a pass before a request (`request`) may start
+/// another; the pause is also at least as long as that pass took.
+const ASKED: Duration = Duration::from_secs(2);
 
 /// Observe the leader lock without creating files or registering a watcher.
 /// A held lock is evidence of leadership, not successful indexing or freshness.
@@ -34,93 +40,6 @@ pub fn active(queue: &Path) -> std::io::Result<bool> {
         Err(error) => return Err(error),
     };
     file_lock::held_exclusive(&file)
-}
-
-/// A watcher service that `mash-fleet watch start` installed for this user,
-/// observed without asking its service manager.
-#[derive(Debug, serde::Serialize, schemars::JsonSchema)]
-pub(crate) struct Service {
-    /// The service definition: a launchd agent on macOS, a systemd user unit on Linux.
-    pub(crate) definition: PathBuf,
-    /// Whether an `index --watch` process is running for this configuration, as
-    /// leader or standby; null when that cannot be checked. Running is not
-    /// evidence that indexing succeeds.
-    pub(crate) running: Option<bool>,
-}
-
-/// Where `mash-fleet watch start` installs the watcher service definition.
-fn service_definition(home: &Path) -> Option<PathBuf> {
-    if cfg!(target_os = "macos") {
-        Some(home.join("Library/LaunchAgents/dev.mash.index-watch.plist"))
-    } else if cfg!(target_os = "linux") {
-        Some(home.join(".config/systemd/user/mash-index-watch.service"))
-    } else {
-        None // A Windows scheduled task has no definition file to observe.
-    }
-}
-
-/// The watcher service definition on this machine, when one is installed.
-pub(crate) fn installed_definition() -> Option<PathBuf> {
-    let home = directories::BaseDirs::new()?.home_dir().to_path_buf();
-    service_definition(&home).filter(|definition| definition.is_file())
-}
-
-/// The installed watcher service and whether this configuration has a watcher.
-pub(crate) fn service(configuration: &Path) -> Option<Service> {
-    let home = directories::BaseDirs::new()?.home_dir().to_path_buf();
-    service_at(service_definition(&home)?, configuration)
-}
-
-fn service_at(definition: PathBuf, configuration: &Path) -> Option<Service> {
-    if !definition.is_file() {
-        return None;
-    }
-    let paths = crate::core::Paths {
-        config: Some(configuration.to_path_buf()),
-        ..crate::core::Paths::default()
-    };
-    let registered = crate::runtime::inspect(&paths)
-        .processes
-        .iter()
-        .any(|process| matches!(process.kind, crate::runtime::Kind::IndexWatch));
-    let running = match active(&configuration.with_file_name("ingestion")) {
-        _ if registered => Some(true),
-        Ok(leading) => Some(leading),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(false),
-        Err(_) => None,
-    };
-    Some(Service {
-        definition,
-        running,
-    })
-}
-
-#[test]
-fn an_installed_watcher_service_reports_whether_a_watcher_runs() {
-    let directory = tempfile::tempdir().unwrap();
-    let config = directory.path().join("config.toml");
-    let queue = directory.path().join("ingestion");
-    let definition = directory.path().join("dev.mash.index-watch.plist");
-    assert!(service_at(definition.clone(), &config).is_none());
-    std::fs::write(&definition, "<plist/>").unwrap();
-    let stopped = service_at(definition.clone(), &config).unwrap();
-    assert_eq!(stopped.running, Some(false), "no index yet, no watcher");
-    std::fs::create_dir(&queue).unwrap();
-    assert_eq!(
-        service_at(definition.clone(), &config).unwrap().running,
-        Some(false)
-    );
-    let leader = try_lead(&directory.path().join("ingestion.watch-lock"))
-        .unwrap()
-        .unwrap();
-    let running = service_at(definition.clone(), &config).unwrap();
-    assert_eq!(running.running, Some(true));
-    assert_eq!(running.definition, definition);
-    drop(leader);
-    assert_eq!(
-        service_at(definition, &config).unwrap().running,
-        Some(false)
-    );
 }
 
 #[test]
@@ -232,7 +151,11 @@ fn nearest_directory(path: &Path) -> Result<PathBuf, AppError> {
 }
 
 #[tracing::instrument(name = "watch_attach", skip_all, fields(roots = targets.roots.len()))]
-fn attach(mut targets: Targets, sender: mpsc::Sender<()>) -> Result<RecommendedWatcher, AppError> {
+fn attach(
+    mut targets: Targets,
+    sender: mpsc::Sender<()>,
+    asks: mpsc::Sender<()>,
+) -> Result<RecommendedWatcher, AppError> {
     let cwd = std::env::current_dir().map_err(|_| AppError::internal("resolve watch paths"))?;
     for path in targets.roots.iter_mut().chain(&mut targets.files) {
         if path.is_relative() {
@@ -257,6 +180,10 @@ fn attach(mut targets: Targets, sender: mpsc::Sender<()>) -> Result<RecommendedW
     }
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         let relevant = if let Ok(event) = result {
+            if request::named(&event) {
+                // One pending request is sufficient; the loop reads the file.
+                let _ = asks.try_send(());
+            }
             targets.relevant(&event)
         } else {
             eprintln!(
@@ -325,6 +252,7 @@ where
             reconcile: RECONCILE,
             standby: STANDBY_POLL,
             rest: REST,
+            asked: ASKED,
         },
     ))
     .await
@@ -336,6 +264,8 @@ struct Intervals {
     reconcile: Duration,
     standby: Duration,
     rest: Duration,
+    /// The shortest pause after a pass before a request starts another.
+    asked: Duration,
 }
 
 // A standby neither attaches filesystem watches nor indexes. Once it acquires
@@ -398,15 +328,26 @@ where
 {
     let debounce = Duration::from_millis(debounce_ms);
     let (sender, mut receiver) = mpsc::channel(1);
+    let (asks, mut asked) = mpsc::channel(1);
     let initial_request = request.clone();
-    let tx = sender.clone();
-    let mut watcher =
-        crate::blocking(move || attach(crate::core::watch_targets(&initial_request)?, tx)).await?;
+    let (tx, ask) = (sender.clone(), asks.clone());
+    let (mut watcher, pass_request) = crate::blocking(move || {
+        let configuration = crate::config::load(initial_request.paths.config.as_deref())?;
+        let targets = crate::core::watch_targets(&initial_request)?;
+        Ok((
+            attach(targets, tx, ask)?,
+            request::path(&configuration.path),
+        ))
+    })
+    .await?;
     let mut dirty = Dirty::default();
     let mut due = Instant::now(); // Attach before the initial scan to avoid a startup gap.
     // Agent histories change for as long as an agent works, so events alone
     // would start each pass as the last one ends.
     let mut rested = due;
+    // When a request (`request`) may start the next pass, while one waits.
+    let mut answer: Option<Instant> = None;
+    let mut spaced = due;
     loop {
         if *shutdown.borrow() {
             break;
@@ -414,6 +355,7 @@ where
         let deadline = dirty
             .deadline(debounce)
             .map_or(due, |event| event.max(rested).min(due));
+        let deadline = answer.map_or(deadline, |answer| answer.min(deadline));
         tokio::select! {
             biased;
             result = shutdown.changed() => {
@@ -421,14 +363,18 @@ where
             }
             () = tokio::time::sleep_until(deadline) => {
                 dirty = Dirty::default();
+                answer = None;
                 let started = Instant::now();
                 let request = request.clone();
-                let tx = sender.clone();
-                let replacement = crate::blocking(move || attach(crate::core::watch_targets(&request)?, tx)).await;
+                let (tx, ask) = (sender.clone(), asks.clone());
+                let replacement = crate::blocking(move || attach(crate::core::watch_targets(&request)?, tx, ask)).await;
                 let retry = match replacement {
                     Ok(replacement) => {
                         let previous = std::mem::replace(&mut watcher, replacement);
-                        crate::blocking(move || { drop(previous); Ok(()) }).await?;
+                        // This pass serves every request written before it
+                        // starts reading; a later one stays for the next.
+                        let taken = pass_request.clone();
+                        crate::blocking(move || { drop(previous); request::take(&taken); Ok(()) }).await?;
                         match refresh().await {
                             Ok(retry) => retry,
                             Err(error) => { let _ = crate::write_json(&mut std::io::stderr(), &error); true }
@@ -445,11 +391,21 @@ where
                     .max(intervals.rest)
                     .min(intervals.reconcile);
                 rested = finished + rest;
+                spaced = finished + (finished - started).max(intervals.asked);
                 due = finished + if retry { intervals.retry.max(rest) } else { intervals.reconcile };
+                if request::pending(&pass_request) {
+                    answer = Some(spaced);
+                }
             }
             event = receiver.recv() => {
                 if event.is_none() { break; }
                 dirty.mark(Instant::now());
+            }
+            Some(()) = asked.recv() => {
+                // Also the request's own removal; only a file still there asks.
+                if answer.is_none() && request::pending(&pass_request) {
+                    answer = Some(spaced.max(Instant::now()));
+                }
             }
         }
     }
@@ -625,6 +581,7 @@ mod tests {
                 reconcile: Duration::from_secs(60),
                 standby: STANDBY_POLL,
                 rest: Duration::ZERO,
+                asked: Duration::ZERO,
             },
         );
         tokio::time::timeout(Duration::from_secs(3), task)
@@ -688,6 +645,7 @@ mod tests {
                 reconcile: Duration::from_secs(60),
                 standby: STANDBY_POLL,
                 rest: Duration::from_millis(900),
+                asked: Duration::ZERO,
             },
         );
         tokio::time::timeout(Duration::from_secs(5), task)
@@ -701,6 +659,76 @@ mod tests {
             panic!("two passes");
         };
         assert!(second - first >= Duration::from_millis(900));
+    }
+
+    #[tokio::test]
+    async fn a_request_starts_a_pass_during_the_rest_and_a_flood_comes_to_one_more() {
+        let dir = tempfile::tempdir().unwrap();
+        let config = dir.path().join("config.toml");
+        std::fs::write(&config, "version = 1\n[providers]\n").unwrap();
+        let asking = request::path(&config);
+        let request = Request {
+            paths: crate::core::Paths {
+                config: Some(config),
+                models_dir: Some(dir.path().join("models")),
+            },
+            operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
+        };
+        let (stop, shutdown) = watch::channel(false);
+        let times = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut passes = 0;
+        let task = run_with_intervals(
+            request,
+            50,
+            shutdown,
+            || {
+                passes += 1;
+                let (current, times, asking, stop) =
+                    (passes, times.clone(), asking.clone(), stop.clone());
+                async move {
+                    let started = Instant::now();
+                    assert!(!request::pending(&asking), "a pass takes the request first");
+                    if current == 2 {
+                        // Many requests while this pass runs.
+                        for _ in 0..5 {
+                            std::fs::write(&asking, b"").unwrap();
+                            tokio::time::sleep(Duration::from_millis(60)).await;
+                        }
+                    }
+                    if current == 3 {
+                        stop.send(true).unwrap();
+                    }
+                    times.lock().unwrap().push((started, Instant::now()));
+                    Ok(false)
+                }
+            },
+            Intervals {
+                retry: Duration::from_secs(60),
+                reconcile: Duration::from_secs(60),
+                standby: STANDBY_POLL,
+                rest: Duration::from_secs(60),
+                asked: Duration::from_millis(200),
+            },
+        );
+        let ask = async {
+            // After the first pass, rested for a minute, one request.
+            while times.lock().unwrap().is_empty() {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+            std::fs::write(&asking, b"").unwrap();
+        };
+        let (result, ()) = tokio::time::timeout(crate::test_support::HANG_GUARD, async {
+            tokio::join!(task, ask)
+        })
+        .await
+        .unwrap();
+        result.unwrap();
+        assert_eq!(passes, 3, "five requests during a pass come to one more");
+        let times = times.lock().unwrap();
+        let (second, third) = (times[1], times[2]);
+        // The follow-up waits at least as long as the pass before it took.
+        assert!(third.0 - second.1 >= second.1 - second.0);
+        assert!(!request::pending(&asking));
     }
 
     fn election_request(dir: &Path, instance: &str) -> Request {
@@ -741,6 +769,7 @@ mod tests {
                 reconcile: Duration::from_secs(600),
                 standby: Duration::from_millis(20),
                 rest: Duration::ZERO,
+                asked: Duration::ZERO,
             },
         ));
         (stop, task)

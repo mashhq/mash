@@ -8,7 +8,9 @@
 //! a hook started), that process publishes the session, and the change is
 //! sent again until it does or a bounded wait ends. A second writer would
 //! break the queue's one-owner rule, and its checkpoints advance only after
-//! the service acknowledges them, so nothing here reads around it.
+//! the service acknowledges them, so nothing here reads around it. A
+//! watcher is asked for a pass now (`crate::watch::request`) rather than
+//! after its rest, which can last minutes.
 //!
 //! Sending a refused change again is safe: a refusal commits nothing, and
 //! the change keeps its operation ID.
@@ -47,9 +49,22 @@ pub(super) async fn mutate(
     match super::indexing::run(configuration, IndexRequest::default()).await {
         Ok(_) => send().await,
         Err(error) if mash_sync::delivery::queue_owned(&error) => {
+            ask_watcher(configuration).await;
             wait_for_owner(refusal, WAIT, send).await
         }
         Err(error) => Err(error),
+    }
+}
+
+/// Ask the watcher, when one leads, for a pass now. Failing to ask only
+/// leaves the save to wait for the watcher's next pass.
+async fn ask_watcher(configuration: &ResolvedConfig) {
+    let path = configuration.path.clone();
+    let asked =
+        crate::blocking(move || crate::watch::request::ask(&path).map_err(crate::AppError::io))
+            .await;
+    if let Err(error) = asked {
+        tracing::warn!(error = %error.error.message, "could not ask the watcher for a pass");
     }
 }
 

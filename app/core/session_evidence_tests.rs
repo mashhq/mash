@@ -173,6 +173,15 @@ async fn a_session_citation_waits_for_the_watcher_that_owns_the_upload_queue() {
     let root = tempfile::tempdir().unwrap();
     let queue =
         mash_sync::delivery::Queue::open(&root.path().join("ingestion"), "watcher").unwrap();
+    // The queue's owner is a watcher, which leads with this lock.
+    let mut lock = std::fs::canonicalize(root.path().join("ingestion"))
+        .unwrap()
+        .into_os_string();
+    lock.push(".watch-lock");
+    let leader =
+        mash_model::file_lock::FileLock::try_exclusive(std::fs::File::create(lock).unwrap())
+            .unwrap()
+            .unwrap();
     let result = execute(Request {
         paths: paths(root.path(), address),
         operation: mutation(),
@@ -181,6 +190,11 @@ async fn a_session_citation_waits_for_the_watcher_that_owns_the_upload_queue() {
     .unwrap();
     assert!(matches!(result, Response::RecordMutation(_)));
     assert_eq!(sent.load(Ordering::SeqCst), 2);
+    assert!(
+        root.path().join(crate::watch::request::NAME).is_file(),
+        "the save asks the watcher for a pass now"
+    );
+    drop(leader);
     drop(queue);
     server.abort();
 }

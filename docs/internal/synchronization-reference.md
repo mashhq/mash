@@ -17,6 +17,20 @@ the next one: four times as long as the pass took, at least 30 seconds and at
 most five minutes. Agent histories change for as long as an agent is working,
 so without the rest a busy machine would index without pause. Existing provider and age settings still apply. `--full` cannot be combined with `--watch`.
 
+A memory save citing its own session by `session_id`, refused because the
+session's message is not in history yet while another process owns the upload
+queue, asks a leading watcher for a pass at once: it writes the empty file
+`ingestion.pass-request` beside the configuration and keeps resending its change
+(every 3 seconds, for at most 45). The save never writes the upload queue. The
+watcher sees the file through its watch on the configuration's directory and
+starts an ordinary incremental pass without waiting out its rest, deleting the
+file just before the pass reads histories, so a request written before that is
+served by the pass and one written later waits for the next. Requests coalesce:
+any number of them come to one more pass, which starts at least 2 seconds, and
+at least as long as the last pass took, after that pass ended. A request is
+written only while a watcher leads, so nothing is left for a hook-started
+`mash index`; with no other process owning the queue, the save indexes itself.
+
 One watcher leads for each configured client state. It holds an OS advisory
 lock while watching. Other watchers remain in standby and retry leadership.
 The OS releases the lock on exit or crash. A new leader starts an initial
