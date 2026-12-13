@@ -36,6 +36,7 @@ pub mod opencode;
 pub mod parsers;
 pub mod prefix;
 pub mod records;
+pub mod resume;
 pub mod revision;
 #[cfg(any(test, feature = "test-support"))]
 pub mod snapshot;

@@ -14,7 +14,31 @@ pub struct Replay {
     duplicates: Parents,
 }
 
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct State {
+    anchor: Option<String>,
+    last_duplicate: Option<String>,
+    duplicates: Vec<(String, Ancestry)>,
+}
+
 impl Replay {
+    pub fn state(&self) -> Result<State, AppError> {
+        Ok(State {
+            anchor: self.anchor.clone(),
+            last_duplicate: self.last_duplicate.clone(),
+            duplicates: super::entries(&self.duplicates)?,
+        })
+    }
+
+    pub fn restore(state: State) -> Result<Self, AppError> {
+        Ok(Self {
+            anchor: state.anchor,
+            last_duplicate: state.last_duplicate,
+            duplicates: super::restored(state.duplicates)?,
+        })
+    }
+
     #[cfg(test)]
     pub fn with_limit(limit: usize) -> Self {
         Self {

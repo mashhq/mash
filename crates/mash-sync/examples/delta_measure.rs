@@ -17,15 +17,23 @@ fn main() {
     }
 }
 
-fn parse(provider: &str, path: &std::path::Path) -> Result<mash_silver::Chat, AppError> {
-    let parsed = if provider == "codex" {
-        mash_silver::parsers::parse_codex(path)?
+/// Read the file as the client does, resuming `kept` when it holds.
+fn read(
+    path: &std::path::Path,
+    provider: &str,
+    kept: Option<mash_silver::resume::Resume>,
+) -> Result<(mash_silver::Chat, Option<mash_silver::resume::Resume>), AppError> {
+    let provider = if provider == "codex" {
+        mash_model::provider::Provider::Codex
     } else {
-        mash_silver::parsers::parse_claude(path)?
+        mash_model::provider::Provider::ClaudeCode
     };
-    parsed
+    let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(path))?;
+    let (parsed, kept) = mash_silver::resume::parse(path, provider, &mut stamp, kept)?;
+    let chat = parsed
         .chat
-        .ok_or_else(|| AppError::usage("the file holds no chat"))
+        .ok_or_else(|| AppError::usage("the file holds no chat"))?;
+    Ok((chat, kept))
 }
 
 /// Send what is queued, applied, and count it: bytes, messages and lineage.
@@ -106,28 +114,64 @@ fn run() -> Result<(), AppError> {
         }
         file.sync_all().map_err(AppError::io)
     };
-    let queue_directory = scratch.path().join("queue");
-    let mut queue = Queue::open(&queue_directory, "measure")?;
     write(lines.len() - drop.min(lines.len()))?;
-    let (previous, previous_messages, _, _) =
-        send(&mut queue, parse(provider, &copy)?, "previous", true)?;
+    // Two clients read the earlier file twice: once whole, once with its
+    // base, which leaves each message's sent digest and the parse to resume.
+    let mut clients = Vec::new();
+    for name in ["before", "after"] {
+        let mut queue = Queue::open(&scratch.path().join(name), "measure")?;
+        let (parsed, kept) = read(&copy, provider, None)?;
+        send(&mut queue, parsed, "first", true)?;
+        let (parsed, kept) = read(&copy, provider, kept)?;
+        send(&mut queue, parsed, "again", false)?;
+        clients.push((queue, kept));
+    }
     write(lines.len())?;
-    let started = std::time::Instant::now();
-    let (delta, sent, lineage, base) = send(&mut queue, parse(provider, &copy)?, "delta", false)?;
-    let delta_ms = started.elapsed().as_millis();
-    let started = std::time::Instant::now();
-    let (whole, messages, whole_lineage, _) =
-        send(&mut queue, parse(provider, &copy)?, "whole", true)?;
-    let whole_ms = started.elapsed().as_millis();
-    println!(
-        "{provider}: {} records, {messages} messages (previous read {previous_messages}, {:.1} MB). Whole: {:.1} MB uploaded ({:.1} MB lineage), read and queued in {whole_ms} ms. Delta: base {base:?}, {sent} messages, {:.3} MB uploaded ({:.3} MB lineage), read and queued in {delta_ms} ms.",
-        lines.len(),
-        megabytes(previous),
-        megabytes(whole),
-        megabytes(whole_lineage),
-        megabytes(delta),
-        megabytes(lineage),
-    );
+    let mut report = Vec::new();
+    for (name, (mut queue, kept)) in ["before", "after"].into_iter().zip(clients) {
+        // The client before this change kept neither.
+        let kept = if name == "before" {
+            let _ = kept;
+            for entry in std::fs::read_dir(scratch.path().join(name)).map_err(AppError::io)? {
+                let path = entry.map_err(AppError::io)?.path();
+                if path
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .is_some_and(|name| name.starts_with("prepared-"))
+                {
+                    std::fs::remove_file(path).map_err(AppError::io)?;
+                }
+            }
+            None
+        } else {
+            kept
+        };
+        // The client keeps its parse in a file between passes.
+        let file = scratch.path().join(format!("{name}-parse.json"));
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&kept).map_err(|_| AppError::internal("encode"))?,
+        )
+        .map_err(AppError::io)?;
+        let started = std::time::Instant::now();
+        let kept: Option<mash_silver::resume::Resume> =
+            serde_json::from_slice(&std::fs::read(&file).map_err(AppError::io)?)
+                .map_err(|_| AppError::internal("decode"))?;
+        let (parsed, next) = read(&copy, provider, kept)?;
+        std::fs::write(
+            &file,
+            serde_json::to_vec(&next).map_err(|_| AppError::internal("encode"))?,
+        )
+        .map_err(AppError::io)?;
+        let (bytes, sent, lineage, base) = send(&mut queue, parsed, name, false)?;
+        report.push(format!(
+            "{name}: base {base:?}, {sent} messages, {:.3} MB uploaded ({:.3} MB lineage), read and queued in {} ms",
+            megabytes(bytes),
+            megabytes(lineage),
+            started.elapsed().as_millis()
+        ));
+    }
+    println!("{provider}: {} records. {}", lines.len(), report.join(". "));
     Ok(())
 }
 

@@ -27,7 +27,7 @@ pub struct Identity {
     replay: replay::Replay,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 enum Ancestry {
     Known(ParentLink),
     Ambiguous,
@@ -40,7 +40,56 @@ struct MessageIdentity {
     position: Option<usize>,
 }
 
+/// An [`Identity`]'s contents, which a resumed pass restores.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct State {
+    parents: Vec<(String, Ancestry)>,
+    keys: Vec<Option<String>>,
+    agent: Option<String>,
+    conflicting_agents: bool,
+    unmarked_agent_record: bool,
+    session: Option<String>,
+    sessions: BTreeSet<String>,
+    transitions: BTreeSet<usize>,
+    replay: replay::State,
+}
+
 impl Identity {
+    pub fn state(&self) -> Result<State, AppError> {
+        Ok(State {
+            parents: entries(&self.parents)?,
+            keys: (0..self.keys.len())
+                .map(|position| self.keys.get(position))
+                .collect::<Result<_, _>>()?,
+            agent: self.agent.clone(),
+            conflicting_agents: self.conflicting_agents,
+            unmarked_agent_record: self.unmarked_agent_record,
+            session: self.session.clone(),
+            sessions: self.sessions.clone(),
+            transitions: self.transitions.clone(),
+            replay: self.replay.state()?,
+        })
+    }
+
+    pub fn restore(state: State) -> Result<Self, AppError> {
+        let mut keys = Keys::default();
+        for key in state.keys {
+            keys.push(key)?;
+        }
+        Ok(Self {
+            parents: restored(state.parents)?,
+            keys,
+            agent: state.agent,
+            conflicting_agents: state.conflicting_agents,
+            unmarked_agent_record: state.unmarked_agent_record,
+            session: state.session,
+            sessions: state.sessions,
+            transitions: state.transitions,
+            replay: replay::Replay::restore(state.replay)?,
+        })
+    }
+
     pub fn push_key(&mut self, key: Option<String>) -> Result<(), AppError> {
         self.keys.push(key)
     }
@@ -130,6 +179,24 @@ impl Identity {
             &self.transitions,
         )
     }
+}
+
+/// Every entry of a table of ancestry, in key order.
+fn entries(parents: &Parents) -> Result<Vec<(String, Ancestry)>, AppError> {
+    let mut entries = Vec::new();
+    parents.visit(|key, value| {
+        entries.push((key.to_owned(), value));
+        Ok(())
+    })?;
+    Ok(entries)
+}
+
+fn restored(entries: Vec<(String, Ancestry)>) -> Result<Parents, AppError> {
+    let mut parents = Parents::default();
+    for (key, value) in entries {
+        parents.insert(&key, value)?;
+    }
+    Ok(parents)
 }
 
 fn normalize(

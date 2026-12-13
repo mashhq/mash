@@ -1,14 +1,16 @@
 //! Normalize Claude Code and Codex JSONL histories into canonical records.
 use super::json::{Kind, Record};
-use super::{Chat, NormalizedMessage, ParsedFile};
+use super::{NormalizedMessage, ParsedFile};
 use crate::AppError;
 use crate::provider::Provider;
 use std::fs::File;
-use std::io::BufReader;
 use std::path::Path;
 
 mod claude;
 mod codex;
+mod fold;
+pub(crate) use fold::Fold;
+pub use fold::Snapshot;
 
 struct ExtractedMessage {
     attachments: Vec<crate::attachments::Source>,
@@ -45,42 +47,48 @@ pub fn parse_claude(path: &Path) -> Result<ParsedFile, AppError> {
 }
 
 fn parse_claude_file(path: &Path, file: File) -> Result<ParsedFile, AppError> {
-    let lines = super::records::Lines::new(BufReader::new(file))
-        .enumerate()
-        .map(|(index, line)| line.map(|text| (index + 1, text)));
-    parse_jsonl(path, Provider::ClaudeCode, lines, |raw| {
-        if !matches!(raw.kind, Kind::User | Kind::Assistant) {
-            return None;
-        }
-        let message = raw.message.as_ref()?;
-        let (content, dialogue_text) = message.content.as_ref()?.projected()?;
-        let dialogue_text = if raw.injected() {
-            Some(String::new())
-        } else {
-            dialogue_text
-        };
-        let origin = raw.message_origin(&content);
-        Some(ExtractedMessage {
-            attachments: message.content.as_ref()?.attachments(),
-            tools: {
-                let mut activity = message.content.as_ref()?.tools();
-                if raw.kind == Kind::Assistant {
-                    activity.model =
-                        crate::tools::ModelAttribution::observed(message.model.as_deref());
-                }
-                activity
-            },
-            source_id: raw.uuid.clone(),
-            role: message
-                .role
-                .clone()
-                .unwrap_or_else(|| raw.kind.as_str().into()),
-            content,
-            dialogue_text,
-            created_at: parse_timestamp(raw.timestamp.as_deref()),
-            session_id: raw.session_id.clone(),
-            origin,
-        })
+    parse_file(path, Provider::ClaudeCode, file)
+}
+
+/// One whole pass over a JSONL history.
+fn parse_file(path: &Path, provider: Provider, file: File) -> Result<ParsedFile, AppError> {
+    let mut fold = Fold::new(path, provider);
+    fold.read(file)?;
+    fold.finish()
+}
+
+/// The dialogue a Claude Code record carries, if any.
+fn claude_message(raw: &Record) -> Option<ExtractedMessage> {
+    if !matches!(raw.kind, Kind::User | Kind::Assistant) {
+        return None;
+    }
+    let message = raw.message.as_ref()?;
+    let (content, dialogue_text) = message.content.as_ref()?.projected()?;
+    let dialogue_text = if raw.injected() {
+        Some(String::new())
+    } else {
+        dialogue_text
+    };
+    let origin = raw.message_origin(&content);
+    Some(ExtractedMessage {
+        attachments: message.content.as_ref()?.attachments(),
+        tools: {
+            let mut activity = message.content.as_ref()?.tools();
+            if raw.kind == Kind::Assistant {
+                activity.model = crate::tools::ModelAttribution::observed(message.model.as_deref());
+            }
+            activity
+        },
+        source_id: raw.uuid.clone(),
+        role: message
+            .role
+            .clone()
+            .unwrap_or_else(|| raw.kind.as_str().into()),
+        content,
+        dialogue_text,
+        created_at: parse_timestamp(raw.timestamp.as_deref()),
+        session_id: raw.session_id.clone(),
+        origin,
     })
 }
 
@@ -90,9 +98,7 @@ pub fn parse_codex(path: &Path) -> Result<ParsedFile, AppError> {
 }
 
 fn parse_codex_file(path: &Path, file: File) -> Result<ParsedFile, AppError> {
-    let lines = super::records::codex::Lines::new(BufReader::new(file)).numbered();
-    let mut extractor = codex::Extractor::default();
-    parse_jsonl(path, Provider::Codex, lines, |raw| extractor.next(raw))
+    parse_file(path, Provider::Codex, file)
 }
 
 pub fn parse_captured(path: &Path, provider: Provider, file: File) -> Result<ParsedFile, AppError> {
@@ -101,175 +107,6 @@ pub fn parse_captured(path: &Path, provider: Provider, file: File) -> Result<Par
         Provider::Codex => parse_codex_file(path, file),
         _ => Err(AppError::internal("invalid captured JSONL provider")),
     }
-}
-
-#[expect(
-    clippy::too_many_lines,
-    reason = "one pass decodes, interrupts replays at damage, and normalizes records"
-)]
-fn parse_jsonl(
-    path: &Path,
-    provider: Provider,
-    lines: impl Iterator<Item = Result<(usize, String), AppError>>,
-    mut extract: impl FnMut(&Record) -> Option<ExtractedMessage>,
-) -> Result<ParsedFile, AppError> {
-    let mut rejected = RejectedRecords::default();
-    let mut messages = super::messages::Builder::default();
-    let mut session_id = None;
-    let mut project = None;
-    let mut repository = None;
-    let mut claude_identity = claude::Identity::default();
-    let mut codex_subagent = None;
-    let mut start = crate::start::Observer::default();
-    let mut named = None;
-    for line in lines {
-        let (number, line) = line?;
-        if line.trim().is_empty() {
-            continue;
-        }
-        let Some(raw) = rejected.decode(path, provider, number, &line) else {
-            // An unreadable record interrupts a Claude replay: a replay that
-            // spans it cannot be proven and later raises conflicting ancestry.
-            claude_identity.interrupt();
-            rejected.readable_after = false;
-            continue;
-        };
-        // A readable record after a corrupt one shows the file moved past it:
-        // the damage is permanent, not a write still in progress.
-        rejected.readable_after = rejected.count != 0;
-        capture_metadata(&raw, &mut project, &mut repository);
-        start.observe(provider, &raw);
-        // The agent renames a session as it goes; the latest name stands.
-        if provider == Provider::ClaudeCode
-            && let Some(title) = raw.custom_title.as_deref().and_then(crate::dialogue::title)
-        {
-            named = Some(title);
-        }
-        if provider == Provider::ClaudeCode
-            && let Err(error) = claude_identity.observe(&raw)
-        {
-            return rejected.unprovable(error);
-        }
-        if provider == Provider::Codex && session_id.is_none() && raw.kind == Kind::SessionMeta {
-            session_id = raw
-                .payload
-                .as_ref()
-                .and_then(|payload| payload.id.as_ref().or(payload.session_id.as_ref()))
-                .cloned();
-            // Only the rollout's own first session_meta describes it; a
-            // subagent's rollout goes on to copy its parent's.
-            start.codex(
-                raw.payload
-                    .as_ref()
-                    .and_then(|payload| payload.source.as_ref()),
-            );
-            codex_subagent = raw
-                .payload
-                .as_ref()
-                .zip(session_id.as_deref())
-                .and_then(|(payload, own)| codex::subagent(payload, own));
-        }
-        let Some(mut extracted) = extract(&raw) else {
-            continue;
-        };
-        if extracted.content.trim().is_empty() {
-            continue;
-        }
-        clean_projection(&mut extracted);
-        let subagent = match provider {
-            Provider::ClaudeCode => raw.in_subagent(),
-            _ => codex_subagent.is_some(),
-        };
-        if subagent && !raw.says_person() {
-            attribute_to_parent(&mut extracted);
-        }
-        if provider == Provider::ClaudeCode {
-            if let Err(error) = claude_identity.capture_session(extracted.session_id.take()) {
-                return rejected.unprovable(error);
-            }
-        } else if session_id.is_none() {
-            session_id = extracted.session_id.take();
-        }
-        let ordinal = i64::try_from(messages.len())
-            .map_err(|_| AppError::internal("chat contains too many messages"))?;
-        if provider == Provider::ClaudeCode
-            && let Err(error) = claude_identity.push_key(extracted.source_id.clone())
-        {
-            return rejected.unprovable(error);
-        }
-        let message_key = extracted
-            .source_id
-            .take()
-            .unwrap_or_else(|| ordinal.to_string());
-        let id = stable_id(
-            "message",
-            &[provider.as_str(), &path.to_string_lossy(), &message_key],
-        );
-        messages.push(extracted.normalized(id, ordinal))?;
-    }
-    // A corrupt final record may be a write in progress: keep the previous
-    // contribution until a clean read. Interior damage never heals, so the
-    // readable records are applied and the skipped ones still reported.
-    if (rejected.count != 0 && !rejected.readable_after) || messages.len() == 0 {
-        return Ok(ParsedFile {
-            chat: None,
-            malformed_records: rejected.count,
-            first_record_issue: rejected.first,
-        });
-    }
-    let id = session_id
-        .unwrap_or_else(|| stable_id("session", &[provider.as_str(), &path.to_string_lossy()]));
-    let id = claude_identity.thread_id(&id);
-    let ssh_copy = provider == Provider::ClaudeCode
-        && claude_identity
-            .session()
-            .is_some_and(|session| crate::mirror::is_ssh_copy(path, session));
-    let subagent = match provider {
-        Provider::ClaudeCode => claude_identity
-            .sidechain()
-            .map(|(session, agent)| crate::subagent::claude(path, session, agent)),
-        _ => codex_subagent,
-    };
-    let mut messages = messages.finish()?;
-    if messages.is_empty() {
-        return Err(AppError::internal("parser lost normalized messages"));
-    }
-    let claude_lineage = if provider == Provider::ClaudeCode {
-        let (normalized, lineage) = match claude_identity.normalize(&id, messages) {
-            Ok(normalized) => normalized,
-            Err(error) => return rejected.unprovable(error),
-        };
-        messages = normalized;
-        Some(lineage)
-    } else {
-        None
-    };
-    let summary = messages.summary()?;
-    Ok(ParsedFile {
-        chat: Some(Chat {
-            id,
-            provider,
-            claude_lineage,
-            origin: crate::subagent::Origin {
-                started: start.finish(provider, subagent.is_some()),
-                subagent,
-                ssh_copy,
-            },
-            title_origin: None,
-            timestamp_origins: None,
-            source: super::SourceIdentity::file(path),
-            repository: repository.or_else(|| project.as_deref().and_then(repository_origin)),
-            project,
-            // A session's own name says what it was about; its first message
-            // is the fallback for sessions that were never named.
-            title: named.or(summary.title),
-            created_at: summary.created_at,
-            updated_at: summary.updated_at,
-            messages,
-        }),
-        malformed_records: rejected.count,
-        first_record_issue: rejected.first,
-    })
 }
 
 #[derive(Default)]
@@ -464,5 +301,7 @@ mod timestamps {
     }
 }
 
+#[cfg(test)]
+mod fold_tests;
 #[cfg(test)]
 mod subagent_tests;

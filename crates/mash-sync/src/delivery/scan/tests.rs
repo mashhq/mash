@@ -263,6 +263,19 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
         run(&config, &queue, options.clone(), policy.clone())
             .await
             .unwrap();
+        // The read left where its parse stopped, for the next to resume.
+        let kept = std::fs::read_dir(&queue)
+            .unwrap()
+            .filter(|entry| {
+                entry
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("parse-")
+            })
+            .count();
+        assert_eq!(kept, 1);
         seen.lock().unwrap().clear();
         let mut file = std::fs::OpenOptions::new()
             .append(true)

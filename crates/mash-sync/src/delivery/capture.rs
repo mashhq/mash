@@ -54,7 +54,7 @@ pub fn enqueue(
     // base it still begins with; only what follows is sent.
     let (start, tail) = match reading.base.as_ref().filter(|_| eligible) {
         Some(acknowledged) => {
-            let chain = chain(&chat, &attempt, &reading)?;
+            let chain = chain(queue, &source, &chat, &attempt, &reading)?;
             match acknowledged.continues(&chain) {
                 Some((messages, value)) => {
                     let position = usize::try_from(messages)
@@ -113,15 +113,33 @@ pub fn enqueue(
 }
 
 /// The chain value after each message of the source as it would be sent.
-fn chain(chat: &Chat, attempt: &str, reading: &Reading) -> Result<Vec<Chain>, AppError> {
+/// A message as last sent is reused from `prepared` when it was read the
+/// same; the digests of this read are kept for the next.
+fn chain(
+    queue: &Queue,
+    source: &Source,
+    chat: &Chat,
+    attempt: &str,
+    reading: &Reading,
+) -> Result<Vec<Chain>, AppError> {
+    let prepared = queue.prepared(source, &reading.recipe);
     let mut chain = Vec::with_capacity(chat.messages.len());
+    let mut digests = Vec::with_capacity(chat.messages.len());
     let mut last = Chain::start();
-    for message in chat.messages.rows()? {
+    for (position, message) in chat.messages.rows()?.enumerate() {
         let mut message = message?.into_owned();
-        prepare(&mut message, attempt, &reading.attachments, reading.policy)?;
-        last = last.push(&message)?;
+        let read = super::reading::read_digest(&message)?;
+        let sent = if let Some(sent) = prepared.sent(position, &message) {
+            sent
+        } else {
+            prepare(&mut message, attempt, &reading.attachments, reading.policy)?;
+            Chain::message_digest(&message)?
+        };
+        last = last.next(&sent)?;
         chain.push(last);
+        digests.push((read, sent));
     }
+    queue.keep_prepared(source, &reading.recipe, digests)?;
     Ok(chain)
 }
 

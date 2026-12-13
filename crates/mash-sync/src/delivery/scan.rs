@@ -261,8 +261,16 @@ fn capture_one(
         return Ok(outcome);
     }
     outcome.enqueued = true;
-    let parsed =
-        mash_silver::parse_source_with_retries(history, &mut native, Parser::Native(provider))?;
+    // A Claude Code or Codex file is read from where its last read stopped.
+    let parsed = if mash_silver::resume::applies(history, provider) {
+        let previous = queue.resume(&source);
+        let (parsed, kept) =
+            mash_silver::resume::parse_with_retries(history, &mut native, provider, previous)?;
+        queue.keep_resume(&source, kept.as_ref())?;
+        parsed
+    } else {
+        mash_silver::parse_source_with_retries(history, &mut native, Parser::Native(provider))?
+    };
     native.verify(&history.identity)?;
     let current = stamp(&native, recipe)?;
     outcome.malformed = parsed.malformed_records;

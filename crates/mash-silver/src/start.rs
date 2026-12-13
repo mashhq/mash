@@ -14,7 +14,7 @@ use crate::provider::Provider;
 use mash_model::chat_start::{ChatStart, StartMode};
 
 /// Codex's `session_meta.source` names.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum CodexStart {
     /// The terminal UI.
     Cli,
@@ -72,7 +72,7 @@ impl CodexStart {
 }
 
 /// Claude Code's `entrypoint` names.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ClaudeEntrypoint {
     /// The terminal UI.
     Cli,
@@ -116,7 +116,8 @@ impl ClaudeEntrypoint {
 }
 
 /// Reads a chat's start from its records as the parser passes them.
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Observer {
     codex: Option<CodexStart>,
     entrypoint: Option<ClaudeEntrypoint>,

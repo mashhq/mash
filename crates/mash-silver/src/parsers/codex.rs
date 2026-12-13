@@ -4,21 +4,24 @@ use crate::MAX_TOOL_OUTPUT_CHARS;
 use crate::json::{self, AgentText, CompletedItem, Kind, Record, UserText};
 use crate::role::Role;
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 enum Origin {
     Raw,
     Completed,
 }
 
+#[derive(Clone, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Candidate {
     origin: Origin,
     role: Role,
-    digest: blake3::Hash,
+    digest: [u8; 32],
     turn: Option<String>,
     next_turn: bool,
 }
 
-#[derive(Default)]
+#[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Extractor {
     requested_model: Option<crate::tools::ModelAttribution>,
     model_turn: Option<String>,
@@ -112,7 +115,7 @@ impl Extractor {
         let counterpart = self.pending.as_ref().is_some_and(|candidate| {
             candidate.origin != origin
                 && candidate.role == message.role
-                && candidate.digest == digest
+                && candidate.digest == *digest.as_bytes()
                 && (candidate.turn == turn || (candidate.next_turn && origin == Origin::Completed))
         });
         if origin == Origin::Completed && message.role == Role::User {
@@ -126,7 +129,7 @@ impl Extractor {
         self.pending = Some(Candidate {
             origin,
             role: message.role.clone(),
-            digest,
+            digest: *digest.as_bytes(),
             turn,
             next_turn,
         });

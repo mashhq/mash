@@ -20,6 +20,20 @@ impl<R: BufRead + Seek> Lines<R> {
         }
     }
 
+    /// Lines numbered after `line` earlier ones.
+    pub fn starting_at(reader: R, line: usize) -> Self {
+        Self {
+            reader,
+            finished: false,
+            physical_line: line,
+        }
+    }
+
+    /// The physical lines read so far, skipped ones included.
+    pub fn physical_line(&self) -> usize {
+        self.physical_line
+    }
+
     pub fn numbered(mut self) -> impl Iterator<Item = Result<(usize, String), AppError>> {
         std::iter::from_fn(move || {
             self.next()

@@ -16,6 +16,7 @@ mod status;
 pub use status::{Status, inspect, instance};
 pub mod base;
 pub mod capture;
+mod reading;
 pub mod scan;
 mod sealing;
 pub(crate) use sealing::Sealed;

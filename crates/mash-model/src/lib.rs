@@ -5,6 +5,7 @@
 //! use, not a supported API.
 
 pub mod attachments;
+pub mod build;
 pub mod caller;
 pub mod chat_start;
 pub mod database_error;
