@@ -17,6 +17,9 @@ pub(super) struct Recognized {
     /// limit (SQLSTATE 57014): the service is up and its capacity free, but
     /// one statement, or a wait for this machine's lock, ran too long.
     pub(super) timed_out: bool,
+    /// A record change's evidence item the service could not verify,
+    /// rebuilt from the refusal's own recognized form.
+    pub(super) citation: Option<AppError>,
 }
 
 pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recognized, AppError> {
@@ -36,12 +39,15 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
     let timed_out = unavailable
         && error.error.kind == ErrorKind::Database
         && error.error.message.contains("(SQLSTATE 57014)");
+    let citation = crate::records::citation::Refusal::read(&error)
+        .map(crate::records::citation::Refusal::error);
     match guidance(&error) {
         Some(error) if error.error.kind == ErrorKind::SchemaIncompatible => Err(error),
         guidance => Ok(Recognized {
             guidance,
             busy,
             timed_out,
+            citation,
         }),
     }
 }

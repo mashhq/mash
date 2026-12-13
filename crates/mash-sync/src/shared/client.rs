@@ -309,6 +309,14 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                 error.error.retryable = matches!(status.as_u16(), 408 | 504);
                 return Err(error);
             }
+            // Which evidence item failed and why, in the refusal's own words.
+            if matches!(
+                endpoint,
+                Endpoint::RecordMutate | Endpoint::RecordReview | Endpoint::RecordExtract
+            ) && let Some(error) = recognized.citation
+            {
+                return Err(error);
+            }
             // A record change names the revision it read; the service
             // refuses one the record has moved past, and trying again
             // unchanged would be refused again.

@@ -227,12 +227,18 @@ ID. Mash cites the latest message in that session containing the quote:
 {"session_id": "THE_AGENTS_SESSION_ID", "quote": "Yes, let's use Qdrant.", "purpose": "endorsement"}
 ```
 
+A quote must be the message's own words. Line breaks and runs of spaces may
+differ, so a quote may join two lines with one space; letters, case and
+punctuation may not. The record keeps the message's own text of the quote.
+A quote that is not found is refused with the number of the evidence item,
+counted from 1, and the reason.
+
 Record writes reject text containing private spans. They also reject a
 statement, rationale, `recorded_by` or detail that contains a credential Mash
 recognizes, or a chat-template token such as `<|im_start|>`, `[INST]`, `</s>`,
 `<system>` or a `Human:` or `Assistant:` label at the start of a line: describe
 the credential without its value. Quotes are not checked, because they must
-match the message exactly; normal output applies your configured credential
+match the message; normal output applies your configured credential
 masking to them.
 
 ### Check for duplicates

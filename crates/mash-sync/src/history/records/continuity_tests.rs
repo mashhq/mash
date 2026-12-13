@@ -11,6 +11,7 @@ mod authorship;
 mod capture;
 mod origin;
 mod pagination;
+mod quotes;
 
 async fn fixture() -> (HistoryStore, Identity) {
     let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())

@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::AppError;
 pub mod capture;
+pub mod citation;
 mod details;
 pub mod extraction;
 mod field;
@@ -327,7 +328,7 @@ impl Change {
         }
     }
 
-    /// Session citations require ingestion to acknowledge current history first.
+    /// Session citations are found in history, which may need ingesting first.
     pub fn has_session_citations(&self) -> bool {
         match self {
             Self::Create { evidence, .. }

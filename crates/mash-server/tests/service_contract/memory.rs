@@ -1,8 +1,25 @@
 use super::*;
+use mash_app::records::citation::{Problem, Refusal};
 use mash_app::records::{
     self, Body, Change, Citation, Details, DuplicatePolicy, EvidenceUse, Expected, Get, Mutation,
     NoteState, Review, Scope,
 };
+
+fn evidence_mut(mutation: &mut Mutation) -> &mut Vec<Citation> {
+    let Change::Create { evidence, .. } = &mut mutation.change else {
+        unreachable!()
+    };
+    evidence
+}
+
+/// A quote the service cannot verify is a usage error naming its evidence
+/// item, in the one form a client recognizes.
+async fn refused_quote(service: &Service, mutation: &Mutation, problem: Problem) {
+    let response = service.post("records/mutate", FIRST, mutation).await;
+    assert_eq!(response.status(), StatusCode::BAD_REQUEST);
+    let error: mash_model::AppError = response.json().await.unwrap();
+    assert_eq!(Refusal::read(&error), Some(Refusal::new(0, problem)));
+}
 
 pub(super) fn creation() -> Mutation {
     Mutation {
@@ -211,17 +228,17 @@ async fn http_memory_mutation_receipts_citations_and_forget() {
     );
     let mut invalid = create.clone();
     invalid.operation_id = "invalid-citation".into();
-    let Change::Create { evidence, .. } = &mut invalid.change else {
-        unreachable!()
-    };
+    let evidence = evidence_mut(&mut invalid);
     evidence[0].quote = "a quote absent from this session".into();
-    assert!(
-        service
-            .post("records/mutate", FIRST, &invalid)
-            .await
-            .status()
-            .is_client_error()
-    );
+    refused_quote(&service, &invalid, Problem::QuoteNotInSession).await;
+    evidence_mut(&mut invalid)[0] = Citation {
+        message_id: "question".into(),
+        session_id: None,
+        quote: "Please preserve teh complete history.".into(),
+        purpose: EvidenceUse::Endorsement,
+        expected_fingerprint: None,
+    };
+    refused_quote(&service, &invalid, Problem::QuoteNotInMessage).await;
     let forget = protocol::Forget {
         id: "conversation".into(),
         node_id: None,
