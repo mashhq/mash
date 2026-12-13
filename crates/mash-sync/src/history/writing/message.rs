@@ -99,6 +99,7 @@ impl<'a> Row<'a> {
         connection: &mut PgConnection,
         identity: &Identity,
         digest: &str,
+        input: &str,
     ) -> Result<(), AppError> {
         sqlx::query(INSERT)
             .bind(&identity.group_id)
@@ -121,9 +122,38 @@ impl<'a> Row<'a> {
             .bind(self.analytical_nul)
             .bind(self.origin)
             .bind(digest)
+            .bind(input)
             .execute(connection)
             .await
             .map_err(database)?;
         Ok(())
     }
+}
+
+/// A digest of everything a row is computed from: the message as given, its
+/// ordinal included, the chat's NUL flag, this statement and the code that
+/// computes the row, and the masking rules. Equal digests mean equal rows,
+/// so a stored row with this digest is kept without being computed again.
+pub(super) fn input(nul: bool, message: &MessageRecord) -> Result<String, AppError> {
+    static CODE: std::sync::OnceLock<blake3::Hash> = std::sync::OnceLock::new();
+    let code = CODE.get_or_init(|| {
+        let mut hasher = blake3::Hasher::new();
+        for part in [
+            include_str!("message.rs"),
+            include_str!("../value.rs"),
+            INSERT,
+            crate::redaction::rules(),
+        ] {
+            hasher.update(&(part.len() as u64).to_le_bytes());
+            hasher.update(part.as_bytes());
+        }
+        hasher.finalize()
+    });
+    let values = serde_json::to_vec(message)
+        .map_err(|_| AppError::internal("could not encode a message"))?;
+    let mut hasher = blake3::Hasher::new();
+    hasher.update(code.as_bytes());
+    hasher.update(&[u8::from(nul)]);
+    hasher.update(&values);
+    Ok(hasher.finalize().to_hex().to_string())
 }

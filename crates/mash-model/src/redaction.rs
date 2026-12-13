@@ -38,6 +38,25 @@ impl Default for Policy {
     }
 }
 
+/// A digest of the masking rules themselves: this module's source. A stored
+/// value masked under rules with the same digest is masked again the same
+/// way, so a writer may keep it instead of masking it again.
+pub fn rules() -> &'static str {
+    static RULES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    RULES.get_or_init(|| {
+        let mut hasher = blake3::Hasher::new();
+        for source in [
+            include_str!("redaction.rs"),
+            include_str!("redaction/detection.rs"),
+            include_str!("redaction/json.rs"),
+        ] {
+            hasher.update(&(source.len() as u64).to_le_bytes());
+            hasher.update(source.as_bytes());
+        }
+        hasher.finalize().to_hex().to_string()
+    })
+}
+
 impl Policy {
     pub const ON: Self = Self { enabled: true };
 

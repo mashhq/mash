@@ -1,10 +1,7 @@
 //! Derived identifiers share the canonical writer's transaction and locks.
 use super::{HistoryStore, database};
 use crate::{AppError, shared::server::Identity};
-use mash_model::{
-    references::{self, Filter, Kind, Reference},
-    tools::Activity,
-};
+use mash_model::references::{self, Filter, Kind, Reference};
 use sqlx::{FromRow, PgConnection, types::Json};
 use std::collections::BTreeMap;
 
@@ -31,20 +28,11 @@ struct Place {
     latest: i64,
 }
 
-#[derive(FromRow)]
-struct Message {
-    id: String,
-    #[sqlx(try_from = "super::value::Utf8")]
-    content: String,
-    #[sqlx(try_from = "super::value::Utf8")]
-    projection: String,
-    tools: Json<Activity>,
-}
-
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
     chat: &str,
+    messages: &super::derivation::Inputs,
 ) -> Result<(), AppError> {
     let metadata = sqlx::query_as::<_, Chat>("SELECT provider,repository,project,main_project FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_one(&mut *connection).await.map_err(database)?;
@@ -52,8 +40,7 @@ pub(super) async fn derive(
     // chat's own. One recorded later applies when this chat is next written.
     let places = sqlx::query_as::<_, Place>("SELECT repository,project,main_project,max(coalesce(updated_at,created_at,0))::bigint AS latest FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id<>$3 AND project IS NOT NULL GROUP BY 1,2,3")
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *connection).await.map_err(database)?;
-    let messages = sqlx::query_as::<_, Message>("SELECT id,content,projection,tools FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *connection).await.map_err(database)?;
+    let messages = messages.clone();
     let rows = crate::blocking(move || {
         let provider = metadata
             .provider
@@ -186,7 +173,8 @@ pub(super) async fn backfill(store: &HistoryStore) -> Result<(), AppError> {
         let pending: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 AND references_version=0)")
             .bind(&group).bind(&node).bind(&chat).fetch_one(&mut *transaction).await.map_err(database)?;
         if pending {
-            derive(&mut transaction, &identity, &chat).await?;
+            let messages = super::derivation::read(&mut transaction, &identity, &chat).await?;
+            derive(&mut transaction, &identity, &chat, &messages).await?;
         }
         transaction.commit().await.map_err(database)?;
     }

@@ -1,4 +1,5 @@
 use super::database;
+use super::derivation::{Input, Inputs};
 use super::derived::Table;
 use crate::{
     AppError,
@@ -7,17 +8,6 @@ use crate::{
 };
 use sqlx::PgConnection;
 use std::collections::HashMap;
-
-#[derive(sqlx::FromRow)]
-struct Message {
-    id: String,
-    ordinal: i64,
-    role: String,
-    #[sqlx(try_from = "super::value::Utf8")]
-    projection: String,
-    context_parent: Option<String>,
-    created_at: Option<i64>,
-}
 
 struct Timed {
     id: String,
@@ -35,25 +25,17 @@ struct Wanted {
     updated_at: Option<i64>,
 }
 
-/// One chat's messages in order. Archive import runs this for every chat inside
-/// one transaction, where its plan follows that transaction's statistics.
-pub(super) const MESSAGES: &str = "SELECT id,ordinal,role,projection,context_parent,created_at FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
-
-/// Turn identity and revision use the same pure derivation as migrated history.
+/// Turn identity and revision use the same pure derivation as migrated
+/// history. Returns each message's turn.
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
     chat_id: &str,
-) -> Result<(), AppError> {
-    let messages = sqlx::query_as::<_, Message>(MESSAGES)
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat_id)
-        .fetch_all(&mut *connection)
-        .await
-        .map_err(database)?;
+    messages: &Inputs,
+) -> Result<HashMap<String, String>, AppError> {
+    let messages = messages.clone();
     let chat = chat_id.to_owned();
-    let (derived, messages) = crate::blocking(move || prepare(&chat, messages)).await?;
+    let (derived, messages) = crate::blocking(move || prepare(&chat, &messages)).await?;
     let mut wanted = Vec::with_capacity(derived.len());
     // A later turn's claim on a message wins, as when each turn was written
     // over the one before.
@@ -101,7 +83,7 @@ pub(super) async fn derive(
     let (ids, turns): (Vec<String>, Vec<Option<String>>) = stored
         .into_iter()
         .filter_map(|(id, stored)| {
-            let wanted = members.remove(&id);
+            let wanted = members.get(&id).cloned();
             (wanted != stored).then_some((id, wanted))
         })
         .unzip();
@@ -116,13 +98,10 @@ pub(super) async fn derive(
             .await
             .map_err(database)?;
     }
-    Ok(())
+    Ok(members)
 }
 
-fn prepare(
-    chat_id: &str,
-    messages: Vec<Message>,
-) -> Result<(Vec<turns::Turn>, Vec<Timed>), AppError> {
+fn prepare(chat_id: &str, messages: &[Input]) -> Result<(Vec<turns::Turn>, Vec<Timed>), AppError> {
     let positions = messages
         .iter()
         .map(|message| (message.id.as_str(), message.ordinal))
@@ -160,9 +139,9 @@ fn prepare(
         .collect::<Result<Vec<_>, AppError>>()?;
     let derived = turns::extract(chat_id, &sources);
     let members = messages
-        .into_iter()
+        .iter()
         .map(|message| Timed {
-            id: message.id,
+            id: message.id.clone(),
             created_at: message.created_at,
         })
         .collect();

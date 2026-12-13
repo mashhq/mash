@@ -4,6 +4,7 @@ use crate::history::{
     tests::{chat, message},
 };
 use crate::role::Role;
+use crate::tools::Activity;
 use mash_model::references::Relation;
 
 #[tokio::test]

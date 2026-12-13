@@ -12,6 +12,7 @@ pub use chapter_names::{KeptNames, StoredNames};
 mod chapters;
 pub use chapters::ChapterSource;
 mod coverage;
+pub(super) mod derivation;
 mod derived;
 pub use catalog::SearchFact;
 mod forget;

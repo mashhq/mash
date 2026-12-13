@@ -195,7 +195,7 @@ impl Databases {
              BEGIN
                  SELECT count(*) INTO expected FROM mash.messages;
                  WITH canonical AS (
-                     SELECT to_jsonb(m)-'digest' AS row FROM mash.messages m
+                     SELECT to_jsonb(m)-'digest'-'input' AS row FROM mash.messages m
                  ), analytical AS (
                      SELECT to_jsonb(m)-'partition_key' AS row FROM mash.message_analytics m
                  ) SELECT count(*) INTO differences FROM (

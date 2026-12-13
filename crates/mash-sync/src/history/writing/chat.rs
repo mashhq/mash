@@ -21,6 +21,9 @@ pub struct Written {
     pub replaced: u64,
     /// Unchanged but for their place in the chat.
     pub moved: u64,
+    /// Unchanged rows that were written before what they were written from
+    /// was recorded, or by other writer code: that is recorded now.
+    pub noted: u64,
     pub kept: u64,
     pub removed: u64,
 }
@@ -28,12 +31,13 @@ pub struct Written {
 impl Written {
     /// Message rows written, deleted or moved.
     pub fn changed(&self) -> u64 {
-        self.inserted + self.replaced + self.moved + self.removed
+        self.inserted + self.replaced + self.moved + self.noted + self.removed
     }
 }
 
 struct Stored {
     digest: Option<String>,
+    input: Option<String>,
     ordinal: i64,
 }
 
@@ -48,6 +52,10 @@ pub(crate) struct ChatWrite {
     stored: HashMap<String, Stored>,
     /// Their places, which a chat's ordinals keep unique.
     places: HashMap<i64, String>,
+    /// Whether the chat's own values hold a NUL, which every row records.
+    nul: bool,
+    /// What the derivations read of each message written.
+    inputs: Vec<super::super::derivation::Input>,
     written: Written,
 }
 
@@ -86,8 +94,8 @@ pub(crate) async fn begin(
         .bind(chat.subagent.as_ref().and_then(|subagent| subagent.parent_chat_id.as_deref()))
         .bind(chat.started.mode.as_str()).bind(chat.started.via.as_deref())
         .execute(&mut *connection).await.map_err(database)?;
-    let stored: Vec<(String, Option<String>, i64)> = sqlx::query_as(
-        "SELECT id,digest,ordinal FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    let stored: Vec<(String, Option<String>, Option<String>, i64)> = sqlx::query_as(
+        "SELECT id,digest,input,ordinal FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)
@@ -102,12 +110,23 @@ pub(crate) async fn begin(
         fingerprint: Fingerprint::new(&search_chat)?,
         places: stored
             .iter()
-            .map(|(id, _, ordinal)| (*ordinal, id.clone()))
+            .map(|(id, _, _, ordinal)| (*ordinal, id.clone()))
             .collect(),
         stored: stored
             .into_iter()
-            .map(|(id, digest, ordinal)| (id, Stored { digest, ordinal }))
+            .map(|(id, digest, input, ordinal)| {
+                (
+                    id,
+                    Stored {
+                        digest,
+                        input,
+                        ordinal,
+                    },
+                )
+            })
             .collect(),
+        nul: contains_nul(chat)?,
+        inputs: Vec::new(),
         written: Written::default(),
     }))
 }
@@ -121,45 +140,78 @@ impl ChatWrite {
         chat: &ChatRecord,
         message: &MessageRecord,
     ) -> Result<(), AppError> {
-        let row = Row::prepare(chat, message)?;
-        let digest = row.digest()?;
+        let input = super::message::input(self.nul, message)?;
         let stored = self.stored.remove(&message.id);
         if let Some(stored) = &stored {
             self.places.remove(&stored.ordinal);
         }
         match stored {
-            Some(stored) if stored.digest.as_deref() == Some(digest.as_str()) => {
-                if stored.ordinal == message.ordinal {
-                    self.written.kept += 1;
+            // Written from the same message by the same code: the same row,
+            // which may only have waited elsewhere for its place.
+            Some(stored) if stored.input.as_deref() == Some(input.as_str()) => {
+                self.keep(connection, identity, chat, message, &stored, None)
+                    .await?;
+            }
+            Some(stored) => {
+                let row = Row::prepare(chat, message)?;
+                let digest = row.digest()?;
+                if stored.digest.as_deref() == Some(digest.as_str()) {
+                    self.keep(connection, identity, chat, message, &stored, Some(&input))
+                        .await?;
                 } else {
+                    // Its payload and references go with it, as on a new chat.
+                    remove(
+                        connection,
+                        identity,
+                        &chat.id,
+                        std::slice::from_ref(&message.id),
+                    )
+                    .await?;
                     self.vacate(connection, identity, &chat.id, message.ordinal)
                         .await?;
-                    place(connection, identity, &chat.id, &message.id, message.ordinal).await?;
-                    self.written.moved += 1;
+                    row.insert(connection, identity, &digest, &input).await?;
+                    self.written.replaced += 1;
                 }
             }
-            Some(_) => {
-                // Its payload and references go with it, as on a new chat.
-                remove(
-                    connection,
-                    identity,
-                    &chat.id,
-                    std::slice::from_ref(&message.id),
-                )
-                .await?;
-                self.vacate(connection, identity, &chat.id, message.ordinal)
-                    .await?;
-                row.insert(connection, identity, &digest).await?;
-                self.written.replaced += 1;
-            }
             None => {
+                let row = Row::prepare(chat, message)?;
+                let digest = row.digest()?;
                 self.vacate(connection, identity, &chat.id, message.ordinal)
                     .await?;
-                row.insert(connection, identity, &digest).await?;
+                row.insert(connection, identity, &digest, &input).await?;
                 self.written.inserted += 1;
             }
         }
+        self.inputs
+            .push(super::super::derivation::Input::of(message));
         self.fingerprint.push(message)
+    }
+
+    /// Keep a stored row that equals the message's: put it in its place if
+    /// it is elsewhere, and record `input` when it was not recorded.
+    async fn keep(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &ChatRecord,
+        message: &MessageRecord,
+        stored: &Stored,
+        input: Option<&str>,
+    ) -> Result<(), AppError> {
+        if stored.ordinal != message.ordinal {
+            self.vacate(connection, identity, &chat.id, message.ordinal)
+                .await?;
+            self.written.moved += 1;
+        } else if input.is_some() {
+            self.written.noted += 1;
+        } else {
+            self.written.kept += 1;
+            return Ok(());
+        }
+        sqlx::query("UPDATE mash.messages SET ordinal=$5,input=coalesce($6,input) WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=$4")
+            .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(&message.id).bind(message.ordinal).bind(input)
+            .execute(connection).await.map_err(database)?;
+        Ok(())
     }
 
     /// Move a stored row this write has not reached out of `ordinal`, which
@@ -199,7 +251,15 @@ impl ChatWrite {
         if written.inserted >= BULK {
             statistics(connection, written.inserted).await?;
         }
-        super::derive(connection, identity, chat, &self.fingerprint.finish()).await?;
+        let inputs = super::super::derivation::ordered(self.inputs);
+        super::derive(
+            connection,
+            identity,
+            chat,
+            &self.fingerprint.finish(),
+            &inputs,
+        )
+        .await?;
         Ok(written)
     }
 }

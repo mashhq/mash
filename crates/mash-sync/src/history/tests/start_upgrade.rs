@@ -75,7 +75,7 @@ async fn history(scratch: &Scratch) -> serde_json::Value {
         "SELECT jsonb_build_object(
              'chats',(SELECT jsonb_agg(to_jsonb(c)-'started'-'started_via'-'main_project'-'references_version' ORDER BY id)
                       FROM mash.chats c),
-             'messages',(SELECT jsonb_agg(to_jsonb(m)-'digest' ORDER BY id) FROM mash.messages m),
+             'messages',(SELECT jsonb_agg(to_jsonb(m)-'digest'-'input' ORDER BY id) FROM mash.messages m),
              'payloads',(SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM mash.message_payloads p))",
     )
     .fetch_one(&scratch.administrator)

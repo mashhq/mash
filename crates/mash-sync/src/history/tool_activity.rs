@@ -1,41 +1,22 @@
 //! Derive queryable invocation measurements in the history-write transaction.
-use super::database;
 use super::derived::Table;
 use crate::{AppError, provider::Provider, redaction::Policy, shared::server::Identity};
-use futures_util::TryStreamExt;
 use mash_silver::tool_activity::{DurationStatus, Entry, PairingStatus, ToolCall};
-use sqlx::{FromRow, PgConnection, types::Json};
+use sqlx::PgConnection;
 use std::collections::{HashMap, HashSet};
 
 /// An endpoint message's timestamp and turn.
 type Endpoint = (Option<i64>, Option<String>);
-
-#[derive(FromRow)]
-struct Message {
-    id: String,
-    chat_id: String,
-    turn_id: Option<String>,
-    ordinal: i64,
-    context_parent: Option<String>,
-    created_at: Option<i64>,
-    #[sqlx(try_from = "super::value::Utf8")]
-    content: String,
-    tools: Json<crate::tools::Activity>,
-}
-
-/// One chat's messages with their tool payloads, in order. Archive import runs
-/// this for every chat inside one transaction, as it does `turns::MESSAGES`.
-pub(super) const MESSAGES: &str =
-    "SELECT id,chat_id,turn_id,ordinal,context_parent,created_at,content,tools FROM mash.message_details
-     WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
 
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
     chat_id: &str,
     provider: Provider,
+    messages: &super::derivation::Inputs,
+    turns: &HashMap<String, String>,
 ) -> Result<(), AppError> {
-    let entries = read(connection, identity, chat_id, provider).await?;
+    let entries = read(chat_id, provider, messages, turns)?;
     let (rows, endpoints) = crate::blocking(move || {
         let trees: HashSet<_> = entries
             .iter()
@@ -77,20 +58,17 @@ pub(super) async fn derive(
     Ok(())
 }
 
-async fn read(
-    connection: &mut PgConnection,
-    identity: &Identity,
+/// The tool derivation's entries, from each message and the turn it was
+/// just given.
+fn read(
     chat_id: &str,
     provider: Provider,
+    messages: &[super::derivation::Input],
+    turns: &HashMap<String, String>,
 ) -> Result<Vec<Entry>, AppError> {
-    let mut stream = sqlx::query_as::<_, Message>(MESSAGES)
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat_id)
-        .fetch(connection);
     let mut entries = Vec::new();
-    while let Some(message) = stream.try_next().await.map_err(database)? {
-        let mut activity = message.tools.0;
+    for message in messages {
+        let mut activity = message.tools.0.clone();
         let restored = if provider == Provider::Codex && !activity.is_empty() {
             mash_silver::codex_store::items::restore_execution(&message.content, &mut activity)
         } else {
@@ -103,11 +81,11 @@ async fn read(
             call.input = None;
         }
         entries.push(Entry {
-            id: message.id,
-            chat_id: message.chat_id,
-            turn_id: message.turn_id,
+            id: message.id.clone(),
+            chat_id: chat_id.to_owned(),
+            turn_id: turns.get(&message.id).cloned(),
             ordinal: message.ordinal,
-            parent: message.context_parent,
+            parent: message.context_parent.clone(),
             created_at: message.created_at,
             activity,
             kind: restored.as_ref().map(|value| value.kind.to_owned()),

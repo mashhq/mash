@@ -102,26 +102,9 @@ async fn derive(
     identity: &Identity,
     chat: &ChatRecord,
     fingerprint: &str,
+    messages: &super::derivation::Inputs,
 ) -> Result<(), AppError> {
-    super::turns::derive(connection, identity, &chat.id).await?;
-    super::references::derive(connection, identity, &chat.id).await?;
-    // Boxed to keep the tool derivation's state out of every writer's future.
-    Box::pin(super::tool_activity::derive(
-        connection,
-        identity,
-        &chat.id,
-        chat.provider,
-    ))
-    .await?;
-    for statement in include_str!("writing_analytics.sql").split(";\n\n") {
-        sqlx::query(statement)
-            .bind(&identity.group_id)
-            .bind(&identity.node_id)
-            .bind(&chat.id)
-            .execute(&mut *connection)
-            .await
-            .map_err(database)?;
-    }
+    derive_rows(connection, identity, &chat.id, chat.provider, messages).await?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -132,4 +115,45 @@ async fn derive(
         .map_err(database)?;
     // A folder seen under a new address may be a renamed repository.
     super::projects::chat(connection, identity, &chat.id).await
+}
+
+/// Turns, tool rows, references and the analytical projection, from the
+/// chat's messages, written by difference.
+async fn derive_rows(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    provider: crate::provider::Provider,
+    messages: &super::derivation::Inputs,
+) -> Result<(), AppError> {
+    let turns = super::turns::derive(connection, identity, chat, messages).await?;
+    super::references::derive(connection, identity, chat, messages).await?;
+    // Boxed to keep the tool derivation's state out of every writer's future.
+    Box::pin(super::tool_activity::derive(
+        connection, identity, chat, provider, messages, &turns,
+    ))
+    .await?;
+    for statement in include_str!("writing_analytics.sql").split(";\n\n") {
+        sqlx::query(statement)
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(chat)
+            .execute(&mut *connection)
+            .await
+            .map_err(database)?;
+    }
+    Ok(())
+}
+
+/// Derive a stored chat again from what is stored. A chat written by
+/// difference is already derived: this must change nothing.
+#[cfg(test)]
+pub(super) async fn derive_stored(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    provider: crate::provider::Provider,
+) -> Result<(), AppError> {
+    let messages = super::derivation::read(connection, identity, chat).await?;
+    derive_rows(connection, identity, chat, provider, &messages).await
 }

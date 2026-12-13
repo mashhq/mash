@@ -98,30 +98,43 @@ async fn wal(store: &sqlx::PgPool) -> Result<i64, AppError> {
         .map_err(|_| AppError::internal("wal position"))
 }
 
-/// Rows inserted, updated and deleted in canonical and in staging tables.
-async fn rows(pool: &sqlx::PgPool) -> Result<(i64, i64), AppError> {
-    // Other sessions publish their counts when idle, at most once a second:
-    // read until two readings two seconds apart agree.
-    let mut last = (-1, -1);
-    loop {
-        tokio::time::sleep(std::time::Duration::from_secs(2)).await;
-        let mut connection = pool
-            .acquire()
-            .await
-            .map_err(|_| AppError::internal("connection"))?;
-        sqlx::query("SELECT pg_stat_clear_snapshot()")
-            .execute(&mut *connection)
-            .await
-            .map_err(|_| AppError::internal("stats"))?;
-        let counts: (i64, i64) = sqlx::query_as("SELECT coalesce(sum(n_tup_ins+n_tup_upd+n_tup_del) FILTER (WHERE relname NOT LIKE 'ingestion%'),0)::bigint, coalesce(sum(n_tup_ins+n_tup_upd+n_tup_del) FILTER (WHERE relname LIKE 'ingestion%'),0)::bigint FROM pg_stat_user_tables WHERE schemaname='mash'")
-            .fetch_one(&mut *connection)
-            .await
-            .map_err(|_| AppError::internal("stats"))?;
-        if counts == last {
-            return Ok(counts);
-        }
-        last = counts;
+/// The transaction counter: rows a later transaction wrote carry a later one.
+async fn transactions(pool: &sqlx::PgPool) -> Result<i64, AppError> {
+    sqlx::query_scalar("SELECT txid_current()")
+        .fetch_one(pool)
+        .await
+        .map_err(|_| AppError::internal("transaction counter"))
+}
+
+/// History rows that transactions after `since` inserted or updated and that
+/// still exist; a disposable database's counter does not wrap.
+async fn rows(pool: &sqlx::PgPool, since: i64) -> Result<i64, AppError> {
+    let mut counts = 0;
+    for table in [
+        "chats",
+        "messages",
+        "message_payloads",
+        "message_analytics",
+        "turns",
+        "tool_activity",
+        "chat_references",
+        "source_contributions",
+        "source_messages",
+        "source_lineage",
+        "project_lookup",
+        "ingestion_messages",
+        "ingestion_lineage",
+    ] {
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM mash.{table} WHERE xmin::text::bigint > $1"
+        )))
+        .bind(since)
+        .fetch_one(pool)
+        .await
+        .map_err(|_| AppError::internal("row count"))?;
+        counts += count;
     }
+    Ok(counts)
 }
 
 impl Pass {
@@ -165,7 +178,7 @@ impl Pass {
         self.scans += 1;
         let scan = format!("scan-{}", self.scans);
         let attempt = format!("attempt-{}", self.scans);
-        let (wal_before, (rows_before, staging_before)) = (wal(pool).await?, rows(pool).await?);
+        let (wal_before, since) = (wal(pool).await?, transactions(pool).await?);
         let started = Instant::now();
         let mut bytes = 0;
         self.send(store, identity, json!({"kind":"start-scan","scan":scan,"provider":"codex","interpretation_version":mash_silver::certificate::INTERPRETATION_VERSION,"authoritative":false,"cutoff_modified_ns":null}), &mut bytes).await?;
@@ -193,13 +206,13 @@ impl Pass {
         )
         .await?;
         let total_ms = started.elapsed().as_millis();
-        let (wal_after, (rows_after, staging_after)) = (wal(pool).await?, rows(pool).await?);
+        let wal_after = wal(pool).await?;
+        let written = rows(pool, since).await?;
         println!(
-            "{label}: outcome {outcome}, uploaded {:.1} MB, commit {commit_ms} ms, pass {total_ms} ms, WAL {:.1} MB, canonical rows written {}, staging rows {}",
+            "{label}: outcome {outcome}, uploaded {:.1} MB, commit {commit_ms} ms, pass {total_ms} ms, WAL {:.1} MB, history rows written {}",
             bytes as f64 / 1e6,
             (wal_after - wal_before) as f64 / 1e6,
-            rows_after - rows_before,
-            staging_after - staging_before,
+            written,
         );
         Ok(())
     }

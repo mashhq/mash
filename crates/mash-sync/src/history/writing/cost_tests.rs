@@ -122,3 +122,52 @@ async fn postgres_a_long_chat_grown_by_three_messages_writes_only_them() {
     assert!((9..=40).contains(&rows), "{rows}");
     store.retire(&identity).await.unwrap();
 }
+
+/// Rows written before what they were written from was recorded are
+/// recognized by their written digest, recorded once, and then kept without
+/// being computed again.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_rows_without_a_recorded_input_are_noted_once() {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: token().unwrap(),
+        node_id: "noted".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let chat = crate::history::tests::chat();
+    let write = async |expected: crate::history::Written| {
+        let mut transaction = store.write(&identity).await.unwrap();
+        let written = replace_chat(&mut transaction, &identity, &chat, &messages(40))
+            .await
+            .unwrap();
+        transaction.commit().await.unwrap();
+        assert_eq!(written, expected);
+    };
+    write(crate::history::Written {
+        inserted: 40,
+        ..Default::default()
+    })
+    .await;
+    sqlx::query("UPDATE mash.messages SET input=NULL WHERE group_id=$1 AND node_id=$2")
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    write(crate::history::Written {
+        noted: 40,
+        ..Default::default()
+    })
+    .await;
+    write(crate::history::Written {
+        kept: 40,
+        ..Default::default()
+    })
+    .await;
+    store.retire(&identity).await.unwrap();
+}

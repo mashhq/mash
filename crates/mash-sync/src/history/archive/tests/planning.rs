@@ -86,12 +86,12 @@ async fn postgres_archive_statistics_include_uncommitted_rows_and_preserve_rollb
     let added = ROWS as f64 * 0.9;
     assert!(estimate(&mut transaction, "mash.messages").await >= before.0.max(0.0) + added);
     assert!(estimate(&mut transaction, "mash.message_payloads").await >= before.1.max(0.0) + added);
-    for statement in [
-        crate::history::turns::MESSAGES,
-        crate::history::tool_activity::MESSAGES,
-    ] {
-        assert_keyed(&mut transaction, &source, statement).await;
-    }
+    assert_keyed(
+        &mut transaction,
+        &source,
+        crate::history::derivation::MESSAGES,
+    )
+    .await;
     transaction.rollback().await.unwrap();
     assert!(
         store

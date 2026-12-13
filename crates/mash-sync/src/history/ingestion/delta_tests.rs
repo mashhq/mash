@@ -299,6 +299,7 @@ async fn case(first: &HistoryStore, changes: &[Change], seen: &mut Seen) {
         for machine in [&delta, &whole] {
             crate::history::tests::message_analytics::assert_projection(store, &machine.identity)
                 .await;
+            crate::history::writing::tests::assert_derived(store, &machine.identity).await;
         }
     }
     store.retire(&delta.identity).await.unwrap();

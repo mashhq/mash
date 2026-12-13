@@ -42,6 +42,32 @@ pub(in crate::history) async fn snapshot(
     serde_json::Value::Object(tables)
 }
 
+/// What a write derived from the messages it carried equals deriving the
+/// stored chat again: doing so changes no row.
+pub(in crate::history) async fn assert_derived(store: &HistoryStore, identity: &Identity) {
+    let chats: Vec<(String, String)> =
+        sqlx::query_as("SELECT id,provider FROM mash.chats WHERE group_id=$1 AND node_id=$2")
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .fetch_all(&store.pool)
+            .await
+            .unwrap();
+    let before = snapshot(store, identity).await;
+    for (chat, provider) in chats {
+        let mut transaction = store.write(identity).await.unwrap();
+        crate::history::writing::derive_stored(
+            &mut transaction,
+            identity,
+            &chat,
+            provider.parse().unwrap(),
+        )
+        .await
+        .unwrap();
+        transaction.commit().await.unwrap();
+    }
+    assert_eq!(before, snapshot(store, identity).await);
+}
+
 /// One message of a generated chat.
 #[derive(Clone, Debug)]
 struct Spec {
@@ -281,6 +307,7 @@ async fn case(store: &HistoryStore, steps: &[Step], seen: &mut Seen) {
         );
         for identity in [&difference, &whole] {
             crate::history::tests::message_analytics::assert_projection(store, identity).await;
+            assert_derived(store, identity).await;
         }
         if let Some(written) = written {
             expected(store, &difference, &state, forgotten).await;

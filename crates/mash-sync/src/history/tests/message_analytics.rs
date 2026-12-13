@@ -8,7 +8,7 @@ use crate::{
 pub(in crate::history) async fn assert_projection(store: &HistoryStore, identity: &Identity) {
     let differences: i64 = sqlx::query_scalar(
         "WITH canonical AS (
-             SELECT to_jsonb(m)-'digest' AS row FROM mash.messages m WHERE group_id=$1 AND node_id=$2
+             SELECT to_jsonb(m)-'digest'-'input' AS row FROM mash.messages m WHERE group_id=$1 AND node_id=$2
          ), projected AS (
              SELECT to_jsonb(m)-'partition_key' AS row FROM mash.message_analytics m
              WHERE group_id=$1 AND node_id=$2
