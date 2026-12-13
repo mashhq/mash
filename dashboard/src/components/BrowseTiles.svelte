@@ -9,6 +9,7 @@ import { catalogOptions } from "../lib/queries";
 import { createScoped } from "../lib/scoped.svelte";
 import { serviceAccessOptions, serviceOptions } from "../lib/services.svelte";
 import { draftOf, problem, saveSettings, settingsOptions } from "../lib/settings";
+import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
 import AgentCard from "./AgentCard.svelte";
 import AgentSetupList from "./AgentSetupList.svelte";
@@ -94,6 +95,7 @@ async function checkAgain(): Promise<void> {
     await Promise.all([
       client.invalidateQueries({ queryKey: catalogOptions.queryKey }),
       client.invalidateQueries({ queryKey: settingsOptions.queryKey }),
+      client.invalidateQueries({ queryKey: statusOptions.queryKey }),
       client.invalidateQueries({ queryKey: ["services"] }),
       client.invalidateQueries({ queryKey: ["service-setup"] }),
     ]);

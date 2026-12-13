@@ -14,6 +14,7 @@ for (const phone of [false, true]) {
       page,
     }) => {
       const searches: string[] = [];
+      let repaired = false;
       await route(page, "**/api/**", (fixture) => {
         const url = new URL(fixture.request().url());
         if (url.pathname === "/api/chats")
@@ -38,13 +39,15 @@ for (const phone of [false, true]) {
                   exporter: "reference",
                   checked_at: 1700000000,
                   files: 2,
-                  rejected: 1,
-                  problems: [
-                    {
-                      file: "broken.json",
-                      reason: "inbox history is incomplete; the earlier chat is retained",
-                    },
-                  ],
+                  rejected: repaired ? 0 : 1,
+                  problems: repaired
+                    ? []
+                    : [
+                        {
+                          file: "broken.json",
+                          reason: "inbox history is incomplete; the earlier chat is retained",
+                        },
+                      ],
                   omitted_problems: 0,
                 },
               ],
@@ -83,6 +86,14 @@ for (const phone of [false, true]) {
         path: `/home/james/scratch/mash-artifacts/delta/exporters-${phone ? "phone" : "desktop"}.png`,
         fullPage: true,
       });
+      repaired = true;
+      await page.getByRole("button", { name: "Check again" }).click();
+      await expect(page.getByText("2 files checked · 0 rejected")).toBeVisible();
+      await expect(
+        page.getByText("inbox history is incomplete; the earlier chat is retained", {
+          exact: false,
+        }),
+      ).toHaveCount(0);
       await page.goto("/#/search?q=Hello&agent=codex,custom%3Areference");
       await expect(page.getByText("Exported conversation", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("Native conversation", { exact: true }).first()).toBeVisible();
