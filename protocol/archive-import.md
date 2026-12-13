@@ -37,7 +37,7 @@ concurrent identical imports, and import racing the first upload. They also
 exercise source contributions, source coverage, retained files, branch identity,
 and memory history through actual export/import calls.
 
-The importer calls `history/writing.rs::finish_chat` on its transaction connection
+The importer finishes each chat with `ChatWrite::finish` (`history/writing/chat.rs`) on its transaction connection
 to derive turns, tool activity and the analytical metadata projection. Migration
 18's projection adds writes inside the existing `Commit` boundary. The model's
 actions and atomicity assumptions remain unchanged. Import regressions compare

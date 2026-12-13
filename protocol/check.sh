@@ -48,7 +48,7 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports FleetJobs ServiceControl CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup)
+models=(AnalyticalReports FleetJobs ServiceControl CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta)
 positive=true
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -114,6 +114,10 @@ for model in "${models[@]}"; do
             check ProjectLookup ProjectLookupNoLock LookupMatches
             check ProjectLookup ProjectLookupOldSnapshot LookupMatches
             check ProjectLookup ProjectLookupSplitCommit LookupMatches
+            ;;
+        SourceDelta)
+            check SourceDelta SourceDeltaNoBaseCheck Equivalent
+            check SourceDelta SourceDeltaBaseAtSend BaseWasApplied
             ;;
         RejectedSourceDelivery)
             check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection

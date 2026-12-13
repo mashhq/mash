@@ -133,8 +133,8 @@ the source's final count and active scan have been checked.
 Schema 23 (`crates/mash-sync/migrations/23_history.sql`, the build's first
 migration) creates the message metadata projection, the table
 `mash.message_analytics`, as one ordinary PostgreSQL table. Schema 24 adds each
-message's origin to `mash.messages` and to the projection; `write_message` and
-`finish_chat` store it in the same statements as the rest of the row, so it
+message's origin to `mash.messages` and to the projection; the message writer
+(`history/writing/message.rs`) stores it in the same statements as the rest of the row, so it
 adds no write, commit or acknowledgement step. Its migration replaces the
 writer guard in the same transaction as the columns, the fencing every schema
 change already uses. Schema 25 adds each chat's start to `mash.chats` the same
@@ -150,9 +150,10 @@ no modeled state either. Forgetting a chat deletes those copies and the written
 reflections that name it after the forget transaction commits, outside it and
 best effort, under the Insights reflections file lock; a copy it misses is
 invalidated when its period is next read, so this adds no modeled step. Releases through
-0.4.2 kept it in a TimescaleDB hypertable. `finish_chat` in
-`history/writing.rs` populates it after deriving turns and tool activity, through
-the same transaction connection. The projection's chat foreign key cascades
+0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
+(`history/writing.rs::derive`) brings it up to date after deriving turns and
+tool activity, by difference since schema 39, through the same transaction
+connection. The projection's chat foreign key cascades
 deletions within that transaction. These writes belong to the existing `Apply`
 action. Projection failure therefore rolls back canonical changes and the
 receipt together. The model's actions and commit assumptions remain unchanged.
@@ -259,6 +260,62 @@ interrupts between acknowledgement persistence and command pruning. The transpor
 test `ingestion_transport_acknowledges_durable_rejection_after_lost_response`
 checks identical replay after an ambiguous response and durable acknowledgement
 before surfacing the rejection.
+
+### Source deltas
+
+`SourceDelta` covers a source sent as a delta against the base the client kept
+(GitHub #351; design in "Source deltas and applying by difference" in
+`docs/internal/shared-api.md`). `Read` is the agent changing its history:
+appending, rewriting or rewinding. `Capture` maps to
+`delivery/capture.rs::enqueue`: a delta when a non-empty prefix of the kept base
+still begins the source (`delivery/base.rs::SourceBase::continues`, comparing
+chain values), else the whole source; the model lets the client choose the
+whole source anyway, as a base outside its window does. `Apply` is the
+`CommitSource` transaction: `history/ingestion/commit.rs` checks the base
+(`commit/contribution.rs::holds`) before writing anything, rejects a delta whose
+prefix the service no longer holds through the savepoint in
+`history/ingestion/rejection.rs`, and otherwise replaces the stored source from
+the base on; a forgotten chat's attempt is discarded first, delta or not.
+`Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge` in
+`delivery.rs`: the queue state with the receipt is written first, then the base
+file is written on `Applied` and removed on any other outcome
+(`delivery/base.rs::keep_base`); `scan.rs` then sends the whole source in the
+same pass. `Forget` is `history/forget.rs`; `Remove` is a complete scan of the
+same client that no longer finds the source, so it falls between that client's
+jobs and leaves the base file behind.
+
+The model checks that the service always holds what sending every source whole
+would hold (`Equivalent`), that a tombstone wins, that a kept base was applied
+(or belongs to a forgotten chat, whose commits are discarded), and, under weak
+fairness after failures stop, that the service comes to hold the agent's
+history. The deliberate mutation `SourceDeltaNoBaseCheck` applies a delta
+without the service's check; after a removal its stale base yields a mixed
+source and violates `Equivalent`. `SourceDeltaBaseAtSend` keeps the base when
+the job is sealed rather than on its applied receipt, so a commit whose answer
+is lost becomes a base that was never applied, violating `BaseWasApplied`. With
+the service's check that base costs a rejected delta, not history; the model
+keeps the client honest anyway. It assumes one admitted client, durable files,
+messages abstracted to two values, sources of at most two messages, at most
+two reads and one removal, and collision-resistant chain values, which lets
+prefix identity stand for chain equality. Writing the base file after the
+queue state is not atomic with it; the model needs no step for that, because
+a base the client lost costs only a whole snapshot and one it kept too long is
+refused by the check.
+
+The service's application by difference adds no modeled step: the stored
+source, the chat and every derived row are written in the same `Apply`
+transaction as before, with the same receipt, and the search refresh still
+follows the commit, so `SourceIngestion`, `RejectedSourceDelivery`,
+`IngestionForgetting` and `CommitCertify` are unchanged. Schema 39 only adds
+columns and replaces the writer guard in its migration transaction, as every
+schema does. `postgres_writing_by_difference_equals_writing_whole`
+(`history/writing/tests.rs`) checks the chat writer against deleting and
+rewriting the chat; `postgres_a_source_sent_as_deltas_equals_it_sent_whole`
+(`history/ingestion/delta_tests.rs`) checks deltas, rewinds, truncation,
+removal, forgetting and replayed commits against whole sources through the
+service's ingestion; `delivery/base/tests.rs` checks the client's choice of
+base against the messages themselves and the base it keeps after applied and
+rejected commits.
 
 ### Forgetting during ingestion
 
