@@ -15,16 +15,18 @@ from typing import Any
 
 
 def resolve_binary() -> str | None:
-    """`$MASH_BIN`, else a configured `mash-dev` wrapper, else `mash`."""
+    """`$MASH_BIN` when set, else `mash` on PATH or in `~/.local/bin`.
+
+    Another build, such as a `mash-dev` development wrapper, runs only when
+    `MASH_BIN` names it: one found on PATH may be an old build that cannot
+    read the configuration, and hooks fail without a word. `mash doctor`
+    names a `MASH_BIN` that is not the installed build.
+    """
     explicit = os.environ.get("MASH_BIN", "").strip()
     if explicit:
         return explicit if os.access(explicit, os.X_OK) else None
     local_bin = str(Path.home() / ".local" / "bin")
-    for name in ("mash-dev", "mash"):
-        found = shutil.which(name) or shutil.which(name, path=local_bin)
-        if found:
-            return found
-    return None
+    return shutil.which("mash") or shutil.which("mash", path=local_bin)
 
 
 # Names the agent a payload came from, when it is not Claude Code or Codex:

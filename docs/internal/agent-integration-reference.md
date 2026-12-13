@@ -110,8 +110,8 @@ claude mcp add --scope user mash -- /absolute/path/to/build/debug/mash mcp
 ```
 
 Use your private node-environment launcher as the command when credentials or
-custom index paths are needed, as in [development setup](development.md#using-mash-in-codex-during-development). The skill uses
-`mash-dev` when available for CLI fallback, otherwise the normal Mash executable.
+custom index paths are needed, as in [development setup](development.md#using-mash-in-codex-during-development). The skill's CLI
+fallback runs the normal Mash executable.
 
 Restart the client after installation. In Claude Code, invoke
 `/mash:history`; in Codex, select the plugin's `history` skill or let it activate
@@ -129,7 +129,9 @@ toplevel of `cwd` and its `origin` URL, matched against each chat's recorded
 project and repository) and adds at most 2,000 characters of context: this
 project's most recent agent chats with copyable `view` lookups, excluding the current session. It also calls local MCP `recall_records` for up to three established current project records, with a 750 ms sub-deadline and 4,096-byte response budget. It needs no models or current lexical views, and it fails open: any
 error, missing executable or index, or its 3-second deadline yields no output and
-exit status 0. The executable is `$MASH_BIN`, else `mash-dev`, else `mash`.
+exit status 0. The executable is `$MASH_BIN`, else `mash` on PATH or in `~/.local/bin`; a
+development build such as `mash-dev` runs only when `MASH_BIN` names it, and
+`mash doctor` names a `MASH_BIN` that is not its own build as a problem.
 
 On UserPromptSubmit it also runs `prompt_recall.py`, which reads only the prompt
 and never calls Mash. A prompt that looks back at earlier work ("yesterday",

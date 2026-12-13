@@ -12,6 +12,7 @@ use super::{Check, Finding, State};
 use std::path::{Path, PathBuf};
 
 mod connections;
+mod hooks;
 pub(super) use connections::processes;
 use connections::{Rerun, connections};
 use std::time::Duration;
@@ -141,10 +142,11 @@ pub(super) async fn copies() -> Vec<Finding> {
     findings.extend(command(&this).await);
     findings.extend(services(&this, &rerun).await);
     findings.extend(connections(&rerun).await);
+    findings.extend(hooks::hooks(&this).await);
     if findings.is_empty() {
         findings.push(Finding::ok(
             Check::Copies,
-            "The mash command, the installed services and the agents' connections all run this copy of Mash.",
+            "The mash command, the installed services and the agents' connections and hooks all run this copy of Mash.",
         ));
     }
     findings
