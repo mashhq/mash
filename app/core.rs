@@ -23,6 +23,7 @@ mod query;
 pub mod search;
 #[cfg(test)]
 mod service_tests;
+mod session_evidence;
 pub mod setup;
 pub mod stack;
 mod traced;

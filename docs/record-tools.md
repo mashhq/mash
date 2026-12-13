@@ -227,6 +227,13 @@ ID. Mash cites the latest message in that session containing the quote:
 {"session_id": "THE_AGENTS_SESSION_ID", "quote": "Yes, let's use Qdrant.", "purpose": "endorsement"}
 ```
 
+The session's message must be in history. When it is not yet, Mash indexes
+this computer's histories first; when another process already does that,
+such as `mash index --watch`, it sends the change again for up to 45 seconds
+while that process publishes the session, then reports that the message is
+not in history yet. Try again a few minutes later, or cite the message by
+`message_id`.
+
 A quote must be the message's own words. Line breaks and runs of spaces may
 differ, so a quote may join two lines with one space; letters, case and
 punctuation may not. The record keeps the message's own text of the quote.

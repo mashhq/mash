@@ -36,11 +36,11 @@ pub(super) async fn mutate_record(
     configuration: &ResolvedConfig,
     request: &crate::records::Mutation,
 ) -> Result<crate::records::Receipt, AppError> {
-    if request.change.has_session_citations() {
-        super::indexing::run(configuration, super::IndexRequest::default()).await?;
-    }
-    let receipt =
-        shared::client::records::mutate(super::required_shared(configuration)?, request).await?;
+    let receipt = if request.change.has_session_citations() {
+        super::session_evidence::mutate(configuration, request).await?
+    } else {
+        shared::client::records::mutate(super::required_shared(configuration)?, request).await?
+    };
     if matches!(request.change, crate::records::Change::Forget { .. }) {
         // As for a chat: the months written with the record, and every kept
         // copy of a month's facts, which may show its statement.

@@ -246,7 +246,7 @@ history.
 <summary><span class="badge">WRITE</span><code>record</code><span class="about">Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note.</span></summary>
 <ul>
 <li>A note is anything else the person asks you to keep, such as where something runs; save one only on their request.</li>
-<li>Cite evidence by message_id, or your own session by session_id with an exact quote, which Mash ingests before validating the citation.</li>
+<li>Cite evidence by message_id, or your own session by session_id, with the exact words of one message (line breaks and space runs may differ); Mash finds a session's message once it is indexed, waiting briefly for the index watcher, and a refusal names the evidence item that failed.</li>
 <li>An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates.</li>
 <li>Endorsements must quote the person's own message, not hook, task, program or another agent's text on their side.</li>
 <li>Record text with credentials or chat-template tokens is refused.</li>

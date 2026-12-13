@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 type Requests = Arc<Mutex<Vec<Value>>>;
 
-fn paths(root: &std::path::Path, address: std::net::SocketAddr) -> Paths {
+pub(super) fn paths(root: &std::path::Path, address: std::net::SocketAddr) -> Paths {
     let config = root.join("config.toml");
     std::fs::write(
         &config,

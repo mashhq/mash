@@ -18,6 +18,14 @@ pub mod capture;
 pub mod scan;
 
 const MAX_STATE_BYTES: usize = 32 * 1024 * 1024;
+const QUEUE_OWNED: &str = "another ingestion client owns the upload queue";
+
+/// Another process, such as `mash index --watch`, holds this machine's
+/// upload queue, so this one cannot ingest until it lets go.
+pub fn queue_owned(error: &AppError) -> bool {
+    error.error.kind == crate::ErrorKind::Usage && error.error.message == QUEUE_OWNED
+}
+
 const MAX_QUEUE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 const MAX_UPLOAD_BYTES: usize = mash_silver::ingestion::MAX_COMMAND_BYTES + 4096;
 
@@ -87,7 +95,7 @@ impl Queue {
         durable::directory(directory).map_err(AppError::io)?;
         let lock = durable::lock(&directory.join("writer.lock"))
             .map_err(AppError::io)?
-            .ok_or_else(|| AppError::usage("another ingestion client owns the upload queue"))?;
+            .ok_or_else(|| AppError::usage(QUEUE_OWNED))?;
         let path = directory.join("state.json");
         let stored = match durable::read(&path, MAX_STATE_BYTES) {
             Ok(bytes) => Some(
