@@ -229,6 +229,7 @@ pub fn parse(
 
 /// [`crate::parse_source_with_retries`] for a native JSONL history, reading
 /// from where the pass in `kept` stopped when it can be trusted.
+#[tracing::instrument(name = "parse_source", skip_all, fields(attempts = tracing::field::Empty))]
 pub fn parse_with_retries(
     source: &crate::HistorySource,
     stamp: &mut SourceStamp,
@@ -236,6 +237,7 @@ pub fn parse_with_retries(
     kept: &Kept,
 ) -> Result<ParsedFile, AppError> {
     for attempt in 0..crate::SOURCE_ATTEMPTS {
+        tracing::Span::current().record("attempts", attempt + 1);
         if attempt > 0 {
             std::thread::sleep(std::time::Duration::from_millis(50));
         }
