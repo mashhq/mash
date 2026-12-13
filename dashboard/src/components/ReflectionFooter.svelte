@@ -3,7 +3,7 @@ import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import ThumbsDownIcon from "phosphor-svelte/lib/ThumbsDownIcon";
 import ThumbsUpIcon from "phosphor-svelte/lib/ThumbsUpIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { isAgent } from "../lib/api";
 import type { ReflectionWriteup } from "../lib/reflection";
 
@@ -56,7 +56,7 @@ const writer = $derived.by(() => {
   if (!writeup) return "";
   const by = writeup.generated_by;
   if (by.via === "mashy") return by.model ? `Mashy (${by.model})` : "Mashy";
-  return by.agent && isAgent(by.agent) ? agents[by.agent].name : (by.agent ?? "your agent");
+  return by.agent && isAgent(by.agent) ? agentInfo(by.agent).name : (by.agent ?? "your agent");
 });
 const when = $derived(
   writeup

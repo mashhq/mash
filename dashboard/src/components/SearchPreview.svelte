@@ -2,7 +2,7 @@
 import { createQuery } from "@tanstack/svelte-query";
 import ArrowRightIcon from "phosphor-svelte/lib/ArrowRightIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { context } from "../lib/api";
 import { highlightParts } from "../lib/highlight";
 import { plainTitle } from "../lib/markdown";
@@ -75,7 +75,7 @@ function passage(text: string, limit: number): string {
       {#if message.role === "user"}
         <div class="pv-you" class:hit={message.id === hit.messageId}><span class="pv-who">You</span><p><Highlight text={passage(saidText(message), 360)} {query} /></p></div>
       {:else}
-        <div class="pv-agent"><span class="pv-who"><AgentMark agent={hit.chat.agent} size="sm" />{agents[hit.chat.agent].name}</span><p class="pv-t"><Highlight text={passage(saidText(message), 700)} {query} /></p></div>
+        <div class="pv-agent"><span class="pv-who"><AgentMark agent={hit.chat.agent} size="sm" />{agentInfo(hit.chat.agent).name}</span><p class="pv-t"><Highlight text={passage(saidText(message), 700)} {query} /></p></div>
       {/if}
     {/each}
   {/if}

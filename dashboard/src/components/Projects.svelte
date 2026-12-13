@@ -15,7 +15,7 @@ import SlidersHorizontalIcon from "phosphor-svelte/lib/SlidersHorizontalIcon";
 import SortDescendingIcon from "phosphor-svelte/lib/SortDescendingIcon";
 import TextAaIcon from "phosphor-svelte/lib/TextAaIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { isAgent } from "../lib/api";
 import { arrangeProjects, groupChats } from "../lib/browse";
 import { createProjectChoices, pinnedFirst, withoutHidden } from "../lib/projectChoices.svelte";
@@ -79,7 +79,7 @@ const now = Date.now();
 {#if projects.length}
   <div class="chips" role="group" aria-label="Project filters">
     <label class="find pfind"><Icon icon={MagnifyingGlassIcon} size={15} /><input type="search" aria-label="Find a project" placeholder="find a project" autocomplete="off" bind:value={view.find} /></label>
-    <FilterMenu label={chosenAgent ? agentInfo[chosenAgent].name : "any agent"} active={!!view.agent} options={[{ value: "", label: "any agent" }, ...agentChoices.map((agent) => ({ value: agent, label: agentInfo[agent].name }))]} selected={[view.agent]} choose={(value) => (view.agent = value)}>
+    <FilterMenu label={chosenAgent ? agentInfo(chosenAgent).name : "any agent"} active={!!view.agent} options={[{ value: "", label: "any agent" }, ...agentChoices.map((agent) => ({ value: agent, label: agentInfo(agent).name }))]} selected={[view.agent]} choose={(value) => (view.agent = value)}>
       {#snippet icon()}<Icon icon={RobotIcon} size={15} />{/snippet}
       {#snippet optionIcon(value: string)}{#if isAgent(value)}<AgentMark agent={value} size="sm" />{:else}<Icon icon={RobotIcon} size={15} />{/if}{/snippet}
     </FilterMenu>

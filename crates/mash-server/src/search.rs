@@ -10,10 +10,12 @@ use mash_app::shared::{self, protocol};
 pub(super) async fn search(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     asking: Asking,
     input: Result<Json<protocol::Search>, JsonRejection>,
 ) -> Result<Json<protocol::Candidates>, ApiError> {
-    let input = json(input)?;
+    let mut input = json(input)?;
+    super::window::fit_search(client.as_deref(), &mut input);
     let read = Read::of(
         Operation::Search,
         &input,
@@ -62,9 +64,12 @@ fn returned(candidates: &protocol::Candidates) -> (Option<u64>, Vec<Reference>) 
 pub(super) async fn typing(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     input: Result<Json<protocol::Search>, JsonRejection>,
 ) -> Result<Json<protocol::Candidates>, ApiError> {
-    let mut candidates = app.store.search_typing(&identity, json(input)?).await?;
+    let mut input = json(input)?;
+    super::window::fit_search(client.as_deref(), &mut input);
+    let mut candidates = app.store.search_typing(&identity, input).await?;
     shared::prepare_candidates(&mut candidates, app.store.responses());
     Ok(Json(candidates))
 }

@@ -51,6 +51,7 @@ def prepare(dataset: Dataset, options: AnalysisOptions) -> PreparedAnalysis:
         and (scope.sources is None or chat.source_id in scope.sources)
         and (scope.projects is None or chat.project in scope.projects)
         and (scope.agents is None or chat.agent in scope.agents)
+        and (scope.exporters is None or chat.exporter in scope.exporters)
     }
     identities = (
         [(source, chat, None) for source, chat in chosen_chats]

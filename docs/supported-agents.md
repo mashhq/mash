@@ -1,5 +1,8 @@
 # Supported agents
 
+For an agent without a built-in history reader, use the
+[Python exporter SDK and custom-agent inbox](custom-agents.md).
+
 Search saved chats in the [browser dashboard](dashboard.md) with `mash dash`
 or from the [terminal](search.md). Both work with any of the histories below.
 

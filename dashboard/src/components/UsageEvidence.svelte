@@ -1,7 +1,7 @@
 <script lang="ts">
 import ArrowUpRightIcon from "phosphor-svelte/lib/ArrowUpRightIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agentNamed, agents } from "../lib/agents";
+import { agentInfo, agentNamed } from "../lib/agents";
 import type { InsightResult } from "../lib/insights";
 import { chatHref } from "../lib/route.svelte";
 
@@ -22,7 +22,7 @@ const chats = $derived.by(() => {
         key: JSON.stringify([source, id]),
         href: chatHref(id, machine),
         title: String(value("title") || "Untitled conversation"),
-        agent: agent ? agents[agent].name : String(value("agent") ?? "Unknown agent"),
+        agent: agent ? agentInfo(agent).name : String(value("agent") ?? "Unknown agent"),
         project: String(value("project") ?? ""),
         machine,
         date: typeof date === "string" ? date.slice(0, 10) : "Date unknown",

@@ -21,6 +21,10 @@ impl Filter {
                 let column = match self {
                     Self::Node(_) => local_node.map_or_else(|| columns.node.to_owned(), quote),
                     Self::Provider(_) => columns.provider.to_owned(),
+                    Self::Exporter(_) => format!(
+                        "CASE WHEN {}='custom' THEN split_part({},':',2) END",
+                        columns.provider, columns.chat
+                    ),
                     Self::Role(_) => columns.role.to_owned(),
                     Self::Chat(_) => columns.chat.to_owned(),
                     Self::Project(_) => columns.project.to_owned(),

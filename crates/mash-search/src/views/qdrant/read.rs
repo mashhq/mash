@@ -114,6 +114,7 @@ fn condition(input: &crate::search_filter::Filter) -> api::Condition {
         }
         F::Node(values) => ("node_id", values.clone()),
         F::Provider(values) => ("provider", values.iter().map(ToString::to_string).collect()),
+        F::Exporter(values) => ("exporter", values.clone()),
         F::Role(values) => (
             "role",
             values.iter().map(|r| r.as_str().to_owned()).collect(),

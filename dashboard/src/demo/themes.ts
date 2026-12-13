@@ -1,3 +1,4 @@
+import { providerOf } from "../lib/agents";
 import { type ChartSpec, object, type Scalar, text } from "../lib/insights";
 import { defaultThemeControls } from "../lib/themeControls";
 import { parseThemeOptions, type ThemeOptions } from "../lib/themes";
@@ -36,7 +37,7 @@ export function themeCatalogFixture(now: number) {
       source_id: `demo-${chat.machine}`,
       id: chat.id,
       title: chat.title,
-      agent: chat.agent,
+      agent: providerOf(chat.agent),
       is_subagent: false,
       started: "interactive" as const,
       project: chat.project,

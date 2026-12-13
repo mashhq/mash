@@ -226,6 +226,9 @@ pub fn discover_history_files(
     roots: &[PathBuf],
     authoritative: bool,
 ) -> Result<Discovery, AppError> {
+    if provider == Provider::Custom {
+        return super::inbox::discover(roots, authoritative);
+    }
     let mut discovery = discover_physical_sources(provider, roots, authoritative)?;
     if provider == Provider::Codex {
         discovery.sources = super::codex_store::sources(discovery.sources)?;
@@ -249,7 +252,7 @@ pub fn discover_history_files(
             }
             return Ok(discovery);
         }
-        Provider::Codex | Provider::Copilot => {
+        Provider::Codex | Provider::Copilot | Provider::Custom => {
             return Ok(discovery);
         }
     };
@@ -290,6 +293,10 @@ fn discover_physical_sources(
     authoritative: bool,
 ) -> Result<Discovery, AppError> {
     discover_files(roots, authoritative, |path, explicit| match provider {
+        Provider::Custom => matches!(
+            path.extension().and_then(|value| value.to_str()),
+            Some("json" | "jsonl")
+        ),
         Provider::Antigravity => path.extension().is_some_and(|e| e == "db"),
         Provider::Cursor => {
             path.file_name()

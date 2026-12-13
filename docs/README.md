@@ -49,6 +49,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 ### Agents and memory
 
 - [Check which agent histories Mash reads and which agents it connects to](supported-agents.md)
+- [Export another agent's chats into Mash](custom-agents.md)
 - [Use Mash with your agent](agents.md): Claude Code, Codex, Copilot, OpenCode, Antigravity or Cursor
 - [Continue work, check a plan, or recover a previous fix](plugin.md#workflow-skills)
 - [Search history and manage Mash memory](plugin.md#core-skills)

@@ -2,7 +2,7 @@
 import { createQuery } from "@tanstack/svelte-query";
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { whenLabel } from "../lib/browse";
 import { projectsOptions } from "../lib/projects";
 import { agentHref, machineHref, projectHref } from "../lib/route.svelte";
@@ -36,11 +36,11 @@ const styled = $derived(
 
 <span class="mts">
   {#if agentMark}
-    <a class="mt chip agent" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}</a>
+    <a class="mt chip agent" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}</a>
     <a class="mt chip" href={machineHref(chat.machine)}><MachineIcon machine={chat.machine} size={14} />{chat.machine}</a>
     {#if chat.projectKey}<a class="mt chip" href={projectHref(chat.projectKey)} title={chat.project || undefined}>{#if styled}<ProjectTile colour={styled.colour} icon={styled.icon} size="mini" />{:else}<Icon icon={FolderIcon} size={14} />{/if}{chat.projectName}</a>{/if}
   {:else}
-    <span class="mt"><AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}</span>
+    <span class="mt"><AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}</span>
     <span class="mt"><MachineIcon machine={chat.machine} size={12} />{chat.machine}</span>
     {#if chat.projectKey}<span class="mt">{#if styled}<ProjectTile colour={styled.colour} icon={styled.icon} size="mini" />{:else}<Icon icon={FolderIcon} size={12} />{/if}{chat.projectName}</span>{/if}
   {/if}

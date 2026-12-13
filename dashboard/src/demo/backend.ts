@@ -1,5 +1,6 @@
 // Answers dashboard requests from demo history, validated by the real API parsers in tests.
 
+import { providerOf } from "../lib/agents";
 import type { Answer, ReadPath, Sent } from "../lib/routes";
 import type { Transport } from "../lib/transport";
 import { chats, localMachine } from "./history";
@@ -49,7 +50,7 @@ function row(chat: DemoChat, now: number): Answer<"/api/chats">["chats"][number]
   const subagents = chats.filter((candidate) => candidate.subagent?.parent === chat.id).length;
   return {
     chat_id: chat.id,
-    provider: chat.agent,
+    provider: providerOf(chat.agent),
     node_id: chat.machine,
     title: chat.title,
     project: chat.project,
@@ -108,6 +109,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
   const query = params.get("q") ?? "";
   const match = messageMatcher(query);
   const agents = list(params, "provider");
+  const choices = list(params, "agent");
   const machines = list(params, "machine");
   const projects = list(params, "project");
   const days = params.get("days");
@@ -116,6 +118,7 @@ function search(params: URLSearchParams, now: number): Answer<"/api/search"> | R
     .filter(
       (chat) =>
         (!agents.length || agents.includes(chat.agent)) &&
+        (!choices.length || choices.includes(chat.agent)) &&
         (!machines.length || machines.includes(chat.machine)) &&
         (!projects.length || projects.includes(chat.project)) &&
         updatedAt(chat, now) >= since &&

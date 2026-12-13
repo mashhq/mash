@@ -19,6 +19,10 @@ use mash_model::service_protocol::{
     OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER, parse, release,
     service_refusal,
 };
+mod custom;
+pub(crate) use custom::{
+    fit_builder_catalog, fit_search, native_providers, reads_custom, require_custom,
+};
 
 /// This service's release, as its answers name it.
 const VERSION: &str = env!("CARGO_PKG_VERSION");

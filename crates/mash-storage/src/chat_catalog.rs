@@ -34,9 +34,20 @@ pub enum Direction {
 #[derive(Debug, Clone, Deserialize, Serialize, clap::Args, rmcp::schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
 pub struct Request {
+    /// Alternatives from the dashboard's single agent picker.
+    #[arg(skip)]
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub agents: Option<crate::search_filter::Agents>,
     #[arg(long, help = "Only chats from this agent (repeatable)")]
     #[serde(deserialize_with = "crate::search_filter::one_or_many")]
     pub provider: Vec<Provider>,
+    /// Only chats from these custom exporters; omitted selects every exporter.
+    #[arg(long)]
+    #[serde(
+        deserialize_with = "crate::search_filter::one_or_many",
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub exporter: Vec<String>,
     #[arg(
         long,
         help = "Only chats from the named machine, by node ID (repeatable)"
@@ -141,7 +152,9 @@ fn age_seconds(value: &str) -> Option<i64> {
 impl Default for Request {
     fn default() -> Self {
         Self {
+            agents: None,
             provider: Vec::new(),
+            exporter: Vec::new(),
             node: Vec::new(),
             project: Vec::new(),
             title_contains: None,
@@ -172,12 +185,16 @@ impl Request {
 
     pub fn validate(&self) -> Result<(), AppError> {
         self.reference()?;
+        if let Some(agents) = &self.agents {
+            agents.validate()?;
+        }
         if !(1..=100).contains(&self.limit) || self.offset > 10_000 {
             return Err(AppError::usage(
                 "chat pages require limit 1–100 and offset 0–10000",
             ));
         }
         crate::search_filter::Filter::Provider(self.provider.clone()).validate()?;
+        crate::search_filter::Filter::Exporter(self.exporter.clone()).validate()?;
         crate::search_filter::Filter::Node(self.node.clone()).validate()?;
         crate::search_filter::Filter::Project(self.project.clone()).validate()?;
         if let Some(title) = &self.title_contains
@@ -204,6 +221,15 @@ impl Request {
     /// matches before a chat is collected.
     fn matches(&self, thread: &Chat) -> bool {
         (self.provider.is_empty() || self.provider.contains(&thread.provider))
+            && self
+                .agents
+                .as_ref()
+                .is_none_or(|agents| agents.matches(thread.provider, &thread.chat_id))
+            && (self.exporter.is_empty()
+                || thread
+                    .provider
+                    .exporter(&thread.chat_id)
+                    .is_some_and(|name| self.exporter.iter().any(|wanted| wanted == name)))
             && !(self.exclude_subagents && thread.metadata.subagent.is_some())
             && self.title_contains.as_ref().is_none_or(|title| {
                 thread.metadata.title.as_ref().is_some_and(|value| {

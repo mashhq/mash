@@ -7,6 +7,7 @@ fn document() -> Document {
     Document {
         node_id: "node".into(),
         provider: Provider::Codex,
+        exporter: None,
         role: Role::User,
         chat_id: "chat".into(),
         project: None,

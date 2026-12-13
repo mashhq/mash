@@ -2,7 +2,7 @@
 // (ChartSpec): each kind's rows and colours, worked out here so the
 // components only lay them out. Word clouds have their own layout
 // (wordcloud.ts, WordCloud).
-import { agentNamed, agents } from "./agents";
+import { agentInfo, agentNamed } from "./agents";
 import type { ChartKind, ChartPoint, ChartSettings } from "./insightChart";
 import type { ChartSpec, Scalar } from "./insights";
 
@@ -144,7 +144,7 @@ export function heatmapGrid(points: readonly ChartPoint[]): HeatmapGrid {
 /** Agent IDs read as the agents' names. */
 export function displayName(value: string): string {
   const agent = agentNamed(value);
-  return agent ? agents[agent].name : value;
+  return agent ? agentInfo(agent).name : value;
 }
 
 /** A cell's colour: the empty grid's surface at zero, the first chart colour at the most. */

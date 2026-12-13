@@ -15,6 +15,27 @@ const row = {
   updated_at: 1_000_000_000,
 };
 describe("dashboard API boundary", () => {
+  it("keeps exporters separate and includes native and exported choices together", () => {
+    const catalog = parseCatalog({
+      local_node: "local",
+      chats: [
+        row,
+        { ...row, provider: "custom", chat_id: "custom:reference:same" },
+        { ...row, provider: "custom", chat_id: "custom:other:same" },
+      ],
+    });
+    expect(catalog.chats.map((chat) => chat.agent)).toEqual([
+      "codex",
+      "custom:reference",
+      "custom:other",
+    ]);
+    const page = browse(
+      catalog,
+      { agents: ["codex", "custom:reference"], machines: [], projects: [], days: null },
+      Date.now(),
+    );
+    expect(page.hits.map((hit) => hit.chat.agent)).toEqual(["codex", "custom:reference"]);
+  });
   it("opens the evidence source from lookup even when a chat's representative differs", () => {
     const page = parseSearch(
       {

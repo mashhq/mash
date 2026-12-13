@@ -48,6 +48,12 @@ pub(in crate::core) async fn status(
         .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
         .join("ingestion");
     let queue_path = queue.clone();
+    let report_path = queue.clone();
+    let (exporters, exporter_error) =
+        match crate::blocking(move || mash_sync::delivery::inbox::inspect(&report_path)).await {
+            Ok(reports) => (reports, None),
+            Err(error) => (Vec::new(), Some(error.error.message)),
+        };
     let (uploads, upload_error) =
         match crate::blocking(move || mash_sync::delivery::inspect(&queue_path)).await {
             Ok(status) => (status, None),
@@ -76,6 +82,8 @@ pub(in crate::core) async fn status(
         _ => (None, None),
     };
     Ok(StatusResponse {
+        exporters,
+        exporter_error,
         rereads,
         memory,
         memory_error,

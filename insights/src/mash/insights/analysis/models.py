@@ -24,10 +24,13 @@ class AnalysisScope(Record):
     end: datetime | None = None
     projects: tuple[str, ...] | None = None
     agents: tuple[str, ...] | None = None
+    exporters: tuple[str, ...] | None = None
     sources: tuple[str, ...] | None = None
     exclude_subagents: bool = False
 
-    @field_validator("chats", "turns", "projects", "agents", "sources", mode="before")
+    @field_validator(
+        "chats", "turns", "projects", "agents", "exporters", "sources", mode="before"
+    )
     @classmethod
     def sequences(cls, value: object) -> object:
         return tuple(value) if isinstance(value, list) else value

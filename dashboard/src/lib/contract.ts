@@ -1674,6 +1674,7 @@ export interface components {
                 codex?: boolean;
                 copilot?: boolean;
                 cursor?: boolean;
+                custom?: boolean;
                 opencode?: boolean;
             };
             /**
@@ -2199,6 +2200,7 @@ export interface components {
                 codex?: components["schemas"]["ProviderStatus"];
                 copilot?: components["schemas"]["ProviderStatus"];
                 cursor?: components["schemas"]["ProviderStatus"];
+                custom?: components["schemas"]["ProviderStatus"];
                 opencode?: components["schemas"]["ProviderStatus"];
             };
             qdrant: components["schemas"]["QdrantConfig"];
@@ -2715,7 +2717,7 @@ export interface components {
          * @description Predicate names only; diagnostics never echo filter values or the query.
          * @enum {string}
          */
-        Field: "provider" | "node" | "role" | "chat" | "project" | "repository" | "after" | "before";
+        Field: "provider" | "exporter" | "node" | "role" | "chat" | "project" | "repository" | "after" | "before";
         /**
          * @description What the setup page shows: the file's choices, what this machine has, and
          *     the first index when this dashboard started one.
@@ -2738,6 +2740,7 @@ export interface components {
                 codex?: components["schemas"]["FirstRunHistory"];
                 copilot?: components["schemas"]["FirstRunHistory"];
                 cursor?: components["schemas"]["FirstRunHistory"];
+                custom?: components["schemas"]["FirstRunHistory"];
                 opencode?: components["schemas"]["FirstRunHistory"];
             };
             index: components["schemas"]["FirstRunIndex"];
@@ -2799,6 +2802,7 @@ export interface components {
                 codex?: boolean;
                 copilot?: boolean;
                 cursor?: boolean;
+                custom?: boolean;
                 opencode?: boolean;
             };
             /** @description The installed agents to connect Mash to. */
@@ -3008,6 +3012,7 @@ export interface components {
                 codex?: string[];
                 copilot?: string[];
                 cursor?: string[];
+                custom?: string[];
                 opencode?: string[];
             } | null;
             /**
@@ -3061,6 +3066,7 @@ export interface components {
         InsightsInterpretFilters: {
             /** @default [] */
             agents: components["schemas"]["Provider"][];
+            exporters?: string[];
             /**
              * Format: int64
              * @default null
@@ -3755,6 +3761,11 @@ export interface components {
             timestamps: number[];
             title: string;
         };
+        Problem: {
+            /** @description A filename inside this exporter's inbox, never source text or a full path. */
+            file: string;
+            reason: string;
+        };
         Progress: {
             /** Format: double */
             progress: number;
@@ -4081,7 +4092,7 @@ export interface components {
             topic_merges: components["schemas"]["TopicMerge"][];
         };
         /** @enum {string} */
-        Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
+        Provider: "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity" | "custom";
         ProviderStatus: {
             roots: string[];
         };
@@ -4228,6 +4239,7 @@ export interface components {
             end: number | null;
             /** @default false */
             exclude_subagents: boolean;
+            exporters?: string[] | null;
             /** @default null */
             projects: string[] | null;
             /** @default null */
@@ -4796,6 +4808,21 @@ export interface components {
              */
             times: number;
         };
+        Report: {
+            /**
+             * Format: int64
+             * @description Unix seconds at completion of this scan, not proof of newer source coverage.
+             */
+            checked_at: number;
+            exporter: string;
+            /** Format: uint64 */
+            files: number;
+            /** Format: uint64 */
+            omitted_problems: number;
+            problems: components["schemas"]["Problem"][];
+            /** Format: uint64 */
+            rejected: number;
+        };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         Reports: {
             deleted?: string | null;
@@ -5224,6 +5251,11 @@ export interface components {
         SearchMode: "lexical" | "local-lexical" | "merged-lexical" | "hybrid" | "local-hybrid" | "merged-hybrid" | "unavailable";
         SearchParams: {
             /**
+             * @description Comma-separated agent choices: provider names or `custom:EXPORTER`.
+             * @default
+             */
+            agent: string;
+            /**
              * Format: uint32
              * @default null
              */
@@ -5307,6 +5339,7 @@ export interface components {
             end?: string | null;
             /** @default false */
             exclude_subagents: boolean;
+            exporters?: string[] | null;
             projects?: string[] | null;
             sources?: string[] | null;
             start?: string | null;
@@ -5426,6 +5459,7 @@ export interface components {
                 codex?: components["schemas"]["AgentSettings"];
                 copilot?: components["schemas"]["AgentSettings"];
                 cursor?: components["schemas"]["AgentSettings"];
+                custom?: components["schemas"]["AgentSettings"];
                 opencode?: components["schemas"]["AgentSettings"];
             };
             /** @description The dashboard assistant, when the file configures a service for it. */
@@ -5641,6 +5675,8 @@ export interface components {
         StatusResponse: {
             configuration: components["schemas"]["ConfigurationStatus"];
             coverage?: components["schemas"]["CoverageReport"] | null;
+            exporter_error?: string | null;
+            exporters?: components["schemas"]["Report"][];
             history?: components["schemas"]["Freshness"] | null;
             installation: components["schemas"]["Summary"];
             /**
@@ -7649,6 +7685,8 @@ export interface operations {
     getApiSearch: {
         parameters: {
             query?: {
+                /** @description Comma-separated agent choices: provider names or `custom:EXPORTER`. */
+                agent?: string;
                 days?: number;
                 /** @description Also search chats agents started as subagents; they are left out otherwise. */
                 include_subagents?: boolean;

@@ -7,6 +7,7 @@ use std::collections::BTreeMap;
 use tracing::Instrument;
 mod availability;
 mod connection;
+mod fields;
 mod grpc;
 pub(super) use availability::unavailable_message;
 mod inventory;
@@ -507,24 +508,7 @@ fn schema_fields_mode(
             "existing Qdrant collection has incompatible schema; choose a new group_id",
         ));
     }
-    let fields: &[(&str, &str)] = if dimensions.is_some() {
-        &[
-            ("version", "keyword"),
-            ("node_id", "keyword"),
-            ("provider", "keyword"),
-            ("role", "keyword"),
-            ("chat_id", "keyword"),
-            ("unit.anchor", "keyword"),
-            ("project", "keyword"),
-            ("repository", "keyword"),
-            ("tokens", "keyword"),
-            ("unit.text", "text"),
-            ("created_at", "integer"),
-            ("unit.sequence", "integer"),
-        ]
-    } else {
-        &[("kind", "keyword"), ("version", "keyword")]
-    };
+    let fields = fields::required(dimensions.is_some());
     for &(name, kind) in fields {
         if info
             .payload_schema

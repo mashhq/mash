@@ -54,6 +54,7 @@ def select_dataset(dataset: Dataset, scope: QueryScope) -> Dataset:
         if (chat_refs is None or (chat.source_id, chat.id) in chat_refs)
         and (scope.sources is None or chat.source_id in scope.sources)
         and (scope.agents is None or chat.agent in scope.agents)
+        and (scope.exporters is None or chat.exporter in scope.exporters)
         and (scope.projects is None or chat.project in scope.projects)
         and not (scope.exclude_subagents and chat.is_subagent)
     }

@@ -72,7 +72,10 @@ function scope(
       ...(start === undefined ? {} : { start }),
       ...(end === undefined ? {} : { end }),
       ...(filters.project ? { projects: [filters.project] } : {}),
-      ...(isAgent(filters.agent) ? { agents: [filters.agent] } : {}),
+      ...(isAgent(filters.agent)
+        ? { agents: [filters.agent.startsWith("custom:") ? "custom" : filters.agent] }
+        : {}),
+      ...(filters.agent.startsWith("custom:") ? { exporters: [filters.agent.slice(7)] } : {}),
     },
   };
 }

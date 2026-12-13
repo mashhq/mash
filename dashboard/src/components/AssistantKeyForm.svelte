@@ -4,7 +4,7 @@ import FloppyDiskIcon from "phosphor-svelte/lib/FloppyDiskIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import PathIcon from "phosphor-svelte/lib/PathIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { assistantOptions } from "../lib/assistant";
 import { assistantServices, type Settings, settingsOptions, setUpAssistant } from "../lib/settings";
 
@@ -44,7 +44,7 @@ const ready = $derived(
 );
 // Each service's mark: the providers' own logos where Mash has them.
 const marks: Record<string, string> = {
-  anthropic: agents["claude-code"].logo,
+  anthropic: agentInfo("claude-code").logo,
   openai: agents.codex.logo,
 };
 

@@ -1,0 +1,9 @@
+{"kind":"header","version":1,"exporter":"reference","chat":{"id":"append","title":null,"project":null,"repository":null,"created_at":1000,"updated_at":null},"coverage":"complete"}
+{"kind":"commit","messages":0}
+{"kind":"message","message":{"id":"one","ordinal":0,"context":{"kind":"root"},"role":"user","content":"Hello","dialogue_text":null,"created_at":1000,"tools":{}}}
+{"kind":"commit","messages":1}
+{"kind":"message","message":{"id":"two","ordinal":1,"context":{"kind":"parent","id":"one"},"role":"assistant","content":"Reply","dialogue_text":null,"created_at":null,"tools":{}}}
+{"kind":"commit","messages":2}
+{"kind":"message","message":{"id":"run:call","ordinal":2,"context":{"kind":"parent","id":"two"},"role":"assistant","content":"","dialogue_text":"","created_at":null,"tools":{"tool_calls":[{"call_id":"run","name":"shell","input":{"cmd":"test"}}]}}}
+{"kind":"message","message":{"id":"run:result","ordinal":3,"context":{"kind":"parent","id":"run:call"},"role":"tool","content":"tool-only needle","dialogue_text":"","created_at":null,"tools":{"tool_results":[{"call_id":"run","is_error":null}]}}}
+{"kind":"commit","messages":4}

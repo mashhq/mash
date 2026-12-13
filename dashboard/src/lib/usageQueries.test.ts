@@ -18,6 +18,13 @@ const now = Date.parse("2026-03-29T12:00:00Z");
 const all = { ...filters, since: "", until: "" };
 
 describe("linked usage query scope", () => {
+  it("keeps the same named exporter in measures and their evidence", () => {
+    const selected = { ...all, agent: "custom:reference" };
+    const query = usageQuery("usage", selected, "UTC");
+    const evidence = usageEvidenceQuery("usage", selected, "UTC");
+    expect(query.selection).toEqual({ agents: ["custom"], exporters: ["reference"] });
+    expect(evidence.selection).toEqual(query.selection);
+  });
   it("uses the same half-open message scope for every question and its evidence", () => {
     const selected = {
       ...filters,

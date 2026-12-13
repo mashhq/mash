@@ -174,6 +174,9 @@ pub fn parse(
     stamp: &mut SourceStamp,
     kept: &Kept,
 ) -> Result<(ParsedFile, Read), AppError> {
+    if provider == Provider::Custom {
+        return crate::inbox::resume::parse(path, stamp, kept);
+    }
     let loaded = kept.load(provider);
     let previous = loaded
         .as_ref()
@@ -260,7 +263,13 @@ pub fn parse_with_retries(
 /// Whether a source is read by [`parse`]: a native Claude Code or Codex JSONL
 /// file, as `parse_stable_source` captures them.
 pub fn applies(source: &crate::HistorySource, provider: Provider) -> bool {
-    matches!(provider, Provider::ClaudeCode | Provider::Codex)
+    (matches!(provider, Provider::ClaudeCode | Provider::Codex)
+        || provider == Provider::Custom
+            && source
+                .identity
+                .path
+                .extension()
+                .is_some_and(|value| value == "jsonl"))
         && source.identity.session.is_none()
         && source.dependencies.is_empty()
 }

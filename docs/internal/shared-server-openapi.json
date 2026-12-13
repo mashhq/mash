@@ -165,6 +165,27 @@
         ],
         "type": "object"
       },
+      "Agents": {
+        "additionalProperties": false,
+        "description": "Native providers and named exporters are alternatives within this choice.\nThe separate `provider` and `exporter` selectors still intersect normally.",
+        "properties": {
+          "exporters": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "providers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AnalyticsBuilderAdvice": {
         "additionalProperties": false,
         "properties": {
@@ -2326,6 +2347,17 @@
               "null"
             ]
           },
+          "agents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agents"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Alternatives from the dashboard's single agent picker."
+          },
           "before": {
             "default": null,
             "description": "Exclusive thread activity cutoff in Unix seconds.",
@@ -2351,6 +2383,13 @@
           "exclude_subagents": {
             "description": "Leave out chats an agent marked as subagents it started for its own\nsubtasks, so a list shows the chats people had.",
             "type": "boolean"
+          },
+          "exporter": {
+            "description": "Only chats from these custom exporters; omitted selects every exporter.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -3555,6 +3594,21 @@
             },
             "required": [
               "in_project"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "exporter": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "exporter"
             ],
             "type": "object"
           }
@@ -5758,7 +5812,8 @@
           "opencode",
           "copilot",
           "cursor",
-          "antigravity"
+          "antigravity",
+          "custom"
         ],
         "type": "string"
       },
@@ -6017,6 +6072,15 @@
           "exclude_subagents": {
             "default": false,
             "type": "boolean"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "projects": {
             "default": null,
@@ -7928,6 +7992,15 @@
             "default": false,
             "type": "boolean"
           },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "projects": {
             "default": null,
             "items": {
@@ -8989,7 +9062,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "3"
+    "version": "4"
   },
   "openapi": "3.1.0",
   "paths": {

@@ -53,6 +53,8 @@ pub async fn run(
         })
         .await?;
         let layout = discovery::source_layout(&discovered.sources);
+        let prune_inbox_reports =
+            provider == crate::provider::Provider::Custom && discovered.complete;
         let mut complete = discovered.complete;
         let mut progress =
             progress::Sources::start(std::time::Instant::now(), discovered.sources.len() as u64);
@@ -73,6 +75,7 @@ pub async fn run(
         // them; each one alone costs a durable job here and a transaction there.
         let batched = speaks_protocol_2(config);
         let mut observed = Vec::new();
+        let mut inbox_reports = super::inbox::Reports::default();
         for history in discovered.sources {
             let (returned, outcome) = read(
                 queue, provider, &history, &scan, cutoff, &recipe, &policy, batched, false,
@@ -104,6 +107,9 @@ pub async fn run(
             summary.unchanged_sources += u64::from(outcome.state == SourceState::Unchanged);
             summary.rejected_sources += u64::from(outcome.state == SourceState::Rejected);
             summary.malformed_records += outcome.malformed;
+            if provider == crate::provider::Provider::Custom {
+                inbox_reports.observe(&history, outcome.exporter_error.take());
+            }
             if let Some(issue) = outcome.issue {
                 summary.record_diagnostics.record(issue);
             }
@@ -122,7 +128,13 @@ pub async fn run(
         }
         queue = command(queue, Command::FinishScan { scan, complete }, None).await?;
         queue = drain(config, queue).await?;
+        queue = inbox_reports.finish(queue, prune_inbox_reports).await?;
     }
+    completed(queue, summary).await
+}
+
+/// Report only the revision acknowledged by the durable queue, then release it.
+async fn completed(queue: Queue, mut summary: Summary) -> Result<Summary, AppError> {
     let (queue, pending) = crate::blocking(move || {
         let status = super::inspect(&queue.directory)?
             .ok_or_else(|| AppError::internal("upload queue disappeared"))?;
@@ -197,6 +209,7 @@ struct Outcome {
     state: SourceState,
     malformed: u64,
     issue: Option<mash_silver::diagnostics::RecordIssue>,
+    exporter_error: Option<String>,
     /// An unchanged source for the scan's next observation batch.
     observation: Option<Observation>,
     /// Whether this source queued a command to send now.
@@ -262,12 +275,14 @@ fn capture_one(
     }
     outcome.enqueued = true;
     // A Claude Code or Codex file is read from where its last read stopped.
-    let parsed = if mash_silver::resume::applies(history, provider) {
+    let result = if mash_silver::resume::applies(history, provider) {
         let kept = queue.kept(&source);
-        mash_silver::resume::parse_with_retries(history, &mut native, provider, &kept)?
+        mash_silver::resume::parse_with_retries(history, &mut native, provider, &kept)
     } else {
-        mash_silver::parse_source_with_retries(history, &mut native, Parser::Native(provider))?
+        mash_silver::parse_source_with_retries(history, &mut native, Parser::Native(provider))
     };
+    let (parsed, exporter_error) = super::inbox::diagnose(result, provider, history)?;
+    outcome.exporter_error = exporter_error;
     native.verify(&history.identity)?;
     let current = stamp(&native, recipe)?;
     outcome.malformed = parsed.malformed_records;

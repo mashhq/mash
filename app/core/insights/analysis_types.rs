@@ -33,6 +33,8 @@ pub struct Selection {
     pub end: Option<String>,
     pub projects: Option<Vec<String>>,
     pub agents: Option<Vec<crate::provider::Provider>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exporters: Option<Vec<String>>,
     pub sources: Option<Vec<String>>,
     #[serde(default)]
     pub exclude_subagents: bool,

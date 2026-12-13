@@ -2504,6 +2504,9 @@
               "cursor": {
                 "type": "boolean"
               },
+              "custom": {
+                "type": "boolean"
+              },
               "opencode": {
                 "type": "boolean"
               }
@@ -4170,6 +4173,9 @@
               "cursor": {
                 "$ref": "#/components/schemas/ProviderStatus"
               },
+              "custom": {
+                "$ref": "#/components/schemas/ProviderStatus"
+              },
               "opencode": {
                 "$ref": "#/components/schemas/ProviderStatus"
               }
@@ -5774,6 +5780,7 @@
         "description": "Predicate names only; diagnostics never echo filter values or the query.",
         "enum": [
           "provider",
+          "exporter",
           "node",
           "role",
           "chat",
@@ -5816,6 +5823,9 @@
                 "$ref": "#/components/schemas/FirstRunHistory"
               },
               "cursor": {
+                "$ref": "#/components/schemas/FirstRunHistory"
+              },
+              "custom": {
                 "$ref": "#/components/schemas/FirstRunHistory"
               },
               "opencode": {
@@ -6032,6 +6042,9 @@
                 "type": "boolean"
               },
               "cursor": {
+                "type": "boolean"
+              },
+              "custom": {
                 "type": "boolean"
               },
               "opencode": {
@@ -6721,6 +6734,12 @@
                 },
                 "type": "array"
               },
+              "custom": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
               "opencode": {
                 "items": {
                   "type": "string"
@@ -6913,6 +6932,12 @@
             "default": [],
             "items": {
               "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
             },
             "type": "array"
           },
@@ -9003,6 +9028,23 @@
         ],
         "type": "object"
       },
+      "Problem": {
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "description": "A filename inside this exporter's inbox, never source text or a full path.",
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "file",
+          "reason"
+        ],
+        "type": "object"
+      },
       "Progress": {
         "properties": {
           "progress": {
@@ -10056,7 +10098,8 @@
           "opencode",
           "copilot",
           "cursor",
-          "antigravity"
+          "antigravity",
+          "custom"
         ],
         "type": "string"
       },
@@ -10440,6 +10483,15 @@
           "exclude_subagents": {
             "default": false,
             "type": "boolean"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "projects": {
             "default": null,
@@ -11913,6 +11965,49 @@
         ],
         "type": "object"
       },
+      "Report": {
+        "additionalProperties": false,
+        "properties": {
+          "checked_at": {
+            "description": "Unix seconds at completion of this scan, not proof of newer source coverage.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "exporter": {
+            "type": "string"
+          },
+          "files": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "omitted_problems": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "problems": {
+            "items": {
+              "$ref": "#/components/schemas/Problem"
+            },
+            "type": "array"
+          },
+          "rejected": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "exporter",
+          "checked_at",
+          "files",
+          "rejected",
+          "problems",
+          "omitted_problems"
+        ],
+        "type": "object"
+      },
       "ReportResult": {
         "anyOf": [
           {
@@ -13272,6 +13367,11 @@
       },
       "SearchParams": {
         "properties": {
+          "agent": {
+            "default": "",
+            "description": "Comma-separated agent choices: provider names or `custom:EXPORTER`.",
+            "type": "string"
+          },
           "days": {
             "default": null,
             "format": "uint32",
@@ -13478,6 +13578,15 @@
           "exclude_subagents": {
             "default": false,
             "type": "boolean"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "projects": {
             "items": {
@@ -13871,6 +13980,9 @@
                 "$ref": "#/components/schemas/AgentSettings"
               },
               "cursor": {
+                "$ref": "#/components/schemas/AgentSettings"
+              },
+              "custom": {
                 "$ref": "#/components/schemas/AgentSettings"
               },
               "opencode": {
@@ -14592,6 +14704,18 @@
                 "type": "null"
               }
             ]
+          },
+          "exporter_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "exporters": {
+            "items": {
+              "$ref": "#/components/schemas/Report"
+            },
+            "type": "array"
           },
           "history": {
             "anyOf": [
@@ -18053,6 +18177,17 @@
       "get": {
         "operationId": "getApiSearch",
         "parameters": [
+          {
+            "description": "Comma-separated agent choices: provider names or `custom:EXPORTER`.",
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "default": "",
+              "description": "Comma-separated agent choices: provider names or `custom:EXPORTER`.",
+              "type": "string"
+            },
+            "style": "form"
+          },
           {
             "in": "query",
             "name": "days",

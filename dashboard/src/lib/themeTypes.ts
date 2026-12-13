@@ -15,6 +15,7 @@ export interface ThemeSelection {
   readonly end?: string | null;
   readonly projects?: readonly string[] | null;
   readonly agents?: readonly string[] | null;
+  readonly exporters?: readonly string[] | null;
   readonly sources?: readonly string[] | null;
 }
 export interface ThemeOptions {

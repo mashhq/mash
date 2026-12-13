@@ -27,6 +27,7 @@ pub mod dialogue;
 pub mod discovery;
 pub mod enrichment;
 pub mod identities;
+pub mod inbox;
 pub mod ingestion;
 pub mod json;
 pub mod messages;
@@ -87,6 +88,7 @@ impl Parser {
             Provider::Copilot => copilot::parse_source(source),
             Provider::Cursor => cursor::parse(&source.identity),
             Provider::Antigravity => antigravity::parse(&source.identity),
+            Provider::Custom => inbox::parse(&source.identity.path),
         }
     }
 }
@@ -117,7 +119,9 @@ pub struct Chat {
     pub messages: messages::Messages,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize, schemars::JsonSchema,
+)]
 #[serde(deny_unknown_fields)]
 pub struct NormalizedMessage {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]

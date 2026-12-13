@@ -2,7 +2,7 @@
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { isAgent } from "../lib/api";
 import type { ReflectionContext, Share, Topic } from "../lib/reflection";
 import {
@@ -84,7 +84,7 @@ function pick(name: string, chats: readonly SheetChat[]): void {
   };
   sheetOpen = true;
 }
-const agentName = (name: string): string => (isAgent(name) ? agents[name].name : name);
+const agentName = (name: string): string => (isAgent(name) ? agentInfo(name).name : name);
 </script>
 
 {#snippet bar(share: number, label: string, tint?: TileTint)}<span class="share-bar" role="img" aria-label="{label}: {percent(share)}"><i style:width="{Math.max(share * 100, 1)}%" style:background={tint === undefined || tint === "neutral" ? undefined : tintColor(tint)}></i></span>{/snippet}

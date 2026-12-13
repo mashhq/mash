@@ -33,7 +33,7 @@ import TopBar from "./components/TopBar.svelte";
 import TranscriptView from "./components/TranscriptView.svelte";
 import Transfer from "./components/Transfer.svelte";
 import UpdateBanner from "./components/UpdateBanner.svelte";
-import { agents } from "./lib/agents";
+import { agentInfo, agents } from "./lib/agents";
 import { isAgent } from "./lib/api";
 import { appUpdate } from "./lib/appUpdate.svelte";
 import { connect, onChange, throttle } from "./lib/live";
@@ -244,7 +244,7 @@ function skip(event: MouseEvent): void {
         {@const agent = route.agent}
         {#if isAgent(agent)}
           {#key agent}
-            <BrowseDetail field="agent" value={agent} title={agents[agent].name} back={{ href: "#/agents", label: "agents" }}>
+            <BrowseDetail field="agent" value={agent} title={agentInfo(agent).name} back={{ href: "#/agents", label: "agents" }}>
               {#snippet icon()}<AgentMark {agent} size="lg" />{/snippet}
             </BrowseDetail>
           {/key}

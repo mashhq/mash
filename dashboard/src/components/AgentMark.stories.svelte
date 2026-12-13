@@ -1,6 +1,6 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import type { Agent } from "../lib/types";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
@@ -21,7 +21,7 @@ const sizes = ["sm", "md", "lg"] as const;
 <Story name="Agents and sizes" asChild>
   <Cases row>
     {#each all as agent (agent)}
-      <Case label={agents[agent].name}>
+      <Case label={agentInfo(agent).name}>
         <span class="set">{#each sizes as size (size)}<AgentMark {agent} {size} />{/each}</span>
       </Case>
     {/each}

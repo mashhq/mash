@@ -1,0 +1,634 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Snapshot",
+  "description": "A complete JSON file, atomically replaced by its exporter.",
+  "type": "object",
+  "properties": {
+    "header": {
+      "$ref": "#/$defs/Header"
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/NormalizedMessage"
+      },
+      "maxItems": 100000
+    }
+  },
+  "additionalProperties": false,
+  "required": [
+    "header",
+    "messages"
+  ],
+  "$defs": {
+    "Activity": {
+      "description": "The tool calls a native entry makes and the results it reports.\nOne provider message can carry several of each.",
+      "type": "object",
+      "properties": {
+        "model": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ModelAttribution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "tool_calls": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolCall"
+          }
+        },
+        "tool_results": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ToolResult"
+          }
+        }
+      },
+      "additionalProperties": false
+    },
+    "Availability": {
+      "type": "string",
+      "enum": [
+        "not_uploaded",
+        "retained",
+        "missing",
+        "not_allowed",
+        "too_large",
+        "invalid",
+        "external"
+      ]
+    },
+    "Chat": {
+      "description": "Metadata describes this exporter's chat, before Mash namespaces its IDs.\nTimes, like normalized message times, are Unix milliseconds.",
+      "type": "object",
+      "properties": {
+        "created_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "id": {
+          "type": "string",
+          "maxLength": 256,
+          "minLength": 1
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repository": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "subagent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Subagent"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "updated_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
+      ]
+    },
+    "Coverage": {
+      "description": "Incomplete histories are refused without replacing an earlier good copy.\nAn exporter must not label a truncated or failed read as complete.",
+      "type": "string",
+      "enum": [
+        "complete",
+        "incomplete"
+      ]
+    },
+    "DurationSource": {
+      "description": "Where a duration comes from. `Provider` and `ExecutionBoundaries` are the\nagent's own execution measurements and never use message chronology.\n`MessageBoundaries` is Mash's estimate from the timestamps of the message\nthat made the call and the message carrying its result. It belongs to a\nderived tool row only and is never valid in a recorded `Execution`.",
+      "type": "string",
+      "enum": [
+        "provider",
+        "execution_boundaries",
+        "message_boundaries"
+      ]
+    },
+    "Execution": {
+      "description": "The provider's execution fields for this invocation. Millisecond precision\nis retained independently of the message's display timestamp.",
+      "type": "object",
+      "properties": {
+        "completed_at_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "duration_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "duration_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/DurationSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "started_at_ms": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "status": {
+          "description": "Native status vocabulary, retained verbatim for forward compatibility.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ExecutionStatus"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ExecutionStatus": {
+      "description": "Known lifecycle states with unrecognized provider states retained verbatim.",
+      "type": "string"
+    },
+    "Header": {
+      "type": "object",
+      "properties": {
+        "chat": {
+          "$ref": "#/$defs/Chat"
+        },
+        "coverage": {
+          "$ref": "#/$defs/Coverage"
+        },
+        "exporter": {
+          "description": "Must match the inbox directory, so an exporter cannot claim another's chats.",
+          "type": "string",
+          "maxLength": 64,
+          "minLength": 1,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "version": {
+          "type": "integer",
+          "format": "uint32",
+          "maximum": 1,
+          "minimum": 1
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "exporter",
+        "chat",
+        "coverage"
+      ]
+    },
+    "MessageContext": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "linear"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "root"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "parent"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "id"
+          ]
+        }
+      ]
+    },
+    "MessageOrigin": {
+      "oneOf": [
+        {
+          "description": "Typed by the person, and every message no recorded evidence attributes\nto anything else. Messages in other roles keep this value.",
+          "type": "string",
+          "const": "person"
+        },
+        {
+          "description": "The agent application wrote it itself: hook feedback, skill and command\ntext, host reminders, compaction summaries and interruption markers.",
+          "type": "string",
+          "const": "harness"
+        },
+        {
+          "description": "A background task the agent started reported back.",
+          "type": "string",
+          "const": "notification"
+        },
+        {
+          "description": "Another agent session sent it.",
+          "type": "string",
+          "const": "agent"
+        },
+        {
+          "description": "A program sent it through the agent's SDK or headless mode.",
+          "type": "string",
+          "const": "program"
+        },
+        {
+          "description": "A scheduled task started the turn.",
+          "type": "string",
+          "const": "schedule"
+        }
+      ]
+    },
+    "Metadata": {
+      "type": "object",
+      "properties": {
+        "availability": {
+          "$ref": "#/$defs/Availability"
+        },
+        "bytes": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint64",
+          "minimum": 0
+        },
+        "digest": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "media_type": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "redacted": {
+          "description": "Text is retained as a redacted UTF-8 view, never the original secret-bearing bytes.",
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "media_type",
+        "availability",
+        "redacted"
+      ]
+    },
+    "ModelAttribution": {
+      "description": "A response's reported model and the model requested for its enclosing turn.\nProviders may route a request to another model. Missing identities stay absent.",
+      "type": "object",
+      "properties": {
+        "observed": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "requested": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "NormalizedMessage": {
+      "type": "object",
+      "properties": {
+        "attachments": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Source"
+          }
+        },
+        "content": {
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/MessageContext"
+        },
+        "created_at": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "int64"
+        },
+        "dialogue_text": {
+          "description": "Silver's interpreted visible dialogue. `None` uses canonical text;\nan empty override is context-only. Native hidden turns, tool blocks and\ninjected context are interpreted here, independently of retrieval policy.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "id": {
+          "type": "string"
+        },
+        "ordinal": {
+          "type": "integer",
+          "format": "int64"
+        },
+        "origin": {
+          "description": "Who put a user-role message into the chat, from the provider's own\nrecord. Metadata only: identity, ancestry and dialogue do not depend on it.",
+          "$ref": "#/$defs/MessageOrigin"
+        },
+        "role": {
+          "$ref": "#/$defs/Role"
+        },
+        "tools": {
+          "description": "Structured tool calls and results; their text stays in `content`.",
+          "$ref": "#/$defs/Activity"
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "ordinal",
+        "context",
+        "role",
+        "content"
+      ]
+    },
+    "Role": {
+      "type": "string"
+    },
+    "Source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "retained"
+            },
+            "metadata": {
+              "$ref": "#/$defs/Metadata"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "metadata"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "data": {
+              "type": "string"
+            },
+            "kind": {
+              "type": "string",
+              "const": "base64"
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "media_type",
+            "data"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "file"
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "media_type",
+            "path"
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "external"
+            },
+            "media_type": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "required": [
+            "kind",
+            "name",
+            "media_type"
+          ]
+        }
+      ]
+    },
+    "Subagent": {
+      "description": "What the agent recorded about a chat it started. It is also the marker a\nnode publishes with the chat, so every field is optional on the wire.",
+      "type": "object",
+      "properties": {
+        "depth": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "format": "uint32",
+          "minimum": 0
+        },
+        "finished": {
+          "description": "Only what the agent wrote; absence means unknown, not running.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "label": {
+          "description": "Claude Code's task description or Codex's nickname.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "parent_chat_id": {
+          "description": "The chat that started it, from the same agent on the same machine.\n`None` when the marker names no parent (a Codex review, for example).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "role": {
+          "description": "Claude Code's agent type or Codex's agent role.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "spawn_call_id": {
+          "description": "The parent's tool call that started it (Claude Code's `toolUseId`).",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ToolCall": {
+      "description": "One requested tool invocation.",
+      "type": "object",
+      "properties": {
+        "call_id": {
+          "description": "Links results to this call within the chat.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Execution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "input": {
+          "description": "The provider's arguments, verbatim; a JSON string when the provider\nrecords encoded or free-form arguments."
+        },
+        "name": {
+          "description": "The provider's tool name; absent only where the provider omits it.",
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "ToolResult": {
+      "description": "One reported tool result. Its output stays in the entry's content.",
+      "type": "object",
+      "properties": {
+        "call_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "execution": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Execution"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "is_error": {
+          "description": "Present only where the provider records an error flag.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}

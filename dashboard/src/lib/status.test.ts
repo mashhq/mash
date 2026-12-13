@@ -42,6 +42,18 @@ const body = {
 };
 
 describe("status", () => {
+  it("keeps local exporter errors, and accepts status before exporter reports existed", () => {
+    expect(parseStatus(body).exporters).toEqual([]);
+    const report = {
+      exporter: "reference",
+      checked_at: 12,
+      files: 2,
+      rejected: 1,
+      problems: [{ file: "chat.json", reason: "incomplete history" }],
+      omitted_problems: 0,
+    };
+    expect(parseStatus({ ...body, exporters: [report] }).exporters).toEqual([report]);
+  });
   it("keeps what the settings page shows and drops credential details", () => {
     const status = parseStatus(body);
     expect(status.configuration.providers).toEqual([

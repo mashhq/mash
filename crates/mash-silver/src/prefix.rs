@@ -22,6 +22,8 @@ pub struct Capture {
     /// Digest of all bytes through the last complete record.
     pub digest: String,
     pub resumed: bool,
+    /// Hash state of the verified retained prefix, before any new bytes.
+    pub retained_hash: blake3::Hasher,
     pub proof: Prefix,
 }
 
@@ -64,6 +66,7 @@ pub fn capture_from(
         .map_err(AppError::io)?;
     let mut complete = tempfile::tempfile().map_err(AppError::io)?;
     let mut partial = tempfile::tempfile().map_err(AppError::io)?;
+    let retained_hash = hash.clone();
     copy(&mut source, &mut complete, &mut hash, boundary - start)?;
     let digest = hash.finalize().to_hex().to_string();
     copy(&mut source, &mut partial, &mut hash, length - boundary)?;
@@ -75,6 +78,7 @@ pub fn capture_from(
         boundary,
         digest,
         resumed,
+        retained_hash,
         proof: Prefix {
             identity,
             length,

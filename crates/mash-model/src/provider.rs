@@ -22,6 +22,7 @@ pub enum Provider {
     Copilot,
     Cursor,
     Antigravity,
+    Custom,
 }
 
 /// Enum keys keep configuration and routing exhaustive without duplicating a
@@ -29,6 +30,14 @@ pub enum Provider {
 pub type ProviderRoots = std::collections::BTreeMap<Provider, Vec<std::path::PathBuf>>;
 
 impl Provider {
+    /// The exporter is part of a custom chat's stable, namespaced identity.
+    pub fn exporter(self, chat: &str) -> Option<&str> {
+        if self != Self::Custom {
+            return None;
+        }
+        let name = chat.strip_prefix("custom:")?.split_once(':')?.0;
+        valid_exporter(name).then_some(name)
+    }
     pub const ALL: &[Self] = &[
         Self::ClaudeCode,
         Self::Codex,
@@ -36,6 +45,7 @@ impl Provider {
         Self::Copilot,
         Self::Cursor,
         Self::Antigravity,
+        Self::Custom,
     ];
 
     pub const fn as_str(self) -> &'static str {
@@ -46,8 +56,17 @@ impl Provider {
             Self::Copilot => "copilot",
             Self::Cursor => "cursor",
             Self::Antigravity => "antigravity",
+            Self::Custom => "custom",
         }
     }
+}
+
+pub fn valid_exporter(value: &str) -> bool {
+    (1..=64).contains(&value.len())
+        && value.as_bytes()[0].is_ascii_alphanumeric()
+        && value.bytes().all(|byte| {
+            byte.is_ascii_lowercase() || byte.is_ascii_digit() || matches!(byte, b'-' | b'_')
+        })
 }
 
 impl std::fmt::Display for Provider {
@@ -66,6 +85,7 @@ impl std::str::FromStr for Provider {
             "copilot" => Ok(Self::Copilot),
             "cursor" => Ok(Self::Cursor),
             "antigravity" => Ok(Self::Antigravity),
+            "custom" => Ok(Self::Custom),
             _ => Err(crate::AppError::usage("unsupported provider")),
         }
     }
@@ -100,6 +120,7 @@ mod tests {
             (Provider::Copilot, "copilot"),
             (Provider::Cursor, "cursor"),
             (Provider::Antigravity, "antigravity"),
+            (Provider::Custom, "custom"),
         ];
         assert_eq!(Provider::ALL, Provider::value_variants());
         assert_eq!(Provider::ALL.len(), expected.len());

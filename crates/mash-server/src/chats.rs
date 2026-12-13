@@ -25,7 +25,16 @@ pub(super) async fn list_chats(
     asking: Asking,
     input: Result<Json<crate::chat_catalog::Request>, JsonRejection>,
 ) -> Result<Json<crate::chat_catalog::Page>, ApiError> {
-    let input = json(input)?;
+    let mut input = json(input)?;
+    super::window::require_custom(
+        client.as_deref(),
+        input
+            .provider
+            .contains(&mash_model::provider::Provider::Custom),
+    )?;
+    if !super::window::reads_custom(client.as_deref()) && input.provider.is_empty() {
+        input.provider = super::window::native_providers();
+    }
     input.validate()?;
     let read = Read::of(Operation::ListChats, &input, &["title_contains"], &[]);
     let answer = app.store.list_chats(&id, input).await.map_err(Into::into);
@@ -61,10 +70,11 @@ pub(super) async fn catalog(
     client: Option<Extension<Client>>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<crate::chat_catalog::Chat>>, ApiError> {
-    let mut chats = app
-        .store
-        .catalog(&id, &crate::chat_catalog::Request::default())
-        .await?;
+    let mut input = crate::chat_catalog::Request::default();
+    if !super::window::reads_custom(client.as_deref()) {
+        input.provider = super::window::native_providers();
+    }
+    let mut chats = app.store.catalog(&id, &input).await?;
     chats.sort_by(|a, b| {
         b.metadata
             .updated_at

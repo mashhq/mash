@@ -101,7 +101,10 @@ export async function interpretHistory(
       question,
       consent: true,
       filters: {
-        agents: filters.agent ? [filters.agent] : [],
+        agents: filters.agent
+          ? [filters.agent.startsWith("custom:") ? "custom" : filters.agent]
+          : [],
+        ...(filters.agent.startsWith("custom:") ? { exporters: [filters.agent.slice(7)] } : {}),
         projects: filters.project ? [filters.project] : [],
         nodes: filters.machine ? [filters.machine] : [],
         ...(Number.isFinite(from) ? { from } : {}),

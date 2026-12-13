@@ -69,6 +69,7 @@ fn detect_in(home: &Path, environment: impl Fn(&str) -> Option<PathBuf>) -> Prov
         }
     };
     let candidates = [
+        (Provider::Custom, vec![Some(home.join(".mash/inbox"))]),
         (
             Provider::ClaudeCode,
             vec![

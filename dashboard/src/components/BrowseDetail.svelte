@@ -8,7 +8,7 @@ import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { groupChats, projectLabel, whenLabel } from "../lib/browse";
 import { plainTitle } from "../lib/markdown";
 import { createProjectChoices } from "../lib/projectChoices.svelte";
@@ -119,7 +119,7 @@ function rowHref(chat: ChatSummary): string {
       {#if field !== "agent"}
         <section class="sec"><h2 class="h2"><Icon icon={RobotIcon} size={15} />Agents</h2>
           <div class="card tight tally bd-card">
-            {#each group.agents.slice(0, 6) as [agent, count] (agent)}<a class="li" href={agentHref(agent)}><AgentMark {agent} size="sm" /><b class="g">{agentInfo[agent].name}</b><span class="num">{count.toLocaleString()}</span></a>{/each}
+            {#each group.agents.slice(0, 6) as [agent, count] (agent)}<a class="li" href={agentHref(agent)}><AgentMark {agent} size="sm" /><b class="g">{agentInfo(agent).name}</b><span class="num">{count.toLocaleString()}</span></a>{/each}
           </div>
         </section>
       {/if}

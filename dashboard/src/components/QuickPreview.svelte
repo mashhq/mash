@@ -1,6 +1,6 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { context } from "../lib/api";
 import { agoLabel } from "../lib/browse";
 import { plainTitle } from "../lib/markdown";
@@ -82,7 +82,7 @@ const when = $derived(agoLabel(chat.updatedMs, now));
     {#if position}<span class="qp-n">{position}</span>{/if}
     <div class="qp-said">
       {#if matched}
-        <span class="qp-who">{matched.role === "user" ? "You" : agents[chat.agent].name}</span>
+        <span class="qp-who">{matched.role === "user" ? "You" : agentInfo(chat.agent).name}</span>
         <p><Highlight text={passageAround(saidText(matched), query, 320)} {query} /></p>
       {:else if !around.isPending}
         <!-- Without the message around it, the passage the search returned stands in. -->

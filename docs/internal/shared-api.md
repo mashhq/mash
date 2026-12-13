@@ -78,6 +78,11 @@ protocol 0, a Mash from before protocol versions.
   `base.lineage` to ingestion source deltas. A protocol 2 service rejects
   that unknown field, so the service must upgrade before clients send it;
   protocol 3 services still accept protocol 2 clients' whole lineage.
+  Protocol 4 adds the concrete `custom` provider and exporter selectors.
+  Protocol 3 clients get native chats and search hits, filtered before paging;
+  an analytical source containing custom agents instead requires an upgrade,
+  because silently omitting those rows would claim incomplete history was
+  complete (`window::custom`). Protocol 4 retains protocol 3's contract.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against

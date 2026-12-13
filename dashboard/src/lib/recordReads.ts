@@ -2,7 +2,7 @@
 // when last and which agents, over what the service's usage log holds. No
 // reads is told apart from no log: the service says whether it keeps one
 // (`recording`) and since when its counts run (`since`).
-import { agentNamed, agents } from "./agents";
+import { agentInfo, agentNamed } from "./agents";
 import type { Wire } from "./routes";
 
 export interface RecordReads {
@@ -34,7 +34,7 @@ const times = (count: number): string =>
   `${count.toLocaleString()} ${count === 1 ? "time" : "times"}`;
 const named = (agent: string): string => {
   const known = agentNamed(agent);
-  return known ? agents[known].name : agent;
+  return known ? agentInfo(known).name : agent;
 };
 /** "A", "A and B", "A, B and C". */
 function listed(names: readonly string[]): string {

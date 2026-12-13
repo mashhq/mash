@@ -59,7 +59,10 @@ pub fn lineage_delta(
 /// Sources whose reads mostly grow at the end. Other agents rewrite in place
 /// often enough that a delta would rarely hold; they send whole sources.
 pub fn eligible(provider: Provider) -> bool {
-    matches!(provider, Provider::ClaudeCode | Provider::Codex)
+    matches!(
+        provider,
+        Provider::ClaudeCode | Provider::Codex | Provider::Custom
+    )
 }
 
 impl SourceBase {

@@ -15,6 +15,8 @@ pub(super) struct SearchParams {
     pub(super) q: String,
     /// Comma-separated provider names, such as `claude-code,codex`.
     pub(super) provider: String,
+    /// Comma-separated agent choices: provider names or `custom:EXPORTER`.
+    pub(super) agent: String,
     /// Comma-separated machine (node) IDs.
     pub(super) machine: String,
     /// Comma-separated projects: each a project's key or name, with every
@@ -54,8 +56,10 @@ fn providers(list: &str) -> Result<Vec<crate::provider::Provider>, AppError> {
 /// A query searches messages; an empty one lists the matching chats, newest first.
 pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppError> {
     let provider = providers(&params.provider)?;
+    let agents = agent_choices(&params.agent)?;
     if params.q.trim().is_empty() {
         let input = crate::chat_catalog::Request {
+            agents,
             provider,
             node: split(&params.machine),
             project: split(&params.project),
@@ -67,6 +71,7 @@ pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppErr
         });
     }
     let filters = crate::search_filter::Selection {
+        agents,
         provider,
         node: split(&params.machine),
         project: split(&params.project),
@@ -87,6 +92,23 @@ pub(super) fn search_operation(params: SearchParams) -> Result<Operation, AppErr
         diagnostics: false,
         filters: Box::new(filters),
     })
+}
+
+fn agent_choices(list: &str) -> Result<Option<crate::search_filter::Agents>, AppError> {
+    let values = split(list);
+    if values.is_empty() {
+        return Ok(None);
+    }
+    let mut agents = crate::search_filter::Agents::default();
+    for value in values {
+        if let Some(name) = value.strip_prefix("custom:") {
+            agents.exporters.push(name.to_owned());
+        } else {
+            agents.providers.push(value.parse()?);
+        }
+    }
+    agents.validate()?;
+    Ok(Some(agents))
 }
 
 async fn search(
@@ -119,4 +141,36 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             reads::<core::SearchResponse>("/api/search", "Chats that match a question."),
         ),
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn agent_choices_keep_native_and_exported_alternatives_before_search_and_paging() {
+        for query in ["", "hello"] {
+            let operation = search_operation(SearchParams {
+                q: query.into(),
+                agent: "codex,custom:reference".into(),
+                ..Default::default()
+            })
+            .unwrap();
+            let choices = match operation {
+                Operation::ListChats { input, .. } => input.agents.unwrap(),
+                Operation::Search { filters, .. } => filters.agents.unwrap(),
+                _ => panic!("expected a history read"),
+            };
+            assert!(choices.matches(crate::provider::Provider::Codex, "native"));
+            assert!(choices.matches(crate::provider::Provider::Custom, "custom:reference:chat"));
+            assert!(!choices.matches(crate::provider::Provider::Custom, "custom:other:chat"));
+        }
+        assert!(
+            search_operation(SearchParams {
+                agent: "custom:../other".into(),
+                ..Default::default()
+            })
+            .is_err()
+        );
+    }
 }

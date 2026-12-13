@@ -1,6 +1,6 @@
 <script lang="ts">
 import { Switch } from "$lib/components/ui/switch";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { whenLabel } from "../lib/browse";
 import { agentHref } from "../lib/route.svelte";
 import type { Agent } from "../lib/types";
@@ -52,11 +52,11 @@ const status = $derived(
   <span class="ac-h">
     <AgentMark {agent} />
     <span class="ac-n">
-      <a class="ac-a" href={agentHref(agent)}><b>{agentInfo[agent].name}</b></a>
+      <a class="ac-a" href={agentHref(agent)}><b>{agentInfo(agent).name}</b></a>
       {#if status}<span class="ac-s {status.tone}"><ToneIcon tone={status.tone === "ok" ? "ok" : "idle"} size={12} />{status.words}</span>{/if}
     </span>
     {#if onindex && setting}
-      <Switch class="relative z-1 ml-auto min-h-0 flex-none self-start" aria-label="Index {agentInfo[agent].name} on this machine" disabled={busy} bind:checked={() => setting.indexed, (on) => onindex(on)} />
+      <Switch class="relative z-1 ml-auto min-h-0 flex-none self-start" aria-label="Index {agentInfo(agent).name} on this machine" disabled={busy} bind:checked={() => setting.indexed, (on) => onindex(on)} />
     {/if}
   </span>
   <span class="ac-c">

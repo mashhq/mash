@@ -21,11 +21,28 @@ pub(super) async fn source(
     client: Option<Extension<super::window::Client>>,
     Json(input): Json<analytics::SourceQuery>,
 ) -> Result<Json<analytics::Dataset>, ApiError> {
+    super::window::require_custom(
+        client.as_deref(),
+        input.selection.as_ref().is_some_and(|selection| {
+            selection.exporters.is_some()
+                || selection
+                    .agents
+                    .as_ref()
+                    .is_some_and(|agents| agents.contains(&mash_model::provider::Provider::Custom))
+        }),
+    )?;
     let mut result = app
         .store
         .history()
         .analytics_source(&identity, &nodes(&app, &identity), &input)
         .await?;
+    super::window::require_custom(
+        client.as_deref(),
+        result
+            .chats
+            .iter()
+            .any(|chat| chat.agent == mash_model::provider::Provider::Custom),
+    )?;
     super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);
     Ok(Json(result))
 }
@@ -54,6 +71,13 @@ pub(super) async fn catalog(
         .history()
         .analytics_catalog(&identity, &nodes(&app, &identity), &input)
         .await?;
+    if !super::window::reads_custom(client.as_deref()) {
+        let before = result.chats.len();
+        result
+            .chats
+            .retain(|chat| chat.agent != mash_model::provider::Provider::Custom);
+        result.truncated |= result.chats.len() != before;
+    }
     super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);
     Ok(Json(result))
 }
@@ -75,8 +99,12 @@ pub(super) async fn query(
     ))
 }
 
-pub(super) async fn builder_catalog() -> Json<analytics::builder::Catalog> {
-    Json(analytics::builder::catalog())
+pub(super) async fn builder_catalog(
+    client: Option<Extension<super::window::Client>>,
+) -> Json<analytics::builder::Catalog> {
+    let mut catalog = analytics::builder::catalog();
+    super::window::fit_builder_catalog(client.as_deref(), &mut catalog);
+    Json(catalog)
 }
 
 /// A request that is JSON but not a builder request is the caller's mistake

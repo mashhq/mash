@@ -8,7 +8,7 @@
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { Tip } from "$lib/components/ui/tooltip";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { projectLabel } from "../lib/browse";
 import type { Agent } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
@@ -33,7 +33,7 @@ let {
 
 <span class="cpl">
   {#if agent}
-    <Tip text="Agent: {agents[agent].name}" passive>{#snippet children(tip)}<span {...tip} class="cpl-i" data-place="agent">{#if !led}<AgentMark {agent} size="sm" />{/if}{agents[agent].name}</span>{/snippet}</Tip>
+    <Tip text="Agent: {agentInfo(agent).name}" passive>{#snippet children(tip)}<span {...tip} class="cpl-i" data-place="agent">{#if !led}<AgentMark {agent} size="sm" />{/if}{agentInfo(agent).name}</span>{/snippet}</Tip>
   {/if}
   {#if machine}
     <Tip text="Machine: {machine}" passive>{#snippet children(tip)}<span {...tip} class="cpl-i" data-place="machine"><span class="cpl-g" aria-hidden="true"><MachineIcon {machine} {size} /></span>{machine}</span>{/snippet}</Tip>

@@ -13,7 +13,7 @@ import ClockIcon from "phosphor-svelte/lib/ClockIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
 import { onThisMachine } from "../lib/openIn";
@@ -129,7 +129,7 @@ const tiles = $derived([
     label: "Agents",
     icon: RobotIcon,
     value: providers.length.toLocaleString(),
-    sub: providers.length > 1 && mostUsed ? `${agentInfo[mostUsed].name} most used` : "",
+    sub: providers.length > 1 && mostUsed ? `${agentInfo(mostUsed).name} most used` : "",
     href: "#/agents",
   },
 ]);

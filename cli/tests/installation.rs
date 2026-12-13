@@ -185,7 +185,7 @@ fn installation_lists_provider_setup_without_claiming_missing_sources_are_connec
             .args(["status", "--installation"]),
     );
     let providers = report["resources"]["providers"].as_array().unwrap();
-    assert_eq!(providers.len(), 6);
+    assert_eq!(providers.len(), mash_model::provider::Provider::ALL.len());
     let codex = providers
         .iter()
         .find(|provider| provider["provider"] == "codex")

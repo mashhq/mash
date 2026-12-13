@@ -11,6 +11,8 @@ export interface InsightFilters {
 export type InsightGroup = "week" | "agent" | "project" | "machine";
 export type InsightMeasure = "conversations" | "messages";
 const dialogue = "coalesce(m.dialogue_text, m.content)";
+const agentColumn =
+  "CASE WHEN c.agent = 'custom' THEN concat('custom:', split_part(c.id, ':', 2)) ELSE c.agent END";
 
 /** The last ninety days and today, as days in the home time zone. */
 export function defaultInsightFilters(timeZone: string): InsightFilters {
@@ -52,8 +54,13 @@ function where(
     ["machine", machineColumn],
   ] as const) {
     if (filters[name]) {
-      conditions.push(`${column} = $${name}`);
-      parameters[name] = filters[name];
+      if (name === "agent" && filters.agent.startsWith("custom:")) {
+        conditions.push("c.agent = 'custom' AND split_part(c.id, ':', 2) = $exporter");
+        parameters.exporter = filters.agent.slice(7);
+      } else {
+        conditions.push(`${column} = $${name}`);
+        parameters[name] = filters[name];
+      }
     }
   }
   return { clause: conditions.join("\n  AND "), parameters };
@@ -72,12 +79,12 @@ export function activityQuery(
     group === "week" ? { ...filtered.parameters, time_zone: timeZone } : filtered.parameters;
   const groups = {
     week: "to_char(date_trunc('week', timezone(CAST($time_zone AS TEXT), c.started_at)), 'YYYY-MM-DD')",
-    agent: "c.agent",
+    agent: agentColumn,
     project: "coalesce(c.project, 'Unknown project')",
     machine: "c.node",
   };
   const messages = measure === "messages";
-  const split = group === "week" ? ", c.agent AS agent" : "";
+  const split = group === "week" ? `, ${agentColumn} AS agent` : "";
   return {
     sql: `SELECT ${groups[group]} AS ${group}${split},\n       count(*) AS ${measure}\nFROM chats c${messages ? "\nJOIN messages m ON m.source_id = c.source_id AND m.chat_id = c.id" : ""}\nWHERE ${clause}\nGROUP BY ${group === "week" ? "1, 2" : "1"}\nORDER BY 1`,
     parameters,

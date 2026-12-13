@@ -104,6 +104,26 @@ fn interpretation_caps_unicode_and_total_content_truthfully() {
 }
 
 #[test]
+fn interpretation_keeps_exporter_namespaces_separate() {
+    let mut dataset = dataset();
+    dataset.chats[0].agent = mash_model::provider::Provider::Custom;
+    dataset.chats[0].id = "custom:reference:chat".into();
+    for message in &mut dataset.messages {
+        message.chat_id = dataset.chats[0].id.clone();
+    }
+    for (exporter, count) in [("reference", 2), ("other", 0)] {
+        let selected = selection::select(
+            &dataset,
+            &Filters {
+                exporters: vec![exporter.into()],
+                ..Default::default()
+            },
+        );
+        assert_eq!(selected.matched, count);
+    }
+}
+
+#[test]
 fn interpretation_rejects_fabricated_or_cross_source_evidence() {
     let selected = selection::select(&dataset(), &Filters::default());
     selection::validate(&mut interpretation(), Kind::RepeatedInstructions, &selected).unwrap();

@@ -8,7 +8,7 @@ import TrashIcon from "phosphor-svelte/lib/TrashIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import { tick } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents, paintMark } from "../lib/agents";
+import { agentInfo, agents, paintMark } from "../lib/agents";
 import { asset } from "../lib/asset";
 import { answer, assistantOptions, linkify, type OpenChat, PASSAGE } from "../lib/assistant";
 import { chipIcon as icon } from "../lib/chipIcon";
@@ -230,9 +230,9 @@ function chips(node: HTMLElement): { destroy(): void } {
       const chat = catalogue.data?.all.find((entry) => entry.id === id);
       if (!chat) continue;
       const mark = document.createElement("span");
-      paintMark(mark, agents[chat.agent]);
+      paintMark(mark, agentInfo(chat.agent));
       link.prepend(mark);
-      link.title = `${plainTitle(chat.title)} · ${agents[chat.agent].name}`;
+      link.title = `${plainTitle(chat.title)} · ${agentInfo(chat.agent).name}`;
     }
   };
   draw();
@@ -260,7 +260,7 @@ function dress(node: HTMLElement): void {
     if (href.startsWith("#/agent/")) {
       const agent = decodeURIComponent(href.slice(8).split("?", 1)[0] ?? "");
       if (agent in agents) {
-        const known = agents[agent as keyof typeof agents];
+        const known = agentInfo(agent as keyof typeof agents);
         const mark = document.createElement("span");
         paintMark(mark, known);
         link.prepend(mark);

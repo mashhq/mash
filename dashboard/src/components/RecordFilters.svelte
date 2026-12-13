@@ -8,7 +8,7 @@ import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import SealCheckIcon from "phosphor-svelte/lib/SealCheckIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { navigate } from "../lib/navigation";
 import { label, states } from "../lib/records";
@@ -73,7 +73,7 @@ function submit(event: SubmitEvent): void {
     {#snippet icon()}<Icon icon={SealCheckIcon} size={15} />{/snippet}
     {#snippet optionIcon(value: string)}{#if value === "candidate"}<Icon icon={CircleDashedIcon} size={15} />{:else}<Icon icon={SealCheckIcon} size={15} />{/if}{/snippet}
   </FilterMenu>
-  <FilterMenu label={isAgent(agent) ? agents[agent].name : "any agent"} active={!!agent} draft={agent !== was("agent")} options={[{ value: "", label: "any agent" }, ...Object.entries(agents).map(([value, info]) => ({ value, label: info.name }))]} selected={[agent]} choose={(value) => (agent = value)}>
+  <FilterMenu label={isAgent(agent) ? agentInfo(agent).name : "any agent"} active={!!agent} draft={agent !== was("agent")} options={[{ value: "", label: "any agent" }, ...Object.entries(agents).map(([value, info]) => ({ value, label: info.name }))]} selected={[agent]} choose={(value) => (agent = value)}>
     {#snippet icon()}{#if isAgent(agent)}<AgentMark {agent} size="sm" />{:else}<Icon icon={RobotIcon} size={15} />{/if}{/snippet}
     {#snippet optionIcon(value: string)}{#if isAgent(value)}<AgentMark agent={value} size="sm" />{:else}<Icon icon={RobotIcon} size={15} />{/if}{/snippet}
   </FilterMenu>

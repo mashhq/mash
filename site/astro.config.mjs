@@ -299,6 +299,10 @@ export default defineConfig({
               slug: "supported-agents",
             },
             {
+              label: "Custom agents",
+              slug: "custom-agents",
+            },
+            {
               label: "Mash plugin",
               translations: {
                 es: "Complemento de Mash",

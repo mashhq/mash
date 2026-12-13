@@ -13,7 +13,7 @@ import StopIcon from "phosphor-svelte/lib/StopIcon";
 import UploadSimpleIcon from "phosphor-svelte/lib/UploadSimpleIcon";
 import { onDestroy } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { browse, isAgent } from "../lib/api";
 import { agoLabel, groupChats, projectLabel } from "../lib/browse";
 import { type BulkFormat, chatKey, exportChats, saveBlob } from "../lib/bulkExport";
@@ -71,7 +71,7 @@ const filtered = $derived(
 const options = $derived({
   agents: groupChats(chats, (chat) => chat.agent).map((group) => ({
     value: group.key,
-    label: isAgent(group.key) ? agentInfo[group.key].name : group.key,
+    label: isAgent(group.key) ? agentInfo(group.key).name : group.key,
     count: group.chats.length,
   })),
   machines: groupChats(chats, (chat) => chat.machine).map((group) => ({
@@ -110,7 +110,7 @@ function chipLabel(field: Field, noun: string): string {
   if (picked.length > 1) return `${picked.length} ${noun}s`;
   const [only] = picked;
   if (only === undefined) return `any ${noun}`;
-  if (field === "agents") return isAgent(only) ? agentInfo[only].name : only;
+  if (field === "agents") return isAgent(only) ? agentInfo(only).name : only;
   return field === "projects" ? projectLabel(only) : only;
 }
 function setIncluded(key: string, included: boolean): void {

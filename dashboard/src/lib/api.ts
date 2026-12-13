@@ -1,3 +1,4 @@
+import { customAgent, isAgent as validAgent } from "./agents";
 import { attachments, type Source } from "./attachments";
 import { projectLabel } from "./browse";
 import { matchedChapter } from "./matchedChapter";
@@ -40,7 +41,7 @@ export interface MessagePage {
 }
 
 export function isAgent(value: string): value is Agent {
-  return ["claude-code", "codex", "opencode", "copilot", "cursor", "antigravity"].includes(value);
+  return validAgent(value);
 }
 function date(value: number | undefined): string {
   return value === undefined ? "Time unknown" : new Date(value).toLocaleString();
@@ -66,7 +67,7 @@ export function summaryOf(row: Wire["Chat"] | Wire["ChatHit"], localNode: string
     id: row.chat_id,
     // A subagent is named for its task rather than for the brief it was given.
     title: marker?.label || row.title || "Untitled chat",
-    agent: row.provider,
+    agent: row.provider === "custom" ? customAgent(row.chat_id) : row.provider,
     machine: row.node_id ?? localNode,
     project: row.project ?? "",
     projectKey: row.project_key ?? row.project ?? "",
@@ -185,7 +186,7 @@ export async function search(
 ): Promise<SearchPage> {
   const params = new URLSearchParams({
     q: applied.query,
-    provider: applied.agents.join(","),
+    agent: applied.agents.join(","),
     machine: applied.machines.join(","),
     project: applied.projects.join(","),
     offset: String(applied.offset),

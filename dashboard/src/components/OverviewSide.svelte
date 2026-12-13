@@ -8,7 +8,7 @@ import CircleDashedIcon from "phosphor-svelte/lib/CircleDashedIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo, agentNamed } from "../lib/agents";
+import { agentInfo, agentNamed } from "../lib/agents";
 import type { Group } from "../lib/browse";
 import { whenLabel } from "../lib/browse";
 import { createMachineEvidence } from "../lib/machineEvidence.svelte";
@@ -56,7 +56,7 @@ function source(record: NativeRecord) {
   return {
     kind: revision.details.kind,
     agent,
-    who: agent ? agentInfo[agent].name : revision.recordedBy,
+    who: agent ? agentInfo(agent).name : revision.recordedBy,
     when: whenLabel(revision.recordedAt, now),
   };
 }
@@ -113,7 +113,7 @@ function state(machine: string): { words: string; title: string } {
       <div class="os-agents">
         {#each providers as provider (provider.key)}
           {@const agent = provider.chats[0]?.agent}
-          {#if agent}<a class="os-card os-agent" href={agentHref(agent)}><AgentMark {agent} size="sm" /><span class="os-at"><b>{agentInfo[agent].name}</b><span class="os-u">{provider.chats.length.toLocaleString()} chats</span></span><span class="os-n">{provider.chats.length.toLocaleString()}</span></a>{/if}
+          {#if agent}<a class="os-card os-agent" href={agentHref(agent)}><AgentMark {agent} size="sm" /><span class="os-at"><b>{agentInfo(agent).name}</b><span class="os-u">{provider.chats.length.toLocaleString()} chats</span></span><span class="os-n">{provider.chats.length.toLocaleString()}</span></a>{/if}
         {/each}
       </div>
     </section>

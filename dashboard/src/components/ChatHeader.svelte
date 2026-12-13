@@ -12,7 +12,7 @@ import SidebarSimpleIcon from "phosphor-svelte/lib/SidebarSimpleIcon";
 import Icon from "$lib/components/Icon.svelte";
 import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 import { Tip } from "$lib/components/ui/tooltip";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { whenLabel } from "../lib/browse";
 import type { ExportFormat } from "../lib/export";
 import { plainTitle } from "../lib/markdown";
@@ -107,7 +107,7 @@ const age = $derived.by(() => {
       <h1 class="h1">{chat ? plainTitle(chat.title) : `Chat ${id.slice(-8)}`}</h1>
       <div class="mts chat-m">
         {#if chat}
-          <a class="ch-a" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}</a>
+          <a class="ch-a" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}</a>
           <a class="ch-a" href={machineHref(chat.machine)}>{chat.machine}</a>
           {#if chat.project}<a class="ch-a ch-p" href={projectHref(chat.projectKey || chat.project)} title={chat.project}>{folder}</a>{/if}
           <SubagentState {chat} />

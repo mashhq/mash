@@ -138,6 +138,7 @@ pub(super) fn selection(
         end: input.end.as_deref().map(timestamp).transpose()?,
         projects: input.projects.clone(),
         agents: input.agents.clone(),
+        exporters: input.exporters.clone(),
         sources: input.sources.clone(),
         exclude_subagents: input.exclude_subagents || options.controls.exclude_subagents,
     };

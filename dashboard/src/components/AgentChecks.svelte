@@ -1,6 +1,6 @@
 <script lang="ts">
 import { type Setup, setupChain } from "../lib/agentSetup";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import type { Tone } from "../lib/tone";
 import AgentMark from "./AgentMark.svelte";
 import ToneIcon from "./ToneIcon.svelte";
@@ -21,7 +21,7 @@ const absent = $derived(setup.agents.filter((agent) => !agent.expected));
 
 {#each expected as agent (agent.agent)}
   <div class="ac">
-    <p class="ac-n"><AgentMark agent={agent.agent} size="sm" /><strong>{agents[agent.agent].name}</strong></p>
+    <p class="ac-n"><AgentMark agent={agent.agent} size="sm" /><strong>{agentInfo(agent.agent).name}</strong></p>
     <ul>
       {#each setupChain(agent) as part (part.label)}
         <li>
@@ -34,7 +34,7 @@ const absent = $derived(setup.agents.filter((agent) => !agent.expected));
     </ul>
   </div>
 {/each}
-{#if absent.length}<p class="meta">Not set up on this machine: {absent.map((agent) => agents[agent.agent].name).join(", ")}.</p>{/if}
+{#if absent.length}<p class="meta">Not set up on this machine: {absent.map((agent) => agentInfo(agent.agent).name).join(", ")}.</p>{/if}
 
 <style>
   .ac {

@@ -1,5 +1,12 @@
 /** The agent that produced a chat; matches mash's provider names. */
-export type Agent = "claude-code" | "codex" | "opencode" | "copilot" | "cursor" | "antigravity";
+export type NativeAgent =
+  | "claude-code"
+  | "codex"
+  | "opencode"
+  | "copilot"
+  | "cursor"
+  | "antigravity";
+export type Agent = NativeAgent | "custom" | `custom:${string}`;
 
 export interface ChatSummary {
   readonly id: string;

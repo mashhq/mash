@@ -12,7 +12,7 @@ import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import { untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { browse, isAgent, search } from "../lib/api";
 import { asset } from "../lib/asset";
 import { groupChats } from "../lib/browse";
@@ -72,7 +72,7 @@ const chats = $derived(catalogue.data?.chats ?? []);
 const options = $derived({
   agent: groupChats(chats, (chat) => chat.agent).map((group) => ({
     value: group.key,
-    label: isAgent(group.key) ? agentInfo[group.key].name : group.key,
+    label: isAgent(group.key) ? agentInfo(group.key).name : group.key,
     count: group.chats.length,
   })),
   machine: groupChats(chats, (chat) => chat.machine).map((group) => ({

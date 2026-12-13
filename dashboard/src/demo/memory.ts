@@ -1,3 +1,4 @@
+import { providerOf } from "../lib/agents";
 import type { Answer, Changed, Sent, Wire } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { recordReads } from "./memoryInsights";
@@ -30,7 +31,8 @@ function savedAt(entry: Entry, now: number): number {
 }
 /** The agent of the chat a memory quotes. */
 function agentOf(entry: Entry): Wire["Provider"] | null {
-  return chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null;
+  const agent = chats.find((chat) => chat.id === entry.source.chat)?.agent;
+  return agent ? providerOf(agent) : null;
 }
 /** The project a memory's scope belongs to, when it names one. */
 function projectOf(entry: Entry): { project?: Wire["ProjectReference"] } {
@@ -210,7 +212,7 @@ export function recordQueue(params: URLSearchParams, now: number): Answer<"/api/
           records: [
             {
               record: record(entry, now),
-              agent: chats.find((chat) => chat.id === entry.source.chat)?.agent ?? null,
+              agent: agentOf(entry),
               valid_from: saved(entry),
               actions: ["keep" as const, "withdraw" as const],
             },

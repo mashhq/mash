@@ -124,6 +124,7 @@ export function parseThemeOptions(value: unknown): ThemeOptions {
       end: selection.end == null ? null : text(selection.end),
       projects: selection.projects == null ? null : list(selection.projects).map(text),
       agents: selection.agents == null ? null : list(selection.agents).map(text),
+      ...(selection.exporters == null ? {} : { exporters: list(selection.exporters).map(text) }),
       sources: selection.sources == null ? null : list(selection.sources).map(text),
     },
   };
@@ -423,7 +424,7 @@ export async function themeCatalog(
         source_id: text(row.source_id),
         id: text(row.id),
         title: row.title == null ? "Untitled chat" : text(row.title) || "Untitled chat",
-        agent: text(row.agent),
+        agent: row.agent === "custom" ? customAgent(text(row.id)) : text(row.agent),
         project: row.project == null ? null : text(row.project),
         started_at: row.started_at == null ? null : new Date(numeric(row.started_at)).toISOString(),
         updated_at: row.updated_at == null ? null : new Date(numeric(row.updated_at)).toISOString(),
@@ -431,3 +432,5 @@ export async function themeCatalog(
     }),
   };
 }
+
+import { customAgent } from "./agents";

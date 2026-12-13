@@ -8,7 +8,7 @@ import LightbulbIcon from "phosphor-svelte/lib/LightbulbIcon";
 import TerminalIcon from "phosphor-svelte/lib/TerminalIcon";
 import { tick, untrack } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { transcript } from "../lib/api";
 import { ChatReading, toBottom } from "../lib/chatReading.svelte";
 import { collectChat, type ExportFormat, exportChat, type ReadPage } from "../lib/export";
@@ -393,7 +393,7 @@ const prompts = $derived(
       {/snippet}
       <!-- Who speaks: the agent's name at the start of each of its turns. -->
       {#snippet who()}
-        <p class="tv-who">{#if chat}<AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}{:else}Agent{/if}</p>
+        <p class="tv-who">{#if chat}<AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}{:else}Agent{/if}</p>
       {/snippet}
       {#each items as item, index (item.kind === "message" ? item.message.id : item.messages[0]?.id)}
         {#if startsAgentTurn(items, index)}{@render who()}{/if}

@@ -347,6 +347,16 @@ the source is read again. `ParserCacheOldManifest` omits invalidation before
 replacement, and `ParserCacheEarlyManifest` publishes an append before its
 log: both must violate `Recoverable`.
 
+The custom inbox's normalized append cache
+(`crates/mash-silver/src/inbox/resume.rs`) uses these same durable steps.
+Its manifest names the last source commit and its normalized log length;
+source bytes after that commit are read again until published. Retained
+source bytes are verified through the shared `prefix::capture_from` proof.
+The inbox's cut-point and rewritten-prefix tests exercise this mapping;
+the model does not prove the interchange decoder or exporter correctness.
+Schema 42 only extends the chat-provider constraint and replaces the writer
+guard in the existing transactional migration; it adds no persistence step.
+
 The model has one writer (the upload queue's existing lock), two abstract
 records with two possible values, atomic file replacement and successful
 file and directory synchronization. It checks safety, not liveness, source

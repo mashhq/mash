@@ -6,7 +6,7 @@ import { Checkbox } from "$lib/components/ui/checkbox";
 import * as Dialog from "$lib/components/ui/dialog";
 import * as Select from "$lib/components/ui/select";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { agents } from "../lib/agents";
+import { agentInfo, agents, isAgent } from "../lib/agents";
 import { stableRead } from "../lib/queries";
 import { filterSelection } from "../lib/themeScope";
 import { type ThemeOptions, type ThemeSource, themeCatalog, type UnitRef } from "../lib/themes";
@@ -49,7 +49,9 @@ $effect(() => {
     since: selection.start ? dayOf(Date.parse(selection.start), timeZone) : "",
     until: selection.end ? dayOf(Date.parse(selection.end) - 1, timeZone) : "",
     project: selection.projects?.[0] ?? "",
-    agent: selection.agents?.[0] ?? "",
+    agent: selection.exporters?.[0]
+      ? `custom:${selection.exporters[0]}`
+      : (selection.agents?.[0] ?? ""),
     machine: "",
   };
   source = selection.sources?.[0] ?? "";
@@ -73,6 +75,11 @@ const chats = $derived(
     .map((chat) => ({ ...chat, chat_id: chat.id })),
 );
 const machines = $derived(choices.data?.sources ?? sources);
+const agentChoices = $derived(
+  [...new Set([...Object.keys(agents), ...(choices.data?.chats ?? []).map((chat) => chat.agent)])]
+    .filter(isAgent)
+    .sort(),
+);
 function includes(ref: UnitRef): boolean {
   return selected.some((item) => item.source_id === ref.source_id && item.chat_id === ref.chat_id);
 }
@@ -106,7 +113,7 @@ function apply(): void {
     <div class="filters">
       <label>From<input type="date" bind:value={filters.since} /></label><label>Through<input type="date" bind:value={filters.until} /></label>
       <label>Project<input placeholder="All projects" bind:value={filters.project} /></label>
-      <label>Agent<Select.Root type="single" bind:value={filters.agent}><Select.Trigger aria-label="Agent">{Object.entries(agents).find(([id]) => id === filters.agent)?.[1].name ?? "All agents"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All agents" />{#each Object.entries(agents) as [id, agent] (id)}<Select.Item value={id} label={agent.name} />{/each}</Select.Content></Select.Root></label>
+      <label>Agent<Select.Root type="single" bind:value={filters.agent}><Select.Trigger aria-label="Agent">{isAgent(filters.agent) ? agentInfo(filters.agent).name : "All agents"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All agents" />{#each agentChoices as agent (agent)}<Select.Item value={agent} label={agentInfo(agent).name} />{/each}</Select.Content></Select.Root></label>
       <label>Machine<Select.Root type="single" bind:value={source}><Select.Trigger aria-label="Machine">{machines.find((item) => item.id === source)?.node ?? "All machines"}</Select.Trigger><Select.Content class="z-80"><Select.Item value="" label="All machines" />{#each machines as item (item.id)}<Select.Item value={item.id} label={item.node} />{/each}</Select.Content></Select.Root></label>
     </div>
     {#if mode === "all"}<p>Dates are in {zoneName(timeZone)}.</p>{/if}

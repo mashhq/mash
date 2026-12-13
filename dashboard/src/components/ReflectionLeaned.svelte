@@ -1,7 +1,7 @@
 <script lang="ts">
 import CaretRightIcon from "phosphor-svelte/lib/CaretRightIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agentNamed, agents } from "../lib/agents";
+import { agentInfo, agentNamed, agents } from "../lib/agents";
 import type { LeanedOn } from "../lib/reflection";
 import { chatHref, recordHref } from "../lib/route.svelte";
 import { kindFallback, kindTint } from "../lib/topicIcons";
@@ -15,7 +15,7 @@ import TopicTile from "./TopicTile.svelte";
 let { leaned }: { leaned: readonly LeanedOn[] } = $props();
 const named = (agent: string): string => {
   const known = agentNamed(agent);
-  return known ? agents[known].name : agent;
+  return known ? agentInfo(known).name : agent;
 };
 const times = (count: number) => `${count.toLocaleString()} ${count === 1 ? "time" : "times"}`;
 </script>

@@ -12,6 +12,9 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR c.project IN (SELECT jsonb_array_elements_text($2->'selection'->'projects')))
       AND ($2->'selection'->'agents' IS NULL OR $2->'selection'->'agents'='null'::jsonb
            OR c.agent IN (SELECT jsonb_array_elements_text($2->'selection'->'agents')))
+      AND ($2->'selection'->'exporters' IS NULL OR $2->'selection'->'exporters'='null'::jsonb
+           OR (c.agent='custom' AND split_part(c.id,':',2) IN
+               (SELECT jsonb_array_elements_text($2->'selection'->'exporters'))))
       AND (NOT coalesce(($2->'selection'->>'exclude_subagents')::boolean,false) OR NOT c.is_subagent)
       AND ($2->'selection'->'chats' IS NULL OR $2->'selection'->'chats'='null'::jsonb
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'chats') ref

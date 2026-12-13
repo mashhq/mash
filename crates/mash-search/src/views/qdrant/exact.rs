@@ -11,6 +11,7 @@ const MAX_CANDIDATES: usize = 10_000;
 const FIELDS: &[&str] = &[
     "node_id",
     "provider",
+    "exporter",
     "role",
     "chat_id",
     "project",

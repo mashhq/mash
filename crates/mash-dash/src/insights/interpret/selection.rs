@@ -37,6 +37,13 @@ pub fn select(dataset: &Dataset, filters: &Filters) -> Selection {
         .filter(|chat| sources.contains(chat.source_id.as_str()))
         .filter(|chat| filters.agents.is_empty() || filters.agents.contains(&chat.agent))
         .filter(|chat| {
+            filters.exporters.is_empty()
+                || chat
+                    .agent
+                    .exporter(&chat.id)
+                    .is_some_and(|name| filters.exporters.iter().any(|wanted| wanted == name))
+        })
+        .filter(|chat| {
             filters.projects.is_empty()
                 || chat
                     .project

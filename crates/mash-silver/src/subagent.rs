@@ -38,7 +38,7 @@ impl Origin {
 
 /// What the agent recorded about a chat it started. It is also the marker a
 /// node publishes with the chat, so every field is optional on the wire.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Subagent {
     /// The chat that started it, from the same agent on the same machine.

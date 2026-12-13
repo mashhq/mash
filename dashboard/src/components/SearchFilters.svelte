@@ -10,7 +10,7 @@ import SortAscendingIcon from "phosphor-svelte/lib/SortAscendingIcon";
 import SortDescendingIcon from "phosphor-svelte/lib/SortDescendingIcon";
 import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { isAgent } from "../lib/api";
 import { projectLabel } from "../lib/browse";
 import { navigate } from "../lib/navigation";
@@ -89,7 +89,7 @@ function chipLabel(field: Field, noun: string): string {
   if (chosen.length > 1) return `${chosen.length} ${noun}s`;
   const [only] = chosen;
   if (only === undefined) return `any ${noun}`;
-  if (field === "agents") return isAgent(only) ? agentInfo[only].name : only;
+  if (field === "agents") return isAgent(only) ? agentInfo(only).name : only;
   return field === "projects" ? projectLabel(only) : only;
 }
 const changed = (field: Field) =>

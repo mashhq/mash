@@ -50,6 +50,7 @@ class QueryScope(Record):
     end: int | None = None
     projects: list[str] | None = None
     agents: list[str] | None = None
+    exporters: list[str] | None = None
     sources: list[str] | None = None
     exclude_subagents: bool = False
 
@@ -87,6 +88,14 @@ class Chat(Record):
     # The agent's own name for what started it: Codex's `source` (`exec`),
     # Claude Code's `entrypoint` (`sdk-cli`).
     started_via: str | None = None
+
+    @property
+    def exporter(self) -> str | None:
+        """The custom exporter named by this chat's stable identity, if any."""
+        if self.agent != "custom" or not self.id.startswith("custom:"):
+            return None
+        name, separator, _ = self.id.removeprefix("custom:").partition(":")
+        return name if separator else None
 
 
 class Message(Record):

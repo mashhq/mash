@@ -9,7 +9,6 @@
 522 crates/mash-fleet/src/inventory.rs
 683 crates/mash-mcp/src/lib.rs
 501 crates/mash-search/src/views/materialize.rs
-1136 crates/mash-search/src/views/qdrant/api.rs
-604 crates/mash-search/src/views/qdrant/views.rs
+1120 crates/mash-search/src/views/qdrant/api.rs
 547 crates/mash-silver/src/opencode.rs
 650 tools/ux-session.py

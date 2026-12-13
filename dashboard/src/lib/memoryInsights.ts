@@ -3,7 +3,7 @@
 // asked for, how long since each record was asked for or confirmed, and the
 // recalls that found nothing. Every mark keeps the records behind it, so
 // choosing one lists them. Days and weeks are the home time zone's.
-import { agentNamed, agents } from "./agents";
+import { agentInfo, agentNamed } from "./agents";
 import type { ChartPoint } from "./insightChart";
 import type { UsageLog } from "./memoryQueries";
 import type { MemoryData, Miss, ReadCount, SavedRecord } from "./memoryRows";
@@ -20,7 +20,7 @@ const OTHER = "Other";
 /** An agent's name as the dashboard writes it; a program Mash does not know keeps its own. */
 export function agentLabel(agent: string): string {
   const known = agentNamed(agent);
-  return known ? agents[known].name : agent;
+  return known ? agentInfo(known).name : agent;
 }
 
 /** A record that still applies: not replaced and not withdrawn. */

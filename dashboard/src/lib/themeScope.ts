@@ -149,7 +149,8 @@ export function filterSelection(
     start: filters.since ? instant(filters.since) : null,
     end: filters.until && instant(filters.until) ? instant(addDays(filters.until, 1)) : null,
     projects: filters.project ? [filters.project] : null,
-    agents: filters.agent ? [filters.agent] : null,
+    agents: filters.agent ? [filters.agent.startsWith("custom:") ? "custom" : filters.agent] : null,
+    ...(filters.agent.startsWith("custom:") ? { exporters: [filters.agent.slice(7)] } : {}),
     sources: source ? [source] : null,
   };
 }

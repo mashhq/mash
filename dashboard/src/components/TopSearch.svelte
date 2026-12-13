@@ -10,7 +10,7 @@ import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { groupChats, projectLabel } from "../lib/browse";
 import { createLiveSearch } from "../lib/liveSearch.svelte";
 import { navigate } from "../lib/navigation";
@@ -47,7 +47,7 @@ const tags = $derived.by(() => {
   const without = (change: Partial<Applied>) => appliedHref({ ...applied, ...change, offset: 0 });
   return [
     ...applied.agents.map((agent) => ({
-      label: agentInfo[agent].name,
+      label: agentInfo(agent).name,
       href: without({ agents: applied.agents.filter((item) => item !== agent) }),
     })),
     ...applied.machines.map((machine) => ({
@@ -75,7 +75,7 @@ const suggestions = $derived.by(() => {
   const has = (value: string) => value.toLowerCase().includes(needle);
   const filters = [
     ...groupChats(chats, (chat) => chat.agent)
-      .filter((group) => has(agentInfo[group.chats[0]?.agent ?? "codex"].name))
+      .filter((group) => has(agentInfo(group.chats[0]?.agent ?? "codex").name))
       .map((group) => ({ kind: "agent", value: group.key, label: group.key })),
     ...groupChats(chats, (chat) => chat.machine)
       .filter((group) => has(group.key))

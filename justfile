@@ -353,6 +353,15 @@ analytics-check:
     uv run --project insights ty check insights
     {{ DEV_RUN }} uv run --project insights pytest insights/tests
 
+# Check the stdlib-only exporter and its Rust-generated inbox schema
+[group('test')]
+exporter-check:
+    uv sync --project exporter --locked
+    uv run --project exporter ruff check exporter
+    uv run --project exporter ruff format --check exporter
+    uv run --project exporter ty check exporter
+    {{ DEV_RUN }} uv run --project exporter pytest exporter/tests
+
 # Check the converter that turns a Mash 0.3 index into an importable archive
 [group('test')]
 legacy-index-check:

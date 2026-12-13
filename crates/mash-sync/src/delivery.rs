@@ -12,6 +12,7 @@ use mash_model::{AppError, file_lock::FileLock, platform::durable};
 use mash_silver::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
 use serde::{Deserialize, Serialize};
 
+pub mod inbox;
 mod status;
 pub use status::{Status, inspect, instance};
 pub mod base;
@@ -307,7 +308,7 @@ impl Queue {
                 .file_name()
                 .and_then(|name| name.to_str())
                 .unwrap_or_default();
-            if name.starts_with(".capture-") {
+            if name.starts_with(".capture-") || name == "inbox-reports" {
                 continue;
             }
             if !name.starts_with("job-") {

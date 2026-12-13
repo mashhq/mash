@@ -15,6 +15,12 @@ use std::collections::{BTreeSet, HashSet};
 /// names a field it leaves out for clients below the protocol that added it,
 /// reading their protocol from `window::Client`.
 const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
+    // Protocol 4's custom provider and exporter selector are excluded from
+    // examples for older clients by window::fit_builder_catalog. The same
+    // protocol branch filters search/catalogue reads before paging and refuses
+    // analytical datasets rather than emitting the new provider variant.
+    "GET /v1/analytics/builder/catalog 200.examples[items].request.selection<anyOf 0>.exporters: added where older clients refuse unknown fields",
+    "GET /v1/analytics/builder/catalog 200.examples[items].request.selection<anyOf 0>.agents[items]: values changed from {\"\\\"antigravity\\\"\", \"\\\"claude-code\\\"\", \"\\\"codex\\\"\", \"\\\"copilot\\\"\", \"\\\"cursor\\\"\", \"\\\"opencode\\\"\"} to {\"\\\"antigravity\\\"\", \"\\\"claude-code\\\"\", \"\\\"codex\\\"\", \"\\\"copilot\\\"\", \"\\\"cursor\\\"\", \"\\\"custom\\\"\", \"\\\"opencode\\\"\"}",
     // A record's topic icon, from protocol 2 (`window::fit_records`).
     "POST /v1/record 200.revisions[items].body.icon: added where older clients refuse unknown fields",
     // A chat's resolved project, from protocol 2 (`window::fit_chats`).

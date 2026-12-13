@@ -1,7 +1,7 @@
 <script lang="ts">
 import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { plainTitle } from "../lib/markdown";
 import { chatHref } from "../lib/route.svelte";
 import { parentOf } from "../lib/subagents";
@@ -20,6 +20,6 @@ const parent = $derived(parentOf(all, chat));
   {:else if chat.subagent.parentId}
     <p class="card tight flat cream fork-of">Subagent of {#if chat.subagent.parentTitle}<b>{plainTitle(chat.subagent.parentTitle)}</b>{:else}a chat not on this machine{/if}</p>
   {:else}
-    <p class="card tight flat cream fork-of">A subagent {agents[chat.agent].name} started for part of a task</p>
+    <p class="card tight flat cream fork-of">A subagent {agentInfo(chat.agent).name} started for part of a task</p>
   {/if}
 {/if}

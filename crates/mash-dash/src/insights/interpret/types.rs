@@ -19,6 +19,8 @@ pub enum Kind {
 #[schemars(rename = "InsightsInterpretFilters")]
 pub struct Filters {
     pub agents: Vec<Provider>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub exporters: Vec<String>,
     pub projects: Vec<String>,
     pub nodes: Vec<String>,
     pub from: Option<i64>,

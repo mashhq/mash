@@ -4,7 +4,7 @@
 // verify, a watcher nobody asked for, a single machine) are quiet, not
 // warnings. Everything this leaves out stays behind each area's Details.
 import { type AgentSetup, type Setup, type SetupFix, setupFix } from "./agentSetup";
-import { agents } from "./agents";
+import { agentInfo } from "./agents";
 import { incidental, type Machine, type Problem, problems, servicesHref } from "./services.svelte";
 import type { Status } from "./status";
 import type { Tone } from "./tone";
@@ -53,8 +53,8 @@ const plural = (count: number, one: string, many: string) => (count === 1 ? one 
  */
 export function agentIssues(setup: Setup, machine: string): Issue[] {
   const fixes = setup.agents.flatMap((agent) => {
-    const fix = setupFix(agent, agents[agent.agent].name);
-    return fix ? [{ name: agents[agent.agent].name, fix }] : [];
+    const fix = setupFix(agent, agentInfo(agent.agent).name);
+    return fix ? [{ name: agentInfo(agent.agent).name, fix }] : [];
   });
   const of = (kind: SetupFix["kind"]) => fixes.filter((entry) => entry.fix.kind === kind);
   const issues: Issue[] = [];
@@ -97,7 +97,7 @@ export function agentIssues(setup: Setup, machine: string): Issue[] {
 /** Agents set up on the machine with nothing to do. */
 export function readyAgents(setup: Setup): AgentSetup[] {
   return setup.agents.filter(
-    (agent) => agent.expected && !setupFix(agent, agents[agent.agent].name),
+    (agent) => agent.expected && !setupFix(agent, agentInfo(agent.agent).name),
   );
 }
 
@@ -185,7 +185,7 @@ function agentsArea({ local, setup, machines }: HealthInput): Area {
   const area = { key: "agents", label: "Agents", href: "#/agents" } as const;
   if (!setup) return { ...area, tone: "unknown", text: "Not checked here", notes: [], issues: [] };
   const issues = agentIssues(setup, local);
-  const ready = readyAgents(setup).map((agent) => agents[agent.agent].name);
+  const ready = readyAgents(setup).map((agent) => agentInfo(agent.agent).name);
   return {
     ...area,
     tone: toneOf(issues, ready.length ? "ok" : "idle"),
@@ -297,6 +297,22 @@ function searchArea({ status }: HealthInput): Area {
       },
     });
   const waiting = status.uploads?.pending_sources ?? 0;
+  for (const report of status.exporters ?? []) {
+    if (report.rejected)
+      issues.push({
+        id: `search/exporter/${report.exporter}`,
+        tone: "warn",
+        text: `${report.exporter}: ${report.rejected} exported history files were rejected.`,
+        fix: { kind: "link", href: "#/agents", label: "See exporter problems" },
+      });
+  }
+  if (status.exporterError)
+    issues.push({
+      id: "search/exporter-reports",
+      tone: "warn",
+      text: `Exporter reports could not be read: ${status.exporterError}`,
+      fix: { kind: "link", href: "#/agents", label: "See exporters" },
+    });
   const notes = waiting
     ? [`${waiting.toLocaleString()} ${plural(waiting, "history", "histories")} waiting to upload.`]
     : [];

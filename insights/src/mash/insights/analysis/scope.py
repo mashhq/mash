@@ -10,7 +10,7 @@ def intersect(base: QueryScope | None, selected: AnalysisScope) -> AnalysisScope
     if base is None:
         return selected.model_copy(deep=True)
     values = selected.model_dump()
-    for field in ("sources", "agents", "projects"):
+    for field in ("sources", "agents", "exporters", "projects"):
         outer, inner = getattr(base, field), getattr(selected, field)
         if outer is not None:
             values[field] = tuple(

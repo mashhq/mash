@@ -1,4 +1,4 @@
-import { agentNamed, agents } from "./agents";
+import { agentInfo, agentNamed, agents } from "./agents";
 import type { ChartKind, ChartPoint } from "./insightChart";
 import type { InsightFilters } from "./insightQueries";
 import type { InsightResult, Scalar } from "./insights";
@@ -53,7 +53,7 @@ function number(row: ResultRow, field: string): number | null {
 
 function agentLabel(agent: string): string {
   const known = agentNamed(agent);
-  return known ? agents[known].name : agent;
+  return known ? agentInfo(known).name : agent;
 }
 
 const same = (text: string): string => text;

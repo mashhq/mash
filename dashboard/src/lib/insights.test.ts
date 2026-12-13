@@ -112,6 +112,13 @@ describe("Insights analytical boundary", () => {
     );
     expect(evidenceQuery(filters, "UTC").sql).toContain("c.node AS node_id");
   });
+  it("selects and labels a named exporter without mixing other custom agents", () => {
+    const query = activityQuery({ ...filters, agent: "custom:reference" }, "UTC", "agent");
+    expect(query.parameters.exporter).toBe("reference");
+    expect(query.parameters).not.toHaveProperty("agent");
+    expect(query.sql).toContain("split_part(c.id, ':', 2) = $exporter");
+    expect(query.sql).toContain("concat('custom:', split_part(c.id, ':', 2))");
+  });
   it("counts From, Through and weeks in the home time zone", () => {
     // From begins at midnight daylight time, Through ends at midnight standard time.
     const local = activityQuery({ ...filters, since: "2026-11-01" }, "America/New_York");

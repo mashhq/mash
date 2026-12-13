@@ -1,6 +1,6 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
-import { agents } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 
 import { concerns, onChange } from "../lib/live";
 import { plainTitle } from "../lib/markdown";
@@ -58,7 +58,7 @@ $effect(() => {
     {#if chat}<SubagentOrigin {chat} {all} />{/if}
     <h1 class="h1">{chat ? plainTitle(chat.title) : `Chat ${id.slice(-8)}`}</h1>
     <p class="mts">
-      {#if chat}<span class="mt"><AgentMark agent={chat.agent} size="sm" />{agents[chat.agent].name}</span>{/if}
+      {#if chat}<span class="mt"><AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}</span>{/if}
       <span class="mtx">{machine}</span>
     </p>
     <ChatViewSwitch {id} {node} message={messageId} view="trace" />

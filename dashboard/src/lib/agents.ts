@@ -1,4 +1,4 @@
-import type { Agent } from "./types";
+import type { Agent, NativeAgent } from "./types";
 
 export interface AgentInfo {
   readonly name: string;
@@ -36,10 +36,11 @@ export function paintMark(mark: HTMLElement, info: AgentInfo): void {
   mark.setAttribute("aria-hidden", "true");
   mark.style.background = info.tint;
   mark.style.color = info.ink;
-  mark.innerHTML = info.logo;
+  if (info.logo) mark.innerHTML = info.logo;
+  else mark.textContent = info.name.slice(0, 1).toUpperCase();
 }
 
-export const agents: Readonly<Record<Agent, AgentInfo>> = {
+export const agents: Readonly<Record<NativeAgent, AgentInfo>> = {
   "claude-code": {
     name: "Claude Code",
     logo: logo("claude.svg"),
@@ -78,11 +79,45 @@ export const agents: Readonly<Record<Agent, AgentInfo>> = {
   },
 };
 
+export function isAgent(value: string): value is Agent {
+  return (
+    Object.hasOwn(agents, value) ||
+    value === "custom" ||
+    /^custom:[a-z0-9][a-z0-9_-]{0,63}$/.test(value)
+  );
+}
+
+/** Recover the exporter name from the canonical chat identity. */
+export function customAgent(chat: string): Agent {
+  const name = chat.startsWith("custom:") ? chat.split(":", 2)[1] : undefined;
+  const agent = `custom:${name ?? ""}`;
+  return isAgent(agent) ? agent : "custom";
+}
+
+/** Custom agents keep the exporter's name and use the theme's neutral mark. */
+export function agentInfo(agent: Agent): AgentInfo {
+  if (agent === "custom" || agent.startsWith("custom:")) {
+    return {
+      name: agent === "custom" ? "Custom agents" : agent.slice(7),
+      logo: "",
+      tint: "var(--surface-rail)",
+      ink: "var(--text-body)",
+    };
+  }
+  return agents[agent as NativeAgent];
+}
+
 /** The agent a recorder's name stands for, by its id ("claude-code") or the
  * name shown for it ("Claude Code"), or undefined for anyone else. */
 export function agentNamed(recorder: string): Agent | undefined {
   const wanted = recorder.trim().toLowerCase();
-  return (Object.keys(agents) as Agent[]).find(
+  if (wanted.startsWith("custom:") && isAgent(wanted)) return wanted;
+  return (Object.keys(agents) as NativeAgent[]).find(
     (agent) => agent === wanted || agents[agent].name.toLowerCase() === wanted,
   );
+}
+
+/** The service's concrete adapter kind for a displayed agent choice. */
+export function providerOf(agent: Agent): NativeAgent | "custom" {
+  return Object.hasOwn(agents, agent) ? (agent as NativeAgent) : "custom";
 }

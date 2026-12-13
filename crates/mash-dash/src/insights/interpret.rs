@@ -68,6 +68,7 @@ async fn run(state: &Dash, request: Request) -> Result<Response, AppError> {
                 end: filters.to,
                 projects: (!filters.projects.is_empty()).then(|| filters.projects.clone()),
                 agents: (!filters.agents.is_empty()).then(|| filters.agents.clone()),
+                exporters: (!filters.exporters.is_empty()).then(|| filters.exporters.clone()),
                 ..Default::default()
             }),
         )
@@ -174,7 +175,12 @@ fn validate(request: &Request) -> Result<(), AppError> {
         ));
     }
     let filters = &request.filters;
-    if filters.agents.len() > 6
+    if filters.agents.len() > mash_model::provider::Provider::ALL.len()
+        || filters.exporters.len() > 100
+        || filters
+            .exporters
+            .iter()
+            .any(|name| !mash_model::provider::valid_exporter(name))
         || filters.projects.len() > 100
         || filters.nodes.len() > 100
         || filters

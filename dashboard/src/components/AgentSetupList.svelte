@@ -4,7 +4,7 @@ import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
 import { setupOptions } from "../lib/agentSetup";
-import { agents } from "../lib/agents";
+import { agentInfo, agents } from "../lib/agents";
 import { agentIssues, type Fix, olderSessions, readyAgents } from "../lib/health";
 import { repairs } from "../lib/repairs.svelte";
 import { serviceOptions } from "../lib/services.svelte";
@@ -67,7 +67,7 @@ const reminder = $derived(
   {#if ready.length}
     <ul class="card as-list">
       {#each ready as agent (agent.agent)}
-        <li><AgentMark agent={agent.agent} size="sm" /><strong>{agents[agent.agent].name}</strong><span class="as-st"><ToneIcon tone="ok" size={13} />Ready</span></li>
+        <li><AgentMark agent={agent.agent} size="sm" /><strong>{agentInfo(agent.agent).name}</strong><span class="as-st"><ToneIcon tone="ok" size={13} />Ready</span></li>
       {/each}
     </ul>
   {:else if setup.data && !issues.length}

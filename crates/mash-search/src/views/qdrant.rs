@@ -97,6 +97,8 @@ pub struct Store {
 pub struct Document {
     pub node_id: String,
     pub provider: crate::provider::Provider,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    exporter: Option<String>,
     role: crate::role::Role,
     chat_id: String,
     project: Option<String>,
@@ -142,6 +144,9 @@ fn document_hit(
     dense: Option<(&Scope, &crate::views::config::Build, bool)>,
 ) -> Result<crate::storage::SearchHit, AppError> {
     if d.unit.content != d.unit.text {
+        return Err(failure());
+    }
+    if d.exporter.as_deref() != d.provider.exporter(&d.chat_id) {
         return Err(failure());
     }
     let expected_id = document_id(&d.node_id, &d.unit.anchor);

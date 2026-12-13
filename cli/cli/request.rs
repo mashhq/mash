@@ -18,9 +18,11 @@ impl SearchArguments {
             })
             .transpose()?;
         Ok(crate::search_filter::Selection {
+            agents: None,
             match_mode: self.match_mode,
             sort: self.sort,
             provider: self.provider,
+            exporter: self.exporter,
             days: self.days,
             node: self.node,
             role: self.role,
@@ -354,6 +356,9 @@ pub(super) struct SearchArguments {
     sort: crate::search_filter::Sort,
     #[arg(long)]
     provider: Vec<Provider>,
+    /// Only messages from a custom exporter (repeatable).
+    #[arg(long)]
+    exporter: Vec<String>,
     #[arg(long)]
     days: Option<u32>,
     #[arg(long)]

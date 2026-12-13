@@ -7,7 +7,7 @@ import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
-import { agents as agentInfo } from "../lib/agents";
+import { agentInfo } from "../lib/agents";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { router } from "../lib/route.svelte";
@@ -188,9 +188,9 @@ async function save(): Promise<void> {
             {@const on = draft.agents[entry.agent] ?? entry.indexed}
             <div class="set-a" class:off={!on} class:changed={touched.has(`agent:${entry.agent}`)}>
               <AgentMark agent={entry.agent} />
-              <span class="set-n">{agentInfo[entry.agent].name}</span>
+              <span class="set-n">{agentInfo(entry.agent).name}</span>
               <span class="set-p"><Wrapped value={entry.roots.join(", ")} /></span>
-              <span class="set-s">{@render changedPill(`agent:${entry.agent}`)}<span class="meta set-st" class:set-on={on}><ToneIcon tone={on ? "ok" : "idle"} size={13} />{on ? "indexed" : "not indexed"}</span>{#if file.editable}{@render toggle(`Index ${agentInfo[entry.agent].name}`, on, () => { if (draft) draft.agents[entry.agent] = !on; }, "history-sources-help")}{/if}</span>
+              <span class="set-s">{@render changedPill(`agent:${entry.agent}`)}<span class="meta set-st" class:set-on={on}><ToneIcon tone={on ? "ok" : "idle"} size={13} />{on ? "indexed" : "not indexed"}</span>{#if file.editable}{@render toggle(`Index ${agentInfo(entry.agent).name}`, on, () => { if (draft) draft.agents[entry.agent] = !on; }, "history-sources-help")}{/if}</span>
             </div>
           {/each}
         </div>
@@ -203,7 +203,7 @@ async function save(): Promise<void> {
     {:else}
       <div class="card pad0 list">
         {#each config.providers as provider (provider.agent)}
-          <div class="set-a"><AgentMark agent={provider.agent} /><span class="set-n">{agentInfo[provider.agent].name}</span><span class="set-p">{provider.roots.join(", ")}</span></div>
+          <div class="set-a"><AgentMark agent={provider.agent} /><span class="set-n">{agentInfo(provider.agent).name}</span><span class="set-p">{provider.roots.join(", ")}</span></div>
         {/each}
       </div>
     {/if}

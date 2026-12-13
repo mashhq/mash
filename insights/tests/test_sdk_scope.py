@@ -24,6 +24,7 @@ def test_intersection_preserves_both_filters():
     base = QueryScope(
         sources=["a", "b"],
         agents=["codex"],
+        exporters=["reference", "other"],
         projects=["mash"],
         start=1000,
         end=5000,
@@ -33,11 +34,13 @@ def test_intersection_preserves_both_filters():
         base,
         AnalysisScope(
             sources=("b", "c"),
+            exporters=("reference",),
             start=datetime.fromisoformat("1970-01-01T00:00:02+00:00"),
         ),
     )
     assert result.sources == ("b",)
     assert result.agents == ("codex",)
+    assert result.exporters == ("reference",)
     assert result.projects == ("mash",)
     assert result.start is not None and result.end is not None
     assert result.start.timestamp() == 2
@@ -87,3 +90,17 @@ def test_empty_selection_stays_empty(dataset):
     selected = select_dataset(dataset, QueryScope(chats=[]))
     assert selected.chats == selected.messages == selected.turns == []
     assert selected.memories == selected.evidence == []
+
+
+def test_exporter_selection_keeps_only_the_named_custom_namespace(dataset):
+    original = dataset.chats[0].id
+    identity = "custom:reference:session"
+    dataset.chats[0].agent = "custom"
+    dataset.chats[0].id = identity
+    for item in [*dataset.messages, *dataset.turns, *dataset.evidence]:
+        if item.source_id == "laptop" and item.chat_id == original:
+            item.chat_id = identity
+    chosen = select_dataset(dataset, QueryScope(exporters=["reference"]))
+    assert [chat.id for chat in chosen.chats] == [identity]
+    assert len(chosen.messages) == 1
+    assert select_dataset(dataset, QueryScope(exporters=["other"])).messages == []
