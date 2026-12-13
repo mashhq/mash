@@ -12,6 +12,7 @@ pub use chapter_names::{KeptNames, StoredNames};
 mod chapters;
 pub use chapters::ChapterSource;
 mod coverage;
+mod derived;
 pub use catalog::SearchFact;
 mod forget;
 mod head;
@@ -31,7 +32,7 @@ mod turns;
 pub mod usage;
 mod value;
 mod writing;
-pub use writing::replace_chat;
+pub use writing::{Written, replace_chat};
 pub mod analytics;
 
 #[cfg(test)]

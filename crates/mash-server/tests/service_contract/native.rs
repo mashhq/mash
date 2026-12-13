@@ -89,6 +89,7 @@ pub(super) async fn seed_chat(
             cutoff_modified_ns: None,
         },
         Command::BeginSource {
+            base: None,
             scan: attempt.clone(),
             attempt: attempt.clone(),
             source: Source {

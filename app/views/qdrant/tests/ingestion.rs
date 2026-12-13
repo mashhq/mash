@@ -49,6 +49,7 @@ pub(super) fn source_uploads(
             cutoff_modified_ns: None,
         },
         Command::BeginSource {
+            base: None,
             scan: scan.into(),
             attempt: attempt.clone(),
             source,

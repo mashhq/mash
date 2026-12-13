@@ -52,6 +52,7 @@ pub(super) async fn seed_canonical(fixture: &Fixture, projection: Option<&str>) 
             cutoff_modified_ns: None,
         },
         Ingestion::BeginSource {
+            base: None,
             scan: "first".into(),
             attempt: "source".into(),
             source: mash_silver::ingestion::Source::from_native(chat.provider, &chat.source),

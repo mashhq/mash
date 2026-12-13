@@ -38,6 +38,9 @@ pub async fn run(
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
+    // A delta left over from an interrupted pass is sent whole when this
+    // pass reads its source: its checkpoint did not advance.
+    queue.take_rejected_delta();
     let cutoff = discovery::cutoff_modified_ns(SystemTime::now(), options.since_days)?;
     let recipe = recipe(&policy)?;
     let mut summary = Summary::default();
@@ -68,20 +71,15 @@ pub async fn run(
         queue = drain(config, queue).await?;
         // Unchanged sources are observed in batches when the service takes
         // them; each one alone costs a durable job here and a transaction there.
-        let batched = observes_in_batches(config);
+        let batched = speaks_protocol_2(config);
         let mut observed = Vec::new();
         for history in discovered.sources {
-            let scanning = scan.clone();
-            let policy = policy.clone();
-            let recipe = recipe.clone();
-            let (returned, outcome) = crate::blocking(move || {
-                let result = capture_one(
-                    &mut queue, provider, &history, &scanning, cutoff, &recipe, &policy, batched,
-                )?;
-                Ok((queue, result))
-            })
+            let (returned, outcome) = read(
+                queue, provider, &history, &scan, cutoff, &recipe, &policy, batched, false,
+            )
             .await?;
             queue = returned;
+            let mut outcome = outcome;
             if let Some(observation) = outcome.observation.clone() {
                 observed.push(observation);
             }
@@ -90,6 +88,16 @@ pub async fn run(
             }
             if outcome.enqueued {
                 queue = drain(config, queue).await?;
+                // The service no longer holds what the delta continued:
+                // send the whole source now, in this pass and scan.
+                if queue.take_rejected_delta().is_some() {
+                    let (returned, whole) = read(
+                        queue, provider, &history, &scan, cutoff, &recipe, &policy, batched, true,
+                    )
+                    .await?;
+                    queue = drain(config, returned).await?;
+                    outcome = whole;
+                }
             }
             summary.scanned_sources += u64::from(outcome.state != SourceState::Skipped);
             summary.uploaded_sources += u64::from(outcome.state == SourceState::Uploaded);
@@ -126,6 +134,34 @@ pub async fn run(
     Ok(summary)
 }
 
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one source's read takes the pass's settings as they are, side by side"
+)]
+async fn read(
+    mut queue: Queue,
+    provider: crate::provider::Provider,
+    history: &HistorySource,
+    scan: &str,
+    cutoff: Option<i64>,
+    recipe: &str,
+    policy: &Policy,
+    batched: bool,
+    whole: bool,
+) -> Result<(Queue, Outcome), AppError> {
+    let history = history.clone();
+    let scan = scan.to_owned();
+    let recipe = recipe.to_owned();
+    let policy = policy.clone();
+    crate::blocking(move || {
+        let result = capture_one(
+            &mut queue, provider, &history, &scan, cutoff, &recipe, &policy, batched, whole,
+        )?;
+        Ok((queue, result))
+    })
+    .await
+}
+
 async fn command(
     mut queue: Queue,
     command: Command,
@@ -144,16 +180,17 @@ async fn observe(queue: Queue, scan: &str, sources: Vec<Observation>) -> Result<
     command(queue, Command::ObserveSources { scan, sources }, None).await
 }
 
-/// Whether the service has said it takes `ObserveSources` (protocol 2). A
-/// service that has not said which protocol it speaks is sent single
-/// observations, which every service takes.
-fn observes_in_batches(config: &SharedConfig) -> bool {
+/// Whether the service has said it speaks protocol 2, which takes
+/// `ObserveSources` and source deltas. A service that has not said which
+/// protocol it speaks is sent single observations and whole sources, which
+/// every service takes.
+fn speaks_protocol_2(config: &SharedConfig) -> bool {
     crate::shared::client::window::observed(&config.api_url)
-        .is_some_and(|service| service.protocol >= OBSERVATION_BATCHES)
+        .is_some_and(|service| service.protocol >= OBSERVATION_BATCHES_AND_DELTAS)
 }
 
-/// The protocol that added `ObserveSources`.
-const OBSERVATION_BATCHES: u32 = 2;
+/// The protocol that added `ObserveSources` and `BeginSource`'s `base`.
+const OBSERVATION_BATCHES_AND_DELTAS: u32 = 2;
 
 #[derive(Default)]
 struct Outcome {
@@ -188,6 +225,7 @@ fn capture_one(
     recipe: &str,
     policy: &Policy,
     batched: bool,
+    whole: bool,
 ) -> Result<Outcome, AppError> {
     let source = Source::from_native(provider, &history.identity);
     let mut native = history.stamp()?;
@@ -231,14 +269,24 @@ fn capture_one(
     outcome.issue = parsed.first_record_issue;
     match parsed.chat {
         Some(chat) => {
+            // `batched` also says the service takes deltas.
+            let base = if whole || policy.reread || !batched {
+                None
+            } else {
+                queue.base(&source).filter(|base| base.compatible(recipe))
+            };
             capture::enqueue(
                 queue,
                 scan.into(),
                 identity()?,
                 chat,
                 current,
-                policy.attachments.clone(),
-                policy.redaction,
+                capture::Reading {
+                    attachments: policy.attachments.clone(),
+                    policy: policy.redaction,
+                    recipe: recipe.to_owned(),
+                    base,
+                },
             )?;
             outcome.state = SourceState::Uploaded;
         }

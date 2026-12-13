@@ -7,7 +7,6 @@ use crate::{
     history::{Head, HistoryStore, database, writing},
     shared::{
         protocol::{ChatRecord, MessageRecord},
-        reuse::Fingerprint,
         server::Identity,
     },
 };
@@ -120,7 +119,7 @@ fn validate_header(header: &Header) -> Result<(), AppError> {
 
 struct CurrentChat {
     chat: ChatRecord,
-    fingerprint: Fingerprint,
+    write: writing::ChatWrite,
     ordinal: i64,
 }
 
@@ -130,13 +129,7 @@ async fn close_chat(
     current: &mut Option<CurrentChat>,
 ) -> Result<(), AppError> {
     if let Some(current) = current.take() {
-        writing::finish_chat(
-            connection,
-            identity,
-            &current.chat,
-            &current.fingerprint.finish(),
-        )
-        .await?;
+        Box::pin(current.write.finish(connection, identity, &current.chat)).await?;
     }
     Ok(())
 }
@@ -174,7 +167,7 @@ async fn restore(
                     return Err(invalid("chat IDs must be unique and ordered"));
                 }
                 last_chat.clone_from(&chat.id);
-                let fingerprint = writing::begin_chat(connection, identity, &chat)
+                let write = writing::begin_chat(connection, identity, &chat)
                     .await?
                     .ok_or_else(|| invalid("chat is forgotten"))?;
                 if main_project
@@ -187,7 +180,7 @@ async fn restore(
                     .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(ssh_copy).bind(source_session).bind(main_project.as_deref().map(str::as_bytes)).execute(&mut *connection).await.map_err(database)?;
                 current = Some(CurrentChat {
                     chat,
-                    fingerprint,
+                    write,
                     ordinal: 0,
                 });
             }
@@ -204,8 +197,12 @@ async fn restore(
                     ));
                 }
                 validate_attachments(connection, identity, &message).await?;
-                writing::write_message(connection, identity, &current.chat, &message).await?;
-                current.fingerprint.push(&message)?;
+                Box::pin(
+                    current
+                        .write
+                        .message(connection, identity, &current.chat, &message),
+                )
+                .await?;
                 current.ordinal += 1;
                 messages += 1;
             }

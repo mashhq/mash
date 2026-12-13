@@ -81,8 +81,7 @@ pub(super) async fn write(
     chat: &ChatRecord,
     messages: Messages,
 ) -> Result<(), AppError> {
-    let Some(mut fingerprint) =
-        crate::history::writing::begin_chat(connection, identity, chat).await?
+    let Some(mut write) = crate::history::writing::begin_chat(connection, identity, chat).await?
     else {
         return Ok(());
     };
@@ -102,8 +101,7 @@ pub(super) async fn write(
             let message = message?;
             super::reconcile::validate_blobs(connection, identity, std::slice::from_ref(&message))
                 .await?;
-            crate::history::writing::write_message(connection, identity, chat, &message).await?;
-            fingerprint.push(&message)?;
+            write.message(connection, identity, chat, &message).await?;
         }
         Ok::<(), AppError>(())
     }
@@ -113,5 +111,6 @@ pub(super) async fn write(
         .await
         .map_err(|_| AppError::internal("canonical message worker failed"))??;
     written?;
-    crate::history::writing::finish_chat(connection, identity, chat, &fingerprint.finish()).await
+    write.finish(connection, identity, chat).await?;
+    Ok(())
 }

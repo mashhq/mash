@@ -1,5 +1,6 @@
 //! Derive queryable invocation measurements in the history-write transaction.
 use super::database;
+use super::derived::Table;
 use crate::{AppError, provider::Provider, redaction::Policy, shared::server::Identity};
 use futures_util::TryStreamExt;
 use mash_silver::tool_activity::{DurationStatus, Entry, PairingStatus, ToolCall};
@@ -51,26 +52,28 @@ pub(super) async fn derive(
         Ok::<_, AppError>((rows, endpoints))
     })
     .await?;
-    sqlx::query("DELETE FROM mash.tool_activity WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat_id)
-        .execute(&mut *connection)
-        .await
-        .map_err(database)?;
-    for row in rows {
-        let endpoint = |id: &Option<String>| {
-            id.as_ref()
-                .and_then(|id| endpoints.get(id))
-                .cloned()
-                .unwrap_or_default()
-        };
-        let (call, result) = (
-            endpoint(&row.call_message_id),
-            endpoint(&row.result_message_id),
-        );
-        insert(connection, identity, row, call, result).await?;
-    }
+    let wanted = rows
+        .into_iter()
+        .map(|row| {
+            let endpoint = |id: &Option<String>| {
+                id.as_ref()
+                    .and_then(|id| endpoints.get(id))
+                    .cloned()
+                    .unwrap_or_default()
+            };
+            let (call, result) = (
+                endpoint(&row.call_message_id),
+                endpoint(&row.result_message_id),
+            );
+            Wanted::new(row, call, result)
+        })
+        .collect::<Result<Vec<_>, _>>()?;
+    let wanted = wanted
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("could not encode a tool row"))?;
+    super::derived::write(connection, identity, Table::ToolActivity, chat_id, wanted).await?;
     Ok(())
 }
 
@@ -116,45 +119,78 @@ async fn read(
     Ok(entries)
 }
 
-async fn insert(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    row: ToolCall,
-    call: Endpoint,
-    result: Endpoint,
-) -> Result<(), AppError> {
-    let pairing = match row.pairing_status {
-        PairingStatus::Paired => "paired",
-        PairingStatus::CallOnly => "call_only",
-        PairingStatus::ResultOnly => "result_only",
-        PairingStatus::Ambiguous => "ambiguous",
-    };
-    let duration = match row.duration_status {
-        DurationStatus::Measured => "measured",
-        DurationStatus::Derived => "derived",
-        DurationStatus::Missing => "missing",
-        DurationStatus::Ambiguous => "ambiguous",
-    };
-    let origin = row.duration_source.map(|source| match source {
-        crate::tools::DurationSource::Provider => "provider",
-        crate::tools::DurationSource::ExecutionBoundaries => "execution_boundaries",
-        crate::tools::DurationSource::MessageBoundaries => "message_boundaries",
-    });
-    sqlx::query("INSERT INTO mash.tool_activity
-        (group_id,node_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,
-         result_message_id,status,duration_ms,started_at,completed_at,duration_source,
-         duration_message_id,pairing_status,duration_status,call_execution,result_execution,
-         call_created_at,call_turn_id,result_created_at,result_turn_id)
-        VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12::text::numeric,$13,$14,$15,$16,$17,$18,$19,$20,
-               $21,$22,$23,$24)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(row.id).bind(row.chat_id)
-        .bind(row.turn_id).bind(row.call_id).bind(row.tool_name).bind(row.tool_kind)
-        .bind(row.call_message_id).bind(row.result_message_id).bind(row.status)
-        .bind(row.duration_ms.map(|value| value.to_string()))
-        .bind(row.started_at).bind(row.completed_at).bind(origin)
-        .bind(row.duration_message_id).bind(pairing).bind(duration)
-        .bind(row.call_execution.map(Json)).bind(row.result_execution.map(Json))
-        .bind(call.0).bind(call.1).bind(result.0).bind(result.1)
-        .execute(connection).await.map_err(database)?;
-    Ok(())
+/// One derived row, in the order of `derived::Table::ToolActivity`'s columns.
+#[derive(serde::Serialize)]
+struct Wanted {
+    id: String,
+    chat_id: String,
+    turn_id: Option<String>,
+    call_id: Option<String>,
+    tool_name: Option<String>,
+    tool_kind: Option<String>,
+    call_message_id: Option<String>,
+    result_message_id: Option<String>,
+    status: Option<String>,
+    duration_ms: Option<u64>,
+    started_at: Option<i64>,
+    completed_at: Option<i64>,
+    duration_source: Option<&'static str>,
+    duration_message_id: Option<String>,
+    pairing_status: &'static str,
+    duration_status: &'static str,
+    call_execution: Option<serde_json::Value>,
+    result_execution: Option<serde_json::Value>,
+    call_created_at: Option<i64>,
+    call_turn_id: Option<String>,
+    result_created_at: Option<i64>,
+    result_turn_id: Option<String>,
+}
+
+impl Wanted {
+    fn new(row: ToolCall, call: Endpoint, result: Endpoint) -> Result<Self, AppError> {
+        let execution = |value: Option<crate::tools::Execution>| {
+            value
+                .map(serde_json::to_value)
+                .transpose()
+                .map_err(|_| AppError::internal("could not encode a tool execution"))
+        };
+        Ok(Self {
+            id: row.id,
+            chat_id: row.chat_id,
+            turn_id: row.turn_id,
+            call_id: row.call_id,
+            tool_name: row.tool_name,
+            tool_kind: row.tool_kind,
+            call_message_id: row.call_message_id,
+            result_message_id: row.result_message_id,
+            status: row.status,
+            duration_ms: row.duration_ms,
+            started_at: row.started_at,
+            completed_at: row.completed_at,
+            duration_source: row.duration_source.map(|source| match source {
+                crate::tools::DurationSource::Provider => "provider",
+                crate::tools::DurationSource::ExecutionBoundaries => "execution_boundaries",
+                crate::tools::DurationSource::MessageBoundaries => "message_boundaries",
+            }),
+            duration_message_id: row.duration_message_id,
+            pairing_status: match row.pairing_status {
+                PairingStatus::Paired => "paired",
+                PairingStatus::CallOnly => "call_only",
+                PairingStatus::ResultOnly => "result_only",
+                PairingStatus::Ambiguous => "ambiguous",
+            },
+            duration_status: match row.duration_status {
+                DurationStatus::Measured => "measured",
+                DurationStatus::Derived => "derived",
+                DurationStatus::Missing => "missing",
+                DurationStatus::Ambiguous => "ambiguous",
+            },
+            call_execution: execution(row.call_execution)?,
+            result_execution: execution(row.result_execution)?,
+            call_created_at: call.0,
+            call_turn_id: call.1,
+            result_created_at: result.0,
+            result_turn_id: result.1,
+        })
+    }
 }

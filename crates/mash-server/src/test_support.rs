@@ -143,6 +143,7 @@ impl Service {
                 cutoff_modified_ns: None,
             },
             Command::BeginSource {
+                base: None,
                 scan: scan.clone(),
                 attempt: attempt.clone(),
                 source,

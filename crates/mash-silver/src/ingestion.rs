@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{NormalizedMessage, enrichment, provider::Provider, subagent::Subagent};
 
+pub mod chain;
 mod validation;
 
 /// Maximum encoded command size, including metadata and JSON escaping.
@@ -76,6 +77,15 @@ pub struct Observation {
     pub stamp: Stamp,
 }
 
+/// A prefix of a committed source: its first `messages` messages, whose
+/// [`chain::Chain`] value is `chain`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Base {
+    pub messages: u64,
+    pub chain: String,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chat {
@@ -122,6 +132,11 @@ pub enum Command {
         source: Source,
         stamp: Stamp,
         chat: Box<Chat>,
+        /// The committed prefix this attempt continues: the messages that
+        /// follow are the source's from position `base.messages` on. The
+        /// service rejects the commit unless it holds that prefix. Protocol 2.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base: Option<Base>,
     },
     AppendMessages {
         attempt: String,

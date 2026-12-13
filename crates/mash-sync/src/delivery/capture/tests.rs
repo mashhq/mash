@@ -34,8 +34,12 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
         "attempt".into(),
         chat,
         stamp.clone(),
-        attachments::Configuration::default(),
-        redaction::Policy::new(false),
+        Reading {
+            attachments: attachments::Configuration::default(),
+            policy: redaction::Policy::new(false),
+            recipe: String::new(),
+            base: None,
+        },
     )
     .unwrap();
     let mut total = 0;
@@ -99,11 +103,15 @@ fn delivery_capture_converts_attachments_and_respects_upload_opt_in() {
             "attempt".into(),
             chat,
             stamp,
-            attachments::Configuration {
-                share_files,
-                ..Default::default()
+            Reading {
+                attachments: attachments::Configuration {
+                    share_files,
+                    ..Default::default()
+                },
+                policy: redaction::Policy::ON,
+                recipe: String::new(),
+                base: None,
             },
-            redaction::Policy::ON,
         )
         .unwrap();
         let mut blobs = 0;

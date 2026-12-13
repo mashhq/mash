@@ -114,6 +114,66 @@ Authoritative scan completion can reconcile missing contributions. Incomplete
 scans and rejected sources preserve previous retained history and report
 coverage separately from search readiness.
 
+### Source deltas and applying by difference
+
+Ingestion stays state-based: a source's contribution is always what its last
+committed snapshot said, and a wrong guess costs a whole snapshot, never lost
+or duplicated history. Two things keep a growing chat from being rewritten in
+full on every change (GitHub #351).
+
+- **The service applies a commit by difference.** Every stored source message
+  carries a chain value, BLAKE3 of the previous value and of the message's
+  JSON as the client sent it (`mash_silver::ingestion::chain`), so equal
+  chain values at an ordinal mean equal prefixes. `CommitSource` keeps the
+  stored rows up to the first ordinal where the chains differ, replaces only
+  the rest, and diffs the source's Claude lineage. The chat is then rebuilt
+  from its contributions exactly as before (the selected source, or every
+  Claude source reconciled), but written by difference (`history/writing.rs`):
+  every message row stores a digest of all the values it was written with
+  except its ordinal; an equal digest leaves the row alone (a changed ordinal
+  alone is updated in place), a different one replaces the message, and a
+  message the rebuilt chat no longer has is deleted, as the old
+  delete-and-rewrite did. Turns, the messages' turns, tool calls, references
+  and the analytical projection are derived from the whole stored chat as
+  before and written by difference against what is stored, so they equal a
+  fresh write. Tombstones are checked first, as before. Everything stays in
+  the command's one transaction with its receipt; search refresh, which
+  already compares each chat's documents with Qdrant and reuses vectors,
+  publishes only the changed messages.
+- **The client sends deltas.** For Claude Code and Codex sources the client
+  keeps, per source, a base file beside its upload queue: the count of
+  messages the service acknowledged and the chain values of the last 16.
+  When it next reads the source it computes the new chain; where one of those
+  values recurs at the same position, it begins the source with
+  `base: {messages, chain}` and sends only the messages after it, plus the
+  whole lineage. The service checks the base in the commit transaction
+  against its stored chain, the contribution's chat and its interpretation
+  version; a mismatch (a forget, a retired machine, a rewrite, an earlier
+  interpretation) rejects the commit like any rejected source, keeping the
+  stored contribution, and the client then sends the whole source in the
+  same pass. The client writes a base only after the commit's `Applied`
+  receipt is persisted and deletes it on any other outcome; a missing or
+  outdated base file only costs a whole snapshot, because the service, not
+  the client, decides whether the base holds. A reread, an interpretation or
+  recipe change and every other agent send whole sources. `base` is an
+  optional request field of protocol 2, which is unreleased, sent only to a
+  service that has said it speaks protocol 2; a stale delta is answered with
+  the ordinary `Rejected` outcome, so no response enum grows.
+
+What this does not change: the service still reads a changed chat's source
+messages and stored rows whole to rebuild and derive it, and the client still
+parses the whole native file and prepares every message to compute its chain;
+both are reads. Claude Code's lineage is still sent whole, about 4% of a long
+session. On a generated 20,000-message Codex chat (`examples/ingestion_measure.rs`,
+release build, disposable PostgreSQL) committing it with three more messages
+took 17.4 s and 139 MB of WAL rewriting 215,000 rows before; whole, by
+difference, 1.8 s, 18 MB of WAL (the staged upload) and 33 canonical rows plus
+a machine row per command; as a delta, 1.9 s, 1.4 MB and 33 rows, with a few
+kilobytes uploaded instead of 31 MB. On Xenia's longest Claude Code session (17,927
+messages) a pass that found 14 to 929 new messages uploaded 0.8 to 1.9 MB instead
+of 24 MB (`examples/delta_measure.rs`). The bounded model is
+`protocol/SourceDelta.tla`.
+
 Authentication and mutation admission precede body buffering. Admitted work
 holds its capacity and machine guard through completion, including after a
 requester disconnects. Waiting work has its own bounded queue and deadline.

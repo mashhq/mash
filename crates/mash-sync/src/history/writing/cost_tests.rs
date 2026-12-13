@@ -1,0 +1,124 @@
+//! A long chat that grows by a few messages is written by difference: only
+//! the new messages and what derives from them are written (GitHub #351).
+use crate::history::{HistoryStore, replace_chat, token};
+use crate::{role::Role, shared::server::Identity, tools::Activity};
+
+const MESSAGES: i64 = 5_000;
+
+fn messages(count: i64) -> Vec<crate::shared::protocol::MessageRecord> {
+    (0..count)
+        .map(|ordinal| {
+            let id = format!("m{ordinal}");
+            let mut message = crate::history::tests::message(
+                &id,
+                ordinal,
+                match ordinal % 4 {
+                    0 => Role::User,
+                    3 => Role::Tool,
+                    _ => Role::Assistant,
+                },
+            );
+            match ordinal % 4 {
+                2 => {
+                    message.tools =
+                        Activity::call(Some(&format!("c{ordinal}")), Some("shell"), None);
+                }
+                3 => {
+                    message.tools = Activity::result(Some(&format!("c{}", ordinal - 1)), None);
+                    message.projection = String::new();
+                }
+                _ => {
+                    message.content = format!(
+                        "edited crates/app/src/file{}.rs {}",
+                        ordinal % 7,
+                        "words ".repeat(40)
+                    );
+                }
+            }
+            message
+        })
+        .collect()
+}
+
+/// Rows of the chat and of everything derived from it that the transaction
+/// `xid` wrote.
+async fn written_by(store: &HistoryStore, identity: &Identity, xid: &str) -> i64 {
+    let mut total = 0;
+    for table in [
+        "messages",
+        "message_analytics",
+        "turns",
+        "tool_activity",
+        "chat_references",
+    ] {
+        let count: i64 = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
+            "SELECT count(*) FROM mash.{table} WHERE group_id=$1 AND node_id=$2 AND xmin::text=$3"
+        )))
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(xid)
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+        total += count;
+    }
+    let payloads: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mash.message_payloads WHERE group_id=$1 AND node_id=$2 AND xmin::text=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(xid)
+    .fetch_one(&store.pool)
+    .await
+    .unwrap();
+    total + payloads
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_a_long_chat_grown_by_three_messages_writes_only_them() {
+    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
+        .await
+        .unwrap();
+    let identity = Identity {
+        group_id: token().unwrap(),
+        node_id: "long".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let chat = crate::history::tests::chat();
+    let mut transaction = store.write(&identity).await.unwrap();
+    replace_chat(&mut transaction, &identity, &chat, &messages(MESSAGES))
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    // As autovacuum would have done for a chat stored earlier.
+    sqlx::query("ANALYZE").execute(&store.pool).await.unwrap();
+
+    let started = std::time::Instant::now();
+    let mut transaction = store.write(&identity).await.unwrap();
+    let xid: String = sqlx::query_scalar("SELECT xid(pg_current_xact_id())::text")
+        .fetch_one(&mut *transaction)
+        .await
+        .unwrap();
+    let written = replace_chat(&mut transaction, &identity, &chat, &messages(MESSAGES + 3))
+        .await
+        .unwrap();
+    transaction.commit().await.unwrap();
+    let elapsed = started.elapsed();
+    assert_eq!(
+        written,
+        crate::history::Written {
+            inserted: 3,
+            kept: u64::try_from(MESSAGES).unwrap(),
+            ..Default::default()
+        }
+    );
+    // Three messages and their payloads and projections, the turn they
+    // join and its members' turn, and their tool row: nothing else.
+    let rows = written_by(&store, &identity, &xid).await;
+    eprintln!("{MESSAGES} messages, 3 appended: {rows} rows written in {elapsed:?}");
+    assert!((9..=40).contains(&rows), "{rows}");
+    store.retire(&identity).await.unwrap();
+}

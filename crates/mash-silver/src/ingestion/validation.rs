@@ -72,11 +72,13 @@ impl Command {
                 source,
                 stamp,
                 chat,
+                base,
             } => {
                 identifier(scan)?;
                 identifier(attempt)?;
                 source.validate()?;
                 stamp.validate()?;
+                base.as_ref().map_or(Ok(()), super::Base::validate)?;
                 chat.validate(source.provider)
             }
             Self::AppendMessages {
@@ -216,6 +218,16 @@ fn attachment(metadata: &crate::attachments::Metadata, data: &str) -> Result<(),
 impl super::Source {
     fn validate(&self) -> Result<(), AppError> {
         digest(&self.key)
+    }
+}
+
+impl super::Base {
+    fn validate(&self) -> Result<(), AppError> {
+        digest(&self.chain)?;
+        if self.messages == 0 || self.messages > MAX_SOURCE_MESSAGES {
+            return Err(AppError::usage("invalid ingestion source base"));
+        }
+        Ok(())
     }
 }
 

@@ -205,7 +205,7 @@ The service writes an alias by itself only for a rename
 (`aliases::renames`): the addresses seen in one folder on one machine,
 newest last, join the newest while each step back kept the repository's
 name or its owner; the first step that kept neither ends it. It looks after
-each chat write (`finish_chat`), once at service start for stored chats
+each chat write (`ChatWrite::finish`), once at service start for stored chats
 (`detect_renames`), and when a client reports its checkout
 (`/v1/projects/observe`, from `mash status` and any recall whose scope names
 the checkout the process runs in; the session-start hook starts `mash mcp`

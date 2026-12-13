@@ -1,14 +1,27 @@
 //! Bounded canonical upload capture from the six concrete native history adapters.
-use super::{Checkpoint, Queue};
+use super::{
+    Checkpoint, Queue, Sealed,
+    base::{self, SourceBase, Tail},
+};
 use crate::{AppError, attachments, redaction};
 use mash_silver::{
     Chat, NormalizedMessage,
-    ingestion::{self, Command, Source, Stamp},
+    ingestion::{self, Command, Source, Stamp, chain::Chain},
 };
 use std::collections::VecDeque;
 
 const CHUNK_BYTES: usize = 8 * 1024 * 1024;
 const CHUNK_MESSAGES: usize = 128;
+
+/// How a source is read and what this computer kept of it.
+pub struct Reading {
+    pub attachments: attachments::Configuration,
+    pub policy: redaction::Policy,
+    /// The ingestion recipe the source's stamp fingerprint begins with.
+    pub recipe: String,
+    /// The source's acknowledged base, when a delta may continue it.
+    pub base: Option<SourceBase>,
+}
 
 pub fn enqueue(
     queue: &mut Queue,
@@ -16,8 +29,7 @@ pub fn enqueue(
     attempt: String,
     chat: Chat,
     stamp: Stamp,
-    attachments: attachments::Configuration,
-    policy: redaction::Policy,
+    reading: Reading,
 ) -> Result<(), AppError> {
     let source = Source::from_native(chat.provider, &chat.source);
     let mut metadata = ingestion::Chat::from_parsed(&chat)?;
@@ -35,28 +47,82 @@ pub fn enqueue(
     )
     .flatten()
     {
-        *text = policy.text(&redaction::private(text));
+        *text = reading.policy.text(&redaction::private(text));
     }
+    let eligible = base::eligible(chat.provider);
+    // Read the prepared source once to find how much of the acknowledged
+    // base it still begins with; only what follows is sent.
+    let (start, tail) = match reading.base.as_ref().filter(|_| eligible) {
+        Some(acknowledged) => {
+            let chain = chain(&chat, &attempt, &reading)?;
+            match acknowledged.continues(&chain) {
+                Some((messages, value)) => {
+                    let position = usize::try_from(messages)
+                        .map_err(|_| AppError::internal("source base is out of range"))?;
+                    (
+                        Some(ingestion::Base {
+                            messages,
+                            chain: value.hex(),
+                        }),
+                        Tail::new(messages, &chain[..position]),
+                    )
+                }
+                None => (None, Tail::new(0, &[])),
+            }
+        }
+        None => (None, Tail::new(0, &[])),
+    };
+    let skip = usize::try_from(tail.messages)
+        .map_err(|_| AppError::internal("source base is out of range"))?;
+    let delta = start.is_some();
     let header = Command::BeginSource {
         scan,
         attempt: attempt.clone(),
         source: source.clone(),
         stamp: stamp.clone(),
         chat: Box::new(metadata),
+        base: start,
     };
-    let capture = Capture {
+    let mut capture = Capture {
         header: Some(header),
         attempt,
         lineage: chat.claude_lineage.unwrap_or_default().into_iter(),
         rows: chat.messages.into_rows()?,
-        attachments,
-        policy,
+        skip,
+        attachments: reading.attachments,
+        policy: reading.policy,
         pending: VecDeque::new(),
         offset: 0,
         finished: false,
         bytes: 0,
+        tail: eligible.then_some(tail),
     };
-    queue.enqueue(capture, Some(Checkpoint { source, stamp }))
+    let recipe = reading.recipe;
+    queue.seal(
+        &mut capture,
+        Some(Checkpoint { source, stamp }),
+        |capture| Sealed {
+            base: capture
+                .tail
+                .as_ref()
+                .filter(|_| capture.finished)
+                .and_then(|tail| tail.base(&recipe)),
+            delta,
+        },
+    )
+}
+
+/// The chain value after each message of the source as it would be sent.
+fn chain(chat: &Chat, attempt: &str, reading: &Reading) -> Result<Vec<Chain>, AppError> {
+    let mut chain = Vec::with_capacity(chat.messages.len());
+    let mut last = Chain::start();
+    for message in chat.messages.rows()? {
+        let mut message = message?.into_owned();
+        prepare(&mut message, attempt, &reading.attachments, reading.policy)?;
+        last = last.push(&message)?;
+        chain.push(last);
+    }
+    Ok(chain)
 }
 
 struct Capture {
@@ -64,12 +130,16 @@ struct Capture {
     attempt: String,
     lineage: std::collections::btree_map::IntoIter<String, Option<String>>,
     rows: mash_silver::messages::OwnedRows,
+    /// Leading messages the service already holds.
+    skip: usize,
     attachments: attachments::Configuration,
     policy: redaction::Policy,
     pending: VecDeque<Command>,
     offset: u64,
     finished: bool,
     bytes: u64,
+    /// The chain values of what is sent, for the next base.
+    tail: Option<Tail>,
 }
 
 impl Capture {
@@ -91,6 +161,9 @@ impl Capture {
                 parents,
             }));
         }
+        for _ in 0..std::mem::take(&mut self.skip) {
+            self.rows.next().transpose()?;
+        }
         let mut messages = Vec::new();
         let mut bytes = 0;
         while messages.len() < CHUNK_MESSAGES && bytes < CHUNK_BYTES {
@@ -98,7 +171,15 @@ impl Capture {
                 break;
             };
             let mut message = message?;
-            self.prepare(&mut message)?;
+            self.pending.extend(prepare(
+                &mut message,
+                &self.attempt,
+                &self.attachments,
+                self.policy,
+            )?);
+            if let Some(tail) = &mut self.tail {
+                tail.push(&message)?;
+            }
             bytes += serde_json::to_vec(&message)
                 .map_err(|_| AppError::internal("could not measure captured message"))?
                 .len();
@@ -126,51 +207,59 @@ impl Capture {
         });
         Ok(self.pending.pop_front())
     }
+}
 
-    fn prepare(&mut self, message: &mut NormalizedMessage) -> Result<(), AppError> {
-        message.content = self.policy.text(&redaction::private(&message.content));
-        if let Some(text) = &mut message.dialogue_text {
-            *text = self.policy.text(&redaction::private(text));
-        }
-        message
-            .tools
-            .map_strings(|text| self.policy.text(&redaction::private(text)));
-        if message.attachments.is_empty() {
-            return Ok(());
-        }
-        let mut builder = tempfile::Builder::new();
-        builder.prefix("mash-upload-attachments-");
-        mash_model::platform::private_tempdir(&mut builder);
-        let scratch = builder.tempdir().map_err(AppError::io)?;
-        let mut metadata = attachments::retain(
-            scratch.path(),
-            &self.attachments,
-            &message.id,
-            &message.attachments,
-        )?;
-        self.policy.attachments(&mut metadata);
-        for item in &mut metadata {
-            if item.availability == attachments::Availability::Retained {
-                if self.attachments.share_files {
-                    let data = attachments::read(scratch.path(), item)?;
-                    self.pending.push_back(Command::AppendAttachment {
-                        attempt: self.attempt.clone(),
-                        metadata: item.clone(),
-                        data,
-                    });
-                } else {
-                    item.availability = attachments::Availability::NotUploaded;
-                    item.bytes = None;
-                    item.digest = None;
-                }
+/// Mask a message as it is sent and retain its attachments; returns the
+/// commands that upload them.
+fn prepare(
+    message: &mut NormalizedMessage,
+    attempt: &str,
+    configuration: &attachments::Configuration,
+    policy: redaction::Policy,
+) -> Result<Vec<Command>, AppError> {
+    message.content = policy.text(&redaction::private(&message.content));
+    if let Some(text) = &mut message.dialogue_text {
+        *text = policy.text(&redaction::private(text));
+    }
+    message
+        .tools
+        .map_strings(|text| policy.text(&redaction::private(text)));
+    let mut commands = Vec::new();
+    if message.attachments.is_empty() {
+        return Ok(commands);
+    }
+    let mut builder = tempfile::Builder::new();
+    builder.prefix("mash-upload-attachments-");
+    mash_model::platform::private_tempdir(&mut builder);
+    let scratch = builder.tempdir().map_err(AppError::io)?;
+    let mut metadata = attachments::retain(
+        scratch.path(),
+        configuration,
+        &message.id,
+        &message.attachments,
+    )?;
+    policy.attachments(&mut metadata);
+    for item in &mut metadata {
+        if item.availability == attachments::Availability::Retained {
+            if configuration.share_files {
+                let data = attachments::read(scratch.path(), item)?;
+                commands.push(Command::AppendAttachment {
+                    attempt: attempt.to_owned(),
+                    metadata: item.clone(),
+                    data,
+                });
+            } else {
+                item.availability = attachments::Availability::NotUploaded;
+                item.bytes = None;
+                item.digest = None;
             }
         }
-        message.attachments = metadata
-            .into_iter()
-            .map(|metadata| attachments::Source::Retained { metadata })
-            .collect();
-        Ok(())
     }
+    message.attachments = metadata
+        .into_iter()
+        .map(|metadata| attachments::Source::Retained { metadata })
+        .collect();
+    Ok(commands)
 }
 
 impl Iterator for Capture {

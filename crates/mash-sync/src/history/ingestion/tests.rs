@@ -12,6 +12,7 @@ pub(super) fn upload(sequence: u64, command: Command) -> Upload {
 
 pub(super) fn begin(scan: &str, attempt: &str) -> Command {
     Command::BeginSource {
+        base: None,
         scan: scan.into(),
         attempt: attempt.into(),
         source: Source {

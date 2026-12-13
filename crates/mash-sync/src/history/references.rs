@@ -87,26 +87,62 @@ pub(super) async fn derive(
         Ok(references::extract(&chat, &messages))
     })
     .await?;
-    sqlx::query("DELETE FROM mash.chat_references WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
+    write(connection, identity, chat, &rows).await?;
+    sqlx::query(
+        "UPDATE mash.chats SET references_version=1 WHERE group_id=$1 AND node_id=$2 AND id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    Ok(())
+}
+
+/// Write the chat's references by difference against what is stored.
+async fn write(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    rows: &[Reference],
+) -> Result<(), AppError> {
+    let rows = rows
+        .iter()
+        .map(|row| {
+            let encoded = serde_json::to_vec(row)
+                .map_err(|_| AppError::internal("encode reference identity"))?;
+            Ok((row, blake3::hash(&encoded).to_hex().to_string()))
+        })
+        .collect::<Result<Vec<_>, AppError>>()?;
+    // A row's identifier is a digest of all of it, so written by difference
+    // an equal identifier is an equal row and stays.
+    let ids: Vec<&str> = rows.iter().map(|(_, id)| id.as_str()).collect();
+    sqlx::query("DELETE FROM mash.chat_references WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND NOT id=ANY($4)")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(chat)
+        .bind(&ids)
         .execute(&mut *connection)
         .await
         .map_err(database)?;
-    for batch in rows.chunks(500) {
-        let rows = batch
-            .iter()
-            .map(|row| {
-                let encoded = serde_json::to_vec(row)
-                    .map_err(|_| AppError::internal("encode reference identity"))?;
-                Ok((row, blake3::hash(&encoded).to_hex().to_string()))
-            })
-            .collect::<Result<Vec<_>, AppError>>()?;
+    let stored: std::collections::HashSet<String> = sqlx::query_scalar(
+        "SELECT id FROM mash.chat_references WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?
+    .into_iter()
+    .collect();
+    let missing: Vec<_> = rows.iter().filter(|(_, id)| !stored.contains(id)).collect();
+    for batch in missing.chunks(500) {
         let mut query = sqlx::QueryBuilder::new(
             "INSERT INTO mash.chat_references(group_id,node_id,chat_id,message_id,kind,repository,key,relation,id) ",
         );
-        query.push_values(rows, |mut values, (row, id)| {
+        query.push_values(batch, |mut values, (row, id)| {
             values
                 .push_bind(&identity.group_id)
                 .push_bind(&identity.node_id)
@@ -124,15 +160,6 @@ pub(super) async fn derive(
             .await
             .map_err(database)?;
     }
-    sqlx::query(
-        "UPDATE mash.chats SET references_version=1 WHERE group_id=$1 AND node_id=$2 AND id=$3",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(chat)
-    .execute(connection)
-    .await
-    .map_err(database)?;
     Ok(())
 }
 

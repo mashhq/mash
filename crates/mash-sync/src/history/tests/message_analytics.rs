@@ -8,7 +8,7 @@ use crate::{
 pub(in crate::history) async fn assert_projection(store: &HistoryStore, identity: &Identity) {
     let differences: i64 = sqlx::query_scalar(
         "WITH canonical AS (
-             SELECT to_jsonb(m) AS row FROM mash.messages m WHERE group_id=$1 AND node_id=$2
+             SELECT to_jsonb(m)-'digest' AS row FROM mash.messages m WHERE group_id=$1 AND node_id=$2
          ), projected AS (
              SELECT to_jsonb(m)-'partition_key' AS row FROM mash.message_analytics m
              WHERE group_id=$1 AND node_id=$2
@@ -167,30 +167,39 @@ async fn postgres_message_analytics_failure_between_canonical_and_projection_rol
     store.admit(&identity).await.unwrap();
     let original = [message("retained", 0, Role::User)];
     replace(&store, &identity, &original).await;
+    let mut other = chat();
+    other.id = "other".into();
     let mut transaction = store.write(&identity).await.unwrap();
-    let chat = chat();
-    writing::begin_chat(&mut transaction, &identity, &chat)
+    replace_chat(&mut transaction, &identity, &other, &[])
         .await
         .unwrap();
-    writing::write_message(
-        &mut transaction,
-        &identity,
-        &chat,
-        &message("new", 0, Role::User),
-    )
-    .await
-    .unwrap();
-    // The test transaction creates a duplicate only in the derived relation.
-    // finish_chat must fail at its real insert and the outer rollback must
+    let chat = chat();
+    let mut write = writing::begin_chat(&mut transaction, &identity, &chat)
+        .await
+        .unwrap()
+        .unwrap();
+    write
+        .message(
+            &mut transaction,
+            &identity,
+            &chat,
+            &message("new", 0, Role::User),
+        )
+        .await
+        .unwrap();
+    // The test transaction creates a duplicate only in the derived relation,
+    // filed under another chat so the write cannot take it for its own.
+    // Finishing must fail at its real insert and the outer rollback must
     // restore both the canonical history and the prior projection.
-    sqlx::query(include_str!("../writing_analytics.sql"))
+    sqlx::query("INSERT INTO mash.message_analytics(group_id,node_id,id,chat_id,ordinal,role,created_at,dialogue_characters,has_dialogue,projection_present,partition_key) SELECT group_id,node_id,id,'other',ordinal,role,created_at,dialogue_characters,has_dialogue,projection_present,coalesce(created_at,0) FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id='new'")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(&chat.id)
         .execute(&mut *transaction)
         .await
         .unwrap();
-    let error = writing::finish_chat(&mut transaction, &identity, &chat, "fixture")
+    let error = write
+        .finish(&mut transaction, &identity, &chat)
         .await
         .unwrap_err();
     assert!(error.error.message.contains("23505"));

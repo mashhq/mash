@@ -1,4 +1,5 @@
 use super::database;
+use super::derived::Table;
 use crate::{
     AppError,
     shared::server::Identity,
@@ -18,9 +19,20 @@ struct Message {
     created_at: Option<i64>,
 }
 
-struct Member {
+struct Timed {
     id: String,
     created_at: Option<i64>,
+}
+
+#[derive(serde::Serialize)]
+struct Wanted {
+    id: String,
+    chat_id: String,
+    revision: String,
+    boundary: &'static str,
+    closed: bool,
+    created_at: Option<i64>,
+    updated_at: Option<i64>,
 }
 
 /// One chat's messages in order. Archive import runs this for every chat inside
@@ -42,22 +54,10 @@ pub(super) async fn derive(
         .map_err(database)?;
     let chat = chat_id.to_owned();
     let (derived, messages) = crate::blocking(move || prepare(&chat, messages)).await?;
-    sqlx::query(
-        "UPDATE mash.messages SET turn_id=NULL WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(chat_id)
-    .execute(&mut *connection)
-    .await
-    .map_err(database)?;
-    sqlx::query("DELETE FROM mash.turns WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat_id)
-        .execute(&mut *connection)
-        .await
-        .map_err(database)?;
+    let mut wanted = Vec::with_capacity(derived.len());
+    // A later turn's claim on a message wins, as when each turn was written
+    // over the one before.
+    let mut members = HashMap::new();
     for turn in derived {
         let times = turn
             .members()
@@ -69,17 +69,52 @@ pub(super) async fn derive(
             Boundary::Branch => "branch",
             Boundary::Orphan => "orphan",
         };
-        sqlx::query("INSERT INTO mash.turns(group_id,node_id,id,chat_id,revision,boundary,closed,created_at,updated_at) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(&turn.id).bind(chat_id)
-            .bind(&turn.revision).bind(boundary).bind(turn.closed).bind(times.iter().min().copied()).bind(times.iter().max().copied())
-            .execute(&mut *connection).await.map_err(database)?;
-        let members = turn
-            .members()
-            .map(|index| messages[index].id.clone())
-            .collect::<Vec<_>>();
-        sqlx::query("UPDATE mash.messages SET turn_id=$4 WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=ANY($5)")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(chat_id).bind(&turn.id).bind(members)
-            .execute(&mut *connection).await.map_err(database)?;
+        for index in turn.members() {
+            members.insert(messages[index].id.clone(), turn.id.clone());
+        }
+        wanted.push(Wanted {
+            id: turn.id.clone(),
+            chat_id: chat_id.to_owned(),
+            revision: turn.revision.clone(),
+            boundary,
+            closed: turn.closed,
+            created_at: times.iter().min().copied(),
+            updated_at: times.iter().max().copied(),
+        });
+    }
+    let wanted = wanted
+        .iter()
+        .map(serde_json::to_value)
+        .collect::<Result<Vec<_>, _>>()
+        .map_err(|_| AppError::internal("could not encode a turn"))?;
+    super::derived::write(connection, identity, Table::Turns, chat_id, wanted).await?;
+    // Only messages whose turn changed are written.
+    let stored: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT id,turn_id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat_id)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
+    let (ids, turns): (Vec<String>, Vec<Option<String>>) = stored
+        .into_iter()
+        .filter_map(|(id, stored)| {
+            let wanted = members.remove(&id);
+            (wanted != stored).then_some((id, wanted))
+        })
+        .unzip();
+    if !ids.is_empty() {
+        sqlx::query("UPDATE mash.messages m SET turn_id=v.turn_id FROM unnest($4::text[],$5::text[]) v(id,turn_id) WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3 AND m.id=v.id")
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(chat_id)
+            .bind(&ids)
+            .bind(&turns)
+            .execute(&mut *connection)
+            .await
+            .map_err(database)?;
     }
     Ok(())
 }
@@ -87,7 +122,7 @@ pub(super) async fn derive(
 fn prepare(
     chat_id: &str,
     messages: Vec<Message>,
-) -> Result<(Vec<turns::Turn>, Vec<Member>), AppError> {
+) -> Result<(Vec<turns::Turn>, Vec<Timed>), AppError> {
     let positions = messages
         .iter()
         .map(|message| (message.id.as_str(), message.ordinal))
@@ -126,7 +161,7 @@ fn prepare(
     let derived = turns::extract(chat_id, &sources);
     let members = messages
         .into_iter()
-        .map(|message| Member {
+        .map(|message| Timed {
             id: message.id,
             created_at: message.created_at,
         })

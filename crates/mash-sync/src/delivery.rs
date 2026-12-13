@@ -14,8 +14,11 @@ use serde::{Deserialize, Serialize};
 
 mod status;
 pub use status::{Status, inspect, instance};
+pub mod base;
 pub mod capture;
 pub mod scan;
+mod sealing;
+pub(crate) use sealing::Sealed;
 
 const MAX_STATE_BYTES: usize = 32 * 1024 * 1024;
 const QUEUE_OWNED: &str = "another ingestion client owns the upload queue";
@@ -78,12 +81,22 @@ struct Job {
     last: u64,
     bytes: u64,
     checkpoint: Option<Checkpoint>,
+    /// The base this source's commit leaves, kept once it is applied.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    base: Option<base::SourceBase>,
+    /// Whether the commit continues an earlier base rather than sending the
+    /// whole source; not being applied then means send the whole source.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    delta: bool,
 }
 
 pub struct Queue {
     directory: PathBuf,
     state: State,
     _lock: FileLock,
+    /// A delta commit acknowledged as not applied, whose source must be sent
+    /// whole.
+    rejected_delta: Option<Source>,
     #[cfg(test)]
     fail_after_state_commit: bool,
 }
@@ -114,6 +127,7 @@ impl Queue {
                         durable::remove_directory(&path).map_err(AppError::io)?;
                     }
                 }
+                Self::forget_bases(directory)?;
                 let mut random = [0u8; 32];
                 getrandom::fill(&mut random)
                     .map_err(|_| AppError::internal("could not create ingestion identity"))?;
@@ -140,6 +154,7 @@ impl Queue {
             directory: directory.into(),
             state,
             _lock: lock,
+            rejected_delta: None,
             #[cfg(test)]
             fail_after_state_commit: false,
         };
@@ -186,110 +201,6 @@ impl Queue {
                 stamp.interpretation_version != mash_silver::certificate::INTERPRETATION_VERSION
                     || !stamp.fingerprint.starts_with(recipe)
             })
-    }
-
-    /// The iterator is consumed into private files before the job becomes
-    /// deliverable. A parser error leaves the published queue untouched.
-    pub fn enqueue(
-        &mut self,
-        commands: impl IntoIterator<Item = Result<Command, AppError>>,
-        checkpoint: Option<Checkpoint>,
-    ) -> Result<(), AppError> {
-        let jobs = self.jobs()?;
-        let previous = jobs
-            .last()
-            .map_or(self.state.acknowledged, |(_, job)| job.last);
-        let first = previous
-            .checked_add(1)
-            .ok_or_else(|| AppError::usage("upload sequence exhausted"))?;
-        let queued = jobs
-            .iter()
-            .fold(0u64, |total, (_, job)| total.saturating_add(job.bytes));
-        let mut builder = tempfile::Builder::new();
-        builder.prefix(".capture-");
-        mash_model::platform::private_tempdir(&mut builder);
-        let staging = builder.tempdir_in(&self.directory).map_err(AppError::io)?;
-        let mut sequence = first;
-        let mut bytes = 0u64;
-        let mut last_command = None;
-        let mut source_checkpoint = None;
-        for command in commands {
-            let upload = Upload::new(self.state.instance.clone(), sequence, command?)?;
-            if let Command::BeginSource {
-                attempt,
-                source,
-                stamp,
-                ..
-            } = &upload.command
-            {
-                source_checkpoint = Some((
-                    attempt.clone(),
-                    Checkpoint {
-                        source: source.clone(),
-                        stamp: stamp.clone(),
-                    },
-                ));
-            }
-            let encoded = encode(&upload)?;
-            bytes = bytes.saturating_add(encoded.len() as u64);
-            if queued.saturating_add(bytes) > MAX_QUEUE_BYTES {
-                return Err(AppError::usage(
-                    "pending uploads exceed the disk queue limit",
-                ));
-            }
-            durable::replace(&staging.path().join(command_name(sequence)), &encoded)
-                .map_err(AppError::io)?;
-            last_command = Some(upload.command);
-            sequence = sequence
-                .checked_add(1)
-                .ok_or_else(|| AppError::usage("upload sequence exhausted"))?;
-        }
-        let Some(last_command) = last_command else {
-            return Err(AppError::usage("an upload job must contain a command"));
-        };
-        if checkpoint.is_some()
-            && !matches!(
-                last_command,
-                Command::CommitSource { .. }
-                    | Command::RemoveSource { .. }
-                    | Command::ObserveSource { .. }
-            )
-        {
-            return Err(AppError::usage(
-                "a source checkpoint requires a committed source command",
-            ));
-        }
-        if let Some(checkpoint) = &checkpoint {
-            let matches =
-                match &last_command {
-                    Command::CommitSource { attempt, .. } => source_checkpoint
-                        .as_ref()
-                        .is_some_and(|(started, captured)| {
-                            started == attempt
-                                && captured.source == checkpoint.source
-                                && captured.stamp == checkpoint.stamp
-                        }),
-                    Command::RemoveSource { source, stamp, .. }
-                    | Command::ObserveSource { source, stamp, .. } => {
-                        source == &checkpoint.source && stamp == &checkpoint.stamp
-                    }
-                    _ => false,
-                };
-            if !matches {
-                return Err(AppError::usage(
-                    "checkpoint does not match the captured source",
-                ));
-            }
-        }
-        let job = Job {
-            first,
-            last: sequence - 1,
-            bytes,
-            checkpoint,
-        };
-        write(&staging.path().join("job.json"), &job)?;
-        durable::publish_directory(staging.path(), &self.directory.join(job_name(first)))
-            .map_err(AppError::io)
     }
 
     pub fn front(&self) -> Result<Option<Upload>, AppError> {
@@ -357,6 +268,21 @@ impl Queue {
         }
         write(&self.directory.join("state.json"), &next)?;
         self.state = next;
+        // A source commit leaves its base only once applied; any other
+        // outcome leaves the service's contribution unknown to this guess.
+        if receipt.sequence == job.last
+            && matches!(
+                upload.command,
+                Command::CommitSource { .. } | Command::RemoveSource { .. }
+            )
+            && let Some(checkpoint) = &job.checkpoint
+        {
+            let applied = receipt.outcome == Outcome::Applied;
+            self.keep_base(&checkpoint.source, job.base.as_ref().filter(|_| applied))?;
+            if job.delta && !applied {
+                self.rejected_delta = Some(checkpoint.source.clone());
+            }
+        }
         #[cfg(test)]
         if self.fail_after_state_commit {
             return Err(AppError::internal(

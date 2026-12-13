@@ -45,6 +45,7 @@ impl Fixture {
             &recipe(&self.policy).unwrap(),
             &self.policy,
             self.batched,
+            false,
         )
         .unwrap()
     }

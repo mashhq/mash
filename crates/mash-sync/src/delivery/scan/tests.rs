@@ -67,23 +67,47 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
 
 /// A service that applies every upload, records each command's kind and the
 /// number of sources an observation batch names, and says it speaks
-/// `protocol` (or nothing, for `None`).
+/// `protocol` (or nothing, for `None`). With `reject_deltas` it rejects
+/// every commit of a source begun as a delta, as one whose base it no longer
+/// holds.
 async fn recording_service(
     protocol: Option<u32>,
+    reject_deltas: bool,
 ) -> (SharedConfig, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
     use mash_model::service_protocol::{OLDEST_HEADER, PROTOCOL_HEADER, VERSION_HEADER};
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
+    let delta = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
     let app = Router::new().route(
         "/v1/ingestion",
         post(
             move |axum::Json(upload): axum::Json<mash_silver::ingestion::Upload>| {
                 let log = log.clone();
+                let delta = delta.clone();
                 async move {
                     upload.validate().unwrap();
+                    let mut outcome = mash_silver::ingestion::Outcome::Applied;
                     let entry = match &upload.command {
                         Command::ObserveSources { sources, .. } => {
                             format!("observe-sources:{}", sources.len())
+                        }
+                        Command::BeginSource { base, .. } => {
+                            delta.store(base.is_some(), std::sync::atomic::Ordering::Relaxed);
+                            if base.is_some() {
+                                "begin-delta"
+                            } else {
+                                "begin-source"
+                            }
+                            .to_owned()
+                        }
+                        Command::CommitSource { .. }
+                            if reject_deltas
+                                && delta.load(std::sync::atomic::Ordering::Relaxed) =>
+                        {
+                            outcome = mash_silver::ingestion::Outcome::Rejected {
+                                message: "base no longer held".into(),
+                            };
+                            "commit-rejected".to_owned()
                         }
                         command => serde_json::to_value(command).unwrap()["kind"]
                             .as_str()
@@ -97,7 +121,7 @@ async fn recording_service(
                             sequence: upload.sequence,
                             digest: upload.digest,
                             history_revision: upload.sequence,
-                            outcome: mash_silver::ingestion::Outcome::Applied,
+                            outcome,
                         },
                     ));
                     if let Some(protocol) = protocol {
@@ -141,7 +165,7 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
         (Some(2), vec!["observe-sources:3".to_owned()]),
         (None, vec!["observe-source".to_owned(); 3]),
     ] {
-        let (config, seen) = recording_service(protocol).await;
+        let (config, seen) = recording_service(protocol, false).await;
         let root = tempfile::tempdir().unwrap();
         let history = root.path().join("history");
         std::fs::create_dir(&history).unwrap();
@@ -196,5 +220,65 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
             Some(_) => assert_eq!(observed, ["observe-sources:2"]),
             None => assert_eq!(observed.len(), 2),
         }
+    }
+}
+
+/// A grown Claude Code session is sent as a delta to a service at protocol 2;
+/// a delta the service rejects is sent whole in the same pass, and a service
+/// that has not said it takes deltas gets the whole source.
+#[tokio::test]
+async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
+    for (protocol, reject, expected) in [
+        (Some(2), false, vec!["begin-delta", "commit-source"]),
+        (
+            Some(2),
+            true,
+            vec![
+                "begin-delta",
+                "commit-rejected",
+                "begin-source",
+                "commit-source",
+            ],
+        ),
+        (None, false, vec!["begin-source", "commit-source"]),
+    ] {
+        let (config, seen) = recording_service(protocol, reject).await;
+        let root = tempfile::tempdir().unwrap();
+        let history = root.path().join("history");
+        std::fs::create_dir(&history).unwrap();
+        claude_session(&history, "long", "hello");
+        let options = IndexOptions {
+            providers: [(crate::provider::Provider::ClaudeCode, vec![history.clone()])]
+                .into_iter()
+                .collect(),
+            roots_are_authoritative: true,
+            since_days: Some(90),
+        };
+        let policy = Policy {
+            attachments: crate::attachments::Configuration::default(),
+            redaction: crate::redaction::Policy::ON,
+            reread: false,
+        };
+        let queue = root.path().join("queue");
+        run(&config, &queue, options.clone(), policy.clone())
+            .await
+            .unwrap();
+        seen.lock().unwrap().clear();
+        let mut file = std::fs::OpenOptions::new()
+            .append(true)
+            .open(history.join("long.jsonl"))
+            .unwrap();
+        std::io::Write::write_all(&mut file, b"{\"type\":\"user\",\"sessionId\":\"long\",\"uuid\":\"long-later\",\"parentUuid\":\"long-message\",\"message\":{\"role\":\"user\",\"content\":\"more\"}}\n").unwrap();
+        drop(file);
+        let grown = run(&config, &queue, options, policy).await.unwrap();
+        assert_eq!((grown.uploaded_sources, grown.rejected_sources), (1, 0));
+        let sent: Vec<_> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|kind| kind.starts_with("begin") || kind.starts_with("commit"))
+            .cloned()
+            .collect();
+        assert_eq!(sent, expected, "{protocol:?} {reject}");
     }
 }

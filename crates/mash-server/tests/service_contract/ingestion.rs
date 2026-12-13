@@ -24,6 +24,7 @@ fn start() -> Command {
 
 pub(super) fn begin() -> Command {
     Command::BeginSource {
+        base: None,
         scan: "scan".into(),
         attempt: "attempt".into(),
         source: Source {

@@ -36,6 +36,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
             cutoff_modified_ns: None,
         },
         Command::BeginSource {
+            base: None,
             scan: "scan".into(),
             attempt: "attempt".into(),
             source: Source {

@@ -1,4 +1,4 @@
-//! A source commit rewrites its whole chat, and a forget or a retirement
+//! A source commit reads and writes its whole chat by difference, and a forget or a retirement
 //! deletes it, so their statements run under the bulk limit, not the pool's
 //! 30 seconds that stopped a large chat's rewrite on every attempt while the
 //! disk was busy.
@@ -72,10 +72,13 @@ async fn remove(store: &HistoryStore, identity: &Identity) {
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_ingestion_rewrites_a_chat_under_the_bulk_statement_limit() {
     let (store, identity, mut sequence) = committed().await;
-    // Committing the source again deletes the stored chat, cascading through
-    // its messages, before writing it again.
+    // Committing the source again writes the stored chat by difference,
+    // reading all of it, from its row on.
     commit(&store, &identity, &mut sequence, "second").await;
-    assert_eq!(deletes(&store, &identity).await, limits::bulk());
+    assert_eq!(
+        limits::limits(&store, &identity.group_id, NODE, "INSERT").await,
+        limits::bulk()
+    );
     remove(&store, &identity).await;
 }
 

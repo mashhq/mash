@@ -116,6 +116,10 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
     clean(&store, &target).await;
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "one source's whole upload, command by command"
+)]
 async fn ingest_source(store: &HistoryStore, identity: &Identity) {
     let bytes = b"A retained attachment";
     let digest = blake3::hash(bytes).to_hex().to_string();
@@ -145,6 +149,7 @@ async fn ingest_source(store: &HistoryStore, identity: &Identity) {
     let commands = [
         start(),
         Command::BeginSource {
+            base: None,
             scan: "scan".into(),
             attempt: "source".into(),
             source: contribution(),

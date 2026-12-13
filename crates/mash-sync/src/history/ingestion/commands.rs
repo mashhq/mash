@@ -27,15 +27,7 @@ pub(super) async fn apply(
             )
             .await?;
         }
-        Command::BeginSource {
-            scan,
-            attempt,
-            source,
-            stamp,
-            chat,
-        } => {
-            sources::begin(connection, identity, scan, attempt, source, stamp, chat).await?;
-        }
+        Command::BeginSource { .. } => sources::begin(connection, identity, command).await?,
         Command::AppendMessages {
             attempt,
             offset,

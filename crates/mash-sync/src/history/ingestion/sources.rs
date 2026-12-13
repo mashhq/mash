@@ -3,21 +3,28 @@ use crate::history::value::JsonText;
 use crate::{AppError, history::database, shared::server::Identity};
 use mash_silver::{
     NormalizedMessage,
-    ingestion::{Chat, MAX_SOURCE_BYTES, Source, Stamp},
+    ingestion::{Command, MAX_SOURCE_BYTES, chain::Chain},
 };
 use sqlx::{PgConnection, types::Json};
 
 pub(super) async fn begin(
     connection: &mut PgConnection,
     identity: &Identity,
-    scan: &str,
-    attempt: &str,
-    source: &Source,
-    stamp: &Stamp,
-    chat: &Chat,
+    command: &Command,
 ) -> Result<(), AppError> {
+    let Command::BeginSource {
+        scan,
+        attempt,
+        source,
+        stamp,
+        chat,
+        base,
+    } = command
+    else {
+        return Err(AppError::internal("not a source beginning"));
+    };
     scans::verify(connection, identity, scan, source, stamp).await?;
-    let mut chat = chat.clone();
+    let mut chat = (**chat).clone();
     for text in [&mut chat.title, &mut chat.project, &mut chat.repository]
         .into_iter()
         .flatten()
@@ -27,9 +34,15 @@ pub(super) async fn begin(
     let forgotten: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND chat_id=$4)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&chat.id)
         .fetch_one(&mut *connection).await.map_err(database)?;
-    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)")
+    let base_messages = base
+        .as_ref()
+        .map(|base| i64::try_from(base.messages))
+        .transpose()
+        .map_err(|_| AppError::usage("invalid ingestion source base"))?;
+    sqlx::query("INSERT INTO mash.ingestion_attempts(group_id,node_id,id,scan_id,provider,source_key,stamp,metadata,chat_id,base_messages,base_chain) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).bind(scan).bind(source.provider.as_str()).bind(&source.key)
-        .bind(Json(stamp)).bind((!forgotten).then_some(JsonText(&chat))).bind(&chat.id).execute(connection).await.map_err(database)?;
+        .bind(Json(stamp)).bind((!forgotten).then_some(JsonText(&chat))).bind(&chat.id)
+        .bind(base_messages).bind(base.as_ref().map(|base| &base.chain)).execute(connection).await.map_err(database)?;
     Ok(())
 }
 
@@ -63,16 +76,18 @@ pub(super) async fn messages(
         if discarded {
             continue;
         }
+        // The chain covers the message exactly as the client sent it.
+        let digest = Chain::message_digest(message)?;
         let mut message = std::borrow::Cow::Borrowed(message);
         NormalizedMessage::mask_private(&mut message);
         message.tools.validate()?;
         let encoded = serde_json::to_vec(&message)
             .map_err(|_| AppError::internal("encode source message"))?;
         bytes += encoded.len() as u64;
-        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests) VALUES($1,$2,$3,$4,$5,$6,$7)")
+        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests,digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
             .bind(i64::try_from(offset + index as u64).map_err(|_| AppError::usage("source offset exhausted"))?)
-            .bind(&message.id).bind(JsonText(&message)).bind(crate::history::value::attachment_digests(&message)).execute(&mut *connection).await.map_err(database)?;
+            .bind(&message.id).bind(JsonText(&message)).bind(crate::history::value::attachment_digests(&message)).bind(digest).execute(&mut *connection).await.map_err(database)?;
     }
     budget(connection, identity, attempt, bytes).await?;
     sqlx::query("UPDATE mash.ingestion_attempts SET messages=messages+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")

@@ -12,6 +12,8 @@ mod commit;
 mod concurrency_tests;
 #[cfg(test)]
 mod coverage_tests;
+#[cfg(test)]
+mod delta_tests;
 pub(super) mod head;
 #[cfg(test)]
 mod limit_tests;

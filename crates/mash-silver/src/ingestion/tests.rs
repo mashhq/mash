@@ -60,6 +60,7 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
                 }
             }
             let command = Command::BeginSource {
+                base: None,
                 scan: "scan".into(),
                 attempt: "attempt".into(),
                 source: Source {
@@ -83,6 +84,7 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
 fn ingestion_rejects_a_chat_start_this_build_would_not_write() {
     use mash_model::chat_start::{ChatStart, StartMode};
     let begin = |started: ChatStart| Command::BeginSource {
+        base: None,
         scan: "scan".into(),
         attempt: "attempt".into(),
         source: Source {

@@ -136,6 +136,7 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
         .enqueue(
             [
                 Ok(Command::BeginSource {
+                    base: None,
                     scan: "scan".into(),
                     attempt: "attempt".into(),
                     source: checkpoint.source.clone(),

@@ -1,0 +1,237 @@
+//! Write one chat by difference against what is stored.
+//!
+//! The result equals deleting the chat and writing it whole: the chat row is
+//! rewritten with a fresh row's defaults, a message whose digest still
+//! matches stays (its ordinal is corrected in place), a changed one is
+//! replaced, a missing one is deleted with everything that cascades from it,
+//! and every derived row is recomputed from the whole stored chat and written
+//! by difference.
+use super::super::database;
+use super::super::value::{JsonText, analytical, contains_nul};
+use super::message::Row;
+use crate::shared::protocol::{ChatRecord, MessageRecord};
+use crate::{AppError, shared::reuse::Fingerprint, shared::server::Identity};
+use sqlx::PgConnection;
+use std::collections::HashMap;
+
+/// What one chat write did to its message rows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Written {
+    pub inserted: u64,
+    pub replaced: u64,
+    /// Unchanged but for their place in the chat.
+    pub moved: u64,
+    pub kept: u64,
+    pub removed: u64,
+}
+
+impl Written {
+    /// Message rows written, deleted or moved.
+    pub fn changed(&self) -> u64 {
+        self.inserted + self.replaced + self.moved + self.removed
+    }
+}
+
+struct Stored {
+    digest: Option<String>,
+    ordinal: i64,
+}
+
+/// Where a stored row waits while the place it had is taken by another: past
+/// any ordinal a chat can reach, and unique since ordinals are.
+const PARKED: i64 = 1 << 40;
+
+/// A chat being written: what was stored and what this write has seen.
+pub(crate) struct ChatWrite {
+    fingerprint: Fingerprint,
+    /// Stored rows this write has not reached yet.
+    stored: HashMap<String, Stored>,
+    /// Their places, which a chat's ordinals keep unique.
+    places: HashMap<i64, String>,
+    written: Written,
+}
+
+/// Start writing a chat inside the caller's machine-locked transaction, or
+/// `None` when it is forgotten and must not be written.
+pub(crate) async fn begin(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &ChatRecord,
+) -> Result<Option<ChatWrite>, AppError> {
+    chat.validate_enrichment()?;
+    chat.validate_subagent()?;
+    if !chat.started.is_valid() {
+        return Err(AppError::usage("invalid chat start"));
+    }
+    crate::shared::validation::valid_id(&chat.id)?;
+    let forgotten: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND chat_id=$4)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat.provider.as_str()).bind(&chat.id)
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    if forgotten {
+        return Ok(None);
+    }
+    let policy = crate::redaction::Policy::ON;
+    // Columns a fresh row would take from their defaults are reset too; the
+    // callers set them again after the messages, as they did on a new row.
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id,started,started_via) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+        ON CONFLICT(group_id,node_id,id) DO UPDATE SET provider=EXCLUDED.provider,title=EXCLUDED.title,project=EXCLUDED.project,repository=EXCLUDED.repository,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at,enrichment=EXCLUDED.enrichment,subagent=EXCLUDED.subagent,display_title=EXCLUDED.display_title,display_project=EXCLUDED.display_project,display_repository=EXCLUDED.display_repository,analytical_nul=EXCLUDED.analytical_nul,parent_chat_id=EXCLUDED.parent_chat_id,started=EXCLUDED.started,started_via=EXCLUDED.started_via,
+            ssh_copy=DEFAULT,fingerprint=DEFAULT,source_session=DEFAULT,main_project=DEFAULT,references_version=DEFAULT")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
+        .bind(chat.title.as_deref().map(str::as_bytes)).bind(chat.project.as_deref().map(str::as_bytes)).bind(chat.repository.as_deref().map(str::as_bytes)).bind(chat.created_at).bind(chat.updated_at)
+        .bind(chat.enrichment.as_ref().map(JsonText)).bind(chat.subagent.as_ref().map(JsonText))
+        .bind(chat.title.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(chat.project.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(chat.repository.as_deref().map(|text| analytical(&policy.text(text))))
+        .bind(contains_nul(chat)?)
+        .bind(chat.subagent.as_ref().and_then(|subagent| subagent.parent_chat_id.as_deref()))
+        .bind(chat.started.mode.as_str()).bind(chat.started.via.as_deref())
+        .execute(&mut *connection).await.map_err(database)?;
+    let stored: Vec<(String, Option<String>, i64)> = sqlx::query_as(
+        "SELECT id,digest,ordinal FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(&chat.id)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
+    let mut search_chat = chat.clone();
+    search_chat.subagent = None;
+    search_chat.started = mash_model::chat_start::ChatStart::default();
+    Ok(Some(ChatWrite {
+        fingerprint: Fingerprint::new(&search_chat)?,
+        places: stored
+            .iter()
+            .map(|(id, _, ordinal)| (*ordinal, id.clone()))
+            .collect(),
+        stored: stored
+            .into_iter()
+            .map(|(id, digest, ordinal)| (id, Stored { digest, ordinal }))
+            .collect(),
+        written: Written::default(),
+    }))
+}
+
+impl ChatWrite {
+    /// Write one message of the chat being written, in the chat's order.
+    pub(crate) async fn message(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &ChatRecord,
+        message: &MessageRecord,
+    ) -> Result<(), AppError> {
+        let row = Row::prepare(chat, message)?;
+        let digest = row.digest()?;
+        let stored = self.stored.remove(&message.id);
+        if let Some(stored) = &stored {
+            self.places.remove(&stored.ordinal);
+        }
+        match stored {
+            Some(stored) if stored.digest.as_deref() == Some(digest.as_str()) => {
+                if stored.ordinal == message.ordinal {
+                    self.written.kept += 1;
+                } else {
+                    self.vacate(connection, identity, &chat.id, message.ordinal)
+                        .await?;
+                    place(connection, identity, &chat.id, &message.id, message.ordinal).await?;
+                    self.written.moved += 1;
+                }
+            }
+            Some(_) => {
+                // Its payload and references go with it, as on a new chat.
+                remove(
+                    connection,
+                    identity,
+                    &chat.id,
+                    std::slice::from_ref(&message.id),
+                )
+                .await?;
+                self.vacate(connection, identity, &chat.id, message.ordinal)
+                    .await?;
+                row.insert(connection, identity, &digest).await?;
+                self.written.replaced += 1;
+            }
+            None => {
+                self.vacate(connection, identity, &chat.id, message.ordinal)
+                    .await?;
+                row.insert(connection, identity, &digest).await?;
+                self.written.inserted += 1;
+            }
+        }
+        self.fingerprint.push(message)
+    }
+
+    /// Move a stored row this write has not reached out of `ordinal`, which
+    /// the chat now gives another message. It is placed again when reached,
+    /// or deleted with the rest the chat no longer has.
+    async fn vacate(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &str,
+        ordinal: i64,
+    ) -> Result<(), AppError> {
+        let Some(id) = self.places.remove(&ordinal) else {
+            return Ok(());
+        };
+        let parked = ordinal + PARKED;
+        place(connection, identity, chat, &id, parked).await?;
+        if let Some(stored) = self.stored.get_mut(&id) {
+            stored.ordinal = parked;
+        }
+        self.places.insert(parked, id);
+        self.written.moved += 1;
+        Ok(())
+    }
+
+    /// Delete what the chat no longer has, then derive.
+    pub(crate) async fn finish(
+        self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        chat: &ChatRecord,
+    ) -> Result<Written, AppError> {
+        let mut written = self.written;
+        let absent: Vec<String> = self.stored.into_keys().collect();
+        written.removed = absent.len() as u64;
+        remove(connection, identity, &chat.id, &absent).await?;
+        super::derive(connection, identity, chat, &self.fingerprint.finish()).await?;
+        Ok(written)
+    }
+}
+
+async fn place(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    id: &str,
+    ordinal: i64,
+) -> Result<(), AppError> {
+    sqlx::query("UPDATE mash.messages SET ordinal=$5 WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=$4")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind(id).bind(ordinal)
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+async fn remove(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    ids: &[String],
+) -> Result<(), AppError> {
+    if ids.is_empty() {
+        return Ok(());
+    }
+    sqlx::query(
+        "DELETE FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=ANY($4)",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .bind(ids)
+    .execute(connection)
+    .await
+    .map_err(database)?;
+    Ok(())
+}
