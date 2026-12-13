@@ -1,11 +1,13 @@
 import io
 import json
+import os
 import re
 import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path, PurePosixPath
+from unittest.mock import patch
 
 import affected_tests
 
@@ -220,7 +222,10 @@ class ChangedFilesTests(unittest.TestCase):
             root = Path(directory)
 
             def git(*arguments: str) -> None:
-                subprocess.run(["git", "-C", directory, *arguments], check=True, capture_output=True)
+                # This test also runs inside pre-push. Never let a fixture write
+                # through the hook's inherited GIT_DIR or index into the checkout.
+                environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
+                subprocess.run(["git", "-C", directory, *arguments], check=True, capture_output=True, env=environment)
 
             git("init", "-q", "-b", "main")
             git("config", "user.email", "test@example.invalid")
@@ -240,6 +245,12 @@ class ChangedFilesTests(unittest.TestCase):
             (root / "b").write_text("2\n")
             (root / "new").write_text("1\n")
             self.assertEqual(affected_tests.changed_files(root, "main"), ["a", "b", "new"])
+            with patch.dict(os.environ, {
+                "GIT_DIR": str(root / "wrong.git"),
+                "GIT_WORK_TREE": str(root / "elsewhere"),
+                "GIT_INDEX_FILE": str(root / "wrong-index"),
+            }):
+                self.assertEqual(affected_tests.changed_files(root, "main"), ["a", "b", "new"])
 
 
 class CommandTests(unittest.TestCase):

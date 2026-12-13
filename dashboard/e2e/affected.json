@@ -94,6 +94,7 @@
     ],
     "console.spec.ts": ["console"],
     "dashboard.spec.ts": ["overview", "search", "chat"],
+    "exporters.spec.ts": ["agents", "search"],
     "design.spec.ts": [
       "overview",
       "search",

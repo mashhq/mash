@@ -259,10 +259,13 @@ def select(changed: Iterable[str], mapping: Coverage, graph: Graph, all_specs: S
 
 def changed_files(repository: Path, base: str) -> list[str]:
     """Paths changed since the branch left `base`, uncommitted and untracked work included."""
+    # Hooks export repository-local Git settings; -C alone does not override them.
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GIT_")}
 
     def git(*arguments: str) -> list[str]:
         result = subprocess.run(
-            ["git", "-C", str(repository), *arguments], check=True, capture_output=True, text=True
+            ["git", "-C", str(repository), *arguments], check=True, capture_output=True, text=True,
+            env=environment,
         )
         return [line for line in result.stdout.splitlines() if line]
 
