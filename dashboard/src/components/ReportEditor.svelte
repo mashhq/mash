@@ -13,17 +13,19 @@ import ReportScope from "./ReportScope.svelte";
 // silently replaces a draft someone is editing.
 let {
   saved = null,
+  initial,
   timeZone,
   onsave,
   oncancel,
 }: {
   saved?: SavedDocument | null;
+  initial?: ReportDefinition;
   timeZone: string;
   onsave: (saved: SavedDocument) => void;
   oncancel: () => void;
 } = $props();
 let draft = $state<ReportDefinition>(
-  untrack(() => structuredClone(saved?.definition ?? monthDefinition(timeZone))),
+  untrack(() => structuredClone(saved?.definition ?? initial ?? monthDefinition(timeZone))),
 );
 let saving = $state(false);
 let error = $state("");

@@ -265,6 +265,7 @@ export async function insightRequest(
     if (response.status === 401) void check();
     let detail = `Insights request failed (${response.status}). Check that the dashboard server is available.`;
     let kind: Wire["ErrorKind"] | undefined;
+    let recommendedAction: Wire["RecommendedAction"] | undefined;
     let retryable = false;
     try {
       const value: unknown = await response.json();
@@ -272,11 +273,26 @@ export async function insightRequest(
       detail = text(failure.message);
       // The server's typed failures name their kind; the contract lists them.
       if (typeof failure.kind === "string") kind = failure.kind as Wire["ErrorKind"];
+      const actions = [
+        "init",
+        "index",
+        "models install",
+        "start-qdrant",
+        "insights install",
+      ] as const;
+      recommendedAction = actions.find((action) => action === failure.recommended_action);
       retryable = failure.retryable === true;
     } catch {
       // HTTP intermediaries and middleware may return an empty or HTML body.
     }
-    throw kind ? new MashError(detail, { kind, message: detail, retryable }) : new Error(detail);
+    throw kind
+      ? new MashError(detail, {
+          kind,
+          message: detail,
+          retryable,
+          recommended_action: recommendedAction ?? null,
+        })
+      : new Error(detail);
   }
   return response.json();
 }

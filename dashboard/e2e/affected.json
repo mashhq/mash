@@ -112,6 +112,7 @@
     "insights.spec.ts": ["insights"],
     "reflection.spec.ts": ["insights"],
     "report-documents.spec.ts": ["insights"],
+    "report-month.spec.ts": ["insights"],
     "reflection-charts.spec.ts": ["insights"],
     "live.spec.ts": ["chat"],
     "memory-insights.spec.ts": ["insights", "record"],
