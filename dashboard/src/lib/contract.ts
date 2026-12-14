@@ -1821,6 +1821,7 @@ export interface components {
             chat_id: string;
             /** Format: int64 */
             created_at?: number | null;
+            delivery?: components["schemas"]["ChatOrigin"] | null;
             enrichment?: components["schemas"]["ChatEvidence"] | null;
             /**
              * @description The chat's first message by display position, which `view` accepts.
@@ -1928,6 +1929,7 @@ export interface components {
             chat_id: string;
             /** Format: int64 */
             created_at?: number | null;
+            delivery?: components["schemas"]["ChatOrigin"] | null;
             enrichment?: components["schemas"]["ChatEvidence"] | null;
             /** @description Up to three distinct matching excerpts, ordered by relevance. */
             matches: components["schemas"]["ChatMatch"][];
@@ -1984,6 +1986,7 @@ export interface components {
         ChatMetadata: {
             /** Format: int64 */
             created_at?: number | null;
+            delivery?: components["schemas"]["ChatOrigin"] | null;
             enrichment?: components["schemas"]["ChatEvidence"] | null;
             project?: string | null;
             /**
@@ -2009,6 +2012,16 @@ export interface components {
             title?: string | null;
             /** Format: int64 */
             updated_at?: number | null;
+        };
+        /** @description A chat's delivery context, not a source to fetch or a project identity. */
+        ChatOrigin: {
+            channel_id?: string | null;
+            /** @description An earlier chat explicitly continued by this one, never a subagent marker. */
+            continued_from?: string | null;
+            conversation?: components["schemas"]["Conversation"] | null;
+            platform: string;
+            thread_id?: string | null;
+            workspace_id?: string | null;
         };
         ChatParams: {
             id: string;
@@ -2367,6 +2380,8 @@ export interface components {
             /** @default nmf */
             topic_algorithm: components["schemas"]["TopicAlgorithm"];
         };
+        /** @enum {string} */
+        Conversation: "direct" | "group" | "channel" | "thread";
         /** @enum {string} */
         Coverage: "complete" | "partial" | "unknown";
         Coverage2: {
@@ -3437,6 +3452,7 @@ export interface components {
             /** Format: int64 */
             ordinal: number;
             role: components["schemas"]["Role"];
+            source?: components["schemas"]["MessageSource"] | null;
             /** @description A native entry's structured tool calls and results. */
             tools?: components["schemas"]["Activity"];
         };
@@ -3448,6 +3464,11 @@ export interface components {
         MessageReference: {
             message_id: string;
             node_id?: string | null;
+        };
+        /** @description Facts about one message, only when that message's source supplied them. */
+        MessageSource: {
+            participant?: components["schemas"]["Participant"] | null;
+            source_message_id?: string | null;
         };
         /** @description See [MCP general fields](https://modelcontextprotocol.io/specification/2026-07-28/basic#general-fields) for notes on _meta usage. */
         MetaObject: {
@@ -3665,6 +3686,10 @@ export interface components {
             /** Format: uint */
             next_offset?: number | null;
             records: components["schemas"]["Record"][];
+        };
+        Participant: {
+            id: string;
+            name?: string | null;
         };
         /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
         Period: {

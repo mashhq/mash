@@ -2976,6 +2976,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -3288,6 +3298,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -3488,6 +3508,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -3553,6 +3583,54 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChatOrigin": {
+        "additionalProperties": false,
+        "description": "A chat's delivery context, not a source to fetch or a project identity.",
+        "properties": {
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "continued_from": {
+            "description": "An earlier chat explicitly continued by this one, never a subagent marker.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "platform"
+        ],
         "type": "object"
       },
       "ChatParams": {
@@ -4658,6 +4736,15 @@
           }
         },
         "type": "object"
+      },
+      "Conversation": {
+        "enum": [
+          "direct",
+          "group",
+          "channel",
+          "thread"
+        ],
+        "type": "string"
       },
       "Coverage": {
         "enum": [
@@ -8105,6 +8192,16 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tools": {
             "allOf": [
               {
@@ -8157,6 +8254,29 @@
         "required": [
           "message_id"
         ],
+        "type": "object"
+      },
+      "MessageSource": {
+        "additionalProperties": false,
+        "description": "Facts about one message, only when that message's source supplied them.",
+        "properties": {
+          "participant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Participant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "MetaObject": {
@@ -8776,6 +8896,24 @@
         },
         "required": [
           "records"
+        ],
+        "type": "object"
+      },
+      "Participant": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
         ],
         "type": "object"
       },
