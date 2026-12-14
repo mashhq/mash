@@ -28,12 +28,12 @@ uv run --project exporter python exporter/examples/reference.py history.csv --se
 ```
 
 It writes a private snapshot under `~/.mash/inbox/reference`. In your Mash
-configuration, add that inbox root to the existing providers table, using
-your own absolute home path:
+configuration, add the custom provider's inbox root alongside your existing
+provider settings, using your own absolute home path:
 
 ```toml
-[providers]
-custom = ["/home/you/.mash/inbox"]
+[providers.custom]
+roots = ["/home/you/.mash/inbox"]
 ```
 
 Keep the other histories already listed there. Then index and search:
