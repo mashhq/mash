@@ -163,6 +163,7 @@ impl AnalysisPresentation {
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(rename = "ChartPeriod")]
 pub enum Period {
     Fixed { start: String, end: String },
     Rolling { days: u32 },

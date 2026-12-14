@@ -2963,6 +2963,50 @@
         ],
         "type": "string"
       },
+      "ChartPeriod": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "end": {
+                "type": "string"
+              },
+              "mode": {
+                "const": "fixed",
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "start",
+              "end"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "mode": {
+                "const": "rolling",
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "days"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "Chat": {
         "additionalProperties": false,
         "properties": {
@@ -4433,7 +4477,7 @@
             "$ref": "#/components/schemas/Numbers"
           },
           "period": {
-            "$ref": "#/components/schemas/Period2"
+            "$ref": "#/components/schemas/Period"
           },
           "projects": {
             "default": [],
@@ -5192,7 +5236,7 @@
           "period": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Period"
+                "$ref": "#/components/schemas/ChartPeriod"
               },
               {
                 "type": "null"
@@ -9131,50 +9175,6 @@
         "type": "object"
       },
       "Period": {
-        "oneOf": [
-          {
-            "additionalProperties": false,
-            "properties": {
-              "end": {
-                "type": "string"
-              },
-              "mode": {
-                "const": "fixed",
-                "type": "string"
-              },
-              "start": {
-                "type": "string"
-              }
-            },
-            "required": [
-              "mode",
-              "start",
-              "end"
-            ],
-            "type": "object"
-          },
-          {
-            "additionalProperties": false,
-            "properties": {
-              "days": {
-                "format": "uint32",
-                "minimum": 0,
-                "type": "integer"
-              },
-              "mode": {
-                "const": "rolling",
-                "type": "string"
-              }
-            },
-            "required": [
-              "mode",
-              "days"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "Period2": {
         "additionalProperties": false,
         "description": "Inclusive start and exclusive end (RFC 3339), and the zone local days are read in.",
         "properties": {
@@ -9331,7 +9331,7 @@
         "additionalProperties": false,
         "properties": {
           "period": {
-            "$ref": "#/components/schemas/Period2"
+            "$ref": "#/components/schemas/Period"
           },
           "report": {
             "$ref": "#/components/schemas/SavedDocument"
@@ -16698,7 +16698,7 @@
             "type": "array"
           },
           "period": {
-            "$ref": "#/components/schemas/Period2"
+            "$ref": "#/components/schemas/Period"
           },
           "projects": {
             "description": "Tendencies for each of the context's projects.",

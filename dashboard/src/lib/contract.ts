@@ -1834,6 +1834,17 @@ export interface components {
         ChartNormalization: "within_color";
         /** @enum {string} */
         ChartOrientation: "vertical" | "horizontal";
+        ChartPeriod: {
+            end: string;
+            /** @constant */
+            mode: "fixed";
+            start: string;
+        } | {
+            /** Format: uint32 */
+            days: number;
+            /** @constant */
+            mode: "rolling";
+        };
         Chat: {
             chat_id: string;
             /** Format: int64 */
@@ -2279,7 +2290,7 @@ export interface components {
              */
             memory?: components["schemas"]["MemoryFacts"] | null;
             numbers: components["schemas"]["Numbers"];
-            period: components["schemas"]["Period2"];
+            period: components["schemas"]["Period"];
             /**
              * @description The period's largest repositories with enough chats a person began.
              * @default []
@@ -2560,7 +2571,7 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
-            period?: components["schemas"]["Period"] | null;
+            period?: components["schemas"]["ChartPeriod"] | null;
             refresh: components["schemas"]["Refresh"];
             selection?: components["schemas"]["QueryScope"] | null;
             show_legend: boolean;
@@ -3770,19 +3781,8 @@ export interface components {
             id: string;
             name?: string | null;
         };
-        Period: {
-            end: string;
-            /** @constant */
-            mode: "fixed";
-            start: string;
-        } | {
-            /** Format: uint32 */
-            days: number;
-            /** @constant */
-            mode: "rolling";
-        };
         /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
-        Period2: {
+        Period: {
             end: string;
             start: string;
             time_zone: string;
@@ -3854,7 +3854,7 @@ export interface components {
             runtime_notices: number;
         };
         PreparedDocument: {
-            period: components["schemas"]["Period2"];
+            period: components["schemas"]["Period"];
             report: components["schemas"]["SavedDocument"];
             scope_key: string;
         };
@@ -6268,7 +6268,7 @@ export interface components {
             headline: string;
             kind: components["schemas"]["WriteupKind"];
             observations: components["schemas"]["Observation"][];
-            period: components["schemas"]["Period2"];
+            period: components["schemas"]["Period"];
             /** @description Tendencies for each of the context's projects. */
             projects: components["schemas"]["ProjectHabits"][];
             questions: components["schemas"]["Question"][];
