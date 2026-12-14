@@ -20,6 +20,7 @@ pub(super) fn chat(projection: Option<&str>) -> Chat {
         created_at: None,
         updated_at: None,
         messages: vec![NormalizedMessage {
+            source: None,
             id: "message".into(),
             ordinal: 0,
             context: MessageContext::Linear,

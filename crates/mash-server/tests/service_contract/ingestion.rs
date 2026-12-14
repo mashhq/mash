@@ -38,6 +38,7 @@ pub(super) fn begin() -> Command {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         },
         chat: Box::new(Chat {
+            delivery: None,
             id: "conversation".into(),
             source_session: Some("native-session".into()),
             title: Some("Service contract history".into()),
@@ -96,6 +97,7 @@ pub(super) fn append() -> Command {
             .into_iter()
             .enumerate()
             .map(|(index, (id, role, content))| NormalizedMessage {
+                source: None,
                 id: id.into(),
                 ordinal: i64::try_from(index).unwrap(),
                 role,

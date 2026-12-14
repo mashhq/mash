@@ -11,6 +11,7 @@ fn row(
     projection: &str,
 ) -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: format!("message-{ordinal}"),
         ordinal,
         role: if projection.is_empty() {

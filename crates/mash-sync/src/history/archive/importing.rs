@@ -147,6 +147,7 @@ async fn restore(
     let mut analyze_at = FIRST_STATISTICS;
     loop {
         let frame = reader.next().await?;
+        validate_frame_version(&frame, header.format_version)?;
         let next_phase = order(&frame)?;
         if next_phase < phase {
             return Err(invalid("rows are out of dependency order"));
@@ -222,9 +223,6 @@ async fn restore(
                 super::memory::import(connection, identity, &header.record_owner, &row).await?;
             }
             frame @ (Frame::Project { .. } | Frame::ProjectAlias { .. }) => {
-                if header.format_version < 2 {
-                    return Err(invalid("format 1 has no projects"));
-                }
                 super::projects::import(connection, identity, &frame).await?;
             }
             Frame::End {
@@ -234,6 +232,25 @@ async fn restore(
             frame => super::sources::import(connection, identity, &frame).await?,
         }
     }
+}
+
+fn validate_frame_version(frame: &Frame, version: u32) -> Result<(), AppError> {
+    if version < 2 && matches!(frame, Frame::Project { .. } | Frame::ProjectAlias { .. }) {
+        return Err(invalid("format 1 has no projects"));
+    }
+    let provenance = match frame {
+        Frame::Chat { chat, .. } => chat.delivery.is_some(),
+        Frame::Message { message } => message.source.is_some(),
+        Frame::Source { metadata, .. } => metadata
+            .as_ref()
+            .is_some_and(|chat| chat.delivery.is_some()),
+        Frame::SourceMessage { message, .. } => message.source.is_some(),
+        _ => false,
+    };
+    if version < 3 && provenance {
+        return Err(invalid("source provenance needs archive format 3"));
+    }
+    Ok(())
 }
 
 /// Messages restored before the first statistics refresh. Until then every

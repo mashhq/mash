@@ -155,6 +155,7 @@ impl Fixture {
 
     fn chat() -> ChatRecord {
         ChatRecord {
+            delivery: None,
             enrichment: None,
             id: "thread".into(),
             provider: crate::provider::Provider::Codex,
@@ -171,6 +172,7 @@ impl Fixture {
     fn messages(&self, marker: &str) -> Vec<MessageRecord> {
         (0..2)
             .map(|i| MessageRecord {
+                source: None,
                 attachments: Vec::new(),
                 id: format!("message-{i}"),
                 chat_id: "thread".into(),

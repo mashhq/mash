@@ -26,6 +26,7 @@ pub(super) async fn decision_history(
     .enumerate()
     .map(
         |(ordinal, (role, content))| crate::silver::NormalizedMessage {
+            source: None,
             id: format!("message-{ordinal}"),
             ordinal: i64::try_from(ordinal).unwrap(),
             context: crate::message_context::MessageContext::Linear,

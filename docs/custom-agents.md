@@ -96,6 +96,55 @@ are excluded from searchable dialogue. `duration_ms` is a measurement the
 source recorded; `started_at` and `completed_at` describe actual tool execution,
 not the time between conversation messages.
 
+When calls and results arrive separately, leave `ToolCall.result` unset and
+add each result at its actual position in the history:
+
+```python
+chat.add(exporter.ToolCall(id="call-2", name="shell", arguments={}, at=1000))
+chat.add(exporter.ToolResult(id="result-row-3", call_id="call-2", text="OK", at=1200))
+```
+
+The result's `id` is its stable message ID; `call_id` links it to the invocation.
+This also preserves the order of parallel calls whose results finish out of order.
+
+## Record source context and attachments
+
+When an agent records where its chat took place, provide those facts as optional
+metadata. Supply participant and message identifiers only when the source
+actually recorded them for that message:
+
+```python
+origin = exporter.ChatOrigin(
+    platform="slack", conversation="thread", channel_id="C123", thread_id="123.456"
+)
+chat = exporter.Chat(id="session-42", origin=origin)
+chat.add(exporter.Message(
+    id="m1", role="user", text="See the screenshot",
+    participant=exporter.Participant(id="U123", name="James"),
+    source_message_id="123.456",
+    attachments=[exporter.Attachment.external(name="screen.png", media_type="image/png")],
+))
+inbox.write(chat, complete=True)
+```
+
+For a session explicitly continued from another, set `ChatOrigin.continued_from`
+to that source chat's ID. This is separate from the `parent` subagent marker.
+It does not join the chats or invent missing conversation history.
+
+An external attachment keeps its name and media type; Mash does not fetch it.
+`Attachment.embedded(name=..., media_type=..., data=...)` accepts up to 4 MiB
+of bytes. `Attachment.file(name=..., media_type=..., path=...)` accepts an
+absolute `pathlib.Path`. Mash applies its configured attachment sharing and
+allowed-roots rules when it indexes either kind. Export files and retained
+attachments can contain private history; keep their directory private.
+
+Snapshots with provenance use inbox format 2 and require a Mash that supports
+it. For append logs that will include message provenance, pass
+`provenance=True` to `inbox.append`; a log with chat origin selects format 2
+automatically. Existing format 1 snapshots and logs remain supported. To add
+provenance to an existing format 1 log, replace it using `inbox.write` with
+the complete chat before appending with the format 2 setting.
+
 ## Append a growing conversation
 
 Start a long conversation in append mode and reopen it as new events arrive:
@@ -145,7 +194,8 @@ name. In Insights' Agent field, use `custom:my-agent` for one exporter, or
 
 ## Write the format from another language
 
-The interchange is version 1. Its authoritative JSON Schemas ship with the SDK:
+The interchange accepts versions 1 and 2; version 2 adds source provenance.
+Its authoritative JSON Schemas ship with the SDK:
 [snapshot schema](https://github.com/mashhq/mash/blob/main/exporter/src/mash/exporter/schemas/snapshot.json)
 and [append-record schema](https://github.com/mashhq/mash/blob/main/exporter/src/mash/exporter/schemas/record.json).
 Rust generates them; both readers and writers are checked against shared fixtures.

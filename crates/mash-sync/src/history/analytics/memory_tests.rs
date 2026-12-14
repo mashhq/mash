@@ -36,6 +36,7 @@ pub(super) async fn store() -> (HistoryStore, Identity) {
 
 pub(super) async fn codex_chat(store: &HistoryStore, identity: &Identity) {
     let chat = ChatRecord {
+        delivery: None,
         id: "codex-chat".into(),
         provider: crate::provider::Provider::Codex,
         title: Some("Repository work".into()),
@@ -55,6 +56,7 @@ pub(super) async fn codex_chat(store: &HistoryStore, identity: &Identity) {
     .into_iter()
     .enumerate()
     .map(|(index, (id, role))| MessageRecord {
+        source: None,
         id: id.into(),
         chat_id: "codex-chat".into(),
         ordinal: i64::try_from(index).unwrap(),

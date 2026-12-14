@@ -110,6 +110,7 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
     let mut queue = Queue::open(dir.path(), "target").unwrap();
     let checkpoint = checkpoint();
     let metadata = mash_silver::ingestion::Chat {
+        delivery: None,
         id: "chat".into(),
         source_session: None,
         title: None,

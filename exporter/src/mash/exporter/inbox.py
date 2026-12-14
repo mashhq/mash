@@ -57,11 +57,13 @@ class Inbox:
         directory = reports or self.directory.parent.parent / "ingestion/inbox-reports"
         return read(directory / f"{self.name}.json", self.name)
 
-    def _header(self, chat: Chat, complete: bool) -> dict[str, JSON]:
+    def _header(
+        self, chat: Chat, complete: bool, *, version: int = 1
+    ) -> dict[str, JSON]:
         if type(complete) is not bool:
             raise InvalidChat("complete must state whether this is all known history")
         return {
-            "version": 1,
+            "version": version,
             "exporter": self.name,
             "chat": chat.metadata(),
             "coverage": "complete" if complete else "incomplete",
@@ -80,7 +82,13 @@ class Inbox:
             records = sequence.prepare(message.records())
             sequence.accept(records)
             messages.extend(records)
-        header = self._header(chat, complete)
+        version = (
+            2
+            if chat.origin is not None
+            or any(isinstance(row, dict) and "source" in row for row in messages)
+            else 1
+        )
+        header = self._header(chat, complete, version=version)
         with files.lock(lock):
             if snapshot.exists() and log.exists():
                 raise InvalidChat("both snapshot and log exist for this chat")
@@ -101,7 +109,9 @@ class Inbox:
         return path
 
     @contextmanager
-    def append(self, identity: str, chat_info: Chat) -> Generator["Log"]:
+    def append(
+        self, identity: str, chat_info: Chat, *, provenance: bool = False
+    ) -> Generator["Log"]:
         """Open an append log; reopening keeps IDs and discards an unfinished tail.
 
         Start a growing chat in this mode. A snapshot cannot be appended to;
@@ -109,13 +119,16 @@ class Inbox:
         """
         from .log import Log
 
+        if type(provenance) is not bool:
+            raise InvalidChat("provenance must be a boolean")
         if identity != chat_info.id or chat_info.messages:
             raise InvalidChat("append needs matching chat metadata without messages")
         snapshot, path, lock = self._paths(chat_info)
         with files.lock(lock):
             if snapshot.exists():
                 raise InvalidChat("chat uses snapshots; update it with inbox.write")
-            with Log(path, self._header(chat_info, True)) as log:
+            version = 2 if provenance or chat_info.origin is not None else 1
+            with Log(path, self._header(chat_info, True, version=version)) as log:
                 yield log
 
 

@@ -18,6 +18,7 @@ pub mod message_origin;
 pub mod platform;
 pub mod progress;
 pub mod project;
+pub mod provenance;
 pub mod provider;
 pub mod redaction;
 pub mod references;

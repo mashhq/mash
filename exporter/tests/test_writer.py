@@ -16,6 +16,92 @@ def chat() -> exporter.Chat:
     return result
 
 
+def test_attachments_are_written_as_typed_sources(tmp_path: Path) -> None:
+    message = exporter.Message(
+        id="a",
+        role="user",
+        text="Files",
+        attachments=[
+            exporter.Attachment.external(name="remote.png", media_type="image/png"),
+            exporter.Attachment.embedded(
+                name="note.txt", media_type="text/plain", data=b"hi"
+            ),
+            exporter.Attachment.file(
+                name="local.txt", media_type="text/plain", path=tmp_path / "local.txt"
+            ),
+        ],
+    )
+    path = exporter.Inbox("reference", root=tmp_path).write(
+        exporter.Chat(id="chat", messages=[message]), complete=True
+    )
+    attachments = json.loads(path.read_bytes())["messages"][0]["attachments"]
+    assert attachments == [
+        {"kind": "external", "name": "remote.png", "media_type": "image/png"},
+        {
+            "kind": "base64",
+            "name": "note.txt",
+            "media_type": "text/plain",
+            "data": "aGk=",
+        },
+        {
+            "kind": "file",
+            "name": "local.txt",
+            "media_type": "text/plain",
+            "path": str(tmp_path / "local.txt"),
+        },
+    ]
+
+
+def test_invalid_attachment_is_rejected_without_publishing(tmp_path: Path) -> None:
+    inbox = exporter.Inbox("reference", root=tmp_path)
+    message = exporter.Message(
+        id="a",
+        role="user",
+        text="File",
+        attachments=[
+            exporter.Attachment(
+                kind="file", name="x", media_type="text/plain", path="relative"
+            )
+        ],
+    )
+    with pytest.raises(exporter.InvalidChat, match="absolute path"):
+        inbox.write(exporter.Chat(id="chat", messages=[message]), complete=True)
+    assert not list(inbox.directory.glob("*.json"))
+    with pytest.raises(exporter.InvalidChat, match="4 MiB"):
+        exporter.Attachment.embedded(
+            name="large.bin",
+            media_type="application/octet-stream",
+            data=b"x" * (4 * 1024 * 1024 + 1),
+        )
+
+
+def test_provenance_requires_version_two_and_does_not_change_old_writers(
+    tmp_path: Path,
+) -> None:
+    inbox = exporter.Inbox("reference", root=tmp_path)
+    message = exporter.Message(
+        id="a",
+        role="user",
+        text="Hello",
+        participant=exporter.Participant(id="U1"),
+        source_message_id="M1",
+    )
+    path = inbox.write(exporter.Chat(id="chat", messages=[message]), complete=True)
+    document = json.loads(path.read_bytes())
+    assert document["header"]["version"] == 2
+    assert document["messages"][0]["source"] == {
+        "participant": {"id": "U1"},
+        "source_message_id": "M1",
+    }
+    with inbox.append("legacy", exporter.Chat(id="legacy")) as log:
+        with pytest.raises(exporter.InvalidChat, match="provenance=True"):
+            log.add(message)
+    with inbox.append("new", exporter.Chat(id="new"), provenance=True) as log:
+        log.add(message)
+    path = inbox.write(exporter.Chat(id="old"), complete=True)
+    assert json.loads(path.read_bytes())["header"]["version"] == 1
+
+
 def test_status_reads_only_its_exporter_report(tmp_path: Path) -> None:
     inbox = exporter.Inbox("reference", root=tmp_path / "inbox")
     assert inbox.status() is None

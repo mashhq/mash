@@ -6,9 +6,9 @@ use super::{
 };
 
 const ROWS: &str = "SELECT jsonb_build_object(
-    'chats',(SELECT jsonb_agg(to_jsonb(c) ORDER BY id) FROM mash.chats c),
+    'chats',(SELECT jsonb_agg(to_jsonb(c) - 'delivery' ORDER BY id) FROM mash.chats c),
     'messages',(SELECT jsonb_agg(to_jsonb(m) ORDER BY id) FROM mash.messages m),
-    'payloads',(SELECT jsonb_agg(to_jsonb(p) ORDER BY id) FROM mash.message_payloads p))";
+    'payloads',(SELECT jsonb_agg(to_jsonb(p) - 'source' ORDER BY id) FROM mash.message_payloads p))";
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL with CREATEDB via MASH_TEST_POSTGRES_URL"]

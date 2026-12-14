@@ -88,6 +88,7 @@ async fn remove(store: &HistoryStore, group: &str) {
 /// A chat with one message on `identity`'s machine.
 async fn write_chat(store: &HistoryStore, identity: &Identity, id: &str) {
     let chat = ChatRecord {
+        delivery: None,
         id: id.into(),
         provider: crate::provider::Provider::Codex,
         title: Some("Usage".into()),
@@ -100,6 +101,7 @@ async fn write_chat(store: &HistoryStore, identity: &Identity, id: &str) {
         started: mash_model::chat_start::ChatStart::default(),
     };
     let message = MessageRecord {
+        source: None,
         id: format!("{id}-message"),
         chat_id: id.into(),
         ordinal: 0,

@@ -5,6 +5,8 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, Default, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct ChatMetadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<mash_model::provenance::ChatOrigin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enrichment: Option<crate::silver::enrichment::Evidence>,
     pub title: Option<String>,
     pub project: Option<String>,
@@ -39,6 +41,9 @@ impl ChatMetadata {
     /// Masks credentials in the descriptive fields; enrichment derived from a
     /// masked field is dropped with it.
     pub fn redact(&mut self, policy: crate::redaction::Policy) {
+        if let Some(delivery) = &mut self.delivery {
+            delivery.map_strings(|value| policy.text(value));
+        }
         if !policy.enabled() {
             return;
         }

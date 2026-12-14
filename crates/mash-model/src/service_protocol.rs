@@ -18,7 +18,8 @@ use serde::{Deserialize, Serialize};
 /// 2: ingestion takes `ObserveSources`, a batch of unchanged sources.
 /// 3: source deltas may send `base.lineage`, a digest of the resulting ancestry.
 /// 4: custom-agent history and exporter selectors; older clients receive native history only.
-pub const PROTOCOL: u32 = 4;
+/// 5: optional custom-agent chat and message provenance.
+pub const PROTOCOL: u32 = 5;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

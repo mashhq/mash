@@ -123,6 +123,7 @@ fn history_configuration_honors_explicit_transport_and_masks_errors() {
 
 pub(super) fn chat() -> ChatRecord {
     ChatRecord {
+        delivery: None,
         id: "chat".into(),
         provider: Provider::Codex,
         title: Some("A chat".into()),
@@ -138,6 +139,7 @@ pub(super) fn chat() -> ChatRecord {
 
 pub(super) fn message(id: &str, ordinal: i64, role: Role) -> MessageRecord {
     MessageRecord {
+        source: None,
         id: id.into(),
         chat_id: "chat".into(),
         ordinal,
@@ -158,6 +160,7 @@ mod call_upgrade;
 mod chapter_names_upgrade;
 mod chat_parent_index;
 mod custom_upgrade;
+mod exporter_provenance;
 mod fingerprint_upgrade;
 pub(super) mod limits;
 mod machine_concurrency;

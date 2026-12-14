@@ -27,6 +27,8 @@ impl EmbeddingInput<'_> {
 #[serde(deny_unknown_fields)]
 pub struct ChatRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<mash_model::provenance::ChatOrigin>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enrichment: Option<crate::silver::enrichment::Evidence>,
     pub id: String,
     pub provider: Provider,
@@ -52,6 +54,8 @@ pub struct ChatRecord {
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct MessageRecord {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<mash_model::provenance::MessageSource>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::attachments::Metadata>,
     pub id: String,
@@ -115,6 +119,9 @@ impl ChatRecord {
     /// Masks credentials in the descriptive fields; enrichment derived from a
     /// masked field is dropped with it.
     pub fn redact(&mut self, policy: crate::redaction::Policy) {
+        if let Some(delivery) = &mut self.delivery {
+            delivery.map_strings(|value| policy.text(value));
+        }
         if !policy.enabled() {
             return;
         }

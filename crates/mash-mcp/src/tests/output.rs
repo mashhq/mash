@@ -123,6 +123,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             created_at: Some(1),
             updated_at: Some(1),
             messages: vec![crate::silver::NormalizedMessage {
+                source: None,
                 id: "message".into(),
                 ordinal: 0,
                 context: crate::message_context::MessageContext::default(),

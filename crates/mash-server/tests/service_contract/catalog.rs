@@ -40,6 +40,7 @@ async fn seed(service: &Service) {
             service,
             provider,
             Chat {
+                delivery: None,
                 id: id.into(),
                 source_session: None,
                 title: title.map(str::to_owned),

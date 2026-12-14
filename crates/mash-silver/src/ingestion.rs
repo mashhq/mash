@@ -95,6 +95,9 @@ pub struct Base {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Chat {
+    /// Delivery context supplied by the history source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub delivery: Option<mash_model::provenance::ChatOrigin>,
     pub id: String,
     pub source_session: Option<String>,
     pub title: Option<String>,
@@ -206,6 +209,7 @@ pub enum Command {
 impl Chat {
     pub fn from_parsed(chat: &crate::Chat) -> Result<Self, crate::AppError> {
         Ok(Self {
+            delivery: chat.origin.delivery.clone(),
             id: chat.id.clone(),
             source_session: chat.source.session.clone(),
             title: chat.title.clone(),

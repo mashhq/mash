@@ -81,6 +81,7 @@ impl Source {
             .iter()
             .enumerate()
             .map(|(ordinal, (id, text))| NormalizedMessage {
+                source: None,
                 id: format!("m{id}"),
                 ordinal: i64::try_from(ordinal).unwrap(),
                 role: if ordinal % 2 == 0 {

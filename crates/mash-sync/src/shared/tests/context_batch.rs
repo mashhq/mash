@@ -26,6 +26,7 @@ pub(super) async fn view(
         .unwrap();
     let messages = vec![
         Message {
+            source: None,
             attachments: Vec::new(),
             id: request.id,
             ordinal: 0,
@@ -36,6 +37,7 @@ pub(super) async fn view(
             tools: crate::tools::Activity::default(),
         },
         Message {
+            source: None,
             attachments: Vec::new(),
             id: "nearby".into(),
             ordinal: 1,

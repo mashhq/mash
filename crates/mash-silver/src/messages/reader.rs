@@ -12,6 +12,7 @@ use crate::role::Role;
 #[derive(serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 struct Header {
+    source: Option<mash_model::provenance::MessageSource>,
     attachments: Vec<crate::attachments::Source>,
     id: String,
     ordinal: i64,
@@ -28,6 +29,7 @@ struct Header {
 
 pub fn write_record(writer: &mut impl Write, message: &NormalizedMessage) -> Result<(), AppError> {
     let header = Header {
+        source: message.source.clone(),
         attachments: message.attachments.clone(),
         id: message.id.clone(),
         ordinal: message.ordinal,
@@ -115,6 +117,7 @@ fn record(reader: &mut impl Read, length: u64) -> Result<NormalizedMessage, AppE
         return Err(invalid());
     }
     Ok(NormalizedMessage {
+        source: header.source,
         attachments: header.attachments,
         id: header.id,
         ordinal: header.ordinal,
@@ -197,6 +200,13 @@ mod tests {
     #[test]
     fn framing_rejects_impossible_lengths_and_invalid_utf8_before_exposing_a_message() {
         let message = NormalizedMessage {
+            source: Some(mash_model::provenance::MessageSource {
+                participant: Some(mash_model::provenance::Participant {
+                    id: "U1".into(),
+                    name: None,
+                }),
+                source_message_id: Some("M1".into()),
+            }),
             attachments: Vec::new(),
             id: "id".to_owned(),
             ordinal: 0,
@@ -235,6 +245,7 @@ mod tests {
         assert!(record(&mut changed_checksum.as_slice(), length).is_err());
         for content_bytes in [u64::MAX, 1] {
             let header = Header {
+                source: None,
                 attachments: Vec::new(),
                 id: "id".to_owned(),
                 ordinal: 0,

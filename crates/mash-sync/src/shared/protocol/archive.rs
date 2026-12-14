@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 /// 2: chats carry their main checkout, and the archive carries the group's
 /// projects and project aliases that name its addresses and its folders.
-pub const FORMAT_VERSION: u32 = 2;
+/// 3: optional agent-chat delivery and per-message source facts.
+pub const FORMAT_VERSION: u32 = 3;
 pub const MAX_ARCHIVE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
 pub const DEADLINE_SECONDS: u64 = 30 * 60;
 

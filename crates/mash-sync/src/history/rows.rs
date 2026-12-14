@@ -6,6 +6,7 @@ use sqlx::{FromRow, types::Json};
 
 #[derive(FromRow)]
 pub(super) struct ChatRow {
+    pub delivery: Option<Json<mash_model::provenance::ChatOrigin>>,
     pub id: String,
     pub provider: String,
     #[sqlx(try_from = "super::value::OptionalUtf8")]
@@ -27,6 +28,7 @@ impl TryFrom<ChatRow> for ChatRecord {
 
     fn try_from(row: ChatRow) -> Result<Self, AppError> {
         Ok(Self {
+            delivery: row.delivery.map(|value| value.0),
             id: row.id,
             provider: row
                 .provider
@@ -50,6 +52,7 @@ impl TryFrom<ChatRow> for ChatRecord {
 
 #[derive(FromRow)]
 pub(super) struct MessageRow {
+    pub source: Option<Json<mash_model::provenance::MessageSource>>,
     pub id: String,
     pub chat_id: String,
     pub ordinal: i64,
@@ -86,6 +89,7 @@ impl<'r> sqlx::Decode<'r, sqlx::Postgres> for Origin {
 impl From<MessageRow> for MessageRecord {
     fn from(row: MessageRow) -> Self {
         Self {
+            source: row.source.map(|value| value.0),
             id: row.id,
             chat_id: row.chat_id,
             ordinal: row.ordinal,

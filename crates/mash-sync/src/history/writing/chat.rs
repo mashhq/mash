@@ -68,6 +68,12 @@ pub(crate) async fn begin(
 ) -> Result<Option<ChatWrite>, AppError> {
     chat.validate_enrichment()?;
     chat.validate_subagent()?;
+    if let Some(delivery) = &chat.delivery {
+        delivery.validate()?;
+        if delivery.continued_from.as_deref() == Some(&chat.id) {
+            return Err(AppError::usage("a chat cannot continue itself"));
+        }
+    }
     if !chat.started.is_valid() {
         return Err(AppError::usage("invalid chat start"));
     }
@@ -81,9 +87,9 @@ pub(crate) async fn begin(
     let policy = crate::redaction::Policy::ON;
     // Columns a fresh row would take from their defaults are reset too; the
     // callers set them again after the messages, as they did on a new row.
-    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id,started,started_via) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+    sqlx::query("INSERT INTO mash.chats(group_id,node_id,id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,display_title,display_project,display_repository,analytical_nul,parent_chat_id,started,started_via,delivery) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19)
         ON CONFLICT(group_id,node_id,id) DO UPDATE SET provider=EXCLUDED.provider,title=EXCLUDED.title,project=EXCLUDED.project,repository=EXCLUDED.repository,created_at=EXCLUDED.created_at,updated_at=EXCLUDED.updated_at,enrichment=EXCLUDED.enrichment,subagent=EXCLUDED.subagent,display_title=EXCLUDED.display_title,display_project=EXCLUDED.display_project,display_repository=EXCLUDED.display_repository,analytical_nul=EXCLUDED.analytical_nul,parent_chat_id=EXCLUDED.parent_chat_id,started=EXCLUDED.started,started_via=EXCLUDED.started_via,
-            ssh_copy=DEFAULT,fingerprint=DEFAULT,source_session=DEFAULT,main_project=DEFAULT,references_version=DEFAULT")
+            ssh_copy=DEFAULT,fingerprint=DEFAULT,source_session=DEFAULT,main_project=DEFAULT,references_version=DEFAULT,delivery=EXCLUDED.delivery")
         .bind(&identity.group_id).bind(&identity.node_id).bind(&chat.id).bind(chat.provider.as_str())
         .bind(chat.title.as_deref().map(str::as_bytes)).bind(chat.project.as_deref().map(str::as_bytes)).bind(chat.repository.as_deref().map(str::as_bytes)).bind(chat.created_at).bind(chat.updated_at)
         .bind(chat.enrichment.as_ref().map(JsonText)).bind(chat.subagent.as_ref().map(JsonText))
@@ -93,6 +99,7 @@ pub(crate) async fn begin(
         .bind(contains_nul(chat)?)
         .bind(chat.subagent.as_ref().and_then(|subagent| subagent.parent_chat_id.as_deref()))
         .bind(chat.started.mode.as_str()).bind(chat.started.via.as_deref())
+        .bind(chat.delivery.as_ref().map(JsonText))
         .execute(&mut *connection).await.map_err(database)?;
     let stored: Vec<(String, Option<String>, Option<String>, i64)> = sqlx::query_as(
         "SELECT id,digest,input,ordinal FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
@@ -105,6 +112,7 @@ pub(crate) async fn begin(
     .map_err(database)?;
     let mut search_chat = chat.clone();
     search_chat.subagent = None;
+    search_chat.delivery = None;
     search_chat.started = mash_model::chat_start::ChatStart::default();
     Ok(Some(ChatWrite {
         fingerprint: Fingerprint::new(&search_chat)?,

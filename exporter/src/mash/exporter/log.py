@@ -8,7 +8,7 @@ from typing import BinaryIO, cast
 
 from . import files
 from .codec import Sequence, encode
-from .models import JSON, Message, ToolCall
+from .models import JSON, Message, ToolCall, ToolResult
 from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat
 
 
@@ -81,6 +81,7 @@ class Log:
     """
 
     def __init__(self, path: Path, header: dict[str, JSON]) -> None:
+        self._version = header["version"]
         files.regular(path)
         if not path.exists():
             data = encode({"kind": "header", **header}) + b"\n"
@@ -98,15 +99,17 @@ class Log:
             self._stream.close()
             raise
 
-    def add(self, message: Message | ToolCall) -> None:
+    def add(self, message: Message | ToolCall | ToolResult) -> None:
         """Validate, append and sync one complete addition before returning."""
         if self._failed or self._stream.closed:
             raise InvalidChat(
                 "log is closed or a write failed; reopen it before continuing"
             )
-        if not isinstance(message, (Message, ToolCall)):
-            raise InvalidChat("log.add needs a Message or ToolCall")
+        if not isinstance(message, (Message, ToolCall, ToolResult)):
+            raise InvalidChat("log.add needs a Message, ToolCall or ToolResult")
         records = self._sequence.prepare(message.records())
+        if self._version == 1 and any("source" in record for record in records):
+            raise InvalidChat("message provenance needs append(..., provenance=True)")
         data = b"".join(
             encode({"kind": "message", "message": record}) + b"\n" for record in records
         )

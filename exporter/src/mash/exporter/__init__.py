@@ -4,17 +4,23 @@ The exporter uses Pydantic and filelock. Installing it does not install
 Mash Insights or any of Insights' numerical dependencies.
 """
 
+from .attachments import Attachment
 from .inbox import Inbox
-from .models import Chat, InvalidChat, Message, ToolCall, derive_id
+from .models import Chat, InvalidChat, Message, ToolCall, ToolResult, derive_id
+from .provenance import ChatOrigin, Participant
 from .status import Problem, Status
 
 __all__ = [
+    "Attachment",
     "Chat",
+    "ChatOrigin",
     "Inbox",
     "InvalidChat",
     "Message",
+    "Participant",
     "Problem",
     "Status",
     "ToolCall",
+    "ToolResult",
     "derive_id",
 ]

@@ -33,6 +33,7 @@ async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
                 messages: messages
                     .into_iter()
                     .map(|message| mash_silver::NormalizedMessage {
+                        source: None,
                         id: message.id,
                         ordinal: message.ordinal,
                         context: message.context,

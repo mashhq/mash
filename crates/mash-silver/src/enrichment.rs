@@ -364,6 +364,7 @@ mod tests {
             created_at: None,
             updated_at: None,
             messages: vec![super::super::NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: "first".into(),
                 ordinal: 0,

@@ -15,6 +15,7 @@ use mash_silver::{
 
 fn row(id: &str, ordinal: i64, content: &str, created_at: Option<i64>) -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: id.into(),
         ordinal,
         role: Role::User,
@@ -33,6 +34,7 @@ async fn seed(service: &Service, messages: Vec<NormalizedMessage>) {
         service,
         Provider::Codex,
         Chat {
+            delivery: None,
             id: "conversation".into(),
             source_session: None,
             title: Some("title-only-marker".into()),

@@ -83,6 +83,10 @@ protocol 0, a Mash from before protocol versions.
   an analytical source containing custom agents instead requires an upgrade,
   because silently omitting those rows would claim incomplete history was
   complete (`window::custom`). Protocol 4 retains protocol 3's contract.
+  Protocol 5 adds optional agent-chat delivery and message-source facts;
+  protocol 4 clients receive answers without those fields. Archives carrying
+  these facts use format 3 so older importers refuse them without losing data;
+  archives without them remain format 2.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against

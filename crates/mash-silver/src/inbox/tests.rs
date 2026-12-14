@@ -23,8 +23,28 @@ fn inbox_reads_the_python_sdk_files_with_stable_namespaced_identities() {
         std::fs::write(&path, bytes).unwrap();
         let parsed = parse(&path).unwrap().chat.unwrap();
         assert_eq!(parsed.provider, crate::provider::Provider::Custom);
+        assert_eq!(
+            parsed
+                .origin
+                .delivery
+                .as_ref()
+                .unwrap()
+                .thread_id
+                .as_deref(),
+            Some("T1")
+        );
         assert_eq!(parsed.messages.len(), 4);
         let rows = parsed.messages.inline();
+        assert_eq!(
+            rows[0]
+                .source
+                .as_ref()
+                .unwrap()
+                .source_message_id
+                .as_deref(),
+            Some("M1")
+        );
+        assert_eq!(rows[0].attachments.len(), 1);
         assert!(identities.insert(rows[0].id.clone()));
         assert_eq!(rows[1].context.parent(), Some(rows[0].id.as_str()));
         assert_eq!(rows[3].content, "tool-only needle");
@@ -57,6 +77,80 @@ fn message(id: &str, ordinal: usize) -> serde_json::Value {
         "role": "user", "content": "Hello", "dialogue_text": null,
         "created_at": 1
     })
+}
+
+#[test]
+fn provenance_requires_version_two_and_continuations_are_namespaced() {
+    let mut snapshot = serde_json::json!({"header": header(), "messages": [message("a", 0)]});
+    snapshot["header"]["chat"]["origin"] = serde_json::json!({
+        "platform": "slack", "conversation": "thread", "channel_id": "C1",
+        "thread_id": "T1", "continued_from": "older"
+    });
+    snapshot["messages"][0]["source"] = serde_json::json!({
+        "participant": {"id": "U1", "name": "James"}, "source_message_id": "M1"
+    });
+    let bytes = serde_json::to_vec(&snapshot).unwrap();
+    assert!(decode(&bytes, "reference", false).is_err());
+    let mut source_only = snapshot.clone();
+    source_only["header"]["chat"]
+        .as_object_mut()
+        .unwrap()
+        .remove("origin");
+    assert!(
+        decode(
+            &serde_json::to_vec(&source_only).unwrap(),
+            "reference",
+            false
+        )
+        .is_err()
+    );
+    snapshot["header"]["version"] = 2.into();
+    let directory = tempfile::tempdir().unwrap();
+    let exporter = directory.path().join("reference");
+    std::fs::create_dir(&exporter).unwrap();
+    let path = exporter.join("chat.json");
+    std::fs::write(&path, serde_json::to_vec(&snapshot).unwrap()).unwrap();
+    let parsed = parse(&path).unwrap().chat.unwrap();
+    assert_eq!(
+        parsed.origin.delivery.unwrap().continued_from.as_deref(),
+        Some("custom:reference:older")
+    );
+    assert_eq!(
+        parsed.messages.inline()[0]
+            .source
+            .as_ref()
+            .unwrap()
+            .participant
+            .as_ref()
+            .unwrap()
+            .id,
+        "U1"
+    );
+    snapshot["header"]["chat"]["origin"]["continued_from"] = "chat".into();
+    assert!(decode(&serde_json::to_vec(&snapshot).unwrap(), "reference", false).is_err());
+}
+
+#[test]
+fn private_participant_data_is_masked_even_when_dialogue_is_plain() {
+    let mut snapshot = serde_json::json!({"header": header(), "messages": [message("a", 0)]});
+    snapshot["header"]["version"] = 2.into();
+    snapshot["messages"][0]["source"] = serde_json::json!({
+        "participant": {"id": "U1", "name": "<private>secret-name</private>"}
+    });
+    let parsed = decode(&serde_json::to_vec(&snapshot).unwrap(), "reference", false).unwrap();
+    let mut message = std::borrow::Cow::Owned(parsed.messages.into_iter().next().unwrap());
+    crate::NormalizedMessage::mask_private(&mut message);
+    let name = message
+        .source
+        .as_ref()
+        .unwrap()
+        .participant
+        .as_ref()
+        .unwrap()
+        .name
+        .as_ref()
+        .unwrap();
+    assert!(!name.contains("secret-name"));
 }
 
 fn line(value: &serde_json::Value) -> String {
@@ -106,7 +200,7 @@ fn inbox_rejects_bad_namespaces_incomplete_coverage_and_invalid_ancestry() {
             }
             "ordinal" => bad["messages"][0]["ordinal"] = 1.into(),
             "role" => bad["messages"][0]["role"] = "unknown".into(),
-            "version" => bad["header"]["version"] = 2.into(),
+            "version" => bad["header"]["version"] = 3.into(),
             _ => unreachable!(),
         }
         assert!(

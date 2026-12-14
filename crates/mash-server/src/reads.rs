@@ -123,6 +123,7 @@ pub(super) fn count(length: usize) -> Option<u64> {
 pub(super) async fn view(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     asking: Asking,
     input: Result<Json<protocol::View>, JsonRejection>,
 ) -> Result<Json<protocol::HistoryWindow>, ApiError> {
@@ -134,12 +135,13 @@ pub(super) async fn view(
     let read = Read::of(Operation::View, &input, &[], &["id", "node_id"]);
     let answer = app.store.view(&id, input).await.map_err(Into::into);
     asking.answered(&app, &id, read, &answer, |window| messages(window, &node));
-    Ok(masked(&app, answer?))
+    Ok(masked(&app, client.as_deref(), answer?))
 }
 
 pub(super) async fn chat_page(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     asking: Asking,
     input: Result<Json<protocol::ChatPage>, JsonRejection>,
 ) -> Result<Json<protocol::HistoryWindow>, ApiError> {
@@ -160,7 +162,7 @@ pub(super) async fn chat_page(
     });
     let answer = app.store.chat_page(&id, input).await.map_err(Into::into);
     asking.answered(&app, &id, read, &answer, |window| messages(window, &node));
-    Ok(masked(&app, answer?))
+    Ok(masked(&app, client.as_deref(), answer?))
 }
 
 /// The messages a window returned, in order, in its chat on `node`.
@@ -183,8 +185,13 @@ fn messages(window: &protocol::HistoryWindow, node: &str) -> (Option<u64>, Vec<R
     (count(window.messages.len()), references)
 }
 
-fn masked(app: &App, mut window: protocol::HistoryWindow) -> Json<protocol::HistoryWindow> {
+fn masked(
+    app: &App,
+    client: Option<&super::window::Client>,
+    mut window: protocol::HistoryWindow,
+) -> Json<protocol::HistoryWindow> {
     let redaction = app.store.responses();
+    super::window::fit_messages(client, &mut window.messages);
     for message in &mut window.messages {
         message.mask_text(|text| redaction.text(text));
         redaction.attachments(&mut message.attachments);

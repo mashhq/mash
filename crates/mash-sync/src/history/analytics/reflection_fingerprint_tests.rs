@@ -58,6 +58,7 @@ async fn rewrite(
 /// A prompt appended to the chat at `created_at`.
 fn appended(messages: &mut Vec<MessageRecord>, id: &str, created_at: i64) {
     messages.push(MessageRecord {
+        source: None,
         id: id.into(),
         chat_id: "chat".into(),
         ordinal: i64::try_from(messages.len()).unwrap(),

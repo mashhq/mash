@@ -78,6 +78,16 @@
           "maxLength": 256,
           "minLength": 1
         },
+        "origin": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ChatOrigin"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "project": {
           "type": [
             "string",
@@ -117,6 +127,63 @@
       "additionalProperties": false,
       "required": [
         "id"
+      ]
+    },
+    "ChatOrigin": {
+      "description": "A chat's delivery context, not a source to fetch or a project identity.",
+      "type": "object",
+      "properties": {
+        "channel_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "continued_from": {
+          "description": "An earlier chat explicitly continued by this one, never a subagent marker.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "conversation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Conversation"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "platform": {
+          "type": "string"
+        },
+        "thread_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "workspace_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "platform"
+      ]
+    },
+    "Conversation": {
+      "type": "string",
+      "enum": [
+        "direct",
+        "group",
+        "channel",
+        "thread"
       ]
     },
     "Coverage": {
@@ -209,7 +276,7 @@
         "version": {
           "type": "integer",
           "format": "uint32",
-          "maximum": 1,
+          "maximum": 2,
           "minimum": 1
         }
       },
@@ -301,6 +368,29 @@
           "const": "schedule"
         }
       ]
+    },
+    "MessageSource": {
+      "description": "Facts about one message, only when that message's source supplied them.",
+      "type": "object",
+      "properties": {
+        "participant": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Participant"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source_message_id": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false
     },
     "Metadata": {
       "type": "object",
@@ -407,6 +497,17 @@
         "role": {
           "$ref": "#/$defs/Role"
         },
+        "source": {
+          "description": "Source details, present only when recorded for this message.",
+          "anyOf": [
+            {
+              "$ref": "#/$defs/MessageSource"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
         "tools": {
           "description": "Structured tool calls and results; their text stays in `content`.",
           "$ref": "#/$defs/Activity"
@@ -419,6 +520,24 @@
         "context",
         "role",
         "content"
+      ]
+    },
+    "Participant": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "additionalProperties": false,
+      "required": [
+        "id"
       ]
     },
     "Role": {

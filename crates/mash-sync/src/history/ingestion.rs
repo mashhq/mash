@@ -22,6 +22,8 @@ mod nul_tests;
 #[cfg(test)]
 mod privacy_tests;
 #[cfg(test)]
+mod provenance_tests;
+#[cfg(test)]
 mod reconciliation_tests;
 mod rejection;
 mod scans;

@@ -5,6 +5,7 @@ fn fixtures() -> Vec<NormalizedMessage> {
         .into_iter()
         .enumerate()
         .map(|(index, projection)| NormalizedMessage {
+            source: None,
             attachments: Vec::new(),
             id: format!("message-{index}"),
             ordinal: i64::try_from(index).unwrap(),

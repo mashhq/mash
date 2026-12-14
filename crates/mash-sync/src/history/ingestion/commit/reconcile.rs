@@ -38,6 +38,7 @@ pub(super) async fn chat(
     }
     let messages = super::stream::read(connection, identity, id, provider, selected).await?;
     let chat = ChatRecord {
+        delivery: metadata.delivery.clone(),
         id: id.into(),
         provider,
         title: metadata.title.clone(),
@@ -87,6 +88,7 @@ pub(super) fn canonical(chat: &str, message: NormalizedMessage) -> Result<Messag
             .unwrap_or_else(|| message.content.clone())
     };
     Ok(MessageRecord {
+        source: message.source,
         id: message.id,
         chat_id: chat.into(),
         ordinal: message.ordinal,

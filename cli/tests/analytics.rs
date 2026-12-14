@@ -19,6 +19,7 @@ async fn fixture() -> (tempfile::TempDir, Service) {
     .enumerate()
     .map(
         |(ordinal, (id, role, content, created_at))| NormalizedMessage {
+            source: None,
             id: id.into(),
             ordinal: i64::try_from(ordinal).unwrap(),
             context: MessageContext::Linear,

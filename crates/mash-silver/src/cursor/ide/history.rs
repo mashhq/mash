@@ -284,6 +284,7 @@ pub fn read(store: &mut Store, root: &Root, id: &str) -> Result<Vec<NormalizedMe
             let mut identity = vec![Provider::Cursor.as_str(), "ide", id, &bubble.id];
             identity.extend(part.suffix);
             messages.push(NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: crate::parsers::stable_id("message", &identity),
                 ordinal: i64::try_from(messages.len()).map_err(|_| invalid("too many bubbles"))?,

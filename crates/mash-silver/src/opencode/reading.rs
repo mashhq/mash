@@ -278,6 +278,7 @@ fn normalize(
     let mut identity = vec![Provider::Opencode.as_str(), &key, id];
     identity.extend(suffix.as_deref());
     let message = NormalizedMessage {
+        source: None,
         attachments: content.attachments,
         id: crate::parsers::stable_id("message", &identity),
         ordinal: i64::try_from(messages.len())

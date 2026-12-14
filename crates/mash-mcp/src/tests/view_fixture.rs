@@ -83,6 +83,7 @@ async fn view(axum::Json(request): axum::Json<View>) -> axum::Json<HistoryWindow
         }),
         messages: (start..end)
             .map(|ordinal| crate::storage::Message {
+                source: None,
                 id: names[ordinal].into(),
                 ordinal: i64::try_from(ordinal).unwrap(),
                 role: crate::role::Role::User,

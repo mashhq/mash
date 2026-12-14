@@ -14,6 +14,7 @@ async fn seed(service: &Service, id: &str, marker: Option<Subagent>, sequence: &
         service,
         Provider::Codex,
         Chat {
+            delivery: None,
             id: id.into(),
             source_session: None,
             title: Some(format!("Title for {id}")),
@@ -37,6 +38,7 @@ async fn seed(service: &Service, id: &str, marker: Option<Subagent>, sequence: &
             },
         },
         vec![NormalizedMessage {
+            source: None,
             id: format!("{id}-message"),
             ordinal: 0,
             role: Role::User,

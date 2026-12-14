@@ -17,6 +17,7 @@ fn decided(checkout: &std::path::Path) -> Chat {
         project: Some(checkout.to_str().unwrap().into()),
         repository: Some(ORIGIN.into()),
         messages: vec![NormalizedMessage {
+            source: None,
             id: "said".into(),
             ordinal: 0,
             context: MessageContext::Linear,

@@ -60,8 +60,9 @@ operation identifier lets the service return the original receipt.
 
 An import requires a running Mash service. Keep older archive formats and the
 Mash version that created them for recovery. Current portable archives use
-format version 2 with the two files listed above; format 1 archives still
-import, and their chats join projects by the rules alone.
+format version 3 when they contain agent-chat source details, and format 2
+otherwise. Formats 1 and 2 still import; format 1 chats join projects by the
+rules alone. An older Mash must be upgraded before importing a format 3 archive.
 
 ## Make the restored chats searchable
 

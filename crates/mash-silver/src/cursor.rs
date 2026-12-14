@@ -118,6 +118,7 @@ impl Messages {
             );
             *occurrence += 1;
             self.items.push(NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: message_id,
                 ordinal: i64::try_from(self.items.len())

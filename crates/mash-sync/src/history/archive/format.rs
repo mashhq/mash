@@ -124,6 +124,7 @@ pub(super) struct Writer {
     hash: blake3::Hasher,
     bytes: u64,
     counts: Counts,
+    version: u32,
 }
 
 impl Writer {
@@ -133,10 +134,14 @@ impl Writer {
             hash: blake3::Hasher::new(),
             bytes: 0,
             counts: Counts::default(),
+            version: 0,
         }
     }
 
     pub async fn write(&mut self, frame: &Frame) -> Result<(), AppError> {
+        if let Frame::Header(header) = frame {
+            self.version = header.format_version;
+        }
         let mut bytes = serde_json::to_vec(frame).map_err(|_| invalid("row cannot be encoded"))?;
         bytes.push(b'\n');
         if bytes.len() as u64 > MAX_LINE_BYTES
@@ -162,7 +167,7 @@ impl Writer {
         self.file.flush().await.map_err(io_error)?;
         self.file.get_ref().sync_all().await.map_err(io_error)?;
         Ok(protocol::Manifest {
-            format_version: protocol::FORMAT_VERSION,
+            format_version: self.version,
             digest: self.hash.finalize().to_hex().to_string(),
             bytes: self.bytes,
             chats: self.counts.chats,

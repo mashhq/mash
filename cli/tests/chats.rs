@@ -16,6 +16,7 @@ fn chat(replied: bool) -> Chat {
         .take(if replied { 2 } else { 1 })
         .enumerate()
         .map(|(ordinal, (id, role, content))| NormalizedMessage {
+            source: None,
             id: id.into(),
             ordinal: i64::try_from(ordinal).unwrap(),
             context: MessageContext::Linear,
@@ -233,6 +234,7 @@ fn git(directory: &std::path::Path, arguments: &[&str]) {
 /// A chat with one message in `folder`.
 fn ran_in(id: &str, folder: &std::path::Path) -> Chat {
     let message = NormalizedMessage {
+        source: None,
         id: format!("said-{id}"),
         ordinal: 0,
         context: MessageContext::Linear,

@@ -240,8 +240,9 @@ contributions, ancestry, tool activity, retained attachment bytes, coverage,
 tombstones and memory. Credentials, provider files, models and retrieval
 indexes have separate lifecycles.
 
-The current archive contract uses format version 2 with bounded typed frames,
-a manifest, digest and terminal counts. Format 2 adds each chat's recorded
+The current archive contract uses bounded typed frames, a manifest, digest
+and terminal counts. Format 3 carries optional chat delivery and message
+source facts; exports without those facts remain format 2. Format 2 adds each chat's recorded
 main checkout and, after memory, the group's `projects` and `project_aliases`
 rows that name repository addresses or the archived machine's own folders
 (written without a machine and restored as the destination's); import adds

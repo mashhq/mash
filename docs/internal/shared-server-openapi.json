@@ -2035,6 +2035,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -2476,6 +2486,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -2541,6 +2561,54 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChatOrigin": {
+        "additionalProperties": false,
+        "description": "A chat's delivery context, not a source to fetch or a project identity.",
+        "properties": {
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "continued_from": {
+            "description": "An earlier chat explicitly continued by this one, never a subagent marker.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "platform"
+        ],
         "type": "object"
       },
       "ChatPage": {
@@ -2960,6 +3028,15 @@
           "anchors"
         ],
         "type": "object"
+      },
+      "Conversation": {
+        "enum": [
+          "direct",
+          "group",
+          "channel",
+          "thread"
+        ],
+        "type": "string"
       },
       "Coverage": {
         "enum": [
@@ -4742,6 +4819,16 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tools": {
             "allOf": [
               {
@@ -4888,6 +4975,29 @@
         "required": [
           "message_id"
         ],
+        "type": "object"
+      },
+      "MessageSource": {
+        "additionalProperties": false,
+        "description": "Facts about one message, only when that message's source supplied them.",
+        "properties": {
+          "participant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Participant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Metadata": {
@@ -5278,6 +5388,24 @@
           "ambiguous"
         ],
         "type": "string"
+      },
+      "Participant": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "Phase": {
         "enum": [
@@ -9062,7 +9190,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "4"
+    "version": "5"
   },
   "openapi": "3.1.0",
   "paths": {

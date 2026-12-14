@@ -247,6 +247,7 @@ pub fn normalize(
             }
         }
         messages.push(NormalizedMessage {
+            source: None,
             attachments: Vec::new(),
             id: parsers::stable_id("message", &identity),
             ordinal: 0,

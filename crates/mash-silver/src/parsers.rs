@@ -27,6 +27,7 @@ struct ExtractedMessage {
 impl ExtractedMessage {
     fn normalized(self, id: String, ordinal: i64) -> NormalizedMessage {
         NormalizedMessage {
+            source: None,
             attachments: self.attachments,
             id,
             ordinal,

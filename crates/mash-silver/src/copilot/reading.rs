@@ -158,6 +158,7 @@ fn events(path: &Path, unreadable: &mut Unreadable) -> Result<ParsedFile, AppErr
             }
             let id = crate::parsers::stable_id("message", &identity);
             messages.push(NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: id.clone(),
                 ordinal,

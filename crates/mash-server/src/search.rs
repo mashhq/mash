@@ -25,6 +25,7 @@ pub(super) async fn search(
     let answer = app.store.search(&identity, input).await.map_err(Into::into);
     asking.answered(&app, &identity, read, &answer, returned);
     let mut candidates = answer?;
+    super::window::fit_candidates(client.as_deref(), &mut candidates);
     shared::prepare_candidates(&mut candidates, app.store.responses());
     Ok(Json(candidates))
 }
@@ -70,6 +71,7 @@ pub(super) async fn typing(
     let mut input = json(input)?;
     super::window::fit_search(client.as_deref(), &mut input);
     let mut candidates = app.store.search_typing(&identity, input).await?;
+    super::window::fit_candidates(client.as_deref(), &mut candidates);
     shared::prepare_candidates(&mut candidates, app.store.responses());
     Ok(Json(candidates))
 }

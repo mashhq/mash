@@ -26,6 +26,7 @@ pub(super) fn begin(scan: &str, attempt: &str) -> Command {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         },
         chat: Box::new(Chat {
+            delivery: None,
             id: "chat".into(),
             source_session: Some("native-session".into()),
             title: None,
@@ -53,6 +54,7 @@ pub(super) fn begin(scan: &str, attempt: &str) -> Command {
 
 pub(super) fn message(text: &str) -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: "message".into(),
         ordinal: 0,
         role: Role::User,

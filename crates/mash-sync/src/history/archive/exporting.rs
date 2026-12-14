@@ -49,9 +49,10 @@ async fn export(
     crate::history::bulk_limits(&mut transaction).await?;
     let (instance, revision, owner, record_revision, head): (String,i64,String,i64,Option<Json<Head>>) = sqlx::query_as("SELECT instance,revision,record_owner,record_revision,head FROM mash.machines WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&mut *transaction).await.map_err(database)?;
+    let format_version = format_version(&mut transaction, identity).await?;
     writer
         .write(&Frame::Header(Header {
-            format_version: protocol::FORMAT_VERSION,
+            format_version,
             source_instance: instance,
             revision,
             record_owner: owner,
@@ -69,6 +70,49 @@ async fn export(
     writer.finish().await
 }
 
+#[derive(serde::Deserialize)]
+struct SourceFacts {
+    delivery: Option<mash_model::provenance::ChatOrigin>,
+    source: Option<mash_model::provenance::MessageSource>,
+}
+
+async fn format_version(
+    connection: &mut PgConnection,
+    identity: &Identity,
+) -> Result<u32, AppError> {
+    // Older importers must refuse archives carrying provenance, including
+    // facts retained only in a superseded source contribution.
+    let canonical: bool = sqlx::query_scalar("SELECT
+        EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND delivery IS NOT NULL)
+        OR EXISTS(SELECT 1 FROM mash.message_payloads WHERE group_id=$1 AND node_id=$2 AND source IS NOT NULL)")
+        .bind(&identity.group_id).bind(&identity.node_id)
+        .fetch_one(&mut *connection).await.map_err(database)?;
+    if canonical {
+        return Ok(protocol::FORMAT_VERSION);
+    }
+    // PostgreSQL's JSON operators decode every string and reject escaped
+    // NUL even in unrelated content. Prefilter the typed writers' field
+    // names as text, then inspect candidate JSON in Rust without altering it.
+    let mut candidates = sqlx::query_scalar::<_, Json<SourceFacts>>(
+        r#"
+        SELECT metadata FROM mash.source_contributions
+        WHERE group_id=$1 AND node_id=$2 AND metadata::text LIKE '%"delivery"%'
+        UNION ALL
+        SELECT message FROM mash.source_messages
+        WHERE group_id=$1 AND node_id=$2 AND message::text LIKE '%"source"%'
+        "#,
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .fetch(connection);
+    while let Some(Json(facts)) = candidates.try_next().await.map_err(database)? {
+        if facts.delivery.is_some() || facts.source.is_some() {
+            return Ok(protocol::FORMAT_VERSION);
+        }
+    }
+    Ok(2)
+}
+
 async fn chats(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -76,7 +120,7 @@ async fn chats(
 ) -> Result<(), AppError> {
     let mut after = String::new();
     loop {
-        let row: Option<ChatRow> = sqlx::query_as("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,started,started_via FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id>$3 ORDER BY id LIMIT 1")
+        let row: Option<ChatRow> = sqlx::query_as("SELECT id,provider,title,project,repository,created_at,updated_at,enrichment,subagent,started,started_via,delivery FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id>$3 ORDER BY id LIMIT 1")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch_optional(&mut *connection).await.map_err(database)?;
         let Some(row) = row else { break };
         after.clone_from(&row.id);
@@ -90,7 +134,7 @@ async fn chats(
                 main_project: main_project.and_then(|bytes| String::from_utf8(bytes).ok()),
             })
             .await?;
-        let mut messages = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+        let mut messages = sqlx::query_as::<_, MessageRow>("SELECT id,chat_id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,origin,source FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&after).fetch(&mut *connection);
         while let Some(row) = messages.try_next().await.map_err(database)? {
             writer

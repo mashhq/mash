@@ -165,6 +165,27 @@
         ],
         "type": "object"
       },
+      "Agents": {
+        "additionalProperties": false,
+        "description": "Native providers and named exporters are alternatives within this choice.\nThe separate `provider` and `exporter` selectors still intersect normally.",
+        "properties": {
+          "exporters": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "providers": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
       "AnalyticsBuilderAdvice": {
         "additionalProperties": false,
         "properties": {
@@ -2014,6 +2035,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -2326,6 +2357,17 @@
               "null"
             ]
           },
+          "agents": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Agents"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Alternatives from the dashboard's single agent picker."
+          },
           "before": {
             "default": null,
             "description": "Exclusive thread activity cutoff in Unix seconds.",
@@ -2351,6 +2393,13 @@
           "exclude_subagents": {
             "description": "Leave out chats an agent marked as subagents it started for its own\nsubtasks, so a list shows the chats people had.",
             "type": "boolean"
+          },
+          "exporter": {
+            "description": "Only chats from these custom exporters; omitted selects every exporter.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "limit": {
             "default": 50,
@@ -2437,6 +2486,16 @@
               "null"
             ]
           },
+          "delivery": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatOrigin"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "enrichment": {
             "anyOf": [
               {
@@ -2502,6 +2561,54 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChatOrigin": {
+        "additionalProperties": false,
+        "description": "A chat's delivery context, not a source to fetch or a project identity.",
+        "properties": {
+          "channel_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "continued_from": {
+            "description": "An earlier chat explicitly continued by this one, never a subagent marker.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "conversation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Conversation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "platform": {
+            "type": "string"
+          },
+          "thread_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "workspace_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "platform"
+        ],
         "type": "object"
       },
       "ChatPage": {
@@ -2921,6 +3028,15 @@
           "anchors"
         ],
         "type": "object"
+      },
+      "Conversation": {
+        "enum": [
+          "direct",
+          "group",
+          "channel",
+          "thread"
+        ],
+        "type": "string"
       },
       "Coverage": {
         "enum": [
@@ -3555,6 +3671,21 @@
             },
             "required": [
               "in_project"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "exporter": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "exporter"
             ],
             "type": "object"
           }
@@ -4688,6 +4819,16 @@
           "role": {
             "$ref": "#/components/schemas/Role"
           },
+          "source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/MessageSource"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "tools": {
             "allOf": [
               {
@@ -4834,6 +4975,29 @@
         "required": [
           "message_id"
         ],
+        "type": "object"
+      },
+      "MessageSource": {
+        "additionalProperties": false,
+        "description": "Facts about one message, only when that message's source supplied them.",
+        "properties": {
+          "participant": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Participant"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "source_message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Metadata": {
@@ -5224,6 +5388,24 @@
           "ambiguous"
         ],
         "type": "string"
+      },
+      "Participant": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "Phase": {
         "enum": [
@@ -5758,7 +5940,8 @@
           "opencode",
           "copilot",
           "cursor",
-          "antigravity"
+          "antigravity",
+          "custom"
         ],
         "type": "string"
       },
@@ -6017,6 +6200,15 @@
           "exclude_subagents": {
             "default": false,
             "type": "boolean"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           },
           "projects": {
             "default": null,
@@ -7928,6 +8120,15 @@
             "default": false,
             "type": "boolean"
           },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "projects": {
             "default": null,
             "items": {
@@ -8989,7 +9190,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "3"
+    "version": "5"
   },
   "openapi": "3.1.0",
   "paths": {

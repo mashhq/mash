@@ -6,6 +6,8 @@ from typing import Annotated, ClassVar, Literal, Self
 
 from pydantic import ConfigDict, Field, JsonValue, TypeAdapter, model_validator
 
+from .attachments import Attachment
+from .provenance import ChatOrigin, Participant
 from .validation import (
     SOURCE_KEY,
     STRICT,
@@ -58,22 +60,39 @@ class Message:
     at: Timestamp | None = None
     parent: Identifier | Literal[""] | None = None
     model: ModelName | None = None
+    attachments: Annotated[list[Attachment], Field(max_length=32)] = field(
+        default_factory=list
+    )
+    participant: Participant | None = None
+    source_message_id: Identifier | None = None
 
     def records(self) -> list[dict[str, JSON]]:
         message = validated(MESSAGE, self)
         tools: dict[str, JSON] = {}
         if message.model is not None:
             tools["model"] = {"observed": message.model}
-        return [
-            _record(
-                message.id,
-                message.parent,
-                message.role,
-                message.text,
-                message.at,
-                tools,
+        record = _record(
+            message.id,
+            message.parent,
+            message.role,
+            message.text,
+            message.at,
+            tools,
+        )
+        if message.attachments:
+            record["attachments"] = ATTACHMENTS.dump_python(
+                message.attachments, mode="json", exclude_none=True
             )
-        ]
+        source: dict[str, JSON] = {}
+        if message.participant is not None:
+            source["participant"] = PARTICIPANT.dump_python(
+                message.participant, mode="json", exclude_none=True
+            )
+        if message.source_message_id is not None:
+            source["source_message_id"] = message.source_message_id
+        if source:
+            record["source"] = source
+        return [record]
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -142,22 +161,14 @@ class ToolCall:
         call["dialogue_text"] = ""
         records = [call]
         if tool.result is not None:
-            result = _record(
-                f"{tool.id}:result",
-                call_id,
-                "tool",
-                tool.result,
-                tool.at,
-                {
-                    "tool_results": [
-                        {
-                            "call_id": tool.id,
-                            "is_error": tool.is_error,
-                        }
-                    ]
-                },
-            )
-            result["dialogue_text"] = ""
+            result = ToolResult(
+                id=f"{tool.id}:result",
+                call_id=tool.id,
+                text=tool.result,
+                at=tool.at,
+                parent=call_id,
+                is_error=tool.is_error,
+            ).records()[0]
             if execution:
                 result["tools"] = {
                     "tool_results": [
@@ -170,6 +181,41 @@ class ToolCall:
                 }
             records.append(result)
         return records
+
+
+@dataclass(frozen=True, kw_only=True)
+class ToolResult:
+    """A separately recorded result, in its actual source order and time.
+
+    ``id`` identifies this result message; ``call_id`` identifies its invocation.
+    Leave the corresponding ToolCall's ``result`` unset to avoid recording twice.
+    """
+
+    __pydantic_config__: ClassVar[ConfigDict] = STRICT
+
+    id: Identifier
+    call_id: Identifier
+    text: Text
+    at: Timestamp | None = None
+    parent: Identifier | Literal[""] | None = None
+    is_error: bool | None = None
+
+    def records(self) -> list[dict[str, JSON]]:
+        result = validated(TOOL_RESULT, self)
+        record = _record(
+            result.id,
+            result.parent,
+            "tool",
+            result.text,
+            result.at,
+            {
+                "tool_results": [
+                    {"call_id": result.call_id, "is_error": result.is_error}
+                ]
+            },
+        )
+        record["dialogue_text"] = ""
+        return [record]
 
 
 def _record(
@@ -206,6 +252,7 @@ class ChatInfo:
     __pydantic_config__: ClassVar[ConfigDict] = STRICT
 
     id: Identifier
+    origin: ChatOrigin | None = None
     title: Label | None = None
     project: Label | None = None
     repository: Label | None = None
@@ -221,13 +268,19 @@ class ChatInfo:
     def parent_is_another_chat(self) -> Self:
         if self.parent == self.id:
             raise ValueError("a chat cannot be its own parent")
+        if self.origin is not None and self.origin.continued_from == self.id:
+            raise ValueError("a chat cannot continue itself")
         return self
 
     def metadata(self) -> dict[str, JSON]:
         info = validated(CHAT_INFO, self)
         record: dict[str, JSON] = CHAT_INFO.dump_python(
-            info, mode="json", by_alias=True, exclude={"parent"}
+            info, mode="json", by_alias=True, exclude={"parent", "origin"}
         )
+        if info.origin is not None:
+            record["origin"] = CHAT_ORIGIN.dump_python(
+                info.origin, mode="json", exclude_none=True
+            )
         if info.parent is not None:
             record["subagent"] = {"parent_chat_id": info.parent}
         return record
@@ -241,15 +294,19 @@ class Chat(ChatInfo):
     ``parent`` marks a chat explicitly started as a subagent by another chat.
     """
 
-    messages: list[Message | ToolCall] = field(default_factory=list)
+    messages: list[Message | ToolCall | ToolResult] = field(default_factory=list)
 
-    def add(self, message: Message | ToolCall) -> None:
-        """Add dialogue or a tool call in the source's stable order."""
-        if not isinstance(message, (Message, ToolCall)):
-            raise InvalidChat("chat.add needs a Message or ToolCall")
+    def add(self, message: Message | ToolCall | ToolResult) -> None:
+        """Add dialogue or tool activity in the source's stable order."""
+        if not isinstance(message, (Message, ToolCall, ToolResult)):
+            raise InvalidChat("chat.add needs a Message, ToolCall or ToolResult")
         self.messages.append(message)
 
 
 MESSAGE = TypeAdapter(Message)
+ATTACHMENTS = TypeAdapter(list[Attachment])
+CHAT_ORIGIN = TypeAdapter(ChatOrigin)
+PARTICIPANT = TypeAdapter(Participant)
 TOOL_CALL = TypeAdapter(ToolCall)
+TOOL_RESULT = TypeAdapter(ToolResult)
 CHAT_INFO = TypeAdapter(ChatInfo)

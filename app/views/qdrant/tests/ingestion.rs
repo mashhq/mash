@@ -27,6 +27,7 @@ pub(super) fn source_uploads(
     };
     let evidence = evidence(&chat);
     let metadata = Chat {
+        delivery: None,
         id: chat.id,
         source_session: Some("fixture-session".into()),
         title: chat.title,
@@ -64,6 +65,7 @@ pub(super) fn source_uploads(
             messages: rows
                 .iter()
                 .map(|message| NormalizedMessage {
+                    source: None,
                     id: message.id.clone(),
                     ordinal: message.ordinal,
                     context: message.context.clone(),

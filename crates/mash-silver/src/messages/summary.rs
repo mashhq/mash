@@ -72,6 +72,7 @@ mod tests {
         .enumerate()
         {
             rows.push(NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: id.into(),
                 ordinal: i64::try_from(ordinal).unwrap(),

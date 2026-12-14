@@ -25,6 +25,7 @@ fn chat(messages: Vec<NormalizedMessage>) -> Chat {
 
 fn message(id: &str, role: Role, text: String) -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: id.into(),
         ordinal: 0,
         context: MessageContext::Root,

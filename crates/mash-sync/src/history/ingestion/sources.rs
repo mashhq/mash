@@ -25,6 +25,13 @@ pub(super) async fn begin(
     };
     scans::verify(connection, identity, scan, source, stamp).await?;
     let mut chat = (**chat).clone();
+    if let Some(delivery) = &mut chat.delivery {
+        delivery.map_strings(|text| crate::redaction::private(text).into_owned());
+        delivery.validate()?;
+        if delivery.continued_from.as_deref() == Some(&chat.id) {
+            return Err(AppError::usage("a chat cannot continue itself"));
+        }
+    }
     for text in [&mut chat.title, &mut chat.project, &mut chat.repository]
         .into_iter()
         .flatten()
@@ -80,6 +87,9 @@ pub(super) async fn messages(
         let digest = Chain::message_digest(message)?;
         let mut message = std::borrow::Cow::Borrowed(message);
         NormalizedMessage::mask_private(&mut message);
+        if let Some(source) = &message.source {
+            source.validate()?;
+        }
         message.tools.validate()?;
         let encoded = serde_json::to_vec(&message)
             .map_err(|_| AppError::internal("encode source message"))?;

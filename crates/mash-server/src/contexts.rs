@@ -17,6 +17,7 @@ static READS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(8);
 pub(super) async fn read(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     input: Result<Json<protocol::Contexts>, JsonRejection>,
 ) -> Result<Response, ApiError> {
     let input = json(input)?;
@@ -38,10 +39,12 @@ pub(super) async fn read(
         }
     }
     app.store.available(&identity).await?;
+    let client = client.map(|client| client.0);
     let pending = stream::iter(input.anchors.into_iter().enumerate())
         .map(move |(index, input)| {
             let store = app.store.clone();
             let identity = identity.clone();
+            let client = client.clone();
             async move {
                 let result = async {
                     let _permit = READS
@@ -54,6 +57,7 @@ pub(super) async fn read(
                 let result = match result {
                     Ok(window) => {
                         let mut messages = window.messages;
+                        super::window::fit_messages(client.as_ref(), &mut messages);
                         for message in &mut messages {
                             message.mask_text(|text| store.responses().text(text));
                             store.responses().attachments(&mut message.attachments);

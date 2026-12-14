@@ -30,6 +30,7 @@ pub(super) struct Row<'a> {
     content_fingerprint: String,
     analytical_nul: bool,
     origin: &'a str,
+    source: &'a Option<mash_model::provenance::MessageSource>,
 }
 
 impl<'a> Row<'a> {
@@ -43,6 +44,9 @@ impl<'a> Row<'a> {
         }
         crate::shared::validation::valid_id(&message.id)?;
         crate::attachments::validate_metadata(&message.attachments)?;
+        if let Some(source) = &message.source {
+            source.validate()?;
+        }
         message.tools.validate()?;
         if message.ordinal < 0 || !message.context.valid(&message.id) {
             return Err(AppError::usage("invalid message identity or ordinal"));
@@ -80,6 +84,7 @@ impl<'a> Row<'a> {
                 || contains_nul(&message.tools)?
                 || contains_nul(&message.attachments)?,
             origin: message.origin.as_str(),
+            source: &message.source,
         })
     }
 
@@ -123,6 +128,7 @@ impl<'a> Row<'a> {
             .bind(self.origin)
             .bind(digest)
             .bind(input)
+            .bind(self.source.as_ref().map(JsonText))
             .execute(connection)
             .await
             .map_err(database)?;

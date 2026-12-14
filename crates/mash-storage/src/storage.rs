@@ -62,6 +62,8 @@ impl SearchHit {
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Message {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<mash_model::provenance::MessageSource>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::attachments::Metadata>,
     pub id: String,
@@ -95,6 +97,9 @@ impl Message {
 
     /// Apply output masking to every text an entry shows.
     pub fn mask_text(&mut self, mask: impl Fn(&str) -> String) {
+        if let Some(source) = &mut self.source {
+            source.map_strings(&mask);
+        }
         self.content = mask(&self.content);
         if let Some(dialogue) = &mut self.dialogue {
             *dialogue = mask(dialogue);
@@ -167,6 +172,7 @@ mod message_tests {
     #[test]
     fn masking_covers_the_dialogue_as_well_as_the_content() {
         let mut message = Message {
+            source: None,
             attachments: Vec::new(),
             id: "m".into(),
             ordinal: 0,

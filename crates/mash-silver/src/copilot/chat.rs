@@ -328,6 +328,7 @@ fn normalize(
                 None
             };
             messages.push(NormalizedMessage {
+                source: None,
                 attachments: Vec::new(),
                 id: super::super::parsers::stable_id("message", &identity),
                 ordinal,

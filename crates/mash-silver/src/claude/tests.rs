@@ -4,6 +4,7 @@ use crate::tools::{Activity, ModelAttribution};
 
 fn message(tools: Activity) -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: "native-message".into(),
         ordinal: 7,
         context: MessageContext::Root,

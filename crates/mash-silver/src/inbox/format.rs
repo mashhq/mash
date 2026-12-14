@@ -3,7 +3,7 @@ use crate::{AppError, NormalizedMessage, subagent::Subagent};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
-pub const VERSION: u32 = 1;
+pub const VERSION: u32 = 2;
 pub const MAX_EXPORTERS: usize = 128;
 pub const MAX_CHATS: usize = 10_000;
 pub const MAX_BYTES: u64 = 256 * 1024 * 1024;
@@ -14,6 +14,8 @@ pub const MAX_MESSAGES: usize = 100_000;
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Chat {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<mash_model::provenance::ChatOrigin>,
     #[schemars(length(min = 1, max = 256))]
     pub id: String,
     pub title: Option<String>,
@@ -37,7 +39,7 @@ pub enum Coverage {
 #[derive(Clone, Debug, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Header {
-    #[schemars(range(min = 1, max = 1))]
+    #[schemars(range(min = 1, max = 2))]
     pub version: u32,
     /// Must match the inbox directory, so an exporter cannot claim another's chats.
     #[schemars(length(min = 1, max = 64), regex(pattern = "^[a-z0-9][a-z0-9_-]*$"))]
@@ -85,8 +87,11 @@ pub fn identifier(value: &str) -> Result<(), AppError> {
 
 impl Header {
     pub fn validate(&self, exporter: &str) -> Result<(), AppError> {
-        if self.version != VERSION {
+        if !(1..=VERSION).contains(&self.version) {
             return Err(AppError::usage("unsupported inbox format version"));
+        }
+        if self.version == 1 && self.chat.origin.is_some() {
+            return Err(AppError::usage("chat origin needs inbox format version 2"));
         }
         if !valid_exporter(&self.exporter) || self.exporter != exporter {
             return Err(AppError::usage(
@@ -94,6 +99,15 @@ impl Header {
             ));
         }
         identifier(&self.chat.id)?;
+        if let Some(origin) = &self.chat.origin {
+            origin.validate()?;
+            if let Some(previous) = &origin.continued_from {
+                identifier(previous)?;
+            }
+            if origin.continued_from.as_deref() == Some(&self.chat.id) {
+                return Err(AppError::usage("an inbox chat cannot continue itself"));
+            }
+        }
         for value in [&self.chat.title, &self.chat.project, &self.chat.repository]
             .into_iter()
             .flatten()

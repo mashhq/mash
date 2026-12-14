@@ -133,6 +133,7 @@ async fn ingest_source(store: &HistoryStore, identity: &Identity) {
         redacted: true,
     };
     let message = NormalizedMessage {
+        source: None,
         id: "original-message".into(),
         ordinal: 0,
         role: Role::User,
@@ -155,6 +156,7 @@ async fn ingest_source(store: &HistoryStore, identity: &Identity) {
             source: contribution(),
             stamp: stamp(),
             chat: Box::new(Chat {
+                delivery: None,
                 id: "chat".into(),
                 source_session: Some("native-session".into()),
                 title: None,

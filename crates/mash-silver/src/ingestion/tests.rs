@@ -12,6 +12,7 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
     ] {
         for field in ["title", "created_at", "updated_at"] {
             let mut chat = Chat {
+                delivery: None,
                 id: "chat".into(),
                 source_session: None,
                 title: None,
@@ -98,6 +99,7 @@ fn ingestion_rejects_a_chat_start_this_build_would_not_write() {
             interpretation_version: crate::certificate::INTERPRETATION_VERSION,
         },
         chat: Box::new(Chat {
+            delivery: None,
             id: "chat".into(),
             source_session: None,
             title: None,
@@ -296,6 +298,7 @@ fn ingestion_source_identity_hides_path_and_preserves_sessions() {
 
 fn message() -> crate::NormalizedMessage {
     crate::NormalizedMessage {
+        source: None,
         attachments: Vec::new(),
         id: "message".into(),
         ordinal: 0,

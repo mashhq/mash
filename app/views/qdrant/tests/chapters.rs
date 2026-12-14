@@ -29,6 +29,7 @@ pub(super) fn conversation(
             clock += MINUTE;
             let ordinal = i64::try_from(messages.len()).unwrap();
             messages.push(MessageRecord {
+                source: None,
                 attachments: Vec::new(),
                 id: format!("{chat}-{ordinal}"),
                 chat_id: chat.into(),

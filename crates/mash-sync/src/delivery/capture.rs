@@ -33,6 +33,9 @@ pub fn enqueue(
 ) -> Result<(), AppError> {
     let source = Source::from_native(chat.provider, &chat.source);
     let mut metadata = ingestion::Chat::from_parsed(&chat)?;
+    if let Some(delivery) = &mut metadata.delivery {
+        delivery.map_strings(|text| reading.policy.text(&redaction::private(text)));
+    }
     for text in [
         &mut metadata.title,
         &mut metadata.project,
@@ -255,6 +258,9 @@ fn prepare(
     configuration: &attachments::Configuration,
     policy: redaction::Policy,
 ) -> Result<Vec<Command>, AppError> {
+    if let Some(source) = &mut message.source {
+        source.map_strings(|text| policy.text(&redaction::private(text)));
+    }
     message.content = policy.text(&redaction::private(&message.content));
     if let Some(text) = &mut message.dialogue_text {
         *text = policy.text(&redaction::private(text));

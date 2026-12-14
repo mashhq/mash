@@ -23,7 +23,7 @@ pub fn decode(bytes: &[u8], exporter: &str, append: bool) -> Result<Export, AppE
         .map_err(|error| AppError::usage(format!("invalid inbox snapshot: {error}")))?;
     snapshot.header.validate(exporter)?;
     let mut messages = snapshot.messages;
-    validate(&mut messages)?;
+    validate(&mut messages, snapshot.header.version)?;
     Ok(Export {
         header: snapshot.header,
         messages,
@@ -88,7 +88,7 @@ pub(super) fn extend(
     let (count, committed_bytes) =
         committed.ok_or_else(|| AppError::usage("inbox log has no complete prefix"))?;
     messages.truncate(count);
-    validate(&mut messages)?;
+    validate(&mut messages, header.version)?;
     Ok(Export {
         header,
         messages,
@@ -96,13 +96,21 @@ pub(super) fn extend(
     })
 }
 
-fn validate(messages: &mut [NormalizedMessage]) -> Result<(), AppError> {
+fn validate(messages: &mut [NormalizedMessage], version: u32) -> Result<(), AppError> {
     if messages.len() > MAX_MESSAGES {
         return Err(AppError::usage("inbox chat exceeds 100,000 messages"));
     }
     let mut identities = HashSet::new();
     for (ordinal, message) in messages.iter_mut().enumerate() {
         format::identifier(&message.id)?;
+        if let Some(source) = &message.source {
+            if version == 1 {
+                return Err(AppError::usage(
+                    "message source needs inbox format version 2",
+                ));
+            }
+            source.validate()?;
+        }
         let ordinal = i64::try_from(ordinal)
             .map_err(|_| AppError::usage("inbox chat exceeds the message limit"))?;
         if message.ordinal != ordinal || identities.contains(&message.id) {
@@ -123,6 +131,11 @@ fn validate(messages: &mut [NormalizedMessage]) -> Result<(), AppError> {
         }
         if message.content.len() > 4 * 1024 * 1024 {
             return Err(AppError::usage("inbox message text exceeds 4 MiB"));
+        }
+        if message.attachments.len() > crate::attachments::MAX_FILES {
+            return Err(AppError::usage(
+                "inbox message exceeds the attachment limit",
+            ));
         }
         message.tools.validate()?;
         if !message.tools.tool_results.is_empty() && message.role != Role::Tool {

@@ -37,7 +37,7 @@ pub struct SearchFact {
 /// One machine's chat listing. Each per-chat lookup must stay index-driven: the
 /// subagent count uses `chats_parent`, since a scan of all chats per listed chat
 /// made this statement quadratic.
-pub(super) const CATALOG: &str = "SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,(SELECT id FROM mash.messages m WHERE m.group_id=c.group_id AND m.node_id=c.node_id AND m.chat_id=c.id ORDER BY ordinal LIMIT 1) AS first_message_id,(SELECT count(*) FROM mash.chats child WHERE child.group_id=c.group_id AND child.node_id=c.node_id AND child.parent_chat_id=c.id) AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 ORDER BY c.id";
+pub(super) const CATALOG: &str = "SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.delivery,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,(SELECT id FROM mash.messages m WHERE m.group_id=c.group_id AND m.node_id=c.node_id AND m.chat_id=c.id ORDER BY ordinal LIMIT 1) AS first_message_id,(SELECT count(*) FROM mash.chats child WHERE child.group_id=c.group_id AND child.node_id=c.node_id AND child.parent_chat_id=c.id) AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 ORDER BY c.id";
 
 impl HistoryStore {
     /// Fetch canonical metadata and freshness evidence for a candidate batch
@@ -47,7 +47,7 @@ impl HistoryStore {
         identity: &Identity,
         messages: &[String],
     ) -> Result<BTreeMap<String, SearchFact>, AppError> {
-        let rows = sqlx::query_as::<_, SearchRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents,m.id AS message_id,m.ordinal,m.turn_id,c.fingerprint FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=ANY($3)")
+        let rows = sqlx::query_as::<_, SearchRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.delivery,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents,m.id AS message_id,m.ordinal,m.turn_id,c.fingerprint FROM mash.messages m JOIN mash.chats c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.id=m.chat_id WHERE m.group_id=$1 AND m.node_id=$2 AND m.id=ANY($3)")
             .bind(&identity.group_id).bind(&identity.node_id).bind(messages).fetch_all(&self.pool).await.map_err(database)?;
         rows.into_iter()
             .map(|row| {
@@ -81,7 +81,7 @@ impl HistoryStore {
         identity: &Identity,
         id: &str,
     ) -> Result<Option<Chat>, AppError> {
-        let row = sqlx::query_as::<_, CatalogRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 AND c.id=$3")
+        let row = sqlx::query_as::<_, CatalogRow>("SELECT c.id,c.provider,c.title,c.project,c.repository,c.created_at,c.updated_at,c.enrichment,c.subagent,c.started,c.started_via,c.delivery,c.ssh_copy,c.main_project,(SELECT title FROM mash.chats p WHERE p.group_id=c.group_id AND p.node_id=c.node_id AND p.id=c.parent_chat_id) AS parent_title,NULL::text AS first_message_id,0::bigint AS subagents FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 AND c.id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(id).fetch_optional(&self.pool).await.map_err(database)?;
         row.map(|row| row.into_chat(identity)).transpose()
     }
@@ -120,6 +120,7 @@ impl CatalogRow {
             subagents: u32::try_from(row.subagents)
                 .map_err(|_| AppError::database_data("invalid subagent count"))?,
             metadata: crate::search_results::ChatMetadata {
+                delivery: record.delivery,
                 subagent: record
                     .subagent
                     .map(|subagent| mash_storage::subagents::Subagent {

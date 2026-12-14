@@ -357,6 +357,7 @@ pub fn parse(source: &SourceIdentity) -> Result<ParsedFile, AppError> {
                 .and_then(crate::tools::Execution::present);
         }
         messages.push(NormalizedMessage {
+            source: None,
             id: super::parsers::stable_id(
                 if realtime {
                     "realtime-message"
@@ -419,6 +420,7 @@ pub(crate) fn origin(session: &str, column: &str) -> super::subagent::Origin {
     let mut observer = super::start::Observer::default();
     observer.codex(source.as_ref());
     super::subagent::Origin {
+        delivery: None,
         started: observer.finish(Provider::Codex, subagent.is_some()),
         subagent,
         ssh_copy: false,

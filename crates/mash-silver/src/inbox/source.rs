@@ -125,6 +125,13 @@ pub(super) fn normalized(
     export: super::Export,
 ) -> Result<ParsedFile, AppError> {
     let metadata = export.header.chat;
+    let mut delivery = metadata.origin;
+    if let Some(previous) = delivery
+        .as_mut()
+        .and_then(|value| value.continued_from.as_mut())
+    {
+        *previous = format::namespaced(exporter, previous);
+    }
     let mut subagent = metadata.subagent;
     if let Some(parent) = subagent
         .as_mut()
@@ -147,7 +154,10 @@ pub(super) fn normalized(
             provider: Provider::Custom,
             source: SourceIdentity::file(path),
             claude_lineage: None,
-            origin: crate::subagent::Origin::of(subagent),
+            origin: crate::subagent::Origin {
+                delivery,
+                ..crate::subagent::Origin::of(subagent)
+            },
             title_origin: None,
             timestamp_origins: None,
             project: metadata.project,

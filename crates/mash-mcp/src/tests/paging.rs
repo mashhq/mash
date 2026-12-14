@@ -17,6 +17,7 @@ async fn seed(backend: &mash_server::test_support::Service) {
             updated_at: Some(5),
             messages: (0..5_u8)
                 .map(|ordinal| crate::silver::NormalizedMessage {
+                    source: None,
                     id: format!("message-{ordinal}"),
                     ordinal: ordinal.into(),
                     context: crate::message_context::MessageContext::default(),

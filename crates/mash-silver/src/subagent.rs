@@ -18,6 +18,8 @@ const MAX_META_BYTES: u64 = 64 * 1024;
 /// Where a chat came from, as its history records it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Origin {
+    /// Delivery context recorded by a custom exporter.
+    pub delivery: Option<mash_model::provenance::ChatOrigin>,
     /// Set only when the agent marked this chat as one it started.
     pub subagent: Option<Subagent>,
     /// Read from the Claude desktop app's copy of a session it ran over SSH on

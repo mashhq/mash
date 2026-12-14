@@ -124,6 +124,9 @@ pub struct Chat {
 )]
 #[serde(deny_unknown_fields)]
 pub struct NormalizedMessage {
+    /// Source details, present only when recorded for this message.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<mash_model::provenance::MessageSource>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub attachments: Vec<crate::attachments::Source>,
     pub id: String,
@@ -149,6 +152,11 @@ impl NormalizedMessage {
     /// Masks `<private>` spans, copying the message only when it holds one.
     pub fn mask_private(message: &mut std::borrow::Cow<'_, Self>) {
         use crate::redaction::{private, private_text};
+        if message.source.is_some()
+            && let Some(source) = &mut message.to_mut().source
+        {
+            source.map_strings(|value| crate::redaction::private(value).into_owned());
+        }
         let tagged = |text: &str| text.to_ascii_lowercase().contains("<private>");
         let tools = message.tools.encode().ok().flatten();
         if !(tagged(&message.content)

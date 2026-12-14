@@ -64,11 +64,37 @@ pub(crate) fn fit_chats<'a>(
     client: Option<&Client>,
     chats: impl IntoIterator<Item = &'a mut mash_app::chat_catalog::Chat>,
 ) {
-    if client.is_some_and(|client| client.protocol < CHAT_PROJECTS) {
-        for chat in chats {
+    for chat in chats {
+        if client.is_some_and(|client| client.protocol < 5) {
+            chat.metadata.delivery = None;
+        }
+        if client.is_some_and(|client| client.protocol < CHAT_PROJECTS) {
             chat.metadata.project_key = None;
             chat.metadata.project_name = None;
             chat.references.clear();
+        }
+    }
+}
+
+pub(crate) fn fit_messages(client: Option<&Client>, messages: &mut [mash_app::storage::Message]) {
+    if client.is_some_and(|client| client.protocol < 5) {
+        for message in messages {
+            message.source = None;
+        }
+    }
+}
+
+pub(crate) fn fit_candidates(
+    client: Option<&Client>,
+    candidates: &mut mash_app::shared::protocol::Candidates,
+) {
+    if client.is_some_and(|client| client.protocol < 5) {
+        for hit in candidates
+            .lexical
+            .iter_mut()
+            .chain(&mut candidates.semantic)
+        {
+            hit.metadata.delivery = None;
         }
     }
 }
@@ -128,6 +154,25 @@ mod tests {
     use mash_model::service_protocol::{
         OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER,
     };
+
+    #[test]
+    fn older_clients_do_not_receive_message_source_fields() {
+        let value = serde_json::json!({"id":"m", "ordinal":0, "role":"user", "content":"hello",
+            "created_at":null, "source":{"source_message_id":"M1"}});
+        let message: mash_app::storage::Message = serde_json::from_value(value).unwrap();
+        let old = Client {
+            protocol: 4,
+            version: None,
+        };
+        let mut messages = vec![message];
+        super::fit_messages(Some(&old), &mut messages);
+        assert!(
+            serde_json::to_value(&messages[0])
+                .unwrap()
+                .get("source")
+                .is_none()
+        );
+    }
 
     #[test]
     fn chat_references_are_only_sent_to_clients_that_read_them() {

@@ -50,6 +50,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
                 interpretation_version: version,
             },
             chat: Box::new(Chat {
+                delivery: None,
                 id: "chat".into(),
                 source_session: None,
                 title: None,
@@ -77,6 +78,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
             attempt: "attempt".into(),
             offset: 0,
             messages: vec![NormalizedMessage {
+                source: None,
                 id: row.id,
                 ordinal: row.ordinal,
                 role: row.role,

@@ -44,6 +44,7 @@ fn chat(provider: Provider) -> Chat {
         }
     };
     Chat {
+        delivery: None,
         id: "conversation".into(),
         source_session: None,
         title: Some("hello enriched history".into()),
@@ -82,6 +83,7 @@ fn chat(provider: Provider) -> Chat {
 
 fn message() -> NormalizedMessage {
     NormalizedMessage {
+        source: None,
         id: "message".into(),
         ordinal: 0,
         role: Role::User,

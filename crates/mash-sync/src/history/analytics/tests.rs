@@ -33,6 +33,7 @@ pub(super) async fn fixture() -> (HistoryStore, Identity) {
     };
     store.admit(&identity).await.unwrap();
     let chat = ChatRecord {
+        delivery: None,
         id: "chat".into(),
         provider: crate::provider::Provider::Opencode,
         title: Some("Postgres analysis".into()),
@@ -51,6 +52,7 @@ pub(super) async fn fixture() -> (HistoryStore, Identity) {
         .into_iter()
         .enumerate()
         .map(|(index, created_at)| MessageRecord {
+            source: None,
             id: format!("message-{index}"),
             chat_id: "chat".into(),
             ordinal: i64::try_from(index).unwrap(),

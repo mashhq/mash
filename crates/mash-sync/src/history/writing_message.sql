@@ -10,5 +10,5 @@ WITH message AS (
 )
 INSERT INTO mash.message_payloads(
     group_id,node_id,id,content,projection,tools,attachments,
-    display_content,display_projection,display_tools,display_attachments)
-SELECT group_id,node_id,id,$8,$9,$11,$12,$13,$14,$15,$16 FROM message
+    display_content,display_projection,display_tools,display_attachments,source)
+SELECT group_id,node_id,id,$8,$9,$11,$12,$13,$14,$15,$16,$22 FROM message

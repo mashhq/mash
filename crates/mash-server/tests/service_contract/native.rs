@@ -16,6 +16,7 @@ async fn seed(service: &Service, provider: Provider, sequence: &mut u64) {
     .into_iter()
     .enumerate()
     .map(|(index, (id, role, content))| NormalizedMessage {
+        source: None,
         id: format!("{chat_id}-{id}"),
         ordinal: i64::try_from(index).unwrap(),
         role,
@@ -42,6 +43,7 @@ pub(super) async fn seed_messages(
         service,
         provider,
         Chat {
+            delivery: None,
             id: chat_id.into(),
             source_session: Some(format!("native-{chat_id}")),
             title: None,

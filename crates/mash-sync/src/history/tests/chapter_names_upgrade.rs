@@ -26,17 +26,19 @@ async fn postgres_history_schema_36_adds_chapter_names_without_changing_history(
     let (url, admin) = urls();
     Scratch::run("chapter_names_upgrade", &url, &admin, async |scratch| {
         let earlier = earlier(scratch).await;
-        let before: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c) FROM mash.chats c")
-            .fetch_one(&earlier)
-            .await
-            .unwrap();
-        let store = HistoryStore::open(&scratch.url).await.unwrap();
-        assert_eq!(ledger(scratch).await, applied());
-        let after: serde_json::Value =
-            sqlx::query_scalar("SELECT to_jsonb(c)-'references_version' FROM mash.chats c")
-                .fetch_one(&store.pool)
+        let before: serde_json::Value =
+            sqlx::query_scalar("SELECT (to_jsonb(c)-'delivery') FROM mash.chats c")
+                .fetch_one(&earlier)
                 .await
                 .unwrap();
+        let store = HistoryStore::open(&scratch.url).await.unwrap();
+        assert_eq!(ledger(scratch).await, applied());
+        let after: serde_json::Value = sqlx::query_scalar(
+            "SELECT (to_jsonb(c)-'delivery')-'references_version' FROM mash.chats c",
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
         assert_eq!(before, after);
         for table in ["mash.chapter_names", "mash.chapter_summaries"] {
             let granted: bool = sqlx::query_scalar(

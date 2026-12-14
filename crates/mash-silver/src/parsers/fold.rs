@@ -405,6 +405,7 @@ impl<'a> Fold<'a> {
                 provider,
                 claude_lineage,
                 origin: crate::subagent::Origin {
+                    delivery: None,
                     started: start.finish(provider, subagent.is_some()),
                     subagent,
                     ssh_copy,
