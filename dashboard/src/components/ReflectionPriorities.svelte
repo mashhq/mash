@@ -17,11 +17,13 @@ let {
   areas,
   project = null,
   context = null,
+  periodName = "month",
 }: {
   areas: readonly AreaTag[];
   project?: string | null;
   /** The month's chats, which a bar opens; without it the bars only show. */
   context?: ReflectionContext | null;
+  periodName?: "month" | "period";
 } = $props();
 let sheet = $state<ChatsSheet | null>(null);
 let sheetOpen = $state(false);
@@ -46,7 +48,7 @@ function chatsOf(area: AreaTag["area"]) {
       {#each projects as name (name)}<ToggleGroup.Item value={name}>{name}</ToggleGroup.Item>{/each}
     </ToggleGroup.Root>
   {/if}
-  {#if rows.length === 0}<p class="note">No chat {chosen === "all" ? "this month" : `in ${chosen}`} was tagged with an area.</p>{/if}
+  {#if rows.length === 0}<p class="note">No chat {chosen === "all" ? `this ${periodName}` : `in ${chosen}`} was tagged with an area.</p>{/if}
   {#each rows as row (row.area)}
     {@const chats = chatsOf(row.area)}
     {#snippet head()}
@@ -56,13 +58,13 @@ function chatsOf(area: AreaTag["area"]) {
     <div class="area">
     <TopicTile icon={areaIcons[row.area]} fallback="dots-three-circle" tint={areaTint(row.area)} />
     <div class="row">
-      {#if chats.length}<button class="pick" type="button" aria-label="{row.name}, {percent(row.share)} of chats: open its {chats.length} {chats.length === 1 ? 'chat' : 'chats'}" onclick={() => { sheet = { title: row.name, lede: `${scope === null ? "This month's" : `${scope}'s`} chats about ${row.covers.toLowerCase()}, the busiest first.`, chats }; sheetOpen = true; }}>{@render head()}</button>
+      {#if chats.length}<button class="pick" type="button" aria-label="{row.name}, {percent(row.share)} of chats: open its {chats.length} {chats.length === 1 ? 'chat' : 'chats'}" onclick={() => { sheet = { title: row.name, lede: `${scope === null ? `This ${periodName}'s` : `${scope}'s`} chats about ${row.covers.toLowerCase()}, the busiest first.`, chats }; sheetOpen = true; }}>{@render head()}</button>
       {:else}{@render head()}{/if}
       <p>{row.covers} · {row.chats} {row.chats === 1 ? "chat" : "chats"}</p>
     </div>
     </div>
   {/each}
-  <p class="note">Share of {chosen === "all" ? "the month's" : `${chosen}'s`} chats; a chat can count toward two areas.</p>
+  <p class="note">Share of {chosen === "all" ? `the ${periodName}'s` : `${chosen}'s`} chats; a chat can count toward two areas.</p>
 </section>
 <ReflectionChats {sheet} bind:open={sheetOpen} />
 

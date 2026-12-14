@@ -18,8 +18,10 @@ let {
   context = null,
   timeZone,
   opened = [],
+  periodName = "month",
 }: {
   memory: MemoryFacts;
+  periodName?: "month" | "period";
   /** The month's context, which gives each project its colour on the page. */
   context?: ReflectionContext | null;
   /** The zone the month is counted in, for the days shown. */
@@ -66,7 +68,7 @@ const more = (shown: number, all: number) =>
 <section class="card settled" aria-labelledby="reflection-settled">
   <h2 class="eyebrow" id="reflection-settled">What you settled</h2>
   <p class="lede">
-    {#if memory.saved}<b>{memory.saved} {memory.saved === 1 ? "memory" : "memories"}</b> saved this month{#if memory.standing < memory.saved}, {memory.standing} still standing{/if}.{:else}Nothing new was saved this month.{/if}
+    {#if memory.saved}<b>{memory.saved} {memory.saved === 1 ? "memory" : "memories"}</b> saved this {periodName}{#if memory.standing < memory.saved}, {memory.standing} still standing{/if}.{:else}Nothing new was saved this {periodName}.{/if}
   </p>
   {#each memory.settled as project (project.name ?? "")}
     {@const key = `project/${project.name ?? ""}`}

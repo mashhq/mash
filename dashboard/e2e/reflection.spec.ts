@@ -178,7 +178,7 @@ test("Insights opens on a written month whose claims link to their messages", as
     "page",
   );
   // One row of pages, Your month first, with no group label.
-  await expect(nav.getByRole("link")).toHaveCount(8);
+  await expect(nav.getByRole("link")).toHaveCount(9);
   await expect(nav.getByRole("link").first()).toHaveText("Your month");
   await expect(nav.getByText("Advanced")).toHaveCount(0);
   await page.getByRole("button", { name: /You keep agents to the part of a plan/ }).click();

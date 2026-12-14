@@ -39,6 +39,7 @@ import InsightsMemory from "./InsightsMemory.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
 import Reflection from "./Reflection.svelte";
+import ReportDocuments from "./ReportDocuments.svelte";
 import Skeleton from "./Skeleton.svelte";
 import Themes from "./Themes.svelte";
 import Usage from "./Usage.svelte";
@@ -58,6 +59,7 @@ const tab = $derived(
     (new URLSearchParams(params).has("report") ? "overview" : "month"),
 );
 const pages = [
+  { id: "reports", label: "Reports", href: "#/insights?tab=reports" },
   { id: "memory", label: "Memory", href: "#/insights?tab=memory" },
   { id: "overview", label: "Overview", href: "#/insights?tab=overview" },
   { id: "usage", label: "Usage", href: "#/insights?tab=usage" },
@@ -227,6 +229,7 @@ function showEvidence(row: number): void {
   {:else if status.data && !status.data.available}<section class="unavailable"><Icon icon={ChartBarIcon} size={36} /><h2>Insights is unavailable</h2><p>{status.data.message}</p><p><a href="#/settings">Check your Mash server connection</a></p><button class="btn" type="button" onclick={() => void status.refetch()}>Check again</button></section>
   {:else if status.data?.available}
     {#if tab === "month"}<Reflection />
+    {:else if tab === "reports"}<ReportDocuments {params} {timeZone} />
     {:else if tab === "usage" || tab === "themes" || tab === "timeline" || tab === "memory"}
       {#if home.isPending}<Skeleton rows={5} />
       {:else}

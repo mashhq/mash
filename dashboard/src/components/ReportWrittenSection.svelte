@@ -17,9 +17,9 @@ let { content, context }: { content: SectionContent; context: ReflectionContext 
 {#if content.kind === "summary"}
   <section class="card summary"><h2>{content.headline}</h2><p>{content.summary}</p></section>
 {:else if content.kind === "topics"}
-  <ReflectionTopics topics={topicsOf(context, content)} facts={contextFacts(context)} {context} />
+  <ReflectionTopics topics={topicsOf(context, content)} facts={contextFacts(context)} {context} periodName="period" />
 {:else if content.kind === "priorities"}
-  <ReflectionPriorities areas={content.areas} {context} />
+  <ReflectionPriorities areas={content.areas} {context} periodName="period" />
 {:else if content.kind === "observations"}
   <ReflectionObservations observations={content.observations} {context} />
 {:else if content.kind === "projects"}

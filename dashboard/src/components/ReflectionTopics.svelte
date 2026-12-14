@@ -29,6 +29,7 @@ let {
   facts,
   context = null,
   breakdown = false,
+  periodName = "month",
   children,
 }: {
   topics: readonly Topic[] | null;
@@ -36,6 +37,7 @@ let {
   /** The month's chats, which a row opens; without it the rows only show. */
   context?: ReflectionContext | null;
   breakdown?: boolean;
+  periodName?: "month" | "period";
   /** The map of the month, under the list. */
   children?: Snippet;
 } = $props();
@@ -78,8 +80,8 @@ function pick(name: string, chats: readonly SheetChat[]): void {
   sheet = {
     title: name,
     lede: named
-      ? "The chats Mashy put in this topic this month, the busiest first."
-      : `This month's chats in ${name}, the busiest first.`,
+      ? `The chats Mashy put in this topic this ${periodName}, the busiest first.`
+      : `This ${periodName}'s chats in ${name}, the busiest first.`,
     chats,
   };
   sheetOpen = true;
@@ -111,7 +113,7 @@ const agentName = (name: string): string => (isAgent(name) ? agentInfo(name).nam
     </div>
     </div>
   {/each}
-  {#if !named && rows.length}<p class="note">By repository. Topics appear once the month is written.</p>{/if}
+  {#if !named && rows.length}<p class="note">By repository. Topics appear once the {periodName} is written.</p>{/if}
   {@render children?.()}
   {#if facts.agents.length || facts.machines.length}<button class="toggle" type="button" aria-expanded={open} onclick={() => (open = !open)}>By agent and machine<Icon icon={CaretRightIcon} size={14} /></button>{/if}
   {#if open && (facts.agents.length || facts.machines.length)}

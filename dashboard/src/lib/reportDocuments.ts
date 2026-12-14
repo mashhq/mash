@@ -72,7 +72,10 @@ export function isWritten(kind: SectionKind): kind is WrittenKind {
   );
 }
 
-type DocumentPath = Extract<WritePath, `/api/insights/documents${string}`>;
+type DocumentPath = Extract<
+  WritePath,
+  `/api/insights/documents${string}` | "/api/insights/reports"
+>;
 
 async function request<P extends DocumentPath>(
   path: P,
@@ -84,6 +87,29 @@ async function request<P extends DocumentPath>(
 
 export function documents(action: Wire["DocumentAction"], signal = new AbortController().signal) {
   return request("/api/insights/documents", action, signal);
+}
+
+/** Definitions are pinned when inserted; cached chart results are never reused in another scope. */
+export async function savedCharts(signal: AbortSignal): Promise<Wire["Saved"][]> {
+  return (await request("/api/insights/reports", { action: "list" }, signal)).reports;
+}
+
+export function insertChart(definition: ReportDefinition, chart: Wire["Saved"]): ReportDefinition {
+  return {
+    ...definition,
+    sections: [
+      ...definition.sections,
+      {
+        type: "chart",
+        id: `chart-${newAttempt()}`,
+        chart_id: chart.id,
+        chart_revision: chart.revision,
+        definition: structuredClone(chart.definition),
+        enabled: true,
+        width: "wide",
+      },
+    ],
+  };
 }
 
 export function readDocument(report: SavedDocument, signal: AbortSignal): Promise<ReportPage> {

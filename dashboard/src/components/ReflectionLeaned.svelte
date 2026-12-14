@@ -12,7 +12,10 @@ import TopicTile from "./TopicTile.svelte";
 // asked and the way to the record and to the message it rests on. They may
 // have been saved in any month. Mash counts them; Mashy never reads them. A
 // record's tile shows its topic, tinted by its kind.
-let { leaned }: { leaned: readonly LeanedOn[] } = $props();
+let {
+  leaned,
+  periodName = "month",
+}: { leaned: readonly LeanedOn[]; periodName?: "month" | "period" } = $props();
 const named = (agent: string): string => {
   const known = agentNamed(agent);
   return known ? agentInfo(known).name : agent;
@@ -22,7 +25,7 @@ const times = (count: number) => `${count.toLocaleString()} ${count === 1 ? "tim
 
 <section class="card leaned" aria-labelledby="reflection-leaned">
   <h2 class="eyebrow" id="reflection-leaned">What agents leaned on</h2>
-  <p class="lede">The memory your agents asked Mash for most this month.</p>
+  <p class="lede">The memory your agents asked Mash for most this {periodName}.</p>
   <ul>
     {#each leaned as item (item.record.source_id + item.record.record_id)}
       <li>
