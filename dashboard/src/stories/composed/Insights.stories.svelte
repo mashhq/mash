@@ -21,7 +21,7 @@ const { Story } = defineMeta({
 <Story name="Project timeline" args={{ params: "tab=timeline" }} />
 <Story name="Project timeline phone" args={{ params: "tab=timeline" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
 <Story name="Themes phone" args={{ params: "tab=themes" }} tags={["phone"]} globals={{ viewport: { value: "phone" } }} />
-<Story name="Saved reports" args={{ params: "tab=saved" }} />
+<Story name="Saved charts" args={{ params: "tab=saved" }} />
 <Story name="Repeated instructions" args={{ params: "report=repeated-instructions" }} />
 <Story name="Open questions" args={{ params: "report=open-questions" }} />
 <Story name="Model assistance off" args={{ params: "report=experiments" }} />

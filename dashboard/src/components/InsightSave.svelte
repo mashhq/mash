@@ -21,7 +21,7 @@ let {
   onclose: () => void;
 } = $props();
 let name = $state("");
-let collection = $state("My reports");
+let collection = $state("My charts");
 let mode = $state("parameters");
 let days = $state(30);
 let start = $state("");
@@ -43,7 +43,7 @@ $effect(() => {
   if (initialized) return;
   initialized = true;
   name = existing?.definition.name ?? query.chart?.title ?? "My analysis";
-  collection = existing?.definition.collection ?? "My reports";
+  collection = existing?.definition.collection ?? "My charts";
   zone = existing?.definition.time_zone ?? home.data ?? "UTC";
   showLegend = existing?.definition.show_legend ?? true;
   refreshOnOpen = existing?.definition.refresh === "on_open";
@@ -92,10 +92,10 @@ async function save(): Promise<void> {
       AbortSignal.timeout(30_000),
     );
     const saved = reports[0];
-    if (!saved) throw new Error("Mash did not return the saved report.");
+    if (!saved) throw new Error("Mash did not return the saved chart.");
     onsaved(saved);
   } catch (error) {
-    failure = error instanceof Error ? error.message : "Could not save this report.";
+    failure = error instanceof Error ? error.message : "Could not save this chart.";
   } finally {
     busy = false;
   }
@@ -104,19 +104,19 @@ async function save(): Promise<void> {
 
 <Dialog.Root open onOpenChange={(open) => { if (!open && !busy) onclose(); }}>
   <Dialog.Content class="h-fit w-[min(520px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}>
-    <header><Dialog.Title>{existing ? "Edit report" : "Save report"}</Dialog.Title><button class="btn icon" type="button" aria-label="Close save report" disabled={busy} onclick={onclose}><Icon icon={XIcon} size={16} /></button></header>
+    <header><Dialog.Title>{existing ? "Edit chart" : "Save chart"}</Dialog.Title><button class="btn icon" type="button" aria-label="Close save chart" disabled={busy} onclick={onclose}><Icon icon={XIcon} size={16} /></button></header>
     <form onsubmit={(event) => { event.preventDefault(); void save(); }}>
       <label>Name<input bind:value={name} required maxlength="160" /></label>
       <label>Collection<input bind:value={collection} required maxlength="160" /></label>
-      <div class="period"><span>Date range</span><ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Report date range"><ToggleGroup.Item value="parameters">As queried</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed</ToggleGroup.Item><ToggleGroup.Item value="rolling">Rolling</ToggleGroup.Item></ToggleGroup.Root></div>
+      <div class="period"><span>Date range</span><ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Chart date range"><ToggleGroup.Item value="parameters">As queried</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed</ToggleGroup.Item><ToggleGroup.Item value="rolling">Rolling</ToggleGroup.Item></ToggleGroup.Root></div>
       {#if mode === "rolling"}<label>Last days<input type="number" min="1" max="36500" bind:value={days} required /></label>{/if}
       {#if mode === "fixed"}<div class="dates"><label>From<input type="date" bind:value={start} required /></label><label>Before<input type="date" bind:value={end} required /></label></div>{/if}
       {#if mode !== "parameters"}<label>Time zone<input bind:value={zone} oninput={() => (zoneChosen = true)} required placeholder="Europe/Berlin" /></label><p>The date range supplies the query’s $from and $to parameters. The end is exclusive.</p>{/if}
       <label class="option"><span>Show chart legend</span><Switch bind:checked={showLegend} /></label>
       <label class="option"><span>Refresh when opening</span><Switch bind:checked={refreshOnOpen} /></label>
-      <p>Source changes clear displayed results. You can refresh a report at any time.</p>
+      <p>Source changes clear displayed results. You can refresh a chart at any time.</p>
       {#if failure}<p role="alert">{failure}</p>{/if}
-      <button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save report"}</button>
+      <button class="btn p" type="submit" disabled={busy}>{busy ? "Saving…" : "Save chart"}</button>
     </form>
   </Dialog.Content>
 </Dialog.Root>

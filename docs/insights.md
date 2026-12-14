@@ -11,7 +11,7 @@ tabs need the Insights runtime: run `mash insights install` once.
 The tabs after it go further: **Usage** charts activity across agents,
 projects and machines. Use
 **Explore** to ask a quantitative question with SQL, choose a chart and save
-the query as a report. **Themes** finds recurring subjects and groups related
+the query as a saved chart. **Themes** finds recurring subjects and groups related
 chats. SQL executes in the Mash service against PostgreSQL logical views. A
 Python runtime beside the service runs numerical analysis on bounded
 selections returned by that service. Results are data with a chart hint; the
@@ -103,7 +103,7 @@ naming the home time zone, but do not write reflections; Mash is the only
 writer.
 
 Mash keeps one written reflection for each month and set of machines, beside
-the service's saved reports, and writing a new one replaces it. A month is
+the service's saved charts, and writing a new one replaces it. A month is
 known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
 home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
@@ -268,7 +268,7 @@ The page reads four SQL queries over `memory_records`, `memory_events`,
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service
-runs. Themes, clusters, the project timeline and saved reports also need the
+runs. Themes, clusters, the project timeline and saved charts also need the
 Insights runtime: a Python program beside the server that runs the numerical
 analysis and checks chart hints against their rows. The runtime is off until you install it, on every
 kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
@@ -282,7 +282,7 @@ kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 | **Your month** and `analyze_history` reflections | Says to install the runtime | Works |
 | Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
 | The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |
-| Saved reports | Says the server has no runtime | Works |
+| Saved charts | Says the server has no runtime | Works |
 | Python analyses with `from mash import insights` | Run in a [local runtime](#use-a-local-runtime-instead) | Run in a local runtime |
 
 `mash insights install` turns the runtime on for the service on this
@@ -302,8 +302,8 @@ Each computer keeps computing embeddings with its own installed model and
 sends its requests through the Mash server, which signs the machine in and
 passes them to the runtime.
 
-Saved reports are kept on the service, one set for each group, so every
-computer in the group sees the same reports.
+Saved charts are kept on the service, one set for each group, so every
+computer in the group sees the same charts.
 
 If the dashboard or a command says the server has no Mash Insights runtime
 running, run `mash insights install` on the computer that runs the service.
@@ -376,7 +376,7 @@ mash insights uninstall
 ```
 
 It removes the environment, its Python and `uv`, restarts the service
-without the runtime and says how much space it freed. Saved reports stay in
+without the runtime and says how much space it freed. Saved charts stay in
 `~/.mash/service/native/data/insights` and are there again after a later
 install.
 
@@ -390,7 +390,7 @@ with the runtime at the next `mash services start`, and every later start
 keeps it. Run the command again to start a runtime container that stopped.
 
 `mash insights uninstall` records `MASH_INSIGHTS=off`, removes the runtime's
-container and image and restarts the server without it. Saved reports stay in
+container and image and restarts the server without it. Saved charts stay in
 the service's `insights` volume and are there again after a later install.
 
 A container service that an earlier Mash release set up ran the runtime
@@ -417,7 +417,7 @@ executable = "/home/you/.local/bin/mash-insights"
 ```
 
 With this setting Mash runs that program for charts and analysis and leaves
-the service's runtime alone. Its saved reports are files beside your
+the service's runtime alone. Its saved charts are files beside your
 configuration, separate from the service's. Remove the setting to go back.
 
 For BERTopic, install its extra from the same checkout root.
@@ -501,7 +501,11 @@ what each agent recorded and which histories you indexed.
 
 ## Explore and save
 
-Start with the activity report and choose a period, project or agent. From and
+A chart is one saved query or numerical analysis with its display settings.
+A report, such as **Your month**, brings together written reflections, charts
+and supporting evidence.
+
+Start with the activity chart and choose a period, project or agent. From and
 Through are days in the home time zone, and the activity chart's weeks begin on
 Monday there; the filters name the zone. The chart
 and table show the same result. Source details show which indexed machines
@@ -525,15 +529,15 @@ is read-only and has time, memory and output limits. A query that cannot run
 shows why under the editor, with the line and column it points to; see
 [Query errors](#query-errors).
 
-**Save report** keeps the query, parameters, chart settings, collection and
+**Save chart** keeps the query, parameters, chart settings, collection and
 refresh preference. Fixed periods retain their calendar dates. Rolling periods
 move with the current date in the chosen time zone, which starts as the home
 time zone Your month uses; saved Themes and project timelines use it too.
 Period-aware SQL uses
 `$from` for the inclusive start and `$to` for the exclusive end.
 
-Report files store definitions. Results are recomputed when you refresh or open
-a report configured to refresh on opening. Changing indexed history clears
+Saved chart files store definitions. Results are recomputed when you refresh or open
+a chart configured to refresh on opening. Changing indexed history clears
 displayed analytical results so you can request an updated view.
 
 ## Use Python

@@ -218,7 +218,7 @@ fewer chats or a shorter period adjusts these starting requirements. A
 single-chat selection starts with one supporting chat and no minimum days or
 projects. Review the values under
 **Refine → What counts as a theme**. Once you customize them, your choices stay
-fixed when the selection changes. Saved views retain their recorded settings.
+fixed when the selection changes. Saved charts retain their recorded settings.
 
 Support counts use distinct chats across machines, days and recorded project
 names. Days, and the weeks of **Themes over time**, are counted in the home
@@ -286,9 +286,9 @@ revisions. Changes to source history clear that comparison.
 
 ## Save and revisit
 
-Choose **Save view** to retain the selection and analysis settings. Keep the
+Choose **Save chart** to retain the selection and analysis settings. Keep the
 selected dates or choose a rolling window, such as the last 30 days. Open a
-saved view to run it against current history. Saved views retain the controls,
+saved chart to run it against current history. Saved charts retain the controls,
 category descriptions and display settings. **Refresh** recomputes an open result.
 
 Select **SVG** to save the chart or **CSV** to save its plotted data. Exports

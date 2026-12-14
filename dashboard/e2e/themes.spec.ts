@@ -172,13 +172,13 @@ test("exploring one conversation clears a previous multi-chat selection", async 
   await expect(page.locator(".themes > button.scope")).toContainText("One chat, by turn");
 });
 
-test("saved view opens by refreshing its definition and can be removed", async ({ page }) => {
+test("saved chart opens by refreshing its definition and can be removed", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights?tab=themes");
   await page.getByRole("button", { name: "See themes", exact: true }).click();
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Monthly work");
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Themes", exact: true }).click();
   const saved = page.locator("article").filter({ hasText: "Monthly work" });
@@ -231,13 +231,13 @@ test("phone configures categories, reads cosine evidence and saves display names
   expect(svg).toContain('id="mash-provenance"');
   expect(svg).toContain("Retrieval improvements");
   expect(svg).toContain("record_revision");
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("My categories");
   const saved = page.waitForRequest(
     (request) =>
       request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
   );
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   const definition = (await saved).postDataJSON().definition;
   expect(definition.analysis.controls.categories[0].examples).toEqual([
     "Reducing index refresh time",
@@ -299,7 +299,7 @@ test("qualification keeps excluded evidence and a source-safe comparison", async
   await expect(page.getByRole("dialog")).toContainText("min_chats");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.keyboard.press("Escape");
-  // A history change rereads the selection preview and the saved views.
+  // A history change rereads the selection preview and the saved charts.
   const reread = Promise.all([
     page.waitForResponse(
       (response) =>
@@ -361,9 +361,9 @@ test("word colors update locally, survive saves and appear in SVG exports", asyn
   const svg = await readFile(path, "utf8");
   expect(svg).toContain('fill="#ABC123"');
   expect(svg).toContain("wordcloud_color_mode");
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Colorful themes");
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Themes", exact: true }).click();
   await page

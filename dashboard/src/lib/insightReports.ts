@@ -89,11 +89,11 @@ export function previousPeriodParameters(
 
 function integer(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < 1)
-    throw new Error("Mash returned an invalid report revision or period.");
+    throw new Error("Mash returned an invalid chart revision or period.");
   return value;
 }
 function flag(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Mash returned an invalid report setting.");
+  if (typeof value !== "boolean") throw new Error("Mash returned an invalid chart setting.");
   return value;
 }
 function period(value: unknown): ReportPeriod | null {
@@ -101,13 +101,13 @@ function period(value: unknown): ReportPeriod | null {
   const row = object(value);
   if (row.mode === "fixed") return { mode: "fixed", start: text(row.start), end: text(row.end) };
   if (row.mode === "rolling") return { mode: "rolling", days: integer(row.days) };
-  throw new Error("Mash returned an unsupported report period.");
+  throw new Error("Mash returned an unsupported chart period.");
 }
 export function parseReport(value: unknown): SavedReport {
   const row = object(value);
   const definition = object(row.definition);
   if (definition.refresh !== "manual" && definition.refresh !== "on_open")
-    throw new Error("Mash returned an unsupported report refresh setting.");
+    throw new Error("Mash returned an unsupported chart refresh setting.");
   return {
     id: text(row.id),
     revision: integer(row.revision),

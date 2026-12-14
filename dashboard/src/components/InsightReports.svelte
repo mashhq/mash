@@ -64,7 +64,7 @@ async function execute(action: ReportAction): Promise<void> {
     invalidated = false;
     await client.invalidateQueries({ queryKey: reportListOptions.queryKey });
   } catch (error) {
-    failure = error instanceof Error ? error.message : "The report action failed.";
+    failure = error instanceof Error ? error.message : "The chart action failed.";
   } finally {
     busy = false;
   }
@@ -122,14 +122,14 @@ async function comparePrevious(): Promise<void> {
 }
 </script>
 
-<QueryError title="Could not read saved reports" query={reports} />
+<QueryError title="Could not read saved charts" query={reports} />
 {#if failure}<p role="alert">{failure}</p>{/if}
-{#if invalidated}<p class="notice">History changed. Previous results have been cleared. Open a report and refresh it to read the current history.</p>{/if}
-{#if reports.isPending}<p role="status">Loading saved reports…</p>
+{#if invalidated}<p class="notice">History changed. Previous results have been cleared. Open a chart and refresh it to read the current history.</p>{/if}
+{#if reports.isPending}<p role="status">Loading saved charts…</p>
 {:else if !reports.data?.length}<section class="empty"><h2>Your useful questions, ready to ask again</h2><p>Save a query from Explore with its chart and date range.</p><a class="btn" href="#/insights?tab=explore">Explore your history</a></section>
 {:else}
   <div class="layout">
-    <aside aria-label="Saved reports">{#each collections as collection (collection)}<h3>{collection}</h3>{#each reports.data.filter((report) => report.definition.collection === collection) as report (report.id)}<button class:chosen={selected === report.id} type="button" disabled={busy} onclick={() => { compare = null; void execute({ action: "get", id: report.id }); }}><strong>{report.definition.name}</strong><small>{report.definition.period?.mode ?? "Saved parameters"}{report.needs_refresh ? " · Refresh needed" : ""}</small></button>{/each}{/each}</aside>
+    <aside aria-label="Saved charts">{#each collections as collection (collection)}<h3>{collection}</h3>{#each reports.data.filter((report) => report.definition.collection === collection) as report (report.id)}<button class:chosen={selected === report.id} type="button" disabled={busy} onclick={() => { compare = null; void execute({ action: "get", id: report.id }); }}><strong>{report.definition.name}</strong><small>{report.definition.period?.mode ?? "Saved parameters"}{report.needs_refresh ? " · Refresh needed" : ""}</small></button>{/each}{/each}</aside>
     <section class="detail">
       {#if active}
         <header><div><h2>{active.definition.name}</h2><p>{active.definition.time_zone} · {active.definition.refresh === "on_open" ? "Refresh on open" : "Manual refresh"}</p></div><div class="actions">
@@ -139,16 +139,16 @@ async function comparePrevious(): Promise<void> {
           <button class="btn sm" type="button" disabled={busy} onclick={() => active && void execute({ action: "duplicate", id: active.id, expected_revision: active.revision, name: `${active.definition.name} copy` })}>Duplicate</button>
           <button class="btn sm" type="button" disabled={busy} onclick={() => deleting = true}>Delete</button>
         </div></header>
-        {#if active.needs_refresh || !active.result}<p class="notice">Refresh this report to run its saved query against the current history.</p>
+        {#if active.needs_refresh || !active.result}<p class="notice">Refresh this chart to run its saved query against the current history.</p>
         {:else}<InsightResultView result={active.result} showLegend={active.definition.show_legend} onsave={saveChart} />{/if}
         {#if compare}<h3>{active.definition.period ? "Previous period" : "Preceding equal duration"}</h3><InsightResultView result={compare} showLegend={active.definition.show_legend} />{/if}
-      {:else}<div class="empty"><h2>Choose a report</h2><p>Open its saved definition, then refresh when you need current results.</p></div>{/if}
+      {:else}<div class="empty"><h2>Choose a chart</h2><p>Open its saved definition, then refresh when you need current results.</p></div>{/if}
     </section>
   </div>
 {/if}
 
 {#if editing && active}<InsightSave existing={active} query={active.definition} onsaved={(report) => void saved(report)} onclose={() => editing = false} />{/if}
-<Dialog.Root bind:open={deleting}><Dialog.Content class="h-fit w-[min(440px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}><Dialog.Title>Delete this saved report?</Dialog.Title><p>The saved report definition will be removed.</p><div class="actions"><button class="btn" type="button" disabled={busy} onclick={() => deleting = false}>Keep report</button><button class="btn p" type="button" disabled={busy} onclick={() => active && void execute({ action: "delete", id: active.id, expected_revision: active.revision })}>Delete report</button></div></Dialog.Content></Dialog.Root>
+<Dialog.Root bind:open={deleting}><Dialog.Content class="h-fit w-[min(440px,96vw)] max-h-[90vh] overflow-auto p-6" aria-describedby={undefined}><Dialog.Title>Delete this saved chart?</Dialog.Title><p>The saved chart definition will be removed.</p><div class="actions"><button class="btn" type="button" disabled={busy} onclick={() => deleting = false}>Keep chart</button><button class="btn p" type="button" disabled={busy} onclick={() => active && void execute({ action: "delete", id: active.id, expected_revision: active.revision })}>Delete chart</button></div></Dialog.Content></Dialog.Root>
 
 <style>
   .layout { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 24px; }

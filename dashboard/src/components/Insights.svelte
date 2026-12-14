@@ -64,7 +64,7 @@ const pages = [
   { id: "explore", label: "Explore", href: "#/insights?tab=explore" },
   { id: "themes", label: "Themes", href: "#/insights?tab=themes" },
   { id: "timeline", label: "Project timeline", href: "#/insights?tab=timeline" },
-  { id: "saved", label: "Saved reports", href: "#/insights?tab=saved" },
+  { id: "saved", label: "Saved charts", href: "#/insights?tab=saved" },
 ] as const;
 // On a phone the tabs scroll sideways; keep the current one in view.
 let tabs = $state<HTMLElement>();
@@ -249,10 +249,10 @@ function showEvidence(row: number): void {
       {#if result.isFetching}<p role="status">Reading canonical history… <button class="btn sm" type="button" onclick={cancel}>Cancel</button></p>{/if}
       {#if cancelled}<p role="status">Query cancelled. The previous result remains below.</p>{/if}
       {#if invalidated}<p role="status">History changed. Previous results have been cleared. Run the analysis again to read the current history.</p>{/if}
-      {#if savedNotice}<p role="status">{savedNotice} <a href="#/insights?tab=saved">Open saved reports</a></p>{/if}
+      {#if savedNotice}<p role="status">{savedNotice} <a href="#/insights?tab=saved">Open saved charts</a></p>{/if}
       {#if displayed}<InsightResultView result={displayed} onsave={save} {...tab === "overview" && (report === "activity" || report === "repeated-instructions") ? { onevidence: showEvidence } : {}} />{/if}
       {#if tab === "overview" && (report === "repeated-instructions" || report === "open-questions")}<details><summary>Find related patterns with your model</summary>{#key report}<InsightInterpret kind={report === "repeated-instructions" ? "repeated_instructions" : "open_questions"} {filters} {timeZone} />{/key}</details>{/if}
-      {#if tab === "overview"}<section class="reports" aria-label="Reports">{#each reportKinds as item (item.id)}<a href="#/insights?report={item.id}"><h3>{item.title}<Icon icon={ArrowRightIcon} size={16} /></h3><p>{item.description}</p></a>{/each}</section>{/if}
+      {#if tab === "overview"}<section class="reports" aria-label="Charts">{#each reportKinds as item (item.id)}<a href="#/insights?report={item.id}"><h3>{item.title}<Icon icon={ArrowRightIcon} size={16} /></h3><p>{item.description}</p></a>{/each}</section>{/if}
     {/if}
   {/if}
 </div>

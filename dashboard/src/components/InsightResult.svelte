@@ -216,7 +216,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
     <div class="actions">
       <button class="btn sm" type="button" onclick={exportCsv}><Icon icon={DownloadSimpleIcon} size={14} />CSV</button>
       {#if view === "chart"}<button class="btn sm" type="button" onclick={() => void exportChart("svg")}>SVG</button><button class="btn sm" type="button" onclick={() => void exportChart("png")}>PNG</button>{/if}
-      {#if onsave}<button class="btn sm" type="button" onclick={() => onsave?.(settings)}>Save report</button>{/if}
+      {#if onsave}<button class="btn sm" type="button" onclick={() => onsave?.(settings)}>Save chart</button>{/if}
     </div>
   </header>
   {#if result.truncated}<p class="notice">Showing the bounded result. Add filters or aggregate further to include the full analysis in a smaller table.</p>{/if}

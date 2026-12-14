@@ -263,7 +263,7 @@ test("shows a chart, traces evidence and saves an inspectable rolling report", a
     /example-chat.*node=laptop/,
   );
   await page.getByRole("button", { name: "Close evidence" }).click();
-  await page.getByRole("button", { name: "Save report", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Weekly review");
   await page.getByRole("radio", { name: "Rolling", exact: true }).click();
   await page.getByLabel("Last days").fill("14");
@@ -272,7 +272,7 @@ test("shows a chart, traces evidence and saves an inspectable rolling report", a
     (request) =>
       request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
   );
-  await page.getByRole("dialog").getByRole("button", { name: "Save report", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   const definition = (await saved).postDataJSON().definition;
   expect(definition.period).toEqual({ mode: "rolling", days: 14 });
   expect(definition.time_zone).toBe("Asia/Tokyo");
@@ -320,16 +320,13 @@ for (const kind of ["pie", "donut", "histogram", "horizontal"] as const) {
       await expect(page.getByLabel("Selected chart values")).toContainText("Count");
       await expect(page.getByRole("dialog")).toHaveCount(0);
     }
-    await page.getByRole("button", { name: "Save report", exact: true }).click();
+    await page.getByRole("button", { name: "Save chart", exact: true }).click();
     await page.getByLabel("Name", { exact: true }).fill(`${kind} report`);
     const saved = page.waitForRequest(
       (request) =>
         request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
     );
-    await page
-      .getByRole("dialog")
-      .getByRole("button", { name: "Save report", exact: true })
-      .click();
+    await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
     const definition = (await saved).postDataJSON().definition;
     expect(definition.selection).toEqual(selection);
     expect(definition.chart).toMatchObject(
@@ -529,7 +526,7 @@ test("repeated instructions prepare an evidence handoff and an editable skill do
   expect(await readFile(path ?? "", "utf8")).toBe(await draft.inputValue());
 });
 
-test("saved reports preserve refresh and legend settings and compare calendar days", async ({
+test("saved charts preserve refresh and legend settings and compare calendar days", async ({
   page,
 }) => {
   await fixture(page);
@@ -605,7 +602,7 @@ test("saved reports preserve refresh and legend settings and compare calendar da
     (request) =>
       request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
   );
-  await page.getByRole("button", { name: "Save report", exact: true }).last().click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).last().click();
   expect((await saved).postDataJSON().definition).toMatchObject({
     refresh: "on_open",
     show_legend: false,
