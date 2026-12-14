@@ -147,12 +147,18 @@ function identity(page: ReportPage, sectionId: string) {
   };
 }
 
-export function readChart(page: ReportPage, sectionId: string, signal: AbortSignal) {
+export function readChart(
+  page: ReportPage,
+  sectionId: string,
+  signal: AbortSignal,
+  hour?: Wire["ActivityHour"],
+) {
   return request(
     "/api/insights/documents/chart",
     {
       ...identity(page, sectionId),
       expected_source_revision: page.data.context.source_revision,
+      ...(hour ? { hour } : {}),
     },
     signal,
   );

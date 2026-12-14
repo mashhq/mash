@@ -2,7 +2,7 @@
 import { createQuery } from "@tanstack/svelte-query";
 import { untrack } from "svelte";
 import type { ChartPoint } from "../lib/insightChart";
-import { runInsight } from "../lib/insights";
+import { parseResult, runInsight } from "../lib/insights";
 import { stableRead } from "../lib/queries";
 import {
   activityPoints,
@@ -13,7 +13,7 @@ import {
 } from "../lib/reflectionCharts";
 import { type ChatsSheet, hourChats, hourChatsQuery, hourName } from "../lib/reflectionChats";
 import type { Period } from "../lib/reflectionPeriod";
-import type { ReportDefinition } from "../lib/reportDocuments";
+import { type ReportDefinition, type ReportPage, readChart } from "../lib/reportDocuments";
 import { onSeen } from "../lib/seen";
 import ChartView from "./ChartView.svelte";
 import QueryError from "./QueryError.svelte";
@@ -33,17 +33,30 @@ let {
   period,
   sources,
   scope,
+  report,
   lazy = true,
   pointed = null,
 }: {
   period: Period;
   sources: MonthSources;
   scope?: ReportDefinition["scope"];
+  report?: { page: ReportPage; sectionId: string };
   lazy?: boolean;
   /** A cell pointed at from the start, and where; for stories. */
   pointed?: (Cell & { readonly x: number; readonly y: number }) | null;
 } = $props();
 let seen = $state(untrack(() => !lazy));
+const reportKey = $derived(
+  report
+    ? [
+        report.page.prepared.report.id,
+        report.page.prepared.report.revision,
+        report.page.prepared.scope_key,
+        report.page.data.context.source_revision,
+        report.sectionId,
+      ]
+    : null,
+);
 const activity = createQuery(() => ({
   ...stableRead,
   queryKey: [
@@ -54,11 +67,14 @@ const activity = createQuery(() => ({
     period.timeZone,
     sources?.map((source) => source.node) ?? null,
     scope,
+    reportKey,
   ],
   enabled: seen,
   retry: false,
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runInsight(activityQuery(period, sources, scope), signal),
+  queryFn: async ({ signal }: { signal: AbortSignal }) =>
+    report
+      ? parseResult(await readChart(report.page, report.sectionId, signal))
+      : runInsight(activityQuery(period, sources, scope), signal),
 }));
 const points = $derived(activity.data ? activityPoints(activity.data) : []);
 const total = $derived(points.reduce((sum, point) => sum + point.value, 0));
@@ -92,19 +108,27 @@ const hour = createQuery(() => ({
     picked?.weekday,
     picked?.hour,
     scope,
+    reportKey,
   ],
   enabled: picked !== null,
   retry: false,
-  queryFn: ({ signal }: { signal: AbortSignal }) =>
+  queryFn: async ({ signal }: { signal: AbortSignal }) =>
     picked
-      ? runInsight(hourChatsQuery(period, sources, picked.weekday, picked.hour, scope), signal)
+      ? report
+        ? parseResult(
+            await readChart(report.page, report.sectionId, signal, {
+              weekday: picked.weekday,
+              hour: picked.hour,
+            }),
+          )
+        : runInsight(hourChatsQuery(period, sources, picked.weekday, picked.hour, scope), signal)
       : Promise.reject(new Error("Choose an hour.")),
 }));
 const sheet = $derived<ChatsSheet | null>(
   picked
     ? {
         title: hourName(picked.weekday, picked.hour),
-        lede: `Chats with the ${picked.prompts === 1 ? "one prompt" : `${picked.prompts} prompts`} you typed at this hour this month (${zone} time), the most first.`,
+        lede: `Chats with the ${picked.prompts === 1 ? "one prompt" : `${picked.prompts} prompts`} you typed at this hour in this period (${zone} time), the most first.`,
         chats: hour.data ? hourChats(hour.data) : null,
       }
     : null,

@@ -3,6 +3,10 @@ use crate::core::insights::document_sections_tests::prepared;
 use serde_json::json;
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "One scoped service fixture checks saved, activity and hourly reads against unchanged and changing revisions."
+)]
 async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_history() {
     use axum::{
         Json, Router,
@@ -34,7 +38,14 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
             }}),
         )
     }
-    for (changed, builtin) in [(false, false), (true, false), (false, true), (true, true)] {
+    for (changed, builtin, hourly) in [
+        (false, false, false),
+        (true, false, false),
+        (false, true, false),
+        (true, true, false),
+        (false, true, true),
+        (true, true, true),
+    ] {
         let seen = Seen::default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -73,6 +84,10 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
                 prepared,
                 section_id: "chart".into(),
                 expected_source_revision: "snapshot".into(),
+                hour: hourly.then_some(super::ActivityHour {
+                    weekday: 2,
+                    hour: 16,
+                }),
             },
         )
         .await;

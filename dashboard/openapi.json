@@ -391,6 +391,29 @@
         },
         "type": "object"
       },
+      "ActivityHour": {
+        "additionalProperties": false,
+        "description": "A heatmap cell, in the prepared report's home time zone.",
+        "properties": {
+          "hour": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "weekday": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "weekday",
+          "hour"
+        ],
+        "type": "object"
+      },
       "ActivityKind": {
         "enum": [
           "publication",
@@ -11147,6 +11170,16 @@
           },
           "expected_source_revision": {
             "type": "string"
+          },
+          "hour": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActivityHour"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "id": {
             "type": "string"

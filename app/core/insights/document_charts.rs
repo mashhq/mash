@@ -10,6 +10,15 @@ pub struct Request {
     pub prepared: documents::PreparedDocument,
     pub section_id: String,
     pub expected_source_revision: String,
+    pub hour: Option<ActivityHour>,
+}
+
+/// A heatmap cell, in the prepared report's home time zone.
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ActivityHour {
+    pub weekday: u8,
+    pub hour: u8,
 }
 
 enum Plan {
@@ -35,9 +44,17 @@ pub(super) async fn run(
             }
         })
         .ok_or_else(|| AppError::usage("Choose an enabled chart in this report."))?;
-    let plan = match section {
-        documents::ReportSection::Chart { definition, .. } => plan(prepared, definition)?,
-        documents::ReportSection::Builtin { kind, .. } => builtins::plan(prepared, *kind)?,
+    let plan = match (section, request.hour) {
+        (
+            documents::ReportSection::Builtin {
+                kind: documents::ReportSectionKind::Activity,
+                ..
+            },
+            Some(hour),
+        ) => builtins::hour(prepared, hour)?,
+        (_, Some(_)) => return Err(AppError::usage("Only an activity chart has hourly chats.")),
+        (documents::ReportSection::Chart { definition, .. }, None) => plan(prepared, definition)?,
+        (documents::ReportSection::Builtin { kind, .. }, None) => builtins::plan(prepared, *kind)?,
     };
     // Chart-specific machine filters may be narrower, with a different revision
     // identity. Check the report's machines before and after the whole read.

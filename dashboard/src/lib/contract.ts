@@ -1189,6 +1189,13 @@ export interface components {
             tool_calls?: components["schemas"]["ToolCall"][];
             tool_results?: components["schemas"]["ToolResult"][];
         };
+        /** @description A heatmap cell, in the prepared report's home time zone. */
+        ActivityHour: {
+            /** Format: uint8 */
+            hour: number;
+            /** Format: uint8 */
+            weekday: number;
+        };
         /** @enum {string} */
         ActivityKind: "publication" | "attachment" | "memory" | "forget";
         ActivityReport: {
@@ -4547,6 +4554,7 @@ export interface components {
             expected_revision: number;
             expected_scope_key: string;
             expected_source_revision: string;
+            hour?: components["schemas"]["ActivityHour"] | null;
             id: string;
             preset?: components["schemas"]["ReportMonthPreset"] | null;
             section_id: string;

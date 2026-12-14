@@ -14,7 +14,7 @@ async function serve(page: Page, written = true) {
     time_zone: zone,
     scope: { exclude_subagents: true },
     period: { mode: "month", month: "2026-11-01", offset: -1 },
-    sections: (["summary", "numbers", "questions"] as const).map((kind) => ({
+    sections: (["summary", "numbers", "questions", "activity"] as const).map((kind) => ({
       type: "builtin",
       id: kind,
       kind,
@@ -189,4 +189,54 @@ test("monthly report keeps the install guidance when the Insights runtime is abs
   ).toBeVisible();
   await expect(page.getByText("mash insights install", { exact: true })).toBeVisible();
   expect(calls.starts).toHaveLength(0);
+});
+
+test("monthly activity opens hourly chats through the scoped report endpoint", async ({ page }) => {
+  await serve(page);
+  const reads: Wire["ReadReportChart"][] = [];
+  await page.route("**/api/insights/documents/chart", async (route) => {
+    const body = route.request().postDataJSON() as Wire["ReadReportChart"];
+    reads.push(body);
+    const names = body.hour
+      ? ["chat_id", "node_id", "title", "agent", "hour_prompts"]
+      : ["weekday", "hour", "prompts"];
+    await route.fulfill({
+      json: {
+        columns: names.map((name) => ({ name, type: "text" })),
+        rows: body.hour
+          ? [["hour-chat", "daikon", "Engineering changes", "codex", 12]]
+          : [[2, 16, 12]],
+        truncated: false,
+        warnings: [],
+        provenance: {
+          source_revision: "fixture",
+          sources: [],
+          sql: "",
+          parameters: {},
+          executed_at: period.end,
+          scope: null,
+          excluded_undated_messages: 0,
+        },
+      },
+    });
+  });
+  await page.goto("/#/insights");
+  const heat = page.locator(".month-activity");
+  await heat.scrollIntoViewIfNeeded();
+  const cell = heat.locator('rect[aria-label^="16, Tue, "]');
+  await expect(cell).toBeAttached({ timeout: 20_000 });
+  await cell.hover({ force: true });
+  await expect(heat.getByRole("tooltip")).toContainText("Tuesday 4 PM · 12 prompts");
+  await cell.dispatchEvent("click");
+  const sheet = page.getByRole("dialog", { name: "Tuesday 4 PM" });
+  const link = sheet.getByRole("link", { name: "Engineering changes" });
+  await expect(link).toBeVisible();
+  const hourly = reads.filter((read) => read.hour);
+  expect(hourly).toHaveLength(1);
+  expect(hourly[0]).toEqual({ ...reads[0], hour: { weekday: 2, hour: 16 } });
+  expect(hourly[0]?.preset).toEqual({ month: "2026-11-01", time_zone: zone });
+  expect(hourly[0]?.expected_scope_key).toBe("month-scope");
+  expect(hourly[0]?.expected_source_revision).toBe(reflectionContext(period).source_revision);
+  await link.click();
+  await expect(page).toHaveURL(/#\/chat\/hour-chat\?node=daikon/);
 });
