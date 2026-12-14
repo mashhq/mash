@@ -1,6 +1,7 @@
 //! Save report scope and layout without starting model work.
 mod charts;
 mod generate;
+mod month;
 #[cfg(test)]
 mod tests;
 pub(in crate::insights) mod writing;
@@ -18,7 +19,7 @@ use mash_app::core::{
 use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
-    charts::routes(generate::routes(router)).api_route(
+    month::routes(charts::routes(generate::routes(router))).api_route(
         "/api/insights/documents",
         post_with(
             manage,

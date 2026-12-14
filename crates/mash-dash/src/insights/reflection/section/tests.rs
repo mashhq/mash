@@ -25,6 +25,8 @@ pub(in crate::insights) enum Mode {
 pub(in crate::insights) struct Server {
     mode: Mode,
     pub(in crate::insights) requests: Arc<Mutex<Vec<(String, Value)>>>,
+    pub(in crate::insights) read:
+        Arc<Mutex<Option<mash_app::core::insights::document_sections::Page>>>,
 }
 
 async fn answer(
@@ -71,7 +73,9 @@ async fn answer(
             prepared.preset = serde_json::from_value(request["request"]["preset"].clone()).ok();
             json!({"ok":true,"result":{"reports":[],"prepared":prepared}})
         }
-        _ if request["operation"] == "document_read" => json!({"ok":true,"result":page().data}),
+        _ if request["operation"] == "document_read" => {
+            json!({"ok":true,"result":server.read.lock().unwrap().clone().unwrap_or_else(|| page().data)})
+        }
         _ if request["operation"] == "document_lookup" => {
             json!({"ok":true,"result":{"messages":[],"more":false}})
         }
@@ -106,6 +110,7 @@ pub(in crate::insights) async fn fixture(mode: Mode) -> Fixture {
     let server = Server {
         mode,
         requests: Arc::default(),
+        read: Arc::default(),
     };
     let app = Router::new()
         .route("/chat/completions", post(answer))

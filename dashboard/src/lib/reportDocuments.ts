@@ -128,6 +128,15 @@ export function readMonth(
   return request("/api/insights/documents/month", preset, signal);
 }
 
+export function monthWriting(preset: Wire["ReportMonthPreset"], signal: AbortSignal) {
+  return request("/api/insights/documents/month/writing", preset, signal);
+}
+
+/** Only the built-in monthly preset may request its first writing on opening. */
+export function startMonth(preset: Wire["ReportMonthPreset"]) {
+  return request("/api/insights/documents/month/generate", preset, new AbortController().signal);
+}
+
 function identity(page: ReportPage, sectionId: string) {
   return {
     id: page.prepared.report.id,

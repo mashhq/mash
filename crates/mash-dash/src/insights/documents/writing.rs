@@ -63,7 +63,7 @@ impl Runs {
         Ok(None)
     }
 
-    fn reserve(&self, key: String, attempt: String) -> Result<(Status, bool), AppError> {
+    pub(super) fn reserve(&self, key: String, attempt: String) -> Result<(Status, bool), AppError> {
         let mut entries = self.0.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(status) = Self::existing(&entries, &key, &attempt)? {
             return Ok((status, false));
@@ -179,9 +179,9 @@ pub(super) async fn start(
     Ok(status)
 }
 
-struct Unfinished(Option<(Arc<Dash>, String)>);
+pub(super) struct Unfinished(pub(super) Option<(Arc<Dash>, String)>);
 impl Unfinished {
-    fn finish(&mut self, failure: Option<String>) {
+    pub(super) fn finish(&mut self, failure: Option<String>) {
         if let Some((state, attempt)) = self.0.take() {
             state.reflections.reports.finish(&attempt, failure);
         }

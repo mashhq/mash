@@ -113,8 +113,10 @@ async fn status(
     }
 }
 
-fn kind(prepared: &PreparedDocument, section_id: &str) -> Result<ReportSectionKind, AppError> {
-    use ReportSectionKind as Kind;
+pub(super) fn kind(
+    prepared: &PreparedDocument,
+    section_id: &str,
+) -> Result<ReportSectionKind, AppError> {
     prepared
         .report
         .definition
@@ -123,20 +125,27 @@ fn kind(prepared: &PreparedDocument, section_id: &str) -> Result<ReportSectionKi
         .find_map(|section| match section {
             ReportSection::Builtin {
                 id,
-                kind:
-                    kind @ (Kind::Summary
-                    | Kind::Topics
-                    | Kind::Priorities
-                    | Kind::Observations
-                    | Kind::Projects
-                    | Kind::Friction
-                    | Kind::Automations
-                    | Kind::Questions
-                    | Kind::TimePattern),
+                kind,
                 enabled: true,
                 ..
-            } if id == section_id => Some(*kind),
+            } if id == section_id && written(*kind) => Some(*kind),
             _ => None,
         })
         .ok_or_else(|| AppError::usage("Choose an enabled written report section."))
+}
+
+fn written(kind: ReportSectionKind) -> bool {
+    use ReportSectionKind as Kind;
+    matches!(
+        kind,
+        Kind::Summary
+            | Kind::Topics
+            | Kind::Priorities
+            | Kind::Observations
+            | Kind::Projects
+            | Kind::Friction
+            | Kind::Automations
+            | Kind::Questions
+            | Kind::TimePattern
+    )
 }

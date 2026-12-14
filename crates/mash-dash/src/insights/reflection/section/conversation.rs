@@ -20,6 +20,16 @@ pub(in crate::insights) async fn write(
     page: &documents::Page,
     kind: ReportSectionKind,
 ) -> Result<document_sections::SectionResult, AppError> {
+    write_bounded(state, page, kind, 24_000, 10).await
+}
+
+pub(in crate::insights) async fn write_bounded(
+    state: &Dash,
+    page: &documents::Page,
+    kind: ReportSectionKind,
+    tokens: u32,
+    lookups: usize,
+) -> Result<document_sections::SectionResult, AppError> {
     let (_, assistant, token) = crate::insights::assistant(state).await?;
     let context = &page.data.context;
     if context.chats.is_empty() {
@@ -49,12 +59,12 @@ pub(in crate::insights) async fn write(
     ];
     // Reserve a third for the one possible correction, and charge each round's
     // advertised maximum against this section's allowance, even if it used less.
-    let allowance = assistant.reflection_max_tokens().min(24_000);
+    let allowance = assistant.reflection_max_tokens().min(tokens).min(24_000);
     let correction = allowance / 3;
     let mut remaining = allowance - correction;
     let mut used = 0;
     loop {
-        let look = used < 10 && remaining > 8000;
+        let look = used < lookups && remaining > 2000;
         let tokens = if look { remaining / 2 } else { remaining };
         if tokens == 0 {
             return Err(AppError::configuration(
@@ -101,7 +111,7 @@ pub(in crate::insights) async fn write(
             tool_call_id: None,
         });
         for call in turn.calls {
-            let answer = if used >= 10 {
+            let answer = if used >= lookups {
                 "No lookups remain. Write the section.".into()
             } else {
                 used += 1;
@@ -145,7 +155,7 @@ async fn lookup(
     serde_json::to_string(&found).map_err(|_| AppError::internal("encode report lookup"))
 }
 
-fn correctable(error: &AppError) -> bool {
+pub(in crate::insights) fn correctable(error: &AppError) -> bool {
     error.error.message.contains("invalid_writeup")
         || error.error.message.starts_with("Section draft:")
 }
