@@ -13,6 +13,7 @@ mod cluster_contract_tests;
 mod controls_tests;
 #[cfg(test)]
 mod deadline_tests;
+pub mod document_lookups;
 pub mod document_sections;
 #[cfg(test)]
 mod document_sections_tests;
@@ -80,6 +81,7 @@ impl Limit {
             | Request::ReflectionPrompts(_)
             | Request::ReflectionScored(_)
             | Request::DocumentRead(_)
+            | Request::DocumentLookup(_)
             | Request::DocumentSection(_) => (120_000, false),
             _ => (30_000, false),
         };
@@ -130,6 +132,9 @@ async fn execute(
         None
     };
     match request {
+        Request::DocumentLookup(request) => document_lookups::run(configuration, *request)
+            .await
+            .map(|result| Response::DocumentLookup(Box::new(result))),
         Request::DocumentRead(prepared) => document_sections::read(configuration, *prepared)
             .await
             .map(|page| Response::DocumentRead(Box::new(page))),

@@ -18,6 +18,7 @@ from .reflection.writeup_models import (
     ReflectionRequest,
     ReflectionResult,
 )
+from .reports.document_lookup import LookupRequest, LookupResult
 from .reports.document_read import DocumentRead, ReadDocument
 from .reports.document_service import DocumentRequest, DocumentResponse
 from .reports.models import ReportInspectRequest, ReportRequest, ReportResponse
@@ -69,6 +70,11 @@ class DocumentReadSuccess(Record):
     result: DocumentRead
 
 
+class LookupSuccess(Record):
+    ok: Literal[True] = True
+    result: LookupResult
+
+
 class ReflectionSuccess(Record):
     ok: Literal[True] = True
     result: ReflectionResult
@@ -99,6 +105,7 @@ ProcessRequest = Annotated[
     | DocumentRequest
     | SectionRequest
     | ReadDocument
+    | LookupRequest
     | AnalysisRequest
     | ReflectionRequest
     | ReflectionFactsRequest
@@ -113,6 +120,7 @@ Response = (
     | DocumentSuccess
     | SectionSuccess
     | DocumentReadSuccess
+    | LookupSuccess
     | AnalysisSuccess
     | ReflectionSuccess
     | ReflectionFactsSuccess

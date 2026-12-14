@@ -235,6 +235,10 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reports/__init__.py"),
     ),
     (
+        "src/mash/insights/reports/document_lookup.py",
+        include_str!("../../../../../insights/src/mash/insights/reports/document_lookup.py"),
+    ),
+    (
         "src/mash/insights/reports/document_models.py",
         include_str!("../../../../../insights/src/mash/insights/reports/document_models.py"),
     ),

@@ -1,5 +1,5 @@
 //! Report scope survives every service boundary, including memory and writing.
-use super::{Request, Response, document_sections, documents, run};
+use super::{Request, Response, document_lookups, document_sections, documents, run};
 use axum::{
     Json, Router,
     extract::{OriginalUri, State},
@@ -36,6 +36,9 @@ async fn answer(
                 "context":context, "memory_fingerprint":null, "sections":[]
             }}))
         }
+        _ if request["operation"] == "document_lookup" => {
+            Json(json!({"ok":true, "result":{"messages":[], "more":false}}))
+        }
         _ => Json(json!({"ok":true, "result":{
             "state":"current", "saved":{
                 "format_version":1, "scope_key":"scope", "content":request["draft"],
@@ -61,6 +64,10 @@ fn prepared() -> documents::PreparedDocument {
 }
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one end-to-end fixture verifies all report service boundaries"
+)]
 async fn report_read_and_write_keep_scope_and_expected_evidence() {
     let seen = Seen::default();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -98,6 +105,21 @@ async fn report_read_and_write_keep_scope_and_expected_evidence() {
     .await
     .unwrap();
     assert!(matches!(written, Response::DocumentSection(_)));
+    let found = run(
+        &configuration,
+        Request::DocumentLookup(Box::new(document_lookups::Request {
+            prepared: prepared(),
+            lookup: document_lookups::Lookup::Search {
+                query: "needle".into(),
+                by: None,
+            },
+            expected_history_fingerprint: "history".into(),
+            expected_source_revision: "snapshot".into(),
+        })),
+    )
+    .await
+    .unwrap();
+    assert!(matches!(found, Response::DocumentLookup(_)));
     server.abort();
     let seen = seen.lock().unwrap();
     assert_eq!(
@@ -145,4 +167,11 @@ async fn report_read_and_write_keep_scope_and_expected_evidence() {
     assert_eq!(write["expected_source_revision"], "snapshot");
     assert_eq!(write["definition"]["scope"]["nodes"], json!(["daikon"]));
     assert_eq!(write["dataset"]["source_revision"], "snapshot");
+    let (_, lookup) = seen
+        .iter()
+        .find(|(_, request)| request["operation"] == "document_lookup")
+        .unwrap();
+    assert_eq!(lookup["expected_history_fingerprint"], "history");
+    assert_eq!(lookup["expected_source_revision"], "snapshot");
+    assert_eq!(lookup["lookup"]["query"], "needle");
 }

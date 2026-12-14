@@ -28,6 +28,8 @@ from .reflection.writeup_models import (
     ReflectionPromptsRequest,
     ReflectionRequest,
 )
+from .reports.document_lookup import LookupRequest
+from .reports.document_lookup import execute as lookup_document
 from .reports.document_read import ReadDocument
 from .reports.document_read import execute as read_document
 from .reports.document_service import DocumentRequest
@@ -46,6 +48,8 @@ REQUEST = TypeAdapter(ProcessRequest)
 
 
 def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
+    if isinstance(request, LookupRequest):
+        return {"ok": True, "result": lookup_document(request).model_dump(mode="json")}
     if isinstance(request, AnalysisRequest):
         # The Rust host owns the deadline of this single process. SDK callers use
         # their own killable worker, avoiding an orphaned grandchild on host stop.
