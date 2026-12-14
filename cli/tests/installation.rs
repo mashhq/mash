@@ -1,7 +1,7 @@
 use super::*;
 
 fn isolated(root: &Path) -> Command {
-    let mut command = Command::cargo_bin("mash").unwrap();
+    let mut command = mash_command();
     command
         .current_dir(root)
         .env("HOME", root)
@@ -370,7 +370,7 @@ fn installation_distinguishes_agent_data_from_a_missing_cli() {
 fn installation_with_only_the_plugin_missing_names_the_plugin_command_not_init() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join(".codex")).unwrap();
-    let executable = assert_cmd::cargo::cargo_bin!("mash").to_str().unwrap();
+    let executable = mash_executable().to_str().unwrap();
     std::fs::write(
         root.path().join(".codex/config.toml"),
         format!(
@@ -416,7 +416,7 @@ fn installation_with_only_the_plugin_missing_names_the_plugin_command_not_init()
 fn installation_probe_verifies_real_mash_without_index_or_models() {
     let root = tempfile::tempdir().unwrap();
     std::fs::create_dir(root.path().join(".codex")).unwrap();
-    let executable = assert_cmd::cargo::cargo_bin!("mash").to_str().unwrap();
+    let executable = mash_executable().to_str().unwrap();
     let config = format!(
         "[mcp_servers.mash]\ncommand = {}\nargs = ['mcp']\n",
         toml::Value::String(executable.into())

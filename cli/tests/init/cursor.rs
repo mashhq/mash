@@ -82,7 +82,7 @@ fn init_writes_cursors_two_entries_and_has_its_cli_approve_the_server() {
     let file: Value = serde_json::from_str(&text).unwrap();
     let server = &file["mcpServers"]["mash"];
     assert_eq!(server["type"], "stdio", "{text}");
-    let binary = assert_cmd::cargo::cargo_bin("mash");
+    let binary = mash_executable();
     assert_eq!(server["command"], serde_json::json!(binary), "{text}");
     assert_eq!(server["args"], serde_json::json!(["mcp"]), "{text}");
 
@@ -258,7 +258,7 @@ fn init_keeps_the_rest_of_cursors_mcp_file_and_replaces_a_stale_entry() {
     }
     assert!(!text.contains("/old/mash"), "{text}");
     let file: Value = serde_json::from_str(&text).unwrap();
-    let binary = assert_cmd::cargo::cargo_bin("mash");
+    let binary = mash_executable();
     assert_eq!(
         file["mcpServers"]["mash"]["command"],
         serde_json::json!(binary)

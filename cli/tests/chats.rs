@@ -205,11 +205,7 @@ async fn cli_view_reads_list_chats_lookup_and_chat_ids_and_rejects_unknown_ids()
     let error: Value = serde_json::from_slice(&output.stderr).unwrap();
     let message = error["error"]["message"].as_str().unwrap();
     assert!(message.contains("no message or chat with ID"), "{message}");
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args(["view", "--help"])
-        .output()
-        .unwrap();
+    let output = mash_command().args(["view", "--help"]).output().unwrap();
     assert!(output.status.success(), "{output:?}");
     let help = String::from_utf8(output.stdout).unwrap();
     assert!(help.contains("<MESSAGE_ID>"), "{help}");

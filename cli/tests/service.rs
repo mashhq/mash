@@ -67,7 +67,7 @@ impl Fixture {
     }
 
     pub fn process_with_models(&self, arguments: &[&str], models: &Path) -> std::process::Command {
-        let mut command = std::process::Command::new(assert_cmd::cargo::cargo_bin("mash"));
+        let mut command = super::mash_process();
         command
             .env_remove("MASH_USAGE")
             .env_remove("MASH_TRACE")

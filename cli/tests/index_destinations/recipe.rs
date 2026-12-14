@@ -13,8 +13,7 @@ fn write_chat(root: &Path, id: &str, content: &str) {
 }
 
 fn scores(fixture: &Fixture, models: &Path) -> Value {
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .env("HOME", fixture.path())
         .args([
             "--config",

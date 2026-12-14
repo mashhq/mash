@@ -54,7 +54,7 @@ async fn fixture() -> (tempfile::TempDir, Service) {
 }
 
 fn command(directory: &Path) -> Command {
-    let mut command = Command::cargo_bin("mash").unwrap();
+    let mut command = mash_command();
     command
         .arg("--config")
         .arg(directory.join("node.toml"))
@@ -231,11 +231,7 @@ fn analytics_cli_rejects_retired_snapshot_flags() {
         "--analytics-scope",
         "--analytics-embeddings",
     ] {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
-            .args(["query", flag])
-            .output()
-            .unwrap();
+        let output = mash_command().args(["query", flag]).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(error_kind(&output), "usage");
     }

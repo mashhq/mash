@@ -73,8 +73,7 @@ fn fixture(plugin: i32) -> (tempfile::TempDir, Vec<(&'static str, String)>) {
 }
 
 fn uninstall(env: &[(&str, String)], arguments: &[&str]) -> (Option<i32>, Value) {
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .arg("uninstall")
         .args(arguments)
         .env_clear()

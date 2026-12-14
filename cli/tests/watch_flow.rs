@@ -13,7 +13,7 @@ struct Watching {
 
 impl Watching {
     fn start(root: &Path, extra: &[&str]) -> Self {
-        Self::start_binary(root, extra, assert_cmd::cargo::cargo_bin!("mash"))
+        Self::start_binary(root, extra, mash_executable())
     }
 
     fn start_binary(root: &Path, extra: &[&str], executable: &Path) -> Self {
@@ -80,7 +80,7 @@ async fn qdrant_runtime_upgrade_stops_idle_and_standby_cli_watchers() {
     configure(&root, &sources);
     create_valid_model_marker(&root.path().join("models"));
     let executable = root.path().join("mash");
-    std::os::unix::fs::symlink(assert_cmd::cargo::cargo_bin!("mash"), &executable).unwrap();
+    std::os::unix::fs::symlink(mash_executable(), &executable).unwrap();
     let mut leader = Watching::start_binary(root.path(), &[], &executable);
     assert_eq!(leader.next()["uploaded_sources"], 1);
     let mut standby = Watching::start_binary(root.path(), &[], &executable);
@@ -144,7 +144,7 @@ async fn a_replaced_watcher_starts_its_replacement_in_the_same_process() {
         configuration["server"]["api_url"] = "http://127.0.0.1:9".into();
     });
     let executable = root.path().join("mash");
-    std::os::unix::fs::symlink(assert_cmd::cargo::cargo_bin!("mash"), &executable).unwrap();
+    std::os::unix::fs::symlink(mash_executable(), &executable).unwrap();
     let mut watcher = Watching::start_binary(root.path(), &[], &executable);
     let runtimes = root.path().join("node.toml.runtimes");
     let deadline = std::time::Instant::now() + HANG_GUARD;
@@ -307,7 +307,7 @@ async fn qdrant_mcp_indexes_only_on_explicit_request_and_stops_when_session_clos
     history(&sources.join("session.jsonl"), "MCP watched output");
     configure(&dir, &sources);
     create_valid_model_marker(&root.join("models"));
-    let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin!("mash"))
+    let mut child = mash_process()
         .env("HOME", root)
         .env("USERPROFILE", root)
         .env("MASH_USAGE", "off")
@@ -404,7 +404,7 @@ struct Elected {
 #[cfg(unix)]
 impl Elected {
     fn start(root: &Path) -> Self {
-        let mut child = std::process::Command::new(assert_cmd::cargo::cargo_bin!("mash"))
+        let mut child = mash_process()
             .env("HOME", root)
             .env("USERPROFILE", root)
             .env("MASH_USAGE", "off")

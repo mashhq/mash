@@ -150,6 +150,11 @@ this to another agent.
   client failures and each search's final ranking with scores included, not
   history. It never leaves the machine, keeps 90 days by default (the node's
   `[usage] retention_days`) and follows `forget`, as the service's log does.
+  Only the `mash` program writes the one in `~/.mash`, which it claims at
+  its start (`usage::claim_home_log`); a test records beside a configuration
+  it names or nowhere, and starts `mash` only through `mash_command()` or
+  `mash_process()` in `cli/tests/support.rs`, which turn the log off. See
+  "Tests and your own usage log" in `docs/internal/verification.md`.
 - A project is a repository address in one spelling
   (`mash_model::project::address`) or a folder on one machine. Resolve
   membership at read through the group's `project_aliases`; never store a

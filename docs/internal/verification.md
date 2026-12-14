@@ -174,6 +174,37 @@ the first returns, sends the other request to the network and fails its
 tracked handler and every request one took, then removes the routes while one
 that matches nothing keeps interception on.
 
+## Tests and your own usage log
+
+No test writes `~/.mash/usage.sqlite3`, the log of what you and your agents
+did with Mash. Two rules keep it so, and each has a test that fails when it is
+broken.
+
+- **A test that calls the library records only beside a configuration it
+  names.** The log in Mash's own directory is written by the `mash` program
+  alone, which claims it as it starts (`usage::claim_home_log`, called from
+  `mash_cli::main_entry`). Any other process that falls back to the default
+  configuration, as a dashboard or MCP test built with `Paths::default()`
+  does, records nothing, and `forget`, `clear` and the on/off setting find no
+  log there. `usage::location_tests` runs those calls in a child process whose
+  home is a temporary directory and requires that directory to stay empty.
+- **A test that starts `mash` starts it with the log off.** The CLI contract
+  tests start the real program, which does claim the log, so they build every
+  command with `mash_command()` or `mash_process()` from
+  `cli/tests/support.rs`, which set `MASH_USAGE=0`.
+  `every_test_starts_mash_with_its_usage_log_off` refuses any other way of
+  naming the built program in `cli/tests`.
+
+To test recording itself, name a configuration in a temporary directory and
+read the log beside it; when starting the program, also remove `MASH_USAGE`
+and give it a temporary `HOME`, as `cli/tests/usage.rs` does.
+
+These rules cover the usage log only, the one file a call writes without
+being asked to. A test that names no configuration, or starts `mash` without a
+`HOME` of its own, still reads what the default locations hold: the default
+configuration, `~/.mash/service/.env`, the installed models' list and the
+agents' own folders. Give a new fixture a configuration and a home of its own.
+
 ## Replay interruption
 
 `qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repairs`

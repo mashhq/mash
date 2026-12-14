@@ -68,8 +68,7 @@ fn fixture_with(
 }
 
 fn init(env: &[(&str, String)], arguments: &[&str]) -> Value {
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .arg("init")
         .args(arguments)
         .env_clear()
@@ -129,8 +128,7 @@ async fn init_configures_registers_and_indexes_detected_history() {
             .any(|line| line.starts_with("codex mcp add mash -- ") && line.ends_with(" mcp"))
     );
 
-    let search = Command::cargo_bin("mash")
-        .unwrap()
+    let search = mash_command()
         .args(["search", "initneedle"])
         .env_clear()
         .envs(env.iter().map(|(key, value)| (*key, value.as_str())))
@@ -356,8 +354,7 @@ fn init_without_history_writes_nothing() {
         ("PATH", "/usr/bin:/bin".to_owned()),
     ];
     // Without --no-index the Qdrant check would come first.
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .args(["init", "--no-index"])
         .env_clear()
         .envs(env.iter().map(|(key, value)| (*key, value.as_str())))
@@ -409,8 +406,7 @@ fn init_with_model_assets_keeps_word_search_as_default() {
 /// Run `mash` in the fixture home, returning the exit code, stdout and the
 /// last stderr line (progress events precede a final error).
 fn mash(env: &[(&str, String)], arguments: &[&str]) -> (i32, Value, Value) {
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .args(arguments)
         .env_clear()
         .envs(env.iter().map(|(key, value)| (*key, value.as_str())))

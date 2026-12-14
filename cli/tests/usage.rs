@@ -27,8 +27,7 @@ fn calls(home: &Path) -> Vec<(String, Value, String)> {
 }
 
 fn mash(home: &Path, arguments: &[&str]) -> std::process::Output {
-    Command::cargo_bin("mash")
-        .unwrap()
+    mash_command()
         .args(arguments)
         .env("HOME", home)
         .env("USERPROFILE", home)
@@ -98,8 +97,7 @@ async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared
 fn mash_usage_0_records_nothing() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("missing.toml");
-    Command::cargo_bin("mash")
-        .unwrap()
+    mash_command()
         .args(["--config", config.to_str().unwrap(), "list-chats"])
         .env("HOME", directory.path())
         .env("MASH_USAGE", "0")
@@ -152,4 +150,23 @@ fn a_call_records_its_caller_its_machine_and_what_the_core_noted() {
     assert_eq!(details["settings"]["shared"], false, "{details}");
     assert!(details.get("index").is_none(), "no index yet: {details}");
     assert!(details.get("search").is_none(), "{details}");
+}
+
+/// Without `--config`, the program a person runs keeps its log in Mash's own
+/// directory, beside the default configuration. Only this program does: a
+/// process that merely links the library, as every in-process test does,
+/// records nothing there (`usage::location_tests` in `mash-app`).
+// Windows finds the home through the Known Folders API, not `HOME`.
+#[cfg(unix)]
+#[test]
+fn a_command_that_names_no_configuration_is_recorded_in_mashs_own_directory() {
+    let home = tempfile::tempdir().unwrap();
+    let own = home.path().join(".mash");
+    // The log is kept only once Mash's directory exists.
+    std::fs::create_dir(&own).unwrap();
+    mash(home.path(), &["list-chats"]);
+    let recorded = calls(&own);
+    assert_eq!(recorded.len(), 1, "{recorded:?}");
+    let (tool, _, surface) = &recorded[0];
+    assert_eq!((tool.as_str(), surface.as_str()), ("list-chats", "cli"));
 }

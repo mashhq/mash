@@ -58,11 +58,7 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(super::error_kind(&output), "usage");
     }
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args(["serve", "--help"])
-        .output()
-        .unwrap();
+    let output = mash_command().args(["serve", "--help"]).output().unwrap();
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(super::error_kind(&output), "usage");
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
@@ -75,11 +71,7 @@ fn retired_worker_entry_points_are_usage_errors() {
         vec!["mcp", "--worker"],
         vec!["--internal-search-worker", "socket"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
-            .args(args)
-            .output()
-            .unwrap();
+        let output = mash_command().args(args).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(output.stdout, [] as [u8; 0]);
         let error: Value = serde_json::from_slice(&output.stderr).unwrap();
@@ -111,20 +103,12 @@ fn service_owns_view_rebuilds_and_retired_local_flags_are_rejected() {
         let error: Value = serde_json::from_slice(&output.stderr).unwrap();
         assert_eq!(error["error"]["kind"], "usage");
     }
-    let output = Command::cargo_bin("mash")
-        .unwrap()
-        .args(["index", "--help"])
-        .output()
-        .unwrap();
+    let output = mash_command().args(["index", "--help"]).output().unwrap();
     assert!(output.status.success());
     let help = std::str::from_utf8(&output.stdout).unwrap();
     for retired in ["--rebuild-local-views", "--rebuild-local-gold"] {
         assert!(!help.contains(retired), "{help}");
-        let output = Command::cargo_bin("mash")
-            .unwrap()
-            .args(["index", retired])
-            .output()
-            .unwrap();
+        let output = mash_command().args(["index", retired]).output().unwrap();
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(super::error_kind(&output), "usage");
     }
@@ -136,7 +120,7 @@ fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
     let config = directory.path().join("private-configuration-canary.toml");
     std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
     for enabled in [false, true] {
-        let mut command = Command::cargo_bin("mash").unwrap();
+        let mut command = mash_command();
         command.args(["--config", config.to_str().unwrap(), "status"]);
         if enabled {
             command.env("MASH_TRACE", "1");
@@ -162,8 +146,7 @@ fn opt_in_tracing_preserves_cli_json_and_excludes_configured_paths() {
 
 #[test]
 fn bare_invocation_prints_help_without_starting_an_interface() {
-    Command::cargo_bin("mash")
-        .expect("mash binary")
+    mash_command()
         .assert()
         .failure()
         .stderr(predicate::str::contains("Usage:"));
@@ -176,8 +159,7 @@ fn dashboard_startup_explains_an_occupied_local_address() {
     let directory = tempfile::tempdir().unwrap();
     let config = directory.path().join("config.toml");
     std::fs::write(&config, "version = 1\nproviders = {}\n").unwrap();
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .arg("--config")
         .arg(&config)
         .args(["dash", "--listen", &address])
@@ -211,8 +193,7 @@ fn informational_flags_succeed_without_initializing_application_resources() {
         vec!["--version-info"],
         vec!["search", "--version-info"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
+        let output = mash_command()
             .args(["--config", missing.to_str().unwrap()])
             .args(["--models-dir", missing.to_str().unwrap()])
             .args(&arguments)
@@ -283,8 +264,7 @@ fn missing_and_invalid_cli_arguments_remain_json_usage_errors() {
         vec!["index", "--connector-batch", "batch.json"],
         vec!["index", "--shared"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
+        let output = mash_command()
             .args(&arguments)
             .env_remove("MASH_TRACE")
             .output()
@@ -300,11 +280,7 @@ fn missing_and_invalid_cli_arguments_remain_json_usage_errors() {
 #[test]
 fn removed_commands_are_rejected() {
     for command in ["list", "sources"] {
-        Command::cargo_bin("mash")
-            .expect("mash binary")
-            .arg(command)
-            .assert()
-            .failure();
+        mash_command().arg(command).assert().failure();
     }
     for option in ["--stage-views", "--discard-staged-views"] {
         let output = Command::cargo_bin("mash-server")
@@ -377,8 +353,7 @@ fn maintained_repository_is_independent_and_minimal() {
 #[test]
 fn models_install_help_states_download_size_source_and_directory() {
     let help = |arguments: &[&str]| {
-        let output = Command::cargo_bin("mash")
-            .unwrap()
+        let output = mash_command()
             .args(arguments)
             .arg("--help")
             .output()

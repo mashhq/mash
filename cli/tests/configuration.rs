@@ -11,7 +11,7 @@ fn cli_rejects_retired_provider_arguments_before_opening_an_index() {
         "openclaw",
         "pi",
     ] {
-        Command::new(assert_cmd::cargo::cargo_bin!("mash"))
+        mash_command()
             .args(["index", "--provider", provider])
             .assert()
             .failure()
@@ -30,8 +30,7 @@ fn legacy_provider_root_environment_variables_are_ignored() {
     std::fs::create_dir_all(&home).expect("home");
     std::fs::create_dir_all(&config_home).expect("config home");
     let injected = directory.path().join("injected");
-    let output = Command::cargo_bin("mash")
-        .expect("mash binary")
+    let output = mash_command()
         .env("HOME", &home)
         .env("XDG_CONFIG_HOME", &config_home)
         .env("MASH_CLAUDE_ROOTS", &injected)
@@ -121,7 +120,7 @@ fn every_public_command_rejects_malformed_configuration_before_effects() {
         let models = directory.path().join("models");
         std::fs::create_dir_all(config.parent().expect("config parent")).expect("config parent");
         std::fs::write(&config, "{").expect("malformed configuration");
-        let mut command = Command::cargo_bin("mash").expect("mash binary");
+        let mut command = mash_command();
         command
             .env("HOME", &home)
             .env("USERPROFILE", &home)
@@ -196,8 +195,7 @@ fn public_index_flags_validate_before_database_or_scanning() {
         vec!["--since-days", "0"],
         vec!["--since-days", "30", "--all-history"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .expect("mash binary")
+        let output = mash_command()
             .env("HOME", directory.path())
             .env("USERPROFILE", directory.path())
             .args(["--config", config.to_str().unwrap()])
@@ -212,8 +210,7 @@ fn public_index_flags_validate_before_database_or_scanning() {
         assert!(!models.exists());
     }
 
-    let accepted = Command::cargo_bin("mash")
-        .expect("mash binary")
+    let accepted = mash_command()
         .env("HOME", directory.path())
         .env("USERPROFILE", directory.path())
         .args(["--config", config.to_str().unwrap()])
@@ -247,11 +244,7 @@ fn ssh_options_are_rejected_and_service_access_requires_configuration() {
         vec!["view", "--federation-request"],
         vec!["--local-node", "node", "status"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .expect("binary")
-            .args(args)
-            .output()
-            .expect("run");
+        let output = mash_command().args(args).output().expect("run");
         assert_eq!(output.status.code(), Some(2));
         assert_eq!(error_kind(&output), "usage");
     }
@@ -269,8 +262,7 @@ fn ssh_options_are_rejected_and_service_access_requires_configuration() {
         vec!["view", "id"],
         vec!["view", "id", "--node", "remote"],
     ] {
-        let output = Command::cargo_bin("mash")
-            .expect("binary")
+        let output = mash_command()
             .env("HOME", dir.path())
             .env("USERPROFILE", dir.path())
             .args(["--config", config.to_str().unwrap()])

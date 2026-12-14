@@ -17,8 +17,7 @@ fn concurrent_models_install_returns_a_retryable_error_before_changing_assets() 
         .open(models.join(".mash-install.lock"))
         .unwrap();
     lock.try_lock().unwrap();
-    let output = Command::cargo_bin("mash")
-        .unwrap()
+    let output = mash_command()
         .env("HOME", directory.path())
         .env("USERPROFILE", directory.path())
         .env("XDG_CONFIG_HOME", directory.path().join("config"))

@@ -10,8 +10,7 @@ fn archive_arguments(directory: &Path) -> Vec<String> {
 }
 
 fn archive_command(directory: &Path, arguments: &[&str]) -> std::process::Output {
-    Command::cargo_bin("mash")
-        .unwrap()
+    mash_command()
         .args(archive_arguments(directory))
         .args(arguments)
         .output()
