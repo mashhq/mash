@@ -1,9 +1,4 @@
-// The monthly reflection ("Your month"): reading a period's reflection from
-// `GET /api/insights/reflection`, whose shapes are the generated contract's,
-// and what the page derives from it.
-import { parseReflection, type Reflection, read } from "./api";
-import { insightRequest } from "./insights";
-import type { Period } from "./reflectionPeriod";
+// Shared report content types and presentation helpers.
 import type { Wire } from "./routes";
 
 export type ReflectionContext = Wire["Context"];
@@ -24,102 +19,6 @@ export type LeanedOn = Wire["LeanedOn"];
 export interface Share {
   readonly name: string;
   readonly share: number;
-}
-
-/** Building a month's context reads its chats in the runtime, which takes a while. */
-const READ_TIMEOUT_MS = 120_000;
-
-/** How often to ask how a month's writing stands while Mashy writes it: soon, then less often. */
-export function pollEvery(writing: Reflection["writing"], now: number): number | false {
-  if (writing?.state !== "writing") return false;
-  const elapsed = now - Date.parse(writing.started_at);
-  return elapsed < 20_000 ? 2_000 : elapsed < 120_000 ? 5_000 : 15_000;
-}
-
-const params = (period: Period): URLSearchParams =>
-  new URLSearchParams({ start: period.start, end: period.end, tz: period.timeZone });
-
-/**
- * The reflection for a period, as the server has it now. Reading it builds
- * the month's facts, which takes seconds, so it is not read again while Mashy
- * writes: the page follows the writing with `writingOptions` instead.
- */
-export const reflectionOptions = (period: Period) => ({
-  queryKey: ["insights", "reflection", period.start, period.end, period.timeZone],
-  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Reflection> =>
-    parseReflection(
-      await read("/api/insights/reflection", params(period), signal, READ_TIMEOUT_MS),
-    ),
-  retry: false,
-});
-
-/**
- * How the month's writing stands, from the dashboard's memory alone, asked
- * again while Mashy writes. `started` is the writing the page knows of, so
- * polling begins before the first answer.
- */
-export const writingOptions = (period: Period, started: Reflection["writing"]) => ({
-  queryKey: ["insights", "reflection-writing", period.start, period.end, period.timeZone],
-  queryFn: async ({ signal }: { signal: AbortSignal }): Promise<Reflection["writing"]> =>
-    (await read("/api/insights/reflection/writing", params(period), signal)).writing ?? null,
-  retry: false,
-  refetchInterval: (query: { state: { data: Reflection["writing"] | undefined } }) =>
-    pollEvery(query.state.data === undefined ? started : query.state.data, Date.now()),
-});
-
-/**
- * Whether the reflection should be read again: it was read while Mashy was
- * writing, and a later answer about the writing says it has ended.
- */
-export function writingEnded(
-  read: { readonly writing: Reflection["writing"]; readonly at: number },
-  latest: { readonly writing: Reflection["writing"] | undefined; readonly at: number },
-): boolean {
-  return (
-    read.writing?.state === "writing" &&
-    latest.writing !== undefined &&
-    latest.writing?.state !== "writing" &&
-    latest.at > read.at
-  );
-}
-
-const asked = new Set<string>();
-const periodKey = (period: Period): string => `${period.start}|${period.end}|${period.timeZone}`;
-
-/**
- * Whether the page should have Mashy write the month without being asked:
- * nothing is written, the month has chats, Mashy is set up, no writing is
- * under way or has failed, and this page has not asked for it already.
- */
-export function writesItself(period: Period, reflection: Reflection, mashy: boolean): boolean {
-  return (
-    reflection.state === "none" &&
-    reflection.context.read.chats > 0 &&
-    mashy &&
-    reflection.writing === null &&
-    !asked.has(periodKey(period))
-  );
-}
-
-/**
- * Asks the server to have Mashy write the month. The page asks once for a
- * month by itself (`automatic`); the reader may ask again after a failure or
- * for a month whose history changed. The server writes a month once at a
- * time, and answers at once with how the writing stands. Only a writing the
- * page asked for by itself may get one fresh conversation when Mashy's reply
- * is not a reflection at all; one the reader asked for is never retried.
- */
-export async function writeReflection(
-  period: Period,
-  automatic: boolean,
-): Promise<NonNullable<Reflection["writing"]>> {
-  asked.add(periodKey(period));
-  return (await insightRequest("reflection/generate", new AbortController().signal, {
-    start: period.start,
-    end: period.end,
-    tz: period.timeZone,
-    automatic,
-  })) as NonNullable<Reflection["writing"]>;
 }
 
 /** The context's chat a reference names, for its machine and title. */
