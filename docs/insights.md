@@ -17,6 +17,48 @@ Python runtime beside the service runs numerical analysis on bounded
 selections returned by that service. Results are data with a chart hint; the
 dashboard and your agent draw the charts.
 
+## Make a report for your work
+
+**Your month** is a preset report. Choose **Customize report** to keep its
+sections in a report of your own, or open **Reports** and choose **New report**.
+A report combines measured facts, written sections and charts.
+
+Give it a title, then choose its scope:
+
+- **Month** selects a calendar month. Leave it empty to use the last complete
+  month whenever you open the report.
+- **Dates** selects a fixed range, including the whole **Through** day.
+- **Rolling** selects a number of calendar days ending today.
+- **Time zone** determines where days and months start, including daylight
+  saving changes.
+- **Projects**, **Agent types**, **Custom agents / exporters** and **Machines**
+  narrow the history. Categories combine: a chat must match every category
+  you select. Choose an exporter to read only that custom agent's history.
+
+Under **Contents**, include or exclude sections, move them up or down, and
+choose normal or wide sections. Save a chart in Explore or Themes, then choose
+it under **Saved chart to insert** and press **Insert chart**. The report keeps
+that chart's definition: later edits to the original saved chart do not change
+the report. Its query runs within the report's period and scope; chart filters
+can narrow that selection further, but cannot expand it.
+
+Choose **Save and read** to open the report. Saving, changing its title, moving
+sections and changing widths do not call a model. Measured sections and charts
+load from the selected history. With [Mashy configured](mashy.md), you can ask
+it to write individual sections. Each section keeps its own result and status;
+if one fails, **Retry this section** leaves successful sections in place.
+Opening a saved report does not automatically request missing prose.
+
+Changing the period or filters selects different evidence. Existing prose is
+reused only for the same scope and period, and changes to its supporting history
+mark it out of date. Refreshing evidence does not pay for a rewrite: choose the
+section you want Mashy to write again. Forgetting supporting history removes
+the affected saved results.
+
+The public demo keeps report definitions only while the page is open. Scoped
+counts come from its fictional chat excerpts; model generation requires your
+own Mash installation.
+
 ## Your month
 
 Choose a month in **Your month**; it opens on the last complete calendar month
