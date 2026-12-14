@@ -5,6 +5,7 @@ import type { ReportPage } from "../lib/reportDocuments";
 import { dayStart, zoneMidnight } from "../lib/zoneDays";
 import { demoActivity, demoHourChats, reflectionContext } from "./reflection";
 import { reflectionWriteup } from "./reflectionWriteup";
+import { activityRows } from "./reportEvidence";
 import { reportPage } from "./reportPage";
 import { themeFixture } from "./themes";
 
@@ -47,12 +48,12 @@ function section(page: ReportPage, id: unknown) {
   return section;
 }
 
-function activity(page: ReportPage, hourValue: unknown, now: number) {
+function activity(page: ReportPage, hourValue: unknown, now: number, example: boolean) {
   let names: string[];
   let rows: (string | number)[][];
   if (hourValue == null) {
     names = ["weekday", "hour", "prompts"];
-    rows = demoActivity();
+    rows = example ? demoActivity() : activityRows(page.data.context);
   } else {
     const hour = object(hourValue);
     if (
@@ -67,7 +68,9 @@ function activity(page: ReportPage, hourValue: unknown, now: number) {
     )
       throw new Error("Choose a weekday and hour from the activity chart.");
     names = ["chat_id", "node_id", "title", "agent", "hour_prompts"];
-    rows = demoHourChats(hour.weekday, hour.hour);
+    rows = example
+      ? demoHourChats(hour.weekday, hour.hour)
+      : activityRows(page.data.context, { weekday: hour.weekday, hour: hour.hour });
   }
   return {
     columns: names.map((name) => ({ name, type: "text" })),
@@ -113,11 +116,22 @@ export function monthReportDemo(path: string, request: Record<string, unknown>, 
   if (path !== "/api/insights/documents/chart" && path !== "/api/insights/documents/writing")
     return null;
   const page = identity(request, now);
-  const chosen = section(page, request.section_id);
+  section(page, request.section_id);
   if (path.endsWith("/writing")) return { status: 200, body: { state: "idle" } };
+  return builtinChart(page, request, now, true);
+}
+
+export function builtinChart(
+  page: ReportPage,
+  request: Record<string, unknown>,
+  now: number,
+  example: boolean,
+) {
+  const chosen = section(page, request.section_id);
   if (request.expected_source_revision !== page.data.context.source_revision)
     throw new Error("This report's evidence changed. Refresh it before reading charts.");
-  if (chosen.kind === "activity") return { status: 200, body: activity(page, request.hour, now) };
+  if (chosen.kind === "activity")
+    return { status: 200, body: activity(page, request.hour, now, example) };
   if (chosen.kind !== "chat_map" || request.hour != null) throw new Error("Choose a report chart.");
   const period = page.prepared.period;
   const options = monthThemes(

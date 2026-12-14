@@ -11,6 +11,9 @@ import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { memoryInsightDemo } from "./memoryInsights";
 import { demoActivity, demoHourChats } from "./reflection";
+import { chartEvidence, numericalChart, pinnedDefinition } from "./reportCharts";
+import { documentDemo } from "./reportDocuments";
+import { excerptActivity } from "./reportEvidence";
 import { monthReportDemo } from "./reportMonths";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 import { traceDemo } from "./trace";
@@ -82,8 +85,9 @@ export function insightFixture(
   sql: string,
   parameters: Readonly<Record<string, Scalar>>,
   now: number,
+  catalogue = chats,
 ): InsightResult {
-  const selected = chats.filter((chat) => {
+  const selected = catalogue.filter((chat) => {
     const time = now - chat.daysAgo * DAY;
     return (
       (!parameters.from || time >= new Date(String(parameters.from)).getTime()) &&
@@ -97,10 +101,19 @@ export function insightFixture(
   let rows: Scalar[][];
   if (sql.includes("AS weekday")) {
     names = ["weekday", "hour", "prompts"];
-    rows = demoActivity();
+    rows =
+      catalogue === chats
+        ? demoActivity()
+        : excerptActivity(selected, now, String(parameters.tz ?? "UTC"));
   } else if (sql.includes("AS hour_prompts")) {
     names = ["chat_id", "node_id", "title", "agent", "hour_prompts"];
-    rows = demoHourChats(Number(parameters.weekday), Number(parameters.hour));
+    rows =
+      catalogue === chats
+        ? demoHourChats(Number(parameters.weekday), Number(parameters.hour))
+        : excerptActivity(selected, now, String(parameters.tz ?? "UTC"), {
+            weekday: Number(parameters.weekday),
+            hour: Number(parameters.hour),
+          });
   } else if (sql.includes("SELECT c.source_id, c.id AS chat_id")) {
     names = ["source_id", "chat_id", "title", "agent", "project", "node_id"];
     rows = selected.map((chat) => [
@@ -166,7 +179,9 @@ export function insightFixture(
     visualization: null,
     provenance: {
       source_revision: "demo-silver-1",
-      sources: [...new Set(chats.map((chat) => chat.machine))].map((node) => ({
+      sources: [
+        ...new Set((catalogue === chats ? chats : selected).map((chat) => chat.machine)),
+      ].map((node) => ({
         ...source,
         id: `demo-${node}`,
         node,
@@ -187,6 +202,36 @@ export function insightDemo(
     const request = object(body);
     const month = monthReportDemo(path, request, now);
     if (month) return month;
+    const document = documentDemo(
+      path,
+      request,
+      now,
+      (id, revision) => {
+        const saved =
+          reports.get(id) ?? themeSavedFixtures().find((item) => object(item).id === id);
+        if (!saved || object(saved).revision !== revision)
+          throw new Error("This saved chart changed. Choose it again.");
+        return pinnedDefinition(saved);
+      },
+      (page, section) => {
+        const chart = section.definition;
+        if (chart.analysis) return numericalChart(page, chart, now);
+        const parameters = {
+          ...chart.parameters,
+          from: page.prepared.period.start,
+          to: page.prepared.period.end,
+          tz: page.prepared.period.time_zone,
+        };
+        const result = insightFixture(
+          chart.sql ?? "",
+          parameters,
+          now,
+          chartEvidence(page, chart, now),
+        );
+        return { ...result, visualization: chart.chart ?? null };
+      },
+    );
+    if (document) return document;
     const themes = themeDemo(path, request, now);
     if (themes) return themes;
     if (path === "/api/insights/builder/query") {
