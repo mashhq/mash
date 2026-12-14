@@ -11,6 +11,7 @@ import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { memoryInsightDemo } from "./memoryInsights";
 import { demoActivity, demoHourChats } from "./reflection";
+import { monthReportDemo } from "./reportMonths";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 import { traceDemo } from "./trace";
 import { usageDemo } from "./usage";
@@ -184,6 +185,8 @@ export function insightDemo(
 ): { status: number; body: unknown } {
   try {
     const request = object(body);
+    const month = monthReportDemo(path, request, now);
+    if (month) return month;
     const themes = themeDemo(path, request, now);
     if (themes) return themes;
     if (path === "/api/insights/builder/query") {
