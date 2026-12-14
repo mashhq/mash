@@ -109,6 +109,7 @@ const blocks = [
   "ReflectionTopics",
   "ReflectionView",
   "ReflectionWrite",
+  "ReportEditor",
 ];
 
 /** Composed pieces, whose stories live under src/stories/composed. */
