@@ -6,11 +6,12 @@ import { stableRead } from "../lib/queries";
 import type { ReflectionWriteup } from "../lib/reflection";
 import { type MonthSources, monthThemes, topicMap } from "../lib/reflectionCharts";
 import type { Period } from "../lib/reflectionPeriod";
+import { type ReportPage, readChart } from "../lib/reportDocuments";
 import { onSeen } from "../lib/seen";
 import { defaultThemePresentation } from "../lib/themeControls";
 import { chartRows } from "../lib/themeGroups";
 import { presentThemes } from "../lib/themePresentation";
-import { runThemes } from "../lib/themes";
+import { parseThemeResult, runThemes } from "../lib/themes";
 import ClusterMap from "./ClusterMap.svelte";
 import QueryError from "./QueryError.svelte";
 
@@ -23,22 +24,40 @@ let {
   period,
   sources,
   topics = null,
+  report,
   lazy = true,
 }: {
   period: Period;
   sources: MonthSources;
   /** The writeup's topics, in the order the page lists them; null before it is written. */
   topics?: readonly ReflectionWriteup["topics"][number][] | null;
+  report?: { page: ReportPage; sectionId: string };
   lazy?: boolean;
 } = $props();
 let seen = $state(untrack(() => !lazy));
 const options = $derived(monthThemes(period, sources));
 const analysis = createQuery(() => ({
   ...stableRead,
-  queryKey: ["insights", "reflection-map", options],
+  queryKey: [
+    "insights",
+    "reflection-map",
+    options,
+    report
+      ? [
+          report.page.prepared.report.id,
+          report.page.prepared.report.revision,
+          report.page.prepared.scope_key,
+          report.page.data.context.source_revision,
+          report.sectionId,
+        ]
+      : null,
+  ],
   enabled: seen,
   retry: false,
-  queryFn: ({ signal }: { signal: AbortSignal }) => runThemes(options, signal),
+  queryFn: async ({ signal }: { signal: AbortSignal }) =>
+    report
+      ? parseThemeResult(await readChart(report.page, report.sectionId, signal))
+      : runThemes(options, signal),
 }));
 const grouped = $derived(
   analysis.data
@@ -80,16 +99,16 @@ const key = $derived(
 
 <figure class="month-map" {@attach onSeen(() => (seen = true))}>
   <figcaption>{topics ? "Your chats placed by what they are about, coloured by topic" : "Your chats placed by what they are about, in the groups Mash found"}</figcaption>
-  <QueryError title="Could not place this month's chats" query={analysis} />
+  <QueryError title="Could not place this period’s chats" query={analysis} />
   {#if analysis.isFetching && !analysis.data}
-    <div class="running" role="status"><strong>Finding related chats…</strong><p>Reading the selected dialogue on this machine.</p></div>
+    <div class="running" role="status"><strong>Finding related chats…</strong><p>Reading the selected dialogue for this period.</p></div>
   {:else if chart}
-    <ClusterMap {chart} {chats} unit="chat" title="Your month's chats" />
+    <ClusterMap {chart} {chats} unit="chat" title="Chats in this period" />
     {#if key.length && chart.rows.length}
       <ul class="key" aria-label="Map key">{#each key as item (item.label)}<li><i style:background={item.color}></i>{item.label}</li>{/each}</ul>
     {/if}
   {:else if analysis.data}
-    <p class="empty">No map of this month's chats.</p>
+    <p class="empty">No map of this period’s chats.</p>
   {:else if !analysis.error}
     <div class="waiting" aria-hidden="true"></div>
   {/if}

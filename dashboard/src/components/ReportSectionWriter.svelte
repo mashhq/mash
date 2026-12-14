@@ -107,7 +107,7 @@ async function generate(): Promise<void> {
       {uncertainAttempt ? "Resubmit same attempt" : writing.data?.state === "failed" ? "Retry this section" : result ? "Rewrite this section" : "Generate this section"}
     </button>
     {#if refused || writing.error}<button type="button" class="btn" disabled={writing.isFetching} onclick={() => void writing.refetch()}>Check status</button>{/if}
-    {#if !mashy}<p>Turn on Mashy in Settings to write this section.</p>{/if}
+    {#if !mashy}<p><a href="#/settings?section=assistant">Set up Mashy</a> to write this section.</p>{/if}
   </div>
 </div>
 

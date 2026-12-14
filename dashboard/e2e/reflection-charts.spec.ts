@@ -1,18 +1,22 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reflectionContext } from "../src/demo/reflection";
 import { reflectionWriteup } from "../src/demo/reflectionWriteup";
+import { reportPage } from "../src/demo/reportPage";
+import type { Wire } from "../src/lib/routes";
 import { findPoint, mapReady } from "./mapPoints";
 
 // The Insights pictures on "Your month": the weekday and hour heatmap and the
 // map of chats, each asked for the month shown and
 // the machines its reflection read. Answered by the demo's own fixtures.
-type Period = { start: string; end: string; time_zone: string };
 interface Sent {
   readonly path: string;
   readonly body: Record<string, unknown>;
 }
 
-async function serve(page: Page, options: { slowThemes?: boolean } = {}): Promise<Sent[]> {
+async function serve(
+  page: Page,
+  options: { slowThemes?: boolean; staleTopics?: boolean } = {},
+): Promise<Sent[]> {
   const sent: Sent[] = [];
   await page.clock.setFixedTime(new Date("2026-12-09T12:00:00Z"));
   await page.route("**/api/**", async (route) => {
@@ -24,35 +28,66 @@ async function serve(page: Page, options: { slowThemes?: boolean } = {}): Promis
       return route.fulfill({ json: { time_zone: "UTC", source: "configured" } });
     if (url.pathname === "/api/assistant")
       return route.fulfill({ json: { enabled: false, model: null } });
-    if (url.pathname === "/api/insights/reflection") {
-      const period: Period = {
-        start: url.searchParams.get("start") ?? "",
-        end: url.searchParams.get("end") ?? "",
-        time_zone: url.searchParams.get("tz") ?? "",
+    if (url.pathname === "/api/insights/documents/month") {
+      const preset = route.request().postDataJSON() as Wire["ReportMonthPreset"];
+      const start = new Date(`${preset.month}T00:00:00Z`);
+      const end = new Date(start);
+      end.setUTCMonth(end.getUTCMonth() + 1);
+      const period = {
+        start: start.toISOString(),
+        end: end.toISOString(),
+        time_zone: preset.time_zone,
       };
-      return route.fulfill({
-        json: {
-          context: reflectionContext(period),
-          writeup: reflectionWriteup(period),
-          writeup_state: "current",
-          stale_reason: null,
-          saved_at: period.end,
-          writing: null,
-        },
-      });
+      const answer = reportPage(reflectionContext(period), reflectionWriteup(period), preset);
+      if (options.staleTopics) {
+        const topics = answer.data.sections.find((section) => section.kind === "topics");
+        if (topics?.result) topics.result.state = "stale";
+      }
+      return route.fulfill({ json: answer });
     }
-    if (url.pathname === "/api/insights/query" || url.pathname === "/api/insights/analysis") {
+    if (
+      url.pathname === "/api/insights/documents/month/writing" ||
+      url.pathname === "/api/insights/documents/writing"
+    )
+      return route.fulfill({ json: { state: "idle" } });
+    if (url.pathname === "/api/insights/documents/chart") {
       const body = route.request().postDataJSON() as Record<string, unknown>;
       sent.push({ path: url.pathname, body });
-      if (options.slowThemes && url.pathname === "/api/insights/analysis") return; // never answered
+      if (options.slowThemes && body.section_id === "chat_map") return; // never answered
       // The demo's fixtures run in the page, where the dev server compiles them.
-      const answer = await page.evaluate(
-        async ([path, request]) => {
-          const demo = await import(/* @vite-ignore */ `${"/src/demo/insights.ts"}`);
-          return demo.insightDemo(path, request, Date.now()) as { status: number; body: unknown };
-        },
-        [url.pathname, body] as const,
-      );
+      const answer = await page.evaluate(async (request) => {
+        const demo = await import(/* @vite-ignore */ `${"/src/demo/insights.ts"}`);
+        const charts = await import(/* @vite-ignore */ `${"/src/lib/reflectionCharts.ts"}`);
+        const preset = request.preset as { month: string; time_zone: string };
+        const start = new Date(`${preset.month}T00:00:00Z`);
+        const end = new Date(start);
+        end.setUTCMonth(end.getUTCMonth() + 1);
+        const period = {
+          start: start.toISOString(),
+          end: end.toISOString(),
+          timeZone: preset.time_zone,
+          label: "",
+          short: "",
+        };
+        if (request.section_id === "chat_map")
+          return demo.insightDemo(
+            "/api/insights/analysis",
+            { request: charts.monthThemes(period, null) },
+            Date.now(),
+          );
+        return demo.insightDemo(
+          "/api/insights/query",
+          {
+            sql: request.hour
+              ? "SELECT count(*) AS hour_prompts FROM messages"
+              : "SELECT count(*) AS weekday FROM messages",
+            parameters: request.hour
+              ? { tz: preset.time_zone, ...(request.hour as object) }
+              : { tz: preset.time_zone },
+          },
+          Date.now(),
+        );
+      }, body);
       return route.fulfill({ status: answer.status, json: answer.body });
     }
     if (url.pathname === "/api/session")
@@ -69,14 +104,10 @@ async function serve(page: Page, options: { slowThemes?: boolean } = {}): Promis
 
 /** What the page asked for each chart, last first. */
 function asked(sent: readonly Sent[]) {
-  const query = sent.filter((item) => item.path === "/api/insights/query").at(-1)?.body;
-  const themes = sent
-    .filter((item) => item.path === "/api/insights/analysis")
-    .map((item) => item.body.request as Record<string, unknown>);
   return {
-    query,
-    themes,
-    map: themes.filter((request) => request.action === "clusters").at(-1),
+    query: sent.filter((item) => item.body.section_id === "activity" && !item.body.hour).at(-1)
+      ?.body,
+    map: sent.filter((item) => item.body.section_id === "chat_map").at(-1)?.body,
   };
 }
 
@@ -88,14 +119,16 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await page.goto("/#/insights");
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
 
-  const pattern = page.getByRole("region", { name: "A pattern in your time" });
+  const pattern = page.getByRole("region", { name: "Activity", exact: true });
   await pattern.scrollIntoViewIfNeeded();
   await expect(
     pattern.getByText("Prompts you typed, by weekday and hour, in UTC time"),
   ).toBeVisible();
-  await expect(pattern.getByRole("img", { name: "Prompts by weekday and hour" })).toBeVisible();
+  await expect(pattern.getByRole("img", { name: "Prompts by weekday and hour" })).toBeVisible({
+    timeout: 20_000,
+  });
 
-  const worked = page.getByRole("region", { name: "What you worked on" });
+  const worked = page.getByRole("region", { name: "Chat map", exact: true });
   await worked.locator(".month-map").scrollIntoViewIfNeeded();
   const key = worked.getByRole("list", { name: "Map key" });
   await expect(key).toContainText("Billing data and exports");
@@ -103,43 +136,25 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await mapReady(worked.locator(".month-map .cluster-map"));
 
   // November 2026 in the home zone, on the machines the reflection read.
-  const start = "2026-11-01T00:00:00.000Z";
-  const end = "2026-12-01T00:00:00.000Z";
-  const { query, themes, map } = asked(sent);
-  expect(query?.selection).toEqual({ start: Date.parse(start), end: Date.parse(end) });
-  expect(query?.parameters).toEqual({ tz: "UTC" });
-  expect([...((query?.nodes as string[]) ?? [])].sort()).toEqual([
-    "build-box",
-    "laptop",
-    "workstation",
-  ]);
-  // The map is the month's one Themes run: no project timeline is built.
-  expect(themes.every((request) => request.action === "clusters" && !request.timeline)).toBe(true);
+  const { query, map } = asked(sent);
+  expect(query?.preset).toEqual({ month: "2026-11-01", time_zone: "UTC" });
+  expect(query?.expected_scope_key).toBe("demo-month:2026-11-01:UTC");
+  expect(query?.expected_source_revision).toBe("demo-1");
+  expect(map).toEqual({ ...query, section_id: "chat_map" });
   await expect(worked.getByRole("group", { name: "Project phases" })).toHaveCount(0);
-  const selection = map?.selection as Record<string, unknown>;
-  expect(selection.start).toBe(start);
-  expect(selection.end).toBe(end);
-  expect([...(selection.sources as string[])].sort()).toEqual([
-    "demo-build-box",
-    "demo-laptop",
-    "demo-workstation",
-  ]);
 
   // Another month asks again, for that month.
   await page.getByRole("combobox", { name: "Month to reflect on" }).click();
   await page.getByRole("option", { name: "October 2026" }).click();
   // The heatmap loads as it nears the screen, below friction and repeats.
-  await page.getByRole("region", { name: "A pattern in your time" }).scrollIntoViewIfNeeded();
+  await page.getByRole("region", { name: "Activity", exact: true }).scrollIntoViewIfNeeded();
   await expect
-    .poll(() => asked(sent).query?.selection)
-    .toEqual({
-      start: Date.parse("2026-10-01T00:00:00.000Z"),
-      end: Date.parse("2026-11-01T00:00:00.000Z"),
-    });
+    .poll(() => asked(sent).query?.preset)
+    .toEqual({ month: "2026-10-01", time_zone: "UTC" });
   await page.locator(".month-map").scrollIntoViewIfNeeded();
   await expect
-    .poll(() => (asked(sent).map?.selection as Record<string, unknown> | undefined)?.start)
-    .toBe("2026-10-01T00:00:00.000Z");
+    .poll(() => asked(sent).map?.preset)
+    .toEqual({ month: "2026-10-01", time_zone: "UTC" });
 });
 
 test("a point on the month's map opens its chat", async ({ page }) => {
@@ -152,6 +167,24 @@ test("a point on the month's map opens its chat", async ({ page }) => {
   const chat = map.getByRole("complementary", { name: "Selected chat" });
   await expect(chat.getByRole("link", { name: "Open chat" })).toHaveAttribute("href", /#\/chat\//);
   await expect(chat.getByRole("button", { name: "View group" })).toHaveCount(0);
+  const link = chat.getByRole("link", { name: "Open chat" });
+  const href = await link.getAttribute("href");
+  await link.click();
+  expect(await page.evaluate(() => location.hash)).toBe(href);
+});
+
+test("stale written topics do not label a current report map", async ({ page }) => {
+  await serve(page, { staleTopics: true });
+  await page.goto("/#/insights");
+  const map = page.getByRole("region", { name: "Chat map", exact: true });
+  await map.scrollIntoViewIfNeeded();
+  await mapReady(map.locator(".cluster-map"));
+  const key = map.getByRole("list", { name: "Map key" });
+  await expect(key).toContainText("tests · reliability");
+  await expect(key).not.toContainText("Billing data and exports");
+  await expect(
+    map.getByText("Your chats placed by what they are about, in the groups Mash found"),
+  ).toBeVisible();
 });
 
 test("the text is read while the slow charts are still being made", async ({ page }) => {
@@ -168,10 +201,10 @@ test("the text is read while the slow charts are still being made", async ({ pag
 test("a heatmap cell names its hour, and opens the chats prompted in it", async ({ page }) => {
   const sent = await serve(page);
   await page.goto("/#/insights");
-  const pattern = page.getByRole("region", { name: "A pattern in your time" });
+  const pattern = page.getByRole("region", { name: "Activity", exact: true });
   await pattern.scrollIntoViewIfNeeded();
   const cell = pattern.locator('rect[aria-label^="16, Tue, "]');
-  await expect(cell).toBeAttached();
+  await expect(cell).toBeAttached({ timeout: 20_000 });
   await cell.hover({ force: true });
   const tip = pattern.getByRole("tooltip");
   await expect(tip).toContainText("Tuesday 4 PM · 12 prompts");
@@ -182,8 +215,8 @@ test("a heatmap cell names its hour, and opens the chats prompted in it", async 
   const sheet = page.getByRole("dialog", { name: "Tuesday 4 PM" });
   await expect(sheet).toBeVisible();
   // The hour's chats, asked for that weekday and hour of the month, in its zone.
-  const hour = sent.filter((item) => item.path === "/api/insights/query").at(-1)?.body;
-  expect(hour?.parameters).toEqual({ tz: "UTC", weekday: 2, hour: 16 });
+  const hour = sent.find((item) => item.body.hour)?.body;
+  expect(hour).toEqual({ ...asked(sent).query, hour: { weekday: 2, hour: 16 } });
   const links = sheet.getByRole("list", { name: "Chats" }).getByRole("link");
   await expect(links.first()).toBeVisible();
   expect(await links.count()).toBeGreaterThan(0);

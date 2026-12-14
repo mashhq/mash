@@ -1,6 +1,9 @@
 import { expect, type Page, test } from "@playwright/test";
 import { reflectionContext } from "../src/demo/reflection";
 import { reflectionWriteup } from "../src/demo/reflectionWriteup";
+import { reportPage } from "../src/demo/reportPage";
+import type { Wire } from "../src/lib/routes";
+import { dayOf, zoneMidnight } from "../src/lib/zoneDays";
 
 // "Your month" against a mocked dashboard: the read answers per DESIGN's
 // contract, and the write route answers as `mash dash` does, at once.
@@ -12,7 +15,7 @@ interface Served {
   /** What the write route answers. */
   readonly write?: () => { status: number; json: unknown };
   /** What the writing-status route answers; no writing by default. */
-  readonly writing?: () => unknown;
+  readonly writing?: () => Wire["ReportSectionWriting"];
   /** The home time zone the machine's configuration names; the settings page may change it. */
   readonly zone?: { name: string };
 }
@@ -48,6 +51,7 @@ const status = {
 /** Every POST the page sends to the write route, by period start. */
 async function serve(page: Page, served: Served): Promise<string[]> {
   const writes: string[] = [];
+  let latestWriting: Wire["ReportSectionWriting"] = { state: "idle" };
   const { answer, mashy = true, write, writing, zone = { name: "Europe/Berlin" } } = served;
   await page.route("**/api/**", async (route) => {
     const url = new URL(route.request().url());
@@ -62,22 +66,44 @@ async function serve(page: Page, served: Served): Promise<string[]> {
       return route.fulfill({ json: { available: true, message: "Ready" } });
     if (url.pathname === "/api/assistant")
       return route.fulfill({ json: { enabled: mashy, model: mashy ? "fixture-model" : null } });
-    if (url.pathname === "/api/insights/reflection") {
+    if (url.pathname === "/api/insights/documents/month") {
+      const preset = route.request().postDataJSON() as Wire["ReportMonthPreset"];
+      const [year, month] = preset.month.split("-").map(Number);
+      if (year === undefined || month === undefined) throw new Error("Missing fixture month.");
       const period = {
-        start: url.searchParams.get("start") ?? "",
-        end: url.searchParams.get("end") ?? "",
-        time_zone: url.searchParams.get("tz") ?? "",
+        start: new Date(zoneMidnight(year, month - 1, 1, preset.time_zone)).toISOString(),
+        end: new Date(zoneMidnight(year, month, 1, preset.time_zone)).toISOString(),
+        time_zone: preset.time_zone,
       };
       const { status, json } = answer(period);
       return route.fulfill({ status, json });
     }
-    if (url.pathname === "/api/insights/reflection/writing")
-      return route.fulfill({ json: { writing: writing?.() ?? null } });
-    if (url.pathname === "/api/insights/reflection/generate") {
-      writes.push(route.request().postDataJSON().start);
+    if (url.pathname === "/api/insights/documents/month/writing") {
+      latestWriting = writing?.() ?? latestWriting;
+      return route.fulfill({ json: latestWriting });
+    }
+    if (url.pathname === "/api/insights/documents/writing")
+      return route.fulfill({
+        json:
+          route.request().postDataJSON().section_id === "summary" &&
+          latestWriting.state === "failed"
+            ? latestWriting
+            : { state: "idle" },
+      });
+    if (
+      url.pathname === "/api/insights/documents/month/generate" ||
+      url.pathname === "/api/insights/documents/generate"
+    ) {
+      const body = route.request().postDataJSON();
+      writes.push(body.month ?? body.section_id);
+      latestWriting = {
+        state: "writing",
+        attempt: "a".repeat(32),
+        started_at: new Date().toISOString(),
+      };
       const { status, json } = write?.() ?? {
         status: 200,
-        json: { state: "writing", started_at: new Date().toISOString() },
+        json: latestWriting,
       };
       return route.fulfill({ status, json });
     }
@@ -93,16 +119,17 @@ async function serve(page: Page, served: Served): Promise<string[]> {
   return writes;
 }
 
-const month = (period: Period, state: "none" | "current" | "stale", writing: unknown = null) => ({
+const month = (period: Period, state: "none" | "current" | "stale") => ({
   status: 200,
-  json: {
-    context: reflectionContext(period),
-    writeup: state === "none" ? null : reflectionWriteup(period),
-    writeup_state: state,
-    stale_reason: state === "stale" ? "history_changed" : null,
-    saved_at: state === "none" ? null : period.end,
-    writing,
-  },
+  json: reportPage(
+    reflectionContext(period),
+    state === "none" ? null : reflectionWriteup(period),
+    {
+      month: dayOf(Date.parse(period.start), period.time_zone),
+      time_zone: period.time_zone,
+    },
+    state === "stale" ? "stale" : "current",
+  ),
 });
 
 test("script drafts are highlighted on a phone and copy the original text", async ({ page }) => {
@@ -238,17 +265,21 @@ test("Mashy writes an unwritten month by itself, asking once, and the page follo
     answer: (period) => {
       reads += 1;
       // Unwritten, then written once the writing has ended.
-      return month(period, reads === 1 ? "none" : "current");
+      return month(period, asks < 3 ? "none" : "current");
     },
     // Being written for two answers, then done.
     writing: () => {
       asks += 1;
-      return asks <= 2 ? { state: "writing", started_at: new Date().toISOString() } : null;
+      return asks === 1
+        ? { state: "idle" }
+        : asks === 2
+          ? { state: "writing", attempt: "a".repeat(32), started_at: new Date().toISOString() }
+          : { state: "complete", attempt: "a".repeat(32), at: new Date().toISOString() };
     },
   });
   await page.goto("/#/insights");
-  await expect(page.getByRole("status").filter({ hasText: "Mashy is writing" })).toContainText(
-    "Mashy is writing your month…",
+  await expect(page.getByRole("status").filter({ hasText: "Writing your month" })).toContainText(
+    "Each section will appear as it finishes.",
   );
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible({
     timeout: 20_000,
@@ -334,7 +365,10 @@ test.describe("in a zone known by two names", () => {
       answer: (period) => {
         asked.push(period.time_zone);
         const saved = month({ ...period, time_zone: "Asia/Ho_Chi_Minh" }, "current");
-        return { ...saved, json: { ...saved.json, context: reflectionContext(period) } };
+        return {
+          ...saved,
+          json: { ...saved.json, data: { ...saved.json.data, context: reflectionContext(period) } },
+        };
       },
       zone: { name: "Asia/Saigon" },
     });
@@ -350,42 +384,49 @@ test.describe("in a zone known by two names", () => {
 });
 
 test("a failed writing says why and is tried again only when asked", async ({ page }) => {
-  const failed = {
+  const failed: Wire["ReportSectionWriting"] = {
     state: "failed",
+    attempt: "a".repeat(32),
     reason: "The model service needs more credits before Mashy can write.",
     at: "2026-12-09T12:00:00Z",
   };
-  const writes = await serve(page, { answer: (period) => month(period, "none", failed) });
+  const writes = await serve(page, {
+    answer: (period) => month(period, "none"),
+    writing: () => failed,
+  });
   await page.goto("/#/insights");
-  await expect(page.getByRole("alert").filter({ hasText: "needs more credits" })).toBeVisible();
+  await expect(
+    page.getByRole("alert").filter({ hasText: "needs more credits" }).first(),
+  ).toBeVisible();
   await page.waitForTimeout(500);
   expect(writes).toHaveLength(0);
-  await page.getByRole("button", { name: "Try again" }).click();
+  await page.getByRole("button", { name: "Retry this section" }).click();
   await expect.poll(() => writes.length).toBe(1);
 });
 
 test("a stale month is offered again, not rewritten by itself", async ({ page }) => {
   const writes = await serve(page, { answer: (period) => month(period, "stale") });
   await page.goto("/#/insights");
-  await expect(
-    page.getByRole("heading", { name: "History changed since this was written" }),
-  ).toBeVisible();
+  await expect(page.getByText(/History has changed since this was written/).first()).toBeVisible();
   await page.waitForTimeout(500);
   expect(writes).toHaveLength(0);
-  await page.getByRole("button", { name: "Write again" }).click();
+  await page.getByRole("button", { name: "Rewrite this section" }).first().click();
   await expect.poll(() => writes.length).toBe(1);
+  expect(writes).toEqual(["summary"]);
 });
 
 test("without Mashy the month shows its facts and where to set Mashy up", async ({ page }) => {
   const writes = await serve(page, { answer: (period) => month(period, "none"), mashy: false });
   await page.goto("/#/insights");
-  await expect(page.getByRole("heading", { name: /is not written yet/ })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Set up Mashy" })).toHaveAttribute(
+  await expect(
+    page.getByText("This section has not been written for this scope and period.").first(),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Set up Mashy" }).first()).toHaveAttribute(
     "href",
     "#/settings?section=assistant",
   );
-  const card = page.getByRole("region", { name: /is not written yet/ });
-  await expect(card.getByRole("button")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Generate this section" }).first()).toBeDisabled();
+  await expect(page.getByRole("region", { name: "Three numbers" })).toBeVisible();
   await page.waitForTimeout(500);
   expect(writes).toHaveLength(0);
 });
