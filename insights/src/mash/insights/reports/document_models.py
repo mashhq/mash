@@ -1,0 +1,125 @@
+"""Full reports compose typed sections; saved charts remain single analyses."""
+
+from __future__ import annotations
+
+import hashlib
+from typing import Annotated, Literal
+
+import orjson
+from pydantic import Field, field_validator, model_validator
+
+from ..models import Record
+from ..reflection.models import Period
+from .document_scope import CalendarMonth, DateRange, Scope
+from .models import Definition as ChartDefinition
+from .models import ReportId
+
+SectionId = Annotated[str, Field(pattern=r"^[a-z][a-z0-9_-]{0,63}$")]
+Builtin = Literal[
+    "summary",
+    "numbers",
+    "activity",
+    "chat_map",
+    "topics",
+    "priorities",
+    "observations",
+    "projects",
+    "friction",
+    "automations",
+    "questions",
+    "time_pattern",
+    "memories",
+    "leaned_on",
+]
+
+
+class BuiltinSection(Record):
+    type: Literal["builtin"] = "builtin"
+    id: SectionId
+    kind: Builtin
+    enabled: bool = True
+    width: Literal["normal", "wide"] = "normal"
+
+
+class ChartSection(Record):
+    """Keep the chosen chart definition so later edits do not change a report."""
+
+    type: Literal["chart"] = "chart"
+    id: SectionId
+    chart_id: ReportId
+    chart_revision: Annotated[int, Field(ge=1)]
+    definition: ChartDefinition
+    enabled: bool = True
+    width: Literal["normal", "wide"] = "normal"
+
+
+Section = Annotated[BuiltinSection | ChartSection, Field(discriminator="type")]
+
+
+def month_sections() -> list[Section]:
+    kinds: list[Builtin] = [
+        "summary",
+        "numbers",
+        "topics",
+        "chat_map",
+        "priorities",
+        "observations",
+        "projects",
+        "memories",
+        "leaned_on",
+        "friction",
+        "automations",
+        "questions",
+        "time_pattern",
+        "activity",
+    ]
+    return [BuiltinSection(id=kind, kind=kind) for kind in kinds]
+
+
+class Definition(Record):
+    name: Annotated[str, Field(min_length=1, max_length=160)]
+    scope: Scope = Field(default_factory=Scope)
+    period: DateRange = Field(default_factory=CalendarMonth)
+    time_zone: str
+    sections: Annotated[list[Section], Field(min_length=1, max_length=40)] = Field(
+        default_factory=month_sections
+    )
+
+    @field_validator("name")
+    @classmethod
+    def named(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Give the report a name.")
+        return value
+
+    @field_validator("time_zone")
+    @classmethod
+    def known_zone(cls, value: str) -> str:
+        return ChartDefinition.known_time_zone(value)
+
+    @model_validator(mode="after")
+    def unique_sections(self) -> Definition:
+        if len({section.id for section in self.sections}) != len(self.sections):
+            raise ValueError("Every report section needs its own identifier.")
+        kinds = [s.kind for s in self.sections if isinstance(s, BuiltinSection)]
+        if len(set(kinds)) != len(kinds):
+            raise ValueError("Include a built-in report section only once.")
+        if not any(section.enabled for section in self.sections):
+            raise ValueError("Include at least one report section.")
+        return self
+
+    def scope_key(self, period: Period) -> str:
+        """History scope identity, independent of title, contents and layout."""
+        identity = [self.scope.model_dump(mode="json"), list(period.identity())]
+        return hashlib.sha256(
+            orjson.dumps(identity, option=orjson.OPT_SORT_KEYS)
+        ).hexdigest()
+
+
+class SavedDocument(Record):
+    format_version: Literal[1] = 1
+    id: ReportId
+    revision: Annotated[int, Field(ge=1)]
+    created_at: str
+    updated_at: str
+    definition: Definition
