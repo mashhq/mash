@@ -174,7 +174,7 @@ test("loading text shimmers and respects reduced motion", async ({ page }) => {
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
-  await page.route("**/api/insights/reflection?*", async (route) => {
+  await page.route("**/api/insights/documents/month", async (route) => {
     await pending;
     await route.fulfill({ status: 503, json: {} });
   });

@@ -120,7 +120,7 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
 
   const pattern = page.getByRole("region", { name: "Activity", exact: true });
-  await pattern.scrollIntoViewIfNeeded();
+  await pattern.locator(".month-activity").scrollIntoViewIfNeeded();
   await expect(
     pattern.getByText("Prompts you typed, by weekday and hour, in UTC time"),
   ).toBeVisible();
