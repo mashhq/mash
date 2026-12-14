@@ -56,6 +56,71 @@ def test_scope_order_does_not_duplicate_paid_results(tmp_path):
     assert len(list((tmp_path / "reflections").glob("*.facts.json"))) == 1
 
 
+def test_default_report_scope_reuses_monthly_writeup_and_facts(tmp_path):
+    read(tmp_path, None)
+    original = ReflectionStore(tmp_path).get(None, PERIOD)
+    assert original is not None
+    assert ReflectionStore(tmp_path, Scope()).get(None, PERIOD) == original
+    assert cached(tmp_path, Scope()) == cached(tmp_path, None)
+    assert (
+        ReflectionStore(tmp_path, Scope(exclude_subagents=False)).get(None, PERIOD)
+        is None
+    )
+    read(tmp_path, Scope())
+    assert len(list((tmp_path / "reflections").glob("*.facts.json"))) == 1
+
+
+def test_common_report_read_counts_existing_paid_monthly_scores(tmp_path):
+    from test_reflection_scores import write
+
+    from mash.insights.reports.document_models import Definition
+    from mash.insights.reports.document_read import ReadDocument, execute
+
+    built = november()
+    scored, monthly = write(built, tmp_path)
+    assert scored
+    report = execute(
+        ReadDocument(
+            operation="document_read",
+            definition=Definition(name="Your month", time_zone=PERIOD.time_zone),
+            period=PERIOD,
+            dataset=built.dataset(),
+        ),
+        tmp_path,
+    )
+    assert report.context.friction == monthly.context.friction
+    assert report.context.friction is not None
+    assert report.context.friction.prompts_scored == len(scored)
+    assert len(list((tmp_path / "reflections").glob("*.scores.json"))) == 1
+
+
+def test_machine_only_scope_reuses_scores_without_crossing_other_filters(tmp_path):
+    from test_reflection_scores import judged
+
+    from mash.insights.reports.reflections import SavedScores
+
+    nodes = ["daikon"]
+    saved = SavedScores(
+        nodes=nodes,
+        period=PERIOD,
+        saved_at="2026-12-01T00:00:00Z",
+        pushback=judged({"candidates": []}),
+    )
+    store = ReflectionStore(tmp_path)
+    store.save_scores(saved)
+    assert ReflectionStore(tmp_path, Scope(nodes=nodes)).scores(nodes, PERIOD) == (
+        store.scores(nodes, PERIOD)
+    )
+    for scope in [
+        Scope(),
+        Scope(nodes=["another-machine"]),
+        Scope(nodes=nodes, projects=["mash"]),
+        Scope(nodes=nodes, exporters=["hermes-engineer"]),
+        Scope(nodes=nodes, exclude_subagents=False),
+    ]:
+        assert ReflectionStore(tmp_path, scope).scores(scope.nodes, PERIOD) is None
+
+
 def test_forgetting_history_removes_every_scoped_writeup_and_facts(tmp_path):
     scopes = [None, Scope(projects=["a"]), Scope(exporters=["hermes-engineer"])]
     for scope in scopes:

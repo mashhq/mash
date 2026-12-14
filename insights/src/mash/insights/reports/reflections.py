@@ -166,7 +166,9 @@ class ReflectionStore:
 
     def _key(self, nodes: list[str] | None, period: Period) -> str:
         base = key(nodes, period)
-        if self.scope is None:
+        # A report with just the machine selection is the existing monthly
+        # selection. Keep its identity so paid scores and writeups are reused.
+        if self.scope is None or self.scope == Scope(nodes=nodes):
             return base
         # Keep every scope in the same directory: forget visits all copies.
         return digest(
