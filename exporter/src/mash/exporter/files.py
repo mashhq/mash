@@ -6,7 +6,9 @@ from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
 
-from .models import InvalidChat
+from filelock import FileLock, Timeout
+
+from .validation import InvalidChat
 
 
 def sync_directory(path: Path) -> None:
@@ -44,31 +46,12 @@ def replace(path: Path, data: bytes) -> None:
 def lock(path: Path) -> Generator[None]:
     """Refuse concurrent writers; OS locks are released even after a crash."""
     regular(path)
-    descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
-    with os.fdopen(descriptor, "r+b", buffering=0) as stream:
-        if os.name == "nt":
-            import msvcrt
-
-            if stream.seek(0, os.SEEK_END) == 0:
-                stream.write(b"\0")
-            stream.seek(0)
-            try:
-                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-            except OSError as error:
-                raise InvalidChat("another writer has this chat open") from error
-            try:
-                yield
-            finally:
-                stream.seek(0)
-                msvcrt.locking(stream.fileno(), msvcrt.LK_UNLCK, 1)
-        else:
-            import fcntl
-
-            try:
-                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError as error:
-                raise InvalidChat("another writer has this chat open") from error
-            try:
-                yield
-            finally:
-                fcntl.flock(stream, fcntl.LOCK_UN)
+    # Keep one inode for old and new SDK writers. Never fall back to a lock
+    # whose stale file could survive a crash and block append recovery.
+    writer = FileLock(path, mode=0o600, preserve_lock_file=True, fallback_to_soft=False)
+    try:
+        guard = writer.acquire(blocking=False)
+    except Timeout as error:
+        raise InvalidChat("another writer has this chat open") from error
+    with guard:
+        yield

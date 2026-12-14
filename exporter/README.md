@@ -6,8 +6,9 @@ Write another agent's chats to Mash's local inbox with:
 from mash import exporter
 ```
 
-The package requires Python 3.12 or later and has no runtime dependencies.
-It shares the `mash` namespace with the separately installed Insights package.
+The package requires Python 3.12 or later, Pydantic and filelock.
+It shares the `mash` namespace with the separately installed Insights package,
+but does not depend on Insights or install its numerical packages.
 It is developed and tested in this repository; it is not published to PyPI.
 
 See the [exporter guide](../docs/custom-agents.md) for setup, snapshots,

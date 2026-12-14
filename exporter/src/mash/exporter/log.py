@@ -8,7 +8,8 @@ from typing import BinaryIO, cast
 
 from . import files
 from .codec import Sequence, encode
-from .models import JSON, MAX_BYTES, MAX_MESSAGES, InvalidChat, Message, ToolCall
+from .models import JSON, Message, ToolCall
+from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat
 
 
 def _object(pairs: list[tuple[str, JSON]]) -> dict[str, JSON]:

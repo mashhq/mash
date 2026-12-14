@@ -1,0 +1,74 @@
+"""Strict SDK input validation, with Mash's byte-level limits kept explicit."""
+
+from typing import Annotated
+
+from pydantic import AfterValidator, ConfigDict, Field, TypeAdapter, ValidationError
+
+MAX_MESSAGES = 100_000
+MAX_BYTES = 256 * 1024 * 1024
+MAX_MESSAGE_BYTES = 4 * 1024 * 1024
+STRICT = ConfigDict(
+    strict=True, revalidate_instances="always", hide_input_in_errors=True
+)
+
+
+class InvalidChat(ValueError):
+    """The supplied history cannot be written without losing its meaning."""
+
+
+def invalid(error: ValidationError) -> InvalidChat:
+    # Validation errors must not echo a person's dialogue or tool arguments.
+    detail = error.errors(include_input=False, include_url=False)[0]
+    location = ".".join(str(part) for part in detail["loc"]) or "history"
+    return InvalidChat(f"{location}: {detail['msg']}")
+
+
+def validated[T](adapter: TypeAdapter[T], value: object) -> T:
+    try:
+        return adapter.validate_python(value, strict=True)
+    except ValidationError as error:
+        raise invalid(error) from error
+
+
+def _utf8(value: str) -> bytes:
+    try:
+        return value.encode()
+    except UnicodeError as error:
+        raise ValueError("text must contain valid UTF-8") from error
+
+
+def _identifier(value: str) -> str:
+    if (
+        not value.strip()
+        or len(_utf8(value)) > 256
+        or any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in value)
+    ):
+        raise ValueError("identifiers need 1–256 UTF-8 bytes and no control characters")
+    return value
+
+
+def _label(value: str) -> str:
+    if len(_utf8(value)) > 4096 or "\0" in value:
+        raise ValueError("chat metadata needs at most 4096 UTF-8 bytes and no NUL")
+    return value
+
+
+def _text(value: str) -> str:
+    if len(_utf8(value)) > MAX_MESSAGE_BYTES:
+        raise ValueError("message text exceeds 4 MiB")
+    return value
+
+
+type Identifier = Annotated[str, AfterValidator(_identifier)]
+type Label = Annotated[str, AfterValidator(_label)]
+type Text = Annotated[str, AfterValidator(_text)]
+type Timestamp = Annotated[int, Field(ge=-(2**63), lt=2**63)]
+type ExecutionTime = Annotated[int, Field(ge=0, lt=2**63)]
+type ModelName = Annotated[Label, Field(min_length=1, pattern=r"^\S+$")]
+
+IDENTIFIER = TypeAdapter(Identifier, config=STRICT)
+SOURCE_KEY = TypeAdapter(Annotated[str, Field(min_length=1)], config=STRICT)
+
+
+def identifier(value: str) -> None:
+    validated(IDENTIFIER, value)

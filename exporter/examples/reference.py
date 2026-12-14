@@ -5,7 +5,6 @@ The source must preserve IDs. --append is only for append-only sources;
 the default snapshot mode also carries corrections to earlier messages.
 """
 
-# The example, like the SDK, intentionally requires only the standard library.
 import argparse
 import csv
 from collections.abc import Iterator

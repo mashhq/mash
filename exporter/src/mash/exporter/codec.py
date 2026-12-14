@@ -1,10 +1,12 @@
 """Inbox encoding and sequence validation, shared by both writing modes."""
 
-# Exporters run in their caller's interpreter without third-party dependencies.
+# Recovery uses duplicate-key/constant hooks; keep the same strict JSON bytes
+# for both writers and Rust's existing cross-language fixtures.
 import json
 from dataclasses import dataclass, field
 
-from .models import JSON, MAX_BYTES, MAX_MESSAGES, InvalidChat, identifier
+from .models import JSON
+from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat, identifier
 
 
 def encode(value: JSON) -> bytes:

@@ -5,8 +5,9 @@ Mash's local inbox. Mash then indexes those files alongside your other agent
 histories. This is for agent chats, including their tool activity; documents,
 notes and other general content are outside the inbox contract.
 
-The SDK uses only Python's standard library and shares the `mash` namespace
-with Insights. Installing the exporter does not install Insights' numerical
+The SDK uses Pydantic for validation and filelock for writer exclusion. It
+shares the `mash` namespace with Insights, but does not depend on Insights.
+Installing the exporter does not install Insights' numerical
 packages. PyPI publication is deferred; use the package from a Mash checkout.
 
 ## Try the reference exporter

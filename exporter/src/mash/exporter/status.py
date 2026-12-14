@@ -1,28 +1,39 @@
 """Read the bounded report Mash left after scanning this exporter's files."""
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Annotated, ClassVar
 
-from .models import InvalidChat
+from pydantic import ConfigDict, Field, TypeAdapter, ValidationError
+
+from .validation import InvalidChat, invalid
+
+type Count = Annotated[int, Field(ge=0)]
 
 
 @dataclass(frozen=True)
 class Problem:
-    file: str
-    reason: str
+    file: Annotated[str, Field(max_length=256)]
+    reason: Annotated[str, Field(max_length=1024)]
 
 
 @dataclass(frozen=True)
 class Status:
     """Last completed scan, not proof that newer source changes were indexed."""
 
+    __pydantic_config__: ClassVar[ConfigDict] = ConfigDict(
+        strict=True, hide_input_in_errors=True
+    )
+
     exporter: str
-    checked_at: int
-    files: int
-    rejected: int
-    problems: tuple[Problem, ...]
-    omitted_problems: int
+    checked_at: Count
+    files: Count
+    rejected: Count
+    problems: Annotated[tuple[Problem, ...], Field(max_length=32)]
+    omitted_problems: Count
+
+
+STATUS = TypeAdapter(Status)
 
 
 def read(path: Path, exporter: str) -> Status | None:
@@ -34,38 +45,11 @@ def read(path: Path, exporter: str) -> Status | None:
     if len(data) > 64 * 1024:
         raise InvalidChat("Mash's exporter report exceeds 64 KiB")
     try:
-        value = json.loads(data)
-    except (ValueError, UnicodeError) as error:
-        raise InvalidChat("Mash's exporter report is not valid JSON") from error
-    if not isinstance(value, dict) or value.get("exporter") != exporter:
+        status = STATUS.validate_json(data, strict=True)
+    except ValidationError as error:
+        raise InvalidChat(
+            f"Mash's exporter report is invalid: {invalid(error)}"
+        ) from error
+    if status.exporter != exporter:
         raise InvalidChat("Mash's exporter report has an invalid exporter")
-    counts = []
-    for field in ("checked_at", "files", "rejected", "omitted_problems"):
-        count = value.get(field)
-        if type(count) is not int or count < 0:
-            raise InvalidChat(f"Mash's exporter report has an invalid {field}")
-        counts.append(count)
-    rows = value.get("problems")
-    if not isinstance(rows, list) or len(rows) > 32:
-        raise InvalidChat("Mash's exporter report has an invalid problems list")
-    problems = []
-    for row in rows:
-        if not isinstance(row, dict):
-            raise InvalidChat("Mash's exporter report has an invalid problem")
-        file, reason = row.get("file"), row.get("reason")
-        if (
-            not isinstance(file, str)
-            or not isinstance(reason, str)
-            or len(file) > 256
-            or len(reason) > 1024
-        ):
-            raise InvalidChat("Mash's exporter report has an invalid problem")
-        problems.append(Problem(file=file, reason=reason))
-    return Status(
-        exporter=exporter,
-        checked_at=counts[0],
-        files=counts[1],
-        rejected=counts[2],
-        problems=tuple(problems),
-        omitted_problems=counts[3],
-    )
+    return status

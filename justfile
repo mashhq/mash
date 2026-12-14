@@ -353,7 +353,7 @@ analytics-check:
     uv run --project insights ty check insights
     {{ DEV_RUN }} uv run --project insights pytest insights/tests
 
-# Check the stdlib-only exporter and its Rust-generated inbox schema
+# Check the independent exporter and its Rust-generated inbox schema
 [group('test')]
 exporter-check:
     uv sync --project exporter --locked

@@ -77,6 +77,34 @@ jobs:
       - name: Keep the global stylesheets from growing
         run: python3 tools/check_css_budget.py
 
+  # Native locking and crash release need real Windows and macOS processes,
+  # as well as Linux. Python 3.12 is the exporter's minimum supported version.
+  exporter:
+    needs: changes
+    if: needs.changes.outputs.rust == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.15"
+          python-version: "3.12"
+      - name: Check Python exporter against the Rust-owned inbox contract
+        run: |
+          uv sync --project exporter --locked
+          uv run --project exporter ruff check exporter
+          uv run --project exporter ruff format --check exporter
+          uv run --project exporter ty check exporter
+          uv run --project exporter pytest exporter/tests
+
   protocol:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -191,13 +219,6 @@ jobs:
           bash tools/generate-history-skill.sh --check
           cargo nextest run --profile ci --locked --lib -E 'test(history_skill_)' --no-tests fail
       - run: cargo nextest run --profile ci
-      - name: Check Python exporter against the Rust-owned inbox contract
-        run: |
-          uv sync --project exporter --locked
-          uv run --project exporter ruff check exporter
-          uv run --project exporter ruff format --check exporter
-          uv run --project exporter ty check exporter
-          uv run --project exporter pytest exporter/tests
       - name: Verify native ingestion against PostgreSQL and Qdrant
         run: >-
           cargo nextest run -p mash-app --lib --profile ci --run-ignored only
@@ -435,7 +456,7 @@ jobs:
   # waiting.
   required:
     name: ci / required
-    needs: [changes, file-lines, protocol, dependencies, lint, rust, rust-models, stable-source, tooling]
+    needs: [changes, file-lines, exporter, protocol, dependencies, lint, rust, rust-models, stable-source, tooling]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -444,7 +465,7 @@ jobs:
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
         run: |
-          echo "changes, file-lines, protocol, dependencies, lint, rust, rust-models, stable-source, tooling: $RESULTS"
+          echo "changes, file-lines, exporter, protocol, dependencies, lint, rust, rust-models, stable-source, tooling: $RESULTS"
           case " $RESULTS " in
             *" failure "*|*" cancelled "*) exit 1 ;;
           esac

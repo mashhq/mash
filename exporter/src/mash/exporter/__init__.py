@@ -1,7 +1,7 @@
 """Write custom agent histories for Mash, without a service connection.
 
-The exporter uses only Python's standard library. Installing it does not
-install Mash Insights or any of Insights' numerical dependencies.
+The exporter uses Pydantic and filelock. Installing it does not install
+Mash Insights or any of Insights' numerical dependencies.
 """
 
 from .inbox import Inbox

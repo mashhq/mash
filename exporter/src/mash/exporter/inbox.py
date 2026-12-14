@@ -9,8 +9,9 @@ from typing import TYPE_CHECKING
 
 from . import files
 from .codec import Sequence, encode
-from .models import JSON, MAX_BYTES, Chat, InvalidChat
+from .models import JSON, Chat
 from .status import Status, read
+from .validation import MAX_BYTES, InvalidChat
 
 
 class Inbox:

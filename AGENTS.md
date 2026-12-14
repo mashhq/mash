@@ -280,7 +280,8 @@ this to another agent.
   chats and messages: atomic JSON snapshots or committed JSONL prefixes under
   per-exporter folders in `~/.mash/inbox`. Keep exporter identities namespaced,
   incomplete sources retained, and files, messages and diagnostics bounded.
-  The standard-library-only Python `mash.exporter` package writes this contract;
+  The independent Python `mash.exporter` package writes this contract, using
+  Pydantic and filelock without depending on `mash-insights`;
   Rust-generated schema and fixtures are tested from both languages. It is not
   a service client, a daemon or a registry of third-party adapters. Non-agent
   content remains outside the product boundary.
