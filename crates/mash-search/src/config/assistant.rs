@@ -31,6 +31,7 @@ pub struct Assistant {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ReasoningEffort {
+    None,
     Low,
     Medium,
     High,
@@ -130,6 +131,7 @@ mod tests {
         assert_eq!(assistant.model, "a/b");
         assert_eq!(assistant.reasoning_effort, None);
         for (name, effort) in [
+            ("none", super::ReasoningEffort::None),
             ("low", super::ReasoningEffort::Low),
             ("medium", super::ReasoningEffort::Medium),
             ("high", super::ReasoningEffort::High),
