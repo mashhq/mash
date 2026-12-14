@@ -303,7 +303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Read one pinned saved chart under the report's scope and resolved period. Existing chart filters narrow that scope; disjoint filters fail closed. Refuses results if the report's history revision changed. */
+        /** Read a built-in activity/chart-map section or a pinned saved chart under the report's scope and resolved period. Existing saved-chart filters narrow that scope; disjoint filters fail closed. Refuses results if the report's history revision changed. */
         post: operations["postApiInsightsDocumentsChart"];
         delete?: never;
         options?: never;

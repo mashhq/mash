@@ -3,6 +3,7 @@ use super::{Query, Scalar, analysis, documents, reports};
 use crate::{AppError, analytics::QueryScope, config::ResolvedConfig};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
+mod builtins;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 pub struct Request {
@@ -22,22 +23,22 @@ pub(super) async fn run(
     request: Request,
 ) -> Result<reports::ReportResult, AppError> {
     let prepared = &request.prepared;
-    let chart = prepared
+    let section = prepared
         .report
         .definition
         .sections
         .iter()
-        .find_map(|section| match section {
-            documents::ReportSection::Chart {
-                id,
-                definition,
-                enabled: true,
-                ..
-            } if *id == request.section_id => Some(definition.as_ref()),
-            _ => None,
+        .find(|section| match section {
+            documents::ReportSection::Chart { id, enabled, .. }
+            | documents::ReportSection::Builtin { id, enabled, .. } => {
+                *enabled && *id == request.section_id
+            }
         })
-        .ok_or_else(|| AppError::usage("Choose an enabled saved chart in this report."))?;
-    let plan = plan(prepared, chart)?;
+        .ok_or_else(|| AppError::usage("Choose an enabled chart in this report."))?;
+    let plan = match section {
+        documents::ReportSection::Chart { definition, .. } => plan(prepared, definition)?,
+        documents::ReportSection::Builtin { kind, .. } => builtins::plan(prepared, *kind)?,
+    };
     // Chart-specific machine filters may be narrower, with a different revision
     // identity. Check the report's machines before and after the whole read.
     let nodes = prepared.report.definition.scope.nodes.clone();

@@ -34,7 +34,7 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
             }}),
         )
     }
-    for changed in [false, true] {
+    for (changed, builtin) in [(false, false), (true, false), (false, true), (true, true)] {
         let seen = Seen::default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
@@ -48,18 +48,24 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
             .with_state((seen.clone(), changed));
         let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let mut prepared = prepared();
-        prepared
-            .report
-            .definition
-            .sections
-            .push(super::documents::ReportSection::Chart {
+        let section = if builtin {
+            super::documents::ReportSection::Builtin {
+                id: "chart".into(),
+                kind: super::documents::ReportSectionKind::Activity,
+                enabled: true,
+                width: super::documents::ReportSectionWidth::Normal,
+            }
+        } else {
+            super::documents::ReportSection::Chart {
                 id: "chart".into(),
                 chart_id: "c".repeat(32),
                 chart_revision: 1,
                 definition: Box::new(chart()),
                 enabled: true,
                 width: super::documents::ReportSectionWidth::Normal,
-            });
+            }
+        };
+        prepared.report.definition.sections.push(section);
         let result = super::run(
             &configuration,
             directory.path(),
