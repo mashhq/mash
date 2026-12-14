@@ -137,8 +137,14 @@ fn io(error: &rusqlite::Error) -> AppError {
     AppError::internal(format!("usage log: {error}"))
 }
 
-/// Open the log at `path`, creating it private to its owner.
+/// Open the log at `path`, creating it private to its owner. The log in
+/// Mash's own directory opens only for the process that claimed it.
 pub(super) fn open(path: &Path) -> Result<Connection, AppError> {
+    if !super::location::kept(path) {
+        return Err(AppError::internal(
+            "usage log: only the mash program keeps the log in Mash's own directory",
+        ));
+    }
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent).map_err(AppError::io)?;
     }
@@ -157,9 +163,10 @@ pub(super) fn open(path: &Path) -> Result<Connection, AppError> {
     Ok(connection)
 }
 
-/// Open an existing log; `None` when nothing was recorded yet.
+/// Open an existing log; `None` when nothing was recorded yet, or when the
+/// log is the one in Mash's own directory and this process has not claimed it.
 pub(super) fn existing(path: &Path) -> Result<Option<Connection>, AppError> {
-    if !path.exists() {
+    if !super::location::kept(path) || !path.exists() {
         return Ok(None);
     }
     open(path).map(Some)

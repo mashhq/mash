@@ -47,6 +47,8 @@ fn mash_description() -> &'static str {
 #[must_use]
 pub fn main_entry(revision: &'static str) -> i32 {
     mash_app::set_build_revision(revision);
+    // This is the program the person runs: its calls go in their usage log.
+    usage::claim_home_log();
     observability::initialize();
     if let Some(code) = semantic::remote_reranker::managed::entry(std::env::args_os()) {
         return code;

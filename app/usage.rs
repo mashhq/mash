@@ -9,6 +9,9 @@
 //! it is never published, exported or synced. Its rows are kept for the
 //! configuration's `[usage] retention_days` (90 by default), until `forget`
 //! removes what they name, or until the person clears them.
+//!
+//! The log in Mash's own directory belongs to the `mash` program alone: see
+//! `location`. A test records beside a configuration it names, or nowhere.
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -17,12 +20,14 @@ use serde::{Deserialize, Serialize};
 use crate::AppError;
 use crate::core::Response;
 
+mod location;
 mod references;
 mod retention;
 mod store;
 pub(crate) mod trace;
 mod writer;
 
+pub use location::claim_home_log;
 pub use retention::{Forgotten, forget};
 pub use store::{clear, enabled, set_enabled};
 pub use trace::{Details, Trace};
@@ -238,9 +243,10 @@ pub fn path_for(configuration: &Path) -> PathBuf {
 /// Queue `call` for the log beside `configuration`. Never blocks and never fails:
 /// a call that cannot be queued is dropped and counted. `MASH_USAGE=0` turns
 /// recording off for the whole process (the per-log setting is
-/// [`set_enabled`]).
+/// [`set_enabled`]), and a process that has not claimed the log in Mash's
+/// own directory ([`claim_home_log`]) records nothing there.
 pub fn record(configuration: &Path, mut call: Call) {
-    if off_by_environment() {
+    if off_by_environment() || !location::kept(configuration) {
         return;
     }
     scrub(&mut call);
@@ -393,6 +399,8 @@ fn scrub_text(text: &str) -> String {
 
 #[cfg(test)]
 mod link_tests;
+#[cfg(test)]
+mod location_tests;
 #[cfg(test)]
 mod retention_tests;
 #[cfg(test)]
