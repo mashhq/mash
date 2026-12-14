@@ -110,20 +110,8 @@ def checked(
         raise AnalyticsError(
             "invalid_writeup", "The section's history revision changed."
         )
-    envelope = ReflectionWriteup(
-        **provenance.model_dump(),
-        headline="",
-        summary="",
-        topics=[],
-        areas=[],
-        observations=[],
-        projects=[],
-        frictions=[],
-        automations=[],
-        questions=[],
-    )
+    envelope = as_writeup(draft, provenance)
     values = draft.model_dump(exclude={"kind"})
-    envelope = ReflectionWriteup.model_validate({**envelope.model_dump(), **values})
     field = {"priorities": "areas", "friction": "frictions"}.get(draft.kind, draft.kind)
     writeup.validate(
         envelope, history.period, history, facts, fields=frozenset({field})
@@ -137,4 +125,26 @@ def checked(
         )
     return type(draft).model_validate(
         {"kind": draft.kind, **measured.model_dump(include=set(values))}
+    )
+
+
+def as_writeup(draft: Draft, provenance: Provenance) -> ReflectionWriteup:
+    """Use shared citation walkers without inventing other written sections."""
+    envelope = ReflectionWriteup(
+        **provenance.model_dump(),
+        headline="",
+        summary="",
+        topics=[],
+        areas=[],
+        observations=[],
+        projects=[],
+        frictions=[],
+        automations=[],
+        questions=[],
+    )
+    return ReflectionWriteup.model_validate(
+        {
+            **envelope.model_dump(),
+            **draft.model_dump(exclude={"kind"}),
+        }
     )

@@ -32,6 +32,7 @@ from .reports.document_service import DocumentRequest
 from .reports.document_service import execute as execute_document
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
+from .reports.section_store import forget as forget_sections
 from .reports.service import execute as execute_report
 from .reports.service import inspect as inspect_report
 from .schema import describe_schema
@@ -64,6 +65,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
             0
             if reports_dir is None
             else forget_reflections(
+                reports_dir, set(request.chat_ids), set(request.record_ids)
+            )
+            + forget_sections(
                 reports_dir, set(request.chat_ids), set(request.record_ids)
             )
         )
