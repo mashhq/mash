@@ -130,3 +130,11 @@ def test_lost_memory_invalidates_written_sections(tmp_path):
         store.get(definition(), "summary", source, MemoryRows(records=[], links=[]))
         is None
     )
+
+
+def test_metadata_revision_changes_mark_sections_stale(tmp_path):
+    store = SectionStore(tmp_path)
+    save(store)
+    dataset = november().dataset().model_copy(update={"source_revision": "revision-2"})
+    result = store.get(definition(), "summary", history.read(dataset, PERIOD))
+    assert result is not None and result.state == "stale"

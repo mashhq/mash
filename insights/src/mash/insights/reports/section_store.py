@@ -133,6 +133,7 @@ class SectionStore:
             current_memory = None if memory is None else memory.fingerprint()
             current = (
                 saved.history_fingerprint == history.fingerprint()
+                and saved.provenance.source_revision == history.dataset.source_revision
                 and saved.memory_fingerprint == current_memory
             )
             return SectionResult(state="current" if current else "stale", saved=saved)

@@ -22,6 +22,7 @@ def request(**changes):
 
 def answer(directory, **changes):
     if "draft" in changes:
+        changes.setdefault("expected_source_revision", "revision-1")
         changes.setdefault(
             "expected_history_fingerprint",
             history.read(november().dataset(), PERIOD).fingerprint(),
@@ -98,3 +99,17 @@ def test_changed_history_is_not_saved_under_an_earlier_runs_provenance(tmp_path)
     )
     assert response["error"]["code"] == "report_history_changed"
     assert answer(tmp_path)["result"] is None
+
+
+def test_changed_source_revision_is_not_saved_even_with_the_same_dialogue(tmp_path):
+    response = answer(
+        tmp_path,
+        model="fixture/model",
+        expected_source_revision="earlier",
+        draft={
+            "kind": "summary",
+            "headline": "Hello",
+            "summary": "World",
+        },
+    )
+    assert response["error"]["code"] == "report_history_changed"

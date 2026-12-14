@@ -32,6 +32,7 @@ class SectionRequest(Record):
     model: Annotated[str, Field(min_length=1, max_length=200)] | None = None
     expected_history_fingerprint: str | None = None
     expected_memory_fingerprint: str | None = None
+    expected_source_revision: str | None = None
 
     @model_validator(mode="after")
     def selected_section(self) -> SectionRequest:
@@ -39,6 +40,8 @@ class SectionRequest(Record):
             raise ValueError("A written section needs its generating model.")
         if (self.draft is None) != (self.expected_history_fingerprint is None):
             raise ValueError("A written section needs the history the model was shown.")
+        if (self.draft is None) != (self.expected_source_revision is None):
+            raise ValueError("A written section needs its source revision.")
         if self.draft is not None and self.draft.kind != self.kind:
             raise ValueError("The draft must be the requested section.")
         return self
@@ -58,6 +61,7 @@ def execute(request: SectionRequest, directory: Path) -> SectionResult | None:
     )
     if (
         source.fingerprint() != request.expected_history_fingerprint
+        or request.dataset.source_revision != request.expected_source_revision
         or memory_fingerprint != request.expected_memory_fingerprint
     ):
         raise AnalyticsError(
