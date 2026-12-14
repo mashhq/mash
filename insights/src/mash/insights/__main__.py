@@ -32,6 +32,8 @@ from .reports.document_service import DocumentRequest
 from .reports.document_service import execute as execute_document
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
+from .reports.section_service import SectionRequest
+from .reports.section_service import execute as execute_section
 from .reports.section_store import forget as forget_sections
 from .reports.service import execute as execute_report
 from .reports.service import inspect as inspect_report
@@ -73,6 +75,16 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
         )
         result = ReflectionForgetResult(removed=removed)
         return {"ok": True, "result": result.model_dump(mode="json")}
+    if isinstance(request, SectionRequest):
+        if reports_dir is None:
+            raise AnalyticsError(
+                "reports_unavailable", "Saved report storage is not configured."
+            )
+        section = execute_section(request, reports_dir)
+        return {
+            "ok": True,
+            "result": None if section is None else section.model_dump(mode="json"),
+        }
     if isinstance(request, DocumentRequest):
         if reports_dir is None:
             raise AnalyticsError(

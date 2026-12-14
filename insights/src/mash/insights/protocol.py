@@ -20,6 +20,8 @@ from .reflection.writeup_models import (
 )
 from .reports.document_service import DocumentRequest, DocumentResponse
 from .reports.models import ReportInspectRequest, ReportRequest, ReportResponse
+from .reports.section_service import SectionRequest
+from .reports.section_store import SectionResult
 from .result import QueryResult
 from .schema import Schema
 
@@ -56,6 +58,11 @@ class DocumentSuccess(Record):
     result: DocumentResponse
 
 
+class SectionSuccess(Record):
+    ok: Literal[True] = True
+    result: SectionResult | None
+
+
 class ReflectionSuccess(Record):
     ok: Literal[True] = True
     result: ReflectionResult
@@ -84,6 +91,7 @@ ProcessRequest = Annotated[
     | ReportRequest
     | ReportInspectRequest
     | DocumentRequest
+    | SectionRequest
     | AnalysisRequest
     | ReflectionRequest
     | ReflectionFactsRequest
@@ -96,6 +104,7 @@ Response = (
     | SchemaSuccess
     | ReportSuccess
     | DocumentSuccess
+    | SectionSuccess
     | AnalysisSuccess
     | ReflectionSuccess
     | ReflectionFactsSuccess
