@@ -12,7 +12,7 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 #[derive(Clone, Copy)]
-enum Mode {
+pub(in crate::insights) enum Mode {
     Writes,
     Corrects,
     Rejects,
@@ -22,9 +22,9 @@ enum Mode {
 }
 
 #[derive(Clone)]
-struct Server {
+pub(in crate::insights) struct Server {
     mode: Mode,
-    requests: Arc<Mutex<Vec<(String, Value)>>>,
+    pub(in crate::insights) requests: Arc<Mutex<Vec<(String, Value)>>>,
 }
 
 async fn answer(
@@ -66,6 +66,7 @@ async fn answer(
                 "source_revision":"snapshot","sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0
             }})
         }
+        _ if request["operation"] == "document_read" => json!({"ok":true,"result":page().data}),
         _ if request["operation"] == "document_lookup" => {
             json!({"ok":true,"result":{"messages":[],"more":false}})
         }
@@ -80,9 +81,9 @@ async fn answer(
     (StatusCode::OK, Json(result))
 }
 
-struct Fixture {
-    dash: Dash,
-    server: Server,
+pub(in crate::insights) struct Fixture {
+    pub(in crate::insights) dash: Arc<Dash>,
+    pub(in crate::insights) server: Server,
     task: tokio::task::JoinHandle<()>,
     _directory: tempfile::TempDir,
 }
@@ -93,7 +94,7 @@ impl Drop for Fixture {
     }
 }
 
-async fn fixture(mode: Mode) -> Fixture {
+pub(in crate::insights) async fn fixture(mode: Mode) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
@@ -127,14 +128,14 @@ async fn fixture(mode: Mode) -> Fixture {
         reflections: crate::insights::Writings::default(),
     };
     Fixture {
-        dash,
+        dash: Arc::new(dash),
         server,
         task,
         _directory: directory,
     }
 }
 
-fn page() -> Page {
+pub(in crate::insights) fn page() -> Page {
     let fixture: Value = serde_json::from_str(include_str!(
         "../../../../../../app/core/insights/reflection_fixture.json"
     ))

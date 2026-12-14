@@ -1,5 +1,6 @@
 //! Save report scope and layout without starting model work.
 mod generate;
+pub(in crate::insights) mod writing;
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
 use axum::{
@@ -61,6 +62,14 @@ async fn read_route(
 }
 
 pub(super) async fn read(state: &Dash, request: ReadRequest) -> Result<Page, AppError> {
+    let prepared = prepare(state, request).await?;
+    read_prepared(state, prepared).await
+}
+
+pub(super) async fn prepare(
+    state: &Dash,
+    request: ReadRequest,
+) -> Result<documents::PreparedDocument, AppError> {
     let response = execute(
         state,
         insights::Request::Document(documents::Action::Prepare {
@@ -72,7 +81,13 @@ pub(super) async fn read(state: &Dash, request: ReadRequest) -> Result<Page, App
     let insights::Response::Document(response) = response else {
         return Err(unexpected());
     };
-    let prepared = response.prepared.ok_or_else(unexpected)?;
+    response.prepared.ok_or_else(unexpected)
+}
+
+pub(super) async fn read_prepared(
+    state: &Dash,
+    prepared: documents::PreparedDocument,
+) -> Result<Page, AppError> {
     let response = execute(
         state,
         insights::Request::DocumentRead(Box::new(prepared.clone())),

@@ -39,11 +39,14 @@ const MAX_PERIOD_DAYS: i64 = 366;
 
 /// The writings this dashboard has started, by month.
 #[derive(Default)]
-pub(crate) struct Writings(Mutex<HashMap<Key, Writing>>);
+pub(crate) struct Writings {
+    months: Mutex<HashMap<Key, Writing>>,
+    pub(in crate::insights) reports: crate::insights::documents::writing::Runs,
+}
 
 impl Writings {
     fn runs(&self) -> MutexGuard<'_, HashMap<Key, Writing>> {
-        self.0.lock().unwrap_or_else(PoisonError::into_inner)
+        self.months.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
     /// How the month's writing stands, if one was started.

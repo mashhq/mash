@@ -6819,6 +6819,9 @@
       "GenerateReportSection": {
         "additionalProperties": false,
         "properties": {
+          "attempt": {
+            "type": "string"
+          },
           "consent": {
             "type": "boolean"
           },
@@ -6838,7 +6841,8 @@
           "id",
           "expected_revision",
           "section_id",
-          "consent"
+          "consent",
+          "attempt"
         ],
         "type": "object"
       },
@@ -12979,12 +12983,114 @@
         ],
         "type": "string"
       },
+      "ReportSectionStatusRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "section_id"
+        ],
+        "type": "object"
+      },
       "ReportSectionWidth": {
         "enum": [
           "normal",
           "wide"
         ],
         "type": "string"
+      },
+      "ReportSectionWriting": {
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "idle",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "attempt": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "state": {
+                "const": "writing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "started_at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "state": {
+                "const": "complete",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "reason",
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "Reports": {
         "additionalProperties": false,
@@ -18108,7 +18214,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReportSectionResult"
+                  "$ref": "#/components/schemas/ReportSectionWriting"
                 }
               }
             },
@@ -18155,7 +18261,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Explicitly generate one enabled report section with scoped lookups and one correction. Other sections are preserved. No automatic retry."
+        "summary": "Explicitly start one report section with a unique attempt ID. Repeated IDs return their status, never resubmit. Runs independently of the browser request, with scoped lookups and at most one correction."
       }
     },
     "/api/insights/documents/read": {
@@ -18224,6 +18330,74 @@
           }
         },
         "summary": "Read a saved report revision: resolve its calendar period once, measure its scoped facts and load enabled written sections. Does not call a model or generate missing sections."
+      }
+    },
+    "/api/insights/documents/writing": {
+      "post": {
+        "operationId": "postApiInsightsDocumentsWriting",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportSectionStatusRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSectionWriting"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Read the latest writing status for a report section. Does not read dialogue or call a model. Failures stay until explicitly retried with a new attempt ID."
       }
     },
     "/api/insights/interpret": {

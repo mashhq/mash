@@ -4,7 +4,7 @@ use mash_app::core::insights::{document_sections, reflection};
 use serde::Deserialize;
 mod conversation;
 #[cfg(test)]
-mod tests;
+pub(in crate::insights) mod tests;
 pub(in crate::insights) use conversation::write;
 
 #[derive(Deserialize, schemars::JsonSchema)]

@@ -303,7 +303,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Explicitly generate one enabled report section with scoped lookups and one correction. Other sections are preserved. No automatic retry. */
+        /** Explicitly start one report section with a unique attempt ID. Repeated IDs return their status, never resubmit. Runs independently of the browser request, with scoped lookups and at most one correction. */
         post: operations["postApiInsightsDocumentsGenerate"];
         delete?: never;
         options?: never;
@@ -322,6 +322,23 @@ export interface paths {
         put?: never;
         /** Read a saved report revision: resolve its calendar period once, measure its scoped facts and load enabled written sections. Does not call a model or generate missing sections. */
         post: operations["postApiInsightsDocumentsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/documents/writing": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the latest writing status for a report section. Does not read dialogue or call a model. Failures stay until explicitly retried with a new attempt ID. */
+        post: operations["postApiInsightsDocumentsWriting"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3066,6 +3083,7 @@ export interface components {
             semantic_weight: number;
         };
         GenerateReportSection: {
+            attempt: string;
             consent: boolean;
             /** Format: uint64 */
             expected_revision: number;
@@ -5102,8 +5120,34 @@ export interface components {
         };
         /** @enum {string} */
         ReportSectionState: "current" | "stale";
+        ReportSectionStatusRequest: {
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+            section_id: string;
+        };
         /** @enum {string} */
         ReportSectionWidth: "normal" | "wide";
+        ReportSectionWriting: {
+            /** @constant */
+            state: "idle";
+        } | {
+            attempt: string;
+            started_at: string;
+            /** @constant */
+            state: "writing";
+        } | {
+            at: string;
+            attempt: string;
+            /** @constant */
+            state: "complete";
+        } | {
+            at: string;
+            attempt: string;
+            reason: string;
+            /** @constant */
+            state: "failed";
+        };
         Reports: {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
@@ -7185,7 +7229,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReportSectionResult"];
+                    "application/json": components["schemas"]["ReportSectionWriting"];
                 };
             };
             /** @description Failed to parse the request body as JSON */
@@ -7245,6 +7289,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportDocumentPage"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocumentsWriting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportSectionStatusRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportSectionWriting"];
                 };
             };
             /** @description Failed to parse the request body as JSON */
