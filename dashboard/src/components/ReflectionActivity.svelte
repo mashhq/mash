@@ -13,6 +13,7 @@ import {
 } from "../lib/reflectionCharts";
 import { type ChatsSheet, hourChats, hourChatsQuery, hourName } from "../lib/reflectionChats";
 import type { Period } from "../lib/reflectionPeriod";
+import type { ReportDefinition } from "../lib/reportDocuments";
 import { onSeen } from "../lib/seen";
 import ChartView from "./ChartView.svelte";
 import QueryError from "./QueryError.svelte";
@@ -31,11 +32,13 @@ interface Cell {
 let {
   period,
   sources,
+  scope,
   lazy = true,
   pointed = null,
 }: {
   period: Period;
   sources: MonthSources;
+  scope?: ReportDefinition["scope"];
   lazy?: boolean;
   /** A cell pointed at from the start, and where; for stories. */
   pointed?: (Cell & { readonly x: number; readonly y: number }) | null;
@@ -50,11 +53,12 @@ const activity = createQuery(() => ({
     period.end,
     period.timeZone,
     sources?.map((source) => source.node) ?? null,
+    scope,
   ],
   enabled: seen,
   retry: false,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
-    runInsight(activityQuery(period, sources), signal),
+    runInsight(activityQuery(period, sources, scope), signal),
 }));
 const points = $derived(activity.data ? activityPoints(activity.data) : []);
 const total = $derived(points.reduce((sum, point) => sum + point.value, 0));
@@ -87,12 +91,13 @@ const hour = createQuery(() => ({
     sources?.map((source) => source.node) ?? null,
     picked?.weekday,
     picked?.hour,
+    scope,
   ],
   enabled: picked !== null,
   retry: false,
   queryFn: ({ signal }: { signal: AbortSignal }) =>
     picked
-      ? runInsight(hourChatsQuery(period, sources, picked.weekday, picked.hour), signal)
+      ? runInsight(hourChatsQuery(period, sources, picked.weekday, picked.hour, scope), signal)
       : Promise.reject(new Error("Choose an hour.")),
 }));
 const sheet = $derived<ChatsSheet | null>(

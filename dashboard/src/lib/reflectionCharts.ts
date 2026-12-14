@@ -7,6 +7,7 @@ import type { ChartPoint } from "./insightChart";
 import type { InsightQuery, InsightResult } from "./insights";
 import type { ReflectionContext, ReflectionWriteup } from "./reflection";
 import type { Period } from "./reflectionPeriod";
+import type { ReportDefinition } from "./reportDocuments";
 import { defaultThemeOptions, startingThemeQualification, withClusterBudget } from "./themeScope";
 import type { ThemeMember, ThemeOptions, ThemeResult, ThemeSummary } from "./themeTypes";
 
@@ -22,11 +23,41 @@ export function monthSources(context: ReflectionContext | null): MonthSources {
  * Prompts the person typed (user messages with dialogue whose origin is a
  * person, as Usage counts them), by weekday and hour in the period's time zone.
  */
-export function activityQuery(period: Period, sources: MonthSources): InsightQuery {
+export function activityScope(
+  period: Period,
+  sources: MonthSources,
+  scope?: ReportDefinition["scope"],
+): Pick<InsightQuery, "nodes" | "selection"> {
+  return {
+    ...(scope?.nodes
+      ? { nodes: scope.nodes }
+      : sources
+        ? { nodes: [...new Set(sources.map((source) => source.node))] }
+        : {}),
+    selection: {
+      ...(scope
+        ? {
+            projects: scope.projects,
+            agents: scope.agents,
+            exporters: scope.exporters,
+            sources: scope.sources,
+            exclude_subagents: scope.exclude_subagents,
+          }
+        : {}),
+      start: Date.parse(period.start),
+      end: Date.parse(period.end),
+    },
+  };
+}
+
+export function activityQuery(
+  period: Period,
+  sources: MonthSources,
+  scope?: ReportDefinition["scope"],
+): InsightQuery {
   const local = "timezone($tz, m.created_at)";
   return {
-    ...(sources ? { nodes: [...new Set(sources.map((source) => source.node))] } : {}),
-    selection: { start: Date.parse(period.start), end: Date.parse(period.end) },
+    ...activityScope(period, sources, scope),
     sql: `SELECT extract(isodow FROM ${local})::int AS weekday,\n       extract(hour FROM ${local})::int AS hour,\n       count(*) AS prompts\nFROM messages m\nWHERE m.role = 'user' AND m.has_dialogue AND m.origin = 'person'\n  AND m.created_at IS NOT NULL\nGROUP BY 1, 2\nORDER BY 1, 2`,
     parameters: { tz: period.timeZone },
   };

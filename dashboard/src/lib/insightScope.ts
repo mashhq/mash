@@ -13,6 +13,7 @@ export interface HistorySelection {
   readonly end?: number | null;
   readonly projects?: readonly string[] | null;
   readonly agents?: readonly Agent[] | null;
+  readonly exporters?: readonly string[] | null;
   readonly sources?: readonly string[] | null;
   readonly exclude_subagents?: boolean;
 }
@@ -43,6 +44,7 @@ export function parseHistorySelection(value: unknown): HistorySelection | null {
     "end",
     "projects",
     "agents",
+    "exporters",
     "sources",
     "exclude_subagents",
   ];
@@ -78,6 +80,9 @@ export function parseHistorySelection(value: unknown): HistorySelection | null {
     ...(row.sources === undefined
       ? {}
       : { sources: row.sources === null ? null : list(row.sources).map(text) }),
+    ...(row.exporters === undefined
+      ? {}
+      : { exporters: row.exporters === null ? null : list(row.exporters).map(text) }),
     ...(row.exclude_subagents === undefined ? {} : { exclude_subagents: row.exclude_subagents }),
   };
   if (scope.start != null && scope.end != null && scope.start >= scope.end)

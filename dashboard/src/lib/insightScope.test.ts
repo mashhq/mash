@@ -11,6 +11,7 @@ const scope = {
   end: 2000,
   projects: ["mash"],
   agents: ["codex"],
+  exporters: ["hermes-engineer"],
   sources: ["local"],
   exclude_subagents: true,
 };
@@ -51,6 +52,7 @@ describe("canonical history selection", () => {
     const turns = { turns: [{ source_id: "local", chat_id: "one", turn_id: "turn" }] };
     expect(parseHistorySelection(turns)).toEqual(turns);
     expect(parseHistorySelection({ chats: [] })).toEqual({ chats: [] });
+    expect(parseHistorySelection({ exporters: [] })).toEqual({ exporters: [] });
     expect(parseHistorySelection(null)).toBeNull();
   });
   it.each([
@@ -60,6 +62,7 @@ describe("canonical history selection", () => {
     { start: "2026-11-20" },
     { turns: [{ source_id: "local", turn_id: "turn" }] },
     { agents: ["unknown-agent"] },
+    { exporters: [12] },
     { exclude_subagents: "false" },
     { new_filter: true },
   ])("rejects malformed or unsupported scopes %o", (scope) => {

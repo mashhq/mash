@@ -10,7 +10,9 @@ import {
   monthThemes,
   topicMap,
 } from "./reflectionCharts";
+import { hourChatsQuery } from "./reflectionChats";
 import { periodChoices } from "./reflectionPeriod";
+import type { ReportDefinition } from "./reportDocuments";
 import { defaultThemePresentation } from "./themeControls";
 import { chartRows } from "./themeGroups";
 import { presentThemes } from "./themePresentation";
@@ -26,6 +28,35 @@ const sources = [
 ];
 
 describe("the month's weekday and hour heatmap", () => {
+  it("keeps every custom report filter in the heatmap and its chat drill-down", () => {
+    const scope: ReportDefinition["scope"] = {
+      nodes: ["daikon"],
+      sources: ["hermes-source"],
+      projects: ["https://github.com/example/project"],
+      agents: ["custom"],
+      exporters: ["hermes-engineer"],
+      exclude_subagents: true,
+    };
+    const heatmap = activityQuery(november, sources, scope);
+    const chats = hourChatsQuery(november, sources, 2, 16, scope);
+    expect(heatmap.nodes).toEqual(["daikon"]);
+    expect(heatmap.selection).toEqual({
+      sources: scope.sources,
+      projects: scope.projects,
+      agents: scope.agents,
+      exporters: scope.exporters,
+      exclude_subagents: true,
+      start: Date.parse(november.start),
+      end: Date.parse(november.end),
+    });
+    expect(chats.nodes).toEqual(heatmap.nodes);
+    expect(chats.selection).toEqual(heatmap.selection);
+    expect(chats.parameters).toEqual({ tz: november.timeZone, weekday: 2, hour: 16 });
+    expect(activityQuery(november, null, { ...scope, exporters: [] }).selection?.exporters).toEqual(
+      [],
+    );
+  });
+
   it("counts the person's prompts over the period, in its time zone, on its machines", () => {
     const query = activityQuery(november, sources);
     expect(query.selection).toEqual({

@@ -4,8 +4,9 @@
 // read-only Insights query, like the heatmap they are picked from.
 import type { InsightQuery, InsightResult } from "./insights";
 import { type AreaTag, type ChatRef, findChat, type ReflectionContext } from "./reflection";
-import type { MonthSources } from "./reflectionCharts";
+import { activityScope, type MonthSources } from "./reflectionCharts";
 import type { Period } from "./reflectionPeriod";
+import type { ReportDefinition } from "./reportDocuments";
 
 /** One chat in a sheet: where it opens, what it is called and a word on why it is listed. */
 export interface SheetChat {
@@ -87,11 +88,11 @@ export function hourChatsQuery(
   sources: MonthSources,
   weekday: number,
   hour: number,
+  scope?: ReportDefinition["scope"],
 ): InsightQuery {
   const local = "timezone($tz, m.created_at)";
   return {
-    ...(sources ? { nodes: [...new Set(sources.map((source) => source.node))] } : {}),
-    selection: { start: Date.parse(period.start), end: Date.parse(period.end) },
+    ...activityScope(period, sources, scope),
     sql: `SELECT c.id AS chat_id, c.node AS node_id, c.title, c.agent, count(*) AS hour_prompts\nFROM messages m\nJOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id\nWHERE m.role = 'user' AND m.has_dialogue AND m.origin = 'person'\n  AND m.created_at IS NOT NULL\n  AND extract(isodow FROM ${local}) = $weekday\n  AND extract(hour FROM ${local}) = $hour\nGROUP BY 1, 2, 3, 4\nORDER BY hour_prompts DESC, max(m.created_at) DESC\nLIMIT 50`,
     parameters: { tz: period.timeZone, weekday, hour },
   };
