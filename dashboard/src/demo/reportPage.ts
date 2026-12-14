@@ -24,7 +24,7 @@ const kinds: SectionKind[] = [
   "activity",
 ];
 
-export function reportContents(writeup: Wire["Writeup"]): SectionContent[] {
+function reportContents(writeup: Wire["Writeup"]): SectionContent[] {
   return [
     { kind: "summary", headline: writeup.headline, summary: writeup.summary },
     { kind: "topics", topics: writeup.topics },

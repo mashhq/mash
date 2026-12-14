@@ -30,7 +30,7 @@ const providers: Wire["Provider"][] = [
   "custom",
 ];
 
-export function integer(value: unknown, min: number, max: number): number {
+function integer(value: unknown, min: number, max: number): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value < min || value > max)
     throw new Error("Choose a number within the report's limits.");
   return value;

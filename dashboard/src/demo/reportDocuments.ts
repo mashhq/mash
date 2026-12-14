@@ -12,7 +12,7 @@ import { reportPage } from "./reportPage";
 const saved = new Map<string, SavedDocument>();
 let serial = 1;
 
-export function documentPage(report: SavedDocument, now: number): ReportPage {
+function documentPage(report: SavedDocument, now: number): ReportPage {
   const period = resolve(report.definition, now);
   const { context, example } = evidence(report.definition, period, now);
   const base = reportPage(
