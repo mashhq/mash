@@ -21,17 +21,67 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
     native_source(fixture, source);
     fixture.index().await.unwrap();
     let request = crate::chat_catalog::Request {
-        limit: 1,
+        limit: 10,
         ..Default::default()
     };
-    let old = post(fixture, 3, "chats", &request).await;
-    let status = old.status();
-    let body = old.text().await.unwrap();
-    assert!(status.is_success(), "{status}: {body}");
-    let page: crate::chat_catalog::Page = serde_json::from_str(&body).unwrap();
-    assert_eq!(page.chats.len(), 1);
-    assert_eq!(page.chats[0].chat_id, "native");
-    assert!(!body.contains("\"custom\""));
+    let query =
+        serde_json::json!({"query": "Hello", "intent": "exact-mention", "match_mode": "strict"});
+    // Protocol 3 is outside this service's window. Protocol 4 already knows
+    // custom agents, so both served protocols receive the mixed history.
+    for (path, body) in [
+        ("chats", serde_json::to_value(&request).unwrap()),
+        ("search", query.clone()),
+        ("analytics/source", serde_json::json!({})),
+    ] {
+        let old = post(fixture, 3, path, &body).await;
+        assert!(!old.status().is_success());
+        let error: crate::AppError = old.json().await.unwrap();
+        assert_eq!(error.error.kind, mash_model::ErrorKind::SchemaIncompatible);
+        assert!(error.error.message.contains("protocol 3"));
+    }
+    for version in [4, 5] {
+        let response = post(fixture, version, "chats", &request).await;
+        let status = response.status();
+        let body = response.text().await.unwrap();
+        assert!(status.is_success(), "{status}: {body}");
+        let page: crate::chat_catalog::Page = serde_json::from_str(&body).unwrap();
+        assert_eq!(page.chats.len(), 2);
+        assert!(page.chats.iter().any(|chat| chat.chat_id == "native"));
+        assert!(
+            page.chats
+                .iter()
+                .any(|chat| chat.provider == Provider::Custom)
+        );
+
+        let response = post(fixture, version, "search", &query).await;
+        let status = response.status();
+        let body = response.text().await.unwrap();
+        assert!(status.is_success(), "{status}: {body}");
+        let hits: crate::shared::protocol::Candidates = serde_json::from_str(&body).unwrap();
+        assert_eq!(hits.lexical.len(), 2);
+        assert!(hits.lexical.iter().any(|hit| hit.chat_id == "native"));
+        assert!(
+            hits.lexical
+                .iter()
+                .any(|hit| hit.provider == Provider::Custom)
+        );
+
+        let selection = crate::analytics::SourceQuery {
+            selection: Some(crate::analytics::Selection {
+                exporters: Some(vec!["reference".into()]),
+                ..Default::default()
+            }),
+            ..Default::default()
+        };
+        let response = post(fixture, version, "analytics/source", &selection).await;
+        let status = response.status();
+        let body = response.text().await.unwrap();
+        assert!(status.is_success(), "{status}: {body}");
+        let dataset: crate::analytics::Dataset = serde_json::from_str(&body).unwrap();
+        assert_eq!(dataset.chats.len(), 1);
+        assert_eq!(dataset.messages.len(), 5);
+        assert_eq!(dataset.chats[0].agent, Provider::Custom);
+    }
     let mixed = crate::chat_catalog::Request {
         agents: Some(crate::search_filter::Agents {
             providers: vec![Provider::Codex],
@@ -46,39 +96,6 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
         .await
         .unwrap();
     assert_eq!(page.chats.len(), 2);
-
-    let query =
-        serde_json::json!({"query": "Hello", "intent": "exact-mention", "match_mode": "strict"});
-    let old = post(fixture, 3, "search", &query).await;
-    let status = old.status();
-    let body = old.text().await.unwrap();
-    assert!(status.is_success(), "{status}: {body}");
-    let hits: crate::shared::protocol::Candidates = serde_json::from_str(&body).unwrap();
-    assert_eq!(hits.lexical.len(), 1);
-    assert_eq!(hits.lexical[0].chat_id, "native");
-    assert!(!body.contains("\"custom\""));
-
-    let request = crate::analytics::SourceQuery::default();
-    let old = post(fixture, 3, "analytics/source", &request).await;
-    assert!(!old.status().is_success());
-    let error: crate::AppError = old.json().await.unwrap();
-    assert_eq!(error.error.kind, mash_model::ErrorKind::SchemaIncompatible);
-    assert!(error.error.message.contains("Upgrade Mash"));
-    let request = crate::analytics::SourceQuery {
-        selection: Some(crate::analytics::Selection {
-            exporters: Some(vec!["reference".into()]),
-            ..Default::default()
-        }),
-        ..Default::default()
-    };
-    let current = post(fixture, 4, "analytics/source", &request).await;
-    let status = current.status();
-    let body = current.text().await.unwrap();
-    assert!(status.is_success(), "{status}: {body}");
-    let dataset: crate::analytics::Dataset = serde_json::from_str(&body).unwrap();
-    assert_eq!(dataset.chats.len(), 1);
-    assert_eq!(dataset.messages.len(), 5);
-    assert_eq!(dataset.chats[0].agent, Provider::Custom);
 }
 
 fn native_source(fixture: &Fixture, source: &Path) {

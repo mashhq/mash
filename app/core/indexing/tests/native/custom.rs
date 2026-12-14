@@ -232,8 +232,7 @@ async fn native_postgres_custom_sdk_snapshots_preserve_namespaces_coverage_tools
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and Qdrant via MASH_TEST_* endpoints"]
-async fn native_postgres_custom_sdk_append_is_searchable_only_after_commit_and_filters_old_clients()
-{
+async fn native_postgres_custom_sdk_append_is_searchable_only_after_commit_and_checks_protocols() {
     let dir = tempfile::tempdir().unwrap();
     let root = dir.path().join("inbox");
     let path = write(&root, "reference", "append.jsonl", LOG);
