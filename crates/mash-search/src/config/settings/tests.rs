@@ -62,7 +62,7 @@ fn the_assistant_can_be_set_up_with_a_key_saved_under_its_variable() {
     assert!(!updated.contains("sk-1"));
     // A file that already names the key's variable keeps that name.
     let named = format!(
-        "{}\n[assistant]\nbase_url = 'https://x.test/v1'\ntoken_env = 'KEY'\nmodel = 'a/b'\nenabled = false\n",
+        "{}\n[assistant]\nbase_url = 'https://x.test/v1'\ntoken_env = 'KEY'\nmodel = 'a/b'\nreasoning_effort = 'low'\nenabled = false\n",
         file()
     );
     let (_, name) = assistant_revision(
@@ -81,6 +81,14 @@ fn the_assistant_can_be_set_up_with_a_key_saved_under_its_variable() {
     };
     let (updated, _) = assistant_revision(&named, &key_only, unset).unwrap();
     assert!(updated.contains("https://x.test/v1") && updated.contains("a/b"));
+    assert_eq!(
+        super::super::document::parse_document(updated.as_bytes())
+            .unwrap()
+            .assistant
+            .unwrap()
+            .reasoning_effort,
+        Some(super::super::ReasoningEffort::Low)
+    );
     let view = describe(Path::new("/c.toml"), &updated, &detected()).unwrap();
     assert_eq!(
         view.assistant.map(|assistant| assistant.enabled),

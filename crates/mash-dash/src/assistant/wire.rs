@@ -58,4 +58,24 @@ pub(crate) struct Completion<'a> {
     pub(crate) tool_choice: &'static str,
     pub(crate) stream: bool,
     pub(crate) max_tokens: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) reasoning_effort: Option<crate::config::ReasoningEffort>,
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn unspecified_reasoning_is_not_sent_to_the_service() {
+        let request = super::Completion {
+            model: "fixture/model",
+            messages: &[],
+            tools: &[],
+            tool_choice: "auto",
+            stream: false,
+            max_tokens: 24_000,
+            reasoning_effort: None,
+        };
+        let value = serde_json::to_value(request).unwrap();
+        assert!(value.get("reasoning_effort").is_none());
+    }
 }

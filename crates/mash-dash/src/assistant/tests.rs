@@ -102,7 +102,7 @@ async fn paced_fixture(
         // Any variable that is always set stands in for the key.
         let _ = write!(
             config,
-            "[assistant]\nbase_url = 'http://{}/api/v1/'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'test/model'\n",
+            "[assistant]\nbase_url = 'http://{}/api/v1/'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'test/model'\nreasoning_effort = 'low'\n",
             listener.local_addr().unwrap()
         );
         let record = asked.clone();
@@ -516,6 +516,10 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
         assert!(reqwest::get(&models).await.unwrap().status().is_success());
     }
     assert_eq!(fixture.asked.lock().unwrap()[0].1["model"], "another/model");
+    assert_eq!(
+        fixture.asked.lock().unwrap()[0].1["reasoning_effort"],
+        "low"
+    );
 }
 
 #[tokio::test]

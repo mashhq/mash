@@ -25,7 +25,7 @@ mod usage;
 
 pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
-pub use assistant::Assistant;
+pub use assistant::{Assistant, ReasoningEffort};
 pub use connection::{ConnectionState, ServerConnection};
 pub use decisions::{DecisionService, Decisions};
 pub use document::validate_identifier;

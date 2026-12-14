@@ -19,9 +19,21 @@ pub struct Assistant {
     /// usually stronger, one than `model`, which answers chat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reflection_model: Option<String>,
+    /// Optional reasoning effort shared by Mashy's model requests.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reasoning_effort: Option<ReasoningEffort>,
     /// False keeps the assistant off while its service stays configured.
     #[serde(default = "on")]
     pub enabled: bool,
+}
+
+/// Portable effort levels understood by compatible model services.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReasoningEffort {
+    Low,
+    Medium,
+    High,
 }
 
 const fn on() -> bool {
@@ -81,6 +93,7 @@ mod tests {
             token_env: token_env.into(),
             model: model.into(),
             reflection_model: None,
+            reasoning_effort: None,
             enabled: true,
         }
     }
@@ -115,6 +128,18 @@ mod tests {
         let parsed = super::super::document::parse_document(with.as_bytes()).unwrap();
         let assistant = parsed.assistant.unwrap();
         assert_eq!(assistant.model, "a/b");
+        assert_eq!(assistant.reasoning_effort, None);
+        for (name, effort) in [
+            ("low", super::ReasoningEffort::Low),
+            ("medium", super::ReasoningEffort::Medium),
+            ("high", super::ReasoningEffort::High),
+        ] {
+            let configured = format!("{with}reasoning_effort = '{name}'\n");
+            let parsed = super::super::document::parse_document(configured.as_bytes()).unwrap();
+            assert_eq!(parsed.assistant.unwrap().reasoning_effort, Some(effort));
+        }
+        let invalid = format!("{with}reasoning_effort = 'unbounded'\n");
+        assert!(super::super::document::parse_document(invalid.as_bytes()).is_err());
         // The assistant is on unless the file says otherwise.
         assert!(assistant.enabled);
         let off = format!("{with}enabled = false\n");

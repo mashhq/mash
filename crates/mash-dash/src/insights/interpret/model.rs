@@ -25,6 +25,8 @@ struct Completion<'a> {
     messages: [Message<'a>; 2],
     stream: bool,
     max_tokens: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_effort: Option<crate::config::ReasoningEffort>,
 }
 
 #[derive(Serialize)]
@@ -135,6 +137,7 @@ pub(in crate::insights) async fn ask(
             ],
             stream: false,
             max_tokens,
+            reasoning_effort: assistant.reasoning_effort,
         })
         .send()
         .await

@@ -176,6 +176,12 @@ streaming.
   writes them.
 - `enabled = false` switches Mashy off while keeping the rest of the table.
   It is on when the line is left out.
+- `reasoning_effort` (optional) accepts `"low"`, `"medium"` or `"high"` for
+  services and models that support it. It applies to chat, reflections,
+  summaries and Insights interpretation. For example, add
+  `reasoning_effort = "low"` when a reasoning model spends too much of its
+  reply allowance thinking. Leaving it out keeps the service's default.
+  This does not increase Mashy's token limits or retry a failed request.
 
 Mashy is off unless the table is present and the key is set. A key in your
 environment does not turn it on by itself. Once the table is there, the

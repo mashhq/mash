@@ -157,6 +157,19 @@ pub(super) struct Turn {
 #[derive(Deserialize)]
 struct Response {
     choices: Vec<Choice>,
+    usage: Option<Usage>,
+}
+
+#[derive(Deserialize)]
+struct Usage {
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
+    completion_tokens_details: Option<CompletionDetails>,
+}
+
+#[derive(Deserialize)]
+struct CompletionDetails {
+    reasoning_tokens: Option<u64>,
 }
 
 #[derive(Deserialize)]
@@ -209,6 +222,7 @@ pub(super) async fn exchange(
             tool_choice: if look { "auto" } else { "none" },
             stream: false,
             max_tokens: MAX_REPLY_TOKENS,
+            reasoning_effort: assistant.reasoning_effort,
         })
         .send()
         .await
@@ -241,6 +255,29 @@ fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
         || AppError::configuration("The model's reply was unreadable. It was not retried.");
     let response: Response = serde_json::from_slice(bytes).map_err(|_| unreadable())?;
     let [choice]: [Choice; 1] = response.choices.try_into().map_err(|_| unreadable())?;
+    // Only counts and the completion status: never history, replies or reasoning text.
+    tracing::info!(
+        finish = choice.finish_reason.as_deref().unwrap_or("none"),
+        prompt_tokens = response
+            .usage
+            .as_ref()
+            .and_then(|usage| usage.prompt_tokens),
+        completion_tokens = response
+            .usage
+            .as_ref()
+            .and_then(|usage| usage.completion_tokens),
+        reasoning_tokens = response
+            .usage
+            .as_ref()
+            .and_then(|usage| usage.completion_tokens_details.as_ref())
+            .and_then(|details| details.reasoning_tokens),
+        text_chars = choice
+            .message
+            .content
+            .as_ref()
+            .map_or(0, |text| text.chars().count()),
+        "reflection_model_reply"
+    );
     if choice.finish_reason.as_deref() == Some("length") {
         return Err(AppError::configuration(CUT_OFF));
     }
@@ -267,4 +304,40 @@ fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
         calls,
         finish_reason,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn cut_off_replies_log_usage_without_logging_content() {
+        let (bytes, dispatcher) = mash_app::observability::test_support::capture();
+        let response = br#"{"choices":[{"message":{"content":"private answer","reasoning":"private thinking"},"finish_reason":"length"}],"usage":{"prompt_tokens":1200,"completion_tokens":24000,"completion_tokens_details":{"reasoning_tokens":23900}}}"#;
+        tracing::dispatcher::with_default(&dispatcher, || {
+            assert!(super::turn(response).is_err());
+        });
+        let bytes = bytes.lock().unwrap();
+        let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(log["fields"]["finish"], "length");
+        assert_eq!(log["fields"]["prompt_tokens"], 1200);
+        assert_eq!(log["fields"]["completion_tokens"], 24000);
+        assert_eq!(log["fields"]["reasoning_tokens"], 23900);
+        assert!(!String::from_utf8_lossy(&bytes).contains("private"));
+    }
+
+    #[test]
+    fn missing_usage_stays_unknown_in_the_log() {
+        let (bytes, dispatcher) = mash_app::observability::test_support::capture();
+        tracing::dispatcher::with_default(&dispatcher, || {
+            assert!(
+                super::turn(
+                    br#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"#
+                )
+                .is_ok()
+            );
+        });
+        let bytes = bytes.lock().unwrap();
+        let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert!(log["fields"].get("completion_tokens").is_none());
+        assert!(log["fields"].get("reasoning_tokens").is_none());
+    }
 }

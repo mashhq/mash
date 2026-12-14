@@ -208,6 +208,9 @@ fn assistant_revision(
             configured.as_ref().map(|assistant| &assistant.model),
             "model",
         )?,
+        reasoning_effort: configured
+            .as_ref()
+            .and_then(|assistant| assistant.reasoning_effort),
         reflection_model: configured.and_then(|assistant| assistant.reflection_model),
         enabled: true,
     };

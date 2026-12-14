@@ -592,39 +592,6 @@ impl Links {
     }
 }
 
-/// Sends the conversation to the model's service, once: a request that may
-/// have been billed is never sent again.
-async fn send(
-    assistant: &Assistant,
-    token: &str,
-    messages: &[Message],
-    tools: &[Tool],
-) -> Result<reqwest::Response, Stop> {
-    let unreachable = || failed(Reason::Unreachable, "Couldn’t reach the model.");
-    let client = CLIENT.as_ref().map_err(|_| unreachable())?;
-    let request = client
-        .post(assistant.endpoint())
-        .bearer_auth(token)
-        .timeout(DEADLINE)
-        .json(&Completion {
-            model: &assistant.model,
-            messages,
-            tools,
-            tool_choice: "auto",
-            stream: true,
-            max_tokens: MAX_REPLY_TOKENS,
-        });
-    let response = request.send().await.map_err(|error| {
-        tracing::warn!(
-            timeout = error.is_timeout(),
-            connect = error.is_connect(),
-            "assistant_model_unreachable"
-        );
-        unreachable()
-    })?;
-    Ok(response)
-}
-
 /// One reply from the model. Its text goes to the browser as it arrives; the
 /// lookups it asks for are returned with it, and whether the reply was cut
 /// off at its length limit.
@@ -750,6 +717,8 @@ mod docs;
 pub(crate) mod lookups;
 mod reflecting;
 mod reply;
+mod request;
+use request::send;
 mod wire;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};

@@ -213,6 +213,8 @@ struct Completion<'a> {
     messages: &'a [Message],
     stream: bool,
     max_tokens: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    reasoning_effort: Option<crate::config::ReasoningEffort>,
 }
 
 #[derive(Deserialize)]
@@ -250,6 +252,7 @@ async fn exchange(
             messages,
             stream: false,
             max_tokens: MAX_REPLY_TOKENS,
+            reasoning_effort: assistant.reasoning_effort,
         })
         .send()
         .await
