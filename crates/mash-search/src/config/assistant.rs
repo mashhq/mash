@@ -19,6 +19,9 @@ pub struct Assistant {
     /// usually stronger, one than `model`, which answers chat.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reflection_model: Option<String>,
+    /// Reply tokens per reflection request, including reasoning; defaults to 24,000.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reflection_max_tokens: Option<u32>,
     /// Optional reasoning effort shared by Mashy's model requests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
@@ -44,6 +47,11 @@ const fn on() -> bool {
 impl Assistant {
     pub fn validate(&self) -> Result<(), AppError> {
         super::embeddings::validate_service(&self.base_url, &self.token_env, "assistant")?;
+        if !(1..=100_000).contains(&self.reflection_max_tokens()) {
+            return Err(AppError::configuration(
+                "assistant reflection_max_tokens must be between 1 and 100000",
+            ));
+        }
         if self.model.trim().is_empty() || self.model.len() > 200 {
             return Err(AppError::configuration(
                 "assistant model must be a name of at most 200 characters",
@@ -64,6 +72,11 @@ impl Assistant {
     /// The model that writes reflections: `reflection_model`, or `model`.
     pub fn reflection_model(&self) -> &str {
         self.reflection_model.as_deref().unwrap_or(&self.model)
+    }
+
+    /// The output allowance for each reflection request, including reasoning.
+    pub fn reflection_max_tokens(&self) -> u32 {
+        self.reflection_max_tokens.unwrap_or(24_000)
     }
 
     /// The API key: the variable `token_env` names, or the copy saved for it
@@ -94,6 +107,7 @@ mod tests {
             token_env: token_env.into(),
             model: model.into(),
             reflection_model: None,
+            reflection_max_tokens: None,
             reasoning_effort: None,
             enabled: true,
         }
@@ -120,6 +134,34 @@ mod tests {
             assistant("https://example.com/v1", "KEY", " "),
         ] {
             assert!(refused.validate().is_err(), "{refused:?}");
+        }
+    }
+
+    #[test]
+    fn reflection_allowance_is_optional_and_bounded() {
+        let text = "version = 1\nproviders = {}\n[assistant]\nbase_url = 'https://x.test/v1'\ntoken_env = 'KEY'\nmodel = 'a/b'\n";
+        let parse = |text: &str| super::super::document::parse_document(text.as_bytes());
+        assert_eq!(
+            parse(text)
+                .unwrap()
+                .assistant
+                .unwrap()
+                .reflection_max_tokens(),
+            24_000
+        );
+        for tokens in [1, 24_000, 100_000] {
+            let configured = format!("{text}reflection_max_tokens = {tokens}\n");
+            assert_eq!(
+                parse(&configured)
+                    .unwrap()
+                    .assistant
+                    .unwrap()
+                    .reflection_max_tokens(),
+                tokens
+            );
+        }
+        for tokens in ["0", "100001", "-1", "1.5", "'100000'"] {
+            assert!(parse(&format!("{text}reflection_max_tokens = {tokens}\n")).is_err());
         }
     }
 

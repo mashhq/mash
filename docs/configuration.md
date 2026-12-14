@@ -184,6 +184,14 @@ streaming.
   budgets; use `"none"` to disable reasoning when the model supports it.
   Leaving it out keeps the service's default.
   This does not increase Mashy's token limits or retry a failed request.
+- `reflection_max_tokens` (optional) sets the reply allowance for each monthly
+  reflection request, including reasoning. It defaults to `24000` and accepts
+  `1` through `100000`. For example, `reflection_max_tokens = 100000` gives a
+  reasoning model more room to think and write. A larger allowance can cost
+  more; it applies separately to lookup replies, the draft and any correction,
+  rather than limiting the whole month's total. The five-minute request timeout
+  grows proportionally above 24,000 tokens, to 20 minutes 50 seconds at 100,000.
+  Chat, summaries and Insights interpretation keep their existing limits.
 
 Mashy is off unless the table is present and the key is set. A key in your
 environment does not turn it on by itself. Once the table is there, the

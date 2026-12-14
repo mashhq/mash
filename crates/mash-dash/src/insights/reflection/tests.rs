@@ -486,7 +486,11 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     let fixture = fixture(Mode::Writes, true).await;
     let path = fixture.state.paths.config.as_ref().unwrap();
     let original = std::fs::read_to_string(path).unwrap();
-    std::fs::write(path, format!("{original}\nreasoning_effort = 'none'\n")).unwrap();
+    std::fs::write(
+        path,
+        format!("{original}\nreasoning_effort = 'low'\nreflection_max_tokens = 100000\n"),
+    )
+    .unwrap();
     let reflection = generate(&fixture.state, november(), Asked::ByReader)
         .await
         .unwrap();
@@ -495,8 +499,8 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     let asked = fixture.asked.lock().unwrap()[0].clone();
     assert_eq!(asked["model"], "fixture/model");
     assert_eq!(asked["stream"], false);
-    assert_eq!(asked["max_tokens"], 24_000);
-    assert_eq!(asked["reasoning_effort"], "none");
+    assert_eq!(asked["max_tokens"], 100_000);
+    assert_eq!(asked["reasoning_effort"], "low");
     // Two lookups are offered, and nothing else.
     let tools: Vec<&str> = asked["tools"]
         .as_array()

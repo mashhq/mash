@@ -17,12 +17,17 @@ use std::time::Duration;
 
 /// The largest context sent: it is bounded well below this.
 pub(super) const MAX_INPUT: usize = 512 * 1024;
-/// Tokens of one reply, with room for a model that reasons before it writes.
-const MAX_REPLY_TOKENS: u32 = 24_000;
 /// The whole response, with the reasoning some services return beside it.
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
-/// One exchange: a reasoning model writing a month takes minutes.
-const EXCHANGE: Duration = Duration::from_secs(300);
+/// Keep the five-minute default, scaling with an explicitly larger allowance.
+/// Configuration caps the allowance at 100,000 tokens (20 minutes 50 seconds).
+fn exchange_timeout(tokens: u32) -> Duration {
+    Duration::from_secs(
+        (u64::from(tokens.min(100_000)) * 300)
+            .div_ceil(24_000)
+            .max(300),
+    )
+}
 const CUT_OFF: &str = "Mashy ran out of room before finishing the reflection. Nothing was saved, and it was not retried.";
 const NO_CREDITS: &str = "The model service needs more credits before Mashy can write. Nothing was saved, and it was not retried.";
 
@@ -214,14 +219,14 @@ pub(super) async fn exchange(
     let mut response = client
         .post(assistant.endpoint())
         .bearer_auth(token)
-        .timeout(EXCHANGE)
+        .timeout(exchange_timeout(assistant.reflection_max_tokens()))
         .json(&Completion {
             model: assistant.reflection_model(),
             messages,
             tools,
             tool_choice: if look { "auto" } else { "none" },
             stream: false,
-            max_tokens: MAX_REPLY_TOKENS,
+            max_tokens: assistant.reflection_max_tokens(),
             reasoning_effort: assistant.reasoning_effort,
         })
         .send()
@@ -308,6 +313,19 @@ fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn reflection_timeout_scales_with_the_allowance_and_stays_bounded() {
+        for (tokens, seconds) in [
+            (1, 300),
+            (24_000, 300),
+            (32_000, 400),
+            (100_000, 1250),
+            (u32::MAX, 1250),
+        ] {
+            assert_eq!(super::exchange_timeout(tokens).as_secs(), seconds);
+        }
+    }
+
     #[test]
     fn cut_off_replies_log_usage_without_logging_content() {
         let (bytes, dispatcher) = mash_app::observability::test_support::capture();
