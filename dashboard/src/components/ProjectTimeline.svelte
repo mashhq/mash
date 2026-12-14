@@ -120,7 +120,7 @@ async function zoomTo(value: string): Promise<void> {
     </div>
     <div class="actions">
       <button class="btn" type="button" onclick={onback}>New timeline</button>
-      <button class="btn" type="button" onclick={onsave}>Save view</button>
+      <button class="btn" type="button" onclick={onsave}>Save chart</button>
     </div>
   </header>
   <div class="scope-controls">
@@ -147,7 +147,7 @@ async function zoomTo(value: string): Promise<void> {
   {#if !timeline}
     <div class="empty">
       <h3>Refresh to build a project timeline</h3>
-      <p>This saved view predates project phases.</p>
+      <p>This saved chart predates project phases.</p>
       <button class="btn p" type="button" disabled={busy} onclick={() => changeInterval("day")}>
         Build timeline
       </button>

@@ -39,9 +39,9 @@ test("project timeline selects evidence, zooms, saves labels and clears changed 
   await details.getByLabel("Phase label").fill("Architecture exploration");
   await details.getByRole("button", { name: "Apply label" }).click();
   await expect(details.getByRole("heading", { name: "Architecture exploration" })).toBeVisible();
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByRole("dialog").getByLabel("Name", { exact: true }).fill("Project phases");
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   await expect(page.getByText(/Saved “Project phases”/)).toBeVisible();
   await page.getByRole("button", { name: "New timeline" }).click();
   await page.getByRole("button", { name: "Open", exact: true }).click();
