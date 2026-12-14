@@ -149,7 +149,10 @@ export interface Topic {
  * their chats are in, if most are in one. Mash counts the shares; the model
  * only names.
  */
-export function topicsOf(context: ReflectionContext, writeup: ReflectionWriteup): Topic[] {
+export function topicsOf(
+  context: ReflectionContext,
+  writeup: Pick<ReflectionWriteup, "topics">,
+): Topic[] {
   const topics = writeup.topics.map((topic) => {
     const chats = topic.chats.flatMap((ref) => findChat(context, ref) ?? []);
     const repositories = new Map<string, number>();
