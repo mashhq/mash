@@ -257,6 +257,7 @@ fn pushback() -> reflection::Pushback {
 async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
     let kept = serde_json::from_str::<Value>(FIXTURE).unwrap();
     let request = Request::ReflectionScored(Box::new(reflection::Scored {
+        scope: None,
         nodes: Some(vec!["laptop".into()]),
         period: reflection::period(&options()).unwrap(),
         pushback: pushback(),
@@ -290,6 +291,8 @@ async fn scores_are_sent_with_a_fresh_read_never_answered_from_kept_facts() {
 #[tokio::test]
 async fn candidate_prompts_are_read_from_the_periods_dialogue() {
     let request = Request::ReflectionPrompts(Box::new(reflection::Prompts {
+        scope: None,
+        expected_source_revision: None,
         nodes: None,
         period: reflection::period(&options()).unwrap(),
         limit: 6000,
@@ -309,6 +312,40 @@ async fn candidate_prompts_are_read_from_the_periods_dialogue() {
     assert_eq!(runtime["limit"], 6000);
     assert_eq!(runtime["scorer"], "pushback-1");
     assert_eq!(runtime["period"]["time_zone"], "America/New_York");
+}
+
+#[tokio::test]
+async fn scoped_candidates_keep_every_filter_and_check_the_report_revision() {
+    let prepared = super::document_sections_tests::prepared();
+    let scope = prepared.report.definition.scope;
+    let request = Request::ReflectionPrompts(Box::new(reflection::Prompts {
+        scope: Some(scope.clone()),
+        expected_source_revision: Some(revision()),
+        nodes: Some(vec!["ignored-outside-report".into()]),
+        period: prepared.period,
+        limit: 6000,
+        scorer: Some("pushback-1".into()),
+    }));
+    let (_, seen) = serve(request, Mock::default()).await;
+    assert_eq!(
+        seen.iter().map(|(name, _)| *name).collect::<Vec<_>>(),
+        ["revision", "source", "runtime", "revision"]
+    );
+    assert_eq!(seen[0].1["nodes"], json!(["daikon"]));
+    assert_eq!(seen[3].1["nodes"], json!(["daikon"]));
+    let source = &seen[1].1;
+    for (name, value) in [
+        ("projects", json!(["mash"])),
+        ("agents", json!(["codex"])),
+        ("exporters", json!(["hermes-engineer"])),
+        ("sources", json!(["source-a"])),
+    ] {
+        assert_eq!(source["selection"][name], value);
+    }
+    assert_eq!(source["selection"]["start"], 1_793_505_600_000_i64);
+    assert_eq!(source["selection"]["end"], 1_796_101_200_000_i64);
+    assert_eq!(seen[2].1["scope"], serde_json::to_value(scope).unwrap());
+    assert_eq!(seen[2].1["nodes"], json!(["daikon"]));
 }
 
 #[tokio::test]

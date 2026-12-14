@@ -78,13 +78,17 @@ pub(super) async fn scored(
     configuration: &ResolvedConfig,
     request: Scored,
 ) -> Result<Reflection, AppError> {
+    let nodes = request
+        .scope
+        .as_ref()
+        .map_or(request.nodes, |scope| scope.nodes.clone());
     reflect(
         configuration,
-        request.nodes,
+        nodes,
         request.period,
         None,
         Some(Box::new(request.pushback)),
-        None,
+        request.scope,
     )
     .await
 }
@@ -147,21 +151,32 @@ pub(super) async fn prompts(
     configuration: &ResolvedConfig,
     request: Prompts,
 ) -> Result<Candidates, AppError> {
-    let (options, selection) = reading(&request.period, None)?;
-    let dataset = super::source(configuration, request.nodes.clone(), Some(selection)).await?;
-    runtime::invoke(
+    let nodes = request
+        .scope
+        .as_ref()
+        .map_or(request.nodes, |scope| scope.nodes.clone());
+    let (options, selection) = reading(&request.period, request.scope.as_ref())?;
+    if let Some(expected) = &request.expected_source_revision {
+        super::current(configuration, nodes.clone(), expected).await?;
+    }
+    let dataset = super::source(configuration, nodes.clone(), Some(selection)).await?;
+    let result = runtime::invoke(
         configuration,
         ProcessRequest::ReflectionPrompts {
-            scope: None,
+            scope: request.scope,
             dataset,
             period: request.period,
             limit: request.limit,
-            nodes: request.nodes,
+            nodes: nodes.clone(),
             scorer: request.scorer,
         },
         options.limits.timeout_ms,
     )
-    .await
+    .await?;
+    if let Some(expected) = &request.expected_source_revision {
+        super::current(configuration, nodes, expected).await?;
+    }
+    Ok(result)
 }
 
 /// Check a writeup against its period's history and keep it.
@@ -186,6 +201,9 @@ fn reading(
     period: &Period,
     scope: Option<&super::documents::Scope>,
 ) -> Result<(analysis::Options, analytics::Selection), AppError> {
+    if let Some(scope) = scope {
+        scope.validate()?;
+    }
     let options = analysis::Options {
         selection: scope.map_or_else(
             || analysis::Selection {
@@ -229,7 +247,7 @@ async fn reflect(
         .map(|scope| scope.memory_scope(&period))
         .transpose()?
         .flatten();
-    let held = memory::read(configuration, nodes.clone(), &period, memory_scope).await;
+    let held = memory::read(configuration, nodes.clone(), &period, memory_scope.clone()).await;
     let mut before = named(
         fingerprint::fingerprint(
             configuration,
@@ -266,7 +284,7 @@ async fn reflect(
     let expected = dataset.source_revision.clone();
     let interruptions =
         interruptions(configuration, nodes.clone(), &period, query_scope.clone()).await?;
-    let memory = memory::read(configuration, nodes.clone(), &period, query_scope.clone()).await;
+    let memory = memory::read(configuration, nodes.clone(), &period, memory_scope).await;
     // Keep the facts only under a fingerprint that held while they were read.
     let fingerprint = match before {
         Some(before) => named(

@@ -10,6 +10,8 @@ use axum::{
 use mash_app::core::insights::documents::ReportSectionKind;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
+#[path = "scoring_tests.rs"]
+mod scoring_tests;
 
 #[derive(Clone, Copy)]
 pub(in crate::insights) enum Mode {
@@ -41,6 +43,9 @@ async fn answer(
         .iter()
         .filter(|(path, _)| path == "/chat/completions")
         .count();
+    if let Some(answer) = scoring_tests::answer(&server, path, &request) {
+        return answer;
+    }
     let result = match path {
         "/chat/completions" => {
             if matches!(server.mode, Mode::Fails) {
@@ -113,6 +118,8 @@ pub(in crate::insights) async fn fixture(mode: Mode) -> Fixture {
         read: Arc::default(),
     };
     let app = Router::new()
+        .route("/decide", post(answer))
+        .route("/v1/analytics/revision", post(answer))
         .route("/chat/completions", post(answer))
         .route("/v1/analytics/source", post(answer))
         .route("/v1/analytics/query", post(answer))

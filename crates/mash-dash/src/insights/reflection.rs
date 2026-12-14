@@ -282,7 +282,8 @@ async fn generate(
     }
     // Friction is counted only when a month is written, never on a page view.
     if let Some(decisions) = &configuration.decisions {
-        current = decisions::judge(state, month, decisions, current).await?;
+        current.context =
+            Box::new(decisions::judge(state, month, decisions, *current.context, None).await?);
     }
     // Wait for a free turn with the model rather than fail: the page asks
     // without the reader clicking, and the questions ahead are bounded.

@@ -42,6 +42,8 @@ const MAX_PERIOD_DAYS: i64 = 366;
 pub(crate) struct Writings {
     months: Mutex<HashMap<Key, Writing>>,
     pub(in crate::insights) reports: crate::insights::documents::writing::Runs,
+    /// Two sections may start together; serialize scoring so the second reuses paid results.
+    pub(in crate::insights) scoring: tokio::sync::Mutex<()>,
 }
 
 impl Writings {

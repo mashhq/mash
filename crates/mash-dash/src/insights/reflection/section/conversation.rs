@@ -30,13 +30,15 @@ pub(in crate::insights) async fn write_bounded(
     tokens: u32,
     lookups: usize,
 ) -> Result<document_sections::SectionResult, AppError> {
-    let (_, assistant, token) = crate::insights::assistant(state).await?;
-    let context = &page.data.context;
-    if context.chats.is_empty() {
+    if page.data.context.chats.is_empty() {
         return Err(AppError::usage(
             "This report has no citable chats in its selected period.",
         ));
     }
+    let scored = super::scoring::prepare(state, page).await?;
+    let page = scored.as_ref().unwrap_or(page);
+    let (_, assistant, token) = crate::insights::assistant(state).await?;
+    let context = &page.data.context;
     let input =
         topics::numbered(context).map_err(|_| AppError::internal("encode report context"))?;
     if input.len() > model::MAX_INPUT {

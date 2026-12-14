@@ -46,6 +46,8 @@ pub enum Skipped {
 pub struct Scored {
     #[serde(default)]
     pub nodes: Option<Vec<String>>,
+    #[serde(default)]
+    pub scope: Option<super::super::documents::Scope>,
     pub period: Period,
     pub pushback: Pushback,
 }
@@ -56,6 +58,10 @@ pub struct Scored {
 pub struct Prompts {
     #[serde(default)]
     pub nodes: Option<Vec<String>>,
+    #[serde(default)]
+    pub scope: Option<super::super::documents::Scope>,
+    #[serde(default)]
+    pub expected_source_revision: Option<String>,
     pub period: Period,
     pub limit: u32,
     /// The scorer about to judge them: candidates whose kept score by it

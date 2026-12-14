@@ -22,7 +22,7 @@ pub struct ChatRef {
     pub chat_id: String,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct MessageRef {
     pub source_id: String,
@@ -222,7 +222,7 @@ pub struct Interruptions {
     pub chats: u64,
 }
 
-#[derive(Debug, Clone, Default, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SignalCount {
     pub prompts: u64,
@@ -241,7 +241,7 @@ pub enum FrictionUnmeasured {
 }
 
 /// Pushback in chats a person began, as a decision service judged it.
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FrictionFacts {
     pub service: DecisionService,
@@ -257,7 +257,7 @@ pub struct FrictionFacts {
     pub sample: Vec<FrictionPrompt>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct FrictionPrompt {
     #[serde(rename = "ref")]

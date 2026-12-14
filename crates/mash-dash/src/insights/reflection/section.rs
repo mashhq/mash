@@ -3,6 +3,7 @@ use super::{areas, topics};
 use mash_app::core::insights::{document_sections, reflection};
 use serde::Deserialize;
 mod conversation;
+mod scoring;
 #[cfg(test)]
 pub(in crate::insights) mod tests;
 pub(in crate::insights) use conversation::{correctable, write, write_bounded};

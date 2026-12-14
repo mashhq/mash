@@ -45,14 +45,15 @@ pub(super) async fn judge(
     state: &Dash,
     period: reflection::Period,
     decisions: &Decisions,
-    current: reflection::Reflection,
-) -> Result<reflection::Reflection, AppError> {
+    current: reflection::Context,
+    scope: Option<insights::documents::Scope>,
+) -> Result<reflection::Context, AppError> {
     let started = std::time::Instant::now();
     let mut tally = Tally {
         step: "start",
         ..Tally::default()
     };
-    let result = judged(state, period, decisions, current, &mut tally).await;
+    let result = judged(state, period, decisions, current, scope, &mut tally).await;
     let elapsed_ms = mash_model::progress::milliseconds(started);
     match &result {
         Ok(reflection) => tracing::info!(
@@ -63,7 +64,6 @@ pub(super) async fn judge(
             scores = tally.scores,
             input_tokens = tally.input_tokens,
             pushback = reflection
-                .context
                 .friction
                 .as_ref()
                 .map(|friction| friction.pushback.prompts),
@@ -91,9 +91,10 @@ async fn judged(
     state: &Dash,
     period: reflection::Period,
     decisions: &Decisions,
-    current: reflection::Reflection,
+    current: reflection::Context,
+    scope: Option<insights::documents::Scope>,
     tally: &mut Tally,
-) -> Result<reflection::Reflection, AppError> {
+) -> Result<reflection::Context, AppError> {
     let scorer = scorer(decisions);
     let limit = decisions.max_prompts_per_month;
     tally.step = "prompts";
@@ -101,6 +102,8 @@ async fn judged(
         state,
         insights::Request::ReflectionPrompts(Box::new(reflection::Prompts {
             nodes: None,
+            expected_source_revision: scope.as_ref().map(|_| current.source_revision.clone()),
+            scope: scope.clone(),
             period: period.clone(),
             limit,
             scorer: Some(scorer.clone()),
@@ -118,41 +121,13 @@ async fn judged(
     if !over
         && found.candidates.is_empty()
         && found.dropped == 0
-        && carries(&current.context, &scorer, false)
+        && carries(&current, &scorer, false)
     {
         tally.step = "already_scored";
         return Ok(current);
     }
     tally.step = "score";
-    let Scoring { pushback, stopped } = if over || found.candidates.is_empty() {
-        Scoring {
-            pushback: Pushback {
-                service: decisions.service,
-                model: decisions.model.clone(),
-                scorer,
-                threshold: THRESHOLD,
-                input_tokens: 0,
-                scores: Vec::new(),
-                skipped: over.then_some(Skipped::TooManyPrompts),
-            },
-            stopped: None,
-        }
-    } else {
-        let token = decisions.token().ok_or_else(|| {
-            AppError::configuration(format!(
-                "Set the decision service's key in {} or remove [decisions] to write without friction counts.",
-                decisions.token_env
-            ))
-        })?;
-        score(
-            &endpoint(decisions),
-            &token,
-            decisions,
-            found.candidates,
-            REQUEST_DEADLINE,
-        )
-        .await
-    };
+    let Scoring { pushback, stopped } = score_candidates(decisions, *found, scorer, over).await?;
     tally.scores = pushback.scores.len();
     tally.input_tokens = pushback.input_tokens;
     if let Some(refusal) = stopped
@@ -167,6 +142,7 @@ async fn judged(
         state,
         insights::Request::ReflectionScored(Box::new(reflection::Scored {
             nodes: None,
+            scope,
             period,
             pushback,
         })),
@@ -195,7 +171,43 @@ async fn judged(
         ));
     }
     tally.step = "kept";
-    Ok(*reflection)
+    Ok(*reflection.context)
+}
+
+async fn score_candidates(
+    decisions: &Decisions,
+    found: reflection::Candidates,
+    scorer: String,
+    over: bool,
+) -> Result<Scoring, AppError> {
+    if over || found.candidates.is_empty() {
+        return Ok(Scoring {
+            pushback: Pushback {
+                service: decisions.service,
+                model: decisions.model.clone(),
+                scorer,
+                threshold: THRESHOLD,
+                input_tokens: 0,
+                scores: Vec::new(),
+                skipped: over.then_some(Skipped::TooManyPrompts),
+            },
+            stopped: None,
+        });
+    }
+    let token = decisions.token().ok_or_else(|| {
+        AppError::configuration(format!(
+            "Set the decision service's key in {} or remove [decisions] to write without friction counts.",
+            decisions.token_env
+        ))
+    })?;
+    Ok(score(
+        &endpoint(decisions),
+        &token,
+        decisions,
+        found.candidates,
+        REQUEST_DEADLINE,
+    )
+    .await)
 }
 
 /// Whether the facts count friction by `scorer`, or say the month had too
