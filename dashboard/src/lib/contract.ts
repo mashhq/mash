@@ -328,6 +328,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/documents/month": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read Your month as a built-in report definition for a calendar month and IANA time zone. Does not create a saved definition or call a model. */
+        post: operations["postApiInsightsDocumentsMonth"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/documents/read": {
         parameters: {
             query?: never;
@@ -2734,6 +2751,10 @@ export interface components {
             id: string;
         } | {
             /** @constant */
+            action: "month";
+            preset: components["schemas"]["ReportMonthPreset"];
+        } | {
+            /** @constant */
             action: "save";
             definition: components["schemas"]["DocumentDefinition"];
             /** Format: uint64 */
@@ -3106,6 +3127,7 @@ export interface components {
             expected_revision: number;
             expected_scope_key: string;
             id: string;
+            preset?: components["schemas"]["ReportMonthPreset"] | null;
             section_id: string;
         };
         Generator: {
@@ -3937,6 +3959,7 @@ export interface components {
         };
         PreparedDocument: {
             period: components["schemas"]["Period"];
+            preset?: components["schemas"]["ReportMonthPreset"] | null;
             report: components["schemas"]["SavedDocument"];
             scope_key: string;
         };
@@ -4483,6 +4506,7 @@ export interface components {
             /** Format: uint64 */
             expected_revision: number;
             id: string;
+            preset?: components["schemas"]["ReportMonthPreset"] | null;
         };
         ReadReportChart: {
             /** Format: uint64 */
@@ -4490,6 +4514,7 @@ export interface components {
             expected_scope_key: string;
             expected_source_revision: string;
             id: string;
+            preset?: components["schemas"]["ReportMonthPreset"] | null;
             section_id: string;
         };
         /** @enum {string} */
@@ -5052,6 +5077,10 @@ export interface components {
             data: components["schemas"]["DocumentRead"];
             prepared: components["schemas"]["PreparedDocument"];
         };
+        ReportMonthPreset: {
+            month: string;
+            time_zone: string;
+        };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         ReportScope: {
             agents?: components["schemas"]["Provider"][] | null;
@@ -5151,6 +5180,7 @@ export interface components {
             expected_revision: number;
             expected_scope_key: string;
             id: string;
+            preset?: components["schemas"]["ReportMonthPreset"] | null;
             section_id: string;
         };
         /** @enum {string} */
@@ -7316,6 +7346,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportSectionWriting"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocumentsMonth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportMonthPreset"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDocumentPage"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

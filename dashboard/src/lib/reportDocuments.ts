@@ -120,10 +120,19 @@ export function readDocument(report: SavedDocument, signal: AbortSignal): Promis
   );
 }
 
+/** The built-in month is a report preset; opening it never saves a definition. */
+export function readMonth(
+  preset: Wire["ReportMonthPreset"],
+  signal: AbortSignal,
+): Promise<ReportPage> {
+  return request("/api/insights/documents/month", preset, signal);
+}
+
 function identity(page: ReportPage, sectionId: string) {
   return {
     id: page.prepared.report.id,
     expected_revision: page.prepared.report.revision,
+    ...(page.prepared.preset ? { preset: page.prepared.preset } : {}),
     expected_scope_key: page.prepared.scope_key,
     section_id: sectionId,
   };

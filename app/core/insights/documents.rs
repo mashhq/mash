@@ -16,6 +16,9 @@ pub enum Action {
         id: String,
         expected_revision: u64,
     },
+    Month {
+        preset: MonthPreset,
+    },
     Save {
         definition: Box<Definition>,
         id: Option<String>,
@@ -34,7 +37,10 @@ pub enum Action {
 
 impl Action {
     pub fn writes(&self) -> bool {
-        !matches!(self, Self::List | Self::Get { .. } | Self::Prepare { .. })
+        !matches!(
+            self,
+            Self::List | Self::Get { .. } | Self::Prepare { .. } | Self::Month { .. }
+        )
     }
 }
 
@@ -186,6 +192,16 @@ pub struct PreparedDocument {
     pub report: SavedDocument,
     pub period: reflection::Period,
     pub scope_key: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub preset: Option<MonthPreset>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ReportMonthPreset")]
+pub struct MonthPreset {
+    pub month: String,
+    pub time_zone: String,
 }
 
 pub(super) async fn run(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+from datetime import date
 from typing import Annotated, Literal
 
 import orjson
@@ -125,9 +126,29 @@ class SavedDocument(Record):
     definition: Definition
 
 
+class MonthPreset(Record):
+    """The built-in report, identified by its local calendar month and zone."""
+
+    month: date
+    time_zone: str
+
+    @field_validator("month")
+    @classmethod
+    def first_day(cls, value: date) -> date:
+        if value.day != 1:
+            raise ValueError("A calendar month is named by its first day.")
+        return value
+
+    @field_validator("time_zone")
+    @classmethod
+    def known_zone(cls, value: str) -> str:
+        return ChartDefinition.known_time_zone(value)
+
+
 class PreparedDocument(Record):
     """One revision and resolved period shared by every section of a run."""
 
     report: SavedDocument
     period: Period
     scope_key: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    preset: MonthPreset | None = None

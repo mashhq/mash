@@ -66,6 +66,11 @@ async fn answer(
                 "source_revision":"snapshot","sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0
             }})
         }
+        _ if request["operation"] == "document" => {
+            let mut prepared = page().prepared;
+            prepared.preset = serde_json::from_value(request["request"]["preset"].clone()).ok();
+            json!({"ok":true,"result":{"reports":[],"prepared":prepared}})
+        }
         _ if request["operation"] == "document_read" => json!({"ok":true,"result":page().data}),
         _ if request["operation"] == "document_lookup" => {
             json!({"ok":true,"result":{"messages":[],"more":false}})

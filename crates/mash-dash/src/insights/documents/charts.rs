@@ -19,6 +19,7 @@ struct Request {
     section_id: String,
     expected_scope_key: String,
     expected_source_revision: String,
+    preset: Option<mash_app::core::insights::documents::MonthPreset>,
 }
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
@@ -48,6 +49,7 @@ async fn read(state: &Dash, request: Request) -> Result<reports::ReportResult, A
         ReadRequest {
             id: request.id,
             expected_revision: request.expected_revision,
+            preset: request.preset,
         },
     )
     .await?;

@@ -5599,6 +5599,23 @@
             "additionalProperties": false,
             "properties": {
               "action": {
+                "const": "month",
+                "type": "string"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              }
+            },
+            "required": [
+              "action",
+              "preset"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
                 "const": "save",
                 "type": "string"
               },
@@ -6835,6 +6852,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "section_id": {
             "type": "string"
@@ -9392,6 +9419,16 @@
           "period": {
             "$ref": "#/components/schemas/Period"
           },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "report": {
             "$ref": "#/components/schemas/SavedDocument"
           },
@@ -11079,6 +11116,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -11103,6 +11150,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "section_id": {
             "type": "string"
@@ -12570,6 +12627,22 @@
         ],
         "type": "object"
       },
+      "ReportMonthPreset": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "time_zone"
+        ],
+        "type": "object"
+      },
       "ReportResult": {
         "anyOf": [
           {
@@ -13030,6 +13103,16 @@
           },
           "id": {
             "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "section_id": {
             "type": "string"
@@ -18368,6 +18451,74 @@
           }
         },
         "summary": "Explicitly start one report section with a unique attempt ID. Repeated IDs return their status, never resubmit. Runs independently of the browser request, with scoped lookups and at most one correction."
+      }
+    },
+    "/api/insights/documents/month": {
+      "post": {
+        "operationId": "postApiInsightsDocumentsMonth",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportDocumentPage"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Read Your month as a built-in report definition for a calendar month and IANA time zone. Does not create a saved definition or call a model."
       }
     },
     "/api/insights/documents/read": {

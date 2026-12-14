@@ -20,6 +20,7 @@ struct Request {
     section_id: String,
     consent: bool,
     attempt: String,
+    preset: Option<mash_app::core::insights::documents::MonthPreset>,
 }
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -30,6 +31,7 @@ struct StatusRequest {
     expected_revision: u64,
     expected_scope_key: String,
     section_id: String,
+    preset: Option<mash_app::core::insights::documents::MonthPreset>,
 }
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
@@ -69,6 +71,7 @@ async fn run(state: Arc<Dash>, request: Request) -> Result<writing::Status, AppE
         ReadRequest {
             id: request.id,
             expected_revision: request.expected_revision,
+            preset: request.preset,
         },
     )
     .await?;
@@ -90,6 +93,7 @@ async fn status(
             ReadRequest {
                 id: request.id,
                 expected_revision: request.expected_revision,
+                preset: request.preset,
             },
         )
         .await?;
