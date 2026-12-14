@@ -137,7 +137,9 @@ test("script drafts are highlighted on a phone and copy the original text", asyn
   await serve(page, {
     answer: (period) => {
       const response = month(period, "current");
-      for (const item of response.json.writeup?.automations ?? []) {
+      const content = response.json.data.sections.find((section) => section.kind === "automations")
+        ?.result?.saved.content;
+      for (const item of content?.kind === "automations" ? content.automations : []) {
         item.automation = {
           kind: "script",
           title: "Count lines",
