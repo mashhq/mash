@@ -21,6 +21,7 @@ mod model;
 mod reply;
 mod schema;
 mod scoring;
+pub(super) mod section;
 #[cfg(test)]
 mod tests;
 mod topics;

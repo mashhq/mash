@@ -3,6 +3,69 @@ use crate::{assistant::Completion, config::Assistant};
 use mash_app::core::insights::reflection::Action;
 use serde_json::{Value, json};
 
+#[test]
+fn each_written_section_has_one_strict_root_object() {
+    use mash_app::core::insights::documents::ReportSectionKind as Kind;
+    let assistant: Assistant = serde_json::from_value(json!({
+        "base_url":"http://localhost/v1", "token_env":"KEY", "model":"fixture/model"
+    }))
+    .unwrap();
+    for kind in [
+        Kind::Summary,
+        Kind::Topics,
+        Kind::Priorities,
+        Kind::Observations,
+        Kind::Projects,
+        Kind::Friction,
+        Kind::Automations,
+        Kind::Questions,
+        Kind::TimePattern,
+    ] {
+        let request = Request::section(
+            &assistant,
+            Completion {
+                model: &assistant.model,
+                messages: &[],
+                tools: &[],
+                tool_choice: "none",
+                stream: false,
+                max_tokens: 2000,
+                reasoning_effort: None,
+            },
+            kind,
+        )
+        .unwrap();
+        let value = serde_json::to_value(request).unwrap();
+        let schema = &value["response_format"]["json_schema"]["schema"];
+        assert_eq!(schema["type"], "object", "{kind:?}");
+        assert_eq!(schema["additionalProperties"], false);
+        assert!(schema.get("anyOf").is_none());
+        assert_eq!(schema["properties"]["kind"]["enum"], json!([kind]));
+        let properties = schema["properties"].as_object().unwrap();
+        assert_eq!(
+            schema["required"].as_array().unwrap().len(),
+            properties.len()
+        );
+        assert!(!properties.contains_key("source_revision"));
+    }
+    assert!(
+        Request::section(
+            &assistant,
+            Completion {
+                model: &assistant.model,
+                messages: &[],
+                tools: &[],
+                tool_choice: "none",
+                stream: false,
+                max_tokens: 2000,
+                reasoning_effort: None,
+            },
+            Kind::Numbers
+        )
+        .is_err()
+    );
+}
+
 fn request(base_url: &str) -> Value {
     let assistant: Assistant = serde_json::from_value(json!({
         "base_url": base_url, "token_env": "KEY", "model": "fixture/model"

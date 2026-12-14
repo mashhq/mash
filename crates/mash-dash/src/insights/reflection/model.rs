@@ -223,25 +223,68 @@ pub(super) async fn exchange(
     tools: &[Tool],
     look: bool,
 ) -> Result<Turn, AppError> {
+    let tokens = assistant.reflection_max_tokens();
+    let request = super::schema::Request::new(
+        assistant,
+        Completion {
+            model: assistant.reflection_model(),
+            messages,
+            tools,
+            tool_choice: if look { "auto" } else { "none" },
+            stream: false,
+            max_tokens: tokens,
+            reasoning_effort: assistant.reasoning_effort,
+        },
+    );
+    send(assistant, token, &request, tokens).await
+}
+
+pub(super) async fn section_exchange(
+    assistant: &Assistant,
+    token: &str,
+    messages: &[Message],
+    kind: mash_app::core::insights::documents::ReportSectionKind,
+    tokens: u32,
+    tools: &[Tool],
+    look: bool,
+) -> Result<Turn, AppError> {
+    let bytes = serde_json::to_vec(messages)
+        .map_err(|_| AppError::internal("encode report conversation"))?;
+    if bytes.len() > MAX_INPUT {
+        return Err(AppError::usage(
+            "The report conversation exceeded its size limit. Choose a smaller scope.",
+        ));
+    }
+    let request = super::schema::Request::section(
+        assistant,
+        Completion {
+            model: assistant.reflection_model(),
+            messages,
+            tools,
+            tool_choice: if look { "auto" } else { "none" },
+            stream: false,
+            max_tokens: tokens,
+            reasoning_effort: assistant.reasoning_effort,
+        },
+        kind,
+    )?;
+    send(assistant, token, &request, tokens).await
+}
+
+async fn send(
+    assistant: &Assistant,
+    token: &str,
+    request: &super::schema::Request<'_>,
+    tokens: u32,
+) -> Result<Turn, AppError> {
     let client = crate::assistant::CLIENT
         .as_ref()
         .map_err(|_| AppError::configuration("The model client is unavailable."))?;
     let mut response = client
         .post(assistant.endpoint())
         .bearer_auth(token)
-        .timeout(exchange_timeout(assistant.reflection_max_tokens()))
-        .json(&super::schema::Request::new(
-            assistant,
-            Completion {
-                model: assistant.reflection_model(),
-                messages,
-                tools,
-                tool_choice: if look { "auto" } else { "none" },
-                stream: false,
-                max_tokens: assistant.reflection_max_tokens(),
-                reasoning_effort: assistant.reasoning_effort,
-            },
-        ))
+        .timeout(exchange_timeout(tokens))
+        .json(request)
         .send()
         .await
         .map_err(|_| AppError::configuration("The model request failed. It was not retried."))?;

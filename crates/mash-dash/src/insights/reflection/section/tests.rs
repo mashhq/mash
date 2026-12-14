@@ -1,0 +1,237 @@
+//! No paid requests: a fake model and service exercise the writer's protocol.
+use super::write;
+use crate::{Dash, insights::documents::Page};
+use axum::{
+    Json, Router,
+    extract::{OriginalUri, State},
+    http::StatusCode,
+    routing::post,
+};
+use mash_app::core::insights::documents::ReportSectionKind;
+use serde_json::{Value, json};
+use std::sync::{Arc, Mutex};
+
+#[derive(Clone, Copy)]
+enum Mode {
+    Writes,
+    Corrects,
+    Rejects,
+    Changed,
+    Looks,
+    Fails,
+}
+
+#[derive(Clone)]
+struct Server {
+    mode: Mode,
+    requests: Arc<Mutex<Vec<(String, Value)>>>,
+}
+
+async fn answer(
+    State(server): State<Server>,
+    OriginalUri(uri): OriginalUri,
+    Json(request): Json<Value>,
+) -> (StatusCode, Json<Value>) {
+    let path = uri.path();
+    let mut requests = server.requests.lock().unwrap();
+    requests.push((path.into(), request.clone()));
+    let number = requests
+        .iter()
+        .filter(|(path, _)| path == "/chat/completions")
+        .count();
+    let result = match path {
+        "/chat/completions" => {
+            if matches!(server.mode, Mode::Fails) {
+                return (StatusCode::PAYMENT_REQUIRED, Json(json!({})));
+            }
+            if matches!(server.mode, Mode::Looks) && number == 1 {
+                json!({"choices":[{"message":{"tool_calls":[{"id":"lookup-1","function":{
+                    "name":"lookup", "arguments":json!({"lookup":{"kind":"search","query":"needle","by":"reader"}}).to_string()
+                }}]},"finish_reason":"tool_calls"}]})
+            } else {
+                let text = if matches!(server.mode, Mode::Corrects) && number == 1 {
+                    "not JSON".into()
+                } else {
+                    json!({"kind":"summary","headline":"Your work","summary":"You focused."})
+                        .to_string()
+                };
+                json!({"choices":[{"message":{"content":text},"finish_reason":"stop"}]})
+            }
+        }
+        "/v1/analytics/source" => {
+            json!({"format_version":1,"source_revision":"snapshot", "sources":[],"chats":[],"messages":[],"turns":[],"memories":[],"evidence":[]})
+        }
+        "/v1/analytics/query" => {
+            json!({"columns":[],"rows":[],"truncated":false,"warnings":[],"provenance":{
+                "source_revision":"snapshot","sources":[],"sql":"","parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0
+            }})
+        }
+        _ if request["operation"] == "document_lookup" => {
+            json!({"ok":true,"result":{"messages":[],"more":false}})
+        }
+        _ if matches!(server.mode, Mode::Rejects | Mode::Changed) => json!({"ok":false,"error":{
+            "code":if matches!(server.mode, Mode::Changed) {"report_evidence_changed"} else {"invalid_writeup"}, "message":"fixture rejection"
+        }}),
+        _ => json!({"ok":true,"result":{"state":"current","saved":{
+            "format_version":1,"scope_key":"scope","content":request["draft"],"history_fingerprint":"history","chats":[],"records":[],"memory_fingerprint":null,
+            "provenance":{"period":request["period"],"source_revision":"snapshot","generated_by":{"via":"mashy","model":"fixture/model"},"generated_at":"now"}
+        }}}),
+    };
+    (StatusCode::OK, Json(result))
+}
+
+struct Fixture {
+    dash: Dash,
+    server: Server,
+    task: tokio::task::JoinHandle<()>,
+    _directory: tempfile::TempDir,
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+async fn fixture(mode: Mode) -> Fixture {
+    let directory = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let server = Server {
+        mode,
+        requests: Arc::default(),
+    };
+    let app = Router::new()
+        .route("/chat/completions", post(answer))
+        .route("/v1/analytics/source", post(answer))
+        .route("/v1/analytics/query", post(answer))
+        .route("/v1/analytics/runtime", post(answer))
+        .with_state(server.clone());
+    let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let config = directory.path().join("node.toml");
+    std::fs::write(&config, format!("version=1\nproviders={{}}\n[server]\napi_url='http://{address}'\ngroup_id='fixture'\nnode_id='home'\ntoken_env='MASH_TEST_API_TOKEN'\n[assistant]\nbase_url='http://{address}'\ntoken_env='MASH_TEST_API_TOKEN'\nmodel='fixture/model'\nreflection_max_tokens=100000\n")).unwrap();
+    let paths = mash_app::core::Paths {
+        config: Some(config),
+        models_dir: None,
+    };
+    let dash = Dash {
+        console: crate::mcp::console::Console::new(paths.clone()),
+        paths,
+        hosts: crate::allowed_hosts(address),
+        loopback: true,
+        access: crate::access::Access::new(None),
+        model_work: Arc::new(tokio::sync::Semaphore::new(0)),
+        services: crate::services::Services::load(None).unwrap(),
+        live: crate::live::Live::new(None),
+        questions: Arc::new(tokio::sync::Semaphore::new(2)),
+        reflections: crate::insights::Writings::default(),
+    };
+    Fixture {
+        dash,
+        server,
+        task,
+        _directory: directory,
+    }
+}
+
+fn page() -> Page {
+    let fixture: Value = serde_json::from_str(include_str!(
+        "../../../../../../app/core/insights/reflection_fixture.json"
+    ))
+    .unwrap();
+    let context = fixture["result"]["context"].clone();
+    Page {
+        prepared:serde_json::from_value(json!({"scope_key":"scope", "period":context["period"], "report":{
+            "format_version":1,"id":"a".repeat(32),"revision":1,"created_at":"now","updated_at":"now",
+            "definition":{"name":"Report","time_zone":"America/New_York", "scope":{"projects":["mash"],"nodes":["daikon"]},"sections":[]}
+        }})).unwrap(),
+        data:serde_json::from_value(json!({"context":context,"memory_fingerprint":null,"sections":[]})).unwrap(),
+    }
+}
+
+#[tokio::test]
+async fn section_writer_corrects_once_and_never_retries_service_or_evidence_failures() {
+    for (mode, succeeds, expected_calls, expected_saves) in [
+        (Mode::Writes, true, 1, 1),
+        (Mode::Corrects, true, 2, 1),
+        (Mode::Rejects, false, 2, 2),
+        (Mode::Changed, false, 1, 1),
+        (Mode::Fails, false, 1, 0),
+    ] {
+        let fixture = fixture(mode).await;
+        assert_eq!(
+            write(&fixture.dash, &page(), ReportSectionKind::Summary)
+                .await
+                .is_ok(),
+            succeeds
+        );
+        let requests = fixture.server.requests.lock().unwrap();
+        let calls: Vec<_> = requests
+            .iter()
+            .filter(|(path, _)| path == "/chat/completions")
+            .collect();
+        assert_eq!(calls.len(), expected_calls);
+        assert_eq!(
+            requests
+                .iter()
+                .filter(|(_, r)| r["operation"] == "document_section")
+                .count(),
+            expected_saves
+        );
+        assert!(
+            calls
+                .iter()
+                .map(|(_, r)| r["max_tokens"].as_u64().unwrap())
+                .sum::<u64>()
+                <= 24000
+        );
+        for (_, request) in calls {
+            assert_eq!(
+                request["response_format"]["json_schema"]["schema"]["properties"]["kind"]["enum"],
+                json!(["summary"])
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn section_model_lookups_use_original_scope_and_revision() {
+    let fixture = fixture(Mode::Looks).await;
+    let page = page();
+    write(&fixture.dash, &page, ReportSectionKind::Summary)
+        .await
+        .unwrap();
+    let requests = fixture.server.requests.lock().unwrap();
+    let (_, lookup) = requests
+        .iter()
+        .find(|(_, r)| r["operation"] == "document_lookup")
+        .unwrap();
+    assert_eq!(
+        lookup["expected_history_fingerprint"],
+        page.data.context.history_fingerprint
+    );
+    assert_eq!(
+        lookup["expected_source_revision"],
+        page.data.context.source_revision
+    );
+    for (_, request) in requests
+        .iter()
+        .filter(|(path, _)| path.ends_with("/source"))
+    {
+        assert_eq!(request["nodes"], json!(["daikon"]));
+        assert_eq!(request["selection"]["projects"], json!(["mash"]));
+    }
+}
+
+#[tokio::test]
+async fn empty_reports_never_call_the_model() {
+    let fixture = fixture(Mode::Writes).await;
+    let mut page = page();
+    page.data.context.chats.clear();
+    assert!(
+        write(&fixture.dash, &page, ReportSectionKind::Summary)
+            .await
+            .is_err()
+    );
+    assert!(fixture.server.requests.lock().unwrap().is_empty());
+}
