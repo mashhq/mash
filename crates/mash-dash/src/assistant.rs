@@ -715,14 +715,12 @@ fn turned_down(status: u16) -> Option<Stop> {
 mod answer;
 mod docs;
 pub(crate) mod lookups;
-mod reflecting;
 mod reply;
 mod request;
 use request::send;
 mod wire;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
-pub(crate) use reflecting::Lookups;
 #[cfg(test)]
 use reply::{CallDelta, FunctionDelta};
 use reply::{Usage, chunk, gather};

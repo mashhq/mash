@@ -1,5 +1,6 @@
-use super::{DRAFT, Request};
+use super::Request;
 use crate::{assistant::Completion, config::Assistant};
+use mash_app::core::insights::documents::ReportSectionKind as Kind;
 use mash_app::core::insights::reflection::Action;
 use serde_json::{Value, json};
 
@@ -66,23 +67,27 @@ fn each_written_section_has_one_strict_root_object() {
     );
 }
 
-fn request(base_url: &str) -> Value {
+fn request(base_url: &str, kind: Kind) -> Value {
     let assistant: Assistant = serde_json::from_value(json!({
         "base_url": base_url, "token_env": "KEY", "model": "fixture/model"
     }))
     .unwrap();
-    serde_json::to_value(Request::new(
-        &assistant,
-        Completion {
-            model: &assistant.model,
-            messages: &[],
-            tools: &[],
-            tool_choice: "auto",
-            stream: false,
-            max_tokens: 100_000,
-            reasoning_effort: None,
-        },
-    ))
+    serde_json::to_value(
+        Request::section(
+            &assistant,
+            Completion {
+                model: &assistant.model,
+                messages: &[],
+                tools: &[],
+                tool_choice: "auto",
+                stream: false,
+                max_tokens: 100_000,
+                reasoning_effort: None,
+            },
+            kind,
+        )
+        .unwrap(),
+    )
     .unwrap()
 }
 
@@ -95,7 +100,7 @@ fn only_openrouter_receives_capability_routing_and_every_service_receives_the_sc
         ("https://example.com/openrouter.ai", false),
         ("http://127.0.0.1:1234/v1", false),
     ] {
-        let value = request(url);
+        let value = request(url, Kind::Friction);
         assert_eq!(value.get("provider").is_some(), routed);
         if routed {
             assert_eq!(value["provider"], json!({"require_parameters": true}));
@@ -111,7 +116,9 @@ fn only_openrouter_receives_capability_routing_and_every_service_receives_the_sc
 
 #[test]
 fn action_schema_requires_path_and_diff_and_forbids_the_failed_rule_shape() {
-    let schema = serde_json::to_value(&*DRAFT).unwrap();
+    let schema =
+        request("http://localhost/v1", Kind::Friction)["response_format"]["json_schema"]["schema"]
+            .clone();
     let variants = schema["$defs"]["Action"]["anyOf"].as_array().unwrap();
     let action = variants
         .iter()
@@ -162,13 +169,25 @@ fn generated_schema_closes_every_object_and_keeps_nullable_fields_and_limits() {
             _ => {}
         }
     }
-    let schema = serde_json::to_value(&*DRAFT).unwrap();
+    let schema =
+        request("http://localhost/v1", Kind::Friction)["response_format"]["json_schema"]["schema"]
+            .clone();
     check(&schema);
-    assert_eq!(schema["properties"]["summary"]["maxLength"], 400);
+    let summary = request("http://localhost/v1", Kind::Summary);
+    assert_eq!(
+        summary["response_format"]["json_schema"]["schema"]["properties"]["summary"]["maxLength"],
+        400
+    );
+    let schema = request("http://localhost/v1", Kind::TimePattern)["response_format"]["json_schema"]["schema"].clone();
+    check(&schema);
     assert_eq!(
         schema["properties"]["time_pattern"]["type"],
         json!(["string", "null"])
     );
+    let schema = request("http://localhost/v1", Kind::Priorities)["response_format"]["json_schema"]
+        ["schema"]
+        .clone();
+    check(&schema);
     assert_eq!(schema["properties"]["areas"]["items"]["maxItems"], 3);
     assert_eq!(
         schema["properties"]["areas"]["items"]["items"]["anyOf"][1]["$ref"],

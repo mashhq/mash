@@ -454,42 +454,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A period's measured facts with its saved reflection writeup, current or stale, and whether Mashy is writing it or failed to. With no Mash Insights runtime it fails with recommended_action "insights install". */
+        /** A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action "insights install". */
         get: operations["getApiInsightsReflection"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/insights/reflection/generate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Follow it with /api/insights/reflection/writing. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on. */
-        post: operations["postApiInsightsReflectionGenerate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/insights/reflection/writing": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Only whether Mashy is writing the period's reflection or failed to, from this dashboard's memory: no history is read, so the page asks this while Mashy writes and reads the reflection again once the writing ends. */
-        get: operations["getApiInsightsReflectionWriting"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5004,8 +4970,8 @@ export interface components {
             stale_reason: components["schemas"]["StaleReason"] | null;
             writeup?: components["schemas"]["Writeup"] | null;
             writeup_state: components["schemas"]["WriteupState"];
-            /** @description Mashy writing this month, or its last failure; null when neither. */
-            writing?: components["schemas"]["ReflectionWriting"] | null;
+            /** @description Legacy read has no writer; generation status is read through documents. */
+            writing?: components["schemas"]["ReportSectionWriting"] | null;
         };
         /** @description The period a reflection covers, as the page names it. */
         ReflectionPeriodRequest: {
@@ -5015,37 +4981,6 @@ export interface components {
             start: string;
             /** @description The IANA time zone local days and hours are counted in. */
             tz: string;
-        };
-        /** @description A request to write a period's reflection. */
-        ReflectionWriteRequest: {
-            /**
-             * @description The page asked by itself, on opening a month with nothing written,
-             *     rather than the reader asking.
-             * @default false
-             */
-            automatic: boolean;
-            /** @description Exclusive end, RFC 3339 with an offset. */
-            end: string;
-            /** @description Inclusive start, RFC 3339 with an offset. */
-            start: string;
-            /** @description The IANA time zone local days and hours are counted in. */
-            tz: string;
-        };
-        /** @description A month's writing, as the page is told about it. */
-        ReflectionWriting: {
-            started_at: string;
-            /** @constant */
-            state: "writing";
-        } | {
-            at: string;
-            reason: string;
-            /** @constant */
-            state: "failed";
-        };
-        /** @description How the month's writing stands, without the reflection. */
-        ReflectionWritingStatus: {
-            /** @description Mashy writing this month, or its last failure; null when neither. */
-            writing?: components["schemas"]["ReflectionWriting"] | null;
         };
         /** @enum {string} */
         Refresh: "manual" | "on_open";
@@ -7864,103 +7799,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReflectionPage"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiInsightsReflectionGenerate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description A request to write a period's reflection. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ReflectionWriteRequest"];
-            };
-        };
-        responses: {
-            /** @description A month's writing, as the page is told about it. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReflectionWriting"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    getApiInsightsReflectionWriting: {
-        parameters: {
-            query: {
-                /** @description Exclusive end, RFC 3339 with an offset. */
-                end: string;
-                /** @description Inclusive start, RFC 3339 with an offset. */
-                start: string;
-                /** @description The IANA time zone local days and hours are counted in. */
-                tz: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description How the month's writing stands, without the reflection. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ReflectionWritingStatus"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

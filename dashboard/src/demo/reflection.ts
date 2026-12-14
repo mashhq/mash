@@ -212,15 +212,19 @@ export function demoActivity(): number[][] {
 }
 
 /** How the demo's writing of a period stands: Mashy is writing the month in progress. */
-export function writingDemo(
+function writingDemo(
   period: DemoPeriod,
   now: number,
-): Answer<"/api/insights/reflection/writing"> {
+): { writing: Answer<"/api/insights/reflection">["writing"] } {
   return {
     writing:
       Date.parse(period.end) <= now
         ? null
-        : { state: "writing", started_at: new Date(now - 40_000).toISOString() },
+        : {
+            state: "writing",
+            attempt: "demo-month",
+            started_at: new Date(now - 40_000).toISOString(),
+          },
   };
 }
 

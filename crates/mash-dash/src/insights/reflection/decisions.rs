@@ -18,6 +18,9 @@
 //! included, counts friction from them. Scores that do not come back with
 //! the facts stop the writing: Mashy never writes such a month unscored.
 use super::scoring::{REQUEST_DEADLINE, Scoring, THRESHOLD, score, scorer};
+#[cfg(test)]
+#[path = "decisions_tests.rs"]
+mod tests;
 use crate::{AppError, Dash};
 use mash_app::{
     config::Decisions,

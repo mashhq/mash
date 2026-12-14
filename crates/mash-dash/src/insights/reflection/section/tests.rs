@@ -21,6 +21,8 @@ pub(in crate::insights) enum Mode {
     Changed,
     Looks,
     Fails,
+    UnsupportedSchema,
+    CutOff,
 }
 
 #[derive(Clone)]
@@ -48,6 +50,17 @@ async fn answer(
     }
     let result = match path {
         "/chat/completions" => {
+            if matches!(server.mode, Mode::UnsupportedSchema) {
+                return (StatusCode::UNPROCESSABLE_ENTITY, Json(json!({})));
+            }
+            if matches!(server.mode, Mode::CutOff) {
+                return (
+                    StatusCode::OK,
+                    Json(
+                        json!({"choices":[{"message":{"content":"partial draft"},"finish_reason":"length"}]}),
+                    ),
+                );
+            }
             if matches!(server.mode, Mode::Fails) {
                 return (StatusCode::PAYMENT_REQUIRED, Json(json!({})));
             }
@@ -175,6 +188,8 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
         (Mode::Rejects, false, 2, 2),
         (Mode::Changed, false, 1, 1),
         (Mode::Fails, false, 1, 0),
+        (Mode::UnsupportedSchema, false, 1, 0),
+        (Mode::CutOff, false, 1, 0),
     ] {
         let fixture = fixture(mode).await;
         assert_eq!(

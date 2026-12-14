@@ -1,19 +1,9 @@
 //! The reflection's generated response schema and `OpenRouter` capability routing.
 //! This constrains structure only: Mash still checks citations and coverage.
-use super::model::Draft;
 use crate::{assistant::Completion, config::Assistant};
 use schemars::{Schema, SchemaGenerator, generate::SchemaSettings, transform::RecursiveTransform};
 use serde::Serialize;
 use serde_json::{Value, json};
-use std::sync::LazyLock;
-
-static DRAFT: LazyLock<Schema> = LazyLock::new(|| {
-    SchemaSettings::draft2020_12()
-        .with_transform(RecursiveTransform(strict))
-        .into_generator()
-        .into_root_schema_for::<Draft>()
-});
-
 /// A reflection alone requests a schema; ordinary chat requests are unchanged.
 #[derive(Serialize)]
 pub(super) struct Request<'a> {
@@ -43,10 +33,6 @@ struct Provider {
 }
 
 impl<'a> Request<'a> {
-    pub(super) fn new(assistant: &Assistant, completion: Completion<'a>) -> Self {
-        Self::with_schema(assistant, completion, DRAFT.clone())
-    }
-
     pub(super) fn section(
         assistant: &Assistant,
         completion: Completion<'a>,

@@ -9,9 +9,14 @@ import ReflectionWrite from "./ReflectionWrite.svelte";
 // with Try again, offered again for a changed month, or not set up.
 const period = reflectionPeriod;
 const onwrite = () => undefined;
-const writing = { state: "writing", started_at: "2026-12-09T12:00:00Z" } as const;
+const writing = {
+  state: "writing",
+  attempt: "story-month",
+  started_at: "2026-12-09T12:00:00Z",
+} as const;
 const failed = {
   state: "failed",
+  attempt: "story-month",
   reason:
     "Mashy's reflection did not pass Mash's checks after one correction, so nothing was saved:\nobservations[0].evidence[0]: quote is not in that message; copy its exact words.",
   at: "2026-12-09T12:03:00Z",

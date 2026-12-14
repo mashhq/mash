@@ -76,8 +76,7 @@ are neutral, and a fix takes the action colour.
 
 [Mashy](mashy.md) writes the rest, with the model service you configured for
 it: when you open a month that has chats and nothing written, it starts
-writing by itself, and the page shows **Mashy is writing your month…** until
-the month appears, usually within a minute or two. It reads the month's facts,
+writing by itself. Each section appears as it finishes. It reads the month's facts,
 its chat titles and first prompts and a bounded sample of its messages, may
 look up up to ten more (reading a chat around a message, or searching the
 month), and then writes. A different model can write months than answers
@@ -89,28 +88,26 @@ chats. Mash checks the writeup before keeping it: every quote must be the
 exact words of a message from that month, every topic must name the
 month's own chats, and together the topics must hold all but a tenth of the
 month's chats (Mashy places each chat in one or two topics by number, so none
-is lost copying long lists). A writeup that fails goes back to Mashy once, with every
-failing field named; if it fails again nothing is saved and the page says why,
-with **Try again**. One exception: when the page started the writing by itself
-and Mashy's reply was still not a reflection at all after that correction (no
-JSON object, or one missing fields), Mashy gets one fresh attempt. It reuses the
-friction already counted, so nothing is scored again. A writing you start with
-**Try again** is never retried. Without Mashy set up, the
+is lost copying long lists). A section that fails validation goes back to Mashy
+once, with the failing fields named. If it fails again, that section is not
+saved and the page says why. Successful sections stay. Use **Retry this section**
+to ask again; opening or refreshing the report never retries a failed section.
+Paid friction scores are reused when their input is unchanged. Without Mashy set up, the
 page shows the facts and a link to set it up in Settings.
 
 Agents read a month's facts with `analyze_history` (`action: "reflection"`),
 naming the home time zone, but do not write reflections; Mash is the only
 writer.
 
-Mash keeps one written reflection for each month and set of machines, beside
-the service's saved charts, and writing a new one replaces it. A month is
+Mash keeps each written section for its selected period and scope. Rewriting
+one replaces that section without replacing the others. A month is
 known by its start, its end and the clock its time zone keeps through it, not
 by the zone's name: a month written for `Asia/Ho_Chi_Minh` is found when the
 home zone is named `Asia/Saigon`, and Berlin and Paris share their months. When the
 month's history changes, for example a chat added later, or its memory
 changes, for example a decision saved in it is revised or replaced, or you
 keep or withdraw it in a review, it is shown marked as out of date, with
-**Write again**; Mashy does not rewrite it by itself. Your month counts memory
+an option to rewrite each affected section; Mashy does not rewrite it by itself. Your month counts memory
 as you reviewed it: a memory you withdrew in a review is withdrawn in the
 month of the review, and one you kept is no longer unconfirmed. A memory saved in March marks only March.
 

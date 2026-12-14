@@ -41,7 +41,7 @@ export const reflectionWriting = parseReflection({
   writeup_state: "none",
   stale_reason: null,
   saved_at: null,
-  writing: { state: "writing", started_at: wirePeriod.end },
+  writing: { state: "writing", attempt: "story-month", started_at: wirePeriod.end },
 });
 export const reflectionStale = parseReflection({
   context,

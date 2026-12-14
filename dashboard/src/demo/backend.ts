@@ -10,7 +10,7 @@ import { recordReads } from "./memoryInsights";
 import { changeProject, chatProject, projectsAnswer } from "./projects";
 import { records } from "./records";
 import { demoReferences, matches } from "./references";
-import { demoTimeZone, reflectionDemo, writingDemo } from "./reflection";
+import { demoTimeZone, reflectionDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
 import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
@@ -212,12 +212,6 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
     const [start, end, time_zone] = ["start", "end", "tz"].map((key) => params.get(key));
     return start && end && time_zone
       ? reflectionDemo({ start, end, time_zone }, now)
-      : refuse(400, "Choose a period for the reflection.");
-  },
-  "/api/insights/reflection/writing": (params, now) => {
-    const [start, end, time_zone] = ["start", "end", "tz"].map((key) => params.get(key));
-    return start && end && time_zone
-      ? writingDemo({ start, end, time_zone }, now)
       : refuse(400, "Choose a period for the reflection.");
   },
   "/api/insights/time-zone": () => ({ time_zone: demoTimeZone, source: "configured" }),

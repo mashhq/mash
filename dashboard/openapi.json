@@ -12299,13 +12299,13 @@
           "writing": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/ReflectionWriting"
+                "$ref": "#/components/schemas/ReportSectionWriting"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Mashy writing this month, or its last failure; null when neither."
+            "description": "Legacy read has no writer; generation status is read through documents."
           }
         },
         "required": [
@@ -12336,95 +12336,6 @@
           "end",
           "tz"
         ],
-        "type": "object"
-      },
-      "ReflectionWriteRequest": {
-        "additionalProperties": false,
-        "description": "A request to write a period's reflection.",
-        "properties": {
-          "automatic": {
-            "default": false,
-            "description": "The page asked by itself, on opening a month with nothing written,\nrather than the reader asking.",
-            "type": "boolean"
-          },
-          "end": {
-            "description": "Exclusive end, RFC 3339 with an offset.",
-            "type": "string"
-          },
-          "start": {
-            "description": "Inclusive start, RFC 3339 with an offset.",
-            "type": "string"
-          },
-          "tz": {
-            "description": "The IANA time zone local days and hours are counted in.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "start",
-          "end",
-          "tz"
-        ],
-        "type": "object"
-      },
-      "ReflectionWriting": {
-        "description": "A month's writing, as the page is told about it.",
-        "oneOf": [
-          {
-            "description": "Mashy is writing the month.",
-            "properties": {
-              "started_at": {
-                "type": "string"
-              },
-              "state": {
-                "const": "writing",
-                "type": "string"
-              }
-            },
-            "required": [
-              "state",
-              "started_at"
-            ],
-            "type": "object"
-          },
-          {
-            "description": "The last writing ended without a saved reflection.",
-            "properties": {
-              "at": {
-                "type": "string"
-              },
-              "reason": {
-                "type": "string"
-              },
-              "state": {
-                "const": "failed",
-                "type": "string"
-              }
-            },
-            "required": [
-              "state",
-              "reason",
-              "at"
-            ],
-            "type": "object"
-          }
-        ]
-      },
-      "ReflectionWritingStatus": {
-        "description": "How the month's writing stands, without the reflection.",
-        "properties": {
-          "writing": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ReflectionWriting"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Mashy writing this month, or its last failure; null when neither."
-          }
-        },
         "type": "object"
       },
       "Refresh": {
@@ -19022,139 +18933,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A period's measured facts with its saved reflection writeup, current or stale, and whether Mashy is writing it or failed to. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
-      }
-    },
-    "/api/insights/reflection/generate": {
-      "post": {
-        "operationId": "postApiInsightsReflectionGenerate",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ReflectionWriteRequest"
-              }
-            }
-          },
-          "description": "A request to write a period's reflection.",
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReflectionWriting"
-                }
-              }
-            },
-            "description": "A month's writing, as the page is told about it."
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Have Mashy write and save the period's reflection with the configured model service: the measured context, at most ten read-only lookups and one correction. It is not retried, except that a writing the page asked for by itself (automatic) whose reply after the correction was still not a reflection draft gets one fresh conversation, without scoring friction again. Follow it with /api/insights/reflection/writing. Answers at once that the writing is under way; one month is written once at a time, at most two at once. Read the reflection again to follow it. Needs Mashy on."
-      }
-    },
-    "/api/insights/reflection/writing": {
-      "get": {
-        "operationId": "getApiInsightsReflectionWriting",
-        "parameters": [
-          {
-            "description": "Exclusive end, RFC 3339 with an offset.",
-            "in": "query",
-            "name": "end",
-            "required": true,
-            "schema": {
-              "description": "Exclusive end, RFC 3339 with an offset.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "Inclusive start, RFC 3339 with an offset.",
-            "in": "query",
-            "name": "start",
-            "required": true,
-            "schema": {
-              "description": "Inclusive start, RFC 3339 with an offset.",
-              "type": "string"
-            },
-            "style": "form"
-          },
-          {
-            "description": "The IANA time zone local days and hours are counted in.",
-            "in": "query",
-            "name": "tz",
-            "required": true,
-            "schema": {
-              "description": "The IANA time zone local days and hours are counted in.",
-              "type": "string"
-            },
-            "style": "form"
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ReflectionWritingStatus"
-                }
-              }
-            },
-            "description": "How the month's writing stands, without the reflection."
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Only whether Mashy is writing the period's reflection or failed to, from this dashboard's memory: no history is read, so the page asks this while Mashy writes and reads the reflection again once the writing ends."
+        "summary": "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
       }
     },
     "/api/insights/reports": {

@@ -1,6 +1,10 @@
 use std::sync::Arc;
 
 #[tokio::test]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one shared HTTP fixture verifies each analytical route's access boundary"
+)]
 async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks() {
     const TOKEN: &str = "0123456789abcdef0123456789abcdef";
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -33,6 +37,35 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
         ),
         ("/api/insights/analysis", "invalid analysis request"),
         ("/api/insights/reports", "invalid report request"),
+        ("/api/insights/documents", "invalid report request"),
+        (
+            "/api/insights/documents/read",
+            "invalid report read request",
+        ),
+        (
+            "/api/insights/documents/month",
+            "invalid month report request",
+        ),
+        (
+            "/api/insights/documents/chart",
+            "Invalid report chart request.",
+        ),
+        (
+            "/api/insights/documents/generate",
+            "Invalid section generation request.",
+        ),
+        (
+            "/api/insights/documents/writing",
+            "Invalid section status request.",
+        ),
+        (
+            "/api/insights/documents/month/generate",
+            "Invalid monthly report request.",
+        ),
+        (
+            "/api/insights/documents/month/writing",
+            "Invalid monthly report request.",
+        ),
     ] {
         let url = format!("http://{address}{path}");
         let request = || {
@@ -60,6 +93,18 @@ async fn analytics_post_routes_reach_handlers_behind_origin_and_sign_in_checks()
         assert_eq!(body["error"]["message"], message);
     }
     assert!(super::takes_post("/api/insights/interpret"));
+    assert!(!super::takes_post("/api/insights/reflection/generate"));
+    assert_eq!(
+        client
+            .post(format!("http://{address}/api/insights/reflection/generate"))
+            .bearer_auth(TOKEN)
+            .json(&serde_json::json!({}))
+            .send()
+            .await
+            .unwrap()
+            .status(),
+        reqwest::StatusCode::METHOD_NOT_ALLOWED
+    );
     // The reflection is a read: signed in, on an allowed host, by GET only.
     let reflection = format!("http://{address}/api/insights/reflection?start=2026-11-01");
     assert!(!super::takes_post("/api/insights/reflection"));
