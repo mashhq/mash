@@ -123,3 +123,11 @@ class SavedDocument(Record):
     created_at: str
     updated_at: str
     definition: Definition
+
+
+class PreparedDocument(Record):
+    """One revision and resolved period shared by every section of a run."""
+
+    report: SavedDocument
+    period: Period
+    scope_key: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]

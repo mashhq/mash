@@ -78,12 +78,14 @@ pub(super) async fn read(
     configuration: &ResolvedConfig,
     nodes: Option<Vec<String>>,
     period: &Period,
+    selection: Option<analytics::QueryScope>,
 ) -> Option<MemoryRows> {
     let records = rows(
         configuration,
         nodes.clone(),
         period,
         analytics::REFLECTION_MEMORY,
+        selection.clone(),
     )
     .await?;
     let links = rows(
@@ -91,6 +93,7 @@ pub(super) async fn read(
         nodes.clone(),
         period,
         analytics::REFLECTION_MEMORY_LINKS,
+        selection.clone(),
     )
     .await?;
     // A service from before the read signal refuses the view: the rest of
@@ -100,6 +103,7 @@ pub(super) async fn read(
         nodes,
         period,
         analytics::REFLECTION_MEMORY_READS,
+        selection,
     )
     .await
     .and_then(|rows| rows.iter().map(|row| asked(row)).collect());
@@ -127,13 +131,14 @@ async fn rows(
     nodes: Option<Vec<String>>,
     period: &Period,
     sql: &str,
+    selection: Option<analytics::QueryScope>,
 ) -> Option<Vec<Vec<analytics::Scalar>>> {
     let server = crate::core::required_shared(configuration).ok()?;
     let result = crate::shared::client::analytics::query(
         server,
         &analytics::Query {
             nodes,
-            selection: None,
+            selection,
             sql: sql.into(),
             parameters: BTreeMap::from([
                 ("from".into(), analytics::Scalar::Text(period.start.clone())),

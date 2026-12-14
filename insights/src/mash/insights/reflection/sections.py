@@ -46,10 +46,19 @@ DRAFT = 2_000
 
 
 def problems(
-    writeup: ReflectionWriteup, history: PeriodHistory, facts: ReflectionContext
+    writeup: ReflectionWriteup,
+    history: PeriodHistory,
+    facts: ReflectionContext,
+    *,
+    fields: frozenset[str] | None = None,
 ) -> list[str]:
     """Every problem with the sections, as ``field: problem`` lines."""
     found: list[str] = []
+    selected = (
+        fields
+        if fields is not None
+        else frozenset({"areas", "projects", "frictions", "automations"})
+    )
 
     def check(step: Callable[..., None], *arguments: object) -> None:
         try:
@@ -59,10 +68,15 @@ def problems(
                 raise
             found.append(str(error))
 
-    found.extend(areas(writeup, history, facts))
-    found.extend(projects(writeup, history, facts, check))
-    check(count, "frictions", writeup.frictions, FRICTIONS)
-    for index, friction in enumerate(writeup.frictions):
+    if "areas" in selected:
+        found.extend(areas(writeup, history, facts))
+    if "projects" in selected:
+        found.extend(projects(writeup, history, facts, check))
+    if "frictions" in selected:
+        check(count, "frictions", writeup.frictions, FRICTIONS)
+    for index, friction in enumerate(
+        writeup.frictions if "frictions" in selected else []
+    ):
         field = f"frictions[{index}]"
         check(text, f"{field}.title", friction.title, FRICTION_TITLE)
         check(text, f"{field}.detail", friction.detail, FRICTION_DETAIL)
@@ -72,7 +86,8 @@ def problems(
         check(count, f"{field}.fix.actions", friction.fix.actions, (0, ACTIONS))
         for position, action in enumerate(friction.fix.actions):
             check(suggested, f"{field}.fix.actions[{position}]", action)
-    found.extend(automations(writeup, history, facts, check))
+    if "automations" in selected:
+        found.extend(automations(writeup, history, facts, check))
     return found
 
 
@@ -229,13 +244,19 @@ def with_counts(
 
 
 def area_shares(
-    writeup: ReflectionWriteup, history: PeriodHistory
+    writeup: ReflectionWriteup,
+    history: PeriodHistory,
+    *,
+    project_names: list[str] | None = None,
 ) -> list[AreaWriteup]:
     """Each area's share of the period's chats, and of each habit project's chats."""
     total = len(history.chats)
-    by_project: dict[str, set[ChatKey]] = {
-        project.repository: set() for project in writeup.projects
-    }
+    names = (
+        project_names
+        if project_names is not None
+        else [project.repository for project in writeup.projects]
+    )
+    by_project: dict[str, set[ChatKey]] = {name: set() for name in names}
     for key, chat in history.chats.items():
         name = repository_of(history, chat)
         if name in by_project:

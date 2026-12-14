@@ -71,7 +71,9 @@ class PeriodHistory:
         return digest.hexdigest()
 
 
-def read(dataset: Dataset, period: Period) -> PeriodHistory:
+def read(
+    dataset: Dataset, period: Period, *, exclude_subagents: bool = True
+) -> PeriodHistory:
     validate_identity(dataset)
     start, end = period.bounds_ms()
     zone = period.zone
@@ -95,7 +97,7 @@ def read(dataset: Dataset, period: Period) -> PeriodHistory:
         if not start <= created_at < end:
             continue
         chat_key = (message.source_id, message.chat_id)
-        if chats[chat_key].is_subagent:
+        if exclude_subagents and chats[chat_key].is_subagent:
             subagents.add(chat_key)
             continue
         text = (

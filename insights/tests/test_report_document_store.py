@@ -1,4 +1,5 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import date
 from threading import Barrier
 
 import orjson
@@ -116,3 +117,56 @@ def test_protocol_refuses_unversioned_overwrite_and_unknown_fields(tmp_path):
         response = orjson.loads(respond(orjson.dumps(request), tmp_path))
         assert response["error"]["code"] == "invalid_request"
     assert not (tmp_path / "documents").exists()
+
+
+def test_preparation_binds_revision_and_calendar_period_without_generation(tmp_path):
+    from mash.insights.reports.document_scope import CalendarMonth
+    from mash.insights.reports.document_service import (
+        DocumentRequest,
+        PrepareDocument,
+        execute,
+    )
+
+    store = DocumentStore(tmp_path)
+    original = definition().model_copy(
+        update={
+            "period": CalendarMonth(month=date(2026, 11, 1)),
+        }
+    )
+    saved = store.save(original)
+
+    def prepare(revision):
+        return execute(
+            DocumentRequest(
+                operation="document",
+                request=PrepareDocument(
+                    action="prepare",
+                    id=saved.id,
+                    expected_revision=revision,
+                ),
+            ),
+            tmp_path,
+        ).prepared
+
+    first = prepare(1)
+    assert first is not None
+    assert first.report.revision == 1
+    assert first.period.start == "2026-11-01T00:00:00+00:00"
+    assert first.period.end == "2026-12-01T00:00:00+00:00"
+    store.save(
+        original.model_copy(
+            update={
+                "name": "Renamed",
+                "sections": list(reversed(original.sections)),
+            }
+        ),
+        identifier=saved.id,
+        expected_revision=1,
+    )
+    with pytest.raises(AnalyticsError, match="changed"):
+        prepare(1)
+    second = prepare(2)
+    assert second is not None
+    assert second.scope_key == first.scope_key
+    assert second.report.definition.sections == list(reversed(original.sections))
+    assert not (tmp_path / "reflections").exists()

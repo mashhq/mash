@@ -70,7 +70,7 @@ pub(super) async fn run(
     query: analysis::Query,
 ) -> Result<Reflection, AppError> {
     let period = period(&query.request)?;
-    reflect(configuration, query.nodes, period, None, None).await
+    reflect(configuration, query.nodes, period, None, None, None).await
 }
 
 /// The period's facts with a decision service's scores, kept with them.
@@ -84,6 +84,26 @@ pub(super) async fn scored(
         request.period,
         None,
         Some(Box::new(request.pushback)),
+        None,
+    )
+    .await
+}
+
+/// Read or validate a report's reflection with one scope across all inputs.
+pub async fn scoped(
+    configuration: &ResolvedConfig,
+    scope: super::documents::Scope,
+    period: Period,
+    writeup: Option<Box<Writeup>>,
+    pushback: Option<Box<Pushback>>,
+) -> Result<Reflection, AppError> {
+    reflect(
+        configuration,
+        scope.nodes.clone(),
+        period,
+        writeup,
+        pushback,
+        Some(scope),
     )
     .await
 }
@@ -93,11 +113,12 @@ pub(super) async fn prompts(
     configuration: &ResolvedConfig,
     request: Prompts,
 ) -> Result<Candidates, AppError> {
-    let (options, selection) = reading(&request.period)?;
+    let (options, selection) = reading(&request.period, None)?;
     let dataset = super::source(configuration, request.nodes.clone(), Some(selection)).await?;
     runtime::invoke(
         configuration,
         ProcessRequest::ReflectionPrompts {
+            scope: None,
             dataset,
             period: request.period,
             limit: request.limit,
@@ -121,18 +142,25 @@ pub(super) async fn save(
         period,
         Some(request.writeup),
         None,
+        None,
     )
     .await
 }
 
 /// How a reflection reads its period: its options and dialogue selection.
-fn reading(period: &Period) -> Result<(analysis::Options, analytics::Selection), AppError> {
+fn reading(
+    period: &Period,
+    scope: Option<&super::documents::Scope>,
+) -> Result<(analysis::Options, analytics::Selection), AppError> {
     let options = analysis::Options {
-        selection: analysis::Selection {
-            start: Some(period.start.clone()),
-            end: Some(period.end.clone()),
-            ..analysis::Selection::default()
-        },
+        selection: scope.map_or_else(
+            || analysis::Selection {
+                start: Some(period.start.clone()),
+                end: Some(period.end.clone()),
+                ..analysis::Selection::default()
+            },
+            |scope| scope.selection(period),
+        ),
         time_zone: Some(period.time_zone.clone()),
         ..analysis::Options::reflection()
     };
@@ -147,8 +175,13 @@ async fn reflect(
     period: Period,
     writeup: Option<Box<Writeup>>,
     pushback: Option<Box<Pushback>>,
+    scope: Option<super::documents::Scope>,
 ) -> Result<Reflection, AppError> {
-    let (options, selection) = reading(&period)?;
+    let (options, selection) = reading(&period, scope.as_ref())?;
+    let query_scope = scope
+        .as_ref()
+        .map(|scope| scope.query_scope(&period))
+        .transpose()?;
     let (Some(start), Some(end)) = (selection.start, selection.end) else {
         return Err(AppError::usage("a reflection's period needs its bounds"));
     };
@@ -157,13 +190,29 @@ async fn reflect(
     let named = |history: Option<String>, memory: Option<&MemoryRows>| {
         history.map(|history| format!("{history}:{}", memory::term(memory)))
     };
-    let held = memory::read(configuration, nodes.clone(), &period).await;
+    let held = memory::read(configuration, nodes.clone(), &period, query_scope.clone()).await;
     let mut before = named(
-        fingerprint::fingerprint(configuration, nodes.clone(), start, end).await,
+        fingerprint::fingerprint(
+            configuration,
+            nodes.clone(),
+            start,
+            end,
+            query_scope.clone(),
+        )
+        .await,
         held.as_ref(),
     );
     if let Some(fingerprint) = before.clone() {
-        match kept(configuration, &period, nodes.clone(), fingerprint, &options).await {
+        match kept(
+            configuration,
+            &period,
+            nodes.clone(),
+            fingerprint,
+            &options,
+            scope.clone(),
+        )
+        .await
+        {
             // Saving checks the writeup against the history itself, and
             // scores are kept only with facts read from the history.
             Ok(Some(reflection)) if writeup.is_none() && pushback.is_none() => {
@@ -176,12 +225,13 @@ async fn reflect(
     }
     let dataset = super::source(configuration, nodes.clone(), Some(selection)).await?;
     let expected = dataset.source_revision.clone();
-    let interruptions = interruptions(configuration, nodes.clone(), &period).await?;
-    let memory = memory::read(configuration, nodes.clone(), &period).await;
+    let interruptions =
+        interruptions(configuration, nodes.clone(), &period, query_scope.clone()).await?;
+    let memory = memory::read(configuration, nodes.clone(), &period, query_scope.clone()).await;
     // Keep the facts only under a fingerprint that held while they were read.
     let fingerprint = match before {
         Some(before) => named(
-            fingerprint::fingerprint(configuration, nodes.clone(), start, end).await,
+            fingerprint::fingerprint(configuration, nodes.clone(), start, end, query_scope).await,
             memory.as_ref(),
         )
         .filter(|after| *after == before),
@@ -190,6 +240,7 @@ async fn reflect(
     let answer: analysis::Result = runtime::invoke(
         configuration,
         ProcessRequest::Reflection {
+            scope,
             dataset,
             period,
             nodes,
@@ -227,10 +278,12 @@ async fn kept(
     nodes: Option<Vec<String>>,
     fingerprint: String,
     options: &analysis::Options,
+    scope: Option<super::documents::Scope>,
 ) -> Result<Option<Reflection>, AppError> {
     let answer: Option<analysis::Result> = runtime::invoke(
         configuration,
         ProcessRequest::ReflectionFacts {
+            scope,
             period: period.clone(),
             nodes,
             fingerprint,
@@ -265,12 +318,13 @@ async fn interruptions(
     configuration: &ResolvedConfig,
     nodes: Option<Vec<String>>,
     period: &Period,
+    selection: Option<analytics::QueryScope>,
 ) -> Result<Option<Vec<InterruptedChat>>, AppError> {
     let result = crate::shared::client::analytics::query(
         super::super::required_shared(configuration)?,
         &analytics::Query {
             nodes,
-            selection: None,
+            selection,
             sql: INTERRUPTIONS.into(),
             parameters: BTreeMap::from([
                 ("from".into(), analytics::Scalar::Text(period.start.clone())),

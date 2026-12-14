@@ -1,5 +1,6 @@
 //! Insights uses the same optional analytical engine as MCP and the SDK.
 mod builder;
+mod documents;
 mod interpret;
 mod reflection;
 use crate::{AppError, Dash};
@@ -19,7 +20,7 @@ use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
-    let router = builder::routes(interpret::routes(router))
+    let router = documents::routes(builder::routes(interpret::routes(router)))
         .api_route(
             "/api/insights/chats",
             get_with(

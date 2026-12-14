@@ -68,9 +68,15 @@ def execute(request: ReflectionRequest, reports_dir: Path | None) -> ReflectionR
     that replaces the facts copy cannot lose them.
     """
     nodes = sorted(request.nodes) if request.nodes is not None else None
-    store = ReflectionStore(reports_dir) if reports_dir is not None else None
+    store = (
+        ReflectionStore(reports_dir, request.scope) if reports_dir is not None else None
+    )
     scores, scores_digest = kept_scores(store, nodes, request)
-    period_history = history.read(request.dataset, request.period)
+    period_history = history.read(
+        request.dataset,
+        request.period,
+        exclude_subagents=request.scope.exclude_subagents if request.scope else True,
+    )
     if store is not None and scores is not None and request.pushback is not None:
         scores, scores_digest = settled(
             store, nodes, request, (scores, scores_digest), period_history
@@ -194,12 +200,22 @@ def prompts(
     still to judge. Nothing is changed here: scores that no longer stand are
     dropped when the new ones are kept (``settled``).
     """
-    found = context.scorable(history.read(request.dataset, request.period))
+    found = context.scorable(
+        history.read(
+            request.dataset,
+            request.period,
+            exclude_subagents=request.scope.exclude_subagents
+            if request.scope
+            else True,
+        )
+    )
     kept = None
     if reports_dir is not None and request.scorer is not None:
         nodes = sorted(request.nodes) if request.nodes is not None else None
         try:
-            kept = ReflectionStore(reports_dir).scores(nodes, request.period)
+            kept = ReflectionStore(reports_dir, request.scope).scores(
+                nodes, request.period
+            )
         except AnalyticsError:
             # A damaged copy holds nothing to reuse; new scores replace it.
             kept = None
@@ -244,7 +260,7 @@ def cached(
     """
     if reports_dir is None:
         return None
-    store = ReflectionStore(reports_dir)
+    store = ReflectionStore(reports_dir, request.scope)
     nodes = sorted(request.nodes) if request.nodes is not None else None
     kept = store.facts(nodes, request.period)
     if (

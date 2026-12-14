@@ -1,0 +1,299 @@
+//! Full report definitions, kept by the same runtime as their derived results.
+use super::{reflection, reports, runtime, types::ProcessRequest};
+use crate::{AppError, config::ResolvedConfig};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "action", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(rename = "DocumentAction")]
+pub enum Action {
+    List,
+    Get {
+        id: String,
+    },
+    Prepare {
+        id: String,
+        expected_revision: u64,
+    },
+    Save {
+        definition: Box<Definition>,
+        id: Option<String>,
+        expected_revision: Option<u64>,
+    },
+    Delete {
+        id: String,
+        expected_revision: u64,
+    },
+    Duplicate {
+        id: String,
+        expected_revision: u64,
+        name: String,
+    },
+}
+
+impl Action {
+    pub fn writes(&self) -> bool {
+        !matches!(self, Self::List | Self::Get { .. } | Self::Prepare { .. })
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ReportScope")]
+pub struct Scope {
+    pub nodes: Option<Vec<String>>,
+    pub projects: Option<Vec<String>>,
+    pub agents: Option<Vec<crate::provider::Provider>>,
+    pub exporters: Option<Vec<String>>,
+    pub sources: Option<Vec<String>>,
+    #[serde(default = "enabled")]
+    pub exclude_subagents: bool,
+}
+
+impl Default for Scope {
+    fn default() -> Self {
+        Self {
+            nodes: None,
+            projects: None,
+            agents: None,
+            exporters: None,
+            sources: None,
+            exclude_subagents: true,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "mode", rename_all = "snake_case", deny_unknown_fields)]
+#[schemars(rename = "ReportDateRange")]
+pub enum DateRange {
+    Month {
+        /// A first-of-month date, or null for a relative calendar month.
+        month: Option<String>,
+        #[serde(default = "previous_month")]
+        offset: i32,
+    },
+    Fixed {
+        start: String,
+        through: String,
+    },
+    Rolling {
+        days: u32,
+    },
+}
+
+const fn previous_month() -> i32 {
+    -1
+}
+const fn enabled() -> bool {
+    true
+}
+
+impl Default for DateRange {
+    fn default() -> Self {
+        Self::Month {
+            month: None,
+            offset: -1,
+        }
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportSectionKind {
+    Summary,
+    Numbers,
+    Activity,
+    ChatMap,
+    Topics,
+    Priorities,
+    Observations,
+    Projects,
+    Friction,
+    Automations,
+    Questions,
+    TimePattern,
+    Memories,
+    LeanedOn,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ReportSectionWidth {
+    #[default]
+    Normal,
+    Wide,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
+pub enum ReportSection {
+    Builtin {
+        id: String,
+        kind: ReportSectionKind,
+        #[serde(default = "enabled")]
+        enabled: bool,
+        #[serde(default)]
+        width: ReportSectionWidth,
+    },
+    Chart {
+        id: String,
+        chart_id: String,
+        chart_revision: u64,
+        definition: Box<reports::Definition>,
+        #[serde(default = "enabled")]
+        enabled: bool,
+        #[serde(default)]
+        width: ReportSectionWidth,
+    },
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "DocumentDefinition")]
+pub struct Definition {
+    pub name: String,
+    #[serde(default)]
+    pub scope: Scope,
+    #[serde(default)]
+    pub period: DateRange,
+    pub time_zone: String,
+    pub sections: Vec<ReportSection>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SavedDocument {
+    pub format_version: u32,
+    pub id: String,
+    pub revision: u64,
+    pub created_at: String,
+    pub updated_at: String,
+    pub definition: Definition,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Documents {
+    pub reports: Vec<SavedDocument>,
+    pub prepared: Option<PreparedDocument>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PreparedDocument {
+    pub report: SavedDocument,
+    pub period: reflection::Period,
+    pub scope_key: String,
+}
+
+pub(super) async fn run(
+    configuration: &ResolvedConfig,
+    request: Action,
+) -> Result<Documents, AppError> {
+    runtime::invoke(configuration, ProcessRequest::Document { request }, 30_000).await
+}
+
+impl Scope {
+    pub fn validate(&self) -> Result<(), AppError> {
+        for values in [&self.nodes, &self.projects, &self.exporters, &self.sources]
+            .into_iter()
+            .flatten()
+        {
+            if values.is_empty()
+                || values.len() > 1000
+                || values.iter().any(|value| value.trim().is_empty())
+            {
+                return Err(AppError::usage(
+                    "report filters require between one and 1000 nonblank identifiers",
+                ));
+            }
+        }
+        if self
+            .agents
+            .as_ref()
+            .is_some_and(|values| values.is_empty() || values.len() > 1000)
+        {
+            return Err(AppError::usage(
+                "choose at least one agent or omit the agent filter",
+            ));
+        }
+        Ok(())
+    }
+
+    pub fn query_scope(
+        &self,
+        period: &reflection::Period,
+    ) -> Result<crate::analytics::QueryScope, AppError> {
+        self.validate()?;
+        let options = super::analysis::Options {
+            selection: self.selection(period),
+            ..super::analysis::Options::reflection()
+        };
+        let selection = super::analysis::selection(&options)?;
+        Ok(crate::analytics::QueryScope {
+            start: selection.start,
+            end: selection.end,
+            projects: selection.projects,
+            agents: selection.agents,
+            exporters: selection.exporters,
+            sources: selection.sources,
+            exclude_subagents: selection.exclude_subagents,
+            ..crate::analytics::QueryScope::default()
+        })
+    }
+
+    /// The same selection feeds all report sections; nodes travel separately.
+    pub fn selection(&self, period: &reflection::Period) -> super::analysis::Selection {
+        super::analysis::Selection {
+            start: Some(period.start.clone()),
+            end: Some(period.end.clone()),
+            projects: self.projects.clone(),
+            agents: self.agents.clone(),
+            exporters: self.exporters.clone(),
+            sources: self.sources.clone(),
+            exclude_subagents: self.exclude_subagents,
+            ..super::analysis::Selection::default()
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn period() -> reflection::Period {
+        reflection::Period {
+            start: "2026-11-01T00:00:00-04:00".into(),
+            end: "2026-12-01T00:00:00-05:00".into(),
+            time_zone: "America/New_York".into(),
+        }
+    }
+
+    #[test]
+    fn report_scope_keeps_every_filter_at_the_query_boundary() {
+        let scope: Scope = serde_json::from_value(serde_json::json!({
+            "nodes": ["daikon"], "projects": ["mash"], "agents": ["codex"],
+            "exporters": ["hermes-engineer"], "sources": ["source-a"],
+        }))
+        .unwrap();
+        let query = serde_json::to_value(scope.query_scope(&period()).unwrap()).unwrap();
+        assert_eq!(query["projects"], serde_json::json!(["mash"]));
+        assert_eq!(query["agents"], serde_json::json!(["codex"]));
+        assert_eq!(query["exporters"], serde_json::json!(["hermes-engineer"]));
+        assert_eq!(query["sources"], serde_json::json!(["source-a"]));
+        assert_eq!(query["exclude_subagents"], true);
+        assert_eq!(query["start"], 1_793_505_600_000_i64);
+        assert_eq!(query["end"], 1_796_101_200_000_i64);
+        assert_eq!(scope.nodes, Some(vec!["daikon".to_owned()]));
+    }
+
+    #[test]
+    fn empty_report_filters_are_not_all_history() {
+        for field in ["nodes", "projects", "agents", "exporters", "sources"] {
+            let scope: Scope = serde_json::from_value(serde_json::json!({field: []})).unwrap();
+            assert!(scope.query_scope(&period()).is_err(), "{field}");
+        }
+    }
+}

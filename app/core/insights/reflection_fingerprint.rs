@@ -23,17 +23,18 @@ pub(super) async fn fingerprint(
     nodes: Option<Vec<String>>,
     start: i64,
     end: i64,
+    scope: Option<analytics::QueryScope>,
 ) -> Option<String> {
     let server = crate::core::required_shared(configuration).ok()?;
     let result = crate::shared::client::analytics::query(
         server,
         &analytics::Query {
             nodes,
-            selection: Some(analytics::QueryScope {
+            selection: Some(scope.unwrap_or_else(|| analytics::QueryScope {
                 start: Some(start),
                 end: Some(end),
                 ..analytics::QueryScope::default()
-            }),
+            })),
             sql: analytics::REFLECTION_FINGERPRINT.into(),
             parameters: BTreeMap::new(),
             limits: analytics::Limits {

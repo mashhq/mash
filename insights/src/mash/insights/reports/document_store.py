@@ -32,9 +32,14 @@ class DocumentStore:
             reports = [self._read(path.stem) for path in paths]
             return sorted(reports, key=lambda report: report.definition.name.casefold())
 
-    def get(self, identifier: str) -> SavedDocument:
+    def get(
+        self, identifier: str, expected_revision: int | None = None
+    ) -> SavedDocument:
         with self.lock:
-            return self._read(identifier)
+            report = self._read(identifier)
+            if expected_revision is not None:
+                self._check_revision(report, expected_revision)
+            return report
 
     def save(
         self,

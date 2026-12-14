@@ -16,6 +16,7 @@ from typing import Annotated, Literal, get_args
 from pydantic import Field, model_validator
 
 from ..models import ChatRef, Dataset, Record
+from ..reports.document_scope import Scope
 from .memory import MemoryRows
 from .models import InterruptedChat, MessageRef, Period, ReflectionContext
 
@@ -233,11 +234,24 @@ class Pushback(Record):
     skipped: Literal["too_many_prompts"] | None = None
 
 
-class ReflectionRequest(Record):
+class ScopedReflection(Record):
+    nodes: list[str] | None = None
+    scope: Scope | None = None
+
+    @model_validator(mode="after")
+    def matching_machines(self) -> ScopedReflection:
+        if self.scope is not None:
+            nodes = sorted(set(self.nodes)) if self.nodes is not None else None
+            if nodes != self.scope.nodes:
+                raise ValueError("Report scope and reflection machines must match.")
+            self.nodes = nodes
+        return self
+
+
+class ReflectionRequest(ScopedReflection):
     operation: Literal["reflection"]
     dataset: Dataset
     period: Period
-    nodes: list[str] | None = None
     interruptions: list[InterruptedChat] | None = None
     # Present to validate and keep a writeup; absent to read the period.
     writeup: ReflectionWriteup | None = None
@@ -251,14 +265,13 @@ class ReflectionRequest(Record):
     memory: MemoryRows | None = None
 
 
-class ReflectionPromptsRequest(Record):
+class ReflectionPromptsRequest(ScopedReflection):
     """The period's candidate prompts for a decision service (``friction.py``)."""
 
     operation: Literal["reflection_prompts"]
     dataset: Dataset
     period: Period
     limit: Annotated[int, Field(ge=1, le=MAX_SCORED_PROMPTS)]
-    nodes: list[str] | None = None
     # The scorer about to judge them: candidates whose kept score by it
     # still stands are left out. Absent, every candidate is named.
     scorer: Annotated[str, Field(min_length=1, max_length=128)] | None = None
@@ -286,7 +299,7 @@ class ReflectionPromptsResult(Record):
     dropped: int = 0
 
 
-class ReflectionFactsRequest(Record):
+class ReflectionFactsRequest(ScopedReflection):
     """Serve the period's kept facts if they were measured on this history.
 
     Answers the reflection, or nothing when the period must be read again.
@@ -294,7 +307,6 @@ class ReflectionFactsRequest(Record):
 
     operation: Literal["reflection_facts"]
     period: Period
-    nodes: list[str] | None = None
     fingerprint: Fingerprint
 
 

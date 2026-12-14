@@ -64,6 +64,7 @@ impl Operation {
     pub fn writes(&self) -> bool {
         match self {
             Self::Analytics(super::insights::Request::Report { request, .. }) => request.writes(),
+            Self::Analytics(super::insights::Request::Document(request)) => request.writes(),
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
             Self::Analytics(super::insights::Request::ReflectionSave(_))

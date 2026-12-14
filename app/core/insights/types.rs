@@ -39,6 +39,7 @@ pub enum Request {
         request: super::reports::Action,
     },
     ReflectionSave(Box<super::reflection::Save>),
+    Document(super::documents::Action),
     /// A period's candidate prompts for a decision service.
     ReflectionPrompts(Box<super::reflection::Prompts>),
     /// A period's facts with a decision service's scores, kept with them.
@@ -60,6 +61,7 @@ pub enum Response {
     BuilderInspect(Box<crate::analytics::builder::Inspection>),
     BuilderQuery(Box<super::builder::Response>),
     Report(Box<super::reports::Reports>),
+    Document(Box<super::documents::Documents>),
     Reflection(Box<super::reflection::Reflection>),
     ReflectionPrompts(Box<super::reflection::Candidates>),
 }
@@ -292,6 +294,9 @@ pub enum Provenance {
 #[derive(Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum ProcessRequest {
+    Document {
+        request: super::documents::Action,
+    },
     Analysis {
         dataset: crate::analytics::Dataset,
         request: super::analysis::Options,
@@ -315,6 +320,8 @@ pub(super) enum ProcessRequest {
         request: super::reports::Action,
     },
     Reflection {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        scope: Option<super::documents::Scope>,
         dataset: crate::analytics::Dataset,
         period: super::reflection::Period,
         nodes: Option<Vec<String>>,
@@ -333,6 +340,8 @@ pub(super) enum ProcessRequest {
         memory: Option<super::reflection::MemoryRows>,
     },
     ReflectionPrompts {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        scope: Option<super::documents::Scope>,
         dataset: crate::analytics::Dataset,
         period: super::reflection::Period,
         limit: u32,
@@ -343,6 +352,8 @@ pub(super) enum ProcessRequest {
         scorer: Option<String>,
     },
     ReflectionFacts {
+        #[serde(skip_serializing_if = "Option::is_none")]
+        scope: Option<super::documents::Scope>,
         period: super::reflection::Period,
         nodes: Option<Vec<String>>,
         fingerprint: String,

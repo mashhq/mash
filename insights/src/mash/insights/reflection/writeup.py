@@ -43,6 +43,8 @@ def validate(
     period: Period,
     history: PeriodHistory,
     facts: ReflectionContext,
+    *,
+    fields: frozenset[str] | None = None,
 ) -> None:
     """Raise ``invalid_writeup`` naming every field that does not hold.
 
@@ -50,6 +52,23 @@ def validate(
     ``field: problem``, so a writer can correct all of them at once.
     """
     listed = [(chat.ref.source_id, chat.ref.chat_id) for chat in facts.chats]
+    selected = (
+        fields
+        if fields is not None
+        else frozenset(
+            {
+                "summary",
+                "topics",
+                "areas",
+                "observations",
+                "projects",
+                "frictions",
+                "automations",
+                "questions",
+                "time_pattern",
+            }
+        )
+    )
     problems: list[str] = []
 
     def check(step: Callable[..., None], *arguments: object) -> None:
@@ -61,10 +80,12 @@ def validate(
             problems.append(str(error))
 
     check(header, writeup, period)
-    check(text, "headline", writeup.headline, HEADLINE)
-    check(text, "summary", writeup.summary, SUMMARY)
-    check(count, "topics", writeup.topics, TOPICS)
-    for index, topic in enumerate(writeup.topics):
+    if "summary" in selected:
+        check(text, "headline", writeup.headline, HEADLINE)
+        check(text, "summary", writeup.summary, SUMMARY)
+    if "topics" in selected:
+        check(count, "topics", writeup.topics, TOPICS)
+    for index, topic in enumerate(writeup.topics if "topics" in selected else []):
         field = f"topics[{index}]"
         check(text, f"{field}.name", topic.name, TOPIC_NAME)
         check(text, f"{field}.description", topic.description, TOPIC_DESCRIPTION)
@@ -77,19 +98,26 @@ def validate(
                 problems.append(
                     f"{field}.chats[{position}]: is not a chat of this period."
                 )
-    check(covered, writeup, listed)
-    check(count, "observations", writeup.observations, OBSERVATIONS)
-    for index, observation in enumerate(writeup.observations):
+    if "topics" in selected:
+        check(covered, writeup, listed)
+    if "observations" in selected:
+        check(count, "observations", writeup.observations, OBSERVATIONS)
+    for index, observation in enumerate(
+        writeup.observations if "observations" in selected else []
+    ):
         field = f"observations[{index}]"
         check(text, f"{field}.title", observation.title, OBSERVATION_TITLE)
         check(text, f"{field}.detail", observation.detail, OBSERVATION_DETAIL)
         problems.extend(evidence(f"{field}.evidence", observation.evidence, history))
-    problems.extend(sections.problems(writeup, history, facts))
-    check(count, "questions", writeup.questions, QUESTIONS)
-    for index, question in enumerate(writeup.questions):
+    problems.extend(sections.problems(writeup, history, facts, fields=selected))
+    if "questions" in selected:
+        check(count, "questions", writeup.questions, QUESTIONS)
+    for index, question in enumerate(
+        writeup.questions if "questions" in selected else []
+    ):
         check(text, f"questions[{index}].text", question.text, QUESTION_TEXT)
         check(text, f"questions[{index}].prompt", question.prompt, QUESTION_PROMPT)
-    if writeup.time_pattern is not None:
+    if "time_pattern" in selected and writeup.time_pattern is not None:
         check(text, "time_pattern", writeup.time_pattern or "", TIME_PATTERN)
     problems.extend(icons.problems(writeup))
     if problems:

@@ -13,6 +13,7 @@ mod cluster_contract_tests;
 mod controls_tests;
 #[cfg(test)]
 mod deadline_tests;
+pub mod documents;
 pub mod embeddings;
 pub mod forget;
 pub mod reflection;
@@ -179,6 +180,9 @@ async fn execute(
         Request::Report { nodes, request } => reports::run(configuration, models, nodes, request)
             .await
             .map(|report| Response::Report(Box::new(report))),
+        Request::Document(request) => documents::run(configuration, request)
+            .await
+            .map(|result| Response::Document(Box::new(result))),
         Request::ReflectionSave(request) => reflection::save(configuration, *request)
             .await
             .map(|reflection| Response::Reflection(Box::new(reflection))),

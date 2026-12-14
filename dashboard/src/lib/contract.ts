@@ -277,6 +277,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read and manage full report definitions: scope, calendar period and ordered sections. Saving does not read history or generate written content. */
+        post: operations["postApiInsightsDocuments"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/interpret": {
         parameters: {
             query?: never;
@@ -2262,7 +2279,7 @@ export interface components {
              */
             memory?: components["schemas"]["MemoryFacts"] | null;
             numbers: components["schemas"]["Numbers"];
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["Period2"];
             /**
              * @description The period's largest repositories with enough chats a person began.
              * @default []
@@ -2543,7 +2560,7 @@ export interface components {
             parameters: {
                 [key: string]: components["schemas"]["Scalar"];
             };
-            period?: components["schemas"]["Period2"] | null;
+            period?: components["schemas"]["Period"] | null;
             refresh: components["schemas"]["Refresh"];
             selection?: components["schemas"]["QueryScope"] | null;
             show_legend: boolean;
@@ -2622,6 +2639,68 @@ export interface components {
         DisplayLabel: {
             label: string;
             signature: string;
+        };
+        DocumentAction: {
+            /** @constant */
+            action: "list";
+        } | {
+            /** @constant */
+            action: "get";
+            id: string;
+        } | {
+            /** @constant */
+            action: "prepare";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+        } | {
+            /** @constant */
+            action: "save";
+            definition: components["schemas"]["DocumentDefinition"];
+            /** Format: uint64 */
+            expected_revision?: number | null;
+            id?: string | null;
+        } | {
+            /** @constant */
+            action: "delete";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+        } | {
+            /** @constant */
+            action: "duplicate";
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
+            name: string;
+        };
+        DocumentDefinition: {
+            name: string;
+            /**
+             * @default {
+             *       "mode": "month",
+             *       "month": null,
+             *       "offset": -1
+             *     }
+             */
+            period: components["schemas"]["ReportDateRange"];
+            /**
+             * @default {
+             *       "agents": null,
+             *       "exclude_subagents": true,
+             *       "exporters": null,
+             *       "nodes": null,
+             *       "projects": null,
+             *       "sources": null
+             *     }
+             */
+            scope: components["schemas"]["ReportScope"];
+            sections: components["schemas"]["ReportSection"][];
+            time_zone: string;
+        };
+        Documents: {
+            prepared?: components["schemas"]["PreparedDocument"] | null;
+            reports: components["schemas"]["SavedDocument"][];
         };
         /**
          * @description Where a duration comes from. `Provider` and `ExecutionBoundaries` are the
@@ -3691,13 +3770,7 @@ export interface components {
             id: string;
             name?: string | null;
         };
-        /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
         Period: {
-            end: string;
-            start: string;
-            time_zone: string;
-        };
-        Period2: {
             end: string;
             /** @constant */
             mode: "fixed";
@@ -3707,6 +3780,12 @@ export interface components {
             days: number;
             /** @constant */
             mode: "rolling";
+        };
+        /** @description Inclusive start and exclusive end (RFC 3339), and the zone local days are read in. */
+        Period2: {
+            end: string;
+            start: string;
+            time_zone: string;
         };
         /** @enum {string} */
         Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
@@ -3773,6 +3852,11 @@ export interface components {
              * @default 0
              */
             runtime_notices: number;
+        };
+        PreparedDocument: {
+            period: components["schemas"]["Period2"];
+            report: components["schemas"]["SavedDocument"];
+            scope_key: string;
         };
         PreparedUnit: {
             content: string;
@@ -4848,7 +4932,63 @@ export interface components {
             /** Format: uint64 */
             rejected: number;
         };
+        ReportDateRange: {
+            /** @constant */
+            mode: "month";
+            /** @description A first-of-month date, or null for a relative calendar month. */
+            month?: string | null;
+            /**
+             * Format: int32
+             * @default -1
+             */
+            offset: number;
+        } | {
+            /** @constant */
+            mode: "fixed";
+            start: string;
+            through: string;
+        } | {
+            /** Format: uint32 */
+            days: number;
+            /** @constant */
+            mode: "rolling";
+        };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
+        ReportScope: {
+            agents?: components["schemas"]["Provider"][] | null;
+            /** @default true */
+            exclude_subagents: boolean;
+            exporters?: string[] | null;
+            nodes?: string[] | null;
+            projects?: string[] | null;
+            sources?: string[] | null;
+        };
+        ReportSection: {
+            /** @default true */
+            enabled: boolean;
+            id: string;
+            kind: components["schemas"]["ReportSectionKind"];
+            /** @constant */
+            type: "builtin";
+            /** @default normal */
+            width: components["schemas"]["ReportSectionWidth"];
+        } | {
+            chart_id: string;
+            /** Format: uint64 */
+            chart_revision: number;
+            definition: components["schemas"]["Definition"];
+            /** @default true */
+            enabled: boolean;
+            id: string;
+            /** @constant */
+            type: "chart";
+            /** @default normal */
+            width: components["schemas"]["ReportSectionWidth"];
+        };
+        /** @enum {string} */
+        ReportSectionKind: "summary" | "numbers" | "activity" | "chat_map" | "topics" | "priorities" | "observations" | "projects" | "friction" | "automations" | "questions" | "time_pattern" | "memories" | "leaned_on";
+        /** @enum {string} */
+        ReportSectionWidth: "normal" | "wide";
         Reports: {
             deleted?: string | null;
             reports: components["schemas"]["Saved"][];
@@ -5177,6 +5317,16 @@ export interface components {
             id: string;
             needs_refresh: boolean;
             result?: components["schemas"]["ReportResult"] | null;
+            /** Format: uint64 */
+            revision: number;
+            updated_at: string;
+        };
+        SavedDocument: {
+            created_at: string;
+            definition: components["schemas"]["DocumentDefinition"];
+            /** Format: uint32 */
+            format_version: number;
+            id: string;
             /** Format: uint64 */
             revision: number;
             updated_at: string;
@@ -6118,7 +6268,7 @@ export interface components {
             headline: string;
             kind: components["schemas"]["WriteupKind"];
             observations: components["schemas"]["Observation"][];
-            period: components["schemas"]["Period"];
+            period: components["schemas"]["Period2"];
             /** @description Tendencies for each of the context's projects. */
             projects: components["schemas"]["ProjectHabits"][];
             questions: components["schemas"]["Question"][];
@@ -6819,6 +6969,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Catalog2"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DocumentAction"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Documents"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

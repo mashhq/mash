@@ -4433,7 +4433,7 @@
             "$ref": "#/components/schemas/Numbers"
           },
           "period": {
-            "$ref": "#/components/schemas/Period"
+            "$ref": "#/components/schemas/Period2"
           },
           "projects": {
             "default": [],
@@ -5192,7 +5192,7 @@
           "period": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/Period2"
+                "$ref": "#/components/schemas/Period"
               },
               {
                 "type": "null"
@@ -5493,6 +5493,219 @@
         "required": [
           "signature",
           "label"
+        ],
+        "type": "object"
+      },
+      "DocumentAction": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "list",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "get",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "id"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "prepare",
+                "type": "string"
+              },
+              "expected_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "id",
+              "expected_revision"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "save",
+                "type": "string"
+              },
+              "definition": {
+                "$ref": "#/components/schemas/DocumentDefinition"
+              },
+              "expected_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "id": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            },
+            "required": [
+              "action",
+              "definition"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "delete",
+                "type": "string"
+              },
+              "expected_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "id",
+              "expected_revision"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "duplicate",
+                "type": "string"
+              },
+              "expected_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "id": {
+                "type": "string"
+              },
+              "name": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "id",
+              "expected_revision",
+              "name"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "DocumentDefinition": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportDateRange"
+              }
+            ],
+            "default": {
+              "mode": "month",
+              "month": null,
+              "offset": -1
+            }
+          },
+          "scope": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ReportScope"
+              }
+            ],
+            "default": {
+              "agents": null,
+              "exclude_subagents": true,
+              "exporters": null,
+              "nodes": null,
+              "projects": null,
+              "sources": null
+            }
+          },
+          "sections": {
+            "items": {
+              "$ref": "#/components/schemas/ReportSection"
+            },
+            "type": "array"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "time_zone",
+          "sections"
+        ],
+        "type": "object"
+      },
+      "Documents": {
+        "additionalProperties": false,
+        "properties": {
+          "prepared": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PreparedDocument"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reports": {
+            "items": {
+              "$ref": "#/components/schemas/SavedDocument"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "reports"
         ],
         "type": "object"
       },
@@ -8918,27 +9131,6 @@
         "type": "object"
       },
       "Period": {
-        "additionalProperties": false,
-        "description": "Inclusive start and exclusive end (RFC 3339), and the zone local days are read in.",
-        "properties": {
-          "end": {
-            "type": "string"
-          },
-          "start": {
-            "type": "string"
-          },
-          "time_zone": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "start",
-          "end",
-          "time_zone"
-        ],
-        "type": "object"
-      },
-      "Period2": {
         "oneOf": [
           {
             "additionalProperties": false,
@@ -8981,6 +9173,27 @@
             "type": "object"
           }
         ]
+      },
+      "Period2": {
+        "additionalProperties": false,
+        "description": "Inclusive start and exclusive end (RFC 3339), and the zone local days are read in.",
+        "properties": {
+          "end": {
+            "type": "string"
+          },
+          "start": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "start",
+          "end",
+          "time_zone"
+        ],
+        "type": "object"
       },
       "Phase": {
         "enum": [
@@ -9112,6 +9325,26 @@
             "type": "integer"
           }
         },
+        "type": "object"
+      },
+      "PreparedDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period2"
+          },
+          "report": {
+            "$ref": "#/components/schemas/SavedDocument"
+          },
+          "scope_key": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "report",
+          "period",
+          "scope_key"
+        ],
         "type": "object"
       },
       "PreparedUnit": {
@@ -12146,6 +12379,75 @@
         ],
         "type": "object"
       },
+      "ReportDateRange": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "month",
+                "type": "string"
+              },
+              "month": {
+                "description": "A first-of-month date, or null for a relative calendar month.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "offset": {
+                "default": -1,
+                "format": "int32",
+                "type": "integer"
+              }
+            },
+            "required": [
+              "mode"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "const": "fixed",
+                "type": "string"
+              },
+              "start": {
+                "type": "string"
+              },
+              "through": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "start",
+              "through"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "days": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "mode": {
+                "const": "rolling",
+                "type": "string"
+              }
+            },
+            "required": [
+              "mode",
+              "days"
+            ],
+            "type": "object"
+          }
+        ]
+      },
       "ReportResult": {
         "anyOf": [
           {
@@ -12155,6 +12457,167 @@
             "$ref": "#/components/schemas/Result"
           }
         ]
+      },
+      "ReportScope": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "exclude_subagents": {
+            "default": true,
+            "type": "boolean"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "projects": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "ReportSection": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/components/schemas/ReportSectionKind"
+              },
+              "type": {
+                "const": "builtin",
+                "type": "string"
+              },
+              "width": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportSectionWidth"
+                  }
+                ],
+                "default": "normal"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "chart_id": {
+                "type": "string"
+              },
+              "chart_revision": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "definition": {
+                "$ref": "#/components/schemas/Definition"
+              },
+              "enabled": {
+                "default": true,
+                "type": "boolean"
+              },
+              "id": {
+                "type": "string"
+              },
+              "type": {
+                "const": "chart",
+                "type": "string"
+              },
+              "width": {
+                "allOf": [
+                  {
+                    "$ref": "#/components/schemas/ReportSectionWidth"
+                  }
+                ],
+                "default": "normal"
+              }
+            },
+            "required": [
+              "type",
+              "id",
+              "chart_id",
+              "chart_revision",
+              "definition"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportSectionKind": {
+        "enum": [
+          "summary",
+          "numbers",
+          "activity",
+          "chat_map",
+          "topics",
+          "priorities",
+          "observations",
+          "projects",
+          "friction",
+          "automations",
+          "questions",
+          "time_pattern",
+          "memories",
+          "leaned_on"
+        ],
+        "type": "string"
+      },
+      "ReportSectionWidth": {
+        "enum": [
+          "normal",
+          "wide"
+        ],
+        "type": "string"
       },
       "Reports": {
         "additionalProperties": false,
@@ -13164,6 +13627,42 @@
           "updated_at",
           "definition",
           "needs_refresh"
+        ],
+        "type": "object"
+      },
+      "SavedDocument": {
+        "additionalProperties": false,
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "definition": {
+            "$ref": "#/components/schemas/DocumentDefinition"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "updated_at": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "format_version",
+          "id",
+          "revision",
+          "created_at",
+          "updated_at",
+          "definition"
         ],
         "type": "object"
       },
@@ -16199,7 +16698,7 @@
             "type": "array"
           },
           "period": {
-            "$ref": "#/components/schemas/Period"
+            "$ref": "#/components/schemas/Period2"
           },
           "projects": {
             "description": "Tendencies for each of the context's projects.",
@@ -17104,6 +17603,74 @@
           }
         },
         "summary": "Canonical chat identities for selecting analytical history."
+      }
+    },
+    "/api/insights/documents": {
+      "post": {
+        "operationId": "postApiInsightsDocuments",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Documents"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Read and manage full report definitions: scope, calendar period and ordered sections. Saving does not read history or generate written content."
       }
     },
     "/api/insights/interpret": {

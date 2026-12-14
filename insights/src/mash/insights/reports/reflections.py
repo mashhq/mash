@@ -53,6 +53,7 @@ from ..models import ChatRef, Record
 from ..reflection.memory import RecordRef
 from ..reflection.models import Period, ReflectionContext
 from ..reflection.writeup_models import Pushback, ReflectionWriteup, StaleReason
+from .document_scope import Scope
 from .store import sync_directory, write_atomically
 
 MAX_REFLECTION_BYTES = 2 * 1024 * 1024
@@ -148,19 +149,32 @@ def older_format(raw: bytes) -> bool:
 
 
 class ReflectionStore:
-    def __init__(self, reports_directory: str | Path):
+    def __init__(self, reports_directory: str | Path, scope: Scope | None = None):
         self.directory = Path(reports_directory) / "reflections"
+        self.scope = scope
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
         self.lock = FileLock(self.directory / ".lock", timeout=10, mode=0o600)
 
     def _path(self, nodes: list[str] | None, period: Period) -> Path:
-        return self.directory / f"{key(nodes, period)}.json"
+        return self.directory / f"{self._key(nodes, period)}.json"
 
     def _facts_path(self, nodes: list[str] | None, period: Period) -> Path:
-        return self.directory / f"{key(nodes, period)}{FACTS_SUFFIX}"
+        return self.directory / f"{self._key(nodes, period)}{FACTS_SUFFIX}"
 
     def _scores_path(self, nodes: list[str] | None, period: Period) -> Path:
-        return self.directory / f"{key(nodes, period)}{SCORES_SUFFIX}"
+        return self.directory / f"{self._key(nodes, period)}{SCORES_SUFFIX}"
+
+    def _key(self, nodes: list[str] | None, period: Period) -> str:
+        base = key(nodes, period)
+        if self.scope is None:
+            return base
+        # Keep every scope in the same directory: forget visits all copies.
+        return digest(
+            orjson.dumps(
+                [base, self.scope.model_dump(mode="json")],
+                option=orjson.OPT_SORT_KEYS,
+            )
+        )
 
     def _read(self, path: Path, limit: int) -> bytes | None:
         with self.lock:
