@@ -28,6 +28,8 @@ from .reflection.writeup_models import (
     ReflectionPromptsRequest,
     ReflectionRequest,
 )
+from .reports.document_service import DocumentRequest
+from .reports.document_service import execute as execute_document
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
 from .reports.service import execute as execute_report
@@ -66,6 +68,13 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
             )
         )
         result = ReflectionForgetResult(removed=removed)
+        return {"ok": True, "result": result.model_dump(mode="json")}
+    if isinstance(request, DocumentRequest):
+        if reports_dir is None:
+            raise AnalyticsError(
+                "reports_unavailable", "Saved report storage is not configured."
+            )
+        result = execute_document(request, reports_dir)
         return {"ok": True, "result": result.model_dump(mode="json")}
     if isinstance(request, (ReportRequest, ReportInspectRequest)):
         if reports_dir is None:

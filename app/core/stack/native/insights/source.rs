@@ -243,6 +243,14 @@ pub(super) const FILES: &[(&str, &str)] = &[
         include_str!("../../../../../insights/src/mash/insights/reports/document_scope.py"),
     ),
     (
+        "src/mash/insights/reports/document_service.py",
+        include_str!("../../../../../insights/src/mash/insights/reports/document_service.py"),
+    ),
+    (
+        "src/mash/insights/reports/document_store.py",
+        include_str!("../../../../../insights/src/mash/insights/reports/document_store.py"),
+    ),
+    (
         "src/mash/insights/reports/models.py",
         include_str!("../../../../../insights/src/mash/insights/reports/models.py"),
     ),
