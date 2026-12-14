@@ -9,7 +9,7 @@ import {
 } from "./themes";
 
 function flag(value: unknown): boolean {
-  if (typeof value !== "boolean") throw new Error("Mash returned an invalid saved view flag.");
+  if (typeof value !== "boolean") throw new Error("Mash returned an invalid saved chart flag.");
   return value;
 }
 

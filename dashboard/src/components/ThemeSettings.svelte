@@ -210,7 +210,7 @@ function apply(): void {
     <form onsubmit={(event) => { event.preventDefault(); apply(); }}>
       <div class="body">
         {#if !section}
-          <p>Choose what matters. Settings stay with your saved view.</p>
+          <p>Choose what matters. Settings stay with your saved chart.</p>
           <div class="rows">{#each sections.filter(([key]) => (action === "topics" || !["qualification", "categories"].includes(key)) && (key !== "phases" || options.timeline) && (key !== "display" || !options.timeline)) as [key, title] (key)}<button class="setting" type="button" onclick={() => section = key}><span><strong>{title}</strong><small>{summary(key)}</small></span><Icon icon={CaretRightIcon} size={16} /></button>{/each}</div>
         {:else if section === "input"}
           <label>Dialogue to analyse<Select.Root type="single" value={text} onValueChange={(value) => { if (value === "user" || value === "dialogue") text = value; }}><Select.Trigger aria-label="Dialogue to analyse">{text === "user" ? "Your messages" : "Full dialogue"}</Select.Trigger><Select.Content><Select.Item value="user" label="Your messages" /><Select.Item value="dialogue" label="Full dialogue" /></Select.Content></Select.Root></label>

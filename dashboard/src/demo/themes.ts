@@ -421,5 +421,5 @@ export function themeDemo(
     saved.set(id, next);
     return { status: 200, body: { reports: [next], deleted: null } };
   }
-  throw new Error("Unsupported saved view action.");
+  throw new Error("Unsupported saved chart action.");
 }

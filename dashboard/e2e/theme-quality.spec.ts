@@ -52,9 +52,9 @@ test("phone uses automatic semantic themes and saves assignment counts", async (
   await expect(page.getByRole("dialog")).toContainText('y="matched_units"');
   await expect(page.getByRole("dialog")).toContainText("insights.LocalEmbeddings");
   await page.getByRole("button", { name: "Close analysis details" }).click();
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Semantic work");
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await page.getByRole("button", { name: "Themes", exact: true }).click();
   await page
@@ -221,13 +221,13 @@ test("phone saves runtime cleanup and shows selected examples while preserving a
   ).toContainText("4");
   await expect(page.getByRole("dialog")).toContainText("exclude_runtime_notices=True");
   await page.keyboard.press("Escape");
-  await page.getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("button", { name: "Save chart", exact: true }).click();
   await page.getByLabel("Name", { exact: true }).fill("Cleaned dialogue");
   const saved = page.waitForRequest(
     (request) =>
       request.url().includes("/api/insights/reports") && request.postDataJSON().action === "save",
   );
-  await page.getByRole("dialog").getByRole("button", { name: "Save view", exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Save chart", exact: true }).click();
   expect((await saved).postDataJSON().definition.analysis.controls.exclude_runtime_notices).toBe(
     true,
   );
