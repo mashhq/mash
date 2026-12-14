@@ -359,8 +359,17 @@ exporter-check:
     uv sync --project exporter --locked
     uv run --project exporter ruff check exporter
     uv run --project exporter ruff format --check exporter
-    uv run --project exporter ty check exporter
+    uv run --project exporter ty check exporter --exclude exporter/examples/hermes_engineer
     {{ DEV_RUN }} uv run --project exporter pytest exporter/tests
+
+# Check the separately installed Hermes Engineer example and its live-WAL reader.
+[group('test')]
+hermes-exporter-check:
+    uv sync --project exporter/examples/hermes_engineer --locked
+    uv run --project exporter/examples/hermes_engineer ruff check exporter/examples/hermes_engineer
+    uv run --project exporter/examples/hermes_engineer ruff format --check exporter/examples/hermes_engineer
+    uv run --project exporter/examples/hermes_engineer ty check exporter/examples/hermes_engineer
+    {{ DEV_RUN }} uv run --project exporter/examples/hermes_engineer pytest exporter/examples/hermes_engineer/tests
 
 # Check the converter that turns a Mash 0.3 index into an importable archive
 [group('test')]

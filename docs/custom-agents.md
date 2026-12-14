@@ -56,6 +56,39 @@ uv run --project exporter python exporter/examples/reference.py history.csv --se
 Repeat it as rows are added. It skips source IDs already committed to that
 session. Sources that edit or delete earlier rows should use snapshot mode.
 
+## Export Hermes Engineer
+
+The Hermes example reads one profile's saved agent conversations, including
+its Slack, scheduled-job and CLI sessions. Point it at the profile directory
+that contains `state.db`:
+
+```bash
+uv run --project exporter/examples/hermes_engineer mash-hermes-engineer \
+  --profile /path/to/hermes/profiles/engineering \
+  --inbox /path/to/mash/inbox
+```
+
+It writes private snapshots under `INBOX/hermes-engineer` and prints a JSON
+report with the exported chat count and any rejected sessions. Configure that
+inbox root as shown above, then run `mash index --provider custom`. Use
+`--exporter hermes-engineer` to find these chats.
+
+The example supports Hermes history schema 14, as used by Hermes v2026.6.5.
+It opens SQLite read-only with its live WAL and reads a consistent snapshot;
+do not copy only `state.db` out of a running Hermes installation. It preserves
+text dialogue, recorded system context, tool calls and results in insertion
+order. Rewound rows and metadata-only transcript rows are excluded. Explicit
+compression continuations remain linked; a parent session alone is insufficient
+to label a subagent. Gateway channel and thread facts are kept where recorded,
+and the exporter never treats a session's user as every message's author.
+
+Run the command again to include new messages or corrections with the same IDs.
+Each chat replaces its earlier snapshot atomically. An unsupported row, including
+structured multimodal content or observed-only context, leaves that chat's
+earlier export intact and makes the command exit unsuccessfully. The example
+starts no background job, fetches nothing from Slack and does not prune export
+files when a source session disappears.
+
 ## Write your own exporter
 
 In your Python project, install this checkout's `exporter` directory with
