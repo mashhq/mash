@@ -15,6 +15,7 @@ import {
   usageQuestions,
 } from "../lib/usageQueries";
 import { brushedDays, defaultUsageFilters, validUsageDates } from "../lib/usageState";
+import Code from "./Code.svelte";
 import InsightTable from "./InsightTable.svelte";
 import QueryError from "./QueryError.svelte";
 import UsageEvidence from "./UsageEvidence.svelte";
@@ -207,9 +208,9 @@ $effect(() =>
       {/if}
       <ul>{#each result.provenance.sources as source (source.id)}<li>{source.node} · {source.coverage} coverage · revision {source.revision}</li>{/each}</ul>
       <InsightTable {result} />
-      <h3>Selection</h3><pre>{JSON.stringify(result.provenance.scope ?? usageQuery(question, filters, timeZone).selection, null, 2)}</pre>
-      <h3>SQL</h3><pre>{result.provenance.sql}</pre>
-      <h3>Parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
+      <h3>Selection</h3><Code language="json" text={JSON.stringify(result.provenance.scope ?? usageQuery(question, filters, timeZone).selection, null, 2)} class="usage-code" />
+      <h3>SQL</h3><Code language="sql" text={result.provenance.sql} class="usage-code" />
+      <h3>Parameters</h3><Code language="json" text={JSON.stringify(result.provenance.parameters, null, 2)} class="usage-code" />
     </details>
   {/if}
 </section>
@@ -228,7 +229,7 @@ $effect(() =>
   .details { color: var(--text-muted); font-size: 12px; }
   .details h3 { margin-top: 20px; font-size: 13px; }
   summary { cursor: pointer; }
-  pre { background: var(--surface-well); padding: 12px; overflow: auto; font: 12px/1.6 var(--type-mono); }
+  :global(.usage-code) { background: var(--surface-well); padding: 12px; overflow: auto; font: 12px/1.6 var(--type-mono); }
   li { margin: 8px 0; overflow-wrap: anywhere; }
   @media (max-width: 600px) { .usage { gap: 12px; } }
 </style>

@@ -11,6 +11,7 @@ import {
   type InsightMeasure,
 } from "../lib/insightQueries";
 import { type InsightQuery, insightSchemaOptions, parseParameters } from "../lib/insights";
+import Code from "./Code.svelte";
 import CodeField from "./CodeField.svelte";
 import QueryError from "./QueryError.svelte";
 
@@ -83,7 +84,7 @@ function run(): void {
       <label>Group by<Select.Root type="single" value={group} onValueChange={(value) => { if (value === "week" || value === "agent" || value === "project" || value === "machine") group = value; }}><Select.Trigger aria-label="Group by">{group}</Select.Trigger><Select.Content>{#each ["week", "agent", "project", "machine"] as item (item)}<Select.Item value={item} label={item} />{/each}</Select.Content></Select.Root></label>
     </div>
     <p>The date range selects conversations by their start date. Message counts include messages in those conversations.</p>
-    <details><summary>View generated SQL</summary><pre>{generated.sql}</pre></details>
+    <details><summary>View generated SQL</summary><Code language="sql" text={generated.sql} class="insighteditor-code" /></details>
   {:else}
     <div class="sql-layout">
       <div class="fields">
@@ -120,7 +121,7 @@ function run(): void {
   summary { cursor: pointer; }
   dl { margin-bottom: 0; } dt { font: 11px var(--type-mono); color: var(--text-body); } small { display: block; color: var(--text-faint); font-size: 10px; }
   dd { margin: 4px 0 12px; font-size: 11px; color: var(--text-muted); }
-  pre { font: 11px/1.6 var(--type-mono); overflow: auto; }
+  :global(.insighteditor-code) { font: 11px/1.6 var(--type-mono); overflow: auto; }
   .problem { margin: 12px 0 0; padding-left: 10px; border-left: 2px solid var(--status-warn); color: var(--text-body); line-height: 1.6; overflow-wrap: anywhere; }
   .run { display: flex; gap: 8px; margin-top: 20px; }
   @media (max-width: 700px) { .sql-layout { grid-template-columns: minmax(0, 1fr); } .builder { flex-wrap: wrap; } aside { max-height: 240px; } }

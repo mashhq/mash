@@ -105,6 +105,68 @@ const month = (period: Period, state: "none" | "current" | "stale", writing: unk
   },
 });
 
+test("script drafts are highlighted on a phone and copy the original text", async ({ page }) => {
+  const script = `#!/usr/bin/env sh\nset -eu\n# Count lines\nroot="\${1:-.}"\ntokei "$root"\n`;
+  await serve(page, {
+    answer: (period) => {
+      const response = month(period, "current");
+      for (const item of response.json.writeup?.automations ?? []) {
+        item.automation = {
+          kind: "script",
+          title: "Count lines",
+          detail: "A shell script",
+          draft: script,
+        };
+      }
+      return response;
+    },
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/#/insights");
+  const code = page.locator('pre[data-highlight="shellscript"]');
+  await code.scrollIntoViewIfNeeded();
+  await expect(code.locator("span[style]").first()).toBeVisible();
+  expect(await code.textContent()).toBe(script);
+  expect(
+    await code
+      .locator("span[style]")
+      .evaluateAll((spans) => new Set(spans.map((span) => getComputedStyle(span).color)).size),
+  ).toBeGreaterThan(1);
+  await page.getByRole("button", { name: "Copy draft" }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(script);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.screenshot({ path: test.info().outputPath("highlighted-draft-phone.png") });
+});
+
+test("loading text shimmers and respects reduced motion", async ({ page }) => {
+  await serve(page, { answer: (period) => month(period, "current") });
+  let release = () => {};
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route("**/api/insights/reflection?*", async (route) => {
+    await pending;
+    await route.fulfill({ status: 503, json: {} });
+  });
+  try {
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/#/insights");
+    const bar = page.getByRole("status", { name: "Loading", exact: true }).locator(".sk").first();
+    await expect(bar).toBeVisible();
+    const transform = () => bar.evaluate((node) => getComputedStyle(node, "::after").transform);
+    const first = await transform();
+    await expect.poll(transform).not.toBe(first);
+    await page.screenshot({ path: test.info().outputPath("loading-shimmer.png") });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect
+      .poll(() => bar.evaluate((node) => getComputedStyle(node, "::after").animationName))
+      .toBe("none");
+  } finally {
+    release();
+  }
+});
+
 test("Insights opens on a written month whose claims link to their messages", async ({ page }) => {
   const writes = await serve(page, { answer: (period) => month(period, "current") });
   await page.goto("/#/insights");

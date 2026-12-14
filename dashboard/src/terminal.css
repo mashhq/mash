@@ -1398,34 +1398,6 @@ h1:focus {
     opacity: 1;
   }
 }
-/* A placeholder bar: a pill with a slow light running left to right
-   across it. Nothing spins. */
-.sk {
-  display: block;
-  border-radius: var(--radius-pill);
-  background:
-    linear-gradient(
-      90deg,
-      var(--line-divider) 30%,
-      var(--surface-muted) 50%,
-      var(--line-divider) 70%
-    )
-    0 0 / 300% 100%;
-  animation: sk-run 1.8s linear infinite;
-}
-@keyframes sk-run {
-  from {
-    background-position: 100% 0;
-  }
-  to {
-    background-position: 0 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .sk {
-    animation: skp 1.4s ease-in-out infinite;
-  }
-}
 .skrow {
   display: flex;
   flex-direction: column;
@@ -1435,11 +1407,6 @@ h1:focus {
 .busy {
   opacity: 0.45;
   transition: opacity 0.12s;
-}
-@media (prefers-reduced-motion: reduce) {
-  .sk {
-    animation: none;
-  }
 }
 .fwrap {
   position: relative;

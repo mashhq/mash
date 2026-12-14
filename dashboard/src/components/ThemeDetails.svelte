@@ -6,6 +6,7 @@ import { chatHref } from "../lib/route.svelte";
 import { defaultThemeControls, type ThemePresentation } from "../lib/themeControls";
 import { scopeLabel, themePython } from "../lib/themeScope";
 import type { ThemeResult } from "../lib/themes";
+import Code from "./Code.svelte";
 
 let {
   result,
@@ -90,7 +91,7 @@ function representatives(value: ThemeResult) {
   <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div>{#if result.score_kind !== "assignment"}<div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div>{/if}<div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{projectionName}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
   {#if previous}<h3>Previous run and this run</h3><p>Both use the same source revisions. Selection and settings can differ.</p><div class="comparison">{#each [previous, result] as run, index (index)}<article><h4>{index === 0 ? "Previous" : "Current"}</h4><p>{scopeLabel(run.provenance.request, timeZone)}</p><p>{run.provenance.algorithm}</p><p>{settings(run)}</p><strong>{run.coverage.analysed_units} {run.unit}s · {qualified(run)} {run.kind === "topics" ? "qualified themes" : "groups"}</strong><p>{run.ungrouped_count} ungrouped · {run.coverage.unclassified_units} {run.score_kind === "assignment" ? "unassigned" : "unclassified"}</p><p>{run.summaries.filter((item) => item.qualification?.status !== "excluded").slice(0, 3).map((item) => item.label).join(" · ") || "No qualifying themes"}</p>{#each representatives(run) as evidence (evidence.id)}<a href={evidence.href}><strong>{evidence.label}</strong><span>{evidence.title}</span></a>{/each}</article>{/each}</div>{/if}
   <h3>Sources</h3>{#each result.provenance.sources as source (source.id)}<p>{source.node} · revision {source.revision} · {source.coverage}</p>{/each}
-  <h3>Use the same settings in Python</h3><pre>{themePython(result, presentation, clusterLayout)}</pre>
+  <h3>Use the same settings in Python</h3><Code language="python" text={themePython(result, presentation, clusterLayout)} class="themedetails-code" />
 </Dialog.Content></Dialog.Root>
 
 <style>
@@ -107,6 +108,6 @@ function representatives(value: ThemeResult) {
   article strong { font-size: 13px; }
   article a { display: grid; gap: 5px; padding: 10px 0; border-top: var(--border-divider); color: var(--text-body); font-size: 12px; text-decoration: none; }
   article a span { color: var(--text-muted); overflow-wrap: anywhere; }
-  pre { font: 11px/1.7 var(--type-mono); background: var(--surface-well); padding: 16px; border-radius: var(--radius-5); overflow: auto; }
+  :global(.themedetails-code) { font: 11px/1.7 var(--type-mono); background: var(--surface-well); padding: 16px; border-radius: var(--radius-5); overflow: auto; }
   @media (max-width: 600px) { .comparison { grid-template-columns: 1fr; } }
 </style>

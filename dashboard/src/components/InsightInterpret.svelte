@@ -8,6 +8,7 @@ import type { InsightFilters } from "../lib/insightQueries";
 import { onChange } from "../lib/live";
 import { chatHref } from "../lib/route.svelte";
 import ChartView from "./ChartView.svelte";
+import Code from "./Code.svelte";
 import CommandCopy from "./CommandCopy.svelte";
 import InsightActions from "./InsightActions.svelte";
 
@@ -101,7 +102,7 @@ function continuation(index: number): string {
   {#if failure}<p role="alert">{failure}</p>{/if}
   {#if result}
     <p class="method">Model-assisted · {result.model} · {result.analyzed} of {result.matched} matched messages{result.truncated ? " · Bounded sample" : ""}</p>
-    {#if result.sql}<pre>{result.sql}</pre><button class="btn" type="button" onclick={() => result?.sql && onsql?.(result.sql)}>Inspect and edit SQL</button>{/if}
+    {#if result.sql}<Code language="sql" text={result.sql} class="insightinterpret-code" /><button class="btn" type="button" onclick={() => result?.sql && onsql?.(result.sql)}>Inspect and edit SQL</button>{/if}
     {#if result.groups.length === 0 && !result.sql}<p>No supported findings were returned for this selection.</p>{/if}
     {#each result.groups as group, index (index)}
       {#if !excluded.includes(index)}<article>
@@ -141,6 +142,6 @@ function continuation(index: number): string {
   blockquote { margin: 12px 0; padding-left: 12px; border-left: 2px solid var(--accent); }
   blockquote p { white-space: pre-wrap; }
   summary { cursor: pointer; }
-  pre { font: 12px/1.6 var(--type-mono); overflow: auto; }
+  :global(.insightinterpret-code) { font: 12px/1.6 var(--type-mono); overflow: auto; }
   dl { display: flex; flex-wrap: wrap; gap: 20px; font-size: 12px; } dd { margin: 4px 0 0; color: var(--text-strong); }
 </style>

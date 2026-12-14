@@ -11,6 +11,7 @@ import { stableRead } from "../lib/queries";
 import type { Message, SearchHit } from "../lib/types";
 import AgentMark from "./AgentMark.svelte";
 import Highlight from "./Highlight.svelte";
+import SkeletonBar from "./SkeletonBar.svelte";
 
 // Beside the results on a wide screen: the message a result matched, with
 // what the reader asked just before it, read around that message the way a
@@ -66,7 +67,7 @@ function passage(text: string, limit: number): string {
     <h2><Highlight text={plainTitle(hit.chat.title)} {query} /></h2>
   </div>
   {#if around.isPending}
-    <div class="pv-sk" role="status" aria-label="Loading the message"><span class="sk" style:width="70%"></span><span class="sk" style:width="92%"></span><span class="sk" style:width="55%"></span></div>
+    <div class="pv-sk" role="status" aria-label="Loading the message"><SkeletonBar height={12} width="70%" /><SkeletonBar height={12} width="92%" /><SkeletonBar height={12} width="55%" /></div>
   {:else if around.error || !shown.length}
     <!-- Without the message around it, the passage the search returned stands in. -->
     <p class="pv-t"><Highlight text={hit.before} {query} /></p>
@@ -149,9 +150,6 @@ function passage(text: string, limit: number): string {
     display: flex;
     flex-direction: column;
     gap: 10px;
-  }
-  .pv-sk .sk {
-    height: 12px;
   }
   .pv-f {
     display: flex;

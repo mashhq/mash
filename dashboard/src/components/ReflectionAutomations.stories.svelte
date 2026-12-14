@@ -15,9 +15,9 @@ const script = automations.map((item) => ({
   chats: 4,
   automation: {
     kind: "script" as const,
-    title: "A just recipe that counts",
+    title: "A shell script that counts",
     detail: "One command the agent can run instead of being asked to count by hand.",
-    draft: "# Lines of code by language\nloc:\n    tokei --sort code\n",
+    draft: `#!/usr/bin/env sh\nset -eu\n# Lines of code by language\nroot="\${1:-.}"\nif command -v tokei >/dev/null 2>&1; then\n  tokei "$root" --sort code\nfi\n`,
   },
 }));
 const four = [...automations, ...script, ...automations, ...script].slice(0, 4);
@@ -29,6 +29,7 @@ const { Story } = defineMeta({
 </script>
 
 <Story name="Default" />
+<Story name="Shell draft" args={{ automations: script }} />
 
 <Story name="States" asChild>
   <Cases width={560}>

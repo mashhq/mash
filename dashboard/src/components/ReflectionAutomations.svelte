@@ -3,8 +3,10 @@ import CheckIcon from "phosphor-svelte/lib/CheckIcon";
 import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import RepeatIcon from "phosphor-svelte/lib/RepeatIcon";
 import Icon from "$lib/components/Icon.svelte";
+import { draftLanguage } from "../lib/draftLanguage";
 import type { Automation, ReflectionContext } from "../lib/reflection";
 import { evidenceTint, projectTints, sectionIcons } from "../lib/reflectionTints";
+import Code from "./Code.svelte";
 import ReflectionEvidence from "./ReflectionEvidence.svelte";
 import TopicTile from "./TopicTile.svelte";
 
@@ -73,7 +75,7 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
       <div class="draft">
         <div class="head"><span class="mchip">{kinds[item.automation.kind]}</span><b>{item.automation.title}</b></div>
         <p>{item.automation.detail}</p>
-        <pre>{item.automation.draft}</pre>
+        <Code text={item.automation.draft} language={draftLanguage(item.automation)} wrap class="draft-code" />
         <button class="btn" type="button" onclick={() => void copy(index, item.automation.draft)}><Icon icon={copied === index ? CheckIcon : CopyIcon} size={15} />{copied === index ? "Copied" : "Copy draft"}</button>
       </div>
     </article>
@@ -98,7 +100,7 @@ const kinds: Record<Automation["automation"]["kind"], string> = {
   .head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .head b { color: var(--text-body); font-weight: var(--weight-label); }
   .mchip { font-size: 11.5px; }
-  pre { margin: 0; padding: 10px 12px; max-height: 220px; overflow: auto; border-radius: var(--radius-5); background: var(--surface-muted); color: var(--text-strong); font: 12px/1.55 var(--type-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .draft :global(.draft-code) { margin: 0; padding: 10px 12px; max-height: 220px; min-width: 0; overflow: auto; border-radius: var(--radius-5); background: var(--surface-muted); color: var(--text-strong); font: 12px/1.55 var(--type-mono); white-space: pre-wrap; overflow-wrap: anywhere; }
   .btn { justify-self: start; }
   .more { padding-top: 12px; border-top: var(--border-outline); width: 100%; text-align: left; }
 </style>

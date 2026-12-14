@@ -218,6 +218,9 @@ the messages it reads and names no counts, and the section says so.
 again and again, with how many times and in how many separate lines of work
 (a fork or resume of a chat counts once), and a draft that could ask for you:
 an `AGENTS.md` rule, a skill, a hook, a script or a memory, to copy and adapt.
+Drafts use syntax highlighting when their format is known, including scripts
+that declare their interpreter on the first line. Copy draft keeps the exact
+original text. SQL, query parameters and Python examples are highlighted too.
 Mash finds the repeats: the same line typed in at least three independent
 chats, or lines that say nearly the same thing in different words, grouped by
 the words they share once links, paths, numbers and common words are set

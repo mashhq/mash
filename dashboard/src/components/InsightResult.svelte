@@ -10,6 +10,7 @@ import { type ChartKind, type ChartSettings, chartPoints, csv } from "../lib/ins
 import type { InsightResult } from "../lib/insights";
 import { cloudWords } from "../lib/wordcloud";
 import ChartView from "./ChartView.svelte";
+import Code from "./Code.svelte";
 import InsightTable from "./InsightTable.svelte";
 import WordCloud from "./WordCloud.svelte";
 
@@ -247,7 +248,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
       {/if}
     </div>
   {:else if view === "table"}<InsightTable {result} {...onevidence ? { onselect: onevidence } : {}} />
-  {:else if view === "query"}<pre>{result.provenance.sql}</pre><h3>Bound parameters</h3><pre>{JSON.stringify(result.provenance.parameters, null, 2)}</pre>
+  {:else if view === "query"}<Code language="sql" text={result.provenance.sql} class="insightresult-code" /><h3>Bound parameters</h3><Code language="json" text={JSON.stringify(result.provenance.parameters, null, 2)} class="insightresult-code" />
   {:else}
     <p>Run {new Date(result.provenance.executed_at).toLocaleString()}</p>
     <p class="revision">History revision <code>{result.provenance.source_revision}</code></p>
@@ -265,7 +266,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   .appearance { margin-bottom: 12px; }
   .appearance summary { font-size: 11px; color: var(--text-muted); cursor: pointer; margin-bottom: 12px; }
   label { display: flex; flex-direction: column; gap: 5px; font-size: 11px; color: var(--text-muted); min-width: 0; }
-  pre { background: var(--surface-well); padding: 14px; border-radius: var(--radius-4); overflow: auto; font: 12px/1.7 var(--type-mono); }
+  :global(.insightresult-code) { background: var(--surface-well); padding: 14px; border-radius: var(--radius-4); overflow: auto; font: 12px/1.7 var(--type-mono); }
   h3 { font-size: 14px; }
   p, footer, li { font-size: 12px; color: var(--text-muted); }
   .notice { padding: 10px 12px; background: var(--surface-muted); border-radius: var(--radius-3); }
