@@ -4406,7 +4406,7 @@
             "type": "array"
           },
           "coverage": {
-            "$ref": "#/components/schemas/Coverage2"
+            "$ref": "#/components/schemas/Coverage3"
           },
           "format_version": {
             "format": "uint32",
@@ -4801,64 +4801,6 @@
       "Coverage2": {
         "additionalProperties": false,
         "properties": {
-          "chats_in_period": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "chats_listed": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "messages_read": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "sample_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "sources": {
-            "items": {
-              "$ref": "#/components/schemas/Source2"
-            },
-            "type": "array"
-          },
-          "subagent_chats_excluded": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "undated_messages": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "warnings": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "sources",
-          "warnings",
-          "chats_in_period",
-          "chats_listed",
-          "subagent_chats_excluded",
-          "undated_messages",
-          "messages_read",
-          "sample_messages"
-        ],
-        "type": "object"
-      },
-      "Coverage3": {
-        "additionalProperties": false,
-        "properties": {
           "acknowledgement_excluded_units": {
             "default": 0,
             "format": "uint64",
@@ -4955,6 +4897,64 @@
           "selected_messages",
           "text_bytes",
           "sampled"
+        ],
+        "type": "object"
+      },
+      "Coverage3": {
+        "additionalProperties": false,
+        "properties": {
+          "chats_in_period": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chats_listed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "messages_read": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sample_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "subagent_chats_excluded": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "undated_messages": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "sources",
+          "warnings",
+          "chats_in_period",
+          "chats_listed",
+          "subagent_chats_excluded",
+          "undated_messages",
+          "messages_read",
+          "sample_messages"
         ],
         "type": "object"
       },
@@ -6830,6 +6830,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "expected_scope_key": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -6840,6 +6843,7 @@
         "required": [
           "id",
           "expected_revision",
+          "expected_scope_key",
           "section_id",
           "consent",
           "attempt"
@@ -10165,7 +10169,7 @@
             "type": "array"
           },
           "analysis_coverage": {
-            "$ref": "#/components/schemas/Coverage3"
+            "$ref": "#/components/schemas/Coverage2"
           },
           "coverage": {
             "$ref": "#/components/schemas/TimelineCoverage"
@@ -11080,6 +11084,36 @@
         "required": [
           "id",
           "expected_revision"
+        ],
+        "type": "object"
+      },
+      "ReadReportChart": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_scope_key": {
+            "type": "string"
+          },
+          "expected_source_revision": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "section_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "section_id",
+          "expected_scope_key",
+          "expected_source_revision"
         ],
         "type": "object"
       },
@@ -12713,7 +12747,7 @@
               },
               "topics": {
                 "items": {
-                  "$ref": "#/components/schemas/Topic"
+                  "$ref": "#/components/schemas/Topic2"
                 },
                 "type": "array"
               }
@@ -12991,6 +13025,9 @@
             "minimum": 0,
             "type": "integer"
           },
+          "expected_scope_key": {
+            "type": "string"
+          },
           "id": {
             "type": "string"
           },
@@ -13001,6 +13038,7 @@
         "required": [
           "id",
           "expected_revision",
+          "expected_scope_key",
           "section_id"
         ],
         "type": "object"
@@ -13351,7 +13389,7 @@
             "additionalProperties": false,
             "properties": {
               "coverage": {
-                "$ref": "#/components/schemas/Coverage3"
+                "$ref": "#/components/schemas/Coverage2"
               },
               "excluded_automated_messages": {
                 "format": "uint64",
@@ -13438,7 +13476,7 @@
                 "type": "array"
               },
               "coverage": {
-                "$ref": "#/components/schemas/Coverage3"
+                "$ref": "#/components/schemas/Coverage2"
               },
               "excluded_automated_messages": {
                 "format": "uint64",
@@ -13544,7 +13582,7 @@
                 "type": "object"
               },
               "coverage": {
-                "$ref": "#/components/schemas/Coverage3"
+                "$ref": "#/components/schemas/Coverage2"
               },
               "focus_excluded": {
                 "default": [],
@@ -13618,7 +13656,7 @@
               },
               "topics": {
                 "items": {
-                  "$ref": "#/components/schemas/Topic2"
+                  "$ref": "#/components/schemas/Topic"
                 },
                 "type": "array"
               },
@@ -13684,7 +13722,7 @@
                 "type": "array"
               },
               "coverage": {
-                "$ref": "#/components/schemas/Coverage3"
+                "$ref": "#/components/schemas/Coverage2"
               },
               "focus_excluded": {
                 "default": [],
@@ -16575,53 +16613,6 @@
       "Topic": {
         "additionalProperties": false,
         "properties": {
-          "chats": {
-            "items": {
-              "$ref": "#/components/schemas/ChatRef3"
-            },
-            "maxItems": 200,
-            "minItems": 1,
-            "type": "array"
-          },
-          "description": {
-            "maxLength": 120,
-            "type": "string"
-          },
-          "icon": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/TopicIcon"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
-          },
-          "name": {
-            "maxLength": 40,
-            "type": "string"
-          },
-          "share": {
-            "default": null,
-            "description": "Counted by Mash: the topic's chats as a fraction of the period's chats.",
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "name",
-          "description",
-          "chats"
-        ],
-        "type": "object"
-      },
-      "Topic2": {
-        "additionalProperties": false,
-        "properties": {
           "id": {
             "type": "string"
           },
@@ -16700,6 +16691,53 @@
           "label_method",
           "keywords",
           "representative_units"
+        ],
+        "type": "object"
+      },
+      "Topic2": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatRef3"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 120,
+            "type": "string"
+          },
+          "icon": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicIcon"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What it is about, from the fixed list of topic icons. Mashy picks\nit; one written before icons has none and is drawn with a fallback."
+          },
+          "name": {
+            "maxLength": 40,
+            "type": "string"
+          },
+          "share": {
+            "default": null,
+            "description": "Counted by Mash: the topic's chats as a fraction of the period's chats.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "chats"
         ],
         "type": "object"
       },
@@ -17267,7 +17305,7 @@
           },
           "topics": {
             "items": {
-              "$ref": "#/components/schemas/Topic"
+              "$ref": "#/components/schemas/Topic2"
             },
             "maxItems": 8,
             "minItems": 3,
@@ -18194,6 +18232,74 @@
           }
         },
         "summary": "Read and manage full report definitions: scope, calendar period and ordered sections. Saving does not read history or generate written content."
+      }
+    },
+    "/api/insights/documents/chart": {
+      "post": {
+        "operationId": "postApiInsightsDocumentsChart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadReportChart"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportResult"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Read one pinned saved chart under the report's scope and resolved period. Existing chart filters narrow that scope; disjoint filters fail closed. Refuses results if the report's history revision changed."
       }
     },
     "/api/insights/documents/generate": {

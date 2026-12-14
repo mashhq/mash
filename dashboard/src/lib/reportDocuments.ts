@@ -1,0 +1,160 @@
+// Full reports compose prose and charts. Reads and layout edits never generate text.
+import { insightRequest } from "./insights";
+import type { Changed, Sent, Wire, WritePath } from "./routes";
+import { serviceRequestId } from "./services.svelte";
+
+export type ReportDefinition = Wire["DocumentDefinition"];
+export type SavedDocument = Wire["SavedDocument"];
+export type ReportPage = Wire["ReportDocumentPage"];
+export type ReportSection = Wire["ReportSection"];
+export type SectionKind = Wire["ReportSectionKind"];
+export type SectionContent = Wire["ReportSectionDraft"];
+export type SectionWriting = Wire["ReportSectionWriting"];
+export type WrittenKind = SectionContent["kind"];
+
+export const sectionNames = {
+  summary: "Summary",
+  numbers: "At a glance",
+  topics: "What you worked on",
+  chat_map: "Chat map",
+  priorities: "What you prioritized",
+  observations: "Where you work well",
+  projects: "Habits by project",
+  memories: "What you settled",
+  leaned_on: "What agents leaned on",
+  friction: "Friction and fixes",
+  automations: "You keep asking for this",
+  questions: "A moment to reflect",
+  time_pattern: "A pattern in your time",
+  activity: "Activity",
+} as const satisfies Record<SectionKind, string>;
+
+const monthKinds = [
+  "summary",
+  "numbers",
+  "topics",
+  "chat_map",
+  "priorities",
+  "observations",
+  "projects",
+  "memories",
+  "leaned_on",
+  "friction",
+  "automations",
+  "questions",
+  "time_pattern",
+  "activity",
+] as const satisfies readonly SectionKind[];
+
+export function monthDefinition(timeZone: string): ReportDefinition {
+  return {
+    name: "Your month",
+    scope: { exclude_subagents: true },
+    period: { mode: "month", month: null, offset: -1 },
+    time_zone: timeZone,
+    sections: monthKinds.map((kind) => ({
+      type: "builtin",
+      id: kind,
+      kind,
+      enabled: true,
+      width: "normal",
+    })),
+  };
+}
+
+export function isWritten(kind: SectionKind): kind is WrittenKind {
+  return (
+    kind !== "numbers" &&
+    kind !== "activity" &&
+    kind !== "chat_map" &&
+    kind !== "memories" &&
+    kind !== "leaned_on"
+  );
+}
+
+type DocumentPath = Extract<WritePath, `/api/insights/documents${string}`>;
+
+async function request<P extends DocumentPath>(
+  path: P,
+  body: Sent<P>,
+  signal: AbortSignal,
+): Promise<Changed<P>> {
+  return (await insightRequest(path.slice("/api/insights/".length), signal, body)) as Changed<P>;
+}
+
+export function documents(action: Wire["DocumentAction"], signal = new AbortController().signal) {
+  return request("/api/insights/documents", action, signal);
+}
+
+export function readDocument(report: SavedDocument, signal: AbortSignal): Promise<ReportPage> {
+  return request(
+    "/api/insights/documents/read",
+    { id: report.id, expected_revision: report.revision },
+    signal,
+  );
+}
+
+function identity(page: ReportPage, sectionId: string) {
+  return {
+    id: page.prepared.report.id,
+    expected_revision: page.prepared.report.revision,
+    expected_scope_key: page.prepared.scope_key,
+    section_id: sectionId,
+  };
+}
+
+export function readChart(page: ReportPage, sectionId: string, signal: AbortSignal) {
+  return request(
+    "/api/insights/documents/chart",
+    {
+      ...identity(page, sectionId),
+      expected_source_revision: page.data.context.source_revision,
+    },
+    signal,
+  );
+}
+
+export function writingStatus(
+  page: ReportPage,
+  sectionId: string,
+  signal: AbortSignal,
+): Promise<SectionWriting> {
+  return request("/api/insights/documents/writing", identity(page, sectionId), signal);
+}
+
+/** Only call on an explicit generation action. Retain the ID if the response is lost. */
+export function generateSection(
+  page: ReportPage,
+  sectionId: string,
+  attempt: string,
+): Promise<SectionWriting> {
+  return request(
+    "/api/insights/documents/generate",
+    {
+      ...identity(page, sectionId),
+      attempt,
+      consent: true,
+    },
+    new AbortController().signal,
+  );
+}
+
+export function newAttempt(): string {
+  return serviceRequestId().replaceAll("-", "");
+}
+
+export function moveSection(
+  definition: ReportDefinition,
+  id: string,
+  direction: -1 | 1,
+): ReportDefinition {
+  const sections = [...definition.sections];
+  const index = sections.findIndex((section) => section.id === id);
+  const other = index + direction;
+  const selected = sections[index];
+  const displaced = sections[other];
+  if (!selected || !displaced) return definition;
+  sections[index] = displaced;
+  sections[other] = selected;
+  return { ...definition, sections };
+}

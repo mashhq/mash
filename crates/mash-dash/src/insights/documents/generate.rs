@@ -16,6 +16,7 @@ use std::sync::Arc;
 struct Request {
     id: String,
     expected_revision: u64,
+    expected_scope_key: String,
     section_id: String,
     consent: bool,
     attempt: String,
@@ -27,6 +28,7 @@ struct Request {
 struct StatusRequest {
     id: String,
     expected_revision: u64,
+    expected_scope_key: String,
     section_id: String,
 }
 
@@ -70,6 +72,7 @@ async fn run(state: Arc<Dash>, request: Request) -> Result<writing::Status, AppE
         },
     )
     .await?;
+    super::charts::check_scope(&prepared, &request.expected_scope_key)?;
     let kind = kind(&prepared, &request.section_id)?;
     writing::start(state, prepared, kind, request.attempt).await
 }
@@ -90,6 +93,7 @@ async fn status(
             },
         )
         .await?;
+        super::charts::check_scope(&prepared, &request.expected_scope_key)?;
         let kind = kind(&prepared, &request.section_id)?;
         Ok::<_, AppError>(
             state

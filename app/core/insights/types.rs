@@ -42,6 +42,7 @@ pub enum Request {
     Document(super::documents::Action),
     DocumentRead(Box<super::documents::PreparedDocument>),
     DocumentLookup(Box<super::document_lookups::Request>),
+    DocumentChart(Box<super::document_charts::Request>),
     DocumentSection(Box<super::document_sections::Write>),
     /// A period's candidate prompts for a decision service.
     ReflectionPrompts(Box<super::reflection::Prompts>),
@@ -67,6 +68,7 @@ pub enum Response {
     Document(Box<super::documents::Documents>),
     DocumentRead(Box<super::document_sections::Page>),
     DocumentLookup(Box<super::document_lookups::Result>),
+    DocumentChart(Box<super::reports::ReportResult>),
     DocumentSection(Box<super::document_sections::SectionResult>),
     Reflection(Box<super::reflection::Reflection>),
     ReflectionPrompts(Box<super::reflection::Candidates>),

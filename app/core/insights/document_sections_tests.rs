@@ -50,7 +50,7 @@ async fn answer(
     }
 }
 
-fn prepared() -> documents::PreparedDocument {
+pub(super) fn prepared() -> documents::PreparedDocument {
     serde_json::from_value(json!({
         "scope_key":"scope",
         "period":{"start":"2026-11-01T00:00:00-04:00", "end":"2026-12-01T00:00:00-05:00", "time_zone":"America/New_York"},
