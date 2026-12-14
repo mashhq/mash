@@ -7,6 +7,7 @@ from ..models import Record
 from ..reflection import history
 from ..reflection.models import ReflectionContext
 from .document_models import Builtin, BuiltinSection, SectionId
+from .month_sections import adopt
 from .section_service import ReportInput, measured
 from .section_store import SectionResult, SectionStore
 
@@ -33,6 +34,7 @@ def execute(request: ReadDocument, directory: Path) -> DocumentRead:
         request.period,
         exclude_subagents=request.definition.scope.exclude_subagents,
     )
+    adopt(directory, request.definition, source, request.memory)
     store = SectionStore(directory)
     return DocumentRead(
         context=measured(request, source, directory),

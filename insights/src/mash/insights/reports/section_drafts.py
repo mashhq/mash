@@ -97,6 +97,25 @@ class Provenance(Record):
     generated_at: str
 
 
+def split(saved: ReflectionWriteup) -> list[Draft]:
+    """Keep every written field when moving an existing month into sections."""
+    return [
+        Summary(kind="summary", headline=saved.headline, summary=saved.summary),
+        Topics(kind="topics", topics=saved.topics),
+        Priorities(kind="priorities", areas=saved.areas),
+        Observations(kind="observations", observations=saved.observations),
+        Projects(kind="projects", projects=saved.projects),
+        Frictions(kind="friction", frictions=saved.frictions),
+        Automations(kind="automations", automations=saved.automations),
+        Questions(kind="questions", questions=saved.questions),
+        TimePattern(
+            kind="time_pattern",
+            time_pattern=saved.time_pattern,
+            time_pattern_icon=saved.time_pattern_icon,
+        ),
+    ]
+
+
 def checked(
     draft: Draft,
     provenance: Provenance,

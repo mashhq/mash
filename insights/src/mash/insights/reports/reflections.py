@@ -314,6 +314,7 @@ class ReflectionStore:
     def delete(self, nodes: list[str] | None, period: Period) -> None:
         with self.lock:
             self._path(nodes, period).unlink(missing_ok=True)
+            self._facts_path(nodes, period).unlink(missing_ok=True)
             sync_directory(self.directory)
 
 

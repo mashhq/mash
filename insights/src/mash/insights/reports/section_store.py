@@ -17,7 +17,8 @@ from ..reflection.memory import MemoryRows, RecordRef
 from ..reflection.models import Period, ReflectionContext
 from ..reflection.writeup import still_cited
 from .document_models import Builtin, Definition
-from .section_drafts import Draft, Provenance, as_writeup, checked
+from .reflections import SavedReflection
+from .section_drafts import Draft, Provenance, as_writeup, checked, split
 from .store import sync_directory, write_atomically
 
 MAX_BYTES = 2 * 1024 * 1024
@@ -50,6 +51,57 @@ class SectionStore:
         identity = [definition.scope_key(period), kind]
         name = hashlib.sha256(orjson.dumps(identity)).hexdigest()
         return self.directory / f"{name}.json"
+
+    def adopt(self, definition: Definition, saved: SavedReflection) -> None:
+        """Move paid text without changing its evidence or replacing newer sections.
+
+        The caller holds the old store's lock and retires it only after every
+        section is durable. An interrupted move resumes at the missing files.
+        Reads still judge each section against current history and memory.
+        """
+        if saved.writeup.generated_by.via != "mashy":
+            raise AnalyticsError("invalid_writeup", "Only Mashy's text can be moved.")
+        provenance = Provenance(
+            period=saved.period,
+            source_revision=saved.source_revision,
+            generated_by=saved.writeup.generated_by,
+            generated_at=saved.writeup.generated_at,
+        )
+        with self.lock:
+            for draft in split(saved.writeup):
+                path = self._path(definition, saved.period, draft.kind)
+                if path.exists() or path.is_symlink():
+                    # Check the existing copy; never silently replace corruption.
+                    held = read(path)
+                    if held is not None:
+                        if (
+                            held.scope_key != definition.scope_key(saved.period)
+                            or held.content.kind != draft.kind
+                            or not held.provenance.period.same_as(saved.period)
+                        ):
+                            raise AnalyticsError(
+                                "invalid_report", "The section identity does not match."
+                            )
+                        continue
+                if sum(1 for _ in self.directory.glob("*.json")) >= MAX_SECTIONS:
+                    raise AnalyticsError(
+                        "report_limit", "Too many written sections are kept."
+                    )
+                section = SavedSection(
+                    scope_key=definition.scope_key(saved.period),
+                    provenance=provenance,
+                    content=draft,
+                    history_fingerprint=saved.history_fingerprint,
+                    chats=saved.chats,
+                    records=saved.records,
+                    memory_fingerprint=saved.memory_fingerprint,
+                )
+                raw = orjson.dumps(section.model_dump(mode="json"))
+                if len(raw) > MAX_BYTES:
+                    raise AnalyticsError(
+                        "report_limit", "This written section is too large."
+                    )
+                write_atomically(self.directory, path, raw)
 
     def save(
         self,
