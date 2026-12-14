@@ -47,7 +47,7 @@ const writing = createQuery(() => ({
 let submitting = $state(false);
 let refused = $state("");
 // A response lost in transit is ambiguous. Keep its attempt ID so pressing
-// the button again asks for the same receipt, never another model request.
+// the button again can recover the same receipt while the dashboard retains it.
 let uncertainAttempt = $state<string | null>(null);
 let observedCompletion = $state("");
 const busy = $derived(submitting || writing.data?.state === "writing");
@@ -101,7 +101,7 @@ async function generate(): Promise<void> {
   <div class="writing-controls">
     {#if busy}<p role="status">Writing {sectionNames[kind].toLowerCase()}… You can keep reading.</p>{/if}
     {#if writing.data?.state === "failed"}<p role="alert">{writing.data.reason}</p>{/if}
-    {#if refused}<p role="alert">{refused} Check the status or resubmit the same attempt; Mash will not start it twice.</p>{/if}
+    {#if refused}<p role="alert">{refused} Check the status before resubmitting. The same attempt ID is reused, but a dashboard restart clears its receipt and may let it start again.</p>{/if}
     <QueryError title="Could not check this section’s writing" query={writing} />
     <button type="button" class="btn" disabled={!mashy || busy || writing.isPending || !!writing.error} onclick={() => void generate()}>
       {uncertainAttempt ? "Resubmit same attempt" : writing.data?.state === "failed" ? "Retry this section" : result ? "Rewrite this section" : "Generate this section"}
