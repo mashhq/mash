@@ -20,12 +20,14 @@ pub(super) type Tagging = Vec<Value>;
 
 /// An automation as the model writes it; Mash adds the counts.
 /// Counts a model copies from the context are ignored: Mash's replace them.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct Proposed {
     based_on: RepeatSource,
+    #[schemars(length(max = 160))]
     instruction: String,
     #[serde(default)]
     icon: Option<mash_app::records::TopicIcon>,
+    #[schemars(length(min = 1, max = 5))]
     evidence: Vec<Quote>,
     automation: AutomationDraft,
 }

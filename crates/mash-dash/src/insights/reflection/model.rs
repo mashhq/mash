@@ -71,22 +71,32 @@ pub(super) const WRITE_NOW: &str =
     "You have used all your lookups. Write the reflection now: only the JSON object.";
 
 /// What the model writes; Mash fills in the rest of the writeup itself.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 pub(super) struct Draft {
+    #[schemars(length(max = 90))]
     headline: String,
+    #[schemars(length(max = 400))]
     summary: String,
+    #[schemars(length(min = 3, max = 8))]
     topics: Vec<Named>,
     assignments: Vec<Assignment>,
     #[serde(default)]
+    #[schemars(schema_with = "super::schema::area_taggings")]
     areas: Vec<Tagging>,
+    #[schemars(length(min = 1, max = 3))]
     observations: Vec<Observation>,
     #[serde(default)]
+    #[schemars(length(max = 3))]
     projects: Vec<ProjectHabits>,
+    #[schemars(length(min = 1, max = 3))]
     frictions: Vec<Friction>,
     #[serde(default)]
+    #[schemars(length(max = 4))]
     automations: Vec<Proposed>,
+    #[schemars(length(min = 2, max = 3))]
     questions: Vec<Question>,
     #[serde(default)]
+    #[schemars(length(max = 160))]
     time_pattern: Option<String>,
     #[serde(default)]
     time_pattern_icon: Option<mash_app::records::TopicIcon>,
@@ -220,21 +230,29 @@ pub(super) async fn exchange(
         .post(assistant.endpoint())
         .bearer_auth(token)
         .timeout(exchange_timeout(assistant.reflection_max_tokens()))
-        .json(&Completion {
-            model: assistant.reflection_model(),
-            messages,
-            tools,
-            tool_choice: if look { "auto" } else { "none" },
-            stream: false,
-            max_tokens: assistant.reflection_max_tokens(),
-            reasoning_effort: assistant.reasoning_effort,
-        })
+        .json(&super::schema::Request::new(
+            assistant,
+            Completion {
+                model: assistant.reflection_model(),
+                messages,
+                tools,
+                tool_choice: if look { "auto" } else { "none" },
+                stream: false,
+                max_tokens: assistant.reflection_max_tokens(),
+                reasoning_effort: assistant.reasoning_effort,
+            },
+        ))
         .send()
         .await
         .map_err(|_| AppError::configuration("The model request failed. It was not retried."))?;
     match response.status().as_u16() {
         402 => return Err(AppError::configuration(NO_CREDITS)),
         200..=299 => {}
+        400 | 404 | 422 => {
+            return Err(AppError::configuration(
+                "The model service refused the reflection request. It must support strict JSON Schema output together with tools and the configured reasoning and token allowance. Check the model and endpoint. Nothing was saved, and it was not retried.",
+            ));
+        }
         _ => {
             return Err(AppError::configuration(
                 "The model service refused the request. Check the configured model and key.",

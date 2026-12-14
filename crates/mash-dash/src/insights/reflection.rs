@@ -19,6 +19,7 @@ mod conversation;
 mod decisions;
 mod model;
 mod reply;
+mod schema;
 mod scoring;
 #[cfg(test)]
 mod tests;

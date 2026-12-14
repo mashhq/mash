@@ -9,10 +9,12 @@ use serde::Deserialize;
 use std::fmt::Write as _;
 
 /// A topic as the model names it; Mash adds its chats.
-#[derive(Deserialize)]
+#[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Named {
+    #[schemars(length(max = 40))]
     name: String,
+    #[schemars(length(max = 120))]
     description: String,
     #[serde(default)]
     icon: Option<mash_app::records::TopicIcon>,

@@ -23,6 +23,8 @@ enum Mode {
     Looks,
     /// The model service fails.
     Fails,
+    /// The endpoint refuses structured outputs; never fall back or retry.
+    UnsupportedSchema,
     /// The model answers with something that is not a reflection, every time.
     Rambles,
     /// The model's draft and its correction are not reflections; after
@@ -221,6 +223,10 @@ fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> 
                     Mode::Fails => (
                         axum::http::StatusCode::INTERNAL_SERVER_ERROR,
                         Json(json!({"error": "fixture failure"})),
+                    ),
+                    Mode::UnsupportedSchema => (
+                        axum::http::StatusCode::BAD_REQUEST,
+                        Json(json!({"error": "private provider detail"})),
                     ),
                     Mode::RamblesThenWrites if call >= 2 => written(),
                     Mode::Rambles | Mode::RamblesThenWrites | Mode::ScoresThenRambles => (
@@ -501,6 +507,9 @@ async fn writing_asks_the_reflection_model_and_saves_the_writeup_as_mashys() {
     assert_eq!(asked["stream"], false);
     assert_eq!(asked["max_tokens"], 100_000);
     assert_eq!(asked["reasoning_effort"], "low");
+    assert_eq!(asked["response_format"]["type"], "json_schema");
+    assert_eq!(asked["response_format"]["json_schema"]["strict"], true);
+    assert!(asked.get("provider").is_none());
     // Two lookups are offered, and nothing else.
     let tools: Vec<&str> = asked["tools"]
         .as_array()
@@ -573,6 +582,11 @@ async fn lookups_stop_at_ten_and_then_the_model_must_write() {
     // Two lookups a reply: five replies used them up, the sixth wrote.
     assert_eq!(asked.len(), 6);
     assert!(
+        asked
+            .iter()
+            .all(|request| request["response_format"]["json_schema"]["strict"] == true)
+    );
+    assert!(
         asked[..5]
             .iter()
             .all(|request| request["tool_choice"] == "auto")
@@ -594,6 +608,24 @@ async fn a_rejected_draft_gets_one_correction_naming_every_field() {
     assert!(text.contains("observations[0].evidence[0]: quote is not in that message"));
     assert!(text.contains("frictions[0].evidence[1]: is not a message of this period"));
     assert_eq!(asked[1]["tool_choice"], "none");
+    assert_eq!(asked[0]["response_format"], asked[1]["response_format"]);
+}
+
+#[tokio::test]
+async fn unsupported_reflection_schema_is_reported_without_fallback_or_retry() {
+    let fixture = fixture(Mode::UnsupportedSchema, true).await;
+    let error = generate(&fixture.state, november(), Asked::ByReader)
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .error
+            .message
+            .contains("must support strict JSON Schema")
+    );
+    assert!(!error.error.message.contains("private provider detail"));
+    assert_eq!(fixture.model_calls.load(Ordering::SeqCst), 1);
+    assert_eq!(saves(&fixture), 0);
 }
 
 #[tokio::test]

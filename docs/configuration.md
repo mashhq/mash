@@ -193,6 +193,13 @@ streaming.
   grows proportionally above 24,000 tokens, to 20 minutes 50 seconds at 100,000.
   Chat, summaries and Insights interpretation keep their existing limits.
 
+Monthly reflections require a model endpoint that accepts strict JSON Schema
+responses alongside tool calls. Mash sends the report's schema with each request;
+on OpenRouter it also requires routing to endpoints that support the requested
+parameters. Enforcement varies by provider. Mash still checks the returned
+report, including its citations, before saving it. A refused request is reported
+without retrying or falling back to an unconstrained request.
+
 Mashy is off unless the table is present and the key is set. A key in your
 environment does not turn it on by itself. Once the table is there, the
 dashboard's **settings** page can switch Mashy off and on, change the model
