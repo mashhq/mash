@@ -4,9 +4,12 @@ use aide::axum::{ApiRouter, routing::post_with};
 use axum::{
     Json,
     extract::{State, rejection::JsonRejection},
-    response::Response,
+    response::{IntoResponse, Response},
 };
-use mash_app::core::insights::{self, documents};
+use mash_app::core::{
+    self, Operation,
+    insights::{self, document_sections, documents},
+};
 use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
@@ -19,16 +22,95 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 "Read and manage full report definitions: scope, calendar period and ordered sections. Saving does not read history or generate written content.",
             ),
         ),
+    ).api_route(
+        "/api/insights/documents/read",
+        post_with(read_route, crate::contract::changes::<Page>(
+            "/api/insights/documents/read",
+            "Read a saved report revision: resolve its calendar period once, measure its scoped facts and load enabled written sections. Does not call a model or generate missing sections.",
+        )),
     )
+}
+
+#[derive(Clone, serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "ReadDocumentRequest")]
+pub(super) struct ReadRequest {
+    pub id: String,
+    pub expected_revision: u64,
+}
+
+#[derive(serde::Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ReportDocumentPage")]
+pub(super) struct Page {
+    pub prepared: documents::PreparedDocument,
+    pub data: document_sections::Page,
+}
+
+async fn read_route(
+    State(state): State<Arc<Dash>>,
+    input: Result<Json<ReadRequest>, JsonRejection>,
+) -> Response {
+    let Ok(Json(request)) = input else {
+        return crate::json_result(Err(AppError::usage("invalid report read request")));
+    };
+    match read(&state, request).await {
+        Ok(page) => Json(page).into_response(),
+        Err(error) => crate::json_result(Err(error)),
+    }
+}
+
+pub(super) async fn read(state: &Dash, request: ReadRequest) -> Result<Page, AppError> {
+    let response = execute(
+        state,
+        insights::Request::Document(documents::Action::Prepare {
+            id: request.id,
+            expected_revision: request.expected_revision,
+        }),
+    )
+    .await?;
+    let insights::Response::Document(response) = response else {
+        return Err(unexpected());
+    };
+    let prepared = response.prepared.ok_or_else(unexpected)?;
+    let response = execute(
+        state,
+        insights::Request::DocumentRead(Box::new(prepared.clone())),
+    )
+    .await?;
+    let insights::Response::DocumentRead(data) = response else {
+        return Err(unexpected());
+    };
+    Ok(Page {
+        prepared,
+        data: *data,
+    })
+}
+
+pub(super) async fn execute(
+    state: &Dash,
+    request: insights::Request,
+) -> Result<insights::Response, AppError> {
+    match core::execute(core::Request {
+        paths: state.paths.clone(),
+        operation: Operation::Analytics(request),
+    })
+    .await?
+    {
+        core::Response::Analytics(answer) => Ok(answer),
+        _ => Err(unexpected()),
+    }
+}
+
+fn unexpected() -> AppError {
+    AppError::internal("unexpected report answer")
 }
 
 async fn manage(
     State(state): State<Arc<Dash>>,
     input: Result<Json<documents::Action>, JsonRejection>,
 ) -> Response {
-    let request = match input {
-        Ok(Json(request)) => request,
-        Err(_) => return crate::json_result(Err(AppError::usage("invalid report request"))),
+    let Ok(Json(request)) = input else {
+        return crate::json_result(Err(AppError::usage("invalid report request")));
     };
     if request.writes() && !state.loopback && !state.services.managed() {
         return crate::json_result(Err(AppError::configuration(

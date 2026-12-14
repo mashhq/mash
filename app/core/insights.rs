@@ -13,6 +13,9 @@ mod cluster_contract_tests;
 mod controls_tests;
 #[cfg(test)]
 mod deadline_tests;
+pub mod document_sections;
+#[cfg(test)]
+mod document_sections_tests;
 pub mod documents;
 pub mod embeddings;
 pub mod forget;
@@ -75,7 +78,9 @@ impl Limit {
             Request::Report { .. }
             | Request::ReflectionSave(_)
             | Request::ReflectionPrompts(_)
-            | Request::ReflectionScored(_) => (120_000, false),
+            | Request::ReflectionScored(_)
+            | Request::DocumentRead(_)
+            | Request::DocumentSection(_) => (120_000, false),
             _ => (30_000, false),
         };
         Self {
@@ -125,6 +130,12 @@ async fn execute(
         None
     };
     match request {
+        Request::DocumentRead(prepared) => document_sections::read(configuration, *prepared)
+            .await
+            .map(|page| Response::DocumentRead(Box::new(page))),
+        Request::DocumentSection(request) => document_sections::write(configuration, *request)
+            .await
+            .map(|section| Response::DocumentSection(Box::new(section))),
         Request::Catalog { nodes } => client::catalog(
             super::required_shared(configuration)?,
             &crate::analytics::RevisionQuery { nodes },

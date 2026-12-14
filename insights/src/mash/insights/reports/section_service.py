@@ -12,7 +12,7 @@ from ..errors import AnalyticsError
 from ..models import Dataset, Record
 from ..reflection import context, history
 from ..reflection.memory import MemoryRows
-from ..reflection.models import InterruptedChat, Period
+from ..reflection.models import InterruptedChat, Period, ReflectionContext
 from ..reflection.writeup_models import Generator
 from .document_models import Builtin, Definition
 from .reflections import ReflectionStore
@@ -20,14 +20,17 @@ from .section_drafts import Draft, Provenance
 from .section_store import SectionResult, SectionStore
 
 
-class SectionRequest(Record):
-    operation: Literal["document_section"]
+class ReportInput(Record):
     definition: Definition
     period: Period
-    kind: Builtin
     dataset: Dataset
     memory: MemoryRows | None = None
     interruptions: list[InterruptedChat] | None = None
+
+
+class SectionRequest(ReportInput):
+    operation: Literal["document_section"]
+    kind: Builtin
     draft: Draft | None = None
     model: Annotated[str, Field(min_length=1, max_length=200)] | None = None
     expected_history_fingerprint: str | None = None
@@ -69,16 +72,7 @@ def execute(request: SectionRequest, directory: Path) -> SectionResult | None:
             "The report's evidence changed while this section was written. "
             "Reload it before generating again.",
         )
-    # Reuse the same scored friction as the context Mashy was shown. A section
-    # retry never calls the scoring service or discards already-paid scores.
-    scope = request.definition.scope
-    scores = ReflectionStore(directory, scope).scores(scope.nodes, request.period)
-    facts = context.build(
-        source,
-        request.interruptions,
-        None if scores is None else scores.pushback,
-        request.memory,
-    )
+    facts = measured(request, source, directory)
     saved = store.save(
         request.definition,
         request.draft,
@@ -93,3 +87,17 @@ def execute(request: SectionRequest, directory: Path) -> SectionResult | None:
         request.memory,
     )
     return SectionResult(state="current", saved=saved)
+
+
+def measured(
+    request: ReportInput, source: history.PeriodHistory, directory: Path
+) -> ReflectionContext:
+    """Use kept scoring without calling a model or losing paid scores on retry."""
+    scope = request.definition.scope
+    scores = ReflectionStore(directory, scope).scores(scope.nodes, request.period)
+    return context.build(
+        source,
+        request.interruptions,
+        None if scores is None else scores.pushback,
+        request.memory,
+    )

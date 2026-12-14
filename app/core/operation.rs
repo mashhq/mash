@@ -67,7 +67,10 @@ impl Operation {
             Self::Analytics(super::insights::Request::Document(request)) => request.writes(),
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
-            Self::Analytics(super::insights::Request::ReflectionSave(_))
+            Self::Analytics(
+                super::insights::Request::ReflectionSave(_)
+                | super::insights::Request::DocumentSection(_),
+            )
             | Self::Index(_)
             | Self::RecordMutation(_)
             | Self::RecordReview(_)

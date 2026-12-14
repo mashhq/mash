@@ -108,6 +108,40 @@ pub async fn scoped(
     .await
 }
 
+/// Every report section reads the same filters for dialogue, memory and counts.
+pub(super) async fn report_input(
+    configuration: &ResolvedConfig,
+    prepared: &super::documents::PreparedDocument,
+) -> Result<super::document_sections::Input, AppError> {
+    let definition = &prepared.report.definition;
+    let scope = &definition.scope;
+    let query_scope = scope.query_scope(&prepared.period)?;
+    let memory_scope = scope.memory_scope(&prepared.period)?;
+    let (_, selection) = reading(&prepared.period, Some(scope))?;
+    let (dataset, memory, interruptions) = tokio::join!(
+        super::source(configuration, scope.nodes.clone(), Some(selection)),
+        memory::read(
+            configuration,
+            scope.nodes.clone(),
+            &prepared.period,
+            memory_scope
+        ),
+        interruptions(
+            configuration,
+            scope.nodes.clone(),
+            &prepared.period,
+            Some(query_scope)
+        ),
+    );
+    Ok(super::document_sections::Input {
+        definition: definition.clone(),
+        period: prepared.period.clone(),
+        dataset: dataset?,
+        memory,
+        interruptions: interruptions?,
+    })
+}
+
 /// The period's candidate prompts for a decision service.
 pub(super) async fn prompts(
     configuration: &ResolvedConfig,
@@ -190,7 +224,12 @@ async fn reflect(
     let named = |history: Option<String>, memory: Option<&MemoryRows>| {
         history.map(|history| format!("{history}:{}", memory::term(memory)))
     };
-    let held = memory::read(configuration, nodes.clone(), &period, query_scope.clone()).await;
+    let memory_scope = scope
+        .as_ref()
+        .map(|scope| scope.memory_scope(&period))
+        .transpose()?
+        .flatten();
+    let held = memory::read(configuration, nodes.clone(), &period, memory_scope).await;
     let mut before = named(
         fingerprint::fingerprint(
             configuration,

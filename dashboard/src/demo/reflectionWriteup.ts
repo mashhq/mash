@@ -31,7 +31,7 @@ function topic(
   description: string,
   ids: readonly string[],
   icon?: Wire["TopicIcon"],
-): Wire["Topic2"] {
+): Wire["Writeup"]["topics"][number] {
   return {
     name,
     description,

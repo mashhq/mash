@@ -294,6 +294,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/documents/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read a saved report revision: resolve its calendar period once, measure its scoped facts and load enabled written sections. Does not call a model or generate missing sections. */
+        post: operations["postApiInsightsDocumentsRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/interpret": {
         parameters: {
             query?: never;
@@ -2267,7 +2284,7 @@ export interface components {
         Context: {
             agents: components["schemas"]["AgentShare"][];
             chats: components["schemas"]["ContextChat"][];
-            coverage: components["schemas"]["Coverage3"];
+            coverage: components["schemas"]["Coverage2"];
             /** Format: uint32 */
             format_version: number;
             /**
@@ -2413,6 +2430,22 @@ export interface components {
         /** @enum {string} */
         Coverage: "complete" | "partial" | "unknown";
         Coverage2: {
+            /** Format: uint64 */
+            chats_in_period: number;
+            /** Format: uint64 */
+            chats_listed: number;
+            /** Format: uint64 */
+            messages_read: number;
+            /** Format: uint64 */
+            sample_messages: number;
+            sources: components["schemas"]["Source2"][];
+            /** Format: uint64 */
+            subagent_chats_excluded: number;
+            /** Format: uint64 */
+            undated_messages: number;
+            warnings: string[];
+        };
+        Coverage3: {
             /**
              * Format: uint64
              * @default 0
@@ -2459,22 +2492,6 @@ export interface components {
             unknown_time_messages: number;
             /** Format: uint64 */
             unusable_units: number;
-        };
-        Coverage3: {
-            /** Format: uint64 */
-            chats_in_period: number;
-            /** Format: uint64 */
-            chats_listed: number;
-            /** Format: uint64 */
-            messages_read: number;
-            /** Format: uint64 */
-            sample_messages: number;
-            sources: components["schemas"]["Source2"][];
-            /** Format: uint64 */
-            subagent_chats_excluded: number;
-            /** Format: uint64 */
-            undated_messages: number;
-            warnings: string[];
         };
         CoverageReport: {
             /** @description False: scan success and retained rows do not prove complete provider history. */
@@ -2708,6 +2725,11 @@ export interface components {
             scope: components["schemas"]["ReportScope"];
             sections: components["schemas"]["ReportSection"][];
             time_zone: string;
+        };
+        DocumentRead: {
+            context: components["schemas"]["Context"];
+            memory_fingerprint?: string | null;
+            sections: components["schemas"]["ReportSectionRead"][];
         };
         Documents: {
             prepared?: components["schemas"]["PreparedDocument"] | null;
@@ -4105,7 +4127,7 @@ export interface components {
         ProjectSource: "detected" | "confirmed";
         ProjectTimeline: {
             activity: components["schemas"]["TimelineActivity"][];
-            analysis_coverage: components["schemas"]["Coverage2"];
+            analysis_coverage: components["schemas"]["Coverage3"];
             coverage: components["schemas"]["TimelineCoverage"];
             /** Format: uint32 */
             format_version: number;
@@ -4396,6 +4418,11 @@ export interface components {
             /** Format: uint64 */
             chats: number;
             machines: string[];
+        };
+        ReadDocumentRequest: {
+            /** Format: uint64 */
+            expected_revision: number;
+            id: string;
         };
         /** @enum {string} */
         ReadinessState: "missing" | "stale" | "ready" | "disabled";
@@ -4953,6 +4980,10 @@ export interface components {
             /** @constant */
             mode: "rolling";
         };
+        ReportDocumentPage: {
+            data: components["schemas"]["DocumentRead"];
+            prepared: components["schemas"]["PreparedDocument"];
+        };
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         ReportScope: {
             agents?: components["schemas"]["Provider"][] | null;
@@ -4985,8 +5016,68 @@ export interface components {
             /** @default normal */
             width: components["schemas"]["ReportSectionWidth"];
         };
+        ReportSectionDraft: {
+            headline: string;
+            /** @constant */
+            kind: "summary";
+            summary: string;
+        } | {
+            /** @constant */
+            kind: "topics";
+            topics: components["schemas"]["Topic"][];
+        } | {
+            areas: components["schemas"]["AreaTag"][];
+            /** @constant */
+            kind: "priorities";
+        } | {
+            /** @constant */
+            kind: "observations";
+            observations: components["schemas"]["Observation"][];
+        } | {
+            /** @constant */
+            kind: "projects";
+            projects: components["schemas"]["ProjectHabits"][];
+        } | {
+            frictions: components["schemas"]["Friction"][];
+            /** @constant */
+            kind: "friction";
+        } | {
+            automations: components["schemas"]["Automation"][];
+            /** @constant */
+            kind: "automations";
+        } | {
+            /** @constant */
+            kind: "questions";
+            questions: components["schemas"]["Question"][];
+        } | {
+            /** @constant */
+            kind: "time_pattern";
+            time_pattern?: string | null;
+            time_pattern_icon?: components["schemas"]["TopicIcon"] | null;
+        };
         /** @enum {string} */
         ReportSectionKind: "summary" | "numbers" | "activity" | "chat_map" | "topics" | "priorities" | "observations" | "projects" | "friction" | "automations" | "questions" | "time_pattern" | "memories" | "leaned_on";
+        ReportSectionProvenance: {
+            generated_at: string;
+            generated_by: components["schemas"]["Generator"];
+            period: components["schemas"]["Period"];
+            source_revision: string;
+        };
+        ReportSectionRead: {
+            id: string;
+            kind: components["schemas"]["ReportSectionKind"];
+            result?: components["schemas"]["ReportSectionResult"] | null;
+        };
+        ReportSectionRecordRef: {
+            record_id: string;
+            source_id: string;
+        };
+        ReportSectionResult: {
+            saved: components["schemas"]["SavedReportSection"];
+            state: components["schemas"]["ReportSectionState"];
+        };
+        /** @enum {string} */
+        ReportSectionState: "current" | "stale";
         /** @enum {string} */
         ReportSectionWidth: "normal" | "wide";
         Reports: {
@@ -5076,7 +5167,7 @@ export interface components {
             total: number;
         };
         Result: {
-            coverage: components["schemas"]["Coverage2"];
+            coverage: components["schemas"]["Coverage3"];
             /** Format: uint64 */
             excluded_automated_messages?: number;
             /** Format: uint64 */
@@ -5106,7 +5197,7 @@ export interface components {
         } | {
             /** @default [] */
             acknowledgement_excluded: components["schemas"]["PreparedUnit"][];
-            coverage: components["schemas"]["Coverage2"];
+            coverage: components["schemas"]["Coverage3"];
             /** Format: uint64 */
             excluded_automated_messages?: number;
             /** Format: uint64 */
@@ -5141,7 +5232,7 @@ export interface components {
             charts: {
                 [key: string]: components["schemas"]["ResultSet"];
             };
-            coverage: components["schemas"]["Coverage2"];
+            coverage: components["schemas"]["Coverage3"];
             /** @default [] */
             focus_excluded: components["schemas"]["FocusExcluded"][];
             /** Format: uint32 */
@@ -5170,7 +5261,7 @@ export interface components {
             topic_weights: {
                 [key: string]: number[];
             };
-            topics: components["schemas"]["Topic"][];
+            topics: components["schemas"]["Topic2"][];
             /** @default [] */
             unclassified: components["schemas"]["Member2"][];
             unit: components["schemas"]["Unit2"];
@@ -5183,7 +5274,7 @@ export interface components {
                 [key: string]: components["schemas"]["ResultSet"];
             };
             clusters: components["schemas"]["Cluster"][];
-            coverage: components["schemas"]["Coverage2"];
+            coverage: components["schemas"]["Coverage3"];
             /** @default [] */
             focus_excluded: components["schemas"]["FocusExcluded"][];
             /** Format: uint32 */
@@ -5330,6 +5421,17 @@ export interface components {
             /** Format: uint64 */
             revision: number;
             updated_at: string;
+        };
+        SavedReportSection: {
+            chats: components["schemas"]["ChatRef3"][];
+            content: components["schemas"]["ReportSectionDraft"];
+            /** Format: uint32 */
+            format_version: number;
+            history_fingerprint: string;
+            memory_fingerprint?: string | null;
+            provenance: components["schemas"]["ReportSectionProvenance"];
+            records: components["schemas"]["ReportSectionRecordRef"][];
+            scope_key: string;
         };
         Scalar: null | boolean | number | string;
         Scan: {
@@ -6080,6 +6182,22 @@ export interface components {
             is_error?: boolean | null;
         };
         Topic: {
+            chats: components["schemas"]["ChatRef3"][];
+            description: string;
+            /**
+             * @description What it is about, from the fixed list of topic icons. Mashy picks
+             *     it; one written before icons has none and is drawn with a fallback.
+             */
+            icon?: components["schemas"]["TopicIcon"] | null;
+            name: string;
+            /**
+             * Format: double
+             * @description Counted by Mash: the topic's chats as a fraction of the period's chats.
+             * @default null
+             */
+            share: number | null;
+        };
+        Topic2: {
             id: string;
             keywords: string[];
             label: string;
@@ -6100,22 +6218,6 @@ export interface components {
             terms: components["schemas"]["TopicTerm"][];
             /** Format: double */
             weighted_units?: number | null;
-        };
-        Topic2: {
-            chats: components["schemas"]["ChatRef3"][];
-            description: string;
-            /**
-             * @description What it is about, from the fixed list of topic icons. Mashy picks
-             *     it; one written before icons has none and is drawn with a fallback.
-             */
-            icon?: components["schemas"]["TopicIcon"] | null;
-            name: string;
-            /**
-             * Format: double
-             * @description Counted by Mash: the topic's chats as a fraction of the period's chats.
-             * @default null
-             */
-            share: number | null;
         };
         /** @enum {string} */
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
@@ -6278,7 +6380,7 @@ export interface components {
             time_pattern: string | null;
             /** @description The topic icon for `time_pattern`. */
             time_pattern_icon?: components["schemas"]["TopicIcon"] | null;
-            topics: components["schemas"]["Topic2"][];
+            topics: components["schemas"]["Topic"][];
         };
         /** @enum {string} */
         WriteupKind: "reflection";
@@ -7001,6 +7103,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Documents"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocumentsRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadDocumentRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportDocumentPage"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

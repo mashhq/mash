@@ -59,7 +59,9 @@ def test_failed_section_does_not_replace_another_section(tmp_path):
     with pytest.raises(AnalyticsError, match="evidence"):
         save(store, draft=Observations(kind="observations", observations=[invalid]))
     source = history.read(november().dataset(), PERIOD)
-    assert store.get(definition(), "summary", source).saved == saved
+    result = store.get(definition(), "summary", source)
+    assert result is not None
+    assert result.saved == saved
     assert store.get(definition(), "observations", source) is None
 
 
@@ -69,7 +71,9 @@ def test_history_growth_is_stale_but_lost_history_is_deleted(tmp_path):
     built = november()
     built.say(built.chats[0], "user", "More work", at(12, 12))
     grown = history.read(built.dataset(), PERIOD)
-    assert store.get(definition(), "summary", grown).state == "stale"
+    result = store.get(definition(), "summary", grown)
+    assert result is not None
+    assert result.state == "stale"
     removed = november().dataset()
     removed.chats = [chat for chat in removed.chats if chat.id != "web"]
     removed.messages = [

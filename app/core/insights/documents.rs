@@ -196,6 +196,25 @@ pub(super) async fn run(
 }
 
 impl Scope {
+    /// Memory has its own saved/changed dates in the query. A dialogue date
+    /// filter would hide records whose saving chat was quiet in this period.
+    pub fn memory_scope(
+        &self,
+        period: &reflection::Period,
+    ) -> Result<Option<crate::analytics::QueryScope>, AppError> {
+        let mut selection = self.query_scope(period)?;
+        if self.projects.is_none()
+            && self.agents.is_none()
+            && self.exporters.is_none()
+            && self.sources.is_none()
+        {
+            return Ok(None);
+        }
+        selection.start = None;
+        selection.end = None;
+        Ok(Some(selection))
+    }
+
     pub fn validate(&self) -> Result<(), AppError> {
         for values in [&self.nodes, &self.projects, &self.exporters, &self.sources]
             .into_iter()
@@ -287,6 +306,15 @@ mod tests {
         assert_eq!(query["start"], 1_793_505_600_000_i64);
         assert_eq!(query["end"], 1_796_101_200_000_i64);
         assert_eq!(scope.nodes, Some(vec!["daikon".to_owned()]));
+    }
+
+    #[test]
+    fn default_report_memory_does_not_require_a_saving_chat_in_the_period() {
+        let scope = Scope {
+            nodes: Some(vec!["daikon".into()]),
+            ..Scope::default()
+        };
+        assert!(scope.memory_scope(&period()).unwrap().is_none());
     }
 
     #[test]

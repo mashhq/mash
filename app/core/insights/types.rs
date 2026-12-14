@@ -40,6 +40,8 @@ pub enum Request {
     },
     ReflectionSave(Box<super::reflection::Save>),
     Document(super::documents::Action),
+    DocumentRead(Box<super::documents::PreparedDocument>),
+    DocumentSection(Box<super::document_sections::Write>),
     /// A period's candidate prompts for a decision service.
     ReflectionPrompts(Box<super::reflection::Prompts>),
     /// A period's facts with a decision service's scores, kept with them.
@@ -62,6 +64,8 @@ pub enum Response {
     BuilderQuery(Box<super::builder::Response>),
     Report(Box<super::reports::Reports>),
     Document(Box<super::documents::Documents>),
+    DocumentRead(Box<super::document_sections::Page>),
+    DocumentSection(Box<super::document_sections::SectionResult>),
     Reflection(Box<super::reflection::Reflection>),
     ReflectionPrompts(Box<super::reflection::Candidates>),
 }
@@ -294,6 +298,20 @@ pub enum Provenance {
 #[derive(Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
 pub(super) enum ProcessRequest {
+    DocumentRead {
+        #[serde(flatten)]
+        input: super::document_sections::Input,
+    },
+    DocumentSection {
+        #[serde(flatten)]
+        input: super::document_sections::Input,
+        kind: super::documents::ReportSectionKind,
+        draft: super::document_sections::Draft,
+        model: String,
+        expected_history_fingerprint: String,
+        expected_source_revision: String,
+        expected_memory_fingerprint: Option<String>,
+    },
     Document {
         request: super::documents::Action,
     },
