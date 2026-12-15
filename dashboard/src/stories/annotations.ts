@@ -66,7 +66,7 @@ export function storyAnnotation(change: Partial<Annotation> = {}): Annotation {
   });
   return {
     annotator: "chat_facets",
-    annotator_version: 1,
+    annotator_version: 2,
     model: "example/small-model",
     state: "current",
     written_at: Date.UTC(2026, 11, 9, 15, 2),

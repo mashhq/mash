@@ -26,7 +26,7 @@ const fact = (
 });
 const annotation = {
   annotator: "chat_facets",
-  annotator_version: 1,
+  annotator_version: 2,
   model: "fixture/model",
   state: "current",
   written_at: Date.UTC(2026, 11, 9, 15, 0),
