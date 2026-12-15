@@ -73,6 +73,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         // What is read beside a chat: its chapters and its typed references.
         .merge(super::chapters::routes().merge(super::references::routes()))
         .merge(super::annotations::routes())
+        .merge(super::topics::routes())
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))

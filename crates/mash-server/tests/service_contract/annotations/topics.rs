@@ -1,0 +1,110 @@
+//! Topics through the production server, with the service's installed
+//! embedding model (`MASH_TEST_MODELS_DIR`) and the made-up model service:
+//! a run's chats' phrases are embedded and grouped into a named topic at
+//! the run's end, read back on the chat, from the route and from SQL; the
+//! next estimate builds nothing; forgetting a chat clears the name its
+//! phrases were shown to, and the next run, with no chat to annotate,
+//! names it again and nothing else.
+use super::*;
+use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
+use mash_app::shared::protocol::topics::{Request, Topics};
+use std::collections::BTreeMap;
+
+async fn topics(service: &Service) -> Topics {
+    service.json("topics", FIRST, &Request::default()).await
+}
+
+async fn sql(service: &Service, sql: &str) -> Vec<Vec<Scalar>> {
+    let query = Query {
+        nodes: None,
+        selection: None,
+        sql: sql.into(),
+        parameters: BTreeMap::new(),
+        limits: Limits::default(),
+    };
+    let result: ResultSet = service.json("analytics/query", FIRST, &query).await;
+    result.rows
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires mash-server, disposable PostgreSQL and Qdrant, and MASH_TEST_MODELS_DIR"]
+async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
+    assert!(
+        std::env::var_os("MASH_TEST_MODELS_DIR").is_some(),
+        "set MASH_TEST_MODELS_DIR to installed models"
+    );
+    let model = fake::fake(Duration::from_millis(20), None, 1_000).await;
+    let service = Service::with_table(&table(&model.base, 2, None));
+    let chats = [("alpha", ""), ("beta", ""), ("gamma", "")];
+    seed(&service, &chats).await;
+    let (estimate, _) = start(&service, &chats).await;
+    let planned = estimate.topics.clone().unwrap();
+    assert!(planned.unavailable.is_none(), "{:?}", planned.unavailable);
+    assert!(planned.rebuild && planned.requests > 0);
+    assert!(estimate.input_tokens >= planned.input_tokens);
+    let run = finished(&service).await.run.unwrap();
+    assert_eq!(run.state, RunState::Finished, "{:?}", run.message);
+    assert_eq!(run.topics_message, None);
+    assert!(model.counts.topics.load(Ordering::SeqCst) >= 1);
+
+    // Six phrases, two to a chat, make one named base topic.
+    let listed = topics(&service).await;
+    assert_eq!((listed.status.phrases, listed.status.unplaced), (6, 0));
+    assert!(!listed.status.rebuild);
+    assert_eq!(listed.topics.len(), 1, "{listed:?}");
+    let topic = &listed.topics[0];
+    assert_eq!((topic.level, topic.chats, topic.phrases), (0, 3, 6));
+    let title = topic.title.clone().unwrap();
+    assert!(title.starts_with("Work on "), "{title}");
+    let read = notes(&service, "alpha").await;
+    assert_eq!(read.topics.len(), 2);
+    assert!(read.topics.iter().all(
+        |topic| topic.path.len() == 1 && topic.path[0].title.as_deref() == Some(title.as_str())
+    ));
+    assert_eq!(
+        sql(
+            &service,
+            "SELECT state,count(*) FROM coverage WHERE field='topic_hierarchy' GROUP BY state"
+        )
+        .await,
+        [vec![Scalar::Text("current".into()), Scalar::Integer(3)]]
+    );
+
+    // Nothing has changed: the next estimate builds nothing.
+    let again: Estimate = service
+        .json("annotations/estimate", FIRST, &selection(&chats))
+        .await;
+    let topics_again = again.topics.unwrap();
+    assert!(!topics_again.rebuild);
+    assert_eq!((topics_again.input_tokens, again.to_annotate), (0, 0));
+
+    // Forgetting a chat whose phrases the name was shown clears it; a run
+    // with nothing to annotate names the topic again.
+    let forgotten: mash_app::shared::protocol::ForgetResult = service
+        .json(
+            "forget",
+            FIRST,
+            &mash_app::shared::protocol::Forget {
+                id: "alpha".into(),
+                node_id: None,
+            },
+        )
+        .await;
+    assert!(forgotten.forgotten);
+    let listed = topics(&service).await;
+    assert!(listed.status.rebuild);
+    assert_eq!(listed.topics[0].title, None);
+    assert_eq!((listed.topics[0].chats, listed.status.phrases), (2, 4));
+    let requests = model.counts.chats.load(Ordering::SeqCst);
+    let rest = [("beta", ""), ("gamma", "")];
+    let (estimate, _) = start(&service, &rest).await;
+    assert_eq!(estimate.to_annotate, 0);
+    assert!(estimate.topics.unwrap().rebuild);
+    let run = finished(&service).await.run.unwrap();
+    assert_eq!(run.state, RunState::Finished, "{:?}", run.message);
+    assert_eq!(model.counts.chats.load(Ordering::SeqCst), requests);
+    let listed = topics(&service).await;
+    assert!(listed.topics[0].title.is_some());
+    assert_eq!(listed.topics[0].id, topic.id, "the topic keeps its id");
+    service.cleanup().await;
+}

@@ -19,7 +19,7 @@ pub(super) async fn start(
     input: Result<Json<Start>, JsonRejection>,
 ) -> Result<Json<RunStatus>, ApiError> {
     let input = json(input)?;
-    let (service, planned) = planned(&app, &identity, &input.selection).await?;
+    let (service, planned) = planned(&app, &identity, &input.selection, true).await?;
     allowed(&planned.estimate, &input.token)?;
     let (run, active) = begin(&app, &identity, &service, &planned, &input).await?;
     let budget = budget(&service, &identity, &planned);
@@ -44,6 +44,7 @@ async fn planned(
     app: &App,
     identity: &Identity,
     selection: &Selection,
+    rebuild_topics: bool,
 ) -> Result<(Service, plan::Planned), AppError> {
     let (service, limits) = app.annotations.service(&identity.group_id)?;
     if let Some(active) = app.annotations.active(&identity.group_id) {
@@ -69,6 +70,7 @@ async fn planned(
         &limits,
         selection,
         service.pricing,
+        rebuild_topics,
     )
     .await?;
     Ok((service, planned))
@@ -159,7 +161,9 @@ pub(super) async fn summarize(
         }]),
         ..Selection::default()
     };
-    let (service, planned) = planned(&app, &identity, &selection).await?;
+    // Summarize places the chat's topic phrases but never builds topics
+    // again: the page waits for it.
+    let (service, planned) = planned(&app, &identity, &selection, false).await?;
     allowed(&planned.estimate, &planned.estimate.token)?;
     let start = Start {
         selection,
@@ -270,5 +274,6 @@ fn new_run(
         charged_cost_usd: None,
         cost_estimated: false,
         over_estimate: false,
+        topics_message: None,
     }
 }

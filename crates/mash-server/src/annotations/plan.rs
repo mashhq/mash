@@ -30,6 +30,8 @@ pub(crate) struct Planned {
     /// Each chat to send's estimated tokens, both passes: what a run holds
     /// back of the group's monthly limit while the chat is being sent.
     pub(crate) costs: HashMap<ChatRef, u64>,
+    /// Whether the run may build the group's topics again after its chats.
+    pub(crate) rebuild_topics: bool,
 }
 
 /// The chats a selection holds: those it names, or those its scope selects
@@ -104,6 +106,7 @@ pub(crate) async fn plan(
     group: &GroupAnnotation,
     selection: &Selection,
     pricing: Option<Pricing>,
+    rebuild_topics: bool,
 ) -> Result<Planned, AppError> {
     let chats = selected(app, identity, selection).await?;
     let rows = app
@@ -147,10 +150,12 @@ pub(crate) async fn plan(
             month_limit: group.monthly_token_limit,
             month_used: 0,
             output_per_request: None,
+            topics: None,
         },
         send: Vec::new(),
         exclude: Vec::new(),
         costs: HashMap::new(),
+        rebuild_topics,
     };
     let mut hasher = blake3::Hasher::new();
     hasher.update(
@@ -184,6 +189,28 @@ pub(crate) async fn plan(
         );
     }
     planned.estimate.to_annotate = count(planned.send.len());
+    let topics = crate::topics::estimate(
+        app,
+        &identity.group_id,
+        &config.model,
+        planned.estimate.to_annotate,
+        rebuild_topics,
+    )
+    .await?;
+    hasher.update(
+        format!(
+            "topics\0{}\0{}\0{}\0{}\0{}\n",
+            topics.phrases,
+            topics.unplaced,
+            topics.rebuild,
+            topics.input_tokens,
+            topics.output_tokens
+        )
+        .as_bytes(),
+    );
+    planned.estimate.input_tokens += topics.input_tokens;
+    planned.estimate.output_tokens += topics.output_tokens;
+    planned.estimate.topics = Some(topics);
     planned.estimate.cost_usd = pricing.map(|price| {
         price.cost(
             planned.estimate.input_tokens,

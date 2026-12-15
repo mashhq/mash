@@ -18,9 +18,9 @@ use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 pub(crate) mod background;
-mod plan;
+pub(crate) mod plan;
 mod pricing;
-mod run;
+pub(crate) mod run;
 mod starting;
 #[cfg(test)]
 mod tests;
@@ -137,6 +137,13 @@ impl Annotations {
         service
     }
 
+    /// The model that annotates for a group, when it may.
+    pub(crate) fn model(&self, group: &str) -> Option<&str> {
+        let config = self.config.as_deref()?;
+        config.group(group)?;
+        Some(config.model.as_str())
+    }
+
     fn active(&self, group: &str) -> Option<Active> {
         self.running.lock().ok()?.get(group).cloned()
     }
@@ -177,6 +184,7 @@ async fn estimate(
         &limits,
         &selection,
         service.pricing,
+        true,
     )
     .await?;
     Ok(Json(planned.estimate))

@@ -128,6 +128,10 @@ impl Service {
         if replay {
             command.arg("--replay-views");
         }
+        // Topics embed with the service's models, when the test has them.
+        if let Some(models) = std::env::var_os("MASH_TEST_MODELS_DIR") {
+            command.arg("--models-dir").arg(models);
+        }
         command
             .arg("--server-config")
             .arg(root.join("server.toml"))

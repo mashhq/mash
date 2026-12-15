@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 
 mod approved;
 pub(super) mod fake;
+mod topics;
 
 const HOUR: i64 = 3_600_000;
 

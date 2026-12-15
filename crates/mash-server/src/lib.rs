@@ -35,6 +35,7 @@ mod reads;
 mod references;
 mod roster;
 mod routes;
+mod topics;
 mod usage;
 pub mod window;
 #[cfg(test)]

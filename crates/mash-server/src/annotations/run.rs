@@ -323,6 +323,7 @@ pub(crate) async fn run(
     active: Active,
     budget: Budget,
 ) -> Option<Stopped> {
+    let rebuild_topics = planned.rebuild_topics;
     let limits = service.config.group(&identity.group_id).cloned();
     let concurrency = limits.as_ref().map_or(1, |group| group.concurrency.max(1));
     let shared = Arc::new(Shared {
@@ -382,6 +383,10 @@ pub(crate) async fn run(
         });
     }
     while tasks.join_next().await.is_some() {}
+    // The chats' topic phrases are placed, and the topics built again when
+    // they drifted, with what the run has left to spend.
+    let topics = crate::topics::update::update(&shared, rebuild_topics).await;
+    shared.record(|run| run.topics_message = topics.message);
     let stopped = shared.stop_reason();
     let cancelled = shared.active.cancel.load(Ordering::SeqCst);
     shared.record(|run| {

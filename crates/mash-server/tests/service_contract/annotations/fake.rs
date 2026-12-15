@@ -3,7 +3,8 @@
 //! delay; it counts requests and how many were in flight at once. A chapter
 //! whose lines hold `FAIL-LOCAL` gets a reply that is not JSON, twice; one
 //! holding `FAIL-CREDIT` gets 402, one holding `FAIL-LIMIT` 429, and
-//! `refuse_after` answers 401 from that request on.
+//! `refuse_after` answers 401 from that request on. Topics are named after
+//! their first phrase and grouped in order.
 use axum::{Json, Router, http::StatusCode, routing::post};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -17,6 +18,8 @@ pub(in super::super) struct Counts {
     pub(in super::super) most: AtomicU32,
     pub(in super::super) chapters: AtomicU32,
     pub(in super::super) chats: AtomicU32,
+    /// Requests that named or grouped topics.
+    pub(in super::super) topics: AtomicU32,
 }
 
 pub(in super::super) struct Fake {
@@ -103,6 +106,40 @@ fn whole(input: &Value) -> Value {
     })
 }
 
+/// Names for topics: each after its most typical phrase.
+fn names(input: &Value) -> Value {
+    let topics: Vec<Value> = input["groups"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|group| {
+            let phrase = group["phrases"][0].as_str().unwrap_or("topic");
+            json!({"id": group["id"], "title": format!("Work on {phrase}"),
+                   "description": format!("The chats worked on {phrase} together.")})
+        })
+        .collect();
+    json!({ "topics": topics })
+}
+
+/// Broader topics: the topics in as many groups as wanted, in order.
+fn groups(input: &Value) -> Value {
+    let topics = input["topics"].as_array().cloned().unwrap_or_default();
+    let want = usize::try_from(input["want"].as_u64().unwrap_or(1))
+        .unwrap_or(1)
+        .clamp(1, topics.len().max(1));
+    let size = topics.len().div_ceil(want).max(1);
+    let groups: Vec<Value> = topics
+        .chunks(size)
+        .enumerate()
+        .map(|(n, members)| {
+            json!({"title": format!("Broad area {}", n + 1),
+                   "description": format!("The chats under broad area {} worked on it.", n + 1),
+                   "members": members.iter().map(|topic| topic["id"].clone()).collect::<Vec<_>>()})
+        })
+        .collect();
+    json!({ "groups": groups })
+}
+
 fn answer(reply: &str, prompt: u64) -> (StatusCode, Json<Value>) {
     (
         StatusCode::OK,
@@ -166,6 +203,14 @@ pub(in super::super) async fn fake(
                     return answer("not a JSON object", prompt);
                 }
                 let input: Value = serde_json::from_str(&sent).unwrap_or_default();
+                if system.contains("You name groups of topic phrases") {
+                    counts.topics.fetch_add(1, Ordering::SeqCst);
+                    return answer(&names(&input).to_string(), prompt);
+                }
+                if system.contains("into broader topics") {
+                    counts.topics.fetch_add(1, Ordering::SeqCst);
+                    return answer(&groups(&input).to_string(), prompt);
+                }
                 if system.contains("note of one chapter") {
                     counts.chapters.fetch_add(1, Ordering::SeqCst);
                     answer(&note(&input).to_string(), prompt)

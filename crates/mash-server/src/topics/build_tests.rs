@@ -1,0 +1,211 @@
+//! Building topics over planted phrases with fake steps: base topics
+//! recover the planted ones, broader levels group them, and a rebuild over
+//! the same phrases keeps every id and name without a request.
+use super::*;
+use std::cell::Cell;
+use std::collections::BTreeMap;
+
+/// A planted phrase's vector: its area's axis, its subtopic's, and a little
+/// of its own.
+fn vector(area: usize, subtopic: usize, own: usize) -> Vec<f32> {
+    let mut vector = vec![0.0; 64];
+    vector[area] = 1.0;
+    vector[8 + area * 6 + subtopic] = 1.6;
+    vector[56 + own % 8] = 0.15;
+    assert!(cluster::normalize(&mut vector));
+    vector
+}
+
+fn planted(areas: usize, subtopics: usize, each: usize) -> Vec<Phrase> {
+    let mut phrases = Vec::new();
+    for area in 0..areas {
+        for subtopic in 0..subtopics {
+            for own in 0..each {
+                phrases.push(Phrase {
+                    key: PhraseKey {
+                        node_id: "node".into(),
+                        chat_id: format!("chat-{area}-{subtopic}-{own}"),
+                        phrase: format!("area{area} subtopic{subtopic} phrase{own}"),
+                    },
+                    vector: vector(area, subtopic, own),
+                    previous: None,
+                });
+            }
+        }
+    }
+    phrases
+}
+
+fn planted_subtopic(phrase: &str) -> String {
+    phrase
+        .rsplit_once(' ')
+        .map(|(head, _)| head.to_owned())
+        .unwrap_or_default()
+}
+
+/// Steps that name a topic after its most typical phrase's subtopic and
+/// group topics by their area, counting requests.
+struct Fake {
+    names: Cell<usize>,
+    groups: Cell<usize>,
+}
+
+impl Fake {
+    fn new() -> Self {
+        Self {
+            names: Cell::new(0),
+            groups: Cell::new(0),
+        }
+    }
+}
+
+async fn run(fake: &Fake, phrases: &[Phrase], previous: &[TopicRow]) -> Built {
+    let steps = Steps {
+        embed: |texts: Vec<String>| async move {
+            Ok(texts
+                .iter()
+                .map(|text| {
+                    let area: usize = text[4..5].parse().unwrap_or(0);
+                    let mut vector = vec![0.0; 64];
+                    vector[area] = 1.0;
+                    vector[60] = 0.1;
+                    cluster::normalize(&mut vector);
+                    vector
+                })
+                .collect())
+        },
+        name: |tasks: Vec<ToName>| {
+            fake.names.set(fake.names.get() + 1);
+            async move {
+                Ok(tasks
+                    .into_iter()
+                    .map(|task| {
+                        let title = planted_subtopic(&task.phrases[0]);
+                        (
+                            task.id,
+                            Name {
+                                description: format!("Chats about {title}."),
+                                title,
+                            },
+                        )
+                    })
+                    .collect())
+            }
+        },
+        group: |topics: Vec<ToGroup>, _want: usize| {
+            fake.groups.set(fake.groups.get() + 1);
+            async move {
+                let mut by_area: BTreeMap<String, Vec<String>> = BTreeMap::new();
+                for topic in topics {
+                    by_area
+                        .entry(topic.title[..5].to_owned())
+                        .or_default()
+                        .push(topic.id);
+                }
+                Ok(by_area
+                    .into_iter()
+                    .map(|(area, members)| Group {
+                        name: Name {
+                            title: format!("{area} work"),
+                            description: format!("Chats about {area}."),
+                        },
+                        members,
+                    })
+                    .collect())
+            }
+        },
+    };
+    build("group", phrases, previous, 7, &steps).await.unwrap()
+}
+
+#[tokio::test]
+async fn planted_topics_are_recovered_and_kept_across_rebuilds() {
+    // Three areas of four subtopics, twelve phrases each: 144 phrases,
+    // twelve base topics, one level of about ten above.
+    let phrases = planted(3, 4, 12);
+    let fake = Fake::new();
+    let built = run(&fake, &phrases, &[]).await;
+    let base: Vec<&TopicRow> = built.topics.iter().filter(|t| t.level == 0).collect();
+    assert_eq!(base.len(), 12);
+    let titles: BTreeSet<&str> = base.iter().filter_map(|t| t.title.as_deref()).collect();
+    assert_eq!(
+        titles.len(),
+        12,
+        "every planted subtopic is its own base topic"
+    );
+    for (key, topic, _) in &built.placements {
+        let title = base
+            .iter()
+            .find(|t| &t.id == topic)
+            .and_then(|t| t.title.clone());
+        assert_eq!(
+            title.as_deref(),
+            Some(planted_subtopic(&key.phrase).as_str())
+        );
+    }
+    let top: Vec<&TopicRow> = built.topics.iter().filter(|t| t.level == 1).collect();
+    assert_eq!(top.len(), 3, "{top:?}");
+    for topic in &base {
+        let parent = top
+            .iter()
+            .find(|t| Some(&t.id) == topic.parent_id.as_ref())
+            .unwrap();
+        assert_eq!(
+            parent.title.as_deref().unwrap()[..5],
+            topic.title.as_deref().unwrap()[..5]
+        );
+        assert!(
+            topic
+                .named_from
+                .iter()
+                .all(|chat| parent.named_from.contains(chat))
+        );
+    }
+
+    // Again over the same phrases, placed as they were: nothing is named
+    // again and every id stays.
+    let placed: Vec<Phrase> = phrases
+        .iter()
+        .map(|phrase| Phrase {
+            previous: built
+                .placements
+                .iter()
+                .find(|(key, ..)| *key == phrase.key)
+                .map(|(_, topic, _)| topic.clone()),
+            ..phrase.clone()
+        })
+        .collect();
+    let again_fake = Fake::new();
+    let again = run(&again_fake, &placed, &built.topics).await;
+    assert_eq!(again_fake.names.get(), 0);
+    let ids = |topics: &[TopicRow]| topics.iter().map(|t| t.id.clone()).collect::<BTreeSet<_>>();
+    assert_eq!(ids(&again.topics), ids(&built.topics));
+
+    // A new subtopic's phrases make a topic of their own; the others keep
+    // their ids and names, and only the new one is named.
+    let mut grown = placed.clone();
+    grown.extend(
+        planted(3, 5, 12)
+            .into_iter()
+            .filter(|p| p.key.phrase.contains("subtopic4")),
+    );
+    let grown_fake = Fake::new();
+    let rebuilt = run(&grown_fake, &grown, &built.topics).await;
+    let kept = ids(&rebuilt.topics);
+    let old_base: BTreeSet<String> = base.iter().map(|t| t.id.clone()).collect();
+    assert!(old_base.is_subset(&kept));
+    assert_eq!(rebuilt.topics.iter().filter(|t| t.level == 0).count(), 15);
+    assert_eq!(kept.len(), rebuilt.topics.len(), "ids are unique");
+    assert_eq!(
+        grown_fake.names.get(),
+        1,
+        "one request names the three new topics"
+    );
+}
+
+#[test]
+fn levels_follow_the_number_of_base_topics() {
+    assert!(targets(8).is_empty());
+    assert_eq!(targets(30), [TOP]);
+    assert_eq!(targets(1000), [100, TOP]);
+}
