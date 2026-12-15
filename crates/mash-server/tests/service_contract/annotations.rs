@@ -392,6 +392,12 @@ async fn http_annotation_restart_interrupts_a_run_and_the_next_keeps_its_notes()
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "a measurement: 200 chats against a model service that answers after 5 s"]
 async fn http_annotation_measures_a_real_sized_run() {
+    // It takes about thirteen minutes, so it runs only when asked for by
+    // name, never in a run of every ignored test such as CI's.
+    if std::env::var_os("MASH_MEASURE_ANNOTATION").is_none() {
+        eprintln!("set MASH_MEASURE_ANNOTATION=1 to measure a 200-chat annotation run");
+        return;
+    }
     let model = fake::fake(Duration::from_secs(5), None, 1_000).await;
     let service = Service::with_table(&table(&model.base, 4, None));
     let names: Vec<String> = (0..200).map(|n| format!("measured{n}")).collect();

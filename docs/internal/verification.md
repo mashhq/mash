@@ -536,5 +536,9 @@ python3 tools/annotation_planted.py score --out "$DIR"              # DIR/plante
 
 The report gives recall per facet (goal and outcome named, each planted
 friction moment and choice cited at its message, each chat's topic words in
-a topic phrase) and the claims beyond the truth. Its tests score made-up
+a topic phrase) and the claims beyond the truth. The service-contract test
+`http_annotation_measures_a_real_sized_run` times 200 chats against a model
+service that answers after five seconds (about thirteen minutes at
+concurrency 4); it runs only with `MASH_MEASURE_ANNOTATION=1`, so a run of
+every ignored test, as CI's is, passes over it. Its tests score made-up
 annotations (`tools/test_annotation_planted.py`); nothing calls a model.
