@@ -6,10 +6,11 @@
 //! report's scope and period or for one chat, a run started only against
 //! that estimate, the run's progress and its cancellation, and a chat's
 //! annotation. A report's chats or chats named one by one (the chat side
-//! panel's one, or an evaluation's sample) are estimated alike. Starting and cancelling are accepted where the person's
-//! decisions are (the machine itself, or a dashboard with a services
-//! configuration), held to the request's own origin and behind sign-in like
-//! every POST.
+//! panel's one, or an evaluation's sample) are estimated alike. Starting,
+//! cancelling and the person's corrections of a chat's notes (`correct`) are
+//! accepted where the person's decisions are (the machine itself, or a
+//! dashboard with a services configuration), held to the request's own
+//! origin and behind sign-in like every POST.
 use crate::{AppError, Dash, Operation, Request, core, json_result};
 use axum::extract::{Query, State, rejection::JsonRejection};
 use axum::http::StatusCode;
@@ -17,7 +18,8 @@ use axum::response::{IntoResponse, Response};
 use mash_app::core::annotations::{self as annotate, Response as Answer};
 use mash_app::core::insights::{documents, reflection};
 use mash_app::shared::protocol::annotations::{
-    Cancel, ChatAnnotation, ChatRef, ChatRequest, Estimate, MAX_RUN, RunStatus, Selection, Start,
+    Cancel, ChatAnnotation, ChatRef, ChatRequest, Corrected, Estimate, MAX_RUN, RunStatus,
+    Selection, Start,
 };
 use std::sync::Arc;
 
@@ -26,6 +28,9 @@ const START: &str = "/api/annotations/start";
 const RUN: &str = "/api/annotations/run";
 const CANCEL: &str = "/api/annotations/cancel";
 const CHAT: &str = "/api/annotations/chat";
+const CORRECT: &str = "/api/annotations/correct";
+
+mod correct;
 
 pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
@@ -70,6 +75,16 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
             get_with(
                 chat,
                 reads::<ChatAnnotation>(CHAT, "One chat's latest annotation, masked."),
+            ),
+        )
+        .api_route(
+            CORRECT,
+            post_with(
+                correct::correct,
+                changes::<Corrected>(
+                    CORRECT,
+                    "The person's correction of a chat's notes as the page read them: a changed outcome or goal, a friction moment or choice removed, or the notes marked wrong. Refused when the notes changed since; calls no model.",
+                ),
             ),
         )
 }
@@ -176,6 +191,7 @@ fn answered(result: Result<Answer, AppError>) -> Response {
         Ok(Answer::Estimate(estimate)) => axum::Json(estimate).into_response(),
         Ok(Answer::Run(status)) => axum::Json(status).into_response(),
         Ok(Answer::Chat(chat)) => axum::Json(chat).into_response(),
+        Ok(Answer::Corrected(corrected)) => axum::Json(corrected).into_response(),
         Err(error) if error.error.kind == crate::ErrorKind::Conflict => {
             refusal(StatusCode::CONFLICT, &error)
         }

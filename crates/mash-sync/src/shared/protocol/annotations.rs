@@ -7,9 +7,11 @@ use crate::history::analytics::QueryScope;
 use serde::{Deserialize, Serialize};
 
 mod check;
+mod correction;
 mod facts;
 mod input;
 pub use check::{Dialogue, MAX_CHOICES, MAX_FRICTION, QUOTE, STATEMENT, SUBJECT, check_facts};
+pub use correction::{Correct, Corrected, Correction, WRONG, revision};
 pub use facts::{ChoiceKind, Claim, Fact, Goal, Outcome};
 pub use input::{
     BUDGET, LINE_OVERHEAD, Line, OTHER_LINE, PERSON_LINE, Section, Speaker, clip, collapse, cost,
@@ -225,6 +227,38 @@ pub enum State {
     Excluded,
 }
 
+/// Who wrote an annotation as it stands.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "AnnotationSource")]
+pub enum Source {
+    /// The model service the service's configuration names.
+    #[default]
+    Model,
+    /// A person's agent.
+    Agent,
+    /// The person, correcting what a model wrote.
+    Person,
+}
+
+impl Source {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Model => "model",
+            Self::Agent => "agent",
+            Self::Person => "person",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Model, Self::Agent, Self::Person]
+            .into_iter()
+            .find(|source| source.as_str() == text)
+    }
+}
+
 /// One chat's latest annotation.
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "ChatAnnotation")]
@@ -240,6 +274,13 @@ pub struct Annotation {
     pub written_at: i64,
     #[serde(default)]
     pub facts: Vec<Fact>,
+    /// Who wrote it as it stands: a model, or the person who corrected it.
+    #[serde(default)]
+    pub source: Source,
+    /// Names this annotation as it stands; a correction states it and is
+    /// refused once the annotation changed.
+    #[serde(default)]
+    pub revision: String,
 }
 
 /// Ask for one chat's annotation.

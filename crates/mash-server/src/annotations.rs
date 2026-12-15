@@ -1,15 +1,15 @@
 //! Annotation, service work the person asks for: an estimate of what a run
 //! over a selection would send and cost, a run started only against that
 //! estimate, its progress and its cancellation, and a chat's annotation read
-//! back. The service's `[annotation]` configuration names the model service
+//! back, and the person's correction of it. The service's `[annotation]` configuration names the model service
 //! and the groups that opted in; nothing is annotated for another group, and
 //! nothing runs unless a run was started. One run at a time in a group.
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
 use mash_app::shared::protocol::annotations::{
-    Annotator, Cancel, ChatAnnotation, ChatRequest, Estimate, Run, RunRequest, RunState, RunStatus,
-    Selection, Start,
+    Annotator, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, Run, RunRequest,
+    RunState, RunStatus, Selection, Start,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
@@ -151,6 +151,7 @@ pub(super) fn routes() -> aide::axum::ApiRouter<App> {
         .api_route("/v1/annotations/runs/status", post(status))
         .api_route("/v1/annotations/runs/cancel", post(cancel))
         .api_route("/v1/annotations/chat", post(chat))
+        .api_route("/v1/annotations/correct", post(correct))
 }
 
 async fn estimate(
@@ -283,6 +284,17 @@ async fn chat(
         return Err(AppError::usage("invalid chat annotation request").into());
     }
     Ok(Json(app.store.chat_annotation(&identity, &input).await?))
+}
+
+/// The person's correction of a chat's annotation, as the page read it. It
+/// calls no model, and works whether or not the group may annotate now.
+async fn correct(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    input: Result<Json<Correct>, JsonRejection>,
+) -> Result<Json<Corrected>, ApiError> {
+    let input = json(input)?;
+    Ok(Json(app.store.correct_annotation(&identity, &input).await?))
 }
 
 /// Refuse a start whose estimate changed or that passes a limit.

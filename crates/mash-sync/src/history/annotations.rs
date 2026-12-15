@@ -6,11 +6,14 @@
 use super::{HistoryStore, database};
 use crate::AppError;
 use crate::shared::protocol::annotations::{
-    Annotation, Annotator, ChatRef, Claim, Fact, OTHER_LINE, PERSON_LINE, State,
+    Annotation, Annotator, ChatRef, Claim, Fact, OTHER_LINE, PERSON_LINE, Source, State,
 };
 use crate::shared::server::Identity;
 use sqlx::PgConnection;
 
+#[cfg(test)]
+mod correction_tests;
+mod corrections;
 mod runs;
 #[cfg(test)]
 mod tests;
@@ -44,7 +47,8 @@ pub struct PlanRow {
     pub characters: i64,
     pub lines: i64,
     /// How this version's annotation for the chat's current content was
-    /// written, if it was: ok, failed or excluded.
+    /// written, if it was: ok, failed or excluded. The person's correction
+    /// of that content stands for every version.
     pub status: Option<String>,
 }
 
@@ -68,11 +72,24 @@ struct LatestRow {
     annotator_version: i32,
     model: String,
     input_digest: String,
+    source: String,
+    prompt_digest: String,
     status: String,
     reason: Option<String>,
     written_at: i64,
     current: bool,
 }
+
+/// A chat's annotations, the latest first: the person's correction of its
+/// current content, else the one most recently written.
+const LATEST: &str =
+    "SELECT a.annotator_version,a.model,a.input_digest,a.source,a.prompt_digest,a.status,
+        a.reason,a.written_at,(a.input_digest=c.fingerprint) AS current
+ FROM mash.chat_annotations a
+ JOIN mash.chats c ON (c.group_id,c.node_id,c.id)=(a.group_id,a.node_id,a.chat_id)
+ WHERE a.group_id=$1 AND a.node_id=$2 AND a.chat_id=$3 AND a.annotator=$4
+ ORDER BY (a.source='person' AND a.input_digest=c.fingerprint) DESC,
+          a.written_at DESC,a.annotator_version DESC,a.model,a.input_digest,a.source DESC LIMIT 1";
 
 #[derive(sqlx::FromRow)]
 struct FactRow {
@@ -160,9 +177,13 @@ impl HistoryStore {
                  WHERE (m.group_id,m.node_id,m.chat_id)=(c.group_id,c.node_id,c.id)
                    AND m.has_dialogue AND m.role IN ('user','assistant')
              ) d ON true
-             LEFT JOIN mash.chat_annotations a
-               ON (a.group_id,a.node_id,a.chat_id,a.annotator,a.annotator_version,a.model,a.input_digest)
-                = (c.group_id,c.node_id,c.id,$4,$5,$6,c.fingerprint)
+             LEFT JOIN LATERAL (
+                 SELECT a.status FROM mash.chat_annotations a
+                 WHERE (a.group_id,a.node_id,a.chat_id,a.annotator,a.input_digest)
+                     = (c.group_id,c.node_id,c.id,$4,c.fingerprint)
+                   AND (a.source='person' OR (a.source='model' AND (a.annotator_version,a.model)=($5,$6)))
+                 ORDER BY a.source='person' DESC LIMIT 1
+             ) a ON true
              ORDER BY c.node_id,c.id",
         )
         .bind(group)
@@ -214,7 +235,8 @@ impl HistoryStore {
         );
         sqlx::query(
             "DELETE FROM mash.chat_annotations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3
-               AND annotator=$4 AND annotator_version=$5 AND model=$6 AND input_digest=$7",
+               AND annotator=$4 AND annotator_version=$5 AND model=$6 AND input_digest=$7
+               AND source='model'",
         )
         .bind(key.0)
         .bind(key.1)
@@ -282,95 +304,115 @@ impl HistoryStore {
         Ok(true)
     }
 
-    /// The annotation most recently written for a chat by `annotator`, with
-    /// how it stands against the chat now. Its text is as stored: the
-    /// caller masks it.
+    /// A chat's latest annotation by `annotator`, with how it stands against
+    /// the chat now: the person's correction of its current content, else
+    /// the one most recently written. Its text is as stored: the caller
+    /// masks it.
     pub async fn chat_annotation(
         &self,
         identity: &Identity,
         chat: &str,
         annotator: Annotator,
     ) -> Result<Option<Annotation>, AppError> {
-        let latest: Option<LatestRow> = sqlx::query_as(
-            "SELECT a.annotator_version,a.model,a.input_digest,a.status,a.reason,a.written_at,
-                    (a.input_digest=c.fingerprint) AS current
-             FROM mash.chat_annotations a
-             JOIN mash.chats c ON (c.group_id,c.node_id,c.id)=(a.group_id,a.node_id,a.chat_id)
-             WHERE a.group_id=$1 AND a.node_id=$2 AND a.chat_id=$3 AND a.annotator=$4
-             ORDER BY a.written_at DESC,a.annotator_version DESC,a.model,a.input_digest LIMIT 1",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat)
-        .bind(annotator.as_str())
-        .fetch_optional(&self.pool)
-        .await
-        .map_err(database)?;
-        let Some(latest) = latest else {
-            return Ok(None);
-        };
-        let rows: Vec<FactRow> = sqlx::query_as(
-            "SELECT facet,value,subject,statement,message_id,quote FROM mash.chat_annotation_facts
-             WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND annotator=$4
-               AND annotator_version=$5 AND model=$6 AND input_digest=$7 ORDER BY ordinal",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat)
-        .bind(annotator.as_str())
-        .bind(latest.annotator_version)
-        .bind(&latest.model)
-        .bind(&latest.input_digest)
-        .fetch_all(&self.pool)
-        .await
-        .map_err(database)?;
-        let facts = rows
-            .into_iter()
-            .filter_map(|row| {
-                Some(Fact {
-                    claim: Claim::from_row(
-                        &row.facet,
-                        row.value.as_deref(),
-                        row.subject.as_deref(),
-                    )?,
-                    statement: row.statement,
-                    message_id: row.message_id,
-                    quote: row.quote,
-                })
-            })
-            .collect();
-        let state = match (latest.current, latest.status.as_str()) {
-            (false, _) => State::Stale,
-            (true, "ok") => State::Current,
-            (true, "excluded") => State::Excluded,
-            (true, _) => State::Failed,
-        };
-        Ok(Some(Annotation {
-            annotator,
-            annotator_version: u32::try_from(latest.annotator_version).unwrap_or(0),
-            model: latest.model,
-            state,
-            reason: latest.reason,
-            written_at: latest.written_at,
-            facts,
-        }))
+        let mut connection = self.pool.acquire().await.map_err(database)?;
+        Ok(latest(&mut connection, identity, chat, annotator)
+            .await?
+            .map(|(_, annotation)| annotation))
     }
 }
 
-/// Delete one chat's annotations, as forgetting it does.
+/// A chat's latest annotation, with the row it was read from.
+async fn latest(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    annotator: Annotator,
+) -> Result<Option<(LatestRow, Annotation)>, AppError> {
+    let latest: Option<LatestRow> = sqlx::query_as(LATEST)
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat)
+        .bind(annotator.as_str())
+        .fetch_optional(&mut *connection)
+        .await
+        .map_err(database)?;
+    let Some(latest) = latest else {
+        return Ok(None);
+    };
+    let rows: Vec<FactRow> = sqlx::query_as(
+        "SELECT facet,value,subject,statement,message_id,quote FROM mash.chat_annotation_facts
+         WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND annotator=$4
+           AND annotator_version=$5 AND model=$6 AND input_digest=$7 AND source=$8
+         ORDER BY ordinal",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .bind(annotator.as_str())
+    .bind(latest.annotator_version)
+    .bind(&latest.model)
+    .bind(&latest.input_digest)
+    .bind(&latest.source)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(database)?;
+    let facts = rows
+        .into_iter()
+        .filter_map(|row| {
+            Some(Fact {
+                claim: Claim::from_row(&row.facet, row.value.as_deref(), row.subject.as_deref())?,
+                statement: row.statement,
+                message_id: row.message_id,
+                quote: row.quote,
+            })
+        })
+        .collect();
+    let state = match (latest.current, latest.status.as_str()) {
+        (false, _) => State::Stale,
+        (true, "ok") => State::Current,
+        (true, "excluded") => State::Excluded,
+        (true, _) => State::Failed,
+    };
+    let revision = crate::shared::protocol::annotations::revision(
+        annotator.as_str(),
+        i64::from(latest.annotator_version),
+        &latest.model,
+        &latest.input_digest,
+        &latest.source,
+        latest.written_at,
+    );
+    let annotation = Annotation {
+        annotator,
+        annotator_version: u32::try_from(latest.annotator_version).unwrap_or(0),
+        model: latest.model.clone(),
+        state,
+        reason: latest.reason.clone(),
+        written_at: latest.written_at,
+        facts,
+        source: Source::parse(&latest.source).unwrap_or_default(),
+        revision,
+    };
+    Ok(Some((latest, annotation)))
+}
+
+/// Delete one chat's annotations, the person's corrections and their
+/// receipts, as forgetting it does.
 pub(super) async fn forget_annotations(
     connection: &mut PgConnection,
     identity: &Identity,
     chat: &str,
 ) -> Result<(), AppError> {
-    sqlx::query(
+    for statement in [
         "DELETE FROM mash.chat_annotations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(chat)
-    .execute(&mut *connection)
-    .await
-    .map_err(database)?;
+        "DELETE FROM mash.annotation_operations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    ] {
+        sqlx::query(statement)
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(chat)
+            .execute(&mut *connection)
+            .await
+            .map_err(database)?;
+    }
     Ok(())
 }

@@ -1775,6 +1775,37 @@
         ],
         "type": "object"
       },
+      "AnnotateCorrection": {
+        "additionalProperties": false,
+        "description": "What the browser sends: the chat, the notes' revision as the page showed\nthem, and the decision.",
+        "properties": {
+          "correction": {
+            "$ref": "#/components/schemas/AnnotationCorrection"
+          },
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          },
+          "operation_id": {
+            "description": "Made once for a click and sent again unchanged after an unknown\noutcome, so the same correction is never written twice.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The notes' `revision` the page read.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "id",
+          "node",
+          "revision",
+          "correction"
+        ],
+        "type": "object"
+      },
       "AnnotateReport": {
         "additionalProperties": false,
         "description": "A prepared report's scope and the period it was prepared for.",
@@ -1831,6 +1862,113 @@
           }
         },
         "type": "object"
+      },
+      "AnnotationCorrected": {
+        "description": "The chat's annotation once corrected.",
+        "properties": {
+          "annotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnnotation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "operation_id": {
+            "description": "The operation's receipt: the same for a request repeated with its ID.",
+            "type": "string"
+          },
+          "revision": {
+            "description": "The revision the correction wrote.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "operation_id",
+          "revision",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "AnnotationCorrection": {
+        "description": "One correction.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "The chat set out to do something else.",
+            "properties": {
+              "category": {
+                "$ref": "#/components/schemas/Goal"
+              },
+              "kind": {
+                "const": "goal",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "category"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "It ended otherwise.",
+            "properties": {
+              "kind": {
+                "const": "outcome",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Outcome"
+              }
+            },
+            "required": [
+              "kind",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "This friction moment or choice, by its place in the annotation's\nfacts, does not hold.",
+            "properties": {
+              "fact": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "kind": {
+                "const": "remove",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "fact"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "None of the annotation holds.",
+            "properties": {
+              "kind": {
+                "const": "wrong",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "AnnotationEstimate": {
         "description": "What a run over a selection would do and cost, before anything is sent.",
@@ -2080,6 +2218,26 @@
           }
         },
         "type": "object"
+      },
+      "AnnotationSource": {
+        "description": "Who wrote an annotation as it stands.",
+        "oneOf": [
+          {
+            "const": "model",
+            "description": "The model service the service's configuration names.",
+            "type": "string"
+          },
+          {
+            "const": "agent",
+            "description": "A person's agent.",
+            "type": "string"
+          },
+          {
+            "const": "person",
+            "description": "The person, correcting what a model wrote.",
+            "type": "string"
+          }
+        ]
       },
       "Annotator": {
         "description": "What writes a kind of annotation.",
@@ -3620,6 +3778,20 @@
               "string",
               "null"
             ]
+          },
+          "revision": {
+            "default": "",
+            "description": "Names this annotation as it stands; a correction states it and is\nrefused once the annotation changed.",
+            "type": "string"
+          },
+          "source": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationSource"
+              }
+            ],
+            "default": "model",
+            "description": "Who wrote it as it stands: a model, or the person who corrected it."
           },
           "state": {
             "$ref": "#/components/schemas/State"
@@ -18211,6 +18383,75 @@
           }
         },
         "summary": "One chat's latest annotation, masked."
+      }
+    },
+    "/api/annotations/correct": {
+      "post": {
+        "operationId": "postApiAnnotationsCorrect",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotateCorrection"
+              }
+            }
+          },
+          "description": "What the browser sends: the chat, the notes' revision as the page showed\nthem, and the decision.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationCorrected"
+                }
+              }
+            },
+            "description": "The chat's annotation once corrected."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The person's correction of a chat's notes as the page read them: a changed outcome or goal, a friction moment or choice removed, or the notes marked wrong. Refused when the notes changed since; calls no model."
       }
     },
     "/api/annotations/estimate": {

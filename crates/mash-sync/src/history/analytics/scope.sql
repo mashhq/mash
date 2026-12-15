@@ -192,7 +192,7 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_data_annotation_facts AS NOT MATERIALIZED (
     SELECT f.source_id,f.chat_id,f.annotator,f.annotator_version::bigint,f.model,f.state,f.latest,
            f.written_at,f.ordinal::bigint,f.facet,f.value,f.subject,f.statement,f.message_id,f.quote,
-           f.node_id AS node
+           f.source,f.node_id AS node
     FROM mash_analytics_v1.annotation_facts f JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(f.source_id,f.chat_id)
 ), mash_query_data_annotation_runs AS NOT MATERIALIZED (

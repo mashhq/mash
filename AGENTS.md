@@ -450,7 +450,7 @@ downloads or runs a model itself.
 Service checks must not migrate databases. Keep process liveness, schema
 compatibility and application readiness distinct. Persist action receipts before
 calling a supervisor, never retry ambiguous mutations automatically, and keep
-remote credentials server-side. History routes remain read-only, with three
+remote credentials server-side. History routes remain read-only, with four
 exceptions. `POST /api/records/review` records the person's review of a memory
 in the Needs you queue (keep, withdraw, this one holds, both hold, still
 holds). It takes only that typed decision, never record text, evidence, a
@@ -476,7 +476,15 @@ chats or of named chats, only with the token of the estimate the page showed
 (`/api/annotations/estimate`, which reads only); a changed selection is
 refused with a conflict. It and `/api/annotations/cancel` are held to the
 same origin, sign-in and place as a review, and relayed with the machine
-credential to `/v1/annotations/runs`.
+credential to `/v1/annotations/runs`. `POST /api/annotations/correct` takes
+the person's correction of a chat's notes: another goal category or outcome,
+a friction moment or choice removed by its place, or the notes marked wrong.
+It takes only that typed decision, never text, is held to the same origin,
+sign-in and place as a review, and states the notes' revision; a stale one
+is refused and never retried. It is relayed with the machine credential to
+`/v1/annotations/correct`, which writes the correction (`source = person`)
+and its receipt in one transaction and calls no model; the model writing the
+same chat content again never replaces it.
 
 `dashboard/` holds the front end for `mash dash`, a local web
 dashboard (Beads mash-twg6; design mockup linked there). It uses Svelte 5, Vite,

@@ -160,6 +160,7 @@ mod annotations_upgrade;
 mod call_upgrade;
 mod chapter_names_upgrade;
 mod chat_parent_index;
+mod corrections_upgrade;
 mod custom_upgrade;
 mod exporter_provenance;
 mod fingerprint_upgrade;

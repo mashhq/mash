@@ -325,7 +325,8 @@ stack's static `server.toml` has none.
 | `POST /v1/annotations/runs` | Starts a run for the selection and `token`; a different plan answers 409 and nothing starts. One run per group. |
 | `POST /v1/annotations/runs/status` | The group's running or latest run, and `enabled`. A run marked running that this process does not hold reads as interrupted. |
 | `POST /v1/annotations/runs/cancel` | Stops the run after its current chat. |
-| `POST /v1/annotations/chat` | A chat's latest annotation with its state, masked. |
+| `POST /v1/annotations/chat` | A chat's latest annotation with its state, `source` and `revision`, masked. |
+| `POST /v1/annotations/correct` | The person's correction of a chat's latest annotation (`goal`, `outcome`, `remove` a friction or choice fact by its place, or `wrong`), against the `revision` the page read and with an `operation_id`. A different revision answers 409 and nothing changes; a repeated operation ID answers from its receipt. Calls no model. |
 
 A run reads each chat's dialogue lines (`display_projection` of user and
 assistant messages with dialogue, masked and collapsed) and selects them per
@@ -336,10 +337,22 @@ cited message is a dialogue line of the chat, a choice cites the person, the
 quote is in it) and allows one correction. The store checks the facts again
 and keeps the annotation only if the chat's fingerprint is the one it read.
 A failed request records the chat as failed and stops the run; nothing is
-retried. Runs, annotations and facts are schema 44; the analytical views are
+retried. A correction (`history/annotations/corrections.rs`) writes the
+corrected annotation as a row of its own with `source = 'person'` for the same
+annotator, version, model and content, under the machine's write lock and
+with its receipt in `annotation_operations` in the same transaction; `source`
+is part of the key (schema 51), so the model keeping that content again never
+replaces it, and the person's row for the chat's current fingerprint is the
+latest whatever was written after it. A chat marked wrong is a person row with
+status `excluded`. Plans treat a person row for the current content as
+current (or excluded) for every version, so it is not sent again. Forgetting
+the chat deletes its corrections and receipts. Runs, annotations and facts
+are schema 44, corrections schema 51; the analytical views are
 `annotations`, `annotation_facts` and `annotation_runs`, and the builder's
 `annotations` and `annotation_facts` grains, which clients before protocol 5
-are not sent. The dashboard relays these routes at `/api/annotations/*`.
+are not sent. The dashboard relays these routes at `/api/annotations/*`;
+`/api/annotations/correct` only where it takes the person's decisions (the
+machine itself, or a services configuration), like a memory review.
 
 ## Usage log
 

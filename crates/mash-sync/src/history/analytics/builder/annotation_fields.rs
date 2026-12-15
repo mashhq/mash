@@ -32,6 +32,13 @@ pub(super) const FIELDS: &[(&str, FieldKind, &[Grain], &str, &str)] = {
             "The model that wrote the annotation.",
         ),
         (
+            "source",
+            Text,
+            ANNOTATED,
+            "source",
+            "model, or person when the person corrected the annotation; a correction is the chat's latest until the chat changes.",
+        ),
+        (
             "state",
             Text,
             ANNOTATED,

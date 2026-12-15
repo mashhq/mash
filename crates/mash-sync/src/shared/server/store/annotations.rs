@@ -6,8 +6,8 @@ use super::{Identity, Store};
 use crate::AppError;
 use crate::history::{KeptAnnotation, PlanRow};
 use crate::shared::protocol::annotations::{
-    Annotator, BUDGET, ChatAnnotation, ChatRef, ChatRequest, Dialogue, Fact, Line, Section,
-    Speaker, State, check_facts, collapse, select,
+    Annotator, BUDGET, ChatAnnotation, ChatRef, ChatRequest, Correct, Corrected, Dialogue, Fact,
+    Line, Section, Speaker, State, check_facts, collapse, select,
 };
 use crate::shared::protocol::chapters::Chapters;
 
@@ -184,6 +184,34 @@ impl Store {
                 },
             )
             .await
+    }
+
+    /// Correct a chat's annotation as the person decided, and answer with
+    /// it as it now stands, masked like every read.
+    pub async fn correct_annotation(
+        &self,
+        identity: &Identity,
+        input: &Correct,
+    ) -> Result<Corrected, AppError> {
+        if input.chat_id.is_empty() || input.chat_id.len() > 4096 {
+            return Err(AppError::usage("invalid annotation correction"));
+        }
+        let scope = self.member(identity, &input.node_id)?;
+        let revision = self.history.correct_annotation(&scope, input).await?;
+        let chat = self
+            .chat_annotation(
+                identity,
+                &ChatRequest {
+                    node_id: input.node_id.clone(),
+                    chat_id: input.chat_id.clone(),
+                },
+            )
+            .await?;
+        Ok(Corrected {
+            operation_id: input.operation_id.clone(),
+            revision,
+            chat,
+        })
     }
 
     /// A chat's latest annotation, masked under the service's policy.

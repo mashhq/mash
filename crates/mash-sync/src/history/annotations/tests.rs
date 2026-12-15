@@ -21,7 +21,7 @@ fn fact(claim: Claim, message_id: &str) -> Fact {
     }
 }
 
-fn facts() -> Vec<Fact> {
+pub(super) fn facts() -> Vec<Fact> {
     vec![
         fact(
             Claim::Goal {
@@ -48,7 +48,10 @@ fn facts() -> Vec<Fact> {
 
 const DIGEST: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
-fn kept<'a>(fingerprint: &'a str, outcome: Result<&'a [Fact], (State, &'a str)>) -> Kept<'a> {
+pub(super) fn kept<'a>(
+    fingerprint: &'a str,
+    outcome: Result<&'a [Fact], (State, &'a str)>,
+) -> Kept<'a> {
     Kept {
         chat: "chat",
         annotator: Annotator::ChatFacets,
@@ -73,7 +76,7 @@ fn query(sql: &str) -> analytics::Query {
     }
 }
 
-async fn rows(store: &HistoryStore, identity: &Identity, sql: &str) -> Vec<Vec<Scalar>> {
+pub(super) async fn rows(store: &HistoryStore, identity: &Identity, sql: &str) -> Vec<Vec<Scalar>> {
     store
         .analyze(
             identity,
@@ -85,7 +88,7 @@ async fn rows(store: &HistoryStore, identity: &Identity, sql: &str) -> Vec<Vec<S
         .rows
 }
 
-async fn fingerprint(store: &HistoryStore, identity: &Identity, value: &str) {
+pub(super) async fn fingerprint(store: &HistoryStore, identity: &Identity, value: &str) {
     sqlx::query("UPDATE mash.chats SET fingerprint=$3 WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -95,7 +98,7 @@ async fn fingerprint(store: &HistoryStore, identity: &Identity, value: &str) {
         .unwrap();
 }
 
-async fn stored(store: &HistoryStore, identity: &Identity) -> (i64, i64) {
+pub(super) async fn stored(store: &HistoryStore, identity: &Identity) -> (i64, i64) {
     sqlx::query_as(
         "SELECT (SELECT count(*) FROM mash.chat_annotations WHERE group_id=$1),
                 (SELECT count(*) FROM mash.chat_annotation_facts WHERE group_id=$1)",
@@ -106,7 +109,7 @@ async fn stored(store: &HistoryStore, identity: &Identity) -> (i64, i64) {
     .unwrap()
 }
 
-fn text(value: &str) -> Scalar {
+pub(super) fn text(value: &str) -> Scalar {
     Scalar::Text(value.into())
 }
 

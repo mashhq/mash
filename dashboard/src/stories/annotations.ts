@@ -64,6 +64,8 @@ export function storyAnnotation(change: Partial<Annotation> = {}): Annotation {
     model: "example/small-model",
     state: "current",
     written_at: Date.UTC(2026, 11, 9, 15, 2),
+    source: "model",
+    revision: "story-revision",
     facts: [
       {
         claim: { facet: "goal", category: "fix_bug" },

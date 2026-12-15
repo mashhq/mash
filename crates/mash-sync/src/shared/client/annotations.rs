@@ -1,8 +1,10 @@
 //! The service's annotation routes: an estimate, a run started against it,
-//! its progress and cancellation, and one chat's annotation.
+//! its progress and cancellation, one chat's annotation and the person's
+//! correction of it.
 use super::{Endpoint, post};
 use crate::shared::protocol::annotations::{
-    Cancel, ChatAnnotation, ChatRequest, Estimate, RunRequest, RunStatus, Selection, Start,
+    Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, RunRequest, RunStatus,
+    Selection, Start,
 };
 use crate::{AppError, config::SharedConfig};
 
@@ -24,4 +26,8 @@ pub async fn cancel(config: &SharedConfig, input: &Cancel) -> Result<RunStatus, 
 
 pub async fn chat(config: &SharedConfig, input: &ChatRequest) -> Result<ChatAnnotation, AppError> {
     post(config, Endpoint::AnnotationChat, input).await
+}
+
+pub async fn correct(config: &SharedConfig, input: &Correct) -> Result<Corrected, AppError> {
+    post(config, Endpoint::AnnotationCorrect, input).await
 }

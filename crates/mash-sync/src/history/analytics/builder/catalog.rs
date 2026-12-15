@@ -165,8 +165,8 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             "annotated_chats",
             Annotations,
             "chats",
-            "Chats whose latest annotation is current: written for the chat as it is now. Group by outcome or goal for outcome and goal counts.",
-            "Only chats the person had annotated count. Count latest annotations by state (current, stale, failed, excluded) for coverage; selected chats with none are missing.",
+            "Chats whose latest annotation is current: written for the chat as it is now. The person's correction is the latest for the content it corrected. Group by outcome or goal for outcome and goal counts, or by source for how many the person corrected.",
+            "Only chats the person had annotated count. Count latest annotations by state (current, stale, failed, excluded) for coverage; selected chats with none are missing. A chat whose notes the person marked wrong is excluded, by the person (source person).",
         ),
         (
             "friction_moments",

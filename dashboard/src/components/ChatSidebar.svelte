@@ -15,7 +15,7 @@ import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { chatAnnotation, runStatus } from "../lib/annotations";
+import { type Correction, chatAnnotation, correct, Refused, runStatus } from "../lib/annotations";
 import { assistantOptions } from "../lib/assistant";
 import { whenLabel } from "../lib/browse";
 import { chapterAt, chatChapters, type Summarizing, summarize } from "../lib/chapters";
@@ -27,6 +27,7 @@ import { stableRead } from "../lib/queries";
 import { label, type NativeRecord, recalledIn } from "../lib/records";
 import { chatReferences, touched } from "../lib/references";
 import { chatHref, projectHref, recordHref, recordsHref } from "../lib/route.svelte";
+import { settingsOptions } from "../lib/settings";
 import { recency } from "../lib/tone";
 import type { ChatSummary, Message } from "../lib/types";
 import AnnotateControl from "./AnnotateControl.svelte";
@@ -110,6 +111,33 @@ const annotating = createQuery(() => ({
   queryKey: ["annotations", "run"],
   queryFn: ({ signal }) => runStatus(signal),
 }));
+// The person corrects the notes where this dashboard takes their decisions,
+// as it takes their settings: the machine itself, or with a services
+// configuration.
+const settings = createQuery(() => settingsOptions);
+let correcting = $state(false);
+let correctionFailure = $state("");
+// A failure belongs to the chat it was about.
+$effect(() => {
+  void id;
+  correctionFailure = "";
+});
+async function oncorrect(correction: Correction): Promise<void> {
+  const shown = annotation.data;
+  if (!shown || correcting) return;
+  const key = ["annotation", id, chat?.machine];
+  correcting = true;
+  correctionFailure = "";
+  try {
+    const now = await correct({ id, node: chat?.machine ?? machine }, shown.revision, correction);
+    queries.setQueryData(key, now);
+  } catch (error) {
+    correctionFailure = error instanceof Error ? error.message : String(error);
+    if (error instanceof Refused && error.stale) void annotation.refetch();
+  } finally {
+    correcting = false;
+  }
+}
 const timeZone = createQuery(() => homeTimeZoneOptions);
 // Summarize is offered only where Mashy is set up; it runs when pressed.
 const assistant = createQuery(() => assistantOptions);
@@ -177,7 +205,7 @@ const projectSessions = $derived.by(() => {
   {#if chapters.data?.chapters.length}
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
-  <ChatAnnotation annotation={annotation.data} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} />
+  <ChatAnnotation annotation={annotation.data} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
   {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />

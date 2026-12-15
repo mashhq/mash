@@ -38,6 +38,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/annotations/correct": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The person's correction of a chat's notes as the page read them: a changed outcome or goal, a friction moment or choice removed, or the notes marked wrong. Refused when the notes changed since; calls no model. */
+        post: operations["postApiAnnotationsCorrect"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/annotations/estimate": {
         parameters: {
             query?: never;
@@ -1585,6 +1602,22 @@ export interface components {
             id: string;
             node: string;
         };
+        /**
+         * @description What the browser sends: the chat, the notes' revision as the page showed
+         *     them, and the decision.
+         */
+        AnnotateCorrection: {
+            correction: components["schemas"]["AnnotationCorrection"];
+            id: string;
+            node: string;
+            /**
+             * @description Made once for a click and sent again unchanged after an unknown
+             *     outcome, so the same correction is never written twice.
+             */
+            operation_id: string;
+            /** @description The notes' `revision` the page read. */
+            revision: string;
+        };
         /** @description A prepared report's scope and the period it was prepared for. */
         AnnotateReport: {
             period: components["schemas"]["Period"];
@@ -1605,6 +1638,33 @@ export interface components {
              * @default null
              */
             token: string | null;
+        };
+        /** @description The chat's annotation once corrected. */
+        AnnotationCorrected: {
+            annotation?: components["schemas"]["ChatAnnotation"] | null;
+            chat_id: string;
+            /** @description The operation's receipt: the same for a request repeated with its ID. */
+            operation_id: string;
+            /** @description The revision the correction wrote. */
+            revision: string;
+        };
+        /** @description One correction. */
+        AnnotationCorrection: {
+            category: components["schemas"]["Goal"];
+            /** @constant */
+            kind: "goal";
+        } | {
+            /** @constant */
+            kind: "outcome";
+            value: components["schemas"]["Outcome"];
+        } | {
+            /** Format: uint32 */
+            fact: number;
+            /** @constant */
+            kind: "remove";
+        } | {
+            /** @constant */
+            kind: "wrong";
         };
         /** @description What a run over a selection would do and cost, before anything is sent. */
         AnnotationEstimate: {
@@ -1730,6 +1790,8 @@ export interface components {
             enabled: boolean;
             run?: components["schemas"]["AnnotationRun"] | null;
         };
+        /** @description Who wrote an annotation as it stands. */
+        AnnotationSource: "model" | "agent" | "person";
         /** @description What writes a kind of annotation. */
         Annotator: "chat_facets";
         /**
@@ -2256,6 +2318,17 @@ export interface components {
             model: string;
             /** @description Why it failed or was excluded. */
             reason?: string | null;
+            /**
+             * @description Names this annotation as it stands; a correction states it and is
+             *     refused once the annotation changed.
+             * @default
+             */
+            revision: string;
+            /**
+             * @description Who wrote it as it stands: a model, or the person who corrected it.
+             * @default model
+             */
+            source: components["schemas"]["AnnotationSource"];
             state: components["schemas"]["State"];
             /**
              * Format: int64
@@ -6925,6 +6998,70 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatAnnotations"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiAnnotationsCorrect: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * @description What the browser sends: the chat, the notes' revision as the page showed
+         *     them, and the decision.
+         */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotateCorrection"];
+            };
+        };
+        responses: {
+            /** @description The chat's annotation once corrected. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationCorrected"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

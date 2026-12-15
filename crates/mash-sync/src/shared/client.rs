@@ -341,6 +341,29 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     "The chat changed while Mashy wrote its summary, so nothing was kept. Press Summarize again to write it for the chat as it is now.",
                 ));
             }
+            // An annotation run starts only against its estimate, and a
+            // correction only against the notes the page read; either
+            // refused stays refused until they are read again.
+            if status == reqwest::StatusCode::CONFLICT
+                && matches!(endpoint, Endpoint::AnnotationStart)
+            {
+                return Err(AppError::conflict(
+                    "Another run is annotating this group's chats, or the selection changed since its estimate. Estimate again before starting.",
+                ));
+            }
+            if matches!(endpoint, Endpoint::AnnotationCorrect)
+                && matches!(status.as_u16(), 400 | 409)
+            {
+                return Err(if status == reqwest::StatusCode::CONFLICT {
+                    AppError::conflict(
+                        "The notes changed since this page read them; nothing was changed. Read them again.",
+                    )
+                } else {
+                    AppError::usage(
+                        "That correction does not apply to the notes as they stand; nothing was changed.",
+                    )
+                });
+            }
             let message = match status.as_u16() {
                 409 if search => "Mash service changed while searching; retry the search",
                 401 | 403 => {

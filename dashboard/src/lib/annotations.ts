@@ -3,7 +3,9 @@
 // message. Nothing is sent until the person has seen the estimate and
 // confirmed it; the service then annotates each chat once, and the page only
 // follows the run and can cancel it. The service's own configuration names
-// the model service, so the dashboard holds no key for it.
+// the model service, so the dashboard holds no key for it. The person may
+// correct a chat's notes: a typed decision about the notes as the page read
+// them, which no model sees.
 import { read } from "./api";
 import type { Answer, Changed, Sent, Wire } from "./routes";
 import { check } from "./session.svelte";
@@ -13,6 +15,7 @@ export type Estimate = Changed<"/api/annotations/estimate">;
 export type Run = Wire["AnnotationRun"];
 export type Annotation = Wire["ChatAnnotation"];
 export type Fact = Annotation["facts"][number];
+export type Correction = Wire["AnnotationCorrection"];
 
 /** What to annotate: a prepared report's chats, or chats named one by one. */
 export type Target =
@@ -70,6 +73,80 @@ export async function start(target: Target, retryFailed: boolean, token: string)
 export async function cancel(id: string): Promise<Run | undefined> {
   return (await post("/api/annotations/cancel", { id }, 20_000)).run ?? undefined;
 }
+
+/** Why a correction was not written, and whether the notes changed meanwhile. */
+export class Refused extends Error {
+  constructor(
+    message: string,
+    readonly stale: boolean,
+  ) {
+    super(message);
+  }
+}
+
+/**
+ * Correct a chat's notes as the page read them (`revision`), and answer with
+ * the notes as they now stand. Refused, nothing is written: `stale` says the
+ * notes changed since, so the page reads them again.
+ */
+export async function correct(
+  chat: { readonly id: string; readonly node: string },
+  revision: string,
+  correction: Correction,
+): Promise<Annotation | null> {
+  const body = {
+    operation_id: crypto.randomUUID(),
+    id: chat.id,
+    node: chat.node,
+    revision,
+    correction,
+  };
+  const response = await send("/api/annotations/correct", {
+    method: "POST",
+    cache: "no-store",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20_000),
+  }).catch(() => {
+    throw new Refused("Mash did not answer. Read the notes again before correcting them.", true);
+  });
+  if (!response.ok) {
+    if (response.status === 401) void check();
+    let detail = `Mash could not do that (${response.status}).`;
+    try {
+      detail = ((await response.json()) as Wire["Failure"]).error.message;
+    } catch {
+      /* A failure without a reason keeps the plain line. */
+    }
+    throw new Refused(detail, response.status === 409);
+  }
+  const corrected = (await response.json()) as Changed<"/api/annotations/correct">;
+  return corrected.annotation ?? null;
+}
+
+/** The goal categories and outcomes a correction may choose, in the page's words. */
+export const goals = [
+  "build_feature",
+  "fix_bug",
+  "refactor",
+  "investigate",
+  "review",
+  "test",
+  "document",
+  "deploy_release",
+  "configure_tooling",
+  "research",
+  "plan_design",
+  "analyze_data",
+  "other",
+] as const satisfies readonly Extract<Fact["claim"], { facet: "goal" }>["category"][];
+export const outcomes = [
+  "done",
+  "partly",
+  "abandoned",
+  "blocked",
+  "unclear",
+] as const satisfies readonly Extract<Fact["claim"], { facet: "outcome" }>["value"][];
 
 export type RunStatus = Answer<"/api/annotations/run">;
 

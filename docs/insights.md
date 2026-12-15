@@ -347,6 +347,19 @@ before; annotating it again replaces them. Subagent chats and chats with no
 message from you are left out. Forgetting a chat deletes its notes, and
 [exports](backup.md) never include them.
 
+Correct a note from its **⋯** menu under **Notes on this chat**: choose
+another goal or outcome, or say a snag or choice does not hold; **These notes
+are wrong** marks all of them wrong. A correction is yours: it is kept with
+the chat's notes and shown as **Corrected by you**, annotating the same chat
+again (with a newer model or prompt too) does not replace it, and it counts
+in the measures and in coverage like any note, with `source` = `person`. Once
+the chat changes, the correction reads as written before, like the model's
+notes, and annotating it again writes new ones. No model is called for a
+correction. It is taken where settings changes are: on the computer itself,
+or from a dashboard started with a services configuration. If the notes
+changed since the page read them, nothing is changed and the page reads them
+again.
+
 Annotation runs in the Mash service, which needs a model service for it:
 
 - **On your computer:** add `annotate = true` to the
@@ -371,8 +384,10 @@ Annotation runs in the Mash service, which needs a model service for it:
 
 Notes are data for SQL and charts like the rest of your history: the
 `annotations` view has each chat's goal and outcome with a `state` of
-current, stale, failed or excluded and `latest` for the newest; the
-`annotation_facts` view has one row per note with its cited `message_id`;
+current, stale, failed or excluded, `latest` for the one that counts (your
+correction of the chat as it is, else the newest) and `source` (`model` or
+`person`); the `annotation_facts` view has one row per note with its cited
+`message_id`;
 `annotation_runs` has each run's chats and tokens. In **Explore**, the
 `annotated_chats`, `friction_moments` and `choices_made` measures count the
 current notes, for example outcomes by month or snags by project. Report how

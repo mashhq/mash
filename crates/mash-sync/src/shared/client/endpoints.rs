@@ -30,6 +30,7 @@ pub enum Endpoint {
     AnnotationStatus,
     AnnotationCancel,
     AnnotationChat,
+    AnnotationCorrect,
     References,
     View,
     Contexts,
@@ -96,6 +97,7 @@ impl Endpoint {
             Self::AnnotationStatus => "annotations/runs/status",
             Self::AnnotationCancel => "annotations/runs/cancel",
             Self::AnnotationChat => "annotations/chat",
+            Self::AnnotationCorrect => "annotations/correct",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -165,6 +167,7 @@ impl Endpoint {
                 | Self::AnnotationStatus
                 | Self::AnnotationCancel
                 | Self::AnnotationChat
+                | Self::AnnotationCorrect
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove
