@@ -150,8 +150,8 @@ async fn derive_rows(
 }
 
 /// Derive a stored chat again from what is stored. A chat written by
-/// difference is already derived: this must change nothing, and a chat
-/// derived under older rules is brought up to this build's.
+/// difference is already derived: this must change nothing.
+#[cfg(test)]
 pub(super) async fn derive_stored(
     connection: &mut PgConnection,
     identity: &Identity,

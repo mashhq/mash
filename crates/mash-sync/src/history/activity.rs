@@ -7,11 +7,14 @@
 //! derived again after the service starts, one per transaction
 //! ([`HistoryStore::backfill_activity`]); until then their rows read as
 //! missing or stale in the coverage view.
-use super::{HistoryStore, database, derived::Table, tool_activity::Run};
+use super::{database, derived::Table, tool_activity::Run};
 use crate::{AppError, shared::server::Identity};
 use sqlx::PgConnection;
 use std::collections::HashMap;
 
+mod backfill;
+#[cfg(test)]
+mod backfill_tests;
 #[cfg(test)]
 mod db_tests;
 mod rules;
@@ -55,6 +58,18 @@ pub(super) async fn derive(
     turns: &HashMap<String, String>,
     runs: &[Run],
 ) -> Result<(), AppError> {
+    let (sessions, spans) = compute(chat, messages, turns, runs)?;
+    write(connection, identity, chat, sessions, spans).await
+}
+
+/// The chat's sessions and spans, each as the JSON `derived::write` takes;
+/// reads and writes nothing.
+pub(super) fn compute(
+    chat: &str,
+    messages: &super::derivation::Inputs,
+    turns: &HashMap<String, String>,
+    runs: &[Run],
+) -> Result<(Vec<serde_json::Value>, Vec<serde_json::Value>), AppError> {
     let read: Vec<rules::Message<'_>> = messages
         .iter()
         .map(|message| rules::Message {
@@ -96,6 +111,18 @@ pub(super) async fn derive(
             })
         })
         .collect();
+    Ok((sessions, spans))
+}
+
+/// Write the chat's sessions and spans by difference and mark it derived by
+/// this build's rules.
+pub(super) async fn write(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+    sessions: Vec<serde_json::Value>,
+    spans: Vec<serde_json::Value>,
+) -> Result<(), AppError> {
     super::derived::write(connection, identity, Table::Sessions, chat, sessions).await?;
     super::derived::write(connection, identity, Table::Spans, chat, spans).await?;
     sqlx::query("UPDATE mash.chats SET sessions_version=$4,spans_version=$5,programs_version=$6 WHERE group_id=$1 AND node_id=$2 AND id=$3 AND (sessions_version,spans_version,programs_version) IS DISTINCT FROM ($4,$5,$6)")
@@ -109,49 +136,4 @@ pub(super) async fn derive(
         .await
         .map_err(database)?;
     Ok(())
-}
-
-impl HistoryStore {
-    /// Derive again, one chat per transaction, every chat whose sessions,
-    /// spans or program fields an older rule made or none did. Resumable:
-    /// a chat derived by a write meanwhile is skipped. The machine lock keeps
-    /// a concurrent write or forget from racing it.
-    pub async fn backfill_activity(&self) -> Result<u64, AppError> {
-        let mut derived = 0;
-        loop {
-            let pending: Option<(String, String, String, String)> = sqlx::query_as(
-                "SELECT group_id,node_id,id,provider FROM mash.chats WHERE sessions_version<$1 OR spans_version<$2 OR programs_version<$3 ORDER BY group_id,node_id,id LIMIT 1",
-            )
-            .bind(SESSIONS_VERSION)
-            .bind(SPANS_VERSION)
-            .bind(PROGRAMS_VERSION)
-            .fetch_optional(&self.pool)
-            .await
-            .map_err(database)?;
-            let Some((group, node, chat, provider)) = pending else {
-                return Ok(derived);
-            };
-            let identity = super::node_identity(&group, &node);
-            let mut transaction = self.pool.begin().await.map_err(database)?;
-            sqlx::query(super::MACHINE_LOCK)
-                .bind(&group)
-                .bind(&node)
-                .fetch_optional(&mut *transaction)
-                .await
-                .map_err(database)?;
-            super::bulk_limits(&mut transaction).await?;
-            let pending: bool = sqlx::query_scalar("SELECT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 AND (sessions_version<$4 OR spans_version<$5 OR programs_version<$6))")
-                .bind(&group).bind(&node).bind(&chat)
-                .bind(SESSIONS_VERSION).bind(SPANS_VERSION).bind(PROGRAMS_VERSION)
-                .fetch_one(&mut *transaction).await.map_err(database)?;
-            if pending {
-                let provider = provider
-                    .parse()
-                    .map_err(|_| AppError::database_data("invalid history provider"))?;
-                super::writing::derive_stored(&mut transaction, &identity, &chat, provider).await?;
-                derived += 1;
-            }
-            transaction.commit().await.map_err(database)?;
-        }
-    }
 }

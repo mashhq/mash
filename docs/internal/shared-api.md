@@ -156,8 +156,14 @@ full on every change (GitHub #351).
   (`history/activity.rs` holds the session and span rules). Each rule's
   version is stored on the chat (`sessions_version`, `spans_version`,
   `programs_version`); chats an older rule derived, or none, are derived
-  again one per transaction by a background pass the service starts, and
-  read as missing or stale until then. A first write of thousands of
+  again by a background pass the service starts, smallest first, and read
+  as missing or stale until then. The pass never holds the machine lock
+  while it reads or derives a chat: it reads each in a read-only snapshot,
+  derives it in memory, and writes the rows in steps of 2,000 tool rows,
+  each a short transaction that waits at most 5 seconds for the machine
+  lock and first checks the chat still holds the messages it was derived
+  from (`history/activity/backfill.rs`). A write or forget in between
+  wins, and ingestion commits never queue behind a whole large chat. A first write of thousands of
   messages into tables without statistics analyzes them first. Tombstones are
   checked first, as before. Everything stays in
   the command's one transaction with its receipt; search refresh, which

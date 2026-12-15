@@ -27,6 +27,19 @@ pub(super) async fn derive(
     messages: &super::derivation::Inputs,
     turns: &HashMap<String, String>,
 ) -> Result<Vec<Run>, AppError> {
+    let (wanted, runs) = compute(chat_id, provider, messages, turns).await?;
+    super::derived::write(connection, identity, Table::ToolActivity, chat_id, wanted).await?;
+    Ok(runs)
+}
+
+/// The chat's tool rows, each as the JSON `derived::write` takes, and their
+/// runs; reads and writes nothing.
+pub(super) async fn compute(
+    chat_id: &str,
+    provider: Provider,
+    messages: &super::derivation::Inputs,
+    turns: &HashMap<String, String>,
+) -> Result<(Vec<serde_json::Value>, Vec<Run>), AppError> {
     let (entries, programs) = read(chat_id, provider, messages, turns)?;
     let exits = exits(messages);
     let (rows, endpoints) = crate::blocking(move || {
@@ -79,8 +92,7 @@ pub(super) async fn derive(
         .map(serde_json::to_value)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::internal("could not encode a tool row"))?;
-    super::derived::write(connection, identity, Table::ToolActivity, chat_id, wanted).await?;
-    Ok(runs)
+    Ok((wanted, runs))
 }
 
 /// Each message's recorded exit status, where it holds one tool endpoint:
