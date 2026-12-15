@@ -143,7 +143,7 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
     facts = query(
         "SELECT a.node, a.chat_id, a.state, a.model, a.annotator_version, a.reason, a.run_id,"
         " a.input_tokens, a.output_tokens, f.ordinal, f.facet, f.value, f.subject, f.statement,"
-        " f.message_id, f.quote"
+        " f.message_id, f.quote, f.sources"
         " FROM annotations a LEFT JOIN annotation_facts f"
         "   ON (f.source_id, f.chat_id, f.annotator, f.annotator_version, f.model)"
         "    = (a.source_id, a.chat_id, a.annotator, a.annotator_version, a.model) AND f.latest"
@@ -186,6 +186,7 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
                         "quote",
                     )
                 }
+                | {"sources": str(row.get("sources") or "").split()}
             )
     runs = query(
         "SELECT id, state, chats_planned, chats_done, chats_failed, chats_excluded,"
@@ -195,13 +196,24 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
     collected = []
     for chat in chats:
         key = (str(chat["node"]), str(chat["chat_id"]))
+        annotation = annotations.get(key)
+        notes = []
+        if annotation and int(str(annotation.get("annotator_version") or 1)) >= 2:
+            notes = query(
+                "SELECT item, chapter, kind, value, subject, statement, message_id, cited_by, quote"
+                " FROM chapter_notes"
+                f" WHERE node = {literal(key[0])} AND chat_id = {literal(key[1])}"
+                f" AND annotator_version = {int(str(annotation['annotator_version']))}"
+                f" AND model = {literal(str(annotation['model']))} AND status = 'ok'"
+                " ORDER BY chapter, ordinal"
+            )
         dialogue = query(
             "SELECT id, ordinal, role, origin, dialogue_text FROM messages"
             f" WHERE node = {literal(key[0])} AND chat_id = {literal(key[1])} AND has_dialogue"
             " ORDER BY ordinal"
         )
         collected.append(
-            {**chat, "annotation": annotations.get(key), "dialogue": dialogue}
+            {**chat, "annotation": annotation, "notes": notes, "dialogue": dialogue}
         )
     return {"chats": collected, "runs": runs}
 

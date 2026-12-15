@@ -331,7 +331,10 @@ python3 tools/annotation_eval.py packets --out "$DIR"             # DIR/packets,
 python3 tools/annotation_eval.py score --out "$DIR"               # DIR/report.json
 ```
 
-The report gives, per facet, precision (supported, cited right and, for a
+Packets carry both layers of an annotation: judges grade each chapter-note
+item against the message it cites, and each claim against the note items it
+cites (`sources`) and the chat, a topic phrase also for being specific. The
+report gives, per facet (topic included) and per note item kind, precision (supported, cited right and, for a
 goal or outcome, the right category), support and citation accuracy alone,
 misses per judged chat and the kinds of failure; agreement between judges and
 between the annotation's goal and outcome and each judge's own; precision by
@@ -514,3 +517,24 @@ the rail, or a new Playwright version.
 
 The pictures are ordinary files in Git, about 13 MB. Each update adds the
 changed pictures to the history, so keep updates to deliberate changes.
+
+### Planted ground truth
+
+Beside the judged sample, `tools/annotation_planted.py` checks recovery the
+way Clio's synthetic data does: invented chats in real shapes, each with a
+known goal, outcome, friction moment, choice and topic words, run through
+both passes. Index them into a throwaway service and group, never real
+history:
+
+```sh
+DIR=/home/james/scratch/mash-artifacts/analytics-plan/planted
+python3 tools/annotation_planted.py plant --out "$DIR" --count 40   # DIR/sessions, DIR/truth.json
+# Index DIR/sessions as a Claude Code root of a throwaway node, then:
+python3 tools/annotation_planted.py request --out "$DIR" --node NODE  # estimate, then --token T
+python3 tools/annotation_planted.py score --out "$DIR"              # DIR/planted-report.json
+```
+
+The report gives recall per facet (goal and outcome named, each planted
+friction moment and choice cited at its message, each chat's topic words in
+a topic phrase) and the claims beyond the truth. Its tests score made-up
+annotations (`tools/test_annotation_planted.py`); nothing calls a model.

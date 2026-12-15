@@ -59,10 +59,11 @@ DIALOGUE = [
 def fake_query(sql: str) -> list[dict[str, object]]:
     if "FROM annotations" in sql:
         facts = [
-            ("goal", "build_feature", None, "p1"),
-            ("outcome", "done", None, "a2"),
-            ("friction", None, None, "a1"),
-            ("choice", "technology", "Svelte", "p1"),
+            ("goal", "build_feature", None, "p1", "p1#0"),
+            ("outcome", "done", None, "a2", "p1#1"),
+            ("friction", None, None, "a1", "p1#2"),
+            ("choice", "technology", "Svelte", "p1", "p1#3"),
+            ("topic", None, "dark settings page", "p1", "p1#0 p1#1"),
         ]
         return [
             {
@@ -70,7 +71,7 @@ def fake_query(sql: str) -> list[dict[str, object]]:
                 "chat_id": "chat",
                 "state": "current",
                 "model": "fixture/model",
-                "annotator_version": 1,
+                "annotator_version": 2,
                 "reason": None,
                 "run_id": "run",
                 "input_tokens": 1000,
@@ -82,8 +83,32 @@ def fake_query(sql: str) -> list[dict[str, object]]:
                 "statement": "A sentence.",
                 "message_id": message,
                 "quote": "x",
+                "sources": sources,
             }
-            for ordinal, (facet, value, subject, message) in enumerate(facts)
+            for ordinal, (facet, value, subject, message, sources) in enumerate(facts)
+        ]
+    if "FROM chapter_notes" in sql:
+        assert "annotator_version = 2" in sql and "'fixture/model'" in sql
+        return [
+            {
+                "item": f"p1#{ordinal}",
+                "chapter": "p1",
+                "kind": kind,
+                "value": None,
+                "subject": None,
+                "statement": "A sentence.",
+                "message_id": message,
+                "cited_by": "person",
+                "quote": "x",
+            }
+            for ordinal, (kind, message) in enumerate(
+                [
+                    ("sentence", "p1"),
+                    ("sentence", "a2"),
+                    ("friction", "a1"),
+                    ("choice", "p1"),
+                ]
+            )
         ]
     if "FROM annotation_runs" in sql:
         return [
@@ -153,7 +178,11 @@ class JudgingTest(unittest.TestCase):
         packet = json.loads((self.out / "packets" / "chat-0000.json").read_text())
         self.assertEqual(
             [claim["facet"] for claim in packet["claims"]],
-            ["goal", "outcome", "friction", "choice"],
+            ["goal", "outcome", "friction", "choice", "topic"],
+        )
+        self.assertEqual(packet["claims"][4]["sources"], ["p1#0", "p1#1"])
+        self.assertEqual(
+            [item["item"] for item in packet["notes"]], ["p1#0", "p1#1", "p1#2", "p1#3"]
         )
         self.assertEqual({line["id"] for line in packet["cited"]}, {"p1", "a1", "a2"})
         self.assertEqual(
@@ -169,16 +198,33 @@ class JudgingTest(unittest.TestCase):
         self.assertTrue((self.out / "judge-instructions.md").exists())
         schema = json.loads((self.out / "verdict.schema.json").read_text())
         self.assertIn("claims", schema["required"])
+        self.assertIn("notes", schema["required"])
 
     def verdict(self, judge: str, friction_ok: bool) -> None:
         verdict = {
             "packet": "chat-0000",
             "judge": judge,
+            "notes": [
+                {
+                    "item": "p1#0",
+                    "supported": True,
+                    "citation": "right",
+                    "failure": None,
+                },
+                {
+                    "item": "p1#1",
+                    "supported": friction_ok,
+                    "citation": "right",
+                    "failure": None if friction_ok else "unsupported",
+                },
+            ],
             "claims": [
                 {
                     "ordinal": 0,
                     "supported": True,
                     "citation": "right",
+                    "sources_support": "right",
+                    "specific": None,
                     "category_right": True,
                     "failure": None,
                 },
@@ -186,6 +232,8 @@ class JudgingTest(unittest.TestCase):
                     "ordinal": 1,
                     "supported": True,
                     "citation": "right",
+                    "sources_support": "right",
+                    "specific": None,
                     "category_right": False,
                     "failure": "wrong_category",
                 },
@@ -193,6 +241,8 @@ class JudgingTest(unittest.TestCase):
                     "ordinal": 2,
                     "supported": friction_ok,
                     "citation": "right",
+                    "sources_support": "right",
+                    "specific": None,
                     "category_right": None,
                     "failure": None if friction_ok else "unsupported",
                 },
@@ -200,8 +250,19 @@ class JudgingTest(unittest.TestCase):
                     "ordinal": 3,
                     "supported": True,
                     "citation": "wrong",
+                    "sources_support": "right",
+                    "specific": None,
                     "category_right": None,
                     "failure": "wrong_citation",
+                },
+                {
+                    "ordinal": 4,
+                    "supported": True,
+                    "sources_support": "right",
+                    "citation": "right",
+                    "category_right": None,
+                    "specific": False,
+                    "failure": "generic",
                 },
             ],
             "missing": [
@@ -226,7 +287,11 @@ class JudgingTest(unittest.TestCase):
         self.assertEqual(facets["choice"]["citation_right"], 0.0)
         self.assertEqual(facets["choice"]["missed_per_judged_chat"], 2.0)
         self.assertEqual(report["label_agreement"], {"goal": 1.0, "outcome": 0.0})
-        self.assertEqual(report["judge_agreement"], 0.75)
+        self.assertEqual(facets["topic"]["precision"], 0.0)
+        self.assertEqual(facets["topic"]["failures"], {"generic": 2})
+        self.assertEqual(facets["goal"]["sources_right"], 1.0)
+        self.assertEqual(report["notes"]["sentence"]["precision"], 0.75)
+        self.assertEqual(report["judge_agreement"], 0.8)
         self.assertEqual(report["tokens"]["input_tokens"], 1000)
         self.assertIn("precision", annotation_judging.summary(report))
 
