@@ -167,7 +167,7 @@ async fn finished(service: &Service) -> RunStatus {
             return now;
         }
         assert!(
-            began.elapsed() < Duration::from_secs(900),
+            began.elapsed() < Duration::from_mins(15),
             "the run did not end"
         );
         tokio::time::sleep(Duration::from_millis(200)).await;

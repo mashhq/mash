@@ -3,6 +3,7 @@ use crate::shared::protocol::{self, ChatRecord, MessageRecord};
 use crate::shared::server::store::Store as Server;
 use mash_silver::ingestion::{Command, Upload};
 use mash_sync::history::HistoryStore;
+mod annotation_chapters;
 mod certification;
 mod chapters;
 mod exact;

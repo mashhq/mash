@@ -147,7 +147,7 @@ impl Endpoint {
         } else if matches!(self, Self::AnnotationSummarize) {
             // Every chapter of one chat is noted, one request at a time,
             // then the chat: each request has three minutes.
-            Duration::from_secs(1800)
+            Duration::from_mins(30)
         } else if matches!(self, Self::AnnotationEstimate | Self::AnnotationStart) {
             // A selection's chats are listed and its model service's prices
             // read before the answer.

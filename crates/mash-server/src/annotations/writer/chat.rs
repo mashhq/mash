@@ -168,6 +168,10 @@ pub(crate) async fn annotate(
 
 /// The reply as facts (goal, outcome, friction, choices, topics) with the
 /// summary and titles; or every problem with it, one a line.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one reply's claims, chapters and topics are checked together"
+)]
 fn check(
     draft: Draft,
     ids: &HashMap<String, String>,
@@ -193,11 +197,10 @@ fn check(
         .collect();
     let mut problems = Vec::new();
     let head = |sources: &[String]| {
-        sources
-            .first()
-            .and_then(|id| items.get(id))
-            .map(|(_, _, message, quote, _)| (message.clone(), quote.clone()))
-            .unwrap_or_default()
+        sources.first().and_then(|id| items.get(id)).map_or(
+            (String::new(), String::new()),
+            |(_, _, message, quote, _)| (message.clone(), quote.clone()),
+        )
     };
     let mut goal_sources = resolve(ids, &mut problems, "goal.cites", &draft.goal.cites);
     // The goal rests first on what the person or a prompt said, when it cites it.

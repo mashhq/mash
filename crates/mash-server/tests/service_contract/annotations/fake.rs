@@ -77,12 +77,10 @@ fn whole(input: &Value) -> Value {
         .collect();
     let first = sentences
         .first()
-        .map(|item| item["id"].clone())
-        .unwrap_or_default();
+        .map_or_else(Default::default, |item| item["id"].clone());
     let last = sentences
         .last()
-        .map(|item| item["id"].clone())
-        .unwrap_or_default();
+        .map_or_else(Default::default, |item| item["id"].clone());
     let named: Vec<Value> = chapters
         .iter()
         .map(|chapter| {
@@ -105,7 +103,7 @@ fn whole(input: &Value) -> Value {
     })
 }
 
-fn answer(reply: String, prompt: u64) -> (StatusCode, Json<Value>) {
+fn answer(reply: &str, prompt: u64) -> (StatusCode, Json<Value>) {
     (
         StatusCode::OK,
         Json(json!({
@@ -134,12 +132,10 @@ pub(super) async fn fake(delay: Duration, refuse_after: Option<u32>, prompt: u64
                 let messages = body["messages"].as_array().cloned().unwrap_or_default();
                 let system = messages
                     .first()
-                    .map(|m| text(&m["content"]))
-                    .unwrap_or_default();
+                    .map_or_else(Default::default, |m| text(&m["content"]));
                 let sent = messages
                     .get(1)
-                    .map(|m| text(&m["content"]))
-                    .unwrap_or_default();
+                    .map_or_else(Default::default, |m| text(&m["content"]));
                 if refuse_after.is_some_and(|after| number > after) {
                     return (
                         StatusCode::UNAUTHORIZED,
@@ -153,15 +149,15 @@ pub(super) async fn fake(delay: Duration, refuse_after: Option<u32>, prompt: u64
                     );
                 }
                 if sent.contains("FAIL-LOCAL") {
-                    return answer("not a JSON object".to_owned(), prompt);
+                    return answer("not a JSON object", prompt);
                 }
                 let input: Value = serde_json::from_str(&sent).unwrap_or_default();
                 if system.contains("note of one chapter") {
                     counts.chapters.fetch_add(1, Ordering::SeqCst);
-                    answer(note(&input).to_string(), prompt)
+                    answer(&note(&input).to_string(), prompt)
                 } else {
                     counts.chats.fetch_add(1, Ordering::SeqCst);
-                    answer(whole(&input).to_string(), prompt)
+                    answer(&whole(&input).to_string(), prompt)
                 }
             }
         }),

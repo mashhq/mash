@@ -58,7 +58,7 @@ pub(super) fn record(chat: &str) -> ChatRecord {
 
 /// Replace the vector the index stores for one message, as a different
 /// model would have written it.
-async fn store_vector(fixture: &Fixture, message: &str, vector: [f64; 4]) {
+pub(super) async fn store_vector(fixture: &Fixture, message: &str, vector: [f64; 4]) {
     reqwest::Client::new()
         .post(format!(
             "{}/collections/{}/points/payload?wait=true",

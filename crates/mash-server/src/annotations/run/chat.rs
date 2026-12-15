@@ -118,8 +118,8 @@ pub(crate) async fn annotate(shared: &Shared, chat: &ChatRef) -> Done {
         Ok(None) => return Done::Skipped,
         Err(error) => return local(&error),
     };
-    let notes = match notes(shared, &found, chat).await {
-        Ok(notes) => notes,
+    let chapters = match notes(shared, &found, chat).await {
+        Ok(chapters) => chapters,
         Err(Done::Failed(reason)) => {
             // The chat fails with its chapter, so the next estimate shows it
             // as failed before; the notes that passed are kept for then.
@@ -136,7 +136,7 @@ pub(crate) async fn annotate(shared: &Shared, chat: &ChatRef) -> Done {
         }
         Err(done) => return done,
     };
-    let noted: Vec<(usize, &ChapterNote)> = notes
+    let noted: Vec<(usize, &ChapterNote)> = chapters
         .iter()
         .enumerate()
         .filter_map(|(index, note)| note.as_ref().map(|note| (index + 1, note)))
@@ -313,7 +313,7 @@ async fn whole(
     };
     tokens(shared, written.input_tokens, written.output_tokens);
     let used = (written.input_tokens, written.output_tokens);
-    let notes: Vec<ChapterNote> = noted.iter().map(|(_, note)| (*note).clone()).collect();
+    let written_over: Vec<ChapterNote> = noted.iter().map(|(_, note)| (*note).clone()).collect();
     let ChatWritten {
         facts,
         summary,
@@ -325,14 +325,14 @@ async fn whole(
                 shared,
                 found,
                 chat,
-                &notes,
+                &written_over,
                 Err((State::Failed, &reason)),
                 used,
             )
             .await;
         }
     };
-    let done = keep(shared, found, chat, &notes, Ok(&facts), used).await?;
+    let done = keep(shared, found, chat, &written_over, Ok(&facts), used).await?;
     // Titles and the summary, for a chat whose every chapter has a note:
     // a chapter is never named without one, and a chat read whole has none.
     if matches!(done, Done::Kept(_)) && !found.whole && noted.len() == found.chapters.len() {

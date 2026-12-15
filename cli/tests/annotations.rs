@@ -108,6 +108,7 @@ fn history(path: &std::path::Path) {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL and Qdrant"]
+#[expect(clippy::too_many_lines, reason = "one run through the relay, in order")]
 async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_summarize() {
     let directory = tempfile::tempdir().unwrap();
     let base = model().await;
