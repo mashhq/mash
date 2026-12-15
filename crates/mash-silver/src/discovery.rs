@@ -8,6 +8,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
+mod session;
+pub use session::session_paths;
+
 pub struct Discovery {
     pub sources: Vec<HistorySource>,
     pub complete: bool,
