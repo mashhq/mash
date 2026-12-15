@@ -492,7 +492,7 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
 fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let config: toml::Table =
-        children::server_config(&layout, SETTINGS_TEXT, false, &Search::Words)
+        children::server_config(&layout, SETTINGS_TEXT, false, &Search::Words, None)
             .unwrap()
             .parse()
             .unwrap();
@@ -527,7 +527,7 @@ fn the_server_configuration_is_the_compose_stacks_with_its_own_address_and_data(
     .unwrap();
     assert!(error.error.message.contains("holds no MASH_QDRANT_PORT"));
     let named = SETTINGS_TEXT.replace("=127.0.0.1", "=localhost");
-    let error = children::server_config(&layout, &named, false, &Search::Words).unwrap_err();
+    let error = children::server_config(&layout, &named, false, &Search::Words, None).unwrap_err();
     assert!(error.error.message.contains("must be an IP address"));
 }
 

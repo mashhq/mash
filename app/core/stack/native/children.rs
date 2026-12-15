@@ -53,12 +53,15 @@ pub(super) const PYTHON_VARIABLES: &[&str] = &["PYTHON", "VIRTUAL_ENV", "PIP_", 
 
 /// The server's configuration: `deployment/compose/server.toml` with the
 /// service's own address and data directory. With `insights` it names the
-/// Insights runtime and the token that runtime asks for.
+/// Insights runtime and the token that runtime asks for. With `annotation`,
+/// the node's `[assistant]` that set `annotate = true`, the service annotates
+/// this computer's chats with that same service, model and key.
 pub(super) fn server_config(
     layout: &Layout,
     settings: &str,
     insights: bool,
     search: &Search,
+    annotation: Option<&crate::config::Assistant>,
 ) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
@@ -79,6 +82,20 @@ pub(super) fn server_config(
     } else {
         ""
     };
+    let annotation = annotation.map_or_else(String::new, |assistant| {
+        let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
+        let effort = assistant
+            .reasoning_effort
+            .and_then(|effort| serde_json::to_value(effort).ok())
+            .and_then(|effort| effort.as_str().map(text))
+            .map_or_else(String::new, |effort| format!("reasoning_effort = {effort}\n"));
+        format!(
+            "\n[annotation]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{effort}\n[annotation.groups.{GROUP}]\n",
+            text(&assistant.base_url),
+            text(&assistant.token_env),
+            text(&assistant.model),
+        )
+    });
     Ok(format!(
         "# Written by the Mash service each time it starts.\n\
          version = 1\n\
@@ -93,7 +110,7 @@ pub(super) fn server_config(
          group_id = \"{GROUP}\"\n\
          node_id = \"{NODE}\"\n\
          token_env = \"{TOKEN}\"\n\n\
-         {}",
+         {}{annotation}",
         toml::Value::String(data.to_owned()),
         search.toml(),
     ))

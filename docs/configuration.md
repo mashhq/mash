@@ -176,6 +176,11 @@ streaming.
   writes them.
 - `enabled = false` switches Mashy off while keeping the rest of the table.
   It is on when the line is left out.
+- `annotate = true` (optional) lets the Mash service on this computer
+  [annotate chats](insights.md#annotate-chats) with this same service, model
+  and key when you start a run. It is separate from Mashy: annotation sends
+  chats' dialogue from the service, and only after you confirm an estimate.
+  Run `mash services start` after changing it.
 - `reasoning_effort` (optional) accepts `"none"`, `"low"`, `"medium"` or `"high"` for
   services and models that support it. It applies to chat, reflections,
   summaries and Insights interpretation. For example, add

@@ -594,10 +594,8 @@ fn an_installed_runtime_is_started_before_the_server_and_shares_a_token_with_it(
     );
     assert_eq!(variable(runtime, "OMP_NUM_THREADS").unwrap(), "2");
     assert_eq!(runtime.without, children::PYTHON_VARIABLES);
-    let config: toml::Table = children::server_config(&layout, &settings, true, &Search::Words)
-        .unwrap()
-        .parse()
-        .unwrap();
+    let written = children::server_config(&layout, &settings, true, &Search::Words, None);
+    let config: toml::Table = written.unwrap().parse().unwrap();
     assert_eq!(
         config["insights_url_env"].as_str(),
         Some("MASH_INSIGHTS_URL")

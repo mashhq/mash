@@ -108,7 +108,7 @@ impl SharedConfig {
 
 /// A credential by the name of its environment variable: the variable itself,
 /// or the copy saved under Mash's own directory.
-fn secret(name: &str) -> Option<String> {
+pub fn secret(name: &str) -> Option<String> {
     std::env::var(name)
         .ok()
         .filter(|token| !token.is_empty())

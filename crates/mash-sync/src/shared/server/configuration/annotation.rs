@@ -1,7 +1,10 @@
 //! `[annotation]`: the model service the server's annotator sends chats'
 //! dialogue to, and the groups that opted in with their limits. Absent, or
 //! for a group it does not name, nothing is ever annotated. The key is read
-//! from the environment variable it names, like every server credential.
+//! from the environment variable it names, like every server credential, or
+//! from the copy saved under Mash's own directory. The service on the
+//! person's computer writes this table from the node's `[assistant]` when it
+//! sets `annotate = true`; a shared server names it in its own configuration.
 //! Annotation is a separate opt-in from a dashboard's `[assistant]`: it
 //! sends chats' text from the service and spends per group.
 use super::env_name;
@@ -81,17 +84,16 @@ impl Annotation {
         self.groups.get(group)
     }
 
-    /// The service's key, from its environment variable.
+    /// The service's key: its environment variable, or the copy saved under
+    /// Mash's own directory, where a local service finds the key the person
+    /// saved for Mashy.
     pub fn token(&self) -> Result<String, AppError> {
-        std::env::var(&self.token_env)
-            .ok()
-            .filter(|token| !token.is_empty())
-            .ok_or_else(|| {
-                AppError::configuration(format!(
-                    "set {} to the annotation service's key",
-                    self.token_env
-                ))
-            })
+        crate::config::secret(&self.token_env).ok_or_else(|| {
+            AppError::configuration(format!(
+                "set {} to the annotation service's key",
+                self.token_env
+            ))
+        })
     }
 
     /// The service's host, as runs record it.

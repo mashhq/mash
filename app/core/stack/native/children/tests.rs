@@ -130,7 +130,7 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
 fn the_server_gets_the_same_settings_in_containers_and_natively() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let compose: toml::Table = SERVER_TOML.parse().unwrap();
-    let native: toml::Table = server_config(&layout, SETTINGS, true, &Search::Words)
+    let native: toml::Table = server_config(&layout, SETTINGS, true, &Search::Words, None)
         .unwrap()
         .parse()
         .unwrap();
@@ -285,4 +285,26 @@ fn the_insights_runtime_gets_what_its_image_sets() {
     assert_eq!((&image[0], &image[2]), (&native[0], &native[2]));
     assert_eq!(image[1], "0.0.0.0:8790");
     assert_eq!(native[1], "127.0.0.1:8999");
+}
+
+#[test]
+fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
+    let layout = Layout::new(Path::new("/home/ada/.mash/service"));
+    let assistant: crate::config::Assistant = toml::from_str(
+        "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n",
+    )
+    .unwrap();
+    let written = server_config(&layout, SETTINGS, true, &Search::Words, Some(&assistant)).unwrap();
+    let parsed: crate::shared::server::configuration::Configuration =
+        toml::from_str(&written).unwrap();
+    let annotation = parsed.annotation.unwrap();
+    assert_eq!(annotation.base_url, "https://openrouter.ai/api/v1");
+    assert_eq!(annotation.token_env, "MASH_ASSISTANT_KEY");
+    assert_eq!(annotation.model, "example/model");
+    assert!(annotation.group(GROUP).is_some());
+    // Without the opt-in the service annotates nothing.
+    let plain: crate::shared::server::configuration::Configuration =
+        toml::from_str(&server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap())
+            .unwrap();
+    assert!(plain.annotation.is_none());
 }

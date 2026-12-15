@@ -28,6 +28,11 @@ pub struct Assistant {
     /// False keeps the assistant off while its service stays configured.
     #[serde(default = "on")]
     pub enabled: bool,
+    /// Lets the Mash service on this computer annotate chats with this same
+    /// service, model and key when the person starts a run. A separate
+    /// opt-in from the assistant: the chats' dialogue is sent from the service.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub annotate: bool,
 }
 
 /// Portable effort levels understood by compatible model services.
@@ -110,6 +115,7 @@ mod tests {
             reflection_max_tokens: None,
             reasoning_effort: None,
             enabled: true,
+            annotate: false,
         }
     }
 
