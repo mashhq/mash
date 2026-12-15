@@ -207,88 +207,20 @@ fn read(reply: &str) -> Option<Draft> {
     serde_json::from_str(reply.get(start..=end)?).ok()
 }
 
-#[derive(serde::Serialize)]
-struct Completion<'a> {
-    model: &'a str,
-    messages: &'a [Message],
-    stream: bool,
-    max_tokens: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reasoning_effort: Option<crate::config::ReasoningEffort>,
-}
-
-#[derive(Deserialize)]
-struct Response {
-    choices: Vec<Choice>,
-}
-
-#[derive(Deserialize)]
-struct Choice {
-    message: Said,
-    finish_reason: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Said {
-    #[serde(default)]
-    content: Option<String>,
-}
-
 /// One request with the conversation so far, never retried.
 async fn exchange(
     assistant: &Assistant,
     token: &str,
     messages: &[Message],
 ) -> Result<String, AppError> {
-    let client = crate::assistant::CLIENT
-        .as_ref()
-        .map_err(|_| AppError::configuration("The model client is unavailable."))?;
-    let mut response = client
-        .post(assistant.endpoint())
-        .bearer_auth(token)
-        .timeout(EXCHANGE)
-        .json(&Completion {
-            model: assistant.reflection_model(),
-            messages,
-            stream: false,
-            max_tokens: MAX_REPLY_TOKENS,
-            reasoning_effort: assistant.reasoning_effort,
-        })
-        .send()
-        .await
-        .map_err(|_| AppError::configuration("The model request failed. It was not retried."))?;
-    match response.status().as_u16() {
-        402 => {
-            return Err(AppError::configuration(
-                "The model service needs more credits before Mashy can summarize. Nothing was kept, and it was not retried.",
-            ));
-        }
-        200..=299 => {}
-        _ => {
-            return Err(AppError::configuration(
-                "The model service refused the request. Check the configured model and key.",
-            ));
-        }
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| {
-        AppError::configuration("The model response was interrupted. It was not retried.")
-    })? {
-        if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE {
-            return Err(AppError::configuration(
-                "The model response exceeded its size limit.",
-            ));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    let unreadable =
-        || AppError::configuration("The model's reply was unreadable. It was not retried.");
-    let response: Response = serde_json::from_slice(&bytes).map_err(|_| unreadable())?;
-    let [choice]: [Choice; 1] = response.choices.try_into().map_err(|_| unreadable())?;
-    if choice.finish_reason.as_deref() == Some("length") {
-        return Err(AppError::configuration(
-            "Mashy ran out of room before finishing the summary. Nothing was kept, and it was not retried.",
-        ));
-    }
-    Ok(choice.message.content.unwrap_or_default())
+    crate::assistant::model_client::text(
+        assistant,
+        token,
+        messages,
+        MAX_REPLY_TOKENS,
+        2 * MAX_INPUT,
+        MAX_RESPONSE,
+        EXCHANGE,
+    )
+    .await
 }

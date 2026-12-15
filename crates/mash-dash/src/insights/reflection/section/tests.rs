@@ -219,6 +219,9 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
                 <= 24000
         );
         for (_, request) in calls {
+            assert_eq!(request["response_format"]["json_schema"]["strict"], true);
+            assert_eq!(request["tools"].as_array().unwrap().len(), 1);
+            assert!(request.get("provider").is_none());
             assert_eq!(
                 request["response_format"]["json_schema"]["schema"]["properties"]["kind"]["enum"],
                 json!(["summary"])

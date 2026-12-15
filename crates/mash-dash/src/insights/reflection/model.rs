@@ -5,7 +5,7 @@ use crate::{
     assistant::{Call, Completion, Function, Message, Tool},
     config::Assistant,
 };
-use serde::Deserialize;
+use rig_core::completion::{AssistantContent, CompletionResponse, FinishReason};
 use std::time::Duration;
 
 /// The largest context sent: it is bounded well below this.
@@ -22,57 +22,11 @@ fn exchange_timeout(tokens: u32) -> Duration {
     )
 }
 const CUT_OFF: &str = "Mashy ran out of room before finishing the reflection. Nothing was saved, and it was not retried.";
-const NO_CREDITS: &str = "The model service needs more credits before Mashy can write. Nothing was saved, and it was not retried.";
 
 /// One reply: text, or lookups the model asked for.
 pub(super) struct Turn {
     pub(super) text: Option<String>,
     pub(super) calls: Vec<Call>,
-}
-
-#[derive(Deserialize)]
-struct Response {
-    choices: Vec<Choice>,
-    usage: Option<Usage>,
-}
-
-#[derive(Deserialize)]
-struct Usage {
-    prompt_tokens: Option<u64>,
-    completion_tokens: Option<u64>,
-    completion_tokens_details: Option<CompletionDetails>,
-}
-
-#[derive(Deserialize)]
-struct CompletionDetails {
-    reasoning_tokens: Option<u64>,
-}
-
-#[derive(Deserialize)]
-struct Choice {
-    message: Said,
-    finish_reason: Option<String>,
-}
-
-#[derive(Deserialize)]
-struct Said {
-    #[serde(default)]
-    content: Option<String>,
-    #[serde(default)]
-    tool_calls: Vec<Asked>,
-}
-
-#[derive(Deserialize)]
-struct Asked {
-    id: String,
-    function: AskedFunction,
-}
-
-#[derive(Deserialize)]
-struct AskedFunction {
-    name: String,
-    #[serde(default)]
-    arguments: String,
 }
 
 pub(super) async fn section_exchange(
@@ -91,8 +45,10 @@ pub(super) async fn section_exchange(
             "The report conversation exceeded its size limit. Choose a smaller scope.",
         ));
     }
-    let request = super::schema::Request::section(
+    let schema = super::schema::section(kind)?;
+    let response = crate::assistant::model_client::section(
         assistant,
+        token,
         Completion {
             model: assistant.reflection_model(),
             messages,
@@ -102,109 +58,64 @@ pub(super) async fn section_exchange(
             max_tokens: tokens,
             reasoning_effort: assistant.reasoning_effort,
         },
-        kind,
-    )?;
-    send(assistant, token, &request, tokens).await
+        schema,
+        exchange_timeout(tokens),
+        2 * MAX_INPUT,
+        MAX_RESPONSE,
+    )
+    .await?;
+    turn(&response)
 }
 
-async fn send(
-    assistant: &Assistant,
-    token: &str,
-    request: &super::schema::Request<'_>,
-    tokens: u32,
-) -> Result<Turn, AppError> {
-    let client = crate::assistant::CLIENT
-        .as_ref()
-        .map_err(|_| AppError::configuration("The model client is unavailable."))?;
-    let mut response = client
-        .post(assistant.endpoint())
-        .bearer_auth(token)
-        .timeout(exchange_timeout(tokens))
-        .json(request)
-        .send()
-        .await
-        .map_err(|_| AppError::configuration("The model request failed. It was not retried."))?;
-    match response.status().as_u16() {
-        402 => return Err(AppError::configuration(NO_CREDITS)),
-        200..=299 => {}
-        400 | 404 | 422 => {
-            return Err(AppError::configuration(
-                "The model service refused the reflection request. It must support strict JSON Schema output together with tools and the configured reasoning and token allowance. Check the model and endpoint. Nothing was saved, and it was not retried.",
-            ));
-        }
-        _ => {
-            return Err(AppError::configuration(
-                "The model service refused the request. Check the configured model and key.",
-            ));
-        }
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response.chunk().await.map_err(|_| {
-        AppError::configuration("The model response was interrupted. It was not retried.")
-    })? {
-        if bytes.len().saturating_add(chunk.len()) > MAX_RESPONSE {
-            return Err(AppError::configuration(
-                "The model response exceeded its size limit.",
-            ));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    turn(&bytes)
-}
-
-fn turn(bytes: &[u8]) -> Result<Turn, AppError> {
-    let unreadable =
-        || AppError::configuration("The model's reply was unreadable. It was not retried.");
-    let response: Response = serde_json::from_slice(bytes).map_err(|_| unreadable())?;
-    let [choice]: [Choice; 1] = response.choices.try_into().map_err(|_| unreadable())?;
+fn turn(response: &CompletionResponse) -> Result<Turn, AppError> {
+    let text = AssistantContent::concat_text(&response.choice);
+    let finish = response.finish_reason();
     // Only counts and the completion status: never history, replies or reasoning text.
     tracing::info!(
-        finish = choice.finish_reason.as_deref().unwrap_or("none"),
-        prompt_tokens = response
-            .usage
-            .as_ref()
-            .and_then(|usage| usage.prompt_tokens),
-        completion_tokens = response
-            .usage
-            .as_ref()
-            .and_then(|usage| usage.completion_tokens),
-        reasoning_tokens = response
-            .usage
-            .as_ref()
-            .and_then(|usage| usage.completion_tokens_details.as_ref())
-            .and_then(|details| details.reasoning_tokens),
-        text_chars = choice
-            .message
-            .content
-            .as_ref()
-            .map_or(0, |text| text.chars().count()),
+        finish = if finish == Some(FinishReason::Length) {
+            "length"
+        } else {
+            "other"
+        },
+        prompt_tokens = response.usage.input_tokens,
+        completion_tokens = response.usage.output_tokens,
+        reasoning_tokens = response.usage.reasoning_tokens,
+        text_chars = text.chars().count(),
         "reflection_model_reply"
     );
-    if choice.finish_reason.as_deref() == Some("length") {
+    if finish == Some(FinishReason::Length) {
         return Err(AppError::configuration(CUT_OFF));
     }
-    let calls = choice
-        .message
-        .tool_calls
-        .into_iter()
+    let calls = response
+        .tool_calls()
         .map(|asked| Call {
-            id: asked.id,
+            id: asked.id.to_string(),
             r#type: "function",
             function: Function {
-                name: asked.function.name,
-                arguments: asked.function.arguments,
+                name: asked.function.name.to_string(),
+                arguments: asked.function.raw_arguments(),
             },
         })
         .collect();
-    let text = choice
-        .message
-        .content
-        .filter(|text| !text.trim().is_empty());
+    let text = (!text.trim().is_empty()).then_some(text);
     Ok(Turn { text, calls })
 }
 
 #[cfg(test)]
 mod tests {
+    use rig_core::completion::{
+        AssistantContent, CompletionResponse, FinishReason, Usage, message::Origin,
+    };
+
+    fn response(text: &str, usage: Usage, finish: FinishReason) -> CompletionResponse {
+        CompletionResponse::new(
+            vec![AssistantContent::text(text)],
+            usage,
+            Origin::new("openai.chat", "fixture", "fixture"),
+            serde_json::Value::Null,
+        )
+        .with_finish_reason(finish)
+    }
     #[test]
     fn reflection_timeout_scales_with_the_allowance_and_stays_bounded() {
         for (tokens, seconds) in [
@@ -221,9 +132,16 @@ mod tests {
     #[test]
     fn cut_off_replies_log_usage_without_logging_content() {
         let (bytes, dispatcher) = mash_app::observability::test_support::capture();
-        let response = br#"{"choices":[{"message":{"content":"private answer","reasoning":"private thinking"},"finish_reason":"length"}],"usage":{"prompt_tokens":1200,"completion_tokens":24000,"completion_tokens_details":{"reasoning_tokens":23900}}}"#;
+        let response = response(
+            "private answer",
+            Usage::new()
+                .input_tokens(1200)
+                .output_tokens(24000)
+                .reasoning_tokens(23900),
+            FinishReason::Length,
+        );
         tracing::dispatcher::with_default(&dispatcher, || {
-            assert!(super::turn(response).is_err());
+            assert!(super::turn(&response).is_err());
         });
         let bytes = bytes.lock().unwrap();
         let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -238,12 +156,7 @@ mod tests {
     fn missing_usage_stays_unknown_in_the_log() {
         let (bytes, dispatcher) = mash_app::observability::test_support::capture();
         tracing::dispatcher::with_default(&dispatcher, || {
-            assert!(
-                super::turn(
-                    br#"{"choices":[{"message":{"content":"ok"},"finish_reason":"stop"}]}"#
-                )
-                .is_ok()
-            );
+            assert!(super::turn(&response("ok", Usage::new(), FinishReason::Stop)).is_ok());
         });
         let bytes = bytes.lock().unwrap();
         let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();

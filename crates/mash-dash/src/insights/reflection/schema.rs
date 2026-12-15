@@ -1,90 +1,35 @@
-//! The reflection's generated response schema and `OpenRouter` capability routing.
+//! The reflection's generated response schema.
 //! This constrains structure only: Mash still checks citations and coverage.
-use crate::{assistant::Completion, config::Assistant};
 use schemars::{Schema, SchemaGenerator, generate::SchemaSettings, transform::RecursiveTransform};
-use serde::Serialize;
 use serde_json::{Value, json};
-/// A reflection alone requests a schema; ordinary chat requests are unchanged.
-#[derive(Serialize)]
-pub(super) struct Request<'a> {
-    #[serde(flatten)]
-    completion: Completion<'a>,
-    response_format: ResponseFormat,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    provider: Option<Provider>,
-}
 
-#[derive(Serialize)]
-#[serde(tag = "type", rename_all = "snake_case")]
-enum ResponseFormat {
-    JsonSchema { json_schema: OutputSchema },
-}
-
-#[derive(Serialize)]
-struct OutputSchema {
-    name: &'static str,
-    strict: bool,
-    schema: Schema,
-}
-
-#[derive(Serialize)]
-struct Provider {
-    require_parameters: bool,
-}
-
-impl<'a> Request<'a> {
-    pub(super) fn section(
-        assistant: &Assistant,
-        completion: Completion<'a>,
-        kind: mash_app::core::insights::documents::ReportSectionKind,
-    ) -> Result<Self, crate::AppError> {
-        let mut schema = SchemaSettings::draft2020_12()
-            .with_transform(RecursiveTransform(strict))
-            .into_generator()
-            .into_root_schema_for::<super::section::Draft>();
-        let kind = serde_json::to_value(kind)
-            .map_err(|_| crate::AppError::internal("encode section kind"))?;
-        let branch = schema
-            .get("anyOf")
-            .and_then(Value::as_array)
-            .and_then(|branches| {
-                branches
-                    .iter()
-                    .find(|branch| branch["properties"]["kind"]["enum"] == json!([kind]))
-            })
-            .and_then(Value::as_object)
-            .cloned()
-            .ok_or_else(|| {
-                crate::AppError::usage(
-                    "This section uses measured facts and does not need a model.",
-                )
-            })?;
-        schema.remove("anyOf");
-        for (key, value) in branch {
-            schema.insert(key, value);
-        }
-        Ok(Self::with_schema(assistant, completion, schema))
+pub(super) fn section(
+    kind: mash_app::core::insights::documents::ReportSectionKind,
+) -> Result<Schema, crate::AppError> {
+    let mut schema = SchemaSettings::draft2020_12()
+        .with_transform(RecursiveTransform(strict))
+        .into_generator()
+        .into_root_schema_for::<super::section::Draft>();
+    let kind =
+        serde_json::to_value(kind).map_err(|_| crate::AppError::internal("encode section kind"))?;
+    let branch = schema
+        .get("anyOf")
+        .and_then(Value::as_array)
+        .and_then(|branches| {
+            branches
+                .iter()
+                .find(|branch| branch["properties"]["kind"]["enum"] == json!([kind]))
+        })
+        .and_then(Value::as_object)
+        .cloned()
+        .ok_or_else(|| {
+            crate::AppError::usage("This section uses measured facts and does not need a model.")
+        })?;
+    schema.remove("anyOf");
+    for (key, value) in branch {
+        schema.insert(key, value);
     }
-
-    fn with_schema(assistant: &Assistant, completion: Completion<'a>, schema: Schema) -> Self {
-        // This preference belongs to OpenRouter, not the OpenAI-compatible wire
-        // format. Match the parsed host, never a substring or a model name.
-        let openrouter = reqwest::Url::parse(&assistant.base_url)
-            .is_ok_and(|url| url.host_str() == Some("openrouter.ai"));
-        Self {
-            completion,
-            response_format: ResponseFormat::JsonSchema {
-                json_schema: OutputSchema {
-                    name: "reflection",
-                    strict: true,
-                    schema,
-                },
-            },
-            provider: openrouter.then_some(Provider {
-                require_parameters: true,
-            }),
-        }
-    }
+    Ok(schema)
 }
 
 /// Strict output requires every property and forbids invented fields. Nullable

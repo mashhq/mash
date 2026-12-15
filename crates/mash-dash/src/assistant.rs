@@ -19,7 +19,6 @@ use axum::http::StatusCode;
 use axum::response::sse::{KeepAlive, Sse};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use mash_model::lines::LineError;
 use std::sync::{Arc, LazyLock};
 use std::time::Duration;
 use tokio::sync::mpsc;
@@ -35,8 +34,6 @@ const MAX_TURN: usize = 8_000;
 const MAX_REPLY_TOKENS: u32 = 8_000;
 /// How long the model may take over one reply.
 const DEADLINE: Duration = Duration::from_secs(90);
-/// The longest single line of the model service's event stream.
-const MAX_MODEL_LINE: usize = 1024 * 1024;
 /// Questions answered at once, across every browser.
 pub(super) const MAX_QUESTIONS: usize = 2;
 
@@ -51,6 +48,8 @@ const NOTHING_TO_SAY: &str =
 
 pub(crate) mod client;
 pub(super) use client::CLIENT;
+pub(crate) mod model_client;
+mod model_transport;
 
 /// Whether this dashboard has an assistant.
 #[derive(serde::Serialize, schemars::JsonSchema)]
@@ -605,88 +604,87 @@ async fn complete(
 ) -> Result<(Message, bool), Stop> {
     let unreachable = || failed(Reason::Unreachable, "Couldn’t reach the model.");
     let started = std::time::Instant::now();
-    let response = send(assistant, token, messages, tools).await?;
-    if let Some(stop) = turned_down(response.status().as_u16()) {
-        return Err(stop);
-    }
-    let mut reply = Message {
-        role: "assistant",
-        content: None,
-        tool_calls: Vec::new(),
-        tool_call_id: None,
-    };
+    let mut stream = model_client::stream(
+        assistant,
+        token,
+        messages,
+        tools,
+        MAX_REPLY_TOKENS,
+        DEADLINE,
+    )
+    .map_err(|_| unreachable())?;
     let mut text = String::new();
-    let mut finish = None;
-    let mut usage = Usage::default();
     let mut links = Links::default();
-    let mut frames = std::pin::pin!(mash_model::lines::lines(
-        response.bytes_stream(),
-        MAX_MODEL_LINE
-    ));
-    loop {
-        let line = match frames.next().await {
-            None | Some(Err(LineError::Unterminated(_))) => break,
-            Some(Ok(line)) => line,
-            Some(Err(LineError::Source(_))) => return Err(unreachable()),
-            Some(Err(LineError::TooLong)) => {
-                return Err(failed(Reason::Failed, "The model’s reply was too long."));
-            }
-        };
+    let model_error = |error: rig_core::error::ProviderError| {
+        error
+            .provider_response_status()
+            .and_then(|status| turned_down(status.as_u16()))
+            .unwrap_or_else(unreachable)
+    };
+    while let Some(item) = stream.next().await {
+        let item = item.map_err(model_error)?;
+        if let rig_core::streaming::Item::Event(rig_core::streaming::StreamEvent::Text {
+            text: delta,
+            ..
+        }) = item
         {
-            let Some(chunk) = chunk(&line) else { continue };
-            if let Some(reported) = chunk.usage {
-                usage = reported;
-            }
-            if chunk.error.is_some() {
-                tracing::warn!("assistant_model_stream_error");
-                return Err(failed(
-                    Reason::Failed,
-                    "The model’s service reported an error.",
-                ));
-            }
-            for choice in chunk.choices {
-                if choice.finish_reason.is_some() {
-                    finish = choice.finish_reason;
-                }
-                if let Some(delta) = choice.delta.content {
-                    // Models often open with blank lines, above all before
-                    // asking for a lookup; an answer starts at its first word.
-                    let delta = if text.is_empty() {
-                        delta.trim_start().to_owned()
-                    } else {
-                        delta
-                    };
-                    text.push_str(&delta);
-                    let delta = links.pass(&delta, reader);
-                    if !delta.is_empty() {
-                        say(events, Event::Text { delta }).await;
-                    }
-                }
-                for call in choice.delta.tool_calls {
-                    gather(&mut reply.tool_calls, call);
-                }
+            let delta = if text.is_empty() {
+                delta.trim_start().to_owned()
+            } else {
+                delta
+            };
+            text.push_str(&delta);
+            let delta = links.pass(&delta, reader);
+            if !delta.is_empty() {
+                say(events, Event::Text { delta }).await;
             }
         }
         if text.len() > 64 * 1024 {
             return Err(failed(Reason::Failed, "The model’s reply was too long."));
         }
     }
+    let response = stream.finish().await.map_err(model_error)?;
+    let calls = response
+        .tool_calls()
+        .take(MAX_LOOKUPS + 1)
+        .map(|call| Call {
+            id: call.id.to_string(),
+            r#type: "function",
+            function: Function {
+                name: call.function.name.to_string(),
+                arguments: call
+                    .function
+                    .raw_arguments()
+                    .chars()
+                    .take(MAX_TURN)
+                    .collect(),
+            },
+        })
+        .collect::<Vec<_>>();
     let delta = links.rest(reader);
     if !delta.is_empty() {
         say(events, Event::Text { delta }).await;
     }
     // Sizes and the service's own words for why it stopped; never the text.
     tracing::info!(
-        finish = finish.as_deref().unwrap_or("none"),
+        finish = ?response.finish_reason(),
         text_chars = text.chars().count(),
-        lookups = reply.tool_calls.len(),
-        prompt_tokens = usage.prompt_tokens,
-        completion_tokens = usage.completion_tokens,
+        lookups = calls.len(),
+        prompt_tokens = response.usage.input_tokens,
+        completion_tokens = response.usage.output_tokens,
         elapsed_ms = crate::progress::milliseconds(started),
         "assistant_model_reply"
     );
-    reply.content = (!text.is_empty()).then_some(text);
-    Ok((reply, finish.as_deref() == Some("length")))
+    let cut = response.finish_reason() == Some(rig_core::completion::FinishReason::Length);
+    Ok((
+        Message {
+            role: "assistant",
+            content: (!text.is_empty()).then_some(text),
+            tool_calls: calls,
+            tool_call_id: None,
+        },
+        cut,
+    ))
 }
 
 /// What a status other than success from the model's service means.
@@ -715,15 +713,9 @@ fn turned_down(status: u16) -> Option<Stop> {
 mod answer;
 mod docs;
 pub(crate) mod lookups;
-mod reply;
-mod request;
-use request::send;
 mod wire;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
-#[cfg(test)]
-use reply::{CallDelta, FunctionDelta};
-use reply::{Usage, chunk, gather};
 pub(crate) use wire::{Call, Completion, Definition, Function, Message, Tool};
 
 #[cfg(test)]

@@ -26,6 +26,8 @@ async-stream = "0.3.6"
 getrandom = "0.4"
 hex = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+rig-core = { version = "=0.47.2", default-features = false }
+rig-http = "=0.47.2"
 schemars = "1.2"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }

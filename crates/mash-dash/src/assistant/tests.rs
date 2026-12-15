@@ -1,7 +1,4 @@
-use super::{
-    Call, CallDelta, Function, FunctionDelta, Links, MAX_LOOKUPS, Reader, chunk, clip, ends,
-    gather, mend,
-};
+use super::{Links, MAX_LOOKUPS, Reader, clip, ends, mend};
 use futures_util::StreamExt;
 use serde_json::{Value, json};
 use std::fmt::Write as _;
@@ -37,7 +34,9 @@ fn says(text: &[&str]) -> String {
             json!({"choices": [{"delta": {"content": delta}}]})
         );
     }
-    body.push_str("data: [DONE]\n\n");
+    body.push_str(
+        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+    );
     body
 }
 
@@ -51,7 +50,9 @@ fn wants(calls: &[(&str, &str)]) -> String {
         let second = json!({"choices": [{"delta": {"tool_calls": [{"index": index, "function": {"arguments": tail}}]}}]});
         let _ = write!(body, "data: {first}\n\ndata: {second}\n\n");
     }
-    body.push_str("data: [DONE]\n\n");
+    body.push_str(
+        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+    );
     body
 }
 
@@ -267,9 +268,11 @@ async fn a_question_is_answered_from_lookups_the_model_asks_for_and_nothing_else
             "memories"
         ]
     );
+    let system = &first["messages"][0]["content"];
     assert!(
-        first["messages"][0]["content"]
+        system
             .as_str()
+            .or_else(|| system[0]["text"].as_str())
             .unwrap()
             .contains("\"busy\"")
     );
@@ -594,49 +597,6 @@ async fn the_assistant_is_behind_the_sign_in_and_takes_questions_from_its_own_pa
         assert_eq!(invalid.status(), reqwest::StatusCode::BAD_REQUEST, "{body}");
     }
     assert!(fixture.asked.lock().unwrap().is_empty());
-}
-
-#[test]
-fn a_lookup_request_is_put_together_from_its_fragments() {
-    let mut calls: Vec<Call> = Vec::new();
-    let part = |index, id: Option<&str>, name: Option<&str>, arguments: &str| CallDelta {
-        index,
-        id: id.map(str::to_owned),
-        function: Some(FunctionDelta {
-            name: name.map(str::to_owned),
-            arguments: Some(arguments.to_owned()),
-        }),
-    };
-    gather(
-        &mut calls,
-        part(0, Some("a"), Some("search"), "{\"query\":"),
-    );
-    gather(&mut calls, part(1, Some("b"), Some("view"), "{}"));
-    gather(&mut calls, part(0, None, None, "\"port\"}"));
-    // A flood of calls is not kept.
-    gather(&mut calls, part(500, Some("z"), Some("search"), "{}"));
-    assert_eq!(calls.len(), 2);
-    let Function { name, arguments } = &calls[0].function;
-    assert_eq!(
-        (name.as_str(), arguments.as_str()),
-        ("search", "{\"query\":\"port\"}")
-    );
-    assert_eq!(calls[1].id, "b");
-}
-
-#[test]
-fn only_data_lines_of_the_stream_are_read() {
-    assert!(chunk(b": OPENROUTER PROCESSING\n").is_none());
-    assert!(chunk(b"data: [DONE]\n").is_none());
-    assert!(chunk(b"\n").is_none());
-    let text = chunk(b"data: {\"choices\":[{\"delta\":{\"content\":\"hi\"}}]}\n").unwrap();
-    assert_eq!(text.choices[0].delta.content.as_deref(), Some("hi"));
-    assert!(
-        chunk(b"data: {\"error\":{\"message\":\"overloaded\"}}\n")
-            .unwrap()
-            .error
-            .is_some()
-    );
 }
 
 #[test]
