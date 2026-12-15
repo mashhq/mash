@@ -229,7 +229,9 @@ ID. Mash cites the latest message in that session containing the quote:
 
 The session's message must be in history. When it is not yet, Mash indexes
 that session first: only the history files that hold it, found by the
-session's ID (every history, when none is named after it). When another
+session's ID, and of a database that keeps an agent's sessions together
+(OpenCode, Cursor, Antigravity, Codex's session store) only that session
+(every history, when none is named after it). When another
 process already indexes, such as `mash index --watch`, Mash sends the change
 again while that process publishes the session. Either way it waits at most
 40 seconds, reporting progress to a client that asked for it, then answers a

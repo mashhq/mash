@@ -68,8 +68,9 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
     server.abort();
 }
 
-/// A service that applies every upload, records each command's kind and the
-/// number of sources an observation batch names, and says it speaks
+/// A service that applies every upload, records each command's kind, the
+/// reach of a scan that reads less than everything and the number of sources
+/// an observation batch names, and says it speaks
 /// `protocol` (or nothing, for `None`). With `reject_deltas` it rejects
 /// every commit of a source begun as a delta, as one whose base it no longer
 /// holds.
@@ -91,6 +92,9 @@ async fn recording_service(
                     upload.validate().unwrap();
                     let mut outcome = mash_silver::ingestion::Outcome::Applied;
                     let entry = match &upload.command {
+                        Command::StartScan { selection, .. } if !selection.is_everything() => {
+                            format!("start-scan:{}", selection.as_str())
+                        }
                         Command::ObserveSources { sources, .. } => {
                             format!("observe-sources:{}", sources.len())
                         }
@@ -299,4 +303,57 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
             .collect();
         assert_eq!(sent, expected, "{protocol:?} {reject}");
     }
+}
+
+/// Of a store that keeps several sessions, a pass of named sessions reads
+/// and uploads only those, says so when it starts its scan, and leaves the
+/// others as they were.
+#[tokio::test]
+async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
+    let (config, seen) = recording_service(Some(PROTOCOL), false).await;
+    let root = tempfile::tempdir().unwrap();
+    let store = root.path().join("opencode.db");
+    drop(mash_silver::test_support::opencode::fixture(&store));
+    let policy = Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+    };
+    let queue = root.path().join("queue");
+    let paths = mash_silver::discovery::session_paths(
+        crate::provider::Provider::Opencode,
+        std::slice::from_ref(&store),
+        "alpha",
+    )
+    .unwrap();
+    assert_eq!(paths, std::slice::from_ref(&store));
+    let sessions = IndexOptions {
+        providers: [(crate::provider::Provider::Opencode, paths)].into(),
+        roots_are_authoritative: false,
+        since_days: None,
+        reach: mash_silver::discovery::Reach::Sessions(["alpha".to_owned()].into()),
+    };
+    let summary = run(&config, &queue, sessions, policy.clone())
+        .await
+        .unwrap();
+    assert_eq!(summary.scanned_sources, 1);
+    assert_eq!(summary.uploaded_sources, 1);
+    assert_eq!(summary.incomplete_scans, 0);
+    let commands = std::mem::take(&mut *seen.lock().unwrap());
+    assert_eq!(commands[0], "start-scan:sessions", "{commands:?}");
+    assert_eq!(
+        commands
+            .iter()
+            .filter(|command| command.starts_with("begin"))
+            .count(),
+        1,
+        "{commands:?}"
+    );
+    // A whole pass afterwards reads the other session for the first time
+    // and finds the cited one unchanged.
+    let whole = mash_silver::test_support::opencode::options(&store);
+    let summary = run(&config, &queue, whole, policy).await.unwrap();
+    assert_eq!(summary.scanned_sources, 2);
+    assert_eq!(summary.uploaded_sources, 1);
+    assert_eq!(summary.unchanged_sources, 1);
 }

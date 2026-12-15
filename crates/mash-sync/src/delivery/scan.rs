@@ -48,13 +48,19 @@ pub async fn run(
         let scan = identity()?;
         let scan_roots = roots.clone();
         let authoritative = options.roots_are_authoritative;
-        let discovered = crate::blocking(move || {
+        let mut discovered = crate::blocking(move || {
             discovery::discover_history_files(provider, &scan_roots, authoritative)
         })
         .await?;
+        // Of a store shared by several sessions, a pass of named sessions
+        // reads only those; it removes nothing, so the rest stay as they are.
+        discovered
+            .sources
+            .retain(|source| options.reach.reads(source));
         let layout = discovery::source_layout(&discovered.sources);
-        let prune_inbox_reports =
-            provider == crate::provider::Provider::Custom && discovered.complete;
+        let prune_inbox_reports = provider == crate::provider::Provider::Custom
+            && discovered.complete
+            && !matches!(options.reach, discovery::Reach::Sessions(_));
         let mut complete = discovered.complete;
         let mut progress =
             progress::Sources::start(std::time::Instant::now(), discovered.sources.len() as u64);

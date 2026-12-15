@@ -4,8 +4,8 @@
 //! session is in history. Indexing every configured history to publish it
 //! can take minutes (after an upgrade that changes how history is read,
 //! every source is read again), so the save indexes only the sources that
-//! hold the session: its own transcript file, or the store that keeps it
-//! beside the other sessions of the same agent.
+//! hold the session: its own transcript file, or, from the store that keeps
+//! it beside the agent's other sessions, that session alone.
 use super::{HistorySource, discover_history_files};
 use crate::{AppError, ingestion::Selection, provider::Provider};
 use std::{
@@ -22,7 +22,8 @@ pub enum Reach {
     Everything,
     /// A more recent range than the configured one (`--since-days`).
     Recent,
-    /// Only these sessions: the files `session_paths` names.
+    /// Only these sessions: the files `session_paths` names, and of a store
+    /// that keeps several sessions, only these.
     Sessions(BTreeSet<String>),
 }
 
@@ -34,6 +35,17 @@ impl Reach {
             Self::Everything => Selection::Everything,
             Self::Recent => Selection::Recent,
             Self::Sessions(_) => Selection::Sessions,
+        }
+    }
+
+    /// Whether the pass reads `source`, discovered under its roots. A store
+    /// shared by several sessions discovers each as a source of its own,
+    /// carrying its ID; a transcript of one session was chosen by its path.
+    #[must_use]
+    pub fn reads(&self, source: &HistorySource) -> bool {
+        match (self, &source.identity.session) {
+            (Self::Sessions(sessions), Some(session)) => sessions.contains(session),
+            _ => true,
         }
     }
 }

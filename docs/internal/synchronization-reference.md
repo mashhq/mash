@@ -21,7 +21,8 @@ A memory save citing its own session by `session_id`, refused because the
 session's message is not in history yet, indexes that session itself when no
 other process owns the upload queue: a pass over only the files holding it
 (`discovery::session_paths`: a transcript named after the session, or the
-store that keeps it with that agent's other sessions), with scans that are not
+store that keeps it with that agent's other sessions, of which the pass reads
+only the cited sessions, `discovery::Reach::Sessions`), with scans that are not
 authoritative, so they remove nothing they did not read, and that tell the
 service they read only named sessions (`StartScan.selection`), so they never
 decide whether the agent's history is complete. It reads every

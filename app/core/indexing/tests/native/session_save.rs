@@ -54,6 +54,11 @@ fn transcript(path: &Path, session: &str, turns: usize, last: &str) {
 
 /// A note endorsed by the person's words in `session`.
 fn save(session: &str) -> records::Mutation {
+    save_quoting(session, QUOTE)
+}
+
+/// A note endorsed by `quote`, the person's words in `session`.
+fn save_quoting(session: &str, quote: &str) -> records::Mutation {
     serde_json::from_value(serde_json::json!({
         "operation_id": format!("save-{session}"),
         "change": {
@@ -67,7 +72,7 @@ fn save(session: &str) -> records::Mutation {
             },
             "evidence": [{
                 "session_id": session,
-                "quote": QUOTE,
+                "quote": quote,
                 "purpose": "endorsement",
                 "expected_fingerprint": null
             }]
@@ -197,5 +202,50 @@ async fn native_postgres_a_save_publishes_a_session_named_otherwise_by_a_whole_p
     assert_eq!(receipt.revision, 1, "{}", receipt.record_id);
     assert_eq!(fixture.chats().await, ["named-otherwise"]);
     assert_eq!(fixture.index().await.unwrap().unchanged_sources, 1);
+    fixture.cleanup().await;
+}
+
+/// Of a store that keeps several sessions, a save's pass reads only the one
+/// it cites, and the history it leaves is unverified, not complete, until a
+/// whole pass reads the rest.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL and Qdrant via MASH_TEST_* endpoints"]
+async fn native_postgres_a_save_reads_only_its_session_of_a_shared_store() {
+    use mash_silver::certificate::Completeness;
+    let dir = tempfile::tempdir().unwrap();
+    let store = dir.path().join("opencode.db");
+    drop(mash_silver::test_support::opencode::fixture(&store));
+    let fixture = Fixture::new(dir.path(), Provider::Opencode, &store).await;
+    let receipt = mutate_within(
+        &fixture.configuration(),
+        &save_quoting("alpha", "Fix the cBioPortal importer"),
+        Bound {
+            total: Duration::from_secs(120),
+            interval: Duration::from_millis(200),
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(receipt.revision, 1, "{}", receipt.record_id);
+    assert_eq!(fixture.chats().await.len(), 1);
+    let completeness = || async {
+        fixture
+            .service
+            .store
+            .history()
+            .head(&fixture.service.identity)
+            .await
+            .unwrap()
+            .unwrap()
+            .source_silver
+            .unwrap()
+            .completeness
+    };
+    assert_eq!(completeness().await, Completeness::Unverified);
+
+    let whole = fixture.index_after_save().await;
+    assert_eq!((whole.unchanged_sources, whole.uploaded_sources), (1, 1));
+    assert_eq!(fixture.chats().await.len(), 2);
+    assert_eq!(completeness().await, Completeness::Complete);
     fixture.cleanup().await;
 }

@@ -23,11 +23,12 @@ pub(super) async fn run(
     deliver(configuration, options, reread).await
 }
 
-/// Index only the histories that hold `sessions`, whatever their age; every
-/// configured history when none is found here, so a session whose files are
-/// named otherwise is still published, by the whole pass. Its scans are not
-/// authoritative, so they remove nothing they did not read, and the service
-/// counts them as reading only what they chose.
+/// Index only the histories that hold `sessions`, whatever their age, and of
+/// a store shared by several sessions only those; every configured history
+/// when none is found here, so a session whose files are named otherwise is
+/// still published, by the whole pass. Its scans are not authoritative, so
+/// they remove nothing they did not read, and the service counts them as
+/// reading only what they chose.
 #[tracing::instrument(name = "index_sessions", skip_all)]
 pub(super) async fn sessions(
     configuration: &ResolvedConfig,
