@@ -123,6 +123,19 @@ impl HistoryStore {
             "{opening}{query}) mash_query_result LIMIT {}",
             request.limits.max_rows + 1
         );
+        if ["sessions", "activity_spans"]
+            .iter()
+            .any(|table| checked.tables.contains(*table))
+        {
+            // The scoped chats a stored relation is checked against are
+            // estimated at a few rows, so the planner compares each of
+            // thousands of sessions with every chat in a nested loop. A hash
+            // join is linear in both; the bounds of this transaction hold.
+            sqlx::query("SELECT set_config('enable_nestloop','off',true)")
+                .execute(&mut *transaction)
+                .await
+                .map_err(database)?;
+        }
         if checked.uses_tool_calls {
             // Scoped endpoint estimates can be far below their columnar row counts.
             // Batched hash joins avoid repeated wide endpoint merge sorts while

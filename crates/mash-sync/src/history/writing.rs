@@ -117,8 +117,8 @@ async fn derive(
     super::projects::chat(connection, identity, &chat.id).await
 }
 
-/// Turns, tool rows, references and the analytical projection, from the
-/// chat's messages, written by difference.
+/// Turns, tool rows, references, sessions, activity spans and the analytical
+/// projection, from the chat's messages, written by difference.
 async fn derive_rows(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -129,10 +129,11 @@ async fn derive_rows(
     let turns = super::turns::derive(connection, identity, chat, messages).await?;
     super::references::derive(connection, identity, chat, messages).await?;
     // Boxed to keep the tool derivation's state out of every writer's future.
-    Box::pin(super::tool_activity::derive(
+    let runs = Box::pin(super::tool_activity::derive(
         connection, identity, chat, provider, messages, &turns,
     ))
     .await?;
+    super::activity::derive(connection, identity, chat, messages, &turns, &runs).await?;
     for statement in include_str!("writing_analytics.sql").split(";\n\n") {
         sqlx::query(statement)
             .bind(&identity.group_id)
@@ -146,8 +147,8 @@ async fn derive_rows(
 }
 
 /// Derive a stored chat again from what is stored. A chat written by
-/// difference is already derived: this must change nothing.
-#[cfg(test)]
+/// difference is already derived: this must change nothing, and a chat
+/// derived under older rules is brought up to this build's.
 pub(super) async fn derive_stored(
     connection: &mut PgConnection,
     identity: &Identity,

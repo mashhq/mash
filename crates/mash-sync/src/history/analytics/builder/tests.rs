@@ -139,7 +139,13 @@ fn analytics_builder_population_union_keeps_measure_filters_separate() {
 
 #[test]
 fn analytics_builder_session_bins_and_rows_preserve_types_and_order() {
-    let query = compile(&recipes()["sessions"]).unwrap().query;
+    // The default idle time reads the sessions stored with each chat.
+    let stored = compile(&recipes()["sessions"]).unwrap().query;
+    assert!(stored.sql.contains("FROM \"sessions\""), "{}", stored.sql);
+    assert!(!stored.sql.contains("ROWS UNBOUNDED PRECEDING"));
+    let mut request = recipes()["sessions"].clone();
+    request.session = Some(Session { idle_minutes: 45.0 });
+    let query = compile(&request).unwrap().query;
     assert!(query.sql.contains("ROWS UNBOUNDED PRECEDING"));
     // Messages are ordered once, by time under integer keys: the three
     // functions over them share one window, and no text identity is sorted.

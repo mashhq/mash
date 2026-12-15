@@ -26,7 +26,7 @@ async fn postgres_history_schema_35_backfills_projects_without_changing_history(
     Scratch::run("project_analytics_upgrade", &url, &admin, async |scratch| {
         let earlier = earlier(scratch).await;
         let before: serde_json::Value =
-            sqlx::query_scalar("SELECT (to_jsonb(c)-'delivery') FROM mash.chats c")
+            sqlx::query_scalar("SELECT (to_jsonb(c)-'delivery')-'sessions_version'-'spans_version'-'programs_version' FROM mash.chats c")
                 .fetch_one(&earlier)
                 .await
                 .unwrap();
@@ -34,7 +34,7 @@ async fn postgres_history_schema_35_backfills_projects_without_changing_history(
         store.detect_renames().await.unwrap();
         assert_eq!(ledger(scratch).await, applied());
         let after: serde_json::Value = sqlx::query_scalar(
-            "SELECT (to_jsonb(c)-'delivery')-'references_version' FROM mash.chats c",
+            "SELECT (to_jsonb(c)-'delivery')-'references_version'-'sessions_version'-'spans_version'-'programs_version' FROM mash.chats c",
         )
         .fetch_one(&store.pool)
         .await

@@ -20,6 +20,9 @@ use std::collections::BTreeMap;
 
 const TOOLS_BEFORE: &str = include_str!("reshape_tests/tools_before.sql");
 const IDLE_30: i64 = 1_800_000;
+/// An idle time just past the default, computed at query time like any
+/// other idle time; the fixture's gaps fall on the same side of it as of 30.
+const QUERY_TIME_30: f64 = 30.000_000_1;
 
 fn recipes() -> BTreeMap<String, Request> {
     serde_json::from_str(include_str!("recipes.json")).unwrap()
@@ -532,6 +535,10 @@ async fn postgres_analytics_reshaped_tool_queries_return_what_the_message_join_r
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "the stored and query-time sessions are checked against the full sort under every selection"
+)]
 async fn postgres_analytics_reshaped_sessions_return_what_the_full_sort_returned() {
     let (store, identity) = fixture().await;
     let peer = history(&store, &identity).await;
@@ -548,9 +555,45 @@ async fn postgres_analytics_reshaped_sessions_return_what_the_full_sort_returned
     .unwrap();
     let scopes = selections(&store, &identity, &nodes).await;
     let mut sessions = 0;
-    // The idle time itself, a gap the fixture holds exactly (three seconds),
-    // one beside it, and one no gap reaches.
-    for idle_minutes in [30.0, 0.05, 0.049_999, 0.5, 100_000.0] {
+    // The stored sessions answer at the default idle time. Without a time
+    // window or a turn selection every message of a selected chat is
+    // selected, so they are the sessions the full sort makes of them.
+    for (name, request) in [
+        ("session rows", recipes["session_rows"].clone()),
+        ("sessions chart", recipes["sessions"].clone()),
+        ("session spans", spans.clone()),
+    ] {
+        let mut computed = request.clone();
+        computed.session = Some(Session {
+            idle_minutes: QUERY_TIME_30,
+        });
+        let reference = before(&compile(&computed).unwrap().query, 30.0);
+        let stored = compile(&request).unwrap().query;
+        for (selected, scope) in &scopes {
+            if scope.as_ref().is_some_and(|scope| {
+                scope.start.is_some() || scope.end.is_some() || scope.turns.is_some()
+            }) {
+                continue;
+            }
+            let mut actual = stored.clone();
+            let mut expected = reference.clone();
+            for query in [&mut actual, &mut expected] {
+                query.nodes.clone_from(selected);
+                query.selection.clone_from(scope);
+            }
+            let actual = store.analyze(&identity, &nodes, &actual).await.unwrap();
+            let expected = store.analyze(&identity, &nodes, &expected).await.unwrap();
+            assert_eq!(
+                actual.rows, expected.rows,
+                "stored {name} {selected:?} {scope:?}"
+            );
+        }
+    }
+    // The query-time sessions themselves: an idle time six microseconds
+    // past the default, which every gap in the fixture falls on the same
+    // side of, a gap the fixture holds exactly (three seconds), one beside
+    // it, and one no gap reaches.
+    for idle_minutes in [QUERY_TIME_30, 0.05, 0.049_999, 0.5, 100_000.0] {
         for (name, mut request) in [
             ("session rows", recipes["session_rows"].clone()),
             ("sessions chart", recipes["sessions"].clone()),
@@ -566,9 +609,10 @@ async fn postgres_analytics_reshaped_sessions_return_what_the_full_sort_returned
             // Every selection at the default idle time for the rows
             // themselves; every eighth at the other idle times, and for the
             // requests built on those rows.
-            let step = match (name, idle_minutes) {
-                ("session rows", 30.0) => 1,
-                ("session rows", _) | (_, 30.0) => 8,
+            let default = (idle_minutes - QUERY_TIME_30).abs() < f64::EPSILON;
+            let step = match (name, default) {
+                ("session rows", true) => 1,
+                ("session rows", false) | (_, true) => 8,
                 _ => continue,
             };
             for (selected, scope) in scopes.iter().step_by(step) {

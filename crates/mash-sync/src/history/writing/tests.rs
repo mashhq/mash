@@ -23,6 +23,8 @@ pub(in crate::history) async fn snapshot(
         "turns",
         "tool_activity",
         "chat_references",
+        "chat_sessions",
+        "chat_activity_spans",
         "project_lookup",
         "source_contributions",
         "source_messages",
@@ -192,12 +194,31 @@ impl State {
                 } else {
                     message.content.clone()
                 };
-                message.created_at = spec.time.map(|time| 1000 + i64::from(time % 8) * 1000);
+                // Seconds apart, and now and then past the idle time that
+                // ends a working session.
+                message.created_at = spec.time.map(|time| {
+                    1000 + i64::from(time % 8) * 1000 + i64::from(time / 64) * 2_000_000
+                });
                 message.tools = match spec.tool % 4 {
+                    1 if spec.tool % 8 == 5 => Activity::call(
+                        Some("Bash"),
+                        Some(&format!("call{}", spec.tool % 3)),
+                        Some(&serde_json::json!({
+                            "command": format!("cd /w && cargo test {}", spec.text % 3)
+                        })),
+                    ),
                     1 => {
                         Activity::call(Some(&format!("call{}", spec.tool % 3)), Some("shell"), None)
                     }
-                    2 => Activity::result(Some(&format!("call{}", spec.tool % 3)), None),
+                    2 => {
+                        if spec.text % 2 == 0 {
+                            message.content = format!(
+                                "{{\"output\":\"done\",\"metadata\":{{\"exit_code\":{}}}}}",
+                                spec.text % 3
+                            );
+                        }
+                        Activity::result(Some(&format!("call{}", spec.tool % 3)), None)
+                    }
                     _ => Activity::default(),
                 };
                 message.context = match spec.parent.map(|parent| format!("m{parent}")) {

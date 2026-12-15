@@ -121,7 +121,7 @@ fn analytics_builder_documented_requests_compile_and_validate_charts() {
         }
         count += 1;
     }
-    assert_eq!(count, 8);
+    assert_eq!(count, 10);
 }
 
 #[tokio::test]

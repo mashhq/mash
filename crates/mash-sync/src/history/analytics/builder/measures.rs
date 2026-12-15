@@ -64,6 +64,15 @@ pub(super) fn named(measure: &Measure, grain: Grain) -> Result<Compiled, AppErro
         "annotated_chats" => current_annotation(),
         "friction_moments" => current_annotation().add(Expr::col(("r", "facet")).eq("friction")),
         "choices_made" => current_annotation().add(Expr::col(("r", "facet")).eq("choice")),
+        "shell_runs" => Expr::col(("r", "program_status"))
+            .is_not_null()
+            .into_condition(),
+        "failed_runs" => Cond::all()
+            .add(Expr::col(("r", "exit_status")).is_not_null())
+            .add(Expr::col(("r", "exit_status")).ne(0)),
+        "busy_minutes" => Expr::col(("r", "busy_minutes"))
+            .is_not_null()
+            .into_condition(),
         _ => all(),
     };
     if let Some(filter) = &measure.filter {
@@ -82,6 +91,21 @@ pub(super) fn named(measure: &Measure, grain: Grain) -> Result<Compiled, AppErro
             mean(fields::expression("duration_ms", grain)?, &eligible),
             FieldKind::Number,
         ),
+        "active_minutes" | "busy_minutes" => {
+            let field = if measure.name == "active_minutes" {
+                "elapsed_minutes"
+            } else {
+                "busy_minutes"
+            };
+            (
+                Func::cast_as(
+                    Func::sum(fields::expression(field, grain)?).filter(eligible.clone()),
+                    "double precision",
+                )
+                .into(),
+                FieldKind::Number,
+            )
+        }
         "session_duration_mean_minutes" => (
             mean(fields::expression("elapsed_minutes", grain)?, &eligible),
             FieldKind::Number,

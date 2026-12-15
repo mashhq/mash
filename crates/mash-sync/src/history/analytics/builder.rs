@@ -90,7 +90,9 @@ fn compile_limited(request: &Request, limit: Option<u32>) -> Result<Inspection, 
                 request
                     .session
                     .as_ref()
-                    .map_or(30.0, |session| session.idle_minutes),
+                    .map_or(sessions::STORED_IDLE_MINUTES, |session| {
+                        session.idle_minutes
+                    }),
             ))
             .build(PostgresQueryBuilder)
     } else {
@@ -148,7 +150,19 @@ fn advice(request: &Request, grain: Grain) -> Vec<Advice> {
         advice.push(Advice { code: "dialogue_text_cost".into(), message: "This request materializes dialogue text. For length or presence questions, dialogue_characters and has_dialogue use stored metadata.".into() });
     }
     if grain == Grain::Sessions {
-        advice.push(Advice { code: "session_window".into(), message: "Sessions sort the selected dated messages by source, chat and event order. Their spans are clipped to the selected window. Single-event sessions have zero duration. Undated messages are excluded.".into() });
+        let stored = sessions::stored(
+            request
+                .session
+                .as_ref()
+                .map_or(sessions::STORED_IDLE_MINUTES, |session| {
+                    session.idle_minutes
+                }),
+        );
+        advice.push(if stored {
+            Advice { code: "session_window".into(), message: "Sessions at the default 30-minute idle time are stored with each chat. Each belongs to the period its start falls in and is counted whole, never clipped to the window. Single-event sessions have zero duration. Undated messages are excluded.".into() }
+        } else {
+            Advice { code: "session_window".into(), message: "Sessions at another idle time sort the selected dated messages by source, chat and event order. Their spans are clipped to the selected window, and busy_minutes, session_turns and session_tool_calls are unknown. Single-event sessions have zero duration. Undated messages are excluded.".into() }
+        });
     }
     if request
         .measures

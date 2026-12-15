@@ -18,6 +18,8 @@ use std::collections::HashMap;
 pub(super) enum Table {
     Turns,
     ToolActivity,
+    Sessions,
+    Spans,
 }
 
 impl Table {
@@ -28,6 +30,12 @@ impl Table {
             }
             Self::ToolActivity => {
                 "SELECT to_jsonb(t)-'group_id'-'node_id' FROM mash.tool_activity t WHERE group_id=$1 AND node_id=$2 AND chat_id=$3"
+            }
+            Self::Sessions => {
+                "SELECT to_jsonb(t)-'group_id'-'node_id' FROM mash.chat_sessions t WHERE group_id=$1 AND node_id=$2 AND chat_id=$3"
+            }
+            Self::Spans => {
+                "SELECT to_jsonb(t)-'group_id'-'node_id' FROM mash.chat_activity_spans t WHERE group_id=$1 AND node_id=$2 AND chat_id=$3"
             }
         }
     }
@@ -40,6 +48,12 @@ impl Table {
             Self::ToolActivity => {
                 "DELETE FROM mash.tool_activity WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=ANY($4)"
             }
+            Self::Sessions => {
+                "DELETE FROM mash.chat_sessions WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=ANY($4)"
+            }
+            Self::Spans => {
+                "DELETE FROM mash.chat_activity_spans WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND id=ANY($4)"
+            }
         }
     }
 
@@ -49,7 +63,13 @@ impl Table {
                 "INSERT INTO mash.turns(group_id,node_id,id,chat_id,revision,boundary,closed,created_at,updated_at) SELECT $1,$2,w.id,w.chat_id,w.revision,w.boundary,w.closed,w.created_at,w.updated_at FROM jsonb_to_recordset($3) w(id text,chat_id text,revision text,boundary text,closed boolean,created_at bigint,updated_at bigint)"
             }
             Self::ToolActivity => {
-                "INSERT INTO mash.tool_activity(group_id,node_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status,call_execution,result_execution,call_created_at,call_turn_id,result_created_at,result_turn_id) SELECT $1,$2,w.* FROM jsonb_to_recordset($3) w(id text,chat_id text,turn_id text,call_id text,tool_name text,tool_kind text,call_message_id text,result_message_id text,status text,duration_ms numeric,started_at bigint,completed_at bigint,duration_source text,duration_message_id text,pairing_status text,duration_status text,call_execution jsonb,result_execution jsonb,call_created_at bigint,call_turn_id text,result_created_at bigint,result_turn_id text)"
+                "INSERT INTO mash.tool_activity(group_id,node_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status,call_execution,result_execution,call_created_at,call_turn_id,result_created_at,result_turn_id,program,program_status,exit_status) SELECT $1,$2,w.* FROM jsonb_to_recordset($3) w(id text,chat_id text,turn_id text,call_id text,tool_name text,tool_kind text,call_message_id text,result_message_id text,status text,duration_ms numeric,started_at bigint,completed_at bigint,duration_source text,duration_message_id text,pairing_status text,duration_status text,call_execution jsonb,result_execution jsonb,call_created_at bigint,call_turn_id text,result_created_at bigint,result_turn_id text,program text,program_status text,exit_status integer)"
+            }
+            Self::Sessions => {
+                "INSERT INTO mash.chat_sessions(group_id,node_id,id,chat_id,ordinal,started_at,ended_at,active_ms,busy_ms,messages,turns,tool_calls) SELECT $1,$2,w.* FROM jsonb_to_recordset($3) w(id text,chat_id text,ordinal bigint,started_at bigint,ended_at bigint,active_ms bigint,busy_ms bigint,messages bigint,turns bigint,tool_calls bigint)"
+            }
+            Self::Spans => {
+                "INSERT INTO mash.chat_activity_spans(group_id,node_id,id,chat_id,kind,started_at,ended_at,items) SELECT $1,$2,w.* FROM jsonb_to_recordset($3) w(id text,chat_id text,kind text,started_at bigint,ended_at bigint,items bigint)"
             }
         }
     }

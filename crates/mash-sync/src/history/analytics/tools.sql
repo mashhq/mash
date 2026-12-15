@@ -60,7 +60,13 @@
            CASE WHEN t.returned THEN t.result_execution->>'completed_at_ms' END AS result_completed,
            CASE WHEN t.returned THEN t.result_execution->>'status' END AS result_status,
            CASE WHEN t.returned THEN t.result_execution->>'duration_source' END AS result_source,
-           t.returned AND t.result_execution IS NOT NULL AS result_recorded
+           t.returned AND t.result_execution IS NOT NULL AS result_recorded,
+           -- The program belongs to the call; the exit status to the result,
+           -- or to a call recorded with none.
+           CASE WHEN t.called THEN t.program END AS program,
+           CASE WHEN t.called THEN t.program_status END AS program_status,
+           CASE WHEN t.returned OR (t.called AND t.result_message_id IS NULL)
+                THEN t.exit_status END AS exit_status
     FROM mash_query_tool_selected t
     WHERE t.called OR t.returned
     -- Keep the fields above computed once for each row, and the rows that are
@@ -110,6 +116,7 @@
            pairing_status,
            CASE WHEN pairing_status='ambiguous' THEN 'ambiguous'
                 WHEN recorded_duration IS NOT NULL THEN 'measured'
-                WHEN derived THEN 'derived' ELSE 'missing' END AS duration_status
+                WHEN derived THEN 'derived' ELSE 'missing' END AS duration_status,
+           program,program_status,exit_status
     FROM mash_query_tool_measurements
 )

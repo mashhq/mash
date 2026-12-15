@@ -48,8 +48,18 @@ pub fn schema() -> Schema {
         ),
         (
             "tool_calls",
-            "Tool invocations with measured durations and pairing evidence.",
-            "source_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status",
+            "Tool invocations with measured durations and pairing evidence. program is what a shell call ran: the first word of its command once cd, env, export, source, set, NAME=value, timeout, sudo, nice, nohup, time and bash -c wrappers are taken away, as its last path segment; program_status is named, or unclassified when the command could not be read literally (a loop, a condition, an expansion), and null for tools other than a shell. exit_status is the exit code the result recorded, where it records one (Codex does; Claude Code does not).",
+            "source_id,id,chat_id,turn_id,call_id,tool_name,tool_kind,call_message_id,result_message_id,status,duration_ms,started_at,completed_at,duration_source,duration_message_id,pairing_status,duration_status,program,program_status,exit_status",
+        ),
+        (
+            "sessions",
+            "Working sessions, stored when each chat is written: a run of the chat's dated messages with no gap longer than 30 minutes. A session belongs to the period its start falls in and is never clipped to it. session_number counts from 1 within the chat; id is its first message. active_ms runs from its first to its last message; busy_ms is the time within it when a tool call was running, overlaps merged. messages, turns and tool_calls count what it holds (a tool call by its calling message).",
+            "source_id,chat_id,id,session_number,started_at,ended_at,active_ms,busy_ms,messages,turns,tool_calls,node",
+        ),
+        (
+            "activity_spans",
+            "A chat's busy time without overlaps, stored when the chat is written. kind tool: a tool call was running (a recorded start, else the calling message's time, plus a measured or derived duration); agent: from a prompt the person wrote to the agent's last message before the next one; person: from that last message to the next prompt. Overlaps of one kind within a chat are merged and items counts what each span merges; agent and person spans stop at a gap longer than 30 minutes. A span belongs to the period its start falls in. Spans of different chats may overlap; for wall-clock time across chats, merge them again (order by started_at and start a new island where started_at passes the running max(ended_at) of the rows before).",
+            "source_id,chat_id,id,kind,started_at,ended_at,duration_ms,items,node",
         ),
         (
             "memories",
@@ -129,6 +139,8 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "read_at" | "written_at" => "TIMESTAMP WITH TIME ZONE",
         // A usage event's id is a number; every other id is text.
         "id" if table == "usage" => "BIGINT",
+        "duration_ms" if table == "activity_spans" => "BIGINT",
+        "exit_status" => "INTEGER",
         "revision"
         | "ordinal"
         | "schema_version"
@@ -148,7 +160,14 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "chats_failed"
         | "chats_excluded"
         | "estimated_input_tokens"
-        | "estimated_output_tokens" => "BIGINT",
+        | "estimated_output_tokens"
+        | "session_number"
+        | "active_ms"
+        | "busy_ms"
+        | "messages"
+        | "turns"
+        | "tool_calls"
+        | "items" => "BIGINT",
         "estimated_cost_usd" | "cost_usd" => "DOUBLE PRECISION",
         "duration_ms" => "NUMERIC",
         "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"

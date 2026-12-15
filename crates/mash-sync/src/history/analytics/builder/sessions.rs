@@ -1,7 +1,11 @@
-//! Inactivity sessions over the selected dated messages.
+//! Inactivity sessions: the stored ones, or those of another idle time
+//! computed from the selected dated messages.
 //!
 //! A session is a run of one chat's dated messages with no gap longer than the
-//! idle time. The run is the same whatever order equal timestamps take, so the
+//! idle time. At the default idle time the sessions stored with each chat
+//! answer (the `sessions` relation): each belongs to the period its start
+//! falls in, whole. Another idle time sessionizes only the selected messages
+//! at query time, so its sessions are clipped to the window. The run is the same whatever order equal timestamps take, so the
 //! messages are ordered by time alone, under two integer keys standing for the
 //! source and the chat. Every request joins `activity_sessions` to `chats` on
 //! source and chat, so a key exists for each chat that can reach an answer.
@@ -188,6 +192,38 @@ fn spans() -> SelectStatement {
         .to_owned()
 }
 
+/// The idle time whose sessions are stored with each chat.
+pub(super) const STORED_IDLE_MINUTES: f64 = 30.0;
+
+/// Whether a request with this idle time reads the stored sessions.
+pub(super) fn stored(idle_minutes: f64) -> bool {
+    // The default is given exactly or not at all.
+    idle_minutes.to_bits() == STORED_IDLE_MINUTES.to_bits()
+}
+
+/// The stored sessions, in the columns the query-time ones have.
+fn stored_sessions() -> SelectStatement {
+    Query::select()
+        .columns([
+            "source_id",
+            "chat_id",
+            "session_number",
+            "started_at",
+            "ended_at",
+        ])
+        // As the query-time sessions measure it, to the same digits.
+        .expr_as(
+            fields::epoch(Expr::col("ended_at").sub(Expr::col("started_at"))).div(60),
+            "elapsed_minutes",
+        )
+        .expr_as(Expr::col("messages"), "message_count")
+        .expr_as(Expr::col("busy_ms").div(60_000.0), "busy_minutes")
+        .expr_as(Expr::col("turns"), "session_turns")
+        .expr_as(Expr::col("tool_calls"), "session_tool_calls")
+        .from("sessions")
+        .to_owned()
+}
+
 /// The sessions under their source and chat identities.
 fn sessions() -> SelectStatement {
     let elapsed =
@@ -201,6 +237,10 @@ fn sessions() -> SelectStatement {
         ])
         .expr_as(elapsed, "elapsed_minutes")
         .column(("p", "message_count"))
+        // Stored with each chat only: unknown at another idle time.
+        .expr_as(Expr::cust("NULL::numeric"), "busy_minutes")
+        .expr_as(Expr::cust("NULL::bigint"), "session_turns")
+        .expr_as(Expr::cust("NULL::bigint"), "session_tool_calls")
         .from_as("session_spans", "p")
         .join_as(
             JoinType::InnerJoin,
@@ -218,6 +258,11 @@ fn sessions() -> SelectStatement {
 }
 
 pub(super) fn with(idle_minutes: f64) -> WithClause {
+    if stored(idle_minutes) {
+        return WithClause::new()
+            .cte(cte("activity_sessions", stored_sessions()))
+            .to_owned();
+    }
     WithClause::new()
         .cte(cte(
             "session_sources",

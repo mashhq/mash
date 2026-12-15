@@ -18,7 +18,11 @@
                 WHEN c.id IS NOT NULL THEN 'call_only' ELSE 'result_only' END AS pairing_status,
            CASE WHEN c.created_at_ms>=0 THEN c.created_at_ms END AS called_at_ms,
            -- One provider item carrying both endpoints has no interval between them.
-           CASE WHEN r.id<>c.id THEN r.created_at_ms END AS returned_at_ms
+           CASE WHEN r.id<>c.id THEN r.created_at_ms END AS returned_at_ms,
+           CASE WHEN c.id IS NOT NULL THEN t.program END AS program,
+           CASE WHEN c.id IS NOT NULL THEN t.program_status END AS program_status,
+           CASE WHEN r.id IS NOT NULL OR (c.id IS NOT NULL AND t.result_message_id IS NULL)
+                THEN t.exit_status END AS exit_status
     FROM mash_analytics_v1.tool_calls t
     LEFT JOIN mash_query_selected_messages c ON (c.group_id,c.node_id,c.id)=(t.group_id,t.node_id,t.call_message_id)
     LEFT JOIN mash_query_selected_messages r ON (r.group_id,r.node_id,r.id)=(t.group_id,t.node_id,t.result_message_id)
@@ -58,6 +62,7 @@
            pairing_status,
            CASE WHEN pairing_status='ambiguous' THEN 'ambiguous'
                 WHEN measurement->>'duration_ms' IS NOT NULL THEN 'measured'
-                WHEN derived THEN 'derived' ELSE 'missing' END AS duration_status
+                WHEN derived THEN 'derived' ELSE 'missing' END AS duration_status,
+           program,program_status,exit_status
     FROM mash_query_tool_measurements
 )

@@ -6,7 +6,7 @@ mod command;
 mod dialogue;
 mod extract;
 mod files;
-mod shell;
+pub(crate) mod shell;
 mod tool;
 pub use checkouts::Place;
 pub use extract::{Chat, Message, extract};

@@ -22,12 +22,14 @@ pub(super) struct Input {
     #[sqlx(try_from = "super::value::Utf8")]
     pub(super) content: String,
     pub(super) tools: Json<Activity>,
+    /// Who put a user-role message into the chat: `person` or the program.
+    pub(super) origin: String,
 }
 
 /// One chat's messages in order, for every derivation at once. Archive
 /// import's chats are derived from what it writes; its plan test keeps this
 /// statement keyed by message.
-pub(super) const MESSAGES: &str = "SELECT id,ordinal,role,projection,context_parent,created_at,content,tools FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
+pub(super) const MESSAGES: &str = "SELECT id,ordinal,role,projection,context_parent,created_at,content,tools,origin FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal";
 
 pub(super) type Inputs = Arc<[Input]>;
 
@@ -43,6 +45,7 @@ impl Input {
             created_at: message.created_at,
             content: message.content.clone(),
             tools: Json(message.tools.clone()),
+            origin: message.origin.as_str().to_owned(),
         }
     }
 }

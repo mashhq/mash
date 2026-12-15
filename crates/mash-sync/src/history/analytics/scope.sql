@@ -76,6 +76,25 @@ WITH mash_query_nodes AS MATERIALIZED (
                                           AND ref->>'turn_id'=m.turn_id))
                       -- Preserve a first-match probe through the canonical turn index.
                       OFFSET 0))
+), mash_query_data_sessions AS NOT MATERIALIZED (
+    -- A stored session belongs to the period its start falls in.
+    SELECT s.source_id,s.chat_id,s.id,s.ordinal AS session_number,s.started_at,s.ended_at,
+           s.active_ms,s.busy_ms,s.messages,s.turns,s.tool_calls,s.node_id AS node
+    FROM mash_analytics_v1.chat_sessions s
+    WHERE s.group_id=$1 AND EXISTS (SELECT 1 FROM mash_query_candidate_chats c
+                  WHERE (c.group_id,c.node_id,c.id)=(s.group_id,s.node_id,s.chat_id))
+      AND ($2->'selection'->>'start' IS NULL OR s.started_at_ms>=($2->'selection'->>'start')::bigint)
+      AND ($2->'selection'->>'end' IS NULL OR s.started_at_ms<($2->'selection'->>'end')::bigint)
+), mash_query_data_activity_spans AS NOT MATERIALIZED (
+    -- So does a span: one crossing the period's edge counts whole in the
+    -- period it starts in.
+    SELECT a.source_id,a.chat_id,a.id,a.kind,a.started_at,a.ended_at,a.duration_ms,a.items,
+           a.node_id AS node
+    FROM mash_analytics_v1.activity_spans a
+    WHERE a.group_id=$1 AND EXISTS (SELECT 1 FROM mash_query_candidate_chats c
+                  WHERE (c.group_id,c.node_id,c.id)=(a.group_id,a.node_id,a.chat_id))
+      AND ($2->'selection'->>'start' IS NULL OR a.started_at_ms>=($2->'selection'->>'start')::bigint)
+      AND ($2->'selection'->>'end' IS NULL OR a.started_at_ms<($2->'selection'->>'end')::bigint)
 ), mash_query_evidence AS NOT MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)

@@ -596,8 +596,10 @@ clear affected results until you refresh.
 | Sessions | Distribution of event spans within each chat, split after inactivity gaps longer than 30 minutes |
 | Slow tools | Mean and 95th-percentile measured tool duration, grouped by project and tool |
 
-Session spans are clipped to the selected period and include pauses between
-events. A session with one event has a zero-minute span. Turn spans can include
+A session is stored with its chat and belongs to the period its start falls
+in: one that runs past the end of the period is counted whole in the period
+it began, and one that began before the period is not counted in it. Its span
+includes pauses between events. A session with one event has a zero-minute span. Turn spans can include
 waiting between messages. Tool timings use recorded measurements where available.
 Missing timestamps, unknown model identifiers and partial history are identified
 in the results. The charts describe indexed history, with coverage depending on
@@ -684,7 +686,10 @@ query scope intersect, and dates include the start and exclude the end.
 params=...)` for queries written directly against the logical views.
 
 Named measures cover prompts, model usage, response characters, recorded turn
-spans, session counts and measured tool runtimes. Custom aggregates, per-measure
+spans, session counts, active time (`active_minutes`, the sessions' spans),
+busy time (`busy_minutes`, time within sessions when a tool call was running),
+measured tool runtimes, and shell runs by the program they ran (`shell_runs`
+and `failed_runs`, grouped by `program`). Custom aggregates, per-measure
 filters, time buckets, duration bins and arithmetic expressions support additional
 questions. Discover valid fields for the chosen row grain before composing a
 request. The [SDK reference](../insights/README.md) includes more examples.
@@ -696,11 +701,38 @@ Results and CSV files may include sensitive history. Choose what to share.
 Add the package's `dataframes` extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
-views. They cover sources, chats, messages, turns, tool calls, memories and evidence,
+views. They cover sources, chats, messages, turns, tool calls, working sessions and
+activity spans, memories and evidence,
 the history of saved memory in `memory_records`, `memory_events` and
 `memory_links`, your reviews of it in `memory_reviews`, and how often it is
 read in `memory_reads` and `memory_misses`. Joins use both `source_id` and the row's ID to keep machines
 distinct. Timestamp columns include their time zone. Missing timestamps remain null.
+
+`sessions` holds each chat's working sessions and `activity_spans` its busy
+time, both derived when the chat is written. A session is a run of the
+chat's dated messages with no gap longer than 30 minutes; it belongs to the
+period its start falls in and is never cut at the period's edge. Its
+`active_ms` runs from its first to its last message, `busy_ms` is the time
+in it when a tool call was running, and `messages`, `turns` and `tool_calls`
+count what it holds. `activity_spans` has one row per stretch of a chat's
+time without overlaps: `kind` is `tool` while a tool call ran, `agent` from a
+prompt you wrote to the agent's last message before your next one, and
+`person` from that message to your next prompt. Spans of different chats can
+overlap, so add them up per chat, or merge them again for wall-clock time.
+In `tool_calls`, `program` is what a shell call ran: the first word of its
+command once `cd`, `env`, `export`, `source`, `timeout`, `sudo`, `nice`,
+`bash -c` and similar wrappers are taken away. `program_status` is
+`unclassified` when the command could not be read literally, such as a loop,
+and `exit_status` is the exit code its result recorded, where the agent
+records one (Codex does; Claude Code does not).
+
+```sql
+SELECT t.program, count(*) AS runs,
+       count(*) FILTER (WHERE t.exit_status <> 0) AS failed
+FROM tool_calls t
+WHERE t.program_status = 'named'
+GROUP BY t.program ORDER BY runs DESC
+```
 
 The `references` view connects chats to exact pull requests, issues, commits
 and files. Each row has `source_id`, `chat_id`, `message_id`, `kind`,
@@ -948,7 +980,9 @@ Each row contains the source, chat, session number, agent, project, machine labe
 first and last event times, message count and `elapsed_minutes`. A gap greater
 than 30 minutes begins a new session. Chats and machines are grouped separately.
 A session with one event has zero elapsed time. Missing timestamps are omitted
-and reported in warnings. Date selections clip the available activity.
+and reported in warnings. At 30 minutes the sessions stored with each chat
+answer, each in the period its start falls in, whole; another idle time
+splits only the selected messages, so a date selection clips its sessions.
 
 For total chat span, subtract `chats.started_at` from `chats.updated_at`. That
 measurement includes idle time. Turn timestamps likewise describe recorded

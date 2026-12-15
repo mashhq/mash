@@ -47,6 +47,19 @@ pub async fn initialize(
     }
     // Renamed repositories that chats stored before projects show.
     history.detect_renames().await?;
+    // Sessions, spans and program fields for chats stored before their
+    // rules, or under older ones: in the background, so the service answers
+    // meanwhile and its coverage says what is still missing.
+    let deriving = history.clone();
+    tokio::spawn(async move {
+        match deriving.backfill_activity().await {
+            Ok(0) => {}
+            Ok(derived) => tracing::info!(derived, "derived activity for stored chats"),
+            Err(error) => {
+                tracing::warn!(message = %error.error.message, "could not derive activity for stored chats");
+            }
+        }
+    });
     let views = qdrant_index::Store::connect(
         (&url, &grpc_url),
         key.as_deref(),

@@ -6,7 +6,7 @@ use super::{
 };
 
 const ROWS: &str = "SELECT jsonb_build_object(
-    'chats',(SELECT jsonb_agg(to_jsonb(c) - 'delivery' ORDER BY id) FROM mash.chats c),
+    'chats',(SELECT jsonb_agg(to_jsonb(c) - 'delivery' - 'sessions_version' - 'spans_version' - 'programs_version' ORDER BY id) FROM mash.chats c),
     'messages',(SELECT jsonb_agg(to_jsonb(m) ORDER BY id) FROM mash.messages m),
     'payloads',(SELECT jsonb_agg(to_jsonb(p) - 'source' ORDER BY id) FROM mash.message_payloads p))";
 

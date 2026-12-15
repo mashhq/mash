@@ -6,7 +6,7 @@
 
 /// One simple command: its words, `None` for a word that is not literal.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Simple {
+pub(crate) struct Simple {
     pub words: Vec<Option<String>>,
     /// Subshell depth: a `cd` inside `( )` does not outlive it.
     pub depth: usize,
@@ -15,7 +15,7 @@ pub(super) struct Simple {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) enum Item {
+pub(crate) enum Item {
     Command(Simple),
     /// `)` closing a subshell opened at this depth.
     Close(usize),
@@ -34,7 +34,7 @@ const KEYWORDS: [&str; 14] = [
 ];
 
 /// The command list, or `None` when it cannot be read literally.
-pub(super) fn parse(text: &str) -> Option<Vec<Item>> {
+pub(crate) fn parse(text: &str) -> Option<Vec<Item>> {
     if text.len() > 64 * 1024 {
         return None;
     }

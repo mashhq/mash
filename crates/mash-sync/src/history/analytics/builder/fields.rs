@@ -96,7 +96,7 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             Timestamp,
             &[Chats, ToolCalls, Sessions],
             "instant",
-            "Chat start, tool start (the calling message's time where none was recorded) or selected-window session first event.",
+            "Chat start, tool start (the calling message's time where none was recorded) or session first event.",
         ),
         (
             "updated_at",
@@ -240,6 +240,27 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             "Tool duration estimated from the call and result message times where none was recorded. Other rows are NULL.",
         ),
         (
+            "program",
+            Text,
+            &[ToolCalls],
+            "program",
+            "What a shell call ran: the first word of its command once wrappers such as cd, env, timeout and bash -c are taken away. Unclassified when the command could not be read literally; null for tools other than a shell.",
+        ),
+        (
+            "program_status",
+            Text,
+            &[ToolCalls],
+            "status",
+            "named or unclassified for a shell call; null for other tools.",
+        ),
+        (
+            "exit_status",
+            Integer,
+            &[ToolCalls],
+            "exit code",
+            "The exit code a shell call's result recorded; null where none was recorded.",
+        ),
+        (
             "completed_at",
             Timestamp,
             &[ToolCalls],
@@ -251,21 +272,21 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             Integer,
             &[Sessions],
             "session",
-            "Stable session number within source and chat for this selection.",
+            "Session number within source and chat: stored sessions count from the chat's first; another idle time counts within the selection.",
         ),
         (
             "ended_at",
             Timestamp,
             &[Sessions],
             "instant",
-            "Selected-window session last event.",
+            "Session last event.",
         ),
         (
             "elapsed_minutes",
             Number,
             &[Sessions],
             "minutes",
-            "Elapsed first-to-last selected event span, including zero.",
+            "Elapsed first-to-last event span (active time), including zero.",
         ),
         (
             "message_count",
@@ -273,6 +294,27 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
             &[Sessions],
             "messages",
             "All dated canonical messages in the session.",
+        ),
+        (
+            "busy_minutes",
+            Number,
+            &[Sessions],
+            "minutes",
+            "Time within the session when a tool call was running, overlaps merged. Stored sessions only; null at another idle time.",
+        ),
+        (
+            "session_turns",
+            Integer,
+            &[Sessions],
+            "turns",
+            "Turns with a message in the session. Stored sessions only.",
+        ),
+        (
+            "session_tool_calls",
+            Integer,
+            &[Sessions],
+            "calls",
+            "Tool calls whose calling message is in the session. Stored sessions only.",
         ),
     ];
     fields
@@ -330,6 +372,12 @@ pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
         "duration_ms" => Expr::case(measured_tool(), Expr::col(("r", "duration_ms")))
             .finally(Expr::cust("NULL"))
             .into(),
+        "program" => Expr::case(
+            Expr::col(("r", "program_status")).eq("unclassified"),
+            Expr::val("Unclassified"),
+        )
+        .finally(Expr::col(("r", "program")))
+        .into(),
         "derived_duration_ms" => Expr::case(
             Expr::col(("r", "duration_status")).eq("derived"),
             Expr::col(("r", "duration_ms")),

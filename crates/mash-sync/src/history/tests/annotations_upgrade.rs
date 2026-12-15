@@ -26,13 +26,13 @@ async fn postgres_history_schema_44_adds_annotations_without_changing_history() 
     let (url, admin) = urls();
     Scratch::run("annotations_upgrade", &url, &admin, async |scratch| {
         let earlier = earlier(scratch).await;
-        let before: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c)-'references_version' FROM mash.chats c")
+        let before: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c)-'references_version'-'sessions_version'-'spans_version'-'programs_version' FROM mash.chats c")
             .fetch_one(&earlier)
             .await
             .unwrap();
         let store = HistoryStore::open(&scratch.url).await.unwrap();
         assert_eq!(ledger(scratch).await, applied());
-        let after: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c)-'references_version' FROM mash.chats c")
+        let after: serde_json::Value = sqlx::query_scalar("SELECT to_jsonb(c)-'references_version'-'sessions_version'-'spans_version'-'programs_version' FROM mash.chats c")
             .fetch_one(&store.pool)
             .await
             .unwrap();

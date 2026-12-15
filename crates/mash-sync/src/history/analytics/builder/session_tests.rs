@@ -79,6 +79,21 @@ async fn postgres_analytics_builder_sessions_boundaries_types_and_empty_windows(
         end: Some(1_800_000),
         ..Default::default()
     });
+    // A stored session belongs to the window its start falls in, whole.
+    let whole = run(&store, &identity, &detail).await;
+    assert_eq!(
+        whole.rows,
+        vec![vec![
+            Scalar::Integer(1),
+            Scalar::Number(30.0),
+            Scalar::Integer(3)
+        ]]
+    );
+    assert_eq!(whole.provenance.excluded_undated_messages, 1);
+    // Another idle time sessionizes the selected messages only, clipped.
+    detail.session = Some(super::Session {
+        idle_minutes: 30.000_000_1,
+    });
     let clipped = run(&store, &identity, &detail).await;
     assert_eq!(
         clipped.rows,
@@ -88,7 +103,7 @@ async fn postgres_analytics_builder_sessions_boundaries_types_and_empty_windows(
             Scalar::Integer(1)
         ]]
     );
-    assert_eq!(clipped.provenance.excluded_undated_messages, 1);
+    detail.session = None;
     detail.selection.as_mut().unwrap().start = Some(1);
     assert_eq!(
         run(&store, &identity, &detail).await.rows,

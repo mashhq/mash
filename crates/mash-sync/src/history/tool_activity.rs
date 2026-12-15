@@ -8,6 +8,17 @@ use std::collections::{HashMap, HashSet};
 /// An endpoint message's timestamp and turn.
 type Endpoint = (Option<i64>, Option<String>);
 
+/// What the activity derivation needs of one tool row: the message that
+/// places it in a session, and when it ran.
+pub(super) struct Run {
+    /// The calling message, else the result's.
+    pub message: Option<String>,
+    /// When it ran, as the `tool_calls` view gives it: the recorded start, else
+    /// the calling message's time; the end adds a measured or derived duration.
+    pub interval: Option<(i64, i64)>,
+}
+
+/// Derives the chat's tool rows and returns each row's run.
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -15,8 +26,9 @@ pub(super) async fn derive(
     provider: Provider,
     messages: &super::derivation::Inputs,
     turns: &HashMap<String, String>,
-) -> Result<(), AppError> {
-    let entries = read(chat_id, provider, messages, turns)?;
+) -> Result<Vec<Run>, AppError> {
+    let (entries, programs) = read(chat_id, provider, messages, turns)?;
+    let exits = exits(messages);
     let (rows, endpoints) = crate::blocking(move || {
         let trees: HashSet<_> = entries
             .iter()
@@ -46,17 +58,75 @@ pub(super) async fn derive(
                 endpoint(&row.call_message_id),
                 endpoint(&row.result_message_id),
             );
-            Wanted::new(row, call, result)
+            let program = row
+                .call_message_id
+                .clone()
+                .and_then(|message| programs.get(&(message, row.call_id.clone())))
+                .and_then(Option::as_ref);
+            // The result states the exit status; an item carrying both ends,
+            // or a call with no separate result, may state it itself.
+            let exit = row
+                .result_message_id
+                .as_ref()
+                .or(row.call_message_id.as_ref())
+                .and_then(|message| exits.get(message).copied());
+            Wanted::new(row, call, result, program, exit)
         })
         .collect::<Result<Vec<_>, _>>()?;
+    let runs = wanted.iter().map(Wanted::run).collect();
     let wanted = wanted
         .iter()
         .map(serde_json::to_value)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::internal("could not encode a tool row"))?;
     super::derived::write(connection, identity, Table::ToolActivity, chat_id, wanted).await?;
-    Ok(())
+    Ok(runs)
 }
+
+/// Each message's recorded exit status, where it holds one tool endpoint:
+/// a status in a combined body cannot be given to one of several.
+fn exits(messages: &[super::derivation::Input]) -> HashMap<String, i64> {
+    messages
+        .iter()
+        .filter(|message| {
+            let tools = &message.tools.0;
+            tools.tool_calls.len() <= 1
+                && tools.tool_results.len() <= 1
+                && !(tools.tool_calls.is_empty() && tools.tool_results.is_empty())
+        })
+        .filter_map(|message| {
+            mash_model::program::exit_status(&message.content)
+                .map(|code| (message.id.clone(), code))
+        })
+        .collect()
+}
+
+/// Each call's program. A Codex command item records its command in its own
+/// body rather than in the call's arguments.
+fn programs_of(
+    activity: &crate::tools::Activity,
+    content: &str,
+) -> Vec<Option<mash_model::program::Program>> {
+    let single = activity.tool_calls.len() == 1;
+    activity
+        .tool_calls
+        .iter()
+        .map(|call| {
+            mash_model::program::of(call).or_else(|| {
+                (single && call.input.is_none())
+                    .then(|| crate::tools::ToolCall {
+                        input: Some(serde_json::Value::String(content.to_owned())),
+                        ..call.clone()
+                    })
+                    .and_then(|call| mash_model::program::of(&call))
+            })
+        })
+        .collect()
+}
+
+/// Each shell call's program by its message and call ID; `None` where two
+/// calls of one message share that key.
+type Programs = HashMap<(String, Option<String>), Option<mash_model::program::Program>>;
 
 /// The tool derivation's entries, from each message and the turn it was
 /// just given.
@@ -65,8 +135,9 @@ fn read(
     provider: Provider,
     messages: &[super::derivation::Input],
     turns: &HashMap<String, String>,
-) -> Result<Vec<Entry>, AppError> {
+) -> Result<(Vec<Entry>, Programs), AppError> {
     let mut entries = Vec::new();
+    let mut programs = Programs::new();
     for message in messages {
         let mut activity = message.tools.0.clone();
         let restored = if provider == Provider::Codex && !activity.is_empty() {
@@ -74,11 +145,20 @@ fn read(
         } else {
             None
         };
+        // Read before the arguments are dropped below; keyed by the call ID
+        // as the row will carry it, masked like the rest.
+        let read = programs_of(&activity, &message.content);
         activity.validate()?;
         activity.map_strings(|text| super::value::analytical(&Policy::ON.text(text)));
         activity.model = None;
-        for call in &mut activity.tool_calls {
+        for (call, program) in activity.tool_calls.iter_mut().zip(read) {
             call.input = None;
+            if program.is_some() {
+                programs
+                    .entry((message.id.clone(), call.call_id.clone()))
+                    .and_modify(|kept| *kept = None)
+                    .or_insert(program);
+            }
         }
         entries.push(Entry {
             id: message.id.clone(),
@@ -94,7 +174,7 @@ fn read(
                 .map(|name| super::value::analytical(&Policy::ON.text(&name))),
         });
     }
-    Ok(entries)
+    Ok((entries, programs))
 }
 
 /// One derived row, in the order of `derived::Table::ToolActivity`'s columns.
@@ -122,10 +202,19 @@ struct Wanted {
     call_turn_id: Option<String>,
     result_created_at: Option<i64>,
     result_turn_id: Option<String>,
+    program: Option<String>,
+    program_status: Option<&'static str>,
+    exit_status: Option<i64>,
 }
 
 impl Wanted {
-    fn new(row: ToolCall, call: Endpoint, result: Endpoint) -> Result<Self, AppError> {
+    fn new(
+        row: ToolCall,
+        call: Endpoint,
+        result: Endpoint,
+        program: Option<&mash_model::program::Program>,
+        exit_status: Option<i64>,
+    ) -> Result<Self, AppError> {
         let execution = |value: Option<crate::tools::Execution>| {
             value
                 .map(serde_json::to_value)
@@ -169,6 +258,33 @@ impl Wanted {
             call_turn_id: call.1,
             result_created_at: result.0,
             result_turn_id: result.1,
+            program: program.and_then(|program| program.name().map(str::to_owned)),
+            program_status: program.map(mash_model::program::Program::status),
+            exit_status,
         })
+    }
+
+    fn run(&self) -> Run {
+        let start = self.started_at.or_else(|| {
+            self.completed_at
+                .is_none()
+                .then_some(self.call_created_at)
+                .flatten()
+                .filter(|time| *time >= 0)
+        });
+        let duration = matches!(self.duration_status, "measured" | "derived")
+            .then_some(self.duration_ms)
+            .flatten()
+            .and_then(|duration| i64::try_from(duration).ok());
+        Run {
+            message: self
+                .call_message_id
+                .clone()
+                .or_else(|| self.result_message_id.clone()),
+            interval: start
+                .zip(duration)
+                .and_then(|(start, duration)| Some((start, start.checked_add(duration)?)))
+                .filter(|(start, end)| end > start),
+        }
     }
 }

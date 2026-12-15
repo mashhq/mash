@@ -16,6 +16,7 @@ pub mod lines;
 pub mod message_context;
 pub mod message_origin;
 pub mod platform;
+pub mod program;
 pub mod progress;
 pub mod project;
 pub mod provenance;

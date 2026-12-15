@@ -148,10 +148,16 @@ full on every change (GitHub #351).
   delete-and-rewrite did. Each row also records a digest of what it was
   written from (the message, the chat's NUL flag, the writer's statement and
   code and the masking rules), so an equal message is kept without masking it
-  again. Turns, the messages' turns, tool calls, references and the
-  analytical projection are derived from the whole chat, as the write carries
-  it rather than read back, and written by difference against what is
-  stored, so they equal a fresh write. A first write of thousands of
+  again. Turns, the messages' turns, tool calls (with the program a shell
+  call ran and its recorded exit status), references, working sessions,
+  activity spans and the analytical projection are derived from the whole
+  chat, as the write carries it rather than read back, and written by
+  difference against what is stored, so they equal a fresh write
+  (`history/activity.rs` holds the session and span rules). Each rule's
+  version is stored on the chat (`sessions_version`, `spans_version`,
+  `programs_version`); chats an older rule derived, or none, are derived
+  again one per transaction by a background pass the service starts, and
+  read as missing or stale until then. A first write of thousands of
   messages into tables without statistics analyzes them first. Tombstones are
   checked first, as before. Everything stays in
   the command's one transaction with its receipt; search refresh, which
