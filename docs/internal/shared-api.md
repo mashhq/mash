@@ -158,7 +158,7 @@ full on every change (GitHub #351).
   already compares each chat's documents with Qdrant and reuses vectors,
   publishes only the changed messages.
 - **The client sends deltas.** For Claude Code and Codex sources the client
-  keeps, per source, a base file beside its upload queue: the count of
+  keeps, per source, a base in its upload queue: the count of
   messages the service acknowledged and the chain values of the last 16.
   When it next reads the source it computes the new chain; where one of those
   values recurs at the same position, it begins the source with
@@ -171,9 +171,10 @@ full on every change (GitHub #351).
   version; a mismatch (a forget, a retired machine, a rewrite, an earlier
   interpretation) rejects the commit like any rejected source, keeping the
   stored contribution, and the client then sends the whole source in the
-  same pass. The client writes a base only after the commit's `Applied`
-  receipt is persisted and deletes it on any other outcome; a missing or
-  outdated base file only costs a whole snapshot, because the service, not
+  same pass. The client keeps a base in the transaction that records the
+  commit's `Applied` receipt and deletes it in the one that records any
+  other outcome; a missing or outdated base only costs a whole snapshot,
+  because the service, not
   the client, decides whether the base holds. A reread, an interpretation or
   recipe change and every other agent send whole sources. `base` is an
   optional request field of protocol 2; `base.lineage` requires protocol 3.

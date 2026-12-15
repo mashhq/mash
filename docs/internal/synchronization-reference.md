@@ -46,6 +46,19 @@ length, so requests keep the watcher indexing at most half the time. A request i
 written only while a watcher leads, so nothing is left for a hook-started
 `mash index`.
 
+The upload queue is one SQLite database, `ingestion/queue.sqlite3` beside
+the configuration. Only the process holding `ingestion/writer.lock` writes
+it: one ingestion client at a time, the leading watcher during its passes.
+Each sealed job and each acknowledgement is one transaction, synced before
+it returns (`synchronous=FULL`, with `F_FULLFSYNC` on macOS): the service
+binds a command's bytes to its sequence number, so an enqueue lost after it
+was sent would leave the queue unable to send. `mash status` reads it
+read-only. The parse caches and inbox reports stay files in the same
+folder. Releases before the database kept the queue as `state.json`, job
+folders and base files; the first open by a newer release imports them in
+one transaction and removes them after it commits, or refuses and leaves
+them unchanged when they cannot be sent.
+
 One watcher leads for each configured client state. It holds an OS advisory
 lock while watching. Other watchers remain in standby and retry leadership.
 The OS releases the lock on exit or crash. A new leader starts an initial

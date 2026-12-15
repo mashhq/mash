@@ -211,7 +211,7 @@ async fn init_join_preserves_durable_machine_identity_and_refuses_another_machin
     init(&env, &["--no-index", "--no-agents"]);
     let service = connect_service(root.path()).await;
     init(&env, &["--no-agents"]);
-    let state = root.path().join(".mash/ingestion/state.json");
+    let state = root.path().join(".mash/ingestion/queue.sqlite3");
     let before = std::fs::read(&state).unwrap();
     let join = mash_app::shared::join::Join {
         api_url: service.url.clone(),

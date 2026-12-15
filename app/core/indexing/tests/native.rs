@@ -77,10 +77,6 @@ impl Fixture {
     }
 
     fn checkpoints(&self) -> BTreeMap<String, Stamp> {
-        #[derive(serde::Deserialize)]
-        struct State {
-            checkpoints: BTreeMap<String, Stamp>,
-        }
         let file = self
             .paths
             .config
@@ -88,10 +84,23 @@ impl Fixture {
             .unwrap()
             .parent()
             .unwrap()
-            .join("ingestion/state.json");
-        serde_json::from_slice::<State>(&std::fs::read(file).unwrap())
+            .join("ingestion/queue.sqlite3");
+        let queue =
+            rusqlite::Connection::open_with_flags(file, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY)
+                .unwrap();
+        let mut statement = queue
+            .prepare("SELECT source, stamp FROM checkpoints")
+            .unwrap();
+        statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
             .unwrap()
-            .checkpoints
+            .map(|row| {
+                let (source, stamp) = row.unwrap();
+                (source, serde_json::from_str(&stamp).unwrap())
+            })
+            .collect()
     }
 
     async fn assert_retained(&self, snapshot: &str, checkpoints: &BTreeMap<String, Stamp>) {

@@ -123,7 +123,7 @@ pub fn enqueue(
     let recipe = reading.recipe;
     queue.seal(
         &mut capture,
-        Some(Checkpoint { source, stamp }),
+        Some(&Checkpoint { source, stamp }),
         |capture| Sealed {
             base: capture
                 .tail

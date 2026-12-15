@@ -96,7 +96,7 @@ fn delivery_native_rejection_remains_uncheckpointed_until_repaired() {
             fixture.acknowledge().as_slice(),
             [Command::RejectSource { .. }]
         ));
-        assert!(fixture.queue.state.checkpoints.is_empty());
+        assert!(fixture.queue.checkpoints().is_empty());
     }
     write_codex(&fixture.history.identity.path);
     assert!(fixture.capture(None).state == SourceState::Uploaded);
@@ -113,11 +113,11 @@ fn delivery_explicit_reread_respects_history_range_and_retains_checkpoint() {
     fixture.age();
     assert!(fixture.capture(None).state == SourceState::Uploaded);
     fixture.acknowledge();
-    let checkpoints = fixture.queue.state.checkpoints.clone();
+    let checkpoints = fixture.queue.checkpoints();
     fixture.policy.reread = true;
     assert!(fixture.capture(Some(1)).state == SourceState::Skipped);
     assert!(fixture.queue.front().unwrap().is_none());
-    assert_eq!(fixture.queue.state.checkpoints, checkpoints);
+    assert_eq!(fixture.queue.checkpoints(), checkpoints);
     assert!(fixture.capture(None).state == SourceState::Uploaded);
     assert!(matches!(
         fixture.acknowledge().last(),
@@ -131,14 +131,7 @@ fn delivery_old_interpretation_checkpoint_is_reread_outside_history_range() {
     fixture.age();
     assert!(fixture.capture(None).state == SourceState::Uploaded);
     fixture.acknowledge();
-    for checkpoint in fixture.queue.state.checkpoints.values_mut() {
-        checkpoint.interpretation_version = 0;
-    }
-    crate::delivery::write(
-        &fixture.root.path().join("queue/state.json"),
-        &fixture.queue.state,
-    )
-    .unwrap();
+    fixture.queue.read_checkpoints_under(0);
     drop(fixture.queue);
     fixture.queue = Queue::open(&fixture.root.path().join("queue"), "target").unwrap();
     assert!(fixture.capture(Some(1)).state == SourceState::Uploaded);
@@ -234,7 +227,7 @@ fn delivery_unchanged_source_joins_a_batch_without_reading_or_queueing() {
     let mut fixture = Fixture::new();
     assert!(fixture.capture(None).state == SourceState::Uploaded);
     fixture.acknowledge();
-    let checkpoints = fixture.queue.state.checkpoints.clone();
+    let checkpoints = fixture.queue.checkpoints();
     fixture.batched = true;
     // Reading the transcript now fails: an unchanged source must not be read.
     let path = fixture.history.identity.path.clone();
@@ -251,5 +244,5 @@ fn delivery_unchanged_source_joins_a_batch_without_reading_or_queueing() {
         "the batch carries the checkpointed stamp"
     );
     assert!(fixture.queue.front().unwrap().is_none());
-    assert_eq!(fixture.queue.state.checkpoints, checkpoints);
+    assert_eq!(fixture.queue.checkpoints(), checkpoints);
 }

@@ -518,7 +518,7 @@ mod tests {
             )
             .unwrap();
             if index > 0 {
-                let queue = root.join("ingestion/state.json");
+                let queue = root.join("ingestion/queue.sqlite3");
                 let before = std::fs::read(&queue).unwrap();
                 arguments.mode = Mode::Check;
                 check(&arguments, report()).await.unwrap();
@@ -535,7 +535,7 @@ mod tests {
             }));
             assert_eq!(chats(), index + 1);
         }
-        let queue = root.join("ingestion/state.json");
+        let queue = root.join("ingestion/queue.sqlite3");
         let before = std::fs::read(&queue).unwrap();
         arguments.mode = Mode::Doctor;
         let examined = report();

@@ -1,5 +1,49 @@
 use super::*;
 
+impl Interrupt {
+    /// Fail at `at`, as a process stopping there would: a transaction not
+    /// yet committed rolls back with its connection.
+    fn failing(at: Boundary) -> Self {
+        Self(Some(Box::new(move |boundary| {
+            if boundary == at {
+                Err(AppError::internal("simulated interruption"))
+            } else {
+                Ok(())
+            }
+        })))
+    }
+}
+
+impl Queue {
+    /// Every source checkpoint, by source.
+    pub(crate) fn checkpoints(&self) -> std::collections::BTreeMap<String, Stamp> {
+        let mut statement = self
+            .connection
+            .prepare("SELECT source, stamp FROM checkpoints")
+            .unwrap();
+        statement
+            .query_map([], |row| {
+                Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+            })
+            .unwrap()
+            .map(|row| {
+                let (source, stamp) = row.unwrap();
+                (source, serde_json::from_str(&stamp).unwrap())
+            })
+            .collect()
+    }
+
+    /// Record every checkpoint as read under `version`'s rules.
+    pub(crate) fn read_checkpoints_under(&self, version: u32) {
+        self.connection
+            .execute(
+                "UPDATE checkpoints SET stamp = json_set(stamp, '$.interpretation_version', ?1)",
+                [version],
+            )
+            .unwrap();
+    }
+}
+
 fn command(scan: &str) -> Command {
     Command::FinishScan {
         scan: scan.into(),
@@ -73,35 +117,61 @@ fn delivery_checkpoint_follows_source_acknowledgement() {
                 source: checkpoint.source.clone(),
                 stamp: checkpoint.stamp.clone(),
             })],
-            Some(checkpoint.clone()),
+            Some(&checkpoint),
         )
         .unwrap();
-    assert!(!queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    assert!(
+        !queue
+            .checkpoint_matches(&checkpoint.source, &checkpoint.stamp)
+            .unwrap()
+    );
     let upload = queue.front().unwrap().unwrap();
     queue.acknowledge(&receipt(&upload)).unwrap();
     drop(queue);
     let queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
-    assert!(queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    assert!(
+        queue
+            .checkpoint_matches(&checkpoint.source, &checkpoint.stamp)
+            .unwrap()
+    );
     assert!(queue.front().unwrap().is_none());
 }
 
 #[test]
-fn delivery_crash_after_state_commit_cleans_acknowledged_payload() {
+fn delivery_interrupted_acknowledgement_keeps_the_command_and_a_committed_one_removes_it() {
     let dir = tempfile::tempdir().unwrap();
     let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
     queue.enqueue([Ok(command("first"))], None).unwrap();
     let upload = queue.front().unwrap().unwrap();
-    queue.fail_after_state_commit = true;
+    queue.interrupt = Interrupt::failing(Boundary::Acknowledging);
+    assert!(queue.acknowledge(&receipt(&upload)).is_err());
+    drop(queue);
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().digest, upload.digest);
+    queue.interrupt = Interrupt::failing(Boundary::Acknowledged);
     assert!(queue.acknowledge(&receipt(&upload)).is_err());
     drop(queue);
     let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
     assert!(queue.front().unwrap().is_none());
-    assert_eq!(
-        durable::directories(dir.path()).unwrap(),
-        Vec::<PathBuf>::new()
-    );
+    // The receipt replayed after the interruption is the one recorded.
+    queue.acknowledge(&receipt(&upload)).unwrap();
     queue.enqueue([Ok(command("next"))], None).unwrap();
     assert_eq!(queue.front().unwrap().unwrap().sequence, 2);
+}
+
+#[test]
+fn delivery_interrupted_seal_leaves_no_job() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    queue.interrupt = Interrupt::failing(Boundary::Sealing);
+    assert!(queue.enqueue([Ok(command("first"))], None).is_err());
+    assert!(queue.front().unwrap().is_none());
+    drop(queue);
+    let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
+    assert!(queue.front().unwrap().is_none());
+    queue.require_pristine().unwrap();
+    queue.enqueue([Ok(command("again"))], None).unwrap();
+    assert_eq!(queue.front().unwrap().unwrap().sequence, 1);
 }
 
 #[test]
@@ -149,7 +219,7 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
                     messages: 0,
                 }),
             ],
-            Some(checkpoint.clone()),
+            Some(&checkpoint),
         )
         .unwrap();
     let first = queue.front().unwrap().unwrap();
@@ -159,12 +229,16 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
     rejected.outcome = Outcome::Rejected {
         message: "conflicting source contribution".into(),
     };
-    queue.fail_after_state_commit = true;
+    queue.interrupt = Interrupt::failing(Boundary::Acknowledged);
     assert!(queue.acknowledge(&rejected).is_err());
     drop(queue);
     let mut queue = Queue::open(dir.path(), "target").unwrap();
     assert!(queue.front().unwrap().is_none());
-    assert!(!queue.checkpoint_matches(&checkpoint.source, &checkpoint.stamp));
+    assert!(
+        !queue
+            .checkpoint_matches(&checkpoint.source, &checkpoint.stamp)
+            .unwrap()
+    );
     queue.acknowledge(&rejected).unwrap();
     assert!(queue.acknowledge(&receipt(&commit)).is_err());
     queue.enqueue([Ok(command("completed"))], None).unwrap();
@@ -200,7 +274,7 @@ fn delivery_queue_rejects_another_target_concurrent_writer_and_mismatched_checkp
     let checkpoint = checkpoint();
     assert!(
         queue
-            .enqueue([Ok(command("scan"))], Some(checkpoint))
+            .enqueue([Ok(command("scan"))], Some(&checkpoint))
             .is_err()
     );
     assert!(queue.front().unwrap().is_none());
@@ -259,42 +333,6 @@ proptest::proptest! {
 }
 
 #[test]
-fn a_queue_about_an_earlier_history_database_is_replaced_when_opened() {
-    let directory = tempfile::tempdir().unwrap();
-    let queue = directory.path().join("ingestion");
-    let earlier = Queue::open(&queue, "target").unwrap();
-    let instance = earlier.instance().to_owned();
-    drop(earlier);
-    // What a release before the field left: no generation, uploads recorded,
-    // a job still queued.
-    let path = queue.join("state.json");
-    let mut state: serde_json::Value =
-        serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-    let fields = state.as_object_mut().unwrap();
-    assert_eq!(fields.remove("generation"), Some(GENERATION.into()));
-    fields.insert("acknowledged".into(), 10.into());
-    fields.insert("history_revision".into(), 2.into());
-    std::fs::write(&path, serde_json::to_vec(&state).unwrap()).unwrap();
-    std::fs::create_dir(queue.join("job-00000000000000000011")).unwrap();
-    // Nothing reads it as this database's record.
-    assert_eq!(status::instance(&queue, "target").unwrap(), None);
-    assert!(status::inspect(&queue).unwrap().is_none());
-
-    let replaced = Queue::open(&queue, "target").unwrap();
-    assert_ne!(replaced.instance(), instance);
-    replaced.require_pristine().unwrap();
-    assert!(!queue.join("job-00000000000000000011").exists());
-    let replaced_instance = replaced.instance().to_owned();
-    drop(replaced);
-    // A queue of this generation is kept.
-    assert_eq!(
-        Queue::open(&queue, "target").unwrap().instance(),
-        replaced_instance
-    );
-    assert!(status::inspect(&queue).unwrap().is_some());
-}
-
-#[test]
 fn delivery_status_counts_sources_an_earlier_release_read() {
     let dir = tempfile::tempdir().unwrap();
     let mut queue = Queue::open(dir.path(), "endpoint-identity").unwrap();
@@ -308,7 +346,7 @@ fn delivery_status_counts_sources_an_earlier_release_read() {
                     source: checkpoint.source.clone(),
                     stamp: checkpoint.stamp.clone(),
                 })],
-                Some(checkpoint),
+                Some(&checkpoint),
             )
             .unwrap();
         let upload = queue.front().unwrap().unwrap();
@@ -316,9 +354,60 @@ fn delivery_status_counts_sources_an_earlier_release_read() {
     }
     assert_eq!(inspect(dir.path()).unwrap().unwrap().reread_sources, 0);
     // As an upgrade leaves them: two read by the earlier release's rules.
-    for stamp in queue.state.checkpoints.values_mut().take(2) {
-        stamp.interpretation_version -= 1;
-    }
-    write(&dir.path().join("state.json"), &queue.state).unwrap();
+    let mut stamp = checkpoint().stamp;
+    stamp.interpretation_version -= 1;
+    queue
+        .connection
+        .execute(
+            "UPDATE checkpoints SET stamp = ?1 WHERE source IN (SELECT source FROM checkpoints LIMIT 2)",
+            [store::json(&stamp).unwrap()],
+        )
+        .unwrap();
     assert_eq!(inspect(dir.path()).unwrap().unwrap().reread_sources, 2);
+    assert!(
+        queue
+            .needs_reinterpretation(&checkpoint().source, "")
+            .unwrap()
+    );
 }
+
+#[test]
+fn delivery_database_syncs_every_commit_and_returns_drained_pages() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(dir.path(), "target").unwrap();
+    let pragma = |name: &str| -> i64 {
+        queue
+            .connection
+            .pragma_query_value(None, name, |row| row.get(0))
+            .unwrap()
+    };
+    // FULL, INCREMENTAL, and the write-ahead log's size limit.
+    assert_eq!((pragma("synchronous"), pragma("auto_vacuum")), (2, 2));
+    assert_eq!(pragma("journal_size_limit"), 64 * 1024 * 1024);
+    let mode: String = queue
+        .connection
+        .pragma_query_value(None, "journal_mode", |row| row.get(0))
+        .unwrap();
+    assert_eq!(mode, "wal");
+    // About 1.2 MB of commands, drained without syncs to keep the test quick.
+    queue
+        .connection
+        .pragma_update(None, "synchronous", "OFF")
+        .unwrap();
+    let commands = (0..1000).map(|index| Ok(command(&format!("{index:01000}"))));
+    queue.enqueue(commands, None).unwrap();
+    while let Some(upload) = queue.front().unwrap() {
+        queue.acknowledge(&receipt(&upload)).unwrap();
+    }
+    let pragma = |name: &str| -> i64 {
+        queue
+            .connection
+            .pragma_query_value(None, name, |row| row.get(0))
+            .unwrap()
+    };
+    assert_eq!(pragma("freelist_count"), 0);
+    assert!(pragma("page_count") < 64, "{}", pragma("page_count"));
+}
+
+mod crash;
+mod legacy;

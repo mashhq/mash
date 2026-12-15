@@ -67,7 +67,6 @@ pub async fn run(
                 cutoff_modified_ns: cutoff,
                 interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             },
-            None,
         )
         .await?;
         queue = drain(config, queue).await?;
@@ -126,7 +125,7 @@ pub async fn run(
         if !observed.is_empty() {
             queue = observe(queue, &scan, observed).await?;
         }
-        queue = command(queue, Command::FinishScan { scan, complete }, None).await?;
+        queue = command(queue, Command::FinishScan { scan, complete }).await?;
         queue = drain(config, queue).await?;
         queue = inbox_reports.finish(queue, prune_inbox_reports).await?;
     }
@@ -135,14 +134,12 @@ pub async fn run(
 
 /// Report only the revision acknowledged by the durable queue, then release it.
 async fn completed(queue: Queue, mut summary: Summary) -> Result<Summary, AppError> {
-    let (queue, pending) = crate::blocking(move || {
-        let status = super::inspect(&queue.directory)?
-            .ok_or_else(|| AppError::internal("upload queue disappeared"))?;
-        Ok((queue, status))
+    summary.history_revision = queue.delivery.history_revision;
+    crate::blocking(move || {
+        drop(queue);
+        Ok(())
     })
     .await?;
-    summary.history_revision = pending.history_revision;
-    drop(queue);
     Ok(summary)
 }
 
@@ -174,13 +171,9 @@ async fn read(
     .await
 }
 
-async fn command(
-    mut queue: Queue,
-    command: Command,
-    checkpoint: Option<Checkpoint>,
-) -> Result<Queue, AppError> {
+async fn command(mut queue: Queue, command: Command) -> Result<Queue, AppError> {
     crate::blocking(move || {
-        queue.enqueue([Ok(command)], checkpoint)?;
+        queue.enqueue([Ok(command)], None)?;
         Ok(queue)
     })
     .await
@@ -189,7 +182,7 @@ async fn command(
 /// Queue one batch of unchanged sources; the next drain sends it.
 async fn observe(queue: Queue, scan: &str, sources: Vec<Observation>) -> Result<Queue, AppError> {
     let scan = scan.to_owned();
-    command(queue, Command::ObserveSources { scan, sources }, None).await
+    command(queue, Command::ObserveSources { scan, sources }).await
 }
 
 /// Whether the service has said it speaks protocol 2, which takes
@@ -243,13 +236,13 @@ fn capture_one(
     let source = Source::from_native(provider, &history.identity);
     let mut native = history.stamp()?;
     if cutoff.is_some_and(|cutoff| native.activity_ns.unwrap_or(native.modified_ns) < cutoff)
-        && !queue.needs_reinterpretation(&source, recipe)
+        && !queue.needs_reinterpretation(&source, recipe)?
     {
         return Ok(Outcome::default());
     }
     let mut outcome = Outcome::default();
     let current = stamp(&native, recipe)?;
-    if !policy.reread && queue.checkpoint_matches(&source, &current) {
+    if !policy.reread && queue.checkpoint_matches(&source, &current)? {
         outcome.state = SourceState::Unchanged;
         if batched {
             // Its checkpoint already holds this stamp: nothing to record.
@@ -266,7 +259,7 @@ fn capture_one(
                 source: source.clone(),
                 stamp: current.clone(),
             })],
-            Some(Checkpoint {
+            Some(&Checkpoint {
                 source,
                 stamp: current,
             }),
@@ -328,7 +321,7 @@ fn capture_one(
                     source: source.clone(),
                     stamp: current.clone(),
                 })],
-                Some(Checkpoint {
+                Some(&Checkpoint {
                     source,
                     stamp: current,
                 }),

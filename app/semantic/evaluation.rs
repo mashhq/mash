@@ -146,7 +146,7 @@ async fn labeled_synthetic_relevance_matrix_uses_real_models_and_the_application
     .unwrap();
     let failures = evaluate(&paths).await;
     service.cleanup().await;
-    assert!(root.path().join("ingestion/state.json").exists());
+    assert!(root.path().join("ingestion/queue.sqlite3").exists());
     assert_eq!(failures, Vec::<String>::new(), "relevance regressions");
 }
 

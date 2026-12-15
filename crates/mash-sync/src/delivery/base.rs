@@ -3,24 +3,18 @@
 //!
 //! A base is the client's guess. The service checks it against what it holds
 //! and rejects a delta whose base it no longer holds; the client then sends
-//! the whole source. So a base file that is missing, outdated or left behind
-//! by an interruption costs one whole snapshot, never history: it is written
-//! only after a commit's applied receipt is persisted and removed on any other
-//! outcome, without being atomic with the queue state.
-use super::Queue;
+//! the whole source. It is kept in the transaction that records a commit's
+//! applied receipt and removed in the one that records any other outcome.
+use super::{Queue, store};
 use crate::{AppError, provider::Provider};
-use mash_model::platform::durable;
 use mash_silver::ingestion::{Source, chain::Chain};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
-use std::path::PathBuf;
 
 /// How many of the last acknowledged positions a delta may continue from, so
 /// a read that changed the last few messages (a reply still being written)
 /// still sends only them.
 pub const WINDOW: usize = 16;
-
-/// A long Claude Code session's lineage is a few megabytes.
-const MAX_BYTES: usize = 256 * 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -140,16 +134,19 @@ impl Tail {
 }
 
 impl Queue {
-    fn base_path(&self, source: &Source) -> PathBuf {
-        let key = blake3::hash(super::source_key(source).as_bytes()).to_hex();
-        self.directory.join(format!("base-{key}.json"))
-    }
-
     /// The acknowledged base of a source, if this computer kept one that is
     /// still readable. An unreadable one is ignored: the source is sent whole.
     pub fn base(&self, source: &Source) -> Option<SourceBase> {
-        let bytes = durable::read(&self.base_path(source), MAX_BYTES).ok()?;
-        serde_json::from_slice::<SourceBase>(&bytes)
+        let text: String = self
+            .connection
+            .query_row(
+                "SELECT base FROM bases WHERE source = ?1",
+                [super::source_key(source)],
+                |row| row.get(0),
+            )
+            .optional()
+            .ok()??;
+        serde_json::from_str::<SourceBase>(&text)
             .ok()
             .filter(|base| {
                 !base.chain.is_empty()
@@ -158,46 +155,28 @@ impl Queue {
             })
     }
 
-    pub(super) fn keep_base(
-        &self,
-        source: &Source,
-        base: Option<&SourceBase>,
-    ) -> Result<(), AppError> {
-        let path = self.base_path(source);
-        match base {
-            Some(base) => {
-                let bytes = serde_json::to_vec(base)
-                    .map_err(|_| AppError::internal("could not encode a source base"))?;
-                durable::replace(&path, &bytes).map_err(AppError::io)
-            }
-            None => match durable::remove_file(&path) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    Err(AppError::io(error))
-                }
-                _ => Ok(()),
-            },
-        }
+    #[cfg(test)]
+    pub(super) fn forget_base(&self, source: &Source) {
+        keep(&self.connection, source, None).unwrap();
     }
+}
 
-    /// Remove every kept base, with the queue state they describe.
-    pub(super) fn forget_bases(directory: &std::path::Path) -> Result<(), AppError> {
-        for entry in std::fs::read_dir(directory).map_err(AppError::io)? {
-            let path = entry.map_err(AppError::io)?.path();
-            if path
-                .file_name()
-                .and_then(|name| name.to_str())
-                .is_some_and(|name| {
-                    name.starts_with("base-")
-                        && std::path::Path::new(name)
-                            .extension()
-                            .is_some_and(|extension| extension.eq_ignore_ascii_case("json"))
-                })
-            {
-                durable::remove_file(&path).map_err(AppError::io)?;
-            }
-        }
-        Ok(())
+/// Keep `base` as the source's, or forget it, inside the caller's transaction.
+pub(super) fn keep(
+    connection: &Connection,
+    source: &Source,
+    base: Option<&SourceBase>,
+) -> Result<(), AppError> {
+    let key = super::source_key(source);
+    match base {
+        Some(base) => connection.execute(
+            "INSERT OR REPLACE INTO bases VALUES (?1, ?2)",
+            params![key, store::json(base)?],
+        ),
+        None => connection.execute("DELETE FROM bases WHERE source = ?1", [key]),
     }
+    .map_err(AppError::database)?;
+    Ok(())
 }
 
 #[cfg(test)]

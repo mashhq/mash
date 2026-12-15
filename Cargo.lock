@@ -2591,6 +2591,7 @@ dependencies = [
  "mash-storage",
  "proptest",
  "reqwest",
+ "rusqlite",
  "schemars 1.2.2",
  "sea-query",
  "serde",

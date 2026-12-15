@@ -45,7 +45,7 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
     let mut total = 0;
     let mut chunks = 0;
     while let Some(upload) = queue.front().unwrap() {
-        assert!(!queue.checkpoint_matches(&source, &stamp));
+        assert!(!queue.checkpoint_matches(&source, &stamp).unwrap());
         match &upload.command {
             Command::AppendMessages {
                 offset, messages, ..
@@ -73,7 +73,7 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
     }
     assert_eq!(total, 300);
     assert_eq!(chunks, 3);
-    assert!(queue.checkpoint_matches(&source, &stamp));
+    assert!(queue.checkpoint_matches(&source, &stamp).unwrap());
 }
 
 #[test]

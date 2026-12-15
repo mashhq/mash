@@ -1,7 +1,8 @@
 //! Sealing a job of immutable commands into the queue before delivery.
-use super::{Checkpoint, Job, MAX_QUEUE_BYTES, Queue, base, command_name, encode, job_name, write};
-use mash_model::{AppError, platform::durable};
+use super::{Boundary, Checkpoint, MAX_QUEUE_BYTES, Queue, base, store};
+use mash_model::AppError;
 use mash_silver::ingestion::{Command, Source, Upload};
+use rusqlite::{TransactionBehavior, params};
 
 /// What a sealed source job leaves besides its commands.
 #[derive(Default)]
@@ -11,12 +12,12 @@ pub(crate) struct Sealed {
 }
 
 impl Queue {
-    /// The iterator is consumed into private files before the job becomes
-    /// deliverable. A parser error leaves the published queue untouched.
+    /// The iterator is consumed inside the job's transaction, which commits
+    /// only once every command is in. A parser error leaves the queue as it was.
     pub fn enqueue(
         &mut self,
         commands: impl IntoIterator<Item = Result<Command, AppError>>,
-        checkpoint: Option<Checkpoint>,
+        checkpoint: Option<&Checkpoint>,
     ) -> Result<(), AppError> {
         let mut commands = commands.into_iter();
         self.seal(&mut commands, checkpoint, |_| Sealed::default())
@@ -36,106 +37,120 @@ impl Queue {
     pub(crate) fn seal<I: Iterator<Item = Result<Command, AppError>>>(
         &mut self,
         commands: &mut I,
-        checkpoint: Option<Checkpoint>,
+        checkpoint: Option<&Checkpoint>,
         sealed: impl FnOnce(&I) -> Sealed,
     ) -> Result<(), AppError> {
-        let jobs = self.jobs()?;
-        let previous = jobs
-            .last()
-            .map_or(self.state.acknowledged, |(_, job)| job.last);
+        let transaction = self
+            .connection
+            .transaction_with_behavior(TransactionBehavior::Immediate)
+            .map_err(AppError::database)?;
+        let (previous, queued): (Option<i64>, i64) = transaction
+            .query_row(
+                "SELECT max(last), coalesce(sum(bytes), 0) FROM jobs",
+                [],
+                |row| Ok((row.get(0)?, row.get(1)?)),
+            )
+            .map_err(AppError::database)?;
+        let previous = previous.map_or(Ok(self.delivery.acknowledged), store::unsigned)?;
+        let queued = store::unsigned(queued)?;
         let first = previous
             .checked_add(1)
             .ok_or_else(|| AppError::usage("upload sequence exhausted"))?;
-        let queued = jobs
-            .iter()
-            .fold(0u64, |total, (_, job)| total.saturating_add(job.bytes));
-        let mut builder = tempfile::Builder::new();
-        builder.prefix(".capture-");
-        mash_model::platform::private_tempdir(&mut builder);
-        let staging = builder.tempdir_in(&self.directory).map_err(AppError::io)?;
         let mut sequence = first;
         let mut bytes = 0u64;
         let mut last_command = None;
         let mut source_checkpoint = None;
-        for command in commands.by_ref() {
-            let upload = Upload::new(self.state.instance.clone(), sequence, command?)?;
-            if let Command::BeginSource {
-                attempt,
-                source,
-                stamp,
-                ..
-            } = &upload.command
-            {
-                source_checkpoint = Some((
-                    attempt.clone(),
-                    Checkpoint {
-                        source: source.clone(),
-                        stamp: stamp.clone(),
-                    },
-                ));
+        {
+            let mut insert = transaction
+                .prepare("INSERT INTO commands VALUES (?1, ?2)")
+                .map_err(AppError::database)?;
+            for command in commands.by_ref() {
+                let upload = Upload::new(self.delivery.instance.clone(), sequence, command?)?;
+                if let Command::BeginSource {
+                    attempt,
+                    source,
+                    stamp,
+                    ..
+                } = &upload.command
+                {
+                    source_checkpoint = Some((
+                        attempt.clone(),
+                        Checkpoint {
+                            source: source.clone(),
+                            stamp: stamp.clone(),
+                        },
+                    ));
+                }
+                let encoded = serde_json::to_vec(&upload)
+                    .map_err(|_| AppError::internal("could not encode upload state"))?;
+                bytes = bytes.saturating_add(encoded.len() as u64);
+                if queued.saturating_add(bytes) > MAX_QUEUE_BYTES {
+                    return Err(AppError::usage(
+                        "pending uploads exceed the disk queue limit",
+                    ));
+                }
+                insert
+                    .execute(params![store::signed(sequence)?, encoded])
+                    .map_err(AppError::database)?;
+                last_command = Some(upload.command);
+                sequence = sequence
+                    .checked_add(1)
+                    .ok_or_else(|| AppError::usage("upload sequence exhausted"))?;
             }
-            let encoded = encode(&upload)?;
-            bytes = bytes.saturating_add(encoded.len() as u64);
-            if queued.saturating_add(bytes) > MAX_QUEUE_BYTES {
-                return Err(AppError::usage(
-                    "pending uploads exceed the disk queue limit",
-                ));
-            }
-            durable::replace(&staging.path().join(command_name(sequence)), &encoded)
-                .map_err(AppError::io)?;
-            last_command = Some(upload.command);
-            sequence = sequence
-                .checked_add(1)
-                .ok_or_else(|| AppError::usage("upload sequence exhausted"))?;
         }
         let Some(last_command) = last_command else {
             return Err(AppError::usage("an upload job must contain a command"));
         };
-        if checkpoint.is_some()
-            && !matches!(
-                last_command,
-                Command::CommitSource { .. }
-                    | Command::RemoveSource { .. }
-                    | Command::ObserveSource { .. }
+        if let Some(checkpoint) = checkpoint {
+            verify(checkpoint, &last_command, source_checkpoint.as_ref())?;
+        }
+        let Sealed { base, delta } = sealed(commands);
+        transaction
+            .execute(
+                "INSERT INTO jobs VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+                params![
+                    store::signed(first)?,
+                    store::signed(sequence - 1)?,
+                    store::signed(bytes)?,
+                    checkpoint.map(store::json).transpose()?,
+                    base.as_ref().map(store::json).transpose()?,
+                    delta,
+                ],
             )
-        {
+            .map_err(AppError::database)?;
+        self.interrupt.at(Boundary::Sealing)?;
+        transaction.commit().map_err(AppError::database)
+    }
+}
+
+/// A job's checkpoint names the source its last command commits, removes or
+/// observes, at the stamp it was captured with.
+fn verify(
+    checkpoint: &Checkpoint,
+    last: &Command,
+    begun: Option<&(String, Checkpoint)>,
+) -> Result<(), AppError> {
+    let matches = match last {
+        Command::CommitSource { attempt, .. } => begun.is_some_and(|(started, captured)| {
+            started == attempt
+                && captured.source == checkpoint.source
+                && captured.stamp == checkpoint.stamp
+        }),
+        Command::RemoveSource { source, stamp, .. }
+        | Command::ObserveSource { source, stamp, .. } => {
+            source == &checkpoint.source && stamp == &checkpoint.stamp
+        }
+        _ => {
             return Err(AppError::usage(
                 "a source checkpoint requires a committed source command",
             ));
         }
-        if let Some(checkpoint) = &checkpoint {
-            let matches =
-                match &last_command {
-                    Command::CommitSource { attempt, .. } => source_checkpoint
-                        .as_ref()
-                        .is_some_and(|(started, captured)| {
-                            started == attempt
-                                && captured.source == checkpoint.source
-                                && captured.stamp == checkpoint.stamp
-                        }),
-                    Command::RemoveSource { source, stamp, .. }
-                    | Command::ObserveSource { source, stamp, .. } => {
-                        source == &checkpoint.source && stamp == &checkpoint.stamp
-                    }
-                    _ => false,
-                };
-            if !matches {
-                return Err(AppError::usage(
-                    "checkpoint does not match the captured source",
-                ));
-            }
-        }
-        let Sealed { base, delta } = sealed(commands);
-        let job = Job {
-            first,
-            last: sequence - 1,
-            bytes,
-            checkpoint,
-            base,
-            delta,
-        };
-        write(&staging.path().join("job.json"), &job)?;
-        durable::publish_directory(staging.path(), &self.directory.join(job_name(first)))
-            .map_err(AppError::io)
+    };
+    if matches {
+        Ok(())
+    } else {
+        Err(AppError::usage(
+            "checkpoint does not match the captured source",
+        ))
     }
 }

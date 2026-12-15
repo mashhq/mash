@@ -89,15 +89,6 @@ pub fn remove_directory(path: &Path) -> io::Result<()> {
     )
 }
 
-pub fn publish_directory(from: &Path, to: &Path) -> io::Result<()> {
-    super::sync_directory(from)?;
-    fs::rename(from, to)?;
-    super::sync_directory(
-        to.parent()
-            .ok_or_else(|| io::Error::other("directory has no parent"))?,
-    )
-}
-
 pub fn directories(path: &Path) -> io::Result<Vec<std::path::PathBuf>> {
     let mut paths = Vec::new();
     for entry in fs::read_dir(path)? {

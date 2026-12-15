@@ -254,7 +254,7 @@ fn a_grown_source_sends_only_what_follows_its_applied_base_and_a_rejected_delta_
     assert_eq!(queue.base(&source).unwrap().messages, 205);
 
     // A whole source that is rejected is not a delta: nothing to resend.
-    std::fs::remove_file(queue.base_path(&source)).unwrap();
+    queue.forget_base(&source);
     read(&mut queue, claude(file.path(), 206), 5);
     deliver(
         &mut queue,
@@ -266,7 +266,7 @@ fn a_grown_source_sends_only_what_follows_its_applied_base_and_a_rejected_delta_
 }
 
 #[test]
-fn an_earlier_generation_takes_its_bases_with_it() {
+fn a_base_file_without_its_queue_is_removed() {
     let directory = tempfile::tempdir().unwrap();
     std::fs::write(directory.path().join("base-old.json"), b"{}").unwrap();
     drop(Queue::open(directory.path(), "target").unwrap());

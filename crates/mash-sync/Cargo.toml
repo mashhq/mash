@@ -34,6 +34,7 @@ schemars = "1.2"
 sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "tls-rustls-ring-native-roots", "postgres", "derive", "migrate", "macros", "json"] }
 sqlparser = { version = "0.64", features = ["visitor"] }
 sea-query = { version = "1.0.2", default-features = false, features = ["backend-postgres"] }
+rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 
 [dev-dependencies]
 mash-search = { path = "../mash-search", features = ["test-support"] }
