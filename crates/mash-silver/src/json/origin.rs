@@ -55,7 +55,7 @@ impl Record {
             Some(Origin::Known {
                 kind: Some(OriginKind::Human)
             })
-        )
+        ) || self.queued_by_person().is_some()
     }
 }
 

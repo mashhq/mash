@@ -31,6 +31,9 @@ pub enum Kind {
     Image,
     InputImage,
     Document,
+    /// Claude Code's context records; one kind is a message the person sent
+    /// while the agent was working (`queued`).
+    Attachment,
     #[default]
     #[serde(other)]
     Unknown,
@@ -51,6 +54,7 @@ impl Kind {
                 | Self::ItemCompleted
                 | Self::TaskStarted
                 | Self::TaskComplete
+                | Self::Attachment
                 | Self::Unknown
                 | Self::System
         )
@@ -82,6 +86,7 @@ impl Kind {
             Self::Image => "image",
             Self::InputImage => "input_image",
             Self::Document => "document",
+            Self::Attachment => "attachment",
             Self::Unknown => "unknown",
         }
     }
@@ -124,6 +129,8 @@ pub struct Record {
     #[serde(rename = "isCompactSummary", default)]
     pub is_compact_summary: bool,
     pub origin: Option<origin::Origin>,
+    /// What an `attachment` record holds.
+    pub attachment: Option<queued::Attachment>,
     /// What started the turn a user record belongs to.
     #[serde(
         rename = "turnOrigin",
@@ -220,6 +227,7 @@ pub struct Payload {
 mod completed;
 pub use completed::{AgentText, CompletedItem, UserText};
 pub mod origin;
+mod queued;
 #[derive(Deserialize)]
 #[serde(untagged)]
 pub enum Content {

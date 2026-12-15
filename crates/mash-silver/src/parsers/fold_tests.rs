@@ -98,7 +98,7 @@ fn claude_record(index: usize, kind: u8, switch: usize) -> String {
     } else {
         "thread"
     };
-    let record = match kind % 8 {
+    let record = match kind % 10 {
         // A replayed record repeats an earlier one, as compaction does.
         6 => serde_json::json!({"type":"user","sessionId":session,"uuid":format!("u{}", index / 2),
             "parentUuid":(index / 2).checked_sub(1).map(|parent| format!("u{parent}")),
@@ -116,6 +116,12 @@ fn claude_record(index: usize, kind: u8, switch: usize) -> String {
             "message":{"role":"user","content":[{"type":"tool_result","tool_use_id":format!("call{}", index.saturating_sub(1)),"content":"listing"}]}}),
         3 => serde_json::json!({"type":"progress","sessionId":"thread","uuid":uuid,"parentUuid":parent}),
         4 => serde_json::json!({"type":"custom-title","customTitle":format!("Title {index}"),"sessionId":"thread"}),
+        // A message the person sent while the agent worked, delivered here.
+        8 => serde_json::json!({"type":"attachment","sessionId":"thread","uuid":uuid,"parentUuid":parent,
+            "timestamp":"2026-12-01T10:00:01Z","attachment":{"type":"queued_command","commandMode":"prompt",
+                "prompt":format!("meanwhile {index}"),"origin":{"kind":"human"}}}),
+        9 => serde_json::json!({"type":"queue-operation","operation":"enqueue","sessionId":"thread",
+            "content":format!("meanwhile {}", index + 1)}),
         _ => serde_json::json!({"type":"user","sessionId":"thread","uuid":uuid,"parentUuid":"u0",
             "message":{"role":"user","content":format!("branch {index}")}}),
     }
@@ -282,4 +288,22 @@ fn a_compaction_replay_resumes_after_every_record() {
         resumed += usize::from(check(Provider::ClaudeCode, &text[..cut], &text[cut..]));
     }
     assert!(resumed >= lines.len() - 1);
+}
+
+/// Messages sent while the agent worked, resumed between any two records:
+/// between a message's queueing and its delivery, and between deliveries.
+#[test]
+fn queued_messages_resume_after_every_record() {
+    let mut text = String::new();
+    for line in crate::native_tests::queued::mid_turn() {
+        text.push_str(&line.to_string());
+        text.push('\n');
+    }
+    let mut cut = 0;
+    let mut resumed = 0;
+    for line in text.split_inclusive('\n') {
+        cut += line.len();
+        resumed += usize::from(check(Provider::ClaudeCode, &text[..cut], &text[cut..]));
+    }
+    assert!(resumed >= text.lines().count() - 1, "{resumed}");
 }

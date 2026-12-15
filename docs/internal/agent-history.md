@@ -75,6 +75,27 @@ text as system messages; Copilot, Cursor and Antigravity record no such
 evidence, so their messages are `person`. Interpretation version 5 introduced
 origins: history stored earlier reads `person` until it is read again.
 
+Claude Code queues a message the person types while it is working
+(`queue-operation` records: `enqueue`, then `dequeue` or `remove`). One it
+takes when the turn ends becomes an ordinary user record. One it delivers
+inside the running turn, beside a tool result, is written only as an
+`attachment` record of type `queued_command`, and its queue entry is removed
+with reason `absorbed_mid_turn`. Mash reads that attachment's `prompt` as a
+`person` message when the attachment's own `origin.kind` is `human` and it is
+not `isMeta`, under the record's `uuid` and `parentUuid`, where it reached the
+agent. Queue operations are not read: a message taken back or cleared before
+delivery (`dequeue` for editing, `remove` without a reason or with
+`cleared_on_cancel`) has no attachment, and a delivered one has exactly one, so
+the attachment alone decides. Queued task notifications, other sessions'
+messages (`peer`), a coordinator's, prompts with no origin, and every other
+attachment type (files, hook output, reminders) stay out of dialogue and remain
+links in ancestry. The agent's work after a mid-turn message answers it, so
+the message opens a turn (`user_reply`), and messages delivered together open
+one. Interpretation version 9 introduced these messages; earlier releases left
+them out. Xenia's transcripts in December 2026 (Claude Code 2.1.24x–2.1.33x)
+held 6,877 queued commands: 1,788 the person's, 4,556 task notifications, 292
+from other sessions, 240 from coordinators and one with no origin.
+
 A chat's start (`crates/mash-silver/src/start.rs`) says how it began, apart
 from any message's origin: `interactive`, `headless` or `unknown`, with the
 provider's own name kept as `started_via` (at most 64 printable ASCII

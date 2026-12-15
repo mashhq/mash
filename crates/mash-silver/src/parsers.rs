@@ -60,6 +60,9 @@ fn parse_file(path: &Path, provider: Provider, file: File) -> Result<ParsedFile,
 
 /// The dialogue a Claude Code record carries, if any.
 fn claude_message(raw: &Record) -> Option<ExtractedMessage> {
+    if let Some(prompt) = raw.queued_by_person() {
+        return queued_message(raw, prompt);
+    }
     if !matches!(raw.kind, Kind::User | Kind::Assistant) {
         return None;
     }
@@ -90,6 +93,24 @@ fn claude_message(raw: &Record) -> Option<ExtractedMessage> {
         created_at: parse_timestamp(raw.timestamp.as_deref()),
         session_id: raw.session_id.clone(),
         origin,
+    })
+}
+
+/// A message the person sent while the agent was working, where Claude Code
+/// delivered it: their message, under the identity of the record that holds
+/// it, like any other.
+fn queued_message(raw: &Record, prompt: &super::json::Content) -> Option<ExtractedMessage> {
+    let (content, dialogue_text) = prompt.projected()?;
+    Some(ExtractedMessage {
+        attachments: prompt.attachments(),
+        tools: crate::tools::Activity::default(),
+        source_id: raw.uuid.clone(),
+        role: crate::role::Role::User,
+        content,
+        dialogue_text,
+        created_at: parse_timestamp(raw.timestamp.as_deref()),
+        session_id: raw.session_id.clone(),
+        origin: crate::MessageOrigin::Person,
     })
 }
 

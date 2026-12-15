@@ -7,6 +7,7 @@ mod ancestry;
 mod origins;
 mod parsing_tests;
 mod privacy;
+pub(crate) mod queued;
 mod replay;
 mod retries;
 mod snapshots;
