@@ -1,6 +1,6 @@
 //! The service's annotation routes: an estimate, a run started against it,
 //! its progress and cancellation, one chat's annotation and the person's
-//! correction of it.
+//! correction of it, and the group's topics.
 use super::{Endpoint, post};
 use crate::shared::protocol::annotations::{
     Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, RunRequest, RunStatus,
@@ -30,6 +30,14 @@ pub async fn chat(config: &SharedConfig, input: &ChatRequest) -> Result<ChatAnno
 
 pub async fn correct(config: &SharedConfig, input: &Correct) -> Result<Corrected, AppError> {
     post(config, Endpoint::AnnotationCorrect, input).await
+}
+
+/// The group's topics, with how they stand.
+pub async fn topics(
+    config: &SharedConfig,
+    input: &crate::shared::protocol::topics::Request,
+) -> Result<crate::shared::protocol::topics::Topics, AppError> {
+    post(config, Endpoint::Topics, input).await
 }
 
 /// Summarize one chat through both passes; long, so its own timeout.

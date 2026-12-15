@@ -5,7 +5,6 @@
 //! shown them cleared.
 use super::*;
 use crate::history::KeptAnnotation;
-use crate::shared::server::Identity;
 use crate::history::analytics::{self, Scalar, builder};
 use crate::history::{
     replace_chat,
@@ -13,6 +12,7 @@ use crate::history::{
 };
 use crate::role::Role;
 use crate::shared::protocol::annotations::{Annotator, Claim, Fact};
+use crate::shared::server::Identity;
 use std::collections::BTreeMap;
 
 fn kept<'a>(chat: &'a str, facts: &'a [Fact]) -> KeptAnnotation<'a> {

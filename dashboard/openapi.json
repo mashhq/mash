@@ -1378,6 +1378,11 @@
             "const": "annotation_facts",
             "description": "The claims annotations make, one row each, citing a message.",
             "type": "string"
+          },
+          {
+            "const": "chat_topics",
+            "description": "Each chat's topics, one row per chat and topic at every level.",
+            "type": "string"
           }
         ]
       },
@@ -1900,6 +1905,13 @@
               "$ref": "#/components/schemas/SummarySentence"
             },
             "type": "array"
+          },
+          "topics": {
+            "description": "The topic phrases of its latest annotation and the topics each falls\nunder, while that annotation is current.",
+            "items": {
+              "$ref": "#/components/schemas/ChatTopic"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -2109,6 +2121,17 @@
           "token": {
             "description": "Names this estimate; starting a run must give it back, and is refused\nwhen the selection no longer gives the same estimate.",
             "type": "string"
+          },
+          "topics": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicsEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the run would do of the group's topics after its chats; its\ntokens are in the totals above."
           }
         },
         "required": [
@@ -2363,6 +2386,13 @@
           },
           "state": {
             "$ref": "#/components/schemas/RunState"
+          },
+          "topics_message": {
+            "description": "Why the group's topics were not brought up to date after its chats,\nif they were not.",
+            "type": [
+              "string",
+              "null"
+            ]
           }
         },
         "required": [
@@ -4777,6 +4807,13 @@
               "$ref": "#/components/schemas/SummarySentence"
             },
             "type": "array"
+          },
+          "topics": {
+            "description": "The topic phrases of its latest annotation and the topics each falls\nunder, while that annotation is current.",
+            "items": {
+              "$ref": "#/components/schemas/ChatTopic"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -5473,6 +5510,24 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChatTopic": {
+        "description": "One topic phrase of a chat, and where it was placed: the broadest topic\nfirst, down to its base topic; empty while it waits to be placed.",
+        "properties": {
+          "path": {
+            "items": {
+              "$ref": "#/components/schemas/TopicStep"
+            },
+            "type": "array"
+          },
+          "phrase": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "phrase"
+        ],
         "type": "object"
       },
       "CheckAnswer": {
@@ -12829,6 +12884,16 @@
               "null"
             ]
           },
+          "topics": {
+            "description": "Chats under any of these topics (`topics.topic_id`, at any level).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "turns": {
             "default": null,
             "items": {
@@ -18770,6 +18835,57 @@
         ],
         "type": "object"
       },
+      "Topic3": {
+        "description": "One topic with a selected chat under it.",
+        "properties": {
+          "chats": {
+            "description": "Selected chats with a phrase under it, and those phrases.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "description": "0 for a base topic; each level above groups the one below.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phrases": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Absent while the topic is unnamed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "chats",
+          "phrases"
+        ],
+        "type": "object"
+      },
       "TopicAlgorithm": {
         "enum": [
           "nmf",
@@ -18836,6 +18952,25 @@
             "type": "string"
           }
         ]
+      },
+      "TopicList": {
+        "description": "The topics, broadest first.",
+        "properties": {
+          "status": {
+            "$ref": "#/components/schemas/TopicsStatus"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/Topic3"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "status",
+          "topics"
+        ],
+        "type": "object"
       },
       "TopicMerge": {
         "additionalProperties": false,
@@ -18928,6 +19063,30 @@
         ],
         "type": "object"
       },
+      "TopicStep": {
+        "description": "A topic on a chat's way up: its id, level and title.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "level"
+        ],
+        "type": "object"
+      },
       "TopicTerm": {
         "additionalProperties": false,
         "properties": {
@@ -18945,6 +19104,118 @@
         "required": [
           "term",
           "weight"
+        ],
+        "type": "object"
+      },
+      "TopicsEstimate": {
+        "description": "What a run would do of topics, inside its estimate.",
+        "properties": {
+          "expected": {
+            "description": "About how many phrases the chats this run annotates may add.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "phrases": {
+            "description": "Topic phrases the group's chats name now, and those not yet in a topic.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rebuild": {
+            "description": "Whether the run would group every phrase again: there are no topics\nyet, enough phrases wait to be placed, a topic lost its name to a\nforgotten chat, or how topics are built changed.",
+            "type": "boolean"
+          },
+          "requests": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "topics": {
+            "description": "At most how many topics it would name or group, the requests that\ntakes and their estimated tokens, which the estimate's totals include.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "unavailable": {
+            "description": "Why topics cannot be grouped on this service, if they cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unplaced": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phrases",
+          "unplaced",
+          "expected",
+          "rebuild",
+          "topics",
+          "requests",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "type": "object"
+      },
+      "TopicsStatus": {
+        "description": "How the group's topics stand.",
+        "properties": {
+          "built_at": {
+            "description": "When they were last built (milliseconds since the epoch), and the\nmodel that named them.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "phrases": {
+            "description": "The group's topic phrases, and those waiting to be placed.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "rebuild": {
+            "description": "Whether the next annotation run would build them again.",
+            "type": "boolean"
+          },
+          "unavailable": {
+            "description": "Why topics cannot be grouped on this service, if they cannot.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unplaced": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "phrases",
+          "unplaced",
+          "rebuild"
         ],
         "type": "object"
       },
@@ -23430,6 +23701,34 @@
           }
         },
         "summary": "Server readiness, pending uploads and resolved configuration."
+      }
+    },
+    "/api/topics": {
+      "get": {
+        "operationId": "getApiTopics",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopicList"
+                }
+              }
+            },
+            "description": "The topics, broadest first."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The group's topics, grouped from the topic phrases of its chats' annotations, broadest first, masked, with how they stand."
       }
     },
     "/api/view": {

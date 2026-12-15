@@ -29,6 +29,7 @@ const RUN: &str = "/api/annotations/run";
 const CANCEL: &str = "/api/annotations/cancel";
 const CHAT: &str = "/api/annotations/chat";
 const CORRECT: &str = "/api/annotations/correct";
+const TOPICS: &str = "/api/topics";
 
 mod background;
 mod correct;
@@ -76,6 +77,16 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
             get_with(
                 chat,
                 reads::<ChatAnnotation>(CHAT, "One chat's latest annotation, masked."),
+            ),
+        )
+        .api_route(
+            TOPICS,
+            get_with(
+                topics,
+                reads::<mash_app::shared::protocol::topics::Topics>(
+                    TOPICS,
+                    "The group's topics, grouped from the topic phrases of its chats' annotations, broadest first, masked, with how they stand.",
+                ),
             ),
         )
         .api_route(
@@ -196,6 +207,7 @@ fn answered(result: Result<Answer, AppError>) -> Response {
         Ok(Answer::Chapters(chapters)) => axum::Json(chapters).into_response(),
         Ok(Answer::Background(status)) => axum::Json(status).into_response(),
         Ok(Answer::BackgroundEstimate(estimate)) => axum::Json(estimate).into_response(),
+        Ok(Answer::Topics(topics)) => axum::Json(topics).into_response(),
         Err(error) if error.error.kind == crate::ErrorKind::Conflict => {
             refusal(StatusCode::CONFLICT, &error)
         }
@@ -310,6 +322,16 @@ async fn chat(State(state): State<Arc<Dash>>, Query(params): Query<ChatParams>) 
                 node_id: params.node.unwrap_or_default(),
                 chat_id: params.id,
             }),
+        )
+        .await,
+    )
+}
+
+async fn topics(State(state): State<Arc<Dash>>) -> Response {
+    answered(
+        relay(
+            &state,
+            annotate::Request::Topics(mash_app::shared::protocol::topics::Request::default()),
         )
         .await,
     )

@@ -33,6 +33,8 @@ pub enum Request {
     BackgroundEstimate,
     /// The person's decision about background annotation, from the dashboard.
     BackgroundChange(background::Change),
+    /// The group's topics, those of a scope's chats when it names one.
+    Topics(crate::shared::protocol::topics::Request),
 }
 
 impl Request {
@@ -61,6 +63,7 @@ pub enum Response {
     Chapters(crate::shared::protocol::chapters::ChatChapters),
     Background(Box<background::Status>),
     BackgroundEstimate(background::Estimate),
+    Topics(crate::shared::protocol::topics::Topics),
 }
 
 pub(super) async fn execute(
@@ -103,6 +106,15 @@ pub(super) async fn execute(
             configuration,
             service::background_change(server, &change).await?,
         ))),
+        Request::Topics(topics) => {
+            let output = configuration.redaction.output();
+            let mut found = service::topics(server, &topics).await?;
+            for topic in &mut found.topics {
+                topic.title = topic.title.as_deref().map(|text| output.text(text));
+                topic.description = topic.description.as_deref().map(|text| output.text(text));
+            }
+            Response::Topics(found)
+        }
         Request::Correct(mut correct) => {
             correct.node_id = source_node(
                 configuration,
@@ -165,6 +177,12 @@ fn masked(configuration: &ResolvedConfig, mut found: ChatAnnotation) -> ChatAnno
     }
     for sentence in &mut found.summary {
         sentence.statement = output.text(&sentence.statement);
+    }
+    for topic in &mut found.topics {
+        topic.phrase = output.text(&topic.phrase);
+        for step in &mut topic.path {
+            step.title = step.title.as_deref().map(|title| output.text(title));
+        }
     }
     found
 }

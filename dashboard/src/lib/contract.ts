@@ -1182,6 +1182,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The group's topics, grouped from the topic phrases of its chats' annotations, broadest first, masked, with how they stand. */
+        get: operations["getApiTopics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/view": {
         parameters: {
             query?: never;
@@ -1551,7 +1568,7 @@ export interface components {
             /** @constant */
             op: "not";
         };
-        AnalyticsBuilderGrain: ("chats" | "messages" | "turns" | "tool_calls" | "sessions") | "annotations" | "annotation_facts";
+        AnalyticsBuilderGrain: ("chats" | "messages" | "turns" | "tool_calls" | "sessions") | "annotations" | "annotation_facts" | "chat_topics";
         AnalyticsBuilderInspection: {
             advice: components["schemas"]["AnalyticsBuilderAdvice"][];
             grain: components["schemas"]["AnalyticsBuilderGrain"];
@@ -1709,6 +1726,11 @@ export interface components {
              *     for stand.
              */
             summary?: components["schemas"]["SummarySentence"][];
+            /**
+             * @description The topic phrases of its latest annotation and the topics each falls
+             *     under, while that annotation is current.
+             */
+            topics?: components["schemas"]["ChatTopic"][];
         };
         /** @description One correction. */
         AnnotationCorrection: {
@@ -1822,6 +1844,11 @@ export interface components {
              *     when the selection no longer gives the same estimate.
              */
             token: string;
+            /**
+             * @description What the run would do of the group's topics after its chats; its
+             *     tokens are in the totals above.
+             */
+            topics?: components["schemas"]["TopicsEstimate"] | null;
         };
         /**
          * @description One exclusion. Nothing it names is sent to the model service, by the
@@ -1948,6 +1975,11 @@ export interface components {
              */
             started_at: number;
             state: components["schemas"]["RunState"];
+            /**
+             * @description Why the group's topics were not brought up to date after its chats,
+             *     if they were not.
+             */
+            topics_message?: string | null;
         };
         /**
          * @description The group's run in progress, else its latest, and whether the group may
@@ -2800,6 +2832,11 @@ export interface components {
              *     for stand.
              */
             summary?: components["schemas"]["SummarySentence"][];
+            /**
+             * @description The topic phrases of its latest annotation and the topics each falls
+             *     under, while that annotation is current.
+             */
+            topics?: components["schemas"]["ChatTopic"][];
         };
         ChatCatalogPage: {
             chats: components["schemas"]["Chat"][];
@@ -3007,6 +3044,14 @@ export interface components {
             role?: string | null;
             /** @description The parent's tool call that started it, when recorded. */
             spawn_call_id?: string | null;
+        };
+        /**
+         * @description One topic phrase of a chat, and where it was placed: the broadest topic
+         *     first, down to its base topic; empty while it waits to be placed.
+         */
+        ChatTopic: {
+            path?: components["schemas"]["TopicStep"][];
+            phrase: string;
         };
         /**
          * @description What the server says about a join secret, before anything is saved. The
@@ -5360,6 +5405,8 @@ export interface components {
              * @default null
              */
             start: number | null;
+            /** @description Chats under any of these topics (`topics.topic_id`, at any level). */
+            topics?: string[] | null;
             /** @default null */
             turns: components["schemas"]["TurnRef"][] | null;
         };
@@ -7271,10 +7318,35 @@ export interface components {
              */
             share: number | null;
         };
+        /** @description One topic with a selected chat under it. */
+        Topic3: {
+            /**
+             * Format: uint64
+             * @description Selected chats with a phrase under it, and those phrases.
+             */
+            chats: number;
+            description?: string | null;
+            id: string;
+            /**
+             * Format: uint32
+             * @description 0 for a base topic; each level above groups the one below.
+             */
+            level: number;
+            parent_id?: string | null;
+            /** Format: uint64 */
+            phrases: number;
+            /** @description Absent while the topic is unnamed. */
+            title?: string | null;
+        };
         /** @enum {string} */
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
         /** @description What something is about, from the fixed list of topic icons. */
         TopicIcon: "database" | "hard-drives" | "table" | "cloud-arrow-up" | "archive" | "lock" | "key" | "shield-check" | "rocket" | "git-branch" | "git-commit" | "terminal-window" | "bell" | "flag" | "arrows-clockwise" | "wrench" | "paint-brush" | "layout" | "device-mobile" | "chart-bar" | "sliders-horizontal" | "test-tube" | "bug" | "check-circle" | "lightning" | "gauge" | "heartbeat" | "magnifying-glass" | "funnel" | "book-open" | "pencil-simple" | "chat-text" | "users" | "handshake" | "list-checks" | "question" | "credit-card" | "receipt" | "clock" | "calendar-blank" | "hourglass" | "moon" | "globe" | "plugs-connected" | "package" | "code" | "broom" | "envelope-simple" | "dots-three-circle";
+        /** @description The topics, broadest first. */
+        TopicList: {
+            status: components["schemas"]["TopicsStatus"];
+            topics: components["schemas"]["Topic3"][];
+        };
         TopicMerge: {
             label: string;
             merged_topic_id: string;
@@ -7300,10 +7372,73 @@ export interface components {
             /** Format: uint64 */
             units: number;
         };
+        /** @description A topic on a chat's way up: its id, level and title. */
+        TopicStep: {
+            id: string;
+            /** Format: uint32 */
+            level: number;
+            title?: string | null;
+        };
         TopicTerm: {
             term: string;
             /** Format: double */
             weight: number;
+        };
+        /** @description What a run would do of topics, inside its estimate. */
+        TopicsEstimate: {
+            /**
+             * Format: uint64
+             * @description About how many phrases the chats this run annotates may add.
+             */
+            expected: number;
+            /** Format: uint64 */
+            input_tokens: number;
+            /** Format: uint64 */
+            output_tokens: number;
+            /**
+             * Format: uint64
+             * @description Topic phrases the group's chats name now, and those not yet in a topic.
+             */
+            phrases: number;
+            /**
+             * @description Whether the run would group every phrase again: there are no topics
+             *     yet, enough phrases wait to be placed, a topic lost its name to a
+             *     forgotten chat, or how topics are built changed.
+             */
+            rebuild: boolean;
+            /** Format: uint64 */
+            requests: number;
+            /**
+             * Format: uint64
+             * @description At most how many topics it would name or group, the requests that
+             *     takes and their estimated tokens, which the estimate's totals include.
+             */
+            topics: number;
+            /** @description Why topics cannot be grouped on this service, if they cannot. */
+            unavailable?: string | null;
+            /** Format: uint64 */
+            unplaced: number;
+        };
+        /** @description How the group's topics stand. */
+        TopicsStatus: {
+            /**
+             * Format: int64
+             * @description When they were last built (milliseconds since the epoch), and the
+             *     model that named them.
+             */
+            built_at?: number | null;
+            model?: string | null;
+            /**
+             * Format: uint64
+             * @description The group's topic phrases, and those waiting to be placed.
+             */
+            phrases: number;
+            /** @description Whether the next annotation run would build them again. */
+            rebuild: boolean;
+            /** @description Why topics cannot be grouped on this service, if they cannot. */
+            unavailable?: string | null;
+            /** Format: uint64 */
+            unplaced: number;
         };
         Turn: {
             content: string;
@@ -10761,6 +10896,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StatusResponse"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The topics, broadest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopicList"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

@@ -35,6 +35,7 @@ pub enum Endpoint {
     AnnotationBackground,
     AnnotationBackgroundEstimate,
     AnnotationBackgroundChange,
+    Topics,
     References,
     View,
     Contexts,
@@ -106,6 +107,7 @@ impl Endpoint {
             Self::AnnotationBackground => "annotations/background",
             Self::AnnotationBackgroundEstimate => "annotations/background/estimate",
             Self::AnnotationBackgroundChange => "annotations/background/change",
+            Self::Topics => "topics",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -185,6 +187,7 @@ impl Endpoint {
                 | Self::AnnotationCorrect
                 | Self::AnnotationBackground
                 | Self::AnnotationBackgroundChange
+                | Self::Topics
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove
