@@ -31,6 +31,20 @@ pub enum Speaker {
 }
 
 impl Speaker {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Prompt => "prompt",
+            Self::Agent => "agent",
+        }
+    }
+
+    pub fn parse(text: &str) -> Option<Self> {
+        [Self::Person, Self::Prompt, Self::Agent]
+            .into_iter()
+            .find(|speaker| speaker.as_str() == text)
+    }
+
     const fn limit(self) -> usize {
         match self {
             Self::Person => PERSON_LINE,

@@ -1,6 +1,7 @@
-//! Schema 50 -> 51 makes who wrote an annotation part of its key, adds the
-//! receipts of the person's corrections, atomically, and keeps every
-//! annotation a model wrote as it was.
+//! Schema 50 -> 51 makes who wrote an annotation part of its key, adds
+//! chapter notes, topic facts and their sources, and the receipts of the
+//! person's corrections, atomically, and keeps every annotation a model
+//! wrote as it was.
 use super::super::*;
 use super::scratch::Scratch;
 use super::start_upgrade::{applied, ledger, urls, writer};
@@ -25,7 +26,7 @@ async fn earlier(scratch: &Scratch) -> PgPool {
     pool
 }
 
-const FACTS: &str = "SELECT to_jsonb(f)-'source' FROM mash.chat_annotation_facts f";
+const FACTS: &str = "SELECT to_jsonb(f)-'source'-'sources' FROM mash.chat_annotation_facts f";
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL with CREATEDB"]
@@ -51,7 +52,7 @@ async fn postgres_history_schema_51_keys_annotations_by_their_writer() {
                 .unwrap();
         assert_eq!(annotation, kept);
         let (moved, source): (serde_json::Value, String) = sqlx::query_as(
-            "SELECT to_jsonb(f)-'source',source FROM mash.chat_annotation_facts f",
+            "SELECT to_jsonb(f)-'source'-'sources',source FROM mash.chat_annotation_facts f",
         )
         .fetch_one(&store.pool)
         .await
@@ -66,6 +67,9 @@ async fn postgres_history_schema_51_keys_annotations_by_their_writer() {
             .unwrap();
         for (relation, granted) in [
             ("mash.annotation_operations", false),
+            ("mash.chapter_notes", false),
+            ("mash.chapter_note_items", false),
+            ("mash_analytics_v1.chapter_notes", true),
             ("mash_analytics_v1.annotations", true),
             ("mash_analytics_v1.annotation_facts", true),
         ] {

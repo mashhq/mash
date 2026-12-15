@@ -1,60 +1,83 @@
-//! The store's side of annotation: a chat's dialogue as an annotator reads
-//! it (masked under the service's policy, chapter by chapter, within one
-//! budget), the plan for a selection, keeping what passed the checks again,
-//! and reading a chat's annotation back, masked like every other read.
+//! The store's side of annotation: a chat's chapters as the service finds
+//! them, one chapter's dialogue as its note reads it (masked under the
+//! service's policy, the person's lines first within one budget), keeping a
+//! chapter's note and the chat's annotation after checking them again, and
+//! reading a chat's annotation and notes back, masked like every other read.
 use super::{Identity, Store};
 use crate::AppError;
-use crate::history::{KeptAnnotation, PlanRow};
+use crate::history::{Boundaries, KeptAnnotation, KeptNote, PlanRow, StoredNote};
 use crate::shared::protocol::annotations::{
-    Annotator, BUDGET, ChatAnnotation, ChatRef, ChatRequest, Correct, Corrected, Dialogue, Fact,
-    Line, Section, Speaker, State, check_facts, collapse, select,
+    Annotator, CHAPTER_BUDGET, ChapterNote, ChatAnnotation, ChatRef, ChatRequest, Claim, Correct,
+    Corrected, Fact, ItemKind, Line, NoteItem, Speaker, State, collapse, select,
 };
-use crate::shared::protocol::chapters::Chapters;
+use crate::shared::protocol::chapters::{Chapter, Chapters};
 
-/// A chat as one annotator request reads it.
-pub struct Prepared {
-    /// The machine that holds the chat.
+mod checks;
+pub use checks::{check_chain, check_note};
+
+/// A chat as a run finds it: the machine that holds it, its fingerprint
+/// and its chapters.
+pub struct Found {
     pub scope: Identity,
-    /// The chat's fingerprint when its dialogue was read.
     pub fingerprint: String,
-    /// The lines chosen from each chapter.
-    pub sections: Vec<Section>,
-    /// Every line of its dialogue, masked, for checking citations.
+    pub chapters: Vec<Chapter>,
+    /// The chat is too short to have chapters, and is read as one: it is
+    /// noted whole, and has no chapters to name.
+    pub whole: bool,
+}
+
+/// One chapter as its note reads it.
+pub struct PreparedChapter {
+    /// The lines chosen, and how many were left out.
+    pub section: crate::shared::protocol::annotations::Section,
+    /// Every line of the chapter's dialogue, masked, for checking citations.
     pub dialogue: Vec<Line>,
 }
 
-impl Prepared {
+impl PreparedChapter {
     /// The dialogue the citations are checked against.
-    pub fn lines(&self) -> Dialogue<'_> {
-        Dialogue::new(
+    pub fn lines(&self) -> crate::shared::protocol::annotations::Dialogue<'_> {
+        crate::shared::protocol::annotations::Dialogue::new(
             self.dialogue
                 .iter()
                 .map(|line| (line.message_id.as_str(), line.by, line.text.as_str())),
         )
     }
-
-    /// Whether the person wrote anything in it.
-    pub fn person_spoke(&self) -> bool {
-        self.dialogue.iter().any(|line| line.by == Speaker::Person)
-    }
 }
 
-/// What to keep for one chat.
+/// What to keep for one chat: its facts, written over `notes`, or why it
+/// failed or was excluded.
 pub struct Keep<'a> {
-    pub prepared: &'a Prepared,
+    pub found: &'a Found,
     pub chat: &'a str,
     pub annotator: Annotator,
     pub annotator_version: u32,
     pub model: &'a str,
     pub prompt_digest: &'a str,
     pub run_id: Option<&'a str>,
+    pub notes: &'a [ChapterNote],
     pub outcome: Result<&'a [Fact], (State, &'a str)>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
 }
 
+/// One chapter's note to keep.
+pub struct KeepNote<'a> {
+    pub found: &'a Found,
+    pub chat: &'a str,
+    pub chapter: &'a Chapter,
+    pub prepared: Option<&'a PreparedChapter>,
+    pub version: u32,
+    pub model: &'a str,
+    pub prompt_digest: &'a str,
+    pub run_id: Option<&'a str>,
+    pub outcome: Result<&'a [NoteItem], &'a str>,
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+}
+
 impl Store {
-    fn member(&self, identity: &Identity, node: &str) -> Result<Identity, AppError> {
+    pub(super) fn member(&self, identity: &Identity, node: &str) -> Result<Identity, AppError> {
         crate::shared::validation::valid_id(node)?;
         if !self
             .nodes(&identity.group_id)
@@ -88,39 +111,89 @@ impl Store {
             .await
     }
 
-    /// One chat's dialogue as an annotator reads it, or nothing when the
+    /// A chat's chapters as the service finds them now, or nothing when the
     /// chat is gone.
-    pub async fn annotation_input(
+    pub async fn annotation_chapters(
         &self,
         identity: &Identity,
         chat: &ChatRef,
-    ) -> Result<Option<Prepared>, AppError> {
-        let scope = self.member(identity, &chat.node_id)?;
-        let found = self
-            .found_chapters(
-                identity,
-                &Chapters {
-                    node_id: chat.node_id.clone(),
-                    chat_id: chat.chat_id.clone(),
-                },
-            )
-            .await;
-        let (fingerprint, chapters) = match found {
-            Ok((_, fingerprint, found)) => (Some(fingerprint), found.chapters),
-            Err(error) if error.error.kind == crate::ErrorKind::NotFound => return Ok(None),
-            Err(error) => return Err(error),
+    ) -> Result<Option<Found>, AppError> {
+        self.member(identity, &chat.node_id)?;
+        let request = Chapters {
+            node_id: chat.node_id.clone(),
+            chat_id: chat.chat_id.clone(),
         };
-        let Some((stored, rows)) = self
+        match self.found_chapters(identity, &request).await {
+            Ok((scope, fingerprint, found)) if found.chapters.is_empty() => {
+                let Some((message_id, first_ordinal, last_ordinal, messages)) =
+                    self.history.chat_span(&scope, &chat.chat_id).await?
+                else {
+                    return Ok(None);
+                };
+                Ok(Some(Found {
+                    chapters: vec![Chapter {
+                        message_id,
+                        first_ordinal,
+                        last_ordinal,
+                        messages: u64::try_from(messages).unwrap_or(0),
+                        turns: None,
+                        started_at: None,
+                        boundary: crate::shared::protocol::chapters::ChapterBoundary::Start,
+                        opening: None,
+                        title: None,
+                        description: None,
+                    }],
+                    scope,
+                    fingerprint,
+                    whole: true,
+                }))
+            }
+            Ok((scope, fingerprint, found)) => Ok(Some(Found {
+                scope,
+                fingerprint,
+                chapters: found.chapters,
+                whole: false,
+            })),
+            Err(error) if error.error.kind == crate::ErrorKind::NotFound => Ok(None),
+            Err(error) => Err(error),
+        }
+    }
+
+    /// The notes this version and model kept for a chat's chapters.
+    pub async fn chapter_notes(
+        &self,
+        scope: &Identity,
+        chat: &str,
+        version: u32,
+        model: &str,
+    ) -> Result<Vec<StoredNote>, AppError> {
+        self.history
+            .chapter_notes(scope, chat, version, model)
+            .await
+    }
+
+    /// One chapter's dialogue as its note reads it, or nothing when the chat
+    /// changed since its chapters were found or went.
+    pub async fn chapter_input(
+        &self,
+        found: &Found,
+        chat: &str,
+        chapter: &Chapter,
+    ) -> Result<Option<PreparedChapter>, AppError> {
+        let Some((fingerprint, rows)) = self
             .history
-            .annotation_dialogue(&scope, &chat.chat_id)
+            .chapter_lines(
+                &found.scope,
+                chat,
+                chapter.first_ordinal,
+                chapter.last_ordinal,
+            )
             .await?
         else {
             return Ok(None);
         };
-        if fingerprint.as_deref() != Some(stored.as_str()) {
-            return Err(AppError::conflict(
-                "The chat changed while it was being read; it was not sent.",
-            ));
+        if fingerprint != found.fingerprint {
+            return Ok(None);
         }
         let responses = self.responses;
         let dialogue: Vec<Line> = rows
@@ -140,26 +213,57 @@ impl Store {
                 })
             })
             .collect();
-        let starts: Vec<i64> = chapters
-            .iter()
-            .map(|chapter| chapter.first_ordinal)
-            .collect();
-        let sections = select(&dialogue, &starts, BUDGET);
-        Ok(Some(Prepared {
-            scope,
-            fingerprint: stored,
-            sections,
-            dialogue,
-        }))
+        let section = select(&dialogue, &[], CHAPTER_BUDGET)
+            .into_iter()
+            .next()
+            .unwrap_or_default();
+        Ok(Some(PreparedChapter { section, dialogue }))
+    }
+
+    /// Keep one chapter's note after checking its items again against the
+    /// chapter's dialogue. False when the chat changed or went.
+    pub async fn keep_chapter_note(&self, keep: KeepNote<'_>) -> Result<bool, AppError> {
+        if let Ok(items) = keep.outcome {
+            let lines = keep
+                .prepared
+                .map(PreparedChapter::lines)
+                .ok_or_else(|| AppError::internal("a chapter note kept without its lines"))?;
+            let problems = check_note(items, &lines);
+            if !problems.is_empty() {
+                return Err(AppError::usage(format!(
+                    "invalid chapter note: {}",
+                    problems.join(" ")
+                )));
+            }
+        }
+        self.history
+            .keep_chapter_note(
+                &keep.found.scope,
+                KeptNote {
+                    chat: keep.chat,
+                    chapter: Boundaries {
+                        message_id: &keep.chapter.message_id,
+                        last_ordinal: keep.chapter.last_ordinal,
+                        messages: i64::try_from(keep.chapter.messages).unwrap_or(i64::MAX),
+                    },
+                    fingerprint: &keep.found.fingerprint,
+                    annotator_version: keep.version,
+                    model: keep.model,
+                    prompt_digest: keep.prompt_digest,
+                    run_id: keep.run_id,
+                    outcome: keep.outcome,
+                    input_tokens: keep.input_tokens,
+                    output_tokens: keep.output_tokens,
+                },
+            )
+            .await
     }
 
     /// Keep one chat's annotation after checking its facts again against
-    /// the dialogue it was read from. False when the chat changed or went.
+    /// the notes they were written over. False when the chat changed or went.
     pub async fn keep_annotation(&self, keep: Keep<'_>) -> Result<bool, AppError> {
         if let Ok(facts) = keep.outcome {
-            let problems = check_facts(facts, &keep.prepared.lines(), &|index| {
-                format!("facts[{index}]")
-            });
+            let problems = check_chain(facts, keep.notes);
             if !problems.is_empty() {
                 return Err(AppError::usage(format!(
                     "invalid annotation: {}",
@@ -169,13 +273,13 @@ impl Store {
         }
         self.history
             .keep_annotation(
-                &keep.prepared.scope,
+                &keep.found.scope,
                 KeptAnnotation {
                     chat: keep.chat,
                     annotator: keep.annotator,
                     annotator_version: keep.annotator_version,
                     model: keep.model,
-                    fingerprint: &keep.prepared.fingerprint,
+                    fingerprint: &keep.found.fingerprint,
                     prompt_digest: keep.prompt_digest,
                     run_id: keep.run_id,
                     outcome: keep.outcome,
@@ -214,7 +318,9 @@ impl Store {
         })
     }
 
-    /// A chat's latest annotation, masked under the service's policy.
+    /// A chat's latest annotation, and the notes of its chapters as they
+    /// stand now by the same version and model, masked under the service's
+    /// policy.
     pub async fn chat_annotation(
         &self,
         identity: &Identity,
@@ -225,8 +331,9 @@ impl Store {
             .history
             .chat_annotation(&scope, &input.chat_id, Annotator::ChatFacets)
             .await?;
+        let responses = self.responses;
+        let mut chapters = Vec::new();
         if let Some(annotation) = &mut annotation {
-            let responses = self.responses;
             annotation.reason = annotation
                 .reason
                 .as_deref()
@@ -234,9 +341,26 @@ impl Store {
             for fact in &mut annotation.facts {
                 fact.statement = responses.text(&fact.statement);
                 fact.quote = responses.text(&fact.quote);
-                if let crate::shared::protocol::annotations::Claim::Choice { subject, .. } =
+                if let Claim::Choice { subject, .. } | Claim::Topic { phrase: subject } =
                     &mut fact.claim
                 {
+                    *subject = responses.text(subject);
+                }
+            }
+            chapters = self
+                .current_notes(
+                    identity,
+                    input,
+                    annotation.annotator_version,
+                    &annotation.model,
+                )
+                .await?;
+        }
+        for note in &mut chapters {
+            for item in &mut note.items {
+                item.statement = responses.text(&item.statement);
+                item.quote = responses.text(&item.quote);
+                if let ItemKind::Choice { subject, .. } = &mut item.kind {
                     *subject = responses.text(subject);
                 }
             }
@@ -244,6 +368,58 @@ impl Store {
         Ok(ChatAnnotation {
             chat_id: input.chat_id.clone(),
             annotation,
+            chapters,
         })
     }
+
+    /// The notes kept for the chapters the chat has now, in order.
+    async fn current_notes(
+        &self,
+        identity: &Identity,
+        input: &ChatRequest,
+        version: u32,
+        model: &str,
+    ) -> Result<Vec<ChapterNote>, AppError> {
+        let chat = ChatRef {
+            node_id: input.node_id.clone(),
+            chat_id: input.chat_id.clone(),
+        };
+        let Some(found) = self.annotation_chapters(identity, &chat).await? else {
+            return Ok(Vec::new());
+        };
+        let stored = self
+            .chapter_notes(&found.scope, &input.chat_id, version, model)
+            .await?;
+        Ok(current(&found.chapters, stored)
+            .into_iter()
+            .filter_map(|note| note.and_then(Result::ok))
+            .collect())
+    }
+}
+
+/// For each chapter, in order, its stored note when one was written for
+/// exactly its boundaries: passed (`Ok`) or failed with why (`Err`).
+pub fn current(
+    chapters: &[Chapter],
+    stored: Vec<StoredNote>,
+) -> Vec<Option<Result<ChapterNote, String>>> {
+    let mut stored: std::collections::HashMap<String, StoredNote> = stored
+        .into_iter()
+        .map(|note| (note.note.message_id.clone(), note))
+        .collect();
+    chapters
+        .iter()
+        .map(|chapter| {
+            stored
+                .remove(&chapter.message_id)
+                .filter(|note| {
+                    note.note.last_ordinal == chapter.last_ordinal
+                        && u64::try_from(note.note.messages).ok() == Some(chapter.messages)
+                })
+                .map(|note| match note.failed {
+                    None => Ok(note.note),
+                    Some(reason) => Err(reason),
+                })
+        })
+        .collect()
 }

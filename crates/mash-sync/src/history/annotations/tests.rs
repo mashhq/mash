@@ -18,6 +18,7 @@ fn fact(claim: Claim, message_id: &str) -> Fact {
         statement: "The person asked for a quieter settings page.".into(),
         message_id: message_id.into(),
         quote: "settings page".into(),
+        sources: Vec::new(),
     }
 }
 
@@ -141,7 +142,7 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
     fingerprint(&store, &identity, "first").await;
 
     let (read, dialogue) = store
-        .annotation_dialogue(&identity, "chat")
+        .chapter_lines(&identity, "chat", 0, 2)
         .await
         .unwrap()
         .unwrap();
@@ -160,7 +161,7 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
     );
     assert!(
         store
-            .annotation_dialogue(&identity, "missing")
+            .chapter_lines(&identity, "missing", 0, 2)
             .await
             .unwrap()
             .is_none()
@@ -371,6 +372,8 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         done: 0,
         failed: 0,
         excluded: 0,
+        chapters_planned: 0,
+        chapters_done: 0,
         estimated_input_tokens: 4000,
         estimated_output_tokens: 900,
         estimated_cost_usd: Some(0.01),

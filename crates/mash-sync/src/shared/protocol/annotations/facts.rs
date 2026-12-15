@@ -80,10 +80,21 @@ vocabulary! {
 #[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(tag = "facet", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Claim {
-    Goal { category: Goal },
-    Outcome { value: Outcome },
+    Goal {
+        category: Goal,
+    },
+    Outcome {
+        value: Outcome,
+    },
     Friction,
-    Choice { kind: ChoiceKind, subject: String },
+    Choice {
+        kind: ChoiceKind,
+        subject: String,
+    },
+    /// What the chat was about, as a short noun phrase of 2 to 6 words.
+    Topic {
+        phrase: String,
+    },
 }
 
 impl Claim {
@@ -94,6 +105,7 @@ impl Claim {
             Self::Outcome { .. } => "outcome",
             Self::Friction => "friction",
             Self::Choice { .. } => "choice",
+            Self::Topic { .. } => "topic",
         }
     }
 
@@ -102,7 +114,7 @@ impl Claim {
         match self {
             Self::Goal { category } => Some(category.as_str()),
             Self::Outcome { value } => Some(value.as_str()),
-            Self::Friction => None,
+            Self::Friction | Self::Topic { .. } => None,
             Self::Choice { kind, .. } => Some(kind.as_str()),
         }
     }
@@ -111,6 +123,7 @@ impl Claim {
     pub fn subject(&self) -> Option<&str> {
         match self {
             Self::Choice { subject, .. } => Some(subject),
+            Self::Topic { phrase } => Some(phrase),
             _ => None,
         }
     }
@@ -129,6 +142,9 @@ impl Claim {
                 kind: ChoiceKind::parse(value?)?,
                 subject: subject?.to_owned(),
             },
+            "topic" => Self::Topic {
+                phrase: subject?.to_owned(),
+            },
             _ => return None,
         })
     }
@@ -143,6 +159,11 @@ pub struct Fact {
     pub statement: String,
     pub message_id: String,
     pub quote: String,
+    /// The chapter items the claim rests on, `<chapter's first
+    /// message>#<item>`, when it was written over chapter notes; its
+    /// message and quote are then those of the first.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sources: Vec<String>,
 }
 
 #[cfg(test)]
@@ -158,6 +179,9 @@ mod tests {
             kind,
             subject: "PostgreSQL".into(),
         }));
+        claims.push(Claim::Topic {
+            phrase: "delta ingestion protocol".into(),
+        });
         for claim in claims {
             let read = Claim::from_row(claim.facet(), claim.value(), claim.subject());
             assert_eq!(read.as_ref(), Some(&claim));

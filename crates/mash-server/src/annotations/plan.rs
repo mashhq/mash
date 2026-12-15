@@ -6,14 +6,17 @@ use crate::{App, AppError, Identity};
 use mash_app::analytics::{self, Scalar};
 use mash_app::annotation_history::PlanRow;
 use mash_app::shared::protocol::annotations::{
-    Annotator, BUDGET, ChatRef, Estimate, LINE_OVERHEAD, MAX_RUN, Selection,
+    Annotator, CHAPTER_BUDGET, ChatRef, Estimate, LINE_OVERHEAD, MAX_RUN, Selection,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
+use std::collections::HashMap;
 
-/// Reply tokens one chat's annotation usually takes, reasoning aside.
-pub(crate) const OUTPUT_TOKENS: u64 = 900;
 /// Characters a token stands for in the estimate.
 const CHARACTERS_PER_TOKEN: u64 = 4;
+/// Characters one chapter's note takes in the chat pass's input.
+const NOTE_CHARACTERS: u64 = 700;
+/// Chats whose chapters are found at once while estimating.
+const FINDING: usize = 8;
 
 /// The chats a selection names, newest first.
 const SELECTED: &str = "SELECT node,id FROM chats ORDER BY updated_at DESC NULLS LAST,node,id";
@@ -23,6 +26,9 @@ pub(crate) struct Planned {
     pub(crate) estimate: Estimate,
     pub(crate) send: Vec<ChatRef>,
     pub(crate) exclude: Vec<(ChatRef, &'static str)>,
+    /// Each chat to send's estimated tokens, both passes: what a run holds
+    /// back of the group's monthly limit while the chat is being sent.
+    pub(crate) costs: HashMap<ChatRef, u64>,
 }
 
 /// The chats a selection holds: those it names, or those its scope selects
@@ -110,11 +116,13 @@ pub(crate) async fn plan(
         )
         .await?;
     let prompt = writer::prompt_digest();
-    let overhead = u64::try_from(
-        writer::INSTRUCTIONS.len()
-            + serde_json::to_string(&writer::schema()).map_or(0, |s| s.len()),
-    )
-    .unwrap_or(0);
+    let overhead = |instructions: &str, schema: schemars::Schema| {
+        count(instructions.len() + serde_json::to_string(&schema).map_or(0, |s| s.len()))
+    };
+    let overheads = (
+        overhead(writer::chapter::INSTRUCTIONS, writer::chapter::schema()),
+        overhead(writer::chat::INSTRUCTIONS, writer::chat::schema()),
+    );
     let mut planned = Planned {
         estimate: Estimate {
             token: String::new(),
@@ -129,6 +137,10 @@ pub(crate) async fn plan(
             excluded: 0,
             input_tokens: 0,
             output_tokens: 0,
+            chapters: 0,
+            chapters_kept: 0,
+            note_input_tokens: 0,
+            note_output_tokens: 0,
             cost_usd: None,
             run_limit: u64::from(group.max_chats_per_run),
             month_limit: group.monthly_token_limit,
@@ -136,6 +148,7 @@ pub(crate) async fn plan(
         },
         send: Vec::new(),
         exclude: Vec::new(),
+        costs: HashMap::new(),
     };
     let mut hasher = blake3::Hasher::new();
     hasher.update(
@@ -147,8 +160,9 @@ pub(crate) async fn plan(
         )
         .as_bytes(),
     );
+    let sizes = sizes(app, identity, config, &rows).await;
     for row in rows {
-        let action = planned.classify(&row, selection.retry_failed, overhead);
+        let action = planned.classify(&row, selection.retry_failed, overheads, &sizes);
         hasher.update(
             format!(
                 "{}\0{}\0{}\0{action}\n",
@@ -180,7 +194,13 @@ fn count(value: usize) -> u64 {
 
 impl Planned {
     /// Count one chat where it belongs, and say what a run does with it.
-    fn classify(&mut self, row: &PlanRow, retry_failed: bool, overhead: u64) -> &'static str {
+    fn classify(
+        &mut self,
+        row: &PlanRow,
+        retry_failed: bool,
+        overheads: (u64, u64),
+        sizes: &HashMap<ChatRef, Chapters>,
+    ) -> &'static str {
         let chat = ChatRef {
             node_id: row.node_id.clone(),
             chat_id: row.chat_id.clone(),
@@ -217,14 +237,116 @@ impl Planned {
                 if status.is_some() {
                     estimate.failed_before += 1;
                 }
+                // Each chapter without a note is read within its own budget,
+                // its share of the chat's dialogue; the chat pass reads the
+                // notes alone.
+                let size = sizes.get(&chat).copied().unwrap_or(Chapters {
+                    write: 1,
+                    kept: 0,
+                    share: 1.0,
+                });
                 let characters = u64::try_from(row.characters).unwrap_or(0)
                     + u64::try_from(row.lines).unwrap_or(0) * count(LINE_OVERHEAD);
-                estimate.input_tokens +=
-                    (characters.min(count(BUDGET)) + overhead).div_ceil(CHARACTERS_PER_TOKEN);
-                estimate.output_tokens += OUTPUT_TOKENS;
+                let chapters = size.write + size.kept;
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    clippy::cast_precision_loss,
+                    reason = "an estimate of characters, from a share between 0 and 1"
+                )]
+                let written = ((characters as f64) * size.share) as u64;
+                let notes_in = (written.min(size.write * count(CHAPTER_BUDGET))
+                    + size.write * overheads.0)
+                    .div_ceil(CHARACTERS_PER_TOKEN);
+                let notes_out = size.write * writer::chapter::OUTPUT_TOKENS;
+                let chat_in =
+                    (chapters * NOTE_CHARACTERS + overheads.1).div_ceil(CHARACTERS_PER_TOKEN);
+                let chat_out = writer::chat::OUTPUT_TOKENS;
+                estimate.chapters += size.write;
+                estimate.chapters_kept += size.kept;
+                estimate.note_input_tokens += notes_in;
+                estimate.note_output_tokens += notes_out;
+                estimate.input_tokens += notes_in + chat_in;
+                estimate.output_tokens += notes_out + chat_out;
+                self.costs
+                    .insert(chat.clone(), notes_in + notes_out + chat_in + chat_out);
                 self.send.push(chat);
                 "send"
             }
         }
     }
+}
+
+/// What a chat to send has of chapters: those to write a note for, those
+/// whose note is kept, and the share of its dialogue in the ones to write.
+#[derive(Clone, Copy)]
+struct Chapters {
+    write: u64,
+    kept: u64,
+    share: f64,
+}
+
+/// The chapters of every chat a run may send, found a few at a time. A chat
+/// whose chapters cannot be found now counts as one chapter to write.
+async fn sizes(
+    app: &App,
+    identity: &Identity,
+    config: &Annotation,
+    rows: &[PlanRow],
+) -> HashMap<ChatRef, Chapters> {
+    use futures_util::StreamExt as _;
+    let wanted: Vec<ChatRef> = rows
+        .iter()
+        .filter(|row| {
+            row.status.as_deref() != Some("ok") && !row.subagent && row.person_messages > 0
+        })
+        .map(|row| ChatRef {
+            node_id: row.node_id.clone(),
+            chat_id: row.chat_id.clone(),
+        })
+        .collect();
+    futures_util::stream::iter(wanted)
+        .map(|chat| async move {
+            let size = chapters(app, identity, config, &chat).await;
+            size.map(|size| (chat, size))
+        })
+        .buffer_unordered(FINDING)
+        .filter_map(|found| async move { found })
+        .collect()
+        .await
+}
+
+async fn chapters(
+    app: &App,
+    identity: &Identity,
+    config: &Annotation,
+    chat: &ChatRef,
+) -> Option<Chapters> {
+    let found = app.store.annotation_chapters(identity, chat).await.ok()??;
+    let stored = app
+        .store
+        .chapter_notes(&found.scope, &chat.chat_id, writer::VERSION, &config.model)
+        .await
+        .ok()?;
+    let current = mash_app::shared::server::store::current_notes(&found.chapters, stored);
+    let total: u64 = found.chapters.iter().map(|chapter| chapter.messages).sum();
+    let mut size = Chapters {
+        write: 0,
+        kept: 0,
+        share: 0.0,
+    };
+    for (chapter, note) in found.chapters.iter().zip(current) {
+        if matches!(note, Some(Ok(_))) {
+            size.kept += 1;
+        } else {
+            size.write += 1;
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a share of messages, for an estimate"
+            )]
+            let share = chapter.messages as f64 / total.max(1) as f64;
+            size.share += share;
+        }
+    }
+    Some(size)
 }

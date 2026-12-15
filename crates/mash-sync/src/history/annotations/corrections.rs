@@ -1,7 +1,7 @@
 //! The person's corrections of annotations: a typed decision about the
 //! annotation as the page read it, written as the person's annotation of
-//! the same chat content (source `person`) under the machine's write lock,
-//! with its receipt in the same transaction. The stated revision is checked
+//! the same chat content (source `person`) under the chat's own lock
+//! (`super::lock_chat`), with its receipt in the same transaction. The stated revision is checked
 //! inside that transaction; a page that is out of date is refused, and a
 //! request repeated with its operation ID answers with the stored receipt.
 use super::super::{HistoryStore, database};
@@ -32,7 +32,8 @@ impl HistoryStore {
         let encoded = serde_json::to_vec(request)
             .map_err(|_| AppError::internal("encode an annotation correction"))?;
         let digest = blake3::hash(&encoded).to_hex().to_string();
-        let mut transaction = self.write(identity).await?;
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        super::lock_chat(&mut transaction, identity, &request.chat_id).await?;
         let stored: Option<(String, String)> = sqlx::query_as(
             "SELECT request_digest,revision FROM mash.annotation_operations
              WHERE group_id=$1 AND node_id=$2 AND operation_id=$3",
@@ -149,12 +150,12 @@ fn corrected(mut facts: Vec<Fact>, correction: &Correction) -> Result<Option<Vec
         Correction::Remove { fact } => {
             let index = usize::try_from(*fact).unwrap_or(usize::MAX);
             match facts.get(index).map(|fact| &fact.claim) {
-                Some(Claim::Friction | Claim::Choice { .. }) => {
+                Some(Claim::Friction | Claim::Choice { .. } | Claim::Topic { .. }) => {
                     facts.remove(index);
                 }
                 Some(_) => {
                     return Err(AppError::usage(
-                        "only a friction moment or a choice can be removed; change the goal or outcome instead",
+                        "only a friction moment, a choice or a topic can be removed; change the goal or outcome instead",
                     ));
                 }
                 None => return Err(AppError::usage("these notes have no such fact")),
@@ -219,8 +220,8 @@ async fn write(
         sqlx::query(
             "INSERT INTO mash.chat_annotation_facts(group_id,node_id,chat_id,annotator,
                  annotator_version,model,input_digest,source,ordinal,facet,value,subject,
-                 statement,message_id,quote)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
+                 statement,message_id,quote,sources)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)",
         )
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -237,6 +238,7 @@ async fn write(
         .bind(&fact.statement)
         .bind(&fact.message_id)
         .bind(&fact.quote)
+        .bind(&fact.sources)
         .execute(&mut *connection)
         .await
         .map_err(database)?;
@@ -259,6 +261,7 @@ mod tests {
             statement: "A statement.".into(),
             message_id: "m".into(),
             quote: "q".into(),
+            sources: Vec::new(),
         }
     }
 

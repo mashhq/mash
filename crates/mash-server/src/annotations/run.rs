@@ -1,94 +1,147 @@
-//! One run: each planned chat read, masked and sent once, checked and kept,
-//! in turn, until every chat is done, the person cancels, the group's
-//! monthly limit is reached or the model service fails. A failed request
-//! stops the run: the next chat would fail the same way, and nothing is
-//! retried by itself.
+//! One run: the planned chats sent a few at a time (the group's
+//! `concurrency`), each through both passes (`chat`), until every chat is
+//! done, the person cancels, the group's monthly limit would be passed or
+//! the model service refuses every request alike.
+//!
+//! A chat's own failure (a reply that failed Mash's checks after its
+//! correction, a reply cut short, no answer in time, a database read or
+//! write that failed) is recorded as that chat's and the run goes on; a run
+//! stops for the service alone: a refused key, missing credit, a request the
+//! service does not take, a limit on requests, or five chats in a row
+//! failing. Nothing is retried by itself: a chat that failed shows as
+//! failed before in the next estimate, for a run the person starts.
+//!
+//! Before a chat is admitted the run holds back its estimated tokens from
+//! the monthly limit until the chat is done, so chats in flight never pass
+//! it together. Cancelling admits no more chats; those in flight finish
+//! their current request and keep what passed. Progress is written in the
+//! order it happens, one write at a time.
 use super::{Active, Service, plan::Planned, writer};
-use crate::{App, AppError, Identity};
+use crate::{App, Identity};
 use mash_app::model::Endpoint;
-use mash_app::shared::protocol::annotations::{Annotator, ChatRef, Fact, Run, RunState, State};
-use mash_app::shared::server::store::{KeepAnnotation, PreparedAnnotation};
-use std::sync::atomic::Ordering;
+use mash_app::shared::protocol::annotations::{ChatRef, Run, RunState};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
 
-/// What one chat came to.
-enum Done {
-    Kept(State),
-    /// The chat changed while it was read, or went: nothing was kept.
-    Skipped,
+mod chat;
+#[cfg(test)]
+mod tests;
+use chat::Done;
+
+/// Chats in a row whose failure stops a run.
+const FAILURES_IN_A_ROW: u32 = 5;
+
+/// What every chat of a run shares.
+pub(crate) struct Shared {
+    pub(crate) app: App,
+    pub(crate) identity: Identity,
+    pub(crate) service: Service,
+    pub(crate) active: Active,
+    pub(crate) prompt: String,
+    /// The monthly limit, and what the group spent this month before.
+    limit: Option<u64>,
+    month_used: u64,
+    /// Tokens held back for chats in flight.
+    reserved: std::sync::Mutex<u64>,
+    /// Why the run stops admitting chats, once it does.
+    stopped: std::sync::Mutex<Option<String>>,
+    failures: AtomicU32,
+    /// Progress is written one write at a time, in the order it happens.
+    persisting: tokio::sync::Mutex<()>,
 }
 
-pub(crate) async fn run(
-    app: App,
-    identity: Identity,
-    service: Service,
-    planned: Planned,
-    active: Active,
-) {
-    let endpoint = Endpoint {
-        base_url: &service.config.base_url,
-        token: &service.token,
-        model: &service.config.model,
-        reasoning_effort: service.config.reasoning_effort,
-    };
-    let prompt = writer::prompt_digest();
-    let limit = service
-        .config
-        .group(&identity.group_id)
-        .and_then(|group| group.monthly_token_limit);
-    for (chat, reason) in &planned.exclude {
-        if active.cancel.load(Ordering::SeqCst) {
-            break;
+impl Shared {
+    pub(crate) fn endpoint(&self) -> Endpoint<'_> {
+        Endpoint {
+            base_url: &self.service.config.base_url,
+            token: &self.service.token,
+            model: &self.service.config.model,
+            reasoning_effort: self.service.config.reasoning_effort,
         }
-        let result = exclude(&app, &identity, &service, &prompt, chat, reason, &active).await;
-        record(&active, |run| match result {
-            Ok(Done::Kept(_)) => run.excluded += 1,
-            Ok(Done::Skipped) | Err(_) => {}
-        });
     }
-    let mut stopped = None;
-    for chat in &planned.send {
-        if active.cancel.load(Ordering::SeqCst) {
-            break;
+
+    /// Whether more requests may be sent: not cancelled, not stopped, and
+    /// the month's spend still under its limit.
+    pub(crate) fn sending(&self) -> bool {
+        if self.active.cancel.load(Ordering::SeqCst) || self.stop_reason().is_some() {
+            return false;
         }
-        let spent = snapshot(&active).input_tokens + snapshot(&active).output_tokens;
-        if limit.is_some_and(|limit| planned.estimate.month_used + spent >= limit) {
-            stopped = Some("The group's monthly token limit was reached.".to_owned());
-            break;
+        let spent = spent(&self.active);
+        if self
+            .limit
+            .is_some_and(|limit| self.month_used + spent >= limit)
+        {
+            self.stop("The group's monthly token limit was reached.".to_owned());
+            return false;
         }
-        match annotate(&app, &identity, &service, &endpoint, &prompt, chat, &active).await {
-            Ok(Done::Kept(State::Current)) => record(&active, |run| run.done += 1),
-            Ok(Done::Kept(State::Excluded)) => record(&active, |run| run.excluded += 1),
-            Ok(Done::Kept(_) | Done::Skipped) => record(&active, |run| run.failed += 1),
-            Err(error) => {
-                record(&active, |run| run.failed += 1);
-                stopped = Some(error.error.message);
-                break;
-            }
-        }
-        persist(&app, &identity, &active).await;
+        true
     }
-    record(&active, |run| {
-        run.state = if stopped.is_some() {
-            RunState::Stopped
-        } else if active.cancel.load(Ordering::SeqCst) {
-            RunState::Cancelled
-        } else {
-            RunState::Finished
+
+    pub(crate) fn stop(&self, reason: String) {
+        if let Ok(mut stopped) = self.stopped.lock()
+            && stopped.is_none()
+        {
+            *stopped = Some(reason);
+        }
+    }
+
+    fn stop_reason(&self) -> Option<String> {
+        self.stopped.lock().ok().and_then(|stopped| stopped.clone())
+    }
+
+    /// Hold back `cost` tokens for a chat about to be sent, unless that
+    /// would pass the monthly limit with what was spent and is held back.
+    fn reserve(&self, cost: u64) -> bool {
+        let Ok(mut reserved) = self.reserved.lock() else {
+            return false;
         };
-        run.message = stopped;
-        run.finished_at = Some(jiff::Timestamp::now().as_millisecond());
-        run.cost_usd = service
-            .pricing
-            .map(|price| price.cost(run.input_tokens, run.output_tokens));
-    });
-    persist(&app, &identity, &active).await;
-    super::finished(&app, &identity.group_id);
+        if !fits(
+            self.limit,
+            self.month_used + spent(&self.active),
+            *reserved,
+            cost,
+        ) {
+            return false;
+        }
+        *reserved += cost;
+        true
+    }
+
+    fn release(&self, cost: u64) {
+        if let Ok(mut reserved) = self.reserved.lock() {
+            *reserved = reserved.saturating_sub(cost);
+        }
+    }
+
+    pub(crate) fn record(&self, change: impl FnOnce(&mut Run)) {
+        if let Ok(mut run) = self.active.run.lock() {
+            change(&mut run);
+        }
+    }
+
+    /// Write the run as it stands now. Writes happen one at a time, each of
+    /// the run as it is when it is written, so a later one never loses to an
+    /// earlier one.
+    pub(crate) async fn persist(&self) {
+        let _turn = self.persisting.lock().await;
+        let run = snapshot(&self.active);
+        if let Err(error) = self
+            .app
+            .store
+            .history()
+            .update_annotation_run(&self.identity.group_id, &run)
+            .await
+        {
+            tracing::warn!(error = %error.error.message, "annotation run progress was not recorded");
+        }
+    }
 }
 
-fn record(active: &Active, change: impl FnOnce(&mut Run)) {
-    if let Ok(mut run) = active.run.lock() {
-        change(&mut run);
-    }
+/// Whether a chat estimated at `cost` tokens may be sent: what the month
+/// spent so far, what chats in flight hold back and its own cost stay
+/// within the limit.
+fn fits(limit: Option<u64>, spent: u64, reserved: u64, cost: u64) -> bool {
+    limit.is_none_or(|limit| spent + reserved + cost <= limit)
 }
 
 fn snapshot(active: &Active) -> Run {
@@ -98,167 +151,107 @@ fn snapshot(active: &Active) -> Run {
     }
 }
 
-async fn persist(app: &App, identity: &Identity, active: &Active) {
+fn spent(active: &Active) -> u64 {
     let run = snapshot(active);
-    if let Err(error) = app
-        .store
-        .history()
-        .update_annotation_run(&identity.group_id, &run)
-        .await
-    {
-        tracing::warn!(error = %error.error.message, "annotation run progress was not recorded");
-    }
+    run.input_tokens + run.output_tokens
 }
 
-async fn read(
-    app: &App,
-    identity: &Identity,
-    chat: &ChatRef,
-) -> Result<Option<PreparedAnnotation>, AppError> {
-    match app.store.annotation_input(identity, chat).await {
-        Err(error) if error.error.kind == crate::ErrorKind::Conflict => Ok(None),
-        other => other,
-    }
-}
-
-#[expect(
-    clippy::too_many_arguments,
-    reason = "one keep names everything it was written from"
-)]
-async fn keep(
-    app: &App,
-    service: &Service,
-    prompt: &str,
-    chat: &ChatRef,
-    prepared: &PreparedAnnotation,
-    active: &Active,
-    outcome: Result<&[Fact], (State, &str)>,
-    tokens: (Option<u64>, Option<u64>),
-) -> Result<Done, AppError> {
-    let state = match outcome {
-        Ok(_) => State::Current,
-        Err((state, _)) => state,
-    };
-    let kept = app
-        .store
-        .keep_annotation(KeepAnnotation {
-            prepared,
-            chat: &chat.chat_id,
-            annotator: Annotator::ChatFacets,
-            annotator_version: writer::VERSION,
-            model: &service.config.model,
-            prompt_digest: prompt,
-            run_id: Some(&active.id),
-            outcome,
-            input_tokens: tokens.0,
-            output_tokens: tokens.1,
-        })
-        .await?;
-    Ok(if kept {
-        Done::Kept(state)
-    } else {
-        Done::Skipped
-    })
-}
-
-async fn exclude(
-    app: &App,
-    identity: &Identity,
-    service: &Service,
-    prompt: &str,
-    chat: &ChatRef,
-    reason: &str,
-    active: &Active,
-) -> Result<Done, AppError> {
-    let Some(prepared) = read(app, identity, chat).await? else {
-        return Ok(Done::Skipped);
-    };
-    let outcome = Err((State::Excluded, reason));
-    keep(
+pub(crate) async fn run(
+    app: App,
+    identity: Identity,
+    service: Service,
+    planned: Planned,
+    active: Active,
+) {
+    let limits = service.config.group(&identity.group_id).cloned();
+    let concurrency = limits.as_ref().map_or(1, |group| group.concurrency.max(1));
+    let shared = Arc::new(Shared {
+        limit: limits.and_then(|group| group.monthly_token_limit),
+        month_used: planned.estimate.month_used,
+        prompt: writer::prompt_digest(),
         app,
+        identity,
         service,
-        prompt,
-        chat,
-        &prepared,
         active,
-        outcome,
-        (None, None),
-    )
-    .await
+        reserved: std::sync::Mutex::new(0),
+        stopped: std::sync::Mutex::new(None),
+        failures: AtomicU32::new(0),
+        persisting: tokio::sync::Mutex::new(()),
+    });
+    for (chat, reason) in &planned.exclude {
+        if shared.active.cancel.load(Ordering::SeqCst) {
+            break;
+        }
+        if let Ok(Done::Kept(_)) = chat::exclude(&shared, chat, reason).await {
+            shared.record(|run| run.excluded += 1);
+        }
+    }
+    let permits = Arc::new(tokio::sync::Semaphore::new(
+        usize::try_from(concurrency).unwrap_or(1),
+    ));
+    let mut tasks = tokio::task::JoinSet::new();
+    for chat in planned.send {
+        let Ok(permit) = permits.clone().acquire_owned().await else {
+            break;
+        };
+        if !shared.sending() {
+            break;
+        }
+        let cost = planned.costs.get(&chat).copied().unwrap_or(0);
+        if !shared.reserve(cost) {
+            shared.stop("The group's monthly token limit would be passed.".to_owned());
+            break;
+        }
+        let shared = shared.clone();
+        tasks.spawn(async move {
+            one(&shared, &chat).await;
+            shared.release(cost);
+            drop(permit);
+        });
+    }
+    while tasks.join_next().await.is_some() {}
+    let stopped = shared.stop_reason();
+    let cancelled = shared.active.cancel.load(Ordering::SeqCst);
+    let pricing = shared.service.pricing;
+    shared.record(|run| {
+        run.state = if stopped.is_some() {
+            RunState::Stopped
+        } else if cancelled {
+            RunState::Cancelled
+        } else {
+            RunState::Finished
+        };
+        run.message = stopped;
+        run.finished_at = Some(jiff::Timestamp::now().as_millisecond());
+        run.cost_usd = pricing.map(|price| price.cost(run.input_tokens, run.output_tokens));
+    });
+    shared.persist().await;
+    super::finished(&shared.app, &shared.identity.group_id);
 }
 
-/// Read, send, check and keep one chat. An error is the model service
-/// failing, which stops the run; the chat is recorded as failed first.
-async fn annotate(
-    app: &App,
-    identity: &Identity,
-    service: &Service,
-    endpoint: &Endpoint<'_>,
-    prompt: &str,
-    chat: &ChatRef,
-    active: &Active,
-) -> Result<Done, AppError> {
-    let Some(prepared) = read(app, identity, chat).await? else {
-        return Ok(Done::Skipped);
-    };
-    if !prepared.person_spoke() {
-        let outcome = Err((State::Excluded, "The chat has no dialogue from the person."));
-        return keep(
-            app,
-            service,
-            prompt,
-            chat,
-            &prepared,
-            active,
-            outcome,
-            (None, None),
-        )
-        .await;
-    }
-    let written = match writer::annotate(endpoint, service.config.max_reply_tokens, &prepared).await
-    {
-        Ok(written) => written,
-        Err(error) => {
-            let outcome = Err((State::Failed, error.error.message.as_str()));
-            keep(
-                app,
-                service,
-                prompt,
-                chat,
-                &prepared,
-                active,
-                outcome,
-                (None, None),
-            )
-            .await?;
-            return Err(error);
+/// Send one chat through both passes and count what it came to.
+async fn one(shared: &Shared, chat: &ChatRef) {
+    match chat::annotate(shared, chat).await {
+        Done::Kept(state) => {
+            shared.failures.store(0, Ordering::SeqCst);
+            shared.record(|run| match state {
+                mash_app::shared::protocol::annotations::State::Excluded => run.excluded += 1,
+                _ => run.done += 1,
+            });
         }
-    };
-    record(active, |run| {
-        run.input_tokens += written.input_tokens.unwrap_or(0);
-        run.output_tokens += written.output_tokens.unwrap_or(0);
-    });
-    let tokens = (written.input_tokens, written.output_tokens);
-    match &written.outcome {
-        Ok(facts) => {
-            keep(
-                app,
-                service,
-                prompt,
-                chat,
-                &prepared,
-                active,
-                Ok(facts),
-                tokens,
-            )
-            .await
+        Done::Skipped => {}
+        Done::Failed(reason) => {
+            shared.record(|run| run.failed += 1);
+            if shared.failures.fetch_add(1, Ordering::SeqCst) + 1 >= FAILURES_IN_A_ROW {
+                shared.stop(format!(
+                    "{FAILURES_IN_A_ROW} chats in a row failed; the last: {reason}"
+                ));
+            }
         }
-        Err(reason) => {
-            let outcome = Err((State::Failed, reason.as_str()));
-            keep(
-                app, service, prompt, chat, &prepared, active, outcome, tokens,
-            )
-            .await
+        Done::Stop(reason) => {
+            shared.record(|run| run.failed += 1);
+            shared.stop(reason);
         }
     }
+    shared.persist().await;
 }

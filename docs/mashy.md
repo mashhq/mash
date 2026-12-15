@@ -57,6 +57,11 @@ allows one correction, and keeps nothing that still fails. What passes is kept
 with the chat, so every dashboard and your agent's `view` show it until the
 chat changes those chapters. [Find and read a chat](dashboard.md#find-and-read-a-chat)
 
+Where the Mash service [annotates chats](insights.md#annotate-chats),
+Summarize is its work instead: the service notes each chapter and writes the
+chat's notes, summary and titles with its own model service, within your
+monthly limit, and **Notes on this chat** shows the same notes.
+
 ## Ask about a passage
 
 Select text in a transcript and choose **Ask Mashy**. The selection appears

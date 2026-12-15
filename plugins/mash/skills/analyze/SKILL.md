@@ -72,8 +72,13 @@ to do, how chats ended, where work got stuck, which design, technology or
 process choices they made), read the annotations first, with SQL through
 `query_analytics`: `annotations` has each chat's `goal`, `outcome`, `state`,
 `latest` and `source`; `annotation_facts` has one row per claim (`facet`
-goal, outcome, friction or choice; a choice's `value` is its kind and
-`subject` what it is about), each with the `message_id` it cites. Read rows
+goal, outcome, friction, choice or topic; a choice's `value` is its kind
+and `subject` what it is about, a topic's `subject` a short phrase naming
+what the chat was about), each with the `message_id` it cites. Claims of
+`annotator_version` 2 name the chapter notes they rest on in `sources`
+(`chapter_notes.item`); `chapter_notes` has each chapter's summary
+sentences, friction and choices with their cited messages. Group topic
+phrases across chats for what the person works on. Read rows
 where `latest` is true and `state` is `current`; rows with `source` `person`
 are the person's own corrections and outrank the model's. The builder's
 `annotated_chats`, `friction_moments` and `choices_made` measures count the

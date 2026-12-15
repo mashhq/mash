@@ -139,12 +139,13 @@ async function oncorrect(correction: Correction): Promise<void> {
   }
 }
 const timeZone = createQuery(() => homeTimeZoneOptions);
-// Summarize is offered only where Mashy is set up; it runs when pressed.
+// Summarize is offered where Mashy is set up or the service annotates for
+// the group (it then writes the chat's notes too); it runs when pressed.
 const assistant = createQuery(() => assistantOptions);
 const queries = useQueryClient();
 let pressed = $state<{ chat: string; state: Summarizing } | undefined>();
 const summarizing = $derived<Summarizing | undefined>(
-  assistant.data?.enabled
+  assistant.data?.enabled || annotating.data?.enabled
     ? pressed?.chat === `${machine}/${id}`
       ? pressed.state
       : { state: "idle" }
@@ -157,6 +158,8 @@ async function onsummarize() {
   try {
     queries.setQueryData(query, await summarize(id, chat?.machine ?? machine));
     pressed = { chat: key, state: { state: "idle" } };
+    // The service may have written the chat's notes with its summary.
+    void annotation.refetch();
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     pressed = { chat: key, state: { state: "failed", message } };

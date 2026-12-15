@@ -23,13 +23,19 @@ pub enum Request {
     Chat(ChatRequest),
     /// The person's correction, from the dashboard.
     Correct(Correct),
+    /// Summarize one chat through both passes, when the person pressed
+    /// Summarize and the service annotates for the group.
+    Summarize(ChatRequest),
 }
 
 impl Request {
     /// Whether it changes anything: a start writes annotations as it runs,
     /// a cancel stops a run and a correction writes the person's.
     pub const fn writes(&self) -> bool {
-        matches!(self, Self::Start(_) | Self::Cancel(_) | Self::Correct(_))
+        matches!(
+            self,
+            Self::Start(_) | Self::Cancel(_) | Self::Correct(_) | Self::Summarize(_)
+        )
     }
 }
 
@@ -41,6 +47,7 @@ pub enum Response {
     Run(RunStatus),
     Chat(ChatAnnotation),
     Corrected(Corrected),
+    Chapters(crate::shared::protocol::chapters::ChatChapters),
 }
 
 pub(super) async fn execute(
@@ -61,6 +68,16 @@ pub(super) async fn execute(
                 Some(chat.node_id).filter(|node| !node.is_empty()),
             )?;
             Response::Chat(masked(configuration, service::chat(server, &chat).await?))
+        }
+        Request::Summarize(mut chat) => {
+            chat.node_id = source_node(
+                configuration,
+                Some(chat.node_id).filter(|node| !node.is_empty()),
+            )?;
+            Response::Chapters(super::inspection::chapters::masked(
+                configuration,
+                service::summarize(server, &chat).await?,
+            ))
         }
         Request::Correct(mut correct) => {
             correct.node_id = source_node(
@@ -84,7 +101,20 @@ fn masked(configuration: &ResolvedConfig, mut found: ChatAnnotation) -> ChatAnno
         for fact in &mut annotation.facts {
             fact.statement = output.text(&fact.statement);
             fact.quote = output.text(&fact.quote);
-            if let Claim::Choice { subject, .. } = &mut fact.claim {
+            if let Claim::Choice { subject, .. } | Claim::Topic { phrase: subject } =
+                &mut fact.claim
+            {
+                *subject = output.text(subject);
+            }
+        }
+    }
+    for note in &mut found.chapters {
+        for item in &mut note.items {
+            item.statement = output.text(&item.statement);
+            item.quote = output.text(&item.quote);
+            if let crate::shared::protocol::annotations::ItemKind::Choice { subject, .. } =
+                &mut item.kind
+            {
                 *subject = output.text(subject);
             }
         }

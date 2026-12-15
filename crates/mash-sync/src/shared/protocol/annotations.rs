@@ -10,12 +10,20 @@ mod check;
 mod correction;
 mod facts;
 mod input;
-pub use check::{Dialogue, MAX_CHOICES, MAX_FRICTION, QUOTE, STATEMENT, SUBJECT, check_facts};
+mod notes;
+pub use check::{
+    Dialogue, MAX_CHOICES, MAX_FRICTION, MAX_TOPICS, QUOTE, STATEMENT, SUBJECT, check_citation,
+    check_facts, topic_problem,
+};
 pub use correction::{Correct, Corrected, Correction, WRONG, revision};
 pub use facts::{ChoiceKind, Claim, Fact, Goal, Outcome};
 pub use input::{
     BUDGET, LINE_OVERHEAD, Line, OTHER_LINE, PERSON_LINE, Section, Speaker, clip, collapse, cost,
     select,
+};
+pub use notes::{
+    CHAPTER_BUDGET, ChapterNote, ItemKind, NOTE_CHOICES, NOTE_FRICTION, NOTE_SENTENCES, NoteItem,
+    item_id,
 };
 
 /// Chats one run may send, whatever a group's configuration allows.
@@ -92,9 +100,20 @@ pub struct Estimate {
     /// Subagent chats and chats with no dialogue from the person: recorded
     /// as excluded, without a request.
     pub excluded: u64,
-    /// Estimated tokens, from the stored dialogue lengths.
+    /// Estimated tokens of both passes, from the stored dialogue lengths.
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// Chapters of the chats to send that need a note written, and those
+    /// whose note is kept from before.
+    #[serde(default)]
+    pub chapters: u64,
+    #[serde(default)]
+    pub chapters_kept: u64,
+    /// The part of the estimated tokens the chapter notes take.
+    #[serde(default)]
+    pub note_input_tokens: u64,
+    #[serde(default)]
+    pub note_output_tokens: u64,
     /// Approximate cost in US dollars, when the service lists its prices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
@@ -199,6 +218,11 @@ pub struct Run {
     pub done: u64,
     pub failed: u64,
     pub excluded: u64,
+    /// Chapter notes it was to write, and those written so far.
+    #[serde(default)]
+    pub chapters_planned: u64,
+    #[serde(default)]
+    pub chapters_done: u64,
     pub estimated_input_tokens: u64,
     pub estimated_output_tokens: u64,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -344,4 +368,8 @@ pub struct ChatAnnotation {
     pub chat_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub annotation: Option<Annotation>,
+    /// The notes of the chat's chapters as they are now, in order; a chapter
+    /// without a note for its current boundaries is left out.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub chapters: Vec<ChapterNote>,
 }

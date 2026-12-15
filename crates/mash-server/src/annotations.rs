@@ -8,8 +8,8 @@ use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
 use mash_app::shared::protocol::annotations::{
-    Annotator, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend, Run,
-    RunRequest, RunState, RunStatus, Selection, Start,
+    Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend, Run, RunRequest,
+    RunStatus, Selection,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 mod plan;
 mod pricing;
 mod run;
+mod starting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod writer;
@@ -78,7 +79,7 @@ impl Annotations {
     }
 
     /// With a given key, as tests make it.
-    #[cfg(test)]
+    #[cfg(feature = "test-support")]
     pub(crate) fn with_token(config: Annotation, token: &str) -> Self {
         Self {
             config: Some(Arc::new(config)),
@@ -147,11 +148,12 @@ pub(super) fn routes() -> aide::axum::ApiRouter<App> {
     use aide::axum::routing::post;
     aide::axum::ApiRouter::new()
         .api_route("/v1/annotations/estimate", post(estimate))
-        .api_route("/v1/annotations/runs", post(start))
+        .api_route("/v1/annotations/runs", post(starting::start))
         .api_route("/v1/annotations/runs/status", post(status))
         .api_route("/v1/annotations/runs/cancel", post(cancel))
         .api_route("/v1/annotations/chat", post(chat))
         .api_route("/v1/annotations/correct", post(correct))
+        .api_route("/v1/annotations/summarize", post(starting::summarize))
 }
 
 async fn estimate(
@@ -172,72 +174,6 @@ async fn estimate(
     )
     .await?;
     Ok(Json(planned.estimate))
-}
-
-async fn start(
-    State(app): State<App>,
-    Extension(identity): Extension<Identity>,
-    input: Result<Json<Start>, JsonRejection>,
-) -> Result<Json<RunStatus>, ApiError> {
-    let input = json(input)?;
-    let (service, limits) = app.annotations.service(&identity.group_id)?;
-    if app.annotations.active(&identity.group_id).is_some() {
-        return Err(AppError::conflict("A run is already annotating this group's chats.").into());
-    }
-    let service = app.annotations.priced(service).await;
-    let planned = plan::plan(
-        &app,
-        &identity,
-        &service.config,
-        &limits,
-        &input.selection,
-        service.pricing,
-    )
-    .await?;
-    allowed(&planned.estimate, &input.token)?;
-    let run = new_run(&identity, &service, &planned);
-    let active = Active {
-        id: run.id.clone(),
-        run: Arc::new(Mutex::new(run.clone())),
-        cancel: Arc::new(AtomicBool::new(false)),
-    };
-    {
-        let mut running = app
-            .annotations
-            .running
-            .lock()
-            .map_err(|_| AppError::internal("annotation runs lock"))?;
-        if running.contains_key(&identity.group_id) {
-            return Err(
-                AppError::conflict("A run is already annotating this group's chats.").into(),
-            );
-        }
-        running.insert(identity.group_id.clone(), active.clone());
-    }
-    let scope = serde_json::to_value(&input.selection)
-        .map_err(|_| AppError::internal("encode annotation selection"))?;
-    let recorded = app
-        .store
-        .history()
-        .start_annotation_run(mash_app::annotation_history::RunRow {
-            group_id: &identity.group_id,
-            node_id: &identity.node_id,
-            requested_by: input.requested_by,
-            run: &run,
-            prompt_digest: &writer::prompt_digest(),
-            scope,
-        })
-        .await;
-    if let Err(error) = recorded {
-        finished(&app, &identity.group_id);
-        return Err(error.into());
-    }
-    tokio::spawn(run::run(app.clone(), identity, service, planned, active));
-    Ok(Json(RunStatus {
-        enabled: true,
-        run: Some(run),
-        month: None,
-    }))
 }
 
 async fn status(
@@ -313,63 +249,4 @@ async fn correct(
 ) -> Result<Json<Corrected>, ApiError> {
     let input = json(input)?;
     Ok(Json(app.store.correct_annotation(&identity, &input).await?))
-}
-
-/// Refuse a start whose estimate changed or that passes a limit.
-fn allowed(estimate: &Estimate, token: &str) -> Result<(), AppError> {
-    if estimate.token != token {
-        return Err(AppError::conflict(
-            "The selection changed since its estimate. Estimate again before starting.",
-        ));
-    }
-    if estimate.to_annotate > estimate.run_limit {
-        return Err(AppError::usage(format!(
-            "This run would send {} chats; one run sends at most {} for this group. Choose a shorter period or fewer projects.",
-            estimate.to_annotate, estimate.run_limit
-        )));
-    }
-    if let Some(limit) = estimate.month_limit
-        && estimate.month_used + estimate.input_tokens + estimate.output_tokens > limit
-    {
-        return Err(AppError::usage(
-            "This run would pass the group's monthly token limit. Choose fewer chats.",
-        ));
-    }
-    Ok(())
-}
-
-/// A run as it starts.
-fn new_run(identity: &Identity, service: &Service, planned: &plan::Planned) -> Run {
-    let estimate = &planned.estimate;
-    let started = jiff::Timestamp::now().as_millisecond();
-    let id = blake3::hash(
-        format!(
-            "{}\0{}\0{started}\0{}",
-            identity.group_id, identity.node_id, estimate.token
-        )
-        .as_bytes(),
-    )
-    .to_hex()[..32]
-        .to_owned();
-    Run {
-        id,
-        state: RunState::Running,
-        annotator: Annotator::ChatFacets,
-        annotator_version: writer::VERSION,
-        model: service.config.model.clone(),
-        service: service.config.host(),
-        started_at: started,
-        finished_at: None,
-        planned: estimate.to_annotate + u64::try_from(planned.exclude.len()).unwrap_or(0),
-        done: 0,
-        failed: 0,
-        excluded: 0,
-        estimated_input_tokens: estimate.input_tokens,
-        estimated_output_tokens: estimate.output_tokens,
-        estimated_cost_usd: estimate.cost_usd,
-        input_tokens: 0,
-        output_tokens: 0,
-        cost_usd: None,
-        message: None,
-    }
 }

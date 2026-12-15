@@ -329,22 +329,43 @@ chat, each citing the message it rests on:
 | Snags | Up to three moments the work got stuck or went wrong |
 | Choices | Up to six design, technology or process choices you made or confirmed in your own message, each naming its subject |
 
+Annotation reads each chat in two passes. First each chapter gets a note:
+a few sentences on what was asked, what happened and how the chapter ended,
+its snags and your choices, each citing a message of that chapter, read
+within the chapter's own budget with your lines first, so a long chat is
+covered whole. A chapter's note is kept: when a chat grows, only its last
+chapter is noted again. Then the chat's goal, outcome, two to five short
+topic phrases (such as "delta ingestion protocol"), its summary and chapter
+titles are written from those notes alone; each claim cites the note
+sentences it rests on, and through them the messages. The chat's snags and
+choices are its chapters' own, with repeats left out.
+
 Press **Annotate** in a report, for the chats in its period and scope, or
-beside one chat. Mash first shows what it would send: how many chats, to
-which model service, about how many tokens and, when the service lists its
-prices, about what it costs, with the chats already annotated or left out.
+beside one chat. Mash first shows what it would send: how many chats and
+how many chapters to note (with those already noted), to which model service,
+about how many tokens and, when the service lists its prices, about what it
+costs, with the chats already annotated or left out.
 Nothing is sent until you press **Annotate N chats**. The run then reads each
 chat's dialogue (never tool calls or their output) by chapter, credentials
-masked, sends it once, and checks every note and that each quote is in the
-message it cites, allowing one correction. A chat whose notes still fail is
-marked failed with the reason; a request that fails stops the run. Nothing is
-retried by itself and nothing runs in the background. You can cancel a run;
-its progress shows beside the button.
+masked, sends each request once, and checks every note and that each quote
+is in the message it cites, allowing one correction. A few chats are sent at
+once (`concurrency`, 4 unless the service's configuration says otherwise). A
+chat whose notes still fail is marked failed with the reason and the run goes
+on; it stops when the model service refuses the key, needs credit, refuses
+the request, limits requests, or five chats in a row fail, and before the
+month's token limit would be passed. Nothing is retried by itself and nothing
+runs in the background: a failed chat shows as failed before in the next
+estimate. A chapter noted before a run stopped is kept for the next. You can
+cancel a run; chats being sent finish their current request, and its
+progress shows beside the button.
 
 An agent can do the same through Mash's `annotate` tool, at your request: it
 shows you the estimate first and starts a run only with that estimate's token
 after you agree; the run records that your agent asked. `/mash:analyze` reads
 existing notes with SQL before suggesting a run.
+
+Notes written by the earlier one-pass annotator stay readable, marked as
+such; annotating the chat again writes them by chapter.
 
 Notes appear beside the chat under **Notes on this chat**, each opening the
 message it cites. When the chat changes later its notes read as written
@@ -383,6 +404,7 @@ Annotation runs in the Mash service, which needs a model service for it:
 
   [annotation.groups.personal]
   max_chats_per_run = 200        # the default
+  concurrency = 4                # chats sent at once, the default (1 to 16)
   monthly_token_limit = 5000000  # optional
   ```
 

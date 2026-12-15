@@ -184,7 +184,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Have Mashy write the chat's summary and a title and one-line description for each of its chapters, with the configured model service, and keep them; answers with the chapters as they are then. One request with only this chat's chapter excerpts, one correction, never retried. Chapters already named for their current boundaries keep their names. Needs Mashy on. */
+        /** Write the chat's summary and a title and one-line description for each of its chapters, and keep them; answers with the chapters as they are then. Where the service annotates for the group, its annotation of this chat writes them from the chapters' notes; otherwise Mashy writes them from the chapter excerpts in one request, one correction, never retried. Needs Mashy on or the service's annotation. */
         post: operations["postApiChaptersSummarize"];
         delete?: never;
         options?: never;
@@ -1642,6 +1642,11 @@ export interface components {
         /** @description The chat's annotation once corrected. */
         AnnotationCorrected: {
             annotation?: components["schemas"]["ChatAnnotation"] | null;
+            /**
+             * @description The notes of the chat's chapters as they are now, in order; a chapter
+             *     without a note for its current boundaries is left out.
+             */
+            chapters?: components["schemas"]["ChapterNote"][];
             chat_id: string;
             /** @description The operation's receipt: the same for a request repeated with its ID. */
             operation_id: string;
@@ -1672,6 +1677,18 @@ export interface components {
             /** Format: uint32 */
             annotator_version: number;
             /**
+             * Format: uint64
+             * @description Chapters of the chats to send that need a note written, and those
+             *     whose note is kept from before.
+             * @default 0
+             */
+            chapters: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            chapters_kept: number;
+            /**
              * Format: double
              * @description Approximate cost in US dollars, when the service lists its prices.
              */
@@ -1695,7 +1712,7 @@ export interface components {
             failed_before: number;
             /**
              * Format: uint64
-             * @description Estimated tokens, from the stored dialogue lengths.
+             * @description Estimated tokens of both passes, from the stored dialogue lengths.
              */
             input_tokens: number;
             model: string;
@@ -1707,6 +1724,17 @@ export interface components {
             month_limit?: number | null;
             /** Format: uint64 */
             month_used: number;
+            /**
+             * Format: uint64
+             * @description The part of the estimated tokens the chapter notes take.
+             * @default 0
+             */
+            note_input_tokens: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            note_output_tokens: number;
             /** Format: uint64 */
             output_tokens: number;
             /**
@@ -1754,6 +1782,17 @@ export interface components {
             annotator: components["schemas"]["Annotator"];
             /** Format: uint32 */
             annotator_version: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            chapters_done: number;
+            /**
+             * Format: uint64
+             * @description Chapter notes it was to write, and those written so far.
+             * @default 0
+             */
+            chapters_planned: number;
             /** Format: double */
             cost_usd?: number | null;
             /** Format: uint64 */
@@ -2195,6 +2234,35 @@ export interface components {
         ChapterBasis: "similarity" | "pauses";
         /** @description What started a chapter. */
         ChapterBoundary: "start" | "pause" | "shift";
+        /** @description One chapter's note, for the chapter as it was when written. */
+        ChapterNote: {
+            items: components["schemas"]["ChapterNoteItem"][];
+            /** Format: int64 */
+            last_ordinal: number;
+            /** @description The chapter's first message, last ordinal and size when read. */
+            message_id: string;
+            /** Format: int64 */
+            messages: number;
+        };
+        /** @description One item of a chapter's note. */
+        ChapterNoteItem: {
+            by: components["schemas"]["Speaker2"];
+            /** @description The cited message, who wrote it, and the words of it that show this. */
+            message_id: string;
+            quote: string;
+            statement: string;
+        } & ({
+            /** @constant */
+            kind: "sentence";
+        } | {
+            /** @constant */
+            kind: "friction";
+        } | {
+            choice: components["schemas"]["ChoiceKind"];
+            /** @constant */
+            kind: "choice";
+            subject: string;
+        });
         /** @description What a chat's chapters divide. */
         ChapterUnit: "turns" | "messages";
         ChaptersParams: {
@@ -2369,6 +2437,11 @@ export interface components {
         /** @description One chat's annotation, if it has one. */
         ChatAnnotations: {
             annotation?: components["schemas"]["ChatAnnotation"] | null;
+            /**
+             * @description The notes of the chat's chapters as they are now, in order; a chapter
+             *     without a note for its current boundaries is left out.
+             */
+            chapters?: components["schemas"]["ChapterNote"][];
             chat_id: string;
         };
         ChatCatalogPage: {
@@ -2650,6 +2723,10 @@ export interface components {
             facet: "choice";
             kind: components["schemas"]["ChoiceKind"];
             subject: string;
+        } | {
+            /** @constant */
+            facet: "topic";
+            phrase: string;
         };
         ClientSummary: {
             agent: components["schemas"]["SetupAgent"];
@@ -3311,6 +3388,12 @@ export interface components {
             claim: components["schemas"]["Claim"];
             message_id: string;
             quote: string;
+            /**
+             * @description The chapter items the claim rests on, `<chapter's first
+             *     message>#<item>`, when it was written over chapter notes; its
+             *     message and quote are then those of the first.
+             */
+            sources?: string[];
             statement: string;
         };
         /** @description What a failed request answers with, whatever the route. */
@@ -6462,6 +6545,8 @@ export interface components {
         SourceField: "cwd" | "session.title" | "threads.title" | "session.directory" | "project.worktree";
         /** @enum {string} */
         Speaker: "user" | "assistant";
+        /** @description Who wrote a line. */
+        Speaker2: "person" | "prompt" | "agent";
         /** @enum {string} */
         Stage: "local-exact" | "shared-candidates" | "context" | "embed" | "rerank" | "fusion" | "local-metadata" | "shared-metadata" | "metadata-merge" | "local-candidates";
         StaleReason: "history_changed";

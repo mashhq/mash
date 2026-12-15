@@ -31,3 +31,11 @@ pub async fn chat(config: &SharedConfig, input: &ChatRequest) -> Result<ChatAnno
 pub async fn correct(config: &SharedConfig, input: &Correct) -> Result<Corrected, AppError> {
     post(config, Endpoint::AnnotationCorrect, input).await
 }
+
+/// Summarize one chat through both passes; long, so its own timeout.
+pub async fn summarize(
+    config: &SharedConfig,
+    input: &ChatRequest,
+) -> Result<crate::shared::protocol::chapters::ChatChapters, AppError> {
+    post(config, Endpoint::AnnotationSummarize, input).await
+}

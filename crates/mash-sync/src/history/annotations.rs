@@ -14,15 +14,14 @@ use sqlx::PgConnection;
 #[cfg(test)]
 mod correction_tests;
 mod corrections;
+#[cfg(test)]
+mod lock_tests;
+mod notes;
 mod runs;
 #[cfg(test)]
 mod tests;
+pub use notes::{Boundaries, KeptNote, StoredNote};
 pub use runs::{RunRow, RunTotals};
-
-/// Rows of dialogue read for one chat at most.
-const DIALOGUE_ROWS: i64 = 5_000;
-/// Characters of one stored dialogue text read before masking and cutting.
-const DIALOGUE_TEXT: i32 = 4_000;
 
 /// One message of a chat's dialogue as stored, before masking.
 #[derive(sqlx::FromRow)]
@@ -99,6 +98,7 @@ struct FactRow {
     statement: String,
     message_id: String,
     quote: String,
+    sources: Vec<String>,
 }
 
 fn count(value: Option<u64>) -> Option<i64> {
@@ -106,49 +106,6 @@ fn count(value: Option<u64>) -> Option<i64> {
 }
 
 impl HistoryStore {
-    /// A chat's fingerprint and dialogue, in order, or nothing when the chat
-    /// is not in this machine's history.
-    pub async fn annotation_dialogue(
-        &self,
-        identity: &Identity,
-        chat: &str,
-    ) -> Result<Option<(String, Vec<DialogueRow>)>, AppError> {
-        let mut transaction = self.pool.begin().await.map_err(database)?;
-        sqlx::query("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
-            .execute(&mut *transaction)
-            .await
-            .map_err(database)?;
-        let fingerprint: Option<String> = sqlx::query_scalar(
-            "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
-        let Some(fingerprint) = fingerprint else {
-            return Ok(None);
-        };
-        let rows = sqlx::query_as::<_, DialogueRow>(
-            "SELECT id,ordinal,role,origin,left(display_projection,$4) AS text
-             FROM mash.message_details
-             WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND has_dialogue
-               AND role IN ('user','assistant')
-             ORDER BY ordinal LIMIT $5",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat)
-        .bind(DIALOGUE_TEXT)
-        .bind(DIALOGUE_ROWS)
-        .fetch_all(&mut *transaction)
-        .await
-        .map_err(database)?;
-        transaction.rollback().await.map_err(database)?;
-        Ok(Some((fingerprint, rows)))
-    }
-
     /// What a run over `chats` would read, and how this version stands for
     /// each chat's current content. Chats not in history are left out.
     pub async fn annotation_plan(
@@ -202,22 +159,16 @@ impl HistoryStore {
     /// Keep one chat's annotation, replacing one of the same version written
     /// for the same content, unless the chat changed or went since its
     /// dialogue was read: then nothing is kept and the answer is false. The
-    /// machine's write lock orders this against a forget.
+    /// chat's own lock (`lock_chat`) orders this against a forget, a
+    /// retirement and a change of the chat, and nothing else: a large source
+    /// committing elsewhere on the machine does not hold it up.
     pub async fn keep_annotation(
         &self,
         identity: &Identity,
         kept: Kept<'_>,
     ) -> Result<bool, AppError> {
-        let mut transaction = self.write(identity).await?;
-        let current: Option<String> = sqlx::query_scalar(
-            "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(kept.chat)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        let current = lock_chat(&mut transaction, identity, kept.chat).await?;
         if current.as_deref() != Some(kept.fingerprint) {
             transaction.rollback().await.map_err(database)?;
             return Ok(false);
@@ -279,8 +230,8 @@ impl HistoryStore {
             sqlx::query(
                 "INSERT INTO mash.chat_annotation_facts(group_id,node_id,chat_id,annotator,
                      annotator_version,model,input_digest,ordinal,facet,value,subject,statement,
-                     message_id,quote)
-                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)",
+                     message_id,quote,sources)
+                 VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)",
             )
             .bind(key.0)
             .bind(key.1)
@@ -296,6 +247,7 @@ impl HistoryStore {
             .bind(&fact.statement)
             .bind(&fact.message_id)
             .bind(&fact.quote)
+            .bind(&fact.sources)
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
@@ -340,7 +292,7 @@ async fn latest(
         return Ok(None);
     };
     let rows: Vec<FactRow> = sqlx::query_as(
-        "SELECT facet,value,subject,statement,message_id,quote FROM mash.chat_annotation_facts
+        "SELECT facet,value,subject,statement,message_id,quote,sources FROM mash.chat_annotation_facts
          WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND annotator=$4
            AND annotator_version=$5 AND model=$6 AND input_digest=$7 AND source=$8
          ORDER BY ordinal",
@@ -364,6 +316,7 @@ async fn latest(
                 statement: row.statement,
                 message_id: row.message_id,
                 quote: row.quote,
+                sources: row.sources,
             })
         })
         .collect();
@@ -395,8 +348,36 @@ async fn latest(
     Ok(Some((latest, annotation)))
 }
 
-/// Delete one chat's annotations, the person's corrections and their
-/// receipts, as forgetting it does.
+/// Lock one chat's row against its change, its deletion (a forget, a lost
+/// last source or the machine's retirement) and nothing else, for a writer
+/// of what is derived from it: its annotations, chapter notes and the
+/// person's corrections. The answer is its fingerprint once locked, or none
+/// when it is gone. Ingestion holds the row only while it writes that chat,
+/// so a large source committing elsewhere on the machine does not hold a
+/// keep up. Every deleter of these rows deletes the chat's row first (or
+/// in the same transaction before them), so a keep that waited sees it gone.
+pub(super) async fn lock_chat(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<Option<String>, AppError> {
+    sqlx::query("SELECT set_config('lock_timeout','10s',true)")
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    sqlx::query_scalar(
+        "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 FOR SHARE",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .fetch_optional(&mut *connection)
+    .await
+    .map_err(database)
+}
+
+/// Delete one chat's annotations, chapter notes, the person's corrections
+/// and their receipts, as forgetting it does.
 pub(super) async fn forget_annotations(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -405,6 +386,7 @@ pub(super) async fn forget_annotations(
     for statement in [
         "DELETE FROM mash.chat_annotations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
         "DELETE FROM mash.annotation_operations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+        "DELETE FROM mash.chapter_notes WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
     ] {
         sqlx::query(statement)
             .bind(&identity.group_id)

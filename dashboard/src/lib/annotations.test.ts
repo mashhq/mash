@@ -14,11 +14,11 @@ import {
 describe("annotation estimates", () => {
   it("say what is sent where, what it costs and what is skipped", () => {
     expect(estimateLine(storyEstimate())).toBe(
-      "38 chats to models.example.com, about 446k tokens, about $0.31 · 5 already annotated, 3 left out",
+      "38 chats (96 chapters to note) to models.example.com, about 446k tokens, about $0.31 · 5 already annotated, 3 left out",
     );
-    expect(estimateLine(storyEstimate({ cost_usd: null, current: 0, excluded: 0 }))).toBe(
-      "38 chats to models.example.com, about 446k tokens",
-    );
+    expect(
+      estimateLine(storyEstimate({ cost_usd: null, current: 0, excluded: 0, chapters: 0 })),
+    ).toBe("38 chats to models.example.com, about 446k tokens");
     expect(estimateLine(storyEstimate({ to_annotate: 0 }))).toMatch(/^Nothing to send/);
   });
 
@@ -41,7 +41,7 @@ describe("annotation estimates", () => {
 
 describe("annotation runs", () => {
   it("read as one line by state", () => {
-    expect(runLine(storyRun())).toBe("Annotating · 22 of 41 chats, 1 failed");
+    expect(runLine(storyRun())).toBe("Annotating · 22 of 41 chats (41 of 96 chapters), 1 failed");
     expect(runLine(storyRun({ state: "finished", done: 37, cost_usd: 0.29 }))).toBe(
       "Annotated 37 chats, 1 failed · about 212k tokens, about $0.29",
     );

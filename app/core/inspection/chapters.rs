@@ -40,7 +40,10 @@ pub(super) async fn read(
 }
 
 /// Every text the chapters carry, masked for this machine.
-fn masked(configuration: &ResolvedConfig, mut found: ChatChapters) -> ChatChapters {
+pub(in crate::core) fn masked(
+    configuration: &ResolvedConfig,
+    mut found: ChatChapters,
+) -> ChatChapters {
     let output = configuration.redaction.output();
     if let Some(summary) = &mut found.summary {
         *summary = output.text(summary);

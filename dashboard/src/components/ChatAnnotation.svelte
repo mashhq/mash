@@ -1,6 +1,7 @@
 <script lang="ts">
 // Beside a chat: what a model noted of it when the person had it annotated,
-// its goal, how it ended, where it got stuck and the choices the person made,
+// its goal, how it ended, where it got stuck, the choices the person made
+// and the topics it was about,
 // each leading to the message it rests on, opened and marked. Closed it is
 // one quiet line; a note says when the chat changed since, or why it was not
 // annotated. The way to annotate it sits in the heading.
@@ -61,6 +62,7 @@ const goal = $derived(annotation ? facts(annotation, "goal")[0] : undefined);
 const outcome = $derived(annotation ? facts(annotation, "outcome")[0] : undefined);
 const friction = $derived(annotation ? facts(annotation, "friction") : []);
 const choices = $derived(annotation ? facts(annotation, "choice") : []);
+const topics = $derived(annotation ? facts(annotation, "topic") : []);
 const named = (fact: Fact): string =>
   fact.claim.facet === "goal"
     ? label(fact.claim.category)
@@ -80,7 +82,7 @@ const summary = $derived(
     .join(" · "),
 );
 const shown = $derived(
-  [goal, outcome, ...friction, ...choices].filter((fact) => fact !== undefined),
+  [goal, outcome, ...friction, ...choices, ...topics].filter((fact) => fact !== undefined),
 );
 /** A note's place among the notes, as a correction names it. */
 const place = (fact: Fact): number => annotation?.facts.indexOf(fact) ?? -1;
@@ -92,7 +94,9 @@ const kind = (fact: Fact): string =>
       ? "Goal"
       : fact.claim.facet === "outcome"
         ? "Outcome"
-        : "Choice";
+        : fact.claim.facet === "topic"
+          ? "Topic"
+          : "Choice";
 function chooseGoal(value: string): void {
   const category = goals.find((known) => known === value);
   if (category) oncorrect?.({ kind: "goal", category });
@@ -157,7 +161,8 @@ function chooseOutcome(value: string): void {
       </div>
     </details>
     {#if annotation.state === "stale"}<p class="note">Written before the chat changed.</p>
-    {:else if annotation.source === "person"}<p class="note">Corrected by you.</p>{/if}
+    {:else if annotation.source === "person"}<p class="note">Corrected by you.</p>
+    {:else if annotation.annotator_version < 2}<p class="note">Written by an earlier annotator from excerpts; annotate again for notes by chapter.</p>{/if}
   {/if}
   {#if failure}<p class="note failure" role="alert">{failure}</p>{/if}
 </div>

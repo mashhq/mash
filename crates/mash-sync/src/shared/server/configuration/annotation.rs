@@ -42,7 +42,17 @@ pub struct GroupAnnotation {
     /// and output together; unlimited when absent.
     #[serde(default)]
     pub monthly_token_limit: Option<u64>,
+    /// Chats one run sends at once.
+    #[serde(default = "default_concurrency")]
+    pub concurrency: u32,
 }
+
+const fn default_concurrency() -> u32 {
+    4
+}
+
+/// Chats a run may send at once, whatever a group's configuration says.
+pub const MAX_CONCURRENCY: u32 = 16;
 
 const fn default_reply_tokens() -> u32 {
     8_000
@@ -73,6 +83,11 @@ impl Annotation {
             if !(1..=most).contains(&limits.max_chats_per_run) {
                 return Err(AppError::configuration(format!(
                     "annotation max_chats_per_run must be between 1 and {most}"
+                )));
+            }
+            if !(1..=MAX_CONCURRENCY).contains(&limits.concurrency) {
+                return Err(AppError::configuration(format!(
+                    "annotation concurrency must be between 1 and {MAX_CONCURRENCY}"
                 )));
             }
         }
@@ -123,11 +138,13 @@ mod tests {
         annotation.validate().unwrap();
         assert_eq!(annotation.host(), "openrouter.ai");
         assert_eq!(annotation.group("personal").unwrap().max_chats_per_run, 200);
+        assert_eq!(annotation.group("personal").unwrap().concurrency, 4);
         assert!(annotation.group("work").is_none());
         for refused in [
             "[annotation]\nbase_url='http://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={max_chats_per_run=0}}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel=' '\ngroups={}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={concurrency=0}}\n",
         ] {
             let config: Configuration = toml::from_str(&format!("{BASE}{refused}")).unwrap();
             assert!(config.annotation.unwrap().validate().is_err(), "{refused}");

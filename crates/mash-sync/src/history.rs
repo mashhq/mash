@@ -7,7 +7,10 @@ use std::{str::FromStr, time::Duration};
 
 mod activity;
 mod annotations;
-pub use annotations::{DialogueRow, Kept as KeptAnnotation, PlanRow, RunRow, RunTotals};
+pub use annotations::{
+    Boundaries, DialogueRow, Kept as KeptAnnotation, KeptNote, PlanRow, RunRow, RunTotals,
+    StoredNote,
+};
 mod archive;
 mod catalog;
 mod chapter_names;

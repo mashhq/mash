@@ -174,7 +174,7 @@ fn refusal(status: StatusCode, error: &AppError) -> Response {
         .into_response()
 }
 
-async fn relay(state: &Dash, request: annotate::Request) -> Result<Answer, AppError> {
+pub(super) async fn relay(state: &Dash, request: annotate::Request) -> Result<Answer, AppError> {
     match core::execute(Request {
         paths: state.paths.clone(),
         operation: Operation::Annotations(request),
@@ -192,6 +192,7 @@ fn answered(result: Result<Answer, AppError>) -> Response {
         Ok(Answer::Run(status)) => axum::Json(status).into_response(),
         Ok(Answer::Chat(chat)) => axum::Json(chat).into_response(),
         Ok(Answer::Corrected(corrected)) => axum::Json(corrected).into_response(),
+        Ok(Answer::Chapters(chapters)) => axum::Json(chapters).into_response(),
         Err(error) if error.error.kind == crate::ErrorKind::Conflict => {
             refusal(StatusCode::CONFLICT, &error)
         }

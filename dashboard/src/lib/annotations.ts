@@ -193,10 +193,14 @@ export function cost(usd: number | null | undefined): string | undefined {
 export function estimateLine(estimate: Estimate): string {
   const total = tokens(estimate.input_tokens + estimate.output_tokens);
   const price = cost(estimate.cost_usd);
+  const notes =
+    estimate.chapters > 0
+      ? ` (${count(estimate.chapters, "chapter")} to note${estimate.chapters_kept ? `, ${estimate.chapters_kept.toLocaleString()} kept` : ""})`
+      : "";
   const sent =
     estimate.to_annotate === 0
       ? "Nothing to send"
-      : `${count(estimate.to_annotate, "chat")} to ${estimate.service}, ${total}${price ? `, ${price}` : ""}`;
+      : `${count(estimate.to_annotate, "chat")}${notes} to ${estimate.service}, ${total}${price ? `, ${price}` : ""}`;
   const skipped = [
     estimate.current ? `${estimate.current.toLocaleString()} already annotated` : "",
     estimate.excluded ? `${estimate.excluded.toLocaleString()} left out` : "",
@@ -247,7 +251,10 @@ export function runLine(run: Run): string {
   const done = run.done + run.failed + run.excluded;
   const spent = tokens(run.input_tokens + run.output_tokens);
   const price = cost(run.cost_usd);
-  const progress = `${done.toLocaleString()} of ${run.planned.toLocaleString()} chats`;
+  const chapters = run.chapters_planned
+    ? ` (${run.chapters_done.toLocaleString()} of ${run.chapters_planned.toLocaleString()} chapters)`
+    : "";
+  const progress = `${done.toLocaleString()} of ${run.planned.toLocaleString()} chats${chapters}`;
   const failed = run.failed ? `, ${run.failed.toLocaleString()} failed` : "";
   switch (run.state) {
     case "running":

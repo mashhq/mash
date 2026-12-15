@@ -11,7 +11,10 @@ use std::sync::Arc;
 
 mod analytics;
 mod annotations;
-pub use annotations::{Keep as KeepAnnotation, Prepared as PreparedAnnotation};
+pub use annotations::{
+    Found as FoundChat, Keep as KeepAnnotation, KeepNote, PreparedChapter, check_chain, check_note,
+    current as current_notes,
+};
 mod archive;
 mod catalog;
 mod chapter_names;

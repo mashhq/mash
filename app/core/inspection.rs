@@ -2,7 +2,7 @@
 use super::{ViewResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 
-mod chapters;
+pub(super) mod chapters;
 mod memory;
 mod reread;
 mod status;

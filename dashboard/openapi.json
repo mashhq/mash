@@ -1876,6 +1876,13 @@
               }
             ]
           },
+          "chapters": {
+            "description": "The notes of the chat's chapters as they are now, in order; a chapter\nwithout a note for its current boundaries is left out.",
+            "items": {
+              "$ref": "#/components/schemas/ChapterNote"
+            },
+            "type": "array"
+          },
           "chat_id": {
             "type": "string"
           },
@@ -1981,6 +1988,19 @@
             "minimum": 0,
             "type": "integer"
           },
+          "chapters": {
+            "default": 0,
+            "description": "Chapters of the chats to send that need a note written, and those\nwhose note is kept from before.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chapters_kept": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
           "cost_usd": {
             "description": "Approximate cost in US dollars, when the service lists its prices.",
             "format": "double",
@@ -2008,7 +2028,7 @@
             "type": "integer"
           },
           "input_tokens": {
-            "description": "Estimated tokens, from the stored dialogue lengths.",
+            "description": "Estimated tokens of both passes, from the stored dialogue lengths.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -2026,6 +2046,19 @@
             ]
           },
           "month_used": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "note_input_tokens": {
+            "default": 0,
+            "description": "The part of the estimated tokens the chapter notes take.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "note_output_tokens": {
+            "default": 0,
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -2125,6 +2158,19 @@
           },
           "annotator_version": {
             "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chapters_done": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chapters_planned": {
+            "default": 0,
+            "description": "Chapter notes it was to write, and those written so far.",
+            "format": "uint64",
             "minimum": 0,
             "type": "integer"
           },
@@ -3338,6 +3384,108 @@
           }
         ]
       },
+      "ChapterNote": {
+        "description": "One chapter's note, for the chapter as it was when written.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterNoteItem"
+            },
+            "type": "array"
+          },
+          "last_ordinal": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "message_id": {
+            "description": "The chapter's first message, last ordinal and size when read.",
+            "type": "string"
+          },
+          "messages": {
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "message_id",
+          "last_ordinal",
+          "messages",
+          "items"
+        ],
+        "type": "object"
+      },
+      "ChapterNoteItem": {
+        "description": "One item of a chapter's note.",
+        "oneOf": [
+          {
+            "description": "A sentence of the chapter's summary.",
+            "properties": {
+              "kind": {
+                "const": "sentence",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "kind": {
+                "const": "friction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "choice": {
+                "$ref": "#/components/schemas/ChoiceKind"
+              },
+              "kind": {
+                "const": "choice",
+                "type": "string"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "choice",
+              "subject"
+            ],
+            "type": "object"
+          }
+        ],
+        "properties": {
+          "by": {
+            "$ref": "#/components/schemas/Speaker2"
+          },
+          "message_id": {
+            "description": "The cited message, who wrote it, and the words of it that show this.",
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement",
+          "message_id",
+          "by",
+          "quote"
+        ],
+        "type": "object"
+      },
       "ChapterUnit": {
         "description": "What a chat's chapters divide.",
         "oneOf": [
@@ -3879,6 +4027,13 @@
                 "type": "null"
               }
             ]
+          },
+          "chapters": {
+            "description": "The notes of the chat's chapters as they are now, in order; a chapter\nwithout a note for its current boundaries is left out.",
+            "items": {
+              "$ref": "#/components/schemas/ChapterNote"
+            },
+            "type": "array"
           },
           "chat_id": {
             "type": "string"
@@ -4828,6 +4983,24 @@
               "facet",
               "kind",
               "subject"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "What the chat was about, as a short noun phrase of 2 to 6 words.",
+            "properties": {
+              "facet": {
+                "const": "topic",
+                "type": "string"
+              },
+              "phrase": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "facet",
+              "phrase"
             ],
             "type": "object"
           }
@@ -6951,6 +7124,13 @@
           },
           "quote": {
             "type": "string"
+          },
+          "sources": {
+            "description": "The chapter items the claim rests on, `<chapter's first\nmessage>#<item>`, when it was written over chapter notes; its\nmessage and quote are then those of the first.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "statement": {
             "type": "string"
@@ -16710,6 +16890,26 @@
         ],
         "type": "string"
       },
+      "Speaker2": {
+        "description": "Who wrote a line.",
+        "oneOf": [
+          {
+            "const": "person",
+            "description": "The person typed it.",
+            "type": "string"
+          },
+          {
+            "const": "prompt",
+            "description": "A user-role message a program, hook, schedule or another agent wrote.",
+            "type": "string"
+          },
+          {
+            "const": "agent",
+            "description": "The coding agent's reply.",
+            "type": "string"
+          }
+        ]
+      },
       "Stage": {
         "enum": [
           "local-exact",
@@ -18995,7 +19195,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Have Mashy write the chat's summary and a title and one-line description for each of its chapters, with the configured model service, and keep them; answers with the chapters as they are then. One request with only this chat's chapter excerpts, one correction, never retried. Chapters already named for their current boundaries keep their names. Needs Mashy on."
+        "summary": "Write the chat's summary and a title and one-line description for each of its chapters, and keep them; answers with the chapters as they are then. Where the service annotates for the group, its annotation of this chat writes them from the chapters' notes; otherwise Mashy writes them from the chapter excerpts in one request, one correction, never retried. Needs Mashy on or the service's annotation."
       }
     },
     "/api/chat": {

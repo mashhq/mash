@@ -1,5 +1,12 @@
-//! Summarize: Mashy writes one chat's summary and the names of its chapters,
-//! only when the person presses Summarize on that chat.
+//! Summarize: one chat's summary and the names of its chapters, written
+//! when the person presses Summarize on that chat.
+//!
+//! Where the Mash service annotates for the group, Summarize asks it to:
+//! the service writes the chat's chapter notes, its annotation, summary and
+//! titles in one run of that chat, with its own model service and within
+//! the group's limits, and the page shows the rows that run kept, the same
+//! ones "Notes on this chat" reads. Otherwise Mashy writes the summary and
+//! names from chapter excerpts, as below.
 //!
 //! The chapters themselves are the service's, found without a model, and
 //! their boundaries never change here. Pressing Summarize sends the
@@ -42,7 +49,7 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
             summarize_route,
             changes::<ChatChapters>(
                 "/api/chapters/summarize",
-                "Have Mashy write the chat's summary and a title and one-line description for each of its chapters, with the configured model service, and keep them; answers with the chapters as they are then. One request with only this chat's chapter excerpts, one correction, never retried. Chapters already named for their current boundaries keep their names. Needs Mashy on.",
+                "Write the chat's summary and a title and one-line description for each of its chapters, and keep them; answers with the chapters as they are then. Where the service annotates for the group, its annotation of this chat writes them from the chapters' notes; otherwise Mashy writes them from the chapter excerpts in one request, one correction, never retried. Needs Mashy on or the service's annotation.",
             ),
         ),
     )
@@ -105,9 +112,25 @@ async fn summarize(
     chat: String,
     node: Option<String>,
 ) -> Result<ChatChapters, AppError> {
-    let (_, assistant, token) = crate::insights::assistant(state).await?;
     let node = node.filter(|node| !node.is_empty());
     let _turn = Turn::take((node.clone().unwrap_or_default(), chat.clone()))?;
+    if annotating(state).await {
+        return match crate::annotations::relay(
+            state,
+            mash_app::core::annotations::Request::Summarize(
+                mash_app::shared::protocol::annotations::ChatRequest {
+                    node_id: node.unwrap_or_default(),
+                    chat_id: chat,
+                },
+            ),
+        )
+        .await?
+        {
+            mash_app::core::annotations::Response::Chapters(chapters) => Ok(chapters),
+            _ => Err(AppError::internal("unexpected summarize answer")),
+        };
+    }
+    let (_, assistant, token) = crate::insights::assistant(state).await?;
     let found = chapters(state, &chat, node.clone()).await?;
     if found.chapters.is_empty() {
         return Err(AppError::usage(
@@ -150,6 +173,14 @@ async fn summarize(
         core::Response::Chapters(chapters) => Ok(chapters),
         _ => Err(AppError::internal("unexpected chapters answer")),
     }
+}
+
+/// Whether the service annotates for this group, so Summarize is its work.
+async fn annotating(state: &Dash) -> bool {
+    matches!(
+        crate::annotations::relay(state, mash_app::core::annotations::Request::Status).await,
+        Ok(mash_app::core::annotations::Response::Run(status)) if status.enabled
+    )
 }
 
 async fn chapters(

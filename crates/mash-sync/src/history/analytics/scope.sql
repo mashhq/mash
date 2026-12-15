@@ -192,16 +192,24 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_data_annotation_facts AS NOT MATERIALIZED (
     SELECT f.source_id,f.chat_id,f.annotator,f.annotator_version::bigint,f.model,f.state,f.latest,
            f.written_at,f.ordinal::bigint,f.facet,f.value,f.subject,f.statement,f.message_id,f.quote,
-           f.source,f.node_id AS node
+           f.source,f.sources,f.node_id AS node
     FROM mash_analytics_v1.annotation_facts f JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(f.source_id,f.chat_id)
+), mash_query_data_chapter_notes AS NOT MATERIALIZED (
+    SELECT n.source_id,n.chat_id,n.chapter,n.last_ordinal,n.messages,
+           n.annotator_version::bigint,n.model,n.status,n.reason,n.written_at,n.ordinal::bigint,
+           n.item,n.kind,n.value,n.subject,n.statement,n.message_id,n.cited_by,n.quote,
+           n.node_id AS node
+    FROM mash_analytics_v1.chapter_notes n JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(n.source_id,n.chat_id)
 ), mash_query_data_annotation_runs AS NOT MATERIALIZED (
     -- The runs the selected machines asked for, started in the selected
     -- period; other selections do not apply to them.
     SELECT r.source_id,r.id,r.annotator,r.annotator_version::bigint,r.model,r.service,
            r.requested_by,r.state,r.started_at,r.finished_at,r.chats_planned,r.chats_done,
            r.chats_failed,r.chats_excluded,r.estimated_input_tokens,r.estimated_output_tokens,
-           r.estimated_cost_usd,r.input_tokens,r.output_tokens,r.cost_usd,r.node_id AS node
+           r.estimated_cost_usd,r.input_tokens,r.output_tokens,r.cost_usd,r.chapters_planned,
+           r.chapters_done,r.node_id AS node
     FROM mash_analytics_v1.annotation_runs r JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection'->>'start' IS NULL
            OR r.started_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))

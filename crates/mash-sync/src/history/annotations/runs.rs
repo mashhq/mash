@@ -50,6 +50,8 @@ struct Stored {
     output_tokens: i64,
     cost_usd: Option<f64>,
     message: Option<String>,
+    chapters_planned: i64,
+    chapters_done: i64,
 }
 
 fn unsigned(value: i64) -> u64 {
@@ -79,6 +81,8 @@ impl TryFrom<Stored> for Run {
             done: unsigned(row.chats_done),
             failed: unsigned(row.chats_failed),
             excluded: unsigned(row.chats_excluded),
+            chapters_planned: unsigned(row.chapters_planned),
+            chapters_done: unsigned(row.chapters_done),
             estimated_input_tokens: unsigned(row.estimated_input_tokens),
             estimated_output_tokens: unsigned(row.estimated_output_tokens),
             estimated_cost_usd: row.estimated_cost_usd,
@@ -101,8 +105,9 @@ impl HistoryStore {
         sqlx::query(
             "INSERT INTO mash.annotation_runs(group_id,id,node_id,annotator,annotator_version,
                  prompt_digest,model,service,requested_by,scope,state,chats_planned,
-                 estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,started_at)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$15,$9,'running',$10,$11,$12,$13,$14)",
+                 estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,started_at,
+                 chapters_planned)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$15,$9,'running',$10,$11,$12,$13,$14,$16)",
         )
         .bind(row.group_id)
         .bind(&run.id)
@@ -119,6 +124,7 @@ impl HistoryStore {
         .bind(run.estimated_cost_usd)
         .bind(run.started_at)
         .bind(row.requested_by.as_str())
+        .bind(signed(run.chapters_planned))
         .execute(&mut *transaction)
         .await
         .map_err(database)?;
@@ -130,7 +136,7 @@ impl HistoryStore {
         sqlx::query(
             "UPDATE mash.annotation_runs SET state=$3,chats_done=$4,chats_failed=$5,
                  chats_excluded=$6,input_tokens=$7,output_tokens=$8,cost_usd=$9,finished_at=$10,
-                 message=$11
+                 message=$11,chapters_done=$12
              WHERE group_id=$1 AND id=$2",
         )
         .bind(group)
@@ -144,6 +150,7 @@ impl HistoryStore {
         .bind(run.cost_usd)
         .bind(run.finished_at)
         .bind(run.message.as_deref())
+        .bind(signed(run.chapters_done))
         .execute(&self.pool)
         .await
         .map_err(database)?;
@@ -161,7 +168,7 @@ impl HistoryStore {
             "SELECT id,state,annotator,annotator_version,model,service,started_at,finished_at,
                     chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,
                     estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,
-                    message
+                    message,chapters_planned,chapters_done
              FROM mash.annotation_runs WHERE group_id=$1 ORDER BY started_at DESC,id DESC LIMIT 1",
         )
         .bind(group)

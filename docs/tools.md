@@ -245,10 +245,10 @@ history.
 </details>
 
 <details class="mash-tool write" id="tool-annotate">
-<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a goal, an outcome, friction moments and choices per chat, each citing a message.</span></summary>
+<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message.</span></summary>
 <ul>
 <li>Before starting anything, read what is already annotated with SQL over annotations and annotation_facts (query_analytics; latest rows whose state is current). estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
-<li>One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections.</li>
+<li>One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections, and the notes of its chapters (a few summary sentences, friction and choices per chapter, each citing a message); claims name the chapter items they rest on in sources.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">

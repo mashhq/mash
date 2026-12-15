@@ -435,12 +435,17 @@ writes the monthly reflection: the model gets the month's measured context
 and only two of those lookups, reading a chat around a message or from its
 start and searching within the month, at most ten in all, then writes; Mash
 checks the draft and allows one correction turn naming the failing fields,
-and saves nothing that still fails. Mashy also writes a chat's summary and its
-chapters' titles, only when the person presses Summarize on that chat, under
-the same rules (the opt-in service, one bounded single-attempt request with
-one correction, untrusted output) and with only that chat's chapter excerpts,
-dialogue alone and masked; the service keeps them as a derived cache by
-chapter boundaries, and `forget` deletes them. Never give it a tool that writes,
+and saves nothing that still fails. A chat's summary and its chapters'
+titles are written when the person presses Summarize on that chat, and
+whenever an annotation run the person started covers the chat (later also
+the opt-in background worker): where the service annotates for the group,
+its annotator writes them from the chapters' notes (below); otherwise Mashy
+writes them from that chat's chapter excerpts alone, dialogue only and
+masked, under the same rules (the opt-in service, one bounded
+single-attempt request with one correction, untrusted output). A title
+only ever comes from a model that read the chapter: a chapter without a
+note shows its place and opening quote. The service keeps them as a
+derived cache by chapter boundaries, and `forget` deletes them. Never give it a tool that writes,
 runs commands, reads files or reaches the network, and do not adopt an agent
 framework for it. The key stays server-side; lookups pass through output
 masking; requests are bounded, single-attempt and never retried. The one
@@ -488,6 +493,20 @@ is refused and never retried. It is relayed with the machine credential to
 `/v1/annotations/correct`, which writes the correction (`source = person`)
 and its receipt in one transaction and calls no model; the model writing the
 same chat content again never replaces it.
+Annotation is two passes in the service, each one bounded schema-constrained
+request with one correction, never retried: a note per chapter (a few summary
+sentences, its friction moments and the person's choices, each citing a
+message of that chapter, read within a per-chapter budget, the person's
+lines first), kept by the chapter's boundaries so a closed chapter is noted
+once and only a growing chat's last chapter again; then, over the notes
+alone, the chat's goal, outcome, 2 to 5 short topic phrases, summary and
+chapter titles, whose claims cite note items (`sources`) and through them
+messages. Runs send a few chats at once (per group `concurrency`), hold back
+chats in flight from the monthly limit, and stop only for the model
+service (a refused key, credit, an unsupported request, a rate limit) or
+five chats failing in a row; a chat's own failure is recorded and the run
+goes on. Writes of notes, annotations and corrections lock only the chat's
+row, never the machine.
 
 `dashboard/` holds the front end for `mash dash`, a local web
 dashboard (Beads mash-twg6; design mockup linked there). It uses Svelte 5, Vite,

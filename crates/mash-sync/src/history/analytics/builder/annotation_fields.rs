@@ -92,7 +92,7 @@ pub(super) const FIELDS: &[(&str, FieldKind, &[Grain], &str, &str)] = {
             Text,
             &[AnnotationFacts],
             "facet",
-            "goal, outcome, friction or choice.",
+            "goal, outcome, friction, choice or topic (a short phrase in subject naming what the chat was about).",
         ),
         (
             "value",

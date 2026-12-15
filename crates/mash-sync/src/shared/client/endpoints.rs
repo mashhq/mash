@@ -31,6 +31,7 @@ pub enum Endpoint {
     AnnotationCancel,
     AnnotationChat,
     AnnotationCorrect,
+    AnnotationSummarize,
     References,
     View,
     Contexts,
@@ -98,6 +99,7 @@ impl Endpoint {
             Self::AnnotationCancel => "annotations/runs/cancel",
             Self::AnnotationChat => "annotations/chat",
             Self::AnnotationCorrect => "annotations/correct",
+            Self::AnnotationSummarize => "annotations/summarize",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -142,6 +144,10 @@ impl Endpoint {
                 | Self::AnalyticsBuilderQuery
         ) {
             Duration::from_secs(125)
+        } else if matches!(self, Self::AnnotationSummarize) {
+            // Every chapter of one chat is noted, one request at a time,
+            // then the chat: each request has three minutes.
+            Duration::from_secs(1800)
         } else if matches!(self, Self::AnnotationEstimate | Self::AnnotationStart) {
             // A selection's chats are listed and its model service's prices
             // read before the answer.

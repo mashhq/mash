@@ -17,6 +17,12 @@ pub const QUOTE: (usize, usize) = (3, 160);
 pub const MAX_FRICTION: usize = 3;
 /// Choices one chat may name.
 pub const MAX_CHOICES: usize = 6;
+/// Topic phrases one chat may name.
+pub const MAX_TOPICS: usize = 5;
+/// Words of a topic phrase.
+pub const TOPIC_WORDS: (usize, usize) = (2, 6);
+/// Characters of a topic phrase.
+pub const TOPIC: (usize, usize) = (3, 60);
 
 /// The chat's dialogue as the annotator read it: each message's speaker
 /// and its masked text on one line.
@@ -55,6 +61,7 @@ pub fn check_facts(
         ("outcome", 1),
         ("friction", MAX_FRICTION),
         ("choice", MAX_CHOICES),
+        ("topic", MAX_TOPICS),
     ] {
         let found = count(facet);
         if facet == "goal" || facet == "outcome" {
@@ -67,6 +74,11 @@ pub fn check_facts(
     }
     for (index, fact) in facts.iter().enumerate() {
         let field = name(index);
+        if let Claim::Topic { phrase } = &fact.claim {
+            problems.extend(topic_problem(&field, phrase));
+            problems.extend(check_citation(&field, fact, dialogue));
+            continue;
+        }
         problems.extend(check_text(
             &format!("{field}.statement"),
             &fact.statement,
@@ -75,12 +87,31 @@ pub fn check_facts(
         if let Some(subject) = fact.claim.subject() {
             problems.extend(check_text(&format!("{field}.subject"), subject, SUBJECT));
         }
-        problems.extend(citation_problem(&field, fact, dialogue));
+        problems.extend(check_citation(&field, fact, dialogue));
     }
     problems
 }
 
-fn citation_problem(field: &str, fact: &Fact, dialogue: &Dialogue<'_>) -> Option<String> {
+/// What is wrong with a topic phrase: a short noun phrase, plain text.
+pub fn topic_problem(field: &str, phrase: &str) -> Option<String> {
+    if let Some(problem) = check_text(&format!("{field}.phrase"), phrase, TOPIC)
+        .into_iter()
+        .next()
+    {
+        return Some(problem);
+    }
+    let words = phrase.split_whitespace().count();
+    (words < TOPIC_WORDS.0 || words > TOPIC_WORDS.1).then(|| {
+        format!(
+            "{field}.phrase: name the topic in {} to {} words, such as \"delta ingestion protocol\".",
+            TOPIC_WORDS.0, TOPIC_WORDS.1
+        )
+    })
+}
+
+/// What is wrong with one claim's citation, if anything: the quote is the
+/// cited line's own words, and a goal or choice cites who it must.
+pub fn check_citation(field: &str, fact: &Fact, dialogue: &Dialogue<'_>) -> Option<String> {
     let quote = &fact.quote;
     let length = quote.chars().count();
     if length < QUOTE.0 || length > QUOTE.1 || quote.chars().any(char::is_control) {
@@ -100,7 +131,7 @@ fn citation_problem(field: &str, fact: &Fact, dialogue: &Dialogue<'_>) -> Option
             "a line of the person or a prompt",
             &[Speaker::Person, Speaker::Prompt][..],
         )),
-        Claim::Outcome { .. } | Claim::Friction => None,
+        Claim::Outcome { .. } | Claim::Friction | Claim::Topic { .. } => None,
     };
     if let Some((what, speakers)) = wanted
         && !speakers.contains(by)
@@ -126,6 +157,7 @@ mod tests {
             statement: "The person asked for a quieter settings page.".into(),
             message_id: message.into(),
             quote: quote.into(),
+            sources: Vec::new(),
         }
     }
 

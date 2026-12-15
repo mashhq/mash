@@ -335,16 +335,29 @@ operator's `MASH_ANNOTATION_KEY` and writes the revision.
 | `POST /v1/annotations/chat` | A chat's latest annotation with its state, `source` and `revision`, masked. |
 | `POST /v1/annotations/correct` | The person's correction of a chat's latest annotation (`goal`, `outcome`, `remove` a friction or choice fact by its place, or `wrong`), against the `revision` the page read and with an `operation_id`. A different revision answers 409 and nothing changes; a repeated operation ID answers from its receipt. Calls no model. |
 
-A run reads each chat's dialogue lines (`display_projection` of user and
-assistant messages with dialogue, masked and collapsed) and selects them per
-chapter within one 48,000-character budget (`shared/protocol/annotations/input.rs`),
-sends one strict-schema request, checks every claim
-(`shared/protocol/annotations/check.rs`: counts, plain one-line text, the
-cited message is a dialogue line of the chat, a choice cites the person, the
-quote is in it) and allows one correction. The store checks the facts again
-and keeps the annotation only if the chat's fingerprint is the one it read.
-A failed request records the chat as failed and stops the run; nothing is
-retried. A correction (`history/annotations/corrections.rs`) writes the
+A run (`annotations/run.rs`) sends up to the group's `concurrency` chats at
+once, each through two passes (`annotations/writer/`): for every chapter the
+service finds (`found_chapters`) without a note for its boundaries, the
+chapter's dialogue lines by ordinal range (`history/annotations/notes.rs`,
+read under a two-minute statement limit), masked and selected within
+16,000 characters, the person's first, go in one request whose note
+(1 to 4 summary sentences, up to 3 friction moments and 4 choices, each
+citing a line with its words, a choice the person's) is checked and kept at
+once in `chapter_notes`/`chapter_note_items`; then one request over the
+notes alone writes goal, outcome, 2 to 5 topic phrases, the summary and
+chapter titles, whose facts name their note items in `sources`
+(`<chapter's first message>#<ordinal>`). The store checks a note against
+the chapter's lines and an annotation's chain against the notes
+(`store/annotations/checks.rs`) before keeping. Titles and the summary go to
+`chapter_names`/`chapter_summaries` when every chapter has a note.
+Before admitting a chat the run holds back its estimated tokens from the
+monthly limit; it stops for `Failure::{Refused, Credit, Unsupported,
+Limited}` from the model client, five failed chats in a row, or the limit,
+and otherwise records a chat's failure and goes on. Keeps lock the chat's
+row (`annotations::lock_chat`, `FOR SHARE`), not the machine, so ingestion
+of a large source elsewhere does not hold them up. `POST
+/v1/annotations/summarize` is a run of one chat without an estimate token,
+for Summarize. A correction (`history/annotations/corrections.rs`) writes the
 corrected annotation as a row of its own with `source = 'person'` for the same
 annotator, version, model and content, under the machine's write lock and
 with its receipt in `annotation_operations` in the same transaction; `source`
@@ -354,8 +367,9 @@ latest whatever was written after it. A chat marked wrong is a person row with
 status `excluded`. Plans treat a person row for the current content as
 current (or excluded) for every version, so it is not sent again. Forgetting
 the chat deletes its corrections and receipts. Runs, annotations and facts
-are schema 44, corrections schema 51; the analytical views are
-`annotations`, `annotation_facts` and `annotation_runs`, and the builder's
+are schema 44; chapter notes, topic facts, sources and corrections schema 51;
+the analytical views are
+`annotations`, `annotation_facts`, `annotation_runs` and `chapter_notes`, and the builder's
 `annotations` and `annotation_facts` grains, which clients before protocol 5
 are not sent. The dashboard relays these routes at `/api/annotations/*`;
 `/api/annotations/correct` only where it takes the person's decisions (the
