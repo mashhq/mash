@@ -198,6 +198,7 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/insights/documents/month"
             | "/api/insights/documents/chart"
             | "/api/insights/documents/generate"
+            | "/api/insights/documents/question"
             | "/api/insights/documents/writing"
             | "/api/insights/documents/month/generate"
             | "/api/insights/documents/month/writing"

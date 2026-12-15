@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import date
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 import orjson
 from pydantic import Field, field_validator, model_validator
@@ -54,7 +54,31 @@ class ChartSection(Record):
     width: Literal["normal", "wide"] = "normal"
 
 
-Section = Annotated[BuiltinSection | ChartSection, Field(discriminator="type")]
+class QuestionSection(Record):
+    """The person's own question, answered within the report's scope and period.
+
+    The host checks and keeps its plan once written, so it runs again the same
+    way; the runtime stores it unread.
+    """
+
+    type: Literal["question"] = "question"
+    id: SectionId
+    question: Annotated[str, Field(min_length=1, max_length=500)]
+    plan: dict[str, Any] | None = None
+    enabled: bool = True
+    width: Literal["normal", "wide"] = "normal"
+
+    @field_validator("question")
+    @classmethod
+    def asked(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("Write the question.")
+        return value
+
+
+Section = Annotated[
+    BuiltinSection | ChartSection | QuestionSection, Field(discriminator="type")
+]
 
 
 def month_sections() -> list[Section]:

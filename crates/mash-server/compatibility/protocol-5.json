@@ -8088,6 +8088,211 @@
         },
         "type": "object"
       },
+      "QuestionLog": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "default": [],
+            "description": "The chats the answer cites, at most 50, so forgetting one removes\nthe event.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionLoggedChat"
+            },
+            "type": "array"
+          },
+          "cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "elapsed_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QuestionOutcome"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "planned_by": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionPlanner"
+              }
+            ],
+            "description": "Who wrote the plan."
+          },
+          "question": {
+            "type": "string"
+          },
+          "requests": {
+            "description": "Model requests sent.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionLoggedStep"
+            },
+            "type": "array"
+          },
+          "surface": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSurface"
+              }
+            ],
+            "description": "Where it was asked: a report section, Mashy or an agent."
+          }
+        },
+        "required": [
+          "question",
+          "surface",
+          "planned_by",
+          "outcome",
+          "steps",
+          "elapsed_ms",
+          "input_tokens",
+          "output_tokens",
+          "requests"
+        ],
+        "type": "object"
+      },
+      "QuestionLogged": {
+        "description": "What the log took.",
+        "type": "object"
+      },
+      "QuestionLoggedChat": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node": {
+            "description": "The machine that holds it.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "QuestionLoggedStep": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "elapsed_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "figures": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "items": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "method": {
+            "type": "string"
+          },
+          "proxy": {
+            "type": "boolean"
+          },
+          "rung": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "state": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "method",
+          "rung",
+          "state",
+          "items",
+          "figures",
+          "chats",
+          "elapsed_ms",
+          "proxy"
+        ],
+        "type": "object"
+      },
+      "QuestionOutcome": {
+        "oneOf": [
+          {
+            "enum": [
+              "answered"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "Waiting for the person to approve reading chats.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "No plan, or no answer, passed Mash's checks.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionPlanner": {
+        "oneOf": [
+          {
+            "const": "caller",
+            "description": "The calling agent brought the plan.",
+            "type": "string"
+          },
+          {
+            "const": "model",
+            "description": "The configured model wrote it.",
+            "type": "string"
+          },
+          {
+            "const": "kept",
+            "description": "A report section kept it from an earlier run.",
+            "type": "string"
+          },
+          {
+            "const": "reused",
+            "description": "A kept answer was reused; nothing ran.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionSurface": {
+        "enum": [
+          "report",
+          "mashy",
+          "agent"
+        ],
+        "type": "string"
+      },
       "ReadinessState": {
         "enum": [
           "missing",
@@ -14349,6 +14554,62 @@
               }
             },
             "description": "How many events a clear deleted."
+          }
+        }
+      }
+    },
+    "/v1/usage/question": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionLog"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionLogged"
+                }
+              }
+            },
+            "description": "What the log took."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

@@ -42,6 +42,7 @@ pub(super) async fn run(
             | documents::ReportSection::Builtin { id, enabled, .. } => {
                 *enabled && *id == request.section_id
             }
+            documents::ReportSection::Question { .. } => false,
         })
         .ok_or_else(|| AppError::usage("Choose an enabled chart in this report."))?;
     let plan = match (section, request.hour) {
@@ -55,6 +56,9 @@ pub(super) async fn run(
         (_, Some(_)) => return Err(AppError::usage("Only an activity chart has hourly chats.")),
         (documents::ReportSection::Chart { definition, .. }, None) => plan(prepared, definition)?,
         (documents::ReportSection::Builtin { kind, .. }, None) => builtins::plan(prepared, *kind)?,
+        (documents::ReportSection::Question { .. }, None) => {
+            return Err(AppError::usage("A question section is not a chart."));
+        }
     };
     // Chart-specific machine filters may be narrower, with a different revision
     // identity. Check the report's machines before and after the whole read.

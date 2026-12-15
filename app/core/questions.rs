@@ -394,3 +394,22 @@ pub async fn source_of(
 pub fn check(plan: Plan, scope: &QueryScope, time_zone: &str) -> Result<Plan, String> {
     planner::checked(plan, None, scope, time_zone)
 }
+
+/// A report section's kept answer, and whether it is current: the same
+/// question and plan over history unchanged since.
+pub async fn kept(
+    configuration: &ResolvedConfig,
+    key: &str,
+    question: &str,
+    plan: Option<&Plan>,
+    nodes: Option<Vec<String>>,
+) -> Result<Option<(Answer, bool)>, AppError> {
+    let Some(answer) = saved::get(configuration, key).await? else {
+        return Ok(None);
+    };
+    let revision = crate::core::insights::revision(configuration, nodes).await?;
+    let current = answer.source_revision.as_deref() == Some(revision.as_str())
+        && answer.question == question
+        && plan.is_none_or(|plan| *plan == answer.plan);
+    Ok(Some((answer, current)))
+}

@@ -161,6 +161,19 @@ pub enum ReportSection {
         #[serde(default)]
         width: ReportSectionWidth,
     },
+    /// The person's own question, answered within the report's scope and
+    /// period. Its plan is kept once written, so running it again is cheap
+    /// and repeatable; a changed question is planned anew.
+    Question {
+        id: String,
+        question: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        plan: Option<crate::core::questions::Plan>,
+        #[serde(default = "enabled")]
+        enabled: bool,
+        #[serde(default)]
+        width: ReportSectionWidth,
+    },
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

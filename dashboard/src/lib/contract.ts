@@ -532,6 +532,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/documents/question": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read or answer a report's own-question section within its scope and period. Reading calls no model. Answering needs consent, plans with the configured model once and keeps the plan in the report, runs the cheapest steps that can answer, and waits for an approved estimate before any model reads chats. */
+        post: operations["postApiInsightsDocumentsQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/documents/read": {
         parameters: {
             query?: never;
@@ -5443,6 +5460,319 @@ export interface components {
             prompt: string;
             text: string;
         };
+        QuestionAggregate: {
+            alias: string;
+            /**
+             * @description The field; null to count rows.
+             * @default null
+             */
+            field: string | null;
+            op: components["schemas"]["QuestionAggregateOp"];
+        };
+        /** @enum {string} */
+        QuestionAggregateOp: "count" | "count_distinct" | "sum" | "mean" | "max" | "min";
+        QuestionAnswer: {
+            /** @description What the derived fields the steps read cover of the scope's chats. */
+            coverage: components["schemas"]["FieldCoverage"][];
+            /** Format: uint64 */
+            elapsed_ms: number;
+            /**
+             * @description How the answer was made, one line per rung it rests on, cheapest
+             *     first, such as "Counted from 41 chats" or "A model's reading of 12
+             *     chats".
+             */
+            how: components["schemas"]["QuestionHow"][];
+            /**
+             * @description The written answer, each part citing what it rests on; empty when
+             *     the caller reads the evidence itself, or nothing has run yet.
+             */
+            parts: components["schemas"]["QuestionPart"][];
+            /**
+             * @description Reading chats with a model is waiting for the person to approve this
+             *     estimate; nothing a model would read has been sent.
+             */
+            pending?: components["schemas"]["QuestionEstimate"] | null;
+            plan: components["schemas"]["QuestionPlan"];
+            question: string;
+            /**
+             * @description A kept answer to the same question over the same scope, reused
+             *     because history has not changed since; nothing ran.
+             * @default false
+             */
+            reused: boolean;
+            scope: components["schemas"]["QueryScope"];
+            /** @description The history revision the lookups read. */
+            source_revision?: string | null;
+            spend: components["schemas"]["QuestionSpend"];
+            steps: components["schemas"]["QuestionStepResult"][];
+            /** @description What the question needs that history does not record. */
+            unrecorded: string[];
+        };
+        /** @description A message, or a memory record, an answer rests on. */
+        QuestionCitation: {
+            chat_id?: string | null;
+            message_id?: string | null;
+            /** @description The machine that holds it, to open it. */
+            node?: string | null;
+            quote?: string | null;
+            record_id?: string | null;
+            source_id: string;
+        };
+        /** @description What reading chats with a model would take, before it is approved. */
+        QuestionEstimate: {
+            /** Format: uint64 */
+            characters: number;
+            /** Format: uint64 */
+            chats: number;
+            /**
+             * Format: double
+             * @description US dollars, where the model service lists its prices.
+             */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            input_tokens: number;
+            /** Format: uint64 */
+            output_tokens: number;
+            /** @description Approve by sending it back with the same question, scope and plan. */
+            token: string;
+        };
+        /** @enum {string} */
+        QuestionFacet: "goal" | "outcome" | "friction" | "choice" | "topic";
+        QuestionFieldFilter: {
+            field: string;
+            /** @description The values kept; a value ending in `*` keeps those starting with it. */
+            values: string[];
+        };
+        QuestionFigure: {
+            /** @description How an answer cites it, such as `f3`. */
+            handle: string;
+            /** @description What was counted, and for which group. */
+            label: string;
+            unit: string;
+            /** Format: double */
+            value: number;
+        };
+        QuestionGroup: {
+            /** Format: uint64 */
+            chats: number;
+            /** @description The figure that holds its size in chats. */
+            figure: string;
+            /** @description The handles of its items, most typical first. */
+            items: string[];
+            /** @description Words the group's phrases share most. */
+            label: string;
+        };
+        QuestionHow: {
+            /**
+             * Format: uint64
+             * @description The distinct chats this rung's evidence comes from.
+             */
+            chats: number;
+            label: string;
+            /** @description Whether it stands in for what was asked; see the steps' `proxy`. */
+            proxy: boolean;
+            /** Format: uint8 */
+            rung: number;
+        };
+        QuestionItem: {
+            /** @description When it was written or said, as the view gives it. */
+            at?: string | null;
+            chat_id?: string | null;
+            /** @description How an answer cites it, such as `e12`. */
+            handle: string;
+            /** @description What it is: a facet, a note kind, summary, memory or line. */
+            kind: string;
+            message_id?: string | null;
+            /** @description The machine that holds it, to open it. */
+            node?: string | null;
+            quote?: string | null;
+            record_id?: string | null;
+            source_id: string;
+            /** @description Stale when the chat changed after it was written. */
+            state?: string | null;
+            text: string;
+            value?: string | null;
+        };
+        /** @description One lookup from the fixed set. */
+        QuestionMethod: {
+            /** @constant */
+            kind: "memory";
+            words: string[];
+        } | {
+            aggregates: components["schemas"]["QuestionAggregate"][];
+            /** @description Each keeps rows whose field is one of the values. */
+            filters: components["schemas"]["QuestionFieldFilter"][];
+            /**
+             * @description The grain; null for the measures' own.
+             * @default null
+             */
+            grain: components["schemas"]["AnalyticsBuilderGrain"] | null;
+            /** @description Fields to group by. */
+            group_by: string[];
+            /** @constant */
+            kind: "measure";
+            /**
+             * Format: uint32
+             * @description Rows kept, largest first by the first measure; at most 50.
+             */
+            limit: number;
+            /** @description Catalogue measure names. */
+            measures: string[];
+            /**
+             * @description Group by day, week or month of the grain's time; null for none.
+             * @default null
+             */
+            per: components["schemas"]["AnalyticsBuilderTimeBucket"] | null;
+        } | {
+            /**
+             * @description Only the chats an earlier step found.
+             * @default null
+             */
+            chats_from: string | null;
+            facet: components["schemas"]["QuestionFacet"];
+            /** @constant */
+            kind: "facts";
+            /**
+             * @description A goal category, an outcome, or a choice's kind; null for any.
+             * @default null
+             */
+            value: string | null;
+            words: string[];
+        } | {
+            /** @default null */
+            chats_from: string | null;
+            /** @constant */
+            kind: "notes";
+            /** @default null */
+            note: components["schemas"]["QuestionNoteKind"] | null;
+            words: string[];
+        } | {
+            /** @default null */
+            chats_from: string | null;
+            /** @constant */
+            kind: "summaries";
+            words: string[];
+        } | {
+            /** @constant */
+            kind: "topics";
+            words: string[];
+        } | {
+            /** @constant */
+            kind: "group";
+            of: string;
+        } | {
+            anchor: string[];
+            /** @constant */
+            kind: "sequence";
+            of: string;
+        } | {
+            /** @constant */
+            kind: "read";
+            of: string[];
+        } | {
+            /** Format: uint32 */
+            chats: number;
+            /** @default null */
+            chats_from: string | null;
+            /** @constant */
+            kind: "read_chats";
+        } | {
+            /** @constant */
+            kind: "unrecorded";
+            what: string;
+        };
+        /** @enum {string} */
+        QuestionNoteKind: "sentence" | "friction" | "choice";
+        QuestionPart: {
+            citations: components["schemas"]["QuestionCitation"][];
+            /** @description The figures, by handle, its numbers come from. */
+            figures: string[];
+            /**
+             * Format: uint8
+             * @description The highest rung of what it cites.
+             */
+            rung: number;
+            text: string;
+        };
+        QuestionPattern: {
+            /** Format: uint64 */
+            chats: number;
+            /** @description Items that show it, one per step, from one chat. */
+            example: string[];
+            /** @description The figure that holds how many chats show it. */
+            figure: string;
+            /** @description The groups' labels, in the order they recur. */
+            steps: string[];
+        };
+        QuestionPlan: {
+            /**
+             * @description The pieces of evidence the question needs, in ladder order: each
+             *     from the cheapest rung that can supply it, a later step reading what
+             *     earlier ones found.
+             */
+            steps: components["schemas"]["QuestionStep"][];
+        };
+        QuestionSpend: {
+            /** Format: double */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            input_tokens: number;
+            /** Format: uint64 */
+            output_tokens: number;
+            /**
+             * Format: uint32
+             * @description Model requests sent.
+             */
+            requests: number;
+        };
+        QuestionStep: {
+            /**
+             * @description A short name later steps refer to: lowercase letters, digits and
+             *     underscores, starting with a letter.
+             */
+            id: string;
+            method: components["schemas"]["QuestionMethod"];
+            /** @description The piece of evidence this step supplies, in a few words. */
+            need: string;
+            /**
+             * @description When what is measured stands in for what was asked (time running
+             *     test commands for time spent on tests), what it stands in for and
+             *     how; null when it measures the thing itself.
+             * @default null
+             */
+            proxy: string | null;
+        };
+        QuestionStepResult: {
+            /**
+             * Format: uint64
+             * @description The distinct chats its results come from.
+             */
+            chats: number;
+            /** Format: uint64 */
+            elapsed_ms: number;
+            /** @description Numbers, each from a query, with a handle. */
+            figures: components["schemas"]["QuestionFigure"][];
+            /** @description Groups of similar phrases (rung 2). */
+            groups?: components["schemas"]["QuestionGroup"][];
+            id: string;
+            /** Format: uint64 */
+            input_tokens: number;
+            /** @description Rows of text, each with a handle an answer cites it by. */
+            items: components["schemas"]["QuestionItem"][];
+            method: string;
+            /** Format: uint64 */
+            output_tokens: number;
+            /** @description Ordered steps that recur (rung 2). */
+            patterns?: components["schemas"]["QuestionPattern"][];
+            proxy?: string | null;
+            reason?: string | null;
+            /** Format: uint8 */
+            rung: number;
+            state: components["schemas"]["QuestionStepState"];
+            /** @description Whether a cap cut what was found. */
+            truncated: boolean;
+        };
+        QuestionStepState: ("done" | "failed") | "waiting" | "yours";
         QueueParams: {
             /**
              * @description Only how many there are, without the records.
@@ -6017,6 +6347,38 @@ export interface components {
             month: string;
             time_zone: string;
         };
+        /** @description A question section's answer and where it stands. */
+        ReportQuestionAnswer: {
+            answer?: components["schemas"]["QuestionAnswer"] | null;
+            /**
+             * Format: uint64
+             * @description The report's revision now: one more when the plan was just kept.
+             */
+            revision: number;
+            /**
+             * @description `none` before it is first answered; `stale` when the question, plan
+             *     or history changed since.
+             */
+            state: components["schemas"]["ReportQuestionState"];
+        };
+        ReportQuestionRequest: {
+            /** @description The token of the estimate the person approved for reading chats. */
+            approved?: string | null;
+            /**
+             * @description The person agreed to send the question and what the steps find to
+             *     their configured model service.
+             */
+            consent: boolean;
+            /** Format: uint64 */
+            expected_revision: number;
+            expected_scope_key: string;
+            id: string;
+            /** @description False reads the kept answer; true answers the question now. */
+            run: boolean;
+            section_id: string;
+        };
+        /** @enum {string} */
+        ReportQuestionState: "none" | "current" | "stale";
         ReportResult: components["schemas"]["ResultSet"] | components["schemas"]["Result"];
         ReportScope: {
             agents?: components["schemas"]["Provider"][] | null;
@@ -6050,6 +6412,16 @@ export interface components {
             id: string;
             /** @constant */
             type: "chart";
+            /** @default normal */
+            width: components["schemas"]["ReportSectionWidth"];
+        } | {
+            /** @default true */
+            enabled: boolean;
+            id: string;
+            plan?: components["schemas"]["QuestionPlan"] | null;
+            question: string;
+            /** @constant */
+            type: "question";
             /** @default normal */
             width: components["schemas"]["ReportSectionWidth"];
         };
@@ -9111,6 +9483,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportSectionWriting"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocumentsQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQuestionRequest"];
+            };
+        };
+        responses: {
+            /** @description A question section's answer and where it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportQuestionAnswer"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

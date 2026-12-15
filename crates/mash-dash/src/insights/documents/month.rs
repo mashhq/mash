@@ -112,7 +112,7 @@ fn written(prepared: &PreparedDocument) -> Vec<ReportSectionKind> {
         .iter()
         .filter_map(|section| match section {
             ReportSection::Builtin { id, .. } => generate::kind(prepared, id).ok(),
-            ReportSection::Chart { .. } => None,
+            ReportSection::Chart { .. } | ReportSection::Question { .. } => None,
         })
         .collect()
 }

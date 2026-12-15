@@ -37,6 +37,7 @@ pub struct QuestionLog {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionLoggedChat")]
 pub struct LoggedChat {
     /// The machine that holds it.
     pub node: String,
@@ -45,6 +46,7 @@ pub struct LoggedChat {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "QuestionSurface")]
 pub enum Surface {
     Report,
     Mashy,
@@ -53,6 +55,7 @@ pub enum Surface {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "QuestionPlanner")]
 pub enum Planner {
     /// The calling agent brought the plan.
     Caller,
@@ -66,6 +69,7 @@ pub enum Planner {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
+#[schemars(rename = "QuestionOutcome")]
 pub enum Outcome {
     Answered,
     /// Waiting for the person to approve reading chats.
@@ -76,6 +80,7 @@ pub enum Outcome {
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionLoggedStep")]
 pub struct LoggedStep {
     pub method: String,
     pub rung: u8,

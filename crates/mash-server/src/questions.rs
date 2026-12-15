@@ -12,6 +12,7 @@ use mash_app::shared::protocol::questions::{Outcome as Answered, QuestionLog};
 
 /// What the log took.
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "QuestionLogged")]
 pub(crate) struct Logged {}
 
 pub(super) async fn log(
