@@ -70,14 +70,8 @@ async fn postgres_a_cited_summary_is_kept_replaced_and_forgotten_with_its_chat()
             .await
             .unwrap()
     );
-    assert!(
-        store
-            .chapter_names(&identity, "chat")
-            .await
-            .unwrap()
-            .sentences
-            .is_empty()
-    );
+    let left = store.chapter_names(&identity, "chat").await.unwrap();
+    assert_eq!(left.sentences.len(), 0);
     assert!(
         store
             .keep_chapter_names(&identity, "chat", keep(sentences))
