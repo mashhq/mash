@@ -196,3 +196,46 @@ async fn delivery_one_agents_earlier_reading_rereads_only_its_sources() {
         0
     );
 }
+
+/// Sources parsed at once keep the pass's tracing context: each parse's
+/// span reaches the subscriber the pass runs under.
+#[tokio::test]
+async fn delivery_parallel_parses_are_traced_under_the_pass() {
+    use tracing::instrument::WithSubscriber as _;
+    let (config, _, _) = ordering_service().await;
+    let root = tempfile::tempdir().unwrap();
+    let history = root.path().join("history");
+    std::fs::create_dir(&history).unwrap();
+    for name in ["one", "two", "three"] {
+        claude_session(&history, name, "hello");
+    }
+    let options = IndexOptions {
+        providers: [(crate::provider::Provider::ClaudeCode, vec![history])]
+            .into_iter()
+            .collect(),
+        roots_are_authoritative: true,
+        since_days: None,
+        reach: mash_silver::discovery::Reach::Everything,
+    };
+    let policy = Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+        parallel_reads: 3,
+    };
+    let (bytes, dispatcher) = mash_search::observability::test_support::capture();
+    let queue = root.path().join("queue");
+    run(&config, &queue, options, policy)
+        .with_subscriber(dispatcher)
+        .await
+        .unwrap();
+    let output = String::from_utf8(bytes.lock().unwrap().clone()).unwrap();
+    let parses = output
+        .lines()
+        .filter(|line| {
+            serde_json::from_str::<serde_json::Value>(line).unwrap()["span"]["name"]
+                == "parse_source"
+        })
+        .count();
+    assert!(parses >= 3, "{output}");
+}

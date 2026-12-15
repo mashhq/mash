@@ -25,6 +25,16 @@ pub mod views;
 pub async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, AppError> + Send + 'static,
 ) -> Result<T, AppError> {
+    spawn_blocking(work)
+        .await
+        .map_err(|_| AppError::internal("blocking worker failed"))?
+}
+
+/// Starts `work` on a blocking thread with the caller's progress sink, model
+/// cache and tracing context, for a caller that runs several at once.
+pub fn spawn_blocking<T: Send + 'static>(
+    work: impl FnOnce() -> T + Send + 'static,
+) -> tokio::task::JoinHandle<T> {
     let sink = progress::current_sink();
     let indexer_cache = semantic::indexer::current();
     let context = observability::ThreadContext::capture();
@@ -35,6 +45,4 @@ pub async fn blocking<T: Send + 'static>(
             })
         })
     })
-    .await
-    .map_err(|_| AppError::internal("blocking worker failed"))?
 }

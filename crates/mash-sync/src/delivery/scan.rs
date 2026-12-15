@@ -34,6 +34,8 @@ pub struct Policy {
 }
 
 /// A source being parsed on a blocking worker, in the order it is queued.
+/// Each runs with the pass's tracing context and progress sink, as the
+/// pass's other blocking steps do.
 type Parsing = tokio::task::JoinHandle<(HistorySource, Result<Parsed, AppError>)>;
 
 pub async fn run(
@@ -164,7 +166,7 @@ impl Pass {
                                 .await?;
                         }
                         Planned::Parse(parse) => {
-                            parsing.push_back(tokio::task::spawn_blocking(move || {
+                            parsing.push_back(mash_search::spawn_blocking(move || {
                                 (history, parse.run())
                             }));
                         }
