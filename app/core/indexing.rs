@@ -13,13 +13,72 @@ pub(super) async fn run(
     configuration: &ResolvedConfig,
     request: IndexRequest,
 ) -> Result<IndexResponse, AppError> {
-    let server = required_shared(configuration)?;
     let options = resolve_index_options(
         configuration,
         &request.provider,
         request.since_days,
         request.all_history,
     )?;
+    let reread = request.full || request.reading == super::Reading::Everything;
+    deliver(configuration, options, reread).await
+}
+
+/// Index only the histories that hold `sessions`, whatever their age; every
+/// configured history when none is found here, so a session whose files are
+/// named otherwise is still published, by the whole pass. Its scans are not
+/// authoritative, so they remove nothing they did not read.
+#[tracing::instrument(name = "index_sessions", skip_all)]
+pub(super) async fn sessions(
+    configuration: &ResolvedConfig,
+    sessions: std::collections::BTreeSet<String>,
+) -> Result<IndexResponse, AppError> {
+    let providers = configuration.providers.clone();
+    let found = crate::blocking(move || Ok(session_roots(&providers, &sessions))).await?;
+    if found.is_empty() {
+        return run(configuration, IndexRequest::default()).await;
+    }
+    let options = history::IndexOptions {
+        providers: found,
+        roots_are_authoritative: false,
+        since_days: None,
+    };
+    deliver(configuration, options, false).await
+}
+
+/// Each configured agent's files that hold one of `sessions`. An agent whose
+/// histories cannot be read here is left out; a whole pass reports why.
+fn session_roots(
+    providers: &crate::provider::ProviderRoots,
+    sessions: &std::collections::BTreeSet<String>,
+) -> crate::provider::ProviderRoots {
+    let mut found = crate::provider::ProviderRoots::new();
+    for (&provider, roots) in providers {
+        let mut paths = Vec::new();
+        for session in sessions {
+            match history::discovery::session_paths(provider, roots, session) {
+                Ok(held) => paths.extend(held),
+                Err(error) => tracing::warn!(
+                    provider = provider.as_str(),
+                    error = %error.error.message,
+                    "could not look for the cited session"
+                ),
+            }
+        }
+        paths.sort();
+        paths.dedup();
+        if !paths.is_empty() {
+            found.insert(provider, paths);
+        }
+    }
+    found
+}
+
+async fn deliver(
+    configuration: &ResolvedConfig,
+    options: history::IndexOptions,
+    reread: bool,
+) -> Result<IndexResponse, AppError> {
+    let server = required_shared(configuration)?;
     let directory = configuration
         .path
         .parent()
@@ -34,7 +93,7 @@ pub(super) async fn run(
         mash_sync::delivery::scan::Policy {
             attachments: configuration.attachments.clone(),
             redaction: configuration.redaction.publication(),
-            reread: request.full || request.reading == super::Reading::Everything,
+            reread,
         },
     )
     .await?;

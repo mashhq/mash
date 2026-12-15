@@ -14,6 +14,7 @@ mod cursor;
 mod custom;
 mod custom_window;
 mod opencode;
+mod session_save;
 
 struct Fixture {
     service: Service,

@@ -328,8 +328,8 @@ impl Change {
         }
     }
 
-    /// Session citations are found in history, which may need ingesting first.
-    pub fn has_session_citations(&self) -> bool {
+    /// Sessions cited by `session_id`: found in history, which may need ingesting first.
+    pub fn cited_sessions(&self) -> std::collections::BTreeSet<&str> {
         match self {
             Self::Create { evidence, .. }
             | Self::Revise { evidence, .. }
@@ -337,8 +337,9 @@ impl Change {
             | Self::Confirm { evidence, .. }
             | Self::Review { evidence, .. } => evidence
                 .iter()
-                .any(|citation| citation.session_id.is_some()),
-            Self::Link { .. } | Self::Forget { .. } => false,
+                .filter_map(|citation| citation.session_id.as_deref())
+                .collect(),
+            Self::Link { .. } | Self::Forget { .. } => std::collections::BTreeSet::new(),
         }
     }
 }

@@ -1,4 +1,4 @@
-use super::{Wait, wait_for_owner};
+use super::{Bound, wait_for_owner};
 use crate::core::{Operation, Request, Response, execute, service_tests::paths};
 use crate::records::{
     self,
@@ -18,16 +18,21 @@ fn receipt() -> records::Receipt {
         .unwrap()
 }
 
-const SHORT: Wait = Wait {
+const SHORT: Bound = Bound {
     total: Duration::from_secs(10),
     interval: Duration::from_secs(1),
 };
+
+fn deadline() -> tokio::time::Instant {
+    tokio::time::Instant::now() + SHORT.total
+}
 
 #[tokio::test(start_paused = true)]
 async fn waiting_for_the_queue_owner_resends_until_the_session_is_published() {
     let sent = AtomicUsize::new(0);
     let result = wait_for_owner(
         Refusal::new(0, Problem::SessionNotIndexed),
+        deadline(),
         SHORT,
         || async {
             match sent.fetch_add(1, Ordering::SeqCst) {
@@ -48,6 +53,7 @@ async fn waiting_stops_at_another_refusal_and_at_its_bound() {
     let sent = AtomicUsize::new(0);
     let error = wait_for_owner(
         Refusal::new(0, Problem::SessionNotIndexed),
+        deadline(),
         SHORT,
         || async {
             sent.fetch_add(1, Ordering::SeqCst);
@@ -66,6 +72,7 @@ async fn waiting_stops_at_another_refusal_and_at_its_bound() {
     let sent = AtomicUsize::new(0);
     let error = wait_for_owner(
         Refusal::new(2, Problem::SessionNotIndexed),
+        deadline(),
         SHORT,
         || async {
             sent.fetch_add(1, Ordering::SeqCst);
@@ -182,10 +189,14 @@ async fn a_session_citation_waits_for_the_watcher_that_owns_the_upload_queue() {
         mash_model::file_lock::FileLock::try_exclusive(std::fs::File::create(lock).unwrap())
             .unwrap()
             .unwrap();
-    let result = execute(Request {
-        paths: paths(root.path(), address),
-        operation: mutation(),
-    })
+    let (progress, mut events) = tokio::sync::mpsc::channel(64);
+    let result = crate::progress::scope(
+        progress,
+        execute(Request {
+            paths: paths(root.path(), address),
+            operation: mutation(),
+        }),
+    )
     .await
     .unwrap();
     assert!(matches!(result, Response::RecordMutation(_)));
@@ -193,6 +204,16 @@ async fn a_session_citation_waits_for_the_watcher_that_owns_the_upload_queue() {
     assert!(
         root.path().join(crate::watch::request::NAME).is_file(),
         "the save asks the watcher for a pass now"
+    );
+    events.close();
+    let mut phases = Vec::new();
+    while let Some(event) = events.recv().await {
+        phases.push(event.phase);
+    }
+    assert_eq!(
+        phases,
+        [crate::progress::Phase::WaitingForIndex],
+        "a client asking for progress hears that the save waits"
     );
     drop(leader);
     drop(queue);

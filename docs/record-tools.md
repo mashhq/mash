@@ -228,11 +228,14 @@ ID. Mash cites the latest message in that session containing the quote:
 ```
 
 The session's message must be in history. When it is not yet, Mash indexes
-this computer's histories first; when another process already does that,
-such as `mash index --watch`, it sends the change again for up to 45 seconds
-while that process publishes the session, then reports that the message is
-not in history yet. Try again a few minutes later, or cite the message by
-`message_id`.
+that session first: only the history files that hold it, found by the
+session's ID (every history, when none is named after it). When another
+process already indexes, such as `mash index --watch`, Mash sends the change
+again while that process publishes the session. Either way it waits at most
+40 seconds, reporting progress to a client that asked for it, then answers a
+retryable error that says why. Indexing a long session can take longer,
+especially after an upgrade that reads history again; it goes on after the
+answer, so try again a minute later, or cite the message by `message_id`.
 
 A quote must be the message's own words. Line breaks and runs of spaces may
 differ, so a quote may join two lines with one space; letters, case and

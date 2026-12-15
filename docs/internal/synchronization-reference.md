@@ -18,10 +18,24 @@ most five minutes. Agent histories change for as long as an agent is working,
 so without the rest a busy machine would index without pause. Existing provider and age settings still apply. `--full` cannot be combined with `--watch`.
 
 A memory save citing its own session by `session_id`, refused because the
-session's message is not in history yet while another process owns the upload
-queue, asks a leading watcher for a pass at once: it writes the empty file
-`ingestion.pass-request` beside the configuration and keeps resending its change
-(every 3 seconds, for at most 45). The save never writes the upload queue. The
+session's message is not in history yet, indexes that session itself when no
+other process owns the upload queue: a pass over only the files holding it
+(`discovery::session_paths`: a transcript named after the session, or the
+store that keeps it with that agent's other sessions), with scans that are not
+authoritative, so they remove nothing they did not read. It reads every
+history when no file names the session. The pass is a task of its own: the
+save waits for it at most 40 seconds from the first refusal, reporting
+progress every 3, then answers a retryable `index_busy` error saying the
+session is still being indexed, while the pass goes on in that process and
+leaves the queue as a finished pass does. A save asked again meanwhile finds
+the queue owned and waits for that pass as for any other owner. Should the
+process end first, the queue keeps what it had sealed, as after any
+interruption.
+
+When another process owns the upload queue, the save asks a leading watcher
+for a pass at once: it writes the empty file `ingestion.pass-request` beside
+the configuration and keeps resending its change every 3 seconds, within the
+same 40 seconds. That save never writes the upload queue. The
 watcher sees the file through its watch on the configuration's directory and
 starts an ordinary incremental pass without waiting out its rest, deleting the
 file just before the pass reads histories, so a request written before that is
@@ -30,7 +44,7 @@ any number of them come to one more pass, which starts 2 seconds after the
 last pass ended, or, when a request started that pass too, no sooner than its
 length, so requests keep the watcher indexing at most half the time. A request is
 written only while a watcher leads, so nothing is left for a hook-started
-`mash index`; with no other process owning the queue, the save indexes itself.
+`mash index`.
 
 One watcher leads for each configured client state. It holds an OS advisory
 lock while watching. Other watchers remain in standby and retry leadership.

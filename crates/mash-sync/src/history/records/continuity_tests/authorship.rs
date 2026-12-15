@@ -121,7 +121,10 @@ async fn postgres_records_notes_and_session_citations_require_current_user_evide
             ..citation("later")
         }];
     }
-    assert!(request.change.has_session_citations());
+    assert_eq!(
+        request.change.cited_sessions(),
+        std::collections::BTreeSet::from(["native-session"])
+    );
     let saved = store.mutate_record(&identity, &request).await.unwrap();
     let record = store
         .get_record(
