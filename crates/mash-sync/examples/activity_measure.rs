@@ -17,6 +17,9 @@ async fn main() {
     let result = match arguments.first().map(String::as_str) {
         Some("migrate") => HistoryStore::open(&arguments[1]).await.map(|_| ()),
         Some("measure") => measure(&arguments[1], &arguments[2]).await,
+        Some("statements") => {
+            statements(&arguments[1], &arguments[2], &arguments[3], &arguments[4]).await
+        }
         Some("explain") => {
             explain(&arguments[1], &arguments[2], &arguments[3], &arguments[4]).await
         }
@@ -103,7 +106,9 @@ async fn measure(url: &str, reader: &str) -> Result<(), mash_model::AppError> {
         ] {
             let mut body = body;
             body["version"] = 1.into();
-            body["session"] = serde_json::json!({"idle_minutes": idle});
+            if f64::to_bits(idle) != 30.0_f64.to_bits() {
+                body["session"] = serde_json::json!({"idle_minutes": idle});
+            }
             body["limits"] = serde_json::json!({"max_rows": 100_000, "max_bytes": 16_000_000, "timeout_ms": 120_000});
             if let Some(selection) = &selection {
                 body["selection"] = selection.clone();
@@ -244,4 +249,53 @@ async fn explain(
         println!("{row}");
     }
     session.finish().await
+}
+
+/// `statements URL READER_URL DAYS FILE`: each `NAME<TAB>SQL` line of FILE,
+/// written against the scoped relations with `$1` the group and `$2` the
+/// context, explained as the restricted reader runs it; timings only.
+async fn statements(
+    url: &str,
+    reader: &str,
+    days: &str,
+    file: &str,
+) -> Result<(), mash_model::AppError> {
+    use sqlx::Arguments;
+    let store = HistoryStore::open_with_analytics(url, reader).await?;
+    let nodes: Vec<String> = ["ares", "dev-macbook", "personal-macbook", "xenia"]
+        .into_iter()
+        .map(str::to_owned)
+        .collect();
+    let days: i64 = days.parse().unwrap_or(0);
+    let selection =
+        (days > 0).then(|| serde_json::json!({"start": END_MS - days * DAY, "end": END_MS}));
+    let context = serde_json::json!({"nodes": nodes, "selection": selection});
+    let scope = include_str!("../src/history/analytics/scope.sql");
+    let text = std::fs::read_to_string(file).expect("statements file");
+    for line in text.lines().filter(|line| !line.trim().is_empty()) {
+        let (name, body) = line.split_once('\t').expect("NAME<TAB>SQL");
+        let mut arguments = sqlx::postgres::PgArguments::default();
+        arguments.add("bench").expect("bind");
+        arguments.add(sqlx::types::Json(&context)).expect("bind");
+        let sql = format!("EXPLAIN (ANALYZE, COSTS OFF) {scope} {body}");
+        let mut session = store.analytics_session("bench", &nodes, 120_000).await?;
+        if std::env::var_os("NO_NESTLOOP").is_some() {
+            sqlx::query("SELECT set_config('enable_nestloop','off',true)")
+                .execute(session.connection())
+                .await
+                .expect("setting");
+        }
+        let rows: Vec<String> = sqlx::query_scalar_with(sqlx::AssertSqlSafe(sql), arguments)
+            .fetch_all(session.connection())
+            .await
+            .expect("explain");
+        let time = rows
+            .iter()
+            .find(|row| row.starts_with("Execution Time"))
+            .cloned()
+            .unwrap_or_default();
+        println!("{name}\t{time}");
+        session.finish().await?;
+    }
+    Ok(())
 }

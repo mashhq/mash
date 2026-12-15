@@ -96,6 +96,7 @@ impl HistoryStore {
             .await
             .map_err(|error| failure::explain(error, &sent))?;
         let columns = output::columns(statement.columns())?;
+        let planner = provenance::hashed(transaction).await?;
         let mut provenance = provenance::read(transaction, group, context, request).await?;
         provenance.coverage = super::derived_coverage::read(
             transaction,
@@ -111,6 +112,7 @@ impl HistoryStore {
             provenance,
             warnings: provenance::warnings(transaction, group, context).await?,
         };
+        provenance::restore(transaction, &planner).await?;
         let mut bytes = serde_json::to_vec(&result)
             .map_err(|_| AppError::internal("analytical result could not be encoded"))?
             .len();

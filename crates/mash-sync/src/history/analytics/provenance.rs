@@ -3,6 +3,32 @@ use super::{Revision, Source};
 use crate::{AppError, history::database};
 use sqlx::{AssertSqlSafe, PgConnection, types::Json};
 
+/// Plan the statements that follow with hash joins, returning the setting to
+/// restore. Their scoped chats are estimated at a few rows, and a nested loop
+/// then compares every candidate message with every chat: an undated count
+/// that takes 20 ms took 2.9 s whenever the planner chose one.
+pub(super) async fn hashed(connection: &mut PgConnection) -> Result<String, AppError> {
+    let before: String = sqlx::query_scalar("SELECT current_setting('enable_nestloop')")
+        .fetch_one(&mut *connection)
+        .await
+        .map_err(database)?;
+    sqlx::query("SELECT set_config('enable_nestloop','off',true)")
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    Ok(before)
+}
+
+/// Restore the planner setting `hashed` returned.
+pub(super) async fn restore(connection: &mut PgConnection, before: &str) -> Result<(), AppError> {
+    sqlx::query("SELECT set_config('enable_nestloop',$1,true)")
+        .bind(before)
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
+    Ok(())
+}
+
 pub(super) async fn read(
     connection: &mut PgConnection,
     group: &str,

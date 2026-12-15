@@ -295,8 +295,14 @@ marker discarded by an earlier parser.
 The service exposes schema, catalog, source, revision and query operations.
 SQL executes through a separate restricted reader pool over versioned masked
 logical views. Authorization is bound to protected backend context before
-execution. Parameterized queries are read-only and have bounded execution,
-rows and output bytes.
+execution; that context lives in an unlogged table (`mash.analytics_context`,
+schema 50), since its rows last one request and a synchronous commit of each
+made requests wait on disk flushes. Parameterized queries are read-only and
+have bounded execution, rows and output bytes. The statements every request
+runs for its provenance (source revisions, undated messages, coverage of
+derived fields, the NUL warning) are planned with hash joins: their scoped
+chats are estimated at a few rows, and a nested loop then compared every
+candidate message with every chat, an undated count of 20 ms taking 2.9 s.
 
 Results include selected source identities, revisions and coverage. The Python
 SDK requests bounded canonical datasets for numerical work and rendering.

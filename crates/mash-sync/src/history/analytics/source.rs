@@ -100,6 +100,7 @@ impl HistoryStore {
             let transaction = session.connection();
             let mut result = read(transaction, &identity.group_id, &context).await?;
             result.scope = request.selection.as_ref().map(super::Selection::scope);
+            let planner = provenance::hashed(transaction).await?;
             result.warnings =
                 provenance::warnings(transaction, &identity.group_id, &context).await?;
             if request
@@ -118,6 +119,7 @@ impl HistoryStore {
                 )
                 .await?;
             }
+            provenance::restore(transaction, &planner).await?;
             Reader::validate_output(&result)?;
             session.finish().await?;
             Ok(result)

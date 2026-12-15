@@ -304,6 +304,10 @@ async fn assert_keys_and_checks(store: &HistoryStore, identity: &Identity) {
             "(group_id, partition_key) INCLUDE (node_id, chat_id, id, role, origin, ordinal, created_at, dialogue_characters, content_fingerprint) WHERE has_dialogue",
         ),
         (
+            "message_analytics_nul",
+            "(group_id, node_id, chat_id) WHERE analytical_nul",
+        ),
+        (
             "message_analytics_partition_key_idx",
             "(partition_key DESC)",
         ),
