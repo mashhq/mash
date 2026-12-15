@@ -20,7 +20,7 @@ pub(in crate::insights) async fn write(
     page: &documents::Page,
     kind: ReportSectionKind,
 ) -> Result<document_sections::SectionResult, AppError> {
-    write_bounded(state, page, kind, 24_000, 10).await
+    write_bounded(state, page, kind, 100_000, 10).await
 }
 
 pub(in crate::insights) async fn write_bounded(
@@ -61,7 +61,7 @@ pub(in crate::insights) async fn write_bounded(
     ];
     // Reserve a third for the one possible correction, and charge each round's
     // advertised maximum against this section's allowance, even if it used less.
-    let allowance = assistant.reflection_max_tokens().min(tokens).min(24_000);
+    let allowance = assistant.reflection_max_tokens().min(tokens);
     let correction = allowance / 3;
     let mut remaining = allowance - correction;
     let mut used = 0;

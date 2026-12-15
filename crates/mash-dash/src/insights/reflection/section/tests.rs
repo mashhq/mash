@@ -229,7 +229,7 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
                 .iter()
                 .map(|(_, r)| r["max_tokens"].as_u64().unwrap())
                 .sum::<u64>()
-                <= 24000
+                <= 100_000
         );
         for (_, request) in calls {
             assert_eq!(request["response_format"]["json_schema"]["strict"], true);
@@ -241,6 +241,39 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
             );
         }
     }
+}
+
+#[tokio::test]
+async fn configured_allowance_is_used_for_an_explicit_section_but_month_budget_remains_bounded() {
+    let explicit = fixture(Mode::Writes).await;
+    write(&explicit.dash, &page(), ReportSectionKind::Summary)
+        .await
+        .unwrap();
+    {
+        let requests = explicit.server.requests.lock().unwrap();
+        let (_, first) = requests
+            .iter()
+            .find(|(path, _)| path == "/chat/completions")
+            .unwrap();
+        assert_eq!(first["max_tokens"], 33_333);
+    }
+
+    let monthly = fixture(Mode::Writes).await;
+    super::conversation::write_bounded(
+        &monthly.dash,
+        &page(),
+        ReportSectionKind::Summary,
+        3_000,
+        0,
+    )
+    .await
+    .unwrap();
+    let requests = monthly.server.requests.lock().unwrap();
+    let (_, first) = requests
+        .iter()
+        .find(|(path, _)| path == "/chat/completions")
+        .unwrap();
+    assert_eq!(first["max_tokens"], 2_000);
 }
 
 #[tokio::test]
