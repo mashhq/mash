@@ -4,7 +4,7 @@
 585 app/core/installation.rs
 507 app/core/installation/clients.rs
 774 app/remote.rs
-720 crates/mash-dash/src/assistant.rs
+716 crates/mash-dash/src/assistant.rs
 1157 crates/mash-dash/src/assistant/lookups.rs
 522 crates/mash-fleet/src/inventory.rs
 683 crates/mash-mcp/src/lib.rs

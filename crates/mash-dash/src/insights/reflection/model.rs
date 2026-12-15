@@ -46,7 +46,7 @@ pub(super) async fn section_exchange(
         ));
     }
     let schema = super::schema::section(kind)?;
-    let response = crate::assistant::model_client::section(
+    let response = mash_app::model::section(
         assistant,
         token,
         Completion {

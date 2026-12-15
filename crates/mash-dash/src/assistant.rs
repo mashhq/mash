@@ -46,10 +46,7 @@ const OUT_OF_ROOM: &str =
 const NOTHING_TO_SAY: &str =
     "I couldn’t get to an answer in the lookups I had. Try asking about something narrower.";
 
-pub(crate) mod client;
-pub(super) use client::CLIENT;
-pub(crate) mod model_client;
-mod model_transport;
+pub(super) use mash_app::model::CLIENT;
 
 /// Whether this dashboard has an assistant.
 #[derive(serde::Serialize, schemars::JsonSchema)]
@@ -604,7 +601,7 @@ async fn complete(
 ) -> Result<(Message, bool), Stop> {
     let unreachable = || failed(Reason::Unreachable, "Couldn’t reach the model.");
     let started = std::time::Instant::now();
-    let mut stream = model_client::stream(
+    let mut stream = mash_app::model::stream(
         assistant,
         token,
         messages,
@@ -713,10 +710,9 @@ fn turned_down(status: u16) -> Option<Stop> {
 mod answer;
 mod docs;
 pub(crate) mod lookups;
-mod wire;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
-pub(crate) use wire::{Call, Completion, Definition, Function, Message, Tool};
+pub(crate) use mash_app::model::{Call, Completion, Definition, Function, Message, Tool};
 
 #[cfg(test)]
 mod tests;

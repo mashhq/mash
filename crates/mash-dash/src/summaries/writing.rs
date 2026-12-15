@@ -213,7 +213,7 @@ async fn exchange(
     token: &str,
     messages: &[Message],
 ) -> Result<String, AppError> {
-    crate::assistant::model_client::text(
+    mash_app::model::text(
         assistant,
         token,
         messages,

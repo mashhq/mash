@@ -182,7 +182,7 @@ pub(super) async fn score(
     deadline: Duration,
 ) -> Scoring {
     let mut scored = Vec::new();
-    let stopped = match crate::assistant::client::CLIENT.as_ref() {
+    let stopped = match mash_app::model::CLIENT.as_ref() {
         Ok(client) => {
             let asking = ask_all(
                 client,

@@ -43,6 +43,7 @@ use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
 pub use mash_search::{blocking, config};
 pub mod core;
+pub mod model;
 /// Tracing and retrieval measurements; the tests that index through the core live here.
 pub mod observability {
     pub use mash_search::observability::*;

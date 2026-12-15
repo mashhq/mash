@@ -1,5 +1,5 @@
 //! Provider-neutral completions; Mash owns the conversation and its limits.
-use super::{CLIENT, Completion, Message, model_transport::Transport};
+use super::{CLIENT, Completion, Message, transport::Transport};
 use crate::{AppError, config::Assistant};
 use rig_core::{
     completion::{
@@ -13,42 +13,45 @@ use rig_core::{
 };
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
-fn is_openrouter(assistant: &Assistant) -> bool {
-    reqwest::Url::parse(&assistant.base_url)
-        .is_ok_and(|url| url.host_str() == Some("openrouter.ai"))
+pub(super) fn is_openrouter(base_url: &str) -> bool {
+    reqwest::Url::parse(base_url).is_ok_and(|url| url.host_str() == Some("openrouter.ai"))
 }
 
-fn model(
-    assistant: &Assistant,
+pub(super) fn model(
+    base_url: &str,
     token: &str,
     name: &str,
-    timeout: Duration,
-    max_request: usize,
-    max_response: usize,
-) -> Result<rig_core::Model<Chat>, AppError> {
-    let client = CLIENT
-        .as_ref()
-        .map_err(|_| AppError::configuration("The model client is unavailable."))?;
-    let dialect = if is_openrouter(assistant) {
+    transport: Transport,
+) -> rig_core::Model<Chat> {
+    let dialect = if is_openrouter(base_url) {
         &OPENROUTER
     } else {
         &OPENAI
     };
-    let mut config =
-        OpenAIConfig::with_key(dialect, token.to_owned()).with_base_url(&assistant.base_url);
+    let mut config = OpenAIConfig::with_key(dialect, token.to_owned()).with_base_url(base_url);
     // A report requires both schema and tools on every request.
     config.dialect.quirks.response_format_with_tools = true;
-    Ok(config
-        .connect(Transport {
-            client: client.clone(),
-            timeout,
-            max_request,
-            max_response,
-        })
-        .chat(name))
+    config.connect(transport).chat(name)
 }
 
-fn history(messages: &[Message]) -> Result<Vec<Arc<RigMessage>>, AppError> {
+/// The bounded, single-attempt transport for one exchange.
+pub(super) fn transport(
+    timeout: Duration,
+    max_request: usize,
+    max_response: usize,
+) -> Result<Transport, AppError> {
+    let client = CLIENT
+        .as_ref()
+        .map_err(|_| AppError::configuration("The model client is unavailable."))?;
+    Ok(Transport {
+        client: client.clone(),
+        timeout,
+        max_request,
+        max_response,
+    })
+}
+
+pub(super) fn history(messages: &[Message]) -> Result<Vec<Arc<RigMessage>>, AppError> {
     let mut names = HashMap::new();
     messages
         .iter()
@@ -93,7 +96,7 @@ fn history(messages: &[Message]) -> Result<Vec<Arc<RigMessage>>, AppError> {
 }
 
 /// A bounded text-only exchange, with no automatic retry.
-pub(crate) async fn text(
+pub async fn text(
     assistant: &Assistant,
     token: &str,
     messages: &[Message],
@@ -103,13 +106,11 @@ pub(crate) async fn text(
     timeout: Duration,
 ) -> Result<String, AppError> {
     let model = model(
-        assistant,
+        &assistant.base_url,
         token,
         assistant.reflection_model(),
-        timeout,
-        max_input,
-        max_response,
-    )?;
+        transport(timeout, max_input, max_response)?,
+    );
     let history = history(messages)?;
     let mut additional = serde_json::json!({"stream": false});
     if let Some(reasoning) = assistant.reasoning_effort {
@@ -137,7 +138,7 @@ pub(crate) async fn text(
 
 /// A report section request: Rig handles the provider's wire, Mash handles
 /// lookup execution, correction, citation checks and persistence.
-pub(crate) async fn section(
+pub async fn section(
     assistant: &Assistant,
     token: &str,
     completion: Completion<'_>,
@@ -147,19 +148,17 @@ pub(crate) async fn section(
     max_response: usize,
 ) -> Result<rig_core::completion::CompletionResponse, AppError> {
     let model = model(
-        assistant,
+        &assistant.base_url,
         token,
         completion.model,
-        timeout,
-        max_input,
-        max_response,
-    )?;
+        transport(timeout, max_input, max_response)?,
+    );
     let mut additional = serde_json::json!({"stream": false});
     if let Some(reasoning) = completion.reasoning_effort {
         additional["reasoning_effort"] = serde_json::to_value(reasoning)
             .map_err(|_| AppError::internal("encode model reasoning"))?;
     }
-    if is_openrouter(assistant) {
+    if is_openrouter(&assistant.base_url) {
         additional["provider"] = serde_json::json!({"require_parameters": true});
     }
     let mut request = CompletionRequest::new("")
@@ -191,7 +190,7 @@ pub(crate) async fn section(
 }
 
 /// A streamed Mashy turn. The caller owns the lookup loop and all rendering.
-pub(super) fn stream(
+pub fn stream(
     assistant: &Assistant,
     token: &str,
     messages: &[Message],
@@ -200,13 +199,11 @@ pub(super) fn stream(
     timeout: Duration,
 ) -> Result<rig_core::streaming::CompletionStream, AppError> {
     let model = model(
-        assistant,
+        &assistant.base_url,
         token,
         &assistant.model,
-        timeout,
-        512 * 1024,
-        2 * 1024 * 1024,
-    )?;
+        transport(timeout, 512 * 1024, 2 * 1024 * 1024)?,
+    );
     let mut additional = serde_json::json!({});
     if let Some(reasoning) = assistant.reasoning_effort {
         additional["reasoning_effort"] = serde_json::to_value(reasoning)
@@ -248,7 +245,7 @@ mod tests {
                 "base_url": url, "token_env": "KEY", "model": "fixture/model"
             }))
             .unwrap();
-            assert_eq!(is_openrouter(&assistant), expected);
+            assert_eq!(is_openrouter(&assistant.base_url), expected);
         }
     }
 }
