@@ -5,9 +5,11 @@
 //! writes a cited answer, reading chats waits for an approved estimate, and
 //! each question lands in the service's usage log.
 use super::support::{HANG_GUARD, mash_command, mash_process};
+use mash_app::analytics::QueryScope;
 use mash_app::core::questions::{self, Asked, Plan, Reader, Request, answer::StepState};
 use mash_app::shared::protocol::questions::Surface;
 use serde_json::{Value, json};
+use std::fmt::Write as _;
 use std::time::{Duration, Instant};
 
 /// The model's answer to a question: one part citing the first item and
@@ -26,11 +28,12 @@ pub(super) fn answered(input: &Value) -> Value {
     });
     let mut text = "The fixture parser was repaired".to_owned();
     if let Some(figure) = &figure {
-        text.push_str(&format!(
+        let _ = write!(
+            text,
             " over {} {}",
             figure["value"],
             figure["unit"].as_str().unwrap_or("")
-        ));
+        );
     }
     text.push('.');
     json!({
@@ -200,7 +203,7 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
         Request {
             question: "What did I work on, and how long did it take?".into(),
             nodes: None,
-            scope: Default::default(),
+            scope: QueryScope::default(),
             time_zone: Some("Europe/Berlin".into()),
             plan: Some(plan(json!({"steps": [
                 {"id": "saved", "need": "saved notes", "method": {"kind": "memory", "words": ["fixture"]}},
@@ -238,7 +241,7 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
         "{:?}",
         step("topics").figures
     );
-    assert!(!step("notes").items.is_empty());
+    assert_ne!(step("notes").items.len(), 0);
     assert!(
         step("time")
             .figures
@@ -270,7 +273,7 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
         Request {
             question: "How long did the fixture work take?".into(),
             nodes: None,
-            scope: Default::default(),
+            scope: QueryScope::default(),
             time_zone: None,
             plan: Some(plan(json!({"steps": [
                 {"id": "time", "need": "active time", "method": {"kind": "measure", "grain": null, "measures": ["active_minutes"], "aggregates": [], "group_by": [], "per": null, "filters": [], "limit": 1}},
@@ -295,12 +298,12 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
     );
 
     // Without a plan, the configured model writes one, checked like any other.
-    let planned = questions::answer(
+    let drafted = questions::answer(
         &configuration,
         Request {
             question: "What did I set out to do?".into(),
             nodes: None,
-            scope: Default::default(),
+            scope: QueryScope::default(),
             time_zone: None,
             plan: None,
             approved: None,
@@ -313,15 +316,15 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
     )
     .await
     .unwrap();
-    assert_eq!(planned.plan, plan(planned()));
-    assert_eq!(planned.spend.requests, 2);
-    assert_eq!(planned.parts.len(), 1);
+    assert_eq!(drafted.plan, plan(planned()));
+    assert_eq!(drafted.spend.requests, 2);
+    assert_eq!(drafted.parts.len(), 1);
 
     // Reading chats waits for the person's approval of exactly what is read.
     let reading = || Request {
         question: "What exactly did I ask for in the fixture chat?".into(),
         nodes: None,
-        scope: Default::default(),
+        scope: QueryScope::default(),
         time_zone: None,
         plan: Some(plan(json!({"steps": [
             {"id": "goals", "need": "the chat", "method": {"kind": "facts", "facet": "goal", "words": []}},
@@ -376,8 +379,8 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
                 nodes: None,
                 selection: None,
                 sql: "SELECT parameters FROM usage WHERE operation = 'question'".into(),
-                parameters: Default::default(),
-                limits: Default::default(),
+                parameters: std::collections::BTreeMap::default(),
+                limits: mash_app::core::insights::Limits::default(),
                 chart: None,
             }),
         )
