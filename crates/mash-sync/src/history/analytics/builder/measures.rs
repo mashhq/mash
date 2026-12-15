@@ -36,6 +36,13 @@ fn user_dialogue() -> Condition {
         .add(Expr::col(("r", "created_at")).is_not_null())
 }
 
+/// Rows of a chat's latest annotation while it is current.
+fn current_annotation() -> Condition {
+    Cond::all()
+        .add(Expr::col(("r", "latest")))
+        .add(Expr::col(("r", "state")).eq("current"))
+}
+
 pub(super) fn all() -> Condition {
     Expr::cust("TRUE").into_condition()
 }
@@ -54,6 +61,9 @@ pub(super) fn named(measure: &Measure, grain: Grain) -> Result<Compiled, AppErro
         "measured_tool_calls" | "tool_duration_mean_ms" | "tool_duration_p95_ms" => {
             fields::measured_tool()
         }
+        "annotated_chats" => current_annotation(),
+        "friction_moments" => current_annotation().add(Expr::col(("r", "facet")).eq("friction")),
+        "choices_made" => current_annotation().add(Expr::col(("r", "facet")).eq("choice")),
         _ => all(),
     };
     if let Some(filter) = &measure.filter {

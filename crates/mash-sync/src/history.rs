@@ -5,6 +5,8 @@ use sqlx::postgres::{PgConnectOptions, PgPoolOptions, PgSslMode};
 use sqlx::{ConnectOptions, PgPool, Postgres, Transaction};
 use std::{str::FromStr, time::Duration};
 
+mod annotations;
+pub use annotations::{DialogueRow, Kept as KeptAnnotation, PlanRow, RunRow, RunTotals};
 mod archive;
 mod catalog;
 mod chapter_names;

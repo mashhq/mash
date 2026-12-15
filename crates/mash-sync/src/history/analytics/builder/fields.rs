@@ -8,6 +8,8 @@ const ALL: &[Grain] = &[
     Grain::Turns,
     Grain::ToolCalls,
     Grain::Sessions,
+    Grain::Annotations,
+    Grain::AnnotationFacts,
 ];
 
 #[expect(
@@ -275,6 +277,7 @@ pub(super) fn definitions() -> Vec<FieldDefinition> {
     ];
     fields
         .iter()
+        .chain(super::annotation_fields::FIELDS)
         .map(|(name, kind, grains, unit, description)| FieldDefinition {
             name: (*name).into(),
             kind: *kind,

@@ -10,6 +10,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
 mod analytics;
+mod annotations;
+pub use annotations::{Keep as KeepAnnotation, Prepared as PreparedAnnotation};
 mod archive;
 mod catalog;
 mod chapter_names;

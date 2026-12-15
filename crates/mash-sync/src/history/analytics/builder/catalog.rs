@@ -3,7 +3,7 @@ use super::{Advice, AggregateOp, Catalog, Grain, MeasureDefinition, TimeBucket, 
 pub fn catalog() -> Catalog {
     Catalog {
         version: 1,
-        grains: vec![Grain::Chats, Grain::Messages, Grain::Turns, Grain::ToolCalls, Grain::Sessions],
+        grains: vec![Grain::Chats, Grain::Messages, Grain::Turns, Grain::ToolCalls, Grain::Sessions, Grain::Annotations, Grain::AnnotationFacts],
         fields: fields::definitions(),
         measures: definitions(),
         aggregate_ops: vec![AggregateOp::Count, AggregateOp::CountDistinct, AggregateOp::Sum, AggregateOp::Mean, AggregateOp::Min, AggregateOp::Max, AggregateOp::Percentile],
@@ -19,7 +19,7 @@ pub fn catalog() -> Catalog {
     reason = "the flat measure catalogue keeps each measure's grain, unit and coverage meaning together"
 )]
 pub(super) fn definitions() -> Vec<MeasureDefinition> {
-    use Grain::{Messages, Sessions, ToolCalls, Turns};
+    use Grain::{AnnotationFacts, Annotations, Messages, Sessions, ToolCalls, Turns};
     let definitions = [
         (
             "prompts",
@@ -132,6 +132,27 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             "milliseconds",
             "Exact continuous 95th percentile of measured, unambiguous tool duration.",
             "Derived, missing and ambiguous durations are excluded.",
+        ),
+        (
+            "annotated_chats",
+            Annotations,
+            "chats",
+            "Chats whose latest annotation is current: written for the chat as it is now. Group by outcome or goal for outcome and goal counts.",
+            "Only chats the person had annotated count. Count latest annotations by state (current, stale, failed, excluded) for coverage; selected chats with none are missing.",
+        ),
+        (
+            "friction_moments",
+            AnnotationFacts,
+            "moments",
+            "Friction moments named by chats' latest current annotations, each citing a message.",
+            "Chats not annotated, or whose annotation is stale, failed or excluded, contribute none; report annotated_chats beside it.",
+        ),
+        (
+            "choices_made",
+            AnnotationFacts,
+            "choices",
+            "Design, technology and process choices the person made or confirmed, from chats' latest current annotations, each citing the person's message. Group by value (the kind) and subject.",
+            "Chats not annotated, or whose annotation is stale, failed or excluded, contribute none; report annotated_chats beside it.",
         ),
     ];
     definitions

@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+pub mod annotations;
 pub mod archive;
 pub mod chapters;
 pub mod coverage;

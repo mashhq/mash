@@ -1,5 +1,6 @@
 //! One typed analytical request compiled through the ordinary guarded SQL path.
 mod adapter;
+mod annotation_fields;
 mod arithmetic;
 mod catalog;
 mod compiler;

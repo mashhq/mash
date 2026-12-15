@@ -157,6 +157,31 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR m.read_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
       AND ($2->'selection'->>'end' IS NULL
            OR m.read_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
+), mash_query_data_annotations AS NOT MATERIALIZED (
+    -- The annotations of the selected chats, whatever their state.
+    SELECT a.source_id,a.chat_id,a.annotator,a.annotator_version::bigint,a.model,a.input_digest,
+           a.state,a.latest,a.source,a.reason,a.run_id,a.written_at,a.goal,a.outcome,
+           a.friction_count,a.choice_count,a.input_tokens,a.output_tokens,a.node_id AS node
+    FROM mash_analytics_v1.annotations a JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(a.source_id,a.chat_id)
+), mash_query_data_annotation_facts AS NOT MATERIALIZED (
+    SELECT f.source_id,f.chat_id,f.annotator,f.annotator_version::bigint,f.model,f.state,f.latest,
+           f.written_at,f.ordinal::bigint,f.facet,f.value,f.subject,f.statement,f.message_id,f.quote,
+           f.node_id AS node
+    FROM mash_analytics_v1.annotation_facts f JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(f.source_id,f.chat_id)
+), mash_query_data_annotation_runs AS NOT MATERIALIZED (
+    -- The runs the selected machines asked for, started in the selected
+    -- period; other selections do not apply to them.
+    SELECT r.source_id,r.id,r.annotator,r.annotator_version::bigint,r.model,r.service,
+           r.requested_by,r.state,r.started_at,r.finished_at,r.chats_planned,r.chats_done,
+           r.chats_failed,r.chats_excluded,r.estimated_input_tokens,r.estimated_output_tokens,
+           r.estimated_cost_usd,r.input_tokens,r.output_tokens,r.cost_usd,r.node_id AS node
+    FROM mash_analytics_v1.annotation_runs r JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection'->>'start' IS NULL
+           OR r.started_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
+      AND ($2->'selection'->>'end' IS NULL
+           OR r.started_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
 ), mash_query_data_sources AS NOT MATERIALIZED (
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'

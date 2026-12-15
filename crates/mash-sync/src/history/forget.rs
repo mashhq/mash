@@ -129,6 +129,7 @@ pub(super) async fn forget(
     .map_err(database)?;
     super::usage::forget_chat(connection, identity, id).await?;
     super::chapter_names::forget_chapter_names(connection, identity, id).await?;
+    super::annotations::forget_annotations(connection, identity, id).await?;
     forget_contributions(connection, identity, id).await?;
     sqlx::query("DELETE FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)

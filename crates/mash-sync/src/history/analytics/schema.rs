@@ -1,11 +1,30 @@
 use super::{Column, Schema, Table};
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the flat table catalogue keeps each view's meaning beside its columns"
+)]
 pub fn schema() -> Schema {
     let descriptions = [
         (
             "references",
             "Exact identifiers derived from a chat's dialogue and allowlisted tool arguments/results. kind is pull_request, issue, commit or file; relation is made, edited, read or mentioned. repository is the normalized repository address or recorded main folder. GitHub keys are github.com/owner/repo#number; files are repository-relative paths; commits are hex SHAs (possibly abbreviated). Join messages by source_id and message_id. Tool output text is never searched. Ambiguous bare numbers and shell file reads are skipped.",
             "source_id,chat_id,message_id,kind,repository,key,relation,node",
+        ),
+        (
+            "annotations",
+            "Annotations a model wrote of chats when the person asked, one row per chat, annotator, version (annotator_version with model) and chat content (input_digest is the chat's fingerprint when its dialogue was read). state is current while the chat keeps that content, stale after it changed, failed when the reply failed Mash's checks or the request failed (reason says why), or excluded for a subagent chat or one with no dialogue from the person; latest marks the row most recently written for the chat by its annotator, which counts and coverage should read. A chat in scope with no row is missing. goal is the chat's goal category (build_feature, fix_bug, refactor, investigate, review, test, document, deploy_release, configure_tooling, research, plan_design, analyze_data, other), outcome done, partly, abandoned, blocked or unclear; friction_count and choice_count count its friction and choice facts. A derived cache: never exported, deleted when the chat is forgotten.",
+            "source_id,chat_id,annotator,annotator_version,model,input_digest,state,latest,source,reason,run_id,written_at,goal,outcome,friction_count,choice_count,input_tokens,output_tokens,node",
+        ),
+        (
+            "annotation_facts",
+            "One row per claim of an annotation, each citing a message: join messages on (source_id, message_id); quote is the cited message's words that show the claim. facet is goal, outcome, friction or choice. value is the goal category or outcome, or for a choice its kind: design (how something looks, reads or behaves for its users), technology (a language, library, tool, service or platform) or process (how the work is done: release steps, checks, conventions); subject names what a choice is about. statement is one sentence a model wrote. state and latest are the annotation's: read latest current rows for answers, such as choices grouped by kind and subject for the person's tendencies, and cite their messages.",
+            "source_id,chat_id,annotator,annotator_version,model,state,latest,written_at,ordinal,facet,value,subject,statement,message_id,quote,node",
+        ),
+        (
+            "annotation_runs",
+            "The annotation runs the person started, by the machine that asked: what each planned (chats_planned) and estimated, what it did (chats_done, chats_failed, chats_excluded) and the tokens the model service reported, with approximate costs in US dollars where the service lists its prices. state is running, finished, cancelled, stopped (a request failed or a limit was reached) or interrupted (the service stopped). service is the model service's host.",
+            "source_id,id,annotator,annotator_version,model,service,requested_by,state,started_at,finished_at,chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,node",
         ),
         (
             "sources",
@@ -107,7 +126,7 @@ fn kind(table: &str, field: &str) -> &'static str {
     match field {
         "started_at" | "completed_at" | "updated_at" | "created_at" | "recorded_at"
         | "effective_at" | "ended_at" | "first_saved_at" | "occurred_at" | "linked_at"
-        | "read_at" => "TIMESTAMP WITH TIME ZONE",
+        | "read_at" | "written_at" => "TIMESTAMP WITH TIME ZONE",
         // A usage event's id is a number; every other id is text.
         "id" if table == "usage" => "BIGINT",
         "revision"
@@ -118,10 +137,22 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "position"
         | "rank"
         | "result_count"
-        | "latency_ms" => "BIGINT",
+        | "latency_ms"
+        | "annotator_version"
+        | "friction_count"
+        | "choice_count"
+        | "input_tokens"
+        | "output_tokens"
+        | "chats_planned"
+        | "chats_done"
+        | "chats_failed"
+        | "chats_excluded"
+        | "estimated_input_tokens"
+        | "estimated_output_tokens" => "BIGINT",
+        "estimated_cost_usd" | "cost_usd" => "DOUBLE PRECISION",
         "duration_ms" => "NUMERIC",
         "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"
-        | "opened" | "queried" => "BOOLEAN",
+        | "opened" | "queried" | "latest" => "BOOLEAN",
         _ => "TEXT",
     }
 }

@@ -96,11 +96,12 @@ fn matching_rows(
     if compiled.measures.is_empty() {
         let mut rows = request.clone();
         let row_id = match grain {
-            Grain::Chats => "chat_id",
+            Grain::Chats | Grain::Annotations => "chat_id",
             Grain::Messages => "message_id",
             Grain::Turns => "turn_id",
             Grain::ToolCalls => "tool_id",
             Grain::Sessions => "session_number",
+            Grain::AnnotationFacts => "ordinal",
         };
         for field in ["source_id", "chat_id", row_id] {
             if !rows.select.iter().any(|selected| selected == field) {
@@ -135,6 +136,7 @@ fn activity(
         Grain::Chats | Grain::Turns => fields::expression("updated_at", grain)?,
         Grain::Messages => fields::expression("created_at", grain)?,
         Grain::Sessions => fields::expression("ended_at", grain)?,
+        Grain::Annotations | Grain::AnnotationFacts => fields::expression("written_at", grain)?,
         Grain::ToolCalls => {
             // Measured durations originate from a selected endpoint message in
             // tools.sql. Missing-duration evidence still needs the outer join.
