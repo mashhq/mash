@@ -1,6 +1,6 @@
 // Made-up annotations, estimates and runs for stories, in the demo's world
 // (the sign-in chat of the storefront). A story never shows real chats.
-import type { Annotation, Estimate, Run } from "../lib/annotations";
+import type { Annotation, ChatTopic, Estimate, Run } from "../lib/annotations";
 import type { Background } from "../lib/background";
 
 /** What annotating a month of chats would send. */
@@ -167,4 +167,19 @@ export function storyBackground(change: Partial<Background> = {}): Background {
     ],
     ...change,
   };
+}
+
+/** Where the sign-in chat's topic phrases were grouped: one under two
+ * levels, the other still waiting to be placed. */
+export function storyChatTopics(): ChatTopic[] {
+  return [
+    {
+      phrase: "mobile sign-in tokens",
+      path: [
+        { id: "a1b2c3d4e5f60718", level: 1, title: "Storefront accounts" },
+        { id: "0f1e2d3c4b5a6978", level: 0, title: "Session token expiry" },
+      ],
+    },
+    { phrase: "clock skew tests" },
+  ];
 }

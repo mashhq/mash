@@ -53,6 +53,8 @@ class QueryScope(Record):
     exporters: list[str] | None = None
     sources: list[str] | None = None
     exclude_subagents: bool = False
+    # Chats under any of these topics, selected by the service.
+    topics: list[str] | None = None
 
     @model_validator(mode="after")
     def selection(self):

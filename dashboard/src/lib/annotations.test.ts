@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { storyAnnotation, storyEstimate, storyRun } from "../stories/fixtures";
+import { storyAnnotation, storyChatTopics, storyEstimate, storyRun } from "../stories/fixtures";
 import {
   blocked,
   cost,
@@ -9,6 +9,9 @@ import {
   runLine,
   serviceLine,
   tokens,
+  topicChoices,
+  topicPath,
+  topicsLine,
 } from "./annotations";
 
 describe("annotation estimates", () => {
@@ -89,5 +92,49 @@ describe("the setting's quiet line", () => {
     expect(
       serviceLine(status(true, { input_tokens: 1_000_000, output_tokens: 200_000 }), true),
     ).toBe("This month: about 1.2M tokens");
+  });
+});
+
+describe("topics", () => {
+  const grouping = {
+    phrases: 40,
+    unplaced: 12,
+    expected: 7,
+    rebuild: true,
+    topics: 6,
+    requests: 2,
+    input_tokens: 3_000,
+    output_tokens: 500,
+  };
+  it("say what a run does of them, and let a run that only groups them start", () => {
+    expect(topicsLine(storyEstimate({ topics: grouping }))).toBe(
+      "Then groups your chats' topic phrases into named topics: up to 6 topics in 2 requests, about 4k tokens, included above.",
+    );
+    expect(topicsLine(storyEstimate({ topics: { ...grouping, rebuild: false } }))).toBe(
+      "New topic phrases join the topics there are, without a request.",
+    );
+    expect(topicsLine(storyEstimate())).toBe("");
+    const only = storyEstimate({ to_annotate: 0, excluded: 0, topics: grouping });
+    expect(blocked(only)).toBeUndefined();
+    expect(estimateLine(only)).toMatch(/^No chats to send; topics to models.example.com/);
+    expect(blocked(storyEstimate({ to_annotate: 0, excluded: 0 }))).toBe(
+      "Every chat is already annotated.",
+    );
+  });
+  it("name a phrase's place and each topic by its path", () => {
+    expect(topicPath(storyChatTopics(), "mobile sign-in tokens")).toBe(
+      "Storefront accounts › Session token expiry",
+    );
+    expect(topicPath(storyChatTopics(), "clock skew tests")).toBe("");
+    const choices = topicChoices([
+      { id: "b", level: 0, parent_id: "a", title: "Qdrant", chats: 2, phrases: 3 },
+      { id: "a", level: 1, title: "Search", chats: 4, phrases: 6 },
+      { id: "c", level: 0, parent_id: "a", chats: 1, phrases: 1 },
+    ]);
+    expect(choices).toEqual([
+      { id: "a", label: "Search" },
+      { id: "b", label: "Search › Qdrant" },
+      { id: "c", label: "Search › Unnamed topic" },
+    ]);
   });
 });

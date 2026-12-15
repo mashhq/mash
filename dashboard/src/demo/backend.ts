@@ -255,6 +255,7 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
     chatOf(params.get("id"))
       ? { chat_id: params.get("id") ?? "" }
       : refuse(404, "That chat is not in the demo's history."),
+  "/api/topics": () => ({ status: { phrases: 0, unplaced: 0, rebuild: false }, topics: [] }),
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),

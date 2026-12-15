@@ -33,6 +33,10 @@ pub(super) fn examples() -> Vec<Example> {
             measures: vec![measure("sessions")], session: Some(Session { idle_minutes: 30.0 }),
             group_by: vec![Dimension::Computed(ComputedDimension::Duration { field: "elapsed_minutes".into(), boundaries: vec![0, 5, 15, 30, 60, 120, 240], alias: "bin".into() })], ..Request::default()
         } },
+        Example { question: "How many chats were about each of the broadest topics?".into(), request: Request {
+            grain: Some(Grain::ChatTopics), measures: vec![measure("topic_chats")], group_by: group(&["topic", "topic_id"]),
+            filter: Some(Filter::Eq { field: "topic_top".into(), value: Scalar::Boolean(true) }), ..Request::default()
+        } },
         Example { question: "What percentage of prompts belongs to each agent?".into(), request: Request {
             measures: vec![measure("prompts")], group_by: group(&["agent"]), calculations: vec![Calculation {
                 alias: "prompt_percent".into(), expression: Arithmetic::Multiply {

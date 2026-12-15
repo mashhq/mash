@@ -4,6 +4,7 @@ import { Checkbox } from "$lib/components/ui/checkbox";
 import * as Select from "$lib/components/ui/select";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agentInfo } from "../lib/agents";
+import { topicChoices, topicList } from "../lib/annotations";
 import { stableRead } from "../lib/queries";
 import type { ReportDefinition } from "../lib/reportDocuments";
 import { timeZoneChoices } from "../lib/settings";
@@ -22,6 +23,15 @@ const catalog = createQuery(() => ({
   queryKey: ["insights", "theme-chats"],
   queryFn: ({ signal }: { signal: AbortSignal }) => themeCatalog(signal),
 }));
+// The group's topics, once annotation runs grouped any.
+const topics = createQuery(() => ({
+  ...stableRead,
+  queryKey: ["topics"],
+  queryFn: ({ signal }: { signal: AbortSignal }) => topicList(signal),
+}));
+const topicLabels = $derived(
+  new Map(topicChoices(topics.data?.topics ?? []).map((topic) => [topic.id, topic.label])),
+);
 const providers = [
   "claude-code",
   "codex",
@@ -109,7 +119,16 @@ function period(next: ReportDefinition["period"]) {
     }}><Select.Trigger aria-label="Agent types">{definition.scope.agents?.length ? `${definition.scope.agents.length} selected` : "All"}</Select.Trigger><Select.Content>{#each providers as provider (provider)}<Select.Item value={provider} label={agentInfo(provider).name} />{/each}</Select.Content></Select.Root></label>
     {#if definition.scope.agents?.length}<small>{definition.scope.agents.map(provider => agentInfo(provider).name).join(", ")}</small><button type="button" class="btn" onclick={() => scope({ agents: null })}>Use all agent types</button>{/if}
   </div>
-  <p>Filters combine: a chat must match every selected category. Selecting an exporter limits the report to that custom agent.</p>
+  {#if topicLabels.size || definition.scope.topics?.length}
+    <div class="filter">
+      <label>Topics<Select.Root type="multiple" value={definition.scope.topics ?? []} onValueChange={(values) => scope({ topics: values.length ? values : null })}>
+        <Select.Trigger aria-label="Topics">{definition.scope.topics?.length ? `${definition.scope.topics.length} selected` : "All"}</Select.Trigger>
+        <Select.Content>{#each [...topicLabels] as [value, label] (value)}<Select.Item {value} {label} />{/each}</Select.Content>
+      </Select.Root></label>
+      {#if definition.scope.topics?.length}<small>{definition.scope.topics.map((id) => topicLabels.get(id) ?? "A topic no longer grouped").join(", ")}</small><button type="button" class="btn" onclick={() => scope({ topics: null })}>Use all topics</button>{/if}
+    </div>
+  {/if}
+  <p>Filters combine: a chat must match every selected category; under topics, a chat under any of them. Selecting an exporter limits the report to that custom agent.</p>
   <label class="choice"><Checkbox checked={definition.scope.exclude_subagents} onCheckedChange={(exclude_subagents) => scope({ exclude_subagents })} /><span>Exclude subagents</span></label>
 </section>
 

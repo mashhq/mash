@@ -6003,6 +6003,8 @@ export interface components {
             nodes?: string[] | null;
             projects?: string[] | null;
             sources?: string[] | null;
+            /** @description Chats under any of these topics, by `topics.topic_id` at any level. */
+            topics?: string[] | null;
         };
         ReportSection: {
             /** @default true */
@@ -6700,6 +6702,8 @@ export interface components {
             projects?: string[] | null;
             sources?: string[] | null;
             start?: string | null;
+            /** @description Chats under any of these topics (`topics.topic_id`, at any level). */
+            topics?: string[] | null;
             turns?: components["schemas"]["TurnRef2"][] | null;
         };
         ServerConnection: {

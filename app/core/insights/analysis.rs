@@ -141,7 +141,7 @@ pub(super) fn selection(
         exporters: input.exporters.clone(),
         sources: input.sources.clone(),
         exclude_subagents: input.exclude_subagents || options.controls.exclude_subagents,
-        topics: None,
+        topics: input.topics.clone(),
     };
     selection.validate()?;
     Ok(selection)

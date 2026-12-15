@@ -48,6 +48,23 @@ def test_intersection_preserves_both_filters():
     assert result.exclude_subagents
 
 
+def test_topics_intersect_and_pass_from_a_report_scope():
+    from mash.insights.reflection.models import Period
+    from mash.insights.reports.document_scope import Scope
+
+    base = QueryScope(topics=["a" * 16, "b" * 16])
+    assert intersect(base, AnalysisScope(topics=("b" * 16,))).topics == ("b" * 16,)
+    assert intersect(base, AnalysisScope()).topics == ("a" * 16, "b" * 16)
+    period = Period(
+        start="2026-01-01T00:00:00+00:00",
+        end="2026-02-01T00:00:00+00:00",
+        time_zone="UTC",
+    )
+    scope = Scope(topics=["b" * 16, "a" * 16, "a" * 16])
+    assert scope.selection(period).topics == ["a" * 16, "b" * 16]
+    assert Scope().selection(period).topics is None
+
+
 @pytest.mark.parametrize("reverse", [False, True])
 def test_chat_and_turn_intersection_is_source_qualified(reverse):
     chats = QueryScope(chats=[ChatRef(source_id="a", chat_id="same")])

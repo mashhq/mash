@@ -406,4 +406,10 @@ export function storyRunChapters(): ChatChapters {
     })),
   });
 }
-export { storyAnnotation, storyBackground, storyEstimate, storyRun } from "./annotations";
+export {
+  storyAnnotation,
+  storyBackground,
+  storyChatTopics,
+  storyEstimate,
+  storyRun,
+} from "./annotations";

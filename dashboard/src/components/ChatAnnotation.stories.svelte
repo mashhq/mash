@@ -2,13 +2,15 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
-import { storyAnnotation } from "../stories/fixtures";
+import { storyAnnotation, storyChatTopics } from "../stories/fixtures";
 import ChatAnnotation from "./ChatAnnotation.svelte";
 
 // Beside a chat: the notes a model wrote of it, each leading to the message
 // it rests on. With none and no way to annotate, nothing is shown at all.
 // Where the dashboard takes the person's decisions each note has a menu to
-// correct it, and the notes as a whole can be marked wrong.
+// correct it, and the notes as a whole can be marked wrong. A topic shows
+// the broader topics it was grouped under, once an annotation run grouped
+// it.
 const href = (message: string) => `#/chat/sign-in-tokens?message=${message}`;
 const { Story } = defineMeta({
   title: "Blocks/ChatAnnotation",
@@ -20,6 +22,8 @@ const { Story } = defineMeta({
 {#snippet annotate()}<button class="btn sm" type="button">Annotate</button>{/snippet}
 
 <Story name="Open" />
+
+<Story name="With its topics" args={{ topics: storyChatTopics() }} />
 
 <Story name="Correcting the outcome" args={{ oncorrect: () => {}, menu: 1 }} />
 

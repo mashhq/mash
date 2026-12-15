@@ -16,6 +16,9 @@ export type Run = Wire["AnnotationRun"];
 export type Annotation = Wire["ChatAnnotation"];
 export type Fact = Annotation["facts"][number];
 export type Correction = Wire["AnnotationCorrection"];
+/** A chat's latest notes and the topics its topic phrases fall under. */
+export type Notes = Answer<"/api/annotations/chat">;
+export type ChatTopic = Wire["ChatTopic"];
 
 /** What to annotate: a prepared report's chats, or chats named one by one. */
 export type Target =
@@ -156,17 +159,15 @@ export function runStatus(signal: AbortSignal): Promise<RunStatus> {
 }
 
 /** One chat's latest annotation, or null when it has none. */
-export async function chatAnnotation(
-  id: string,
-  node: string,
-  signal: AbortSignal,
-): Promise<Annotation | null> {
-  const answer: Answer<"/api/annotations/chat"> = await read(
-    "/api/annotations/chat",
-    new URLSearchParams({ id, node }),
-    signal,
-  );
-  return answer.annotation ?? null;
+export function chatAnnotation(id: string, node: string, signal: AbortSignal): Promise<Notes> {
+  return read("/api/annotations/chat", new URLSearchParams({ id, node }), signal);
+}
+
+/** Where a topic phrase was placed: its topics' titles, broadest first. */
+export function topicPath(topics: readonly ChatTopic[] | undefined, phrase: string): string {
+  const found = topics?.find((topic) => topic.phrase === phrase);
+  if (!found?.path?.length) return "";
+  return found.path.map((step) => step.title ?? "Unnamed topic").join(" › ");
 }
 
 const count = (value: number, noun: string): string =>
@@ -203,7 +204,9 @@ export function estimateLine(estimate: Estimate): string {
       : "";
   const sent =
     estimate.to_annotate === 0
-      ? "Nothing to send"
+      ? groupsTopics(estimate)
+        ? `No chats to send; topics to ${estimate.service}, ${total}${price ? `, ${price}` : ""}`
+        : "Nothing to send"
       : `${count(estimate.to_annotate, "chat")}${notes} to ${estimate.service}, ${total}${price ? `, ${price}` : ""}`;
   const skipped = [
     estimate.current ? `${estimate.current.toLocaleString()} already annotated` : "",
@@ -213,9 +216,30 @@ export function estimateLine(estimate: Estimate): string {
   return skipped.length ? `${sent} · ${skipped.join(", ")}` : sent;
 }
 
+/** Whether a run would build the group's topics again. */
+export function groupsTopics(estimate: Estimate): boolean {
+  return estimate.topics?.rebuild === true && estimate.topics.unavailable == null;
+}
+
+/**
+ * What a run does of topics after its chats, as one quiet line: grouping
+ * them again (with requests), placing new phrases in the topics there are
+ * (without), or why topics cannot be grouped on this service.
+ */
+export function topicsLine(estimate: Estimate): string {
+  const topics = estimate.topics;
+  if (!topics) return "";
+  if (topics.unavailable) return topics.unavailable;
+  if (topics.rebuild)
+    return `Then groups your chats' topic phrases into named topics: up to ${count(topics.topics, "topic")} in ${count(topics.requests, "request")}, ${tokens(topics.input_tokens + topics.output_tokens)}, included above.`;
+  if (topics.expected > 0 || topics.unplaced > 0)
+    return "New topic phrases join the topics there are, without a request.";
+  return "";
+}
+
 /** Why the estimate cannot be started, if it cannot. */
 export function blocked(estimate: Estimate): string | undefined {
-  if (estimate.to_annotate === 0 && estimate.excluded === 0)
+  if (estimate.to_annotate === 0 && estimate.excluded === 0 && !groupsTopics(estimate))
     return "Every chat is already annotated.";
   if (estimate.to_annotate > estimate.run_limit)
     return `One run sends at most ${count(estimate.run_limit, "chat")}. Choose a shorter period or fewer projects.`;
@@ -264,7 +288,7 @@ export function runLine(run: Run): string {
     case "running":
       return `Annotating · ${progress}${failed}`;
     case "finished":
-      return `Annotated ${run.done.toLocaleString()} chat${run.done === 1 ? "" : "s"}${failed} · ${spent}${price ? `, ${price}` : ""}`;
+      return `Annotated ${run.done.toLocaleString()} chat${run.done === 1 ? "" : "s"}${failed} · ${spent}${price ? `, ${price}` : ""}${run.topics_message ? ` · ${run.topics_message}` : ""}`;
     case "cancelled":
       return `Cancelled after ${progress}${failed}`;
     case "stopped":
@@ -306,4 +330,31 @@ const words: Record<string, string> = {
 /** A vocabulary word as the page shows it. */
 export function label(value: string): string {
   return words[value] ?? value;
+}
+
+export type TopicList = Answer<"/api/topics">;
+export type Topic = TopicList["topics"][number];
+
+/** The group's topics, broadest first, with how they stand. */
+export function topicList(signal: AbortSignal): Promise<TopicList> {
+  return read("/api/topics", new URLSearchParams(), signal);
+}
+
+/** Each topic with its name as a path from its broadest topic down, for
+ * choosing one: "Search › Qdrant collections". */
+export function topicChoices(topics: readonly Topic[]): { id: string; label: string }[] {
+  const byId = new Map(topics.map((topic) => [topic.id, topic]));
+  const label = (topic: Topic): string => {
+    const names: string[] = [];
+    for (
+      let at: Topic | undefined = topic;
+      at;
+      at = at.parent_id ? byId.get(at.parent_id) : undefined
+    )
+      names.unshift(at.title ?? "Unnamed topic");
+    return names.join(" › ");
+  };
+  return topics
+    .map((topic) => ({ id: topic.id, label: label(topic) }))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }

@@ -14530,6 +14530,16 @@
               "array",
               "null"
             ]
+          },
+          "topics": {
+            "description": "Chats under any of these topics, by `topics.topic_id` at any level.",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
           }
         },
         "type": "object"
@@ -16824,6 +16834,16 @@
           "start": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "topics": {
+            "description": "Chats under any of these topics (`topics.topic_id`, at any level).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },

@@ -1,7 +1,7 @@
 <script lang="ts">
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
-import { blocked, type Estimate, estimateLine } from "../lib/annotations";
+import { blocked, type Estimate, estimateLine, groupsTopics, topicsLine } from "../lib/annotations";
 
 // The estimate before an annotation run: what would be sent to which model
 // service and about what it costs, with what is skipped. Nothing is sent
@@ -42,6 +42,7 @@ const refused = $derived(estimate ? blocked(estimate) : undefined);
       <p class="an-f" role="alert">{estimating.message}</p>
     {:else if estimate}
       <p class="an-e">{estimateLine(estimate)}</p>
+      {#if topicsLine(estimate)}<p class="an-q">{topicsLine(estimate)}</p>{/if}
       <p class="an-q">Model <code>{estimate.model}</code>. Each chat's dialogue is sent once, masked; nothing is retried.</p>
       {#if estimate.failed_before}
         <label class="an-r"><Switch bind:checked={retry} aria-label="Send the chats that failed before again" /><span>Send the {estimate.failed_before.toLocaleString()} that failed before again</span></label>
@@ -51,8 +52,8 @@ const refused = $derived(estimate ? blocked(estimate) : undefined);
     {#if failure}<p class="an-f" role="alert">{failure}</p>{/if}
     <div class="an-a">
       <Dialog.Close class="btn">Cancel</Dialog.Close>
-      <button class="btn p" type="button" disabled={!estimate || !!refused || starting || estimate.to_annotate + estimate.excluded === 0} onclick={onstart}>
-        {starting ? "Starting…" : estimate ? `Annotate ${estimate.to_annotate.toLocaleString()} chat${estimate.to_annotate === 1 ? "" : "s"}` : "Annotate"}
+      <button class="btn p" type="button" disabled={!estimate || !!refused || starting || (estimate.to_annotate + estimate.excluded === 0 && !groupsTopics(estimate))} onclick={onstart}>
+        {starting ? "Starting…" : estimate ? (estimate.to_annotate === 0 && groupsTopics(estimate) ? "Group topics" : `Annotate ${estimate.to_annotate.toLocaleString()} chat${estimate.to_annotate === 1 ? "" : "s"}`) : "Annotate"}
       </button>
     </div>
   </Dialog.Content>

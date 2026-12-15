@@ -1,8 +1,9 @@
 <script lang="ts">
 // Beside a chat: what a model noted of it when the person had it annotated,
 // its goal, how it ended, where it got stuck, the choices the person made
-// and the topics it was about,
-// each leading to the message it rests on, opened and marked. Closed it is
+// and the topics it was about (with the broader topics each was grouped
+// under, once it was), each leading to the message it rests on, opened and
+// marked. Closed it is
 // one quiet line; a note says when the chat changed since, or why it was not
 // annotated. The way to annotate it sits in the heading.
 //
@@ -21,16 +22,19 @@ import Icon from "$lib/components/Icon.svelte";
 import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 import {
   type Annotation,
+  type ChatTopic,
   type Correction,
   type Fact,
   facts,
   goals,
   label,
   outcomes,
+  topicPath,
 } from "../lib/annotations";
 
 let {
   annotation,
+  topics: grouped,
   open = false,
   messageHref,
   action,
@@ -40,6 +44,8 @@ let {
   menu,
 }: {
   annotation: Annotation | null | undefined;
+  /** Where its topic phrases were grouped, when they were. */
+  topics?: readonly ChatTopic[] | undefined;
   /** Whether the notes start open; the reader opens them otherwise. */
   open?: boolean;
   /** Where a cited message is shown, opened and marked. */
@@ -70,7 +76,9 @@ const named = (fact: Fact): string =>
       ? label(fact.claim.value)
       : fact.claim.facet === "choice"
         ? `${label(fact.claim.kind)} · ${fact.claim.subject}`
-        : "";
+        : fact.claim.facet === "topic"
+          ? topicPath(grouped, fact.claim.phrase)
+          : "";
 const summary = $derived(
   [
     goal ? named(goal) : "",

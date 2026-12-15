@@ -37,8 +37,19 @@ const annotation = {
     fact({ facet: "outcome", value: "done" }, "m41", "The fix shipped."),
     fact({ facet: "friction" }, "m21", "The first fix was undone."),
     fact({ facet: "choice", kind: "technology", subject: "jose" }, "m4", "The person chose jose."),
+    fact({ facet: "topic", phrase: "sign-out tokens" }, "m2", "sign-out tokens"),
   ],
 };
+// Where its topic phrase was grouped, broadest first.
+const topics = [
+  {
+    phrase: "sign-out tokens",
+    path: [
+      { id: "a1b2c3d4e5f60718", level: 1, title: "Accounts" },
+      { id: "0f1e2d3c4b5a6978", level: 0, title: "Session tokens" },
+    ],
+  },
+];
 const run = (state: string, done: number) => ({
   id: "run-1",
   state,
@@ -114,7 +125,7 @@ test("a chat's notes lead to their messages, and Annotate estimates before it st
     r.fulfill({ json: started ? { enabled: true, run: run("finished", 1) } : { enabled: true } }),
   );
   await route(page, "**/api/annotations/chat?**", (r) =>
-    r.fulfill({ json: { chat_id: "long", annotation } }),
+    r.fulfill({ json: { chat_id: "long", annotation, topics } }),
   );
   await route(page, "**/api/annotations/estimate", (r) => {
     sent.push({ path: "estimate", body: r.request().postDataJSON() });
@@ -139,6 +150,16 @@ test("a chat's notes lead to their messages, and Annotate estimates before it st
         cost_usd: 0.002,
         run_limit: 200,
         month_used: 0,
+        topics: {
+          phrases: 6,
+          unplaced: 0,
+          expected: 3,
+          rebuild: false,
+          topics: 0,
+          requests: 0,
+          input_tokens: 0,
+          output_tokens: 0,
+        },
       },
     });
   });
@@ -153,10 +174,16 @@ test("a chat's notes lead to their messages, and Annotate estimates before it st
   await notes.click();
   await page.getByRole("link", { name: /The first fix was undone/ }).click();
   await expect(page.locator("#message-m21")).toBeInViewport();
+  await expect(
+    page.getByRole("link", { name: /Accounts › Session tokens sign-out tokens/ }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Annotate" }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog).toContainText("1 chat to models.example.com, about 4k tokens, under $0.01");
+  await expect(dialog).toContainText(
+    "New topic phrases join the topics there are, without a request.",
+  );
   // Nothing starts until the estimate is confirmed.
   expect(sent.map((entry) => entry.path)).toEqual(["estimate"]);
   expect(sent[0]?.body).toEqual({

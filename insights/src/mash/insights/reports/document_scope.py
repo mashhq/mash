@@ -21,8 +21,10 @@ class Scope(Record):
     exporters: Identifiers | None = None
     sources: Identifiers | None = None
     exclude_subagents: bool = True
+    # Chats under any of these topics (topic ids, at any level).
+    topics: Identifiers | None = None
 
-    @field_validator("nodes", "projects", "agents", "exporters", "sources")
+    @field_validator("nodes", "projects", "agents", "exporters", "sources", "topics")
     @classmethod
     def canonical(cls, values: list[str] | None) -> list[str] | None:
         if values is None:
@@ -41,6 +43,7 @@ class Scope(Record):
             exporters=self.exporters,
             sources=self.sources,
             exclude_subagents=self.exclude_subagents,
+            topics=self.topics,
         )
 
 

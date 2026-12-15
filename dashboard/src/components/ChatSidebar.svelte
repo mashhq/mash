@@ -15,7 +15,14 @@ import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { type Correction, chatAnnotation, correct, Refused, runStatus } from "../lib/annotations";
+import {
+  type Correction,
+  chatAnnotation,
+  correct,
+  type Notes,
+  Refused,
+  runStatus,
+} from "../lib/annotations";
 import { assistantOptions } from "../lib/assistant";
 import { whenLabel } from "../lib/browse";
 import { chapterAt, chatChapters, type Summarizing, summarize } from "../lib/chapters";
@@ -124,14 +131,16 @@ $effect(() => {
   correctionFailure = "";
 });
 async function oncorrect(correction: Correction): Promise<void> {
-  const shown = annotation.data;
+  const shown = annotation.data?.annotation;
   if (!shown || correcting) return;
   const key = ["annotation", id, chat?.machine];
   correcting = true;
   correctionFailure = "";
   try {
     const now = await correct({ id, node: chat?.machine ?? machine }, shown.revision, correction);
-    queries.setQueryData(key, now);
+    queries.setQueryData(key, (old: Notes | undefined) =>
+      old ? { ...old, annotation: now ?? undefined } : old,
+    );
   } catch (error) {
     correctionFailure = error instanceof Error ? error.message : String(error);
     if (error instanceof Refused && error.stale) void annotation.refetch();
@@ -209,7 +218,7 @@ const projectSessions = $derived.by(() => {
   {#if chapters.data?.chapters.length}
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
-  <ChatAnnotation annotation={annotation.data} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
+  <ChatAnnotation annotation={annotation.data?.annotation} topics={annotation.data?.topics} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
   {#if settings.data?.editable && chat}<LeaveOutChat {id} node={chat.machine ?? machine} />{/if}
   {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />

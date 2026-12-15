@@ -500,6 +500,62 @@ current notes, for example outcomes by month or snags by project. Report how
 many chats were annotated beside any count, since chats you have not
 annotated have no notes.
 
+### Topics
+
+The topic phrases of your annotated chats are grouped into **topics**, so
+"what did I work on" has a stable, countable answer: a few broad topics,
+such as "Search and indexing", each holding narrower ones, such as "Qdrant
+collection migrations", each holding the phrases of the chats about it.
+Mash builds them in the manner of Anthropic's Clio: it embeds each phrase
+with its search model, groups similar phrases into base topics, has the
+annotation service name each one from its most typical phrases (and phrases
+of the topics nearest it, so names tell neighbours apart), then groups the
+names into one or two broader levels, each also named. A history with a
+handful of topics has one level; a few dozen, two; more, three.
+
+Topics are built at the end of an annotation run, with the same model
+service, and the run's estimate says what that adds: **Then groups your
+chats' topic phrases into named topics** with the most it would cost, or
+**New topic phrases join the topics there are, without a request**. A new
+phrase close to an existing base topic joins it without a request. The
+topics are grouped again, with requests, only when enough phrases wait to be
+placed (a tenth of those grouped), when a topic lost its name, or when the
+search model, the annotation model or Mash's way of grouping changed; when
+nothing else is left to annotate, the button reads **Group topics**. A
+regrouped topic keeps its identity, and a base topic its name, while it keeps
+most of its phrases, so reports and filters that name a topic keep working.
+Summarize places a chat's phrases but never regroups.
+
+Under **Notes on this chat**, each topic phrase shows the topics it falls
+under, broadest first. A report's **Scope** can be limited to **Topics**:
+a chat counts when it falls under any of them, at any level.
+Forgetting a chat deletes its phrases and clears the name of every topic
+whose naming was shown them; the next run names those topics again.
+
+Grouping needs the search model on the Mash service. `mash models install`
+installs it; a service on your computer without containers reads Mash's models
+directory, and in containers `mash services start` mounts it (on a shared
+server, set `MASH_MODELS_DIR`, see the
+[Compose guide](../deployment/compose/README.md#semantic-search)). Without it
+the estimate says so and phrases wait.
+
+In SQL, `topics` has one row per topic with `level` (0 for base topics),
+`parent_id`, `title`, `description`, `top` for the broadest, and the
+selected `chats` and `phrases` under it; `chat_topics` has each chat's topics
+at every level; `topic_phrases` has each phrase with its base topic. For
+chats by broad topic:
+
+```sql
+SELECT title, count(*) AS chats
+FROM chat_topics WHERE top
+GROUP BY topic_id, title ORDER BY chats DESC
+```
+
+In **Explore**, the `topic_chats` measure counts chats by `topic`, filtered
+to one `topic_level` or to `topic_top`. Any query's selection takes `topics`,
+topic IDs at any level. The `coverage` field `topic_hierarchy` says how many
+chats' phrases are placed.
+
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service
@@ -852,8 +908,10 @@ prompt you wrote to the agent's last message before your next one, and
 overlap, so add them up per chat, or merge them again for wall-clock time.
 `coverage` says how much of the selection a derived or annotated field
 covers: one row per chat and `field` (`sessions`, `activity_spans`,
-`programs`, `references`, `annotations`) with `state` `current`, `stale` (an
-older rule derived it, or the chat changed since it was annotated),
+`programs`, `references`, `annotations`, `chapter_notes`, `topics`,
+`topic_hierarchy`) with `state` `current`, `stale` (an
+older rule derived it, or the chat changed since it was annotated, or its
+topic phrases wait to be placed),
 `missing` (not derived or annotated yet), or for annotations `failed` or
 `excluded` (left out as written, or a chat you left out of annotation that
 has no current notes). A result that reads a derived field also carries these counts in

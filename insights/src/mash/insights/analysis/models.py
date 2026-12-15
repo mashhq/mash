@@ -27,9 +27,18 @@ class AnalysisScope(Record):
     exporters: tuple[str, ...] | None = None
     sources: tuple[str, ...] | None = None
     exclude_subagents: bool = False
+    # Chats under any of these topics; the service selects them.
+    topics: tuple[str, ...] | None = None
 
     @field_validator(
-        "chats", "turns", "projects", "agents", "exporters", "sources", mode="before"
+        "chats",
+        "turns",
+        "projects",
+        "agents",
+        "exporters",
+        "sources",
+        "topics",
+        mode="before",
     )
     @classmethod
     def sequences(cls, value: object) -> object:
