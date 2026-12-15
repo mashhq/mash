@@ -56,17 +56,13 @@ async fn own(directory: &Path) -> Result<(), AppError> {
         .map(|installed| installed.program.as_path());
     let search = super::search::Search::from_settings(&settings)?;
     // The node's assistant, when it lets this service annotate with it.
-    let node = crate::config::load(None).ok();
-    let annotation = node
-        .as_ref()
-        .and_then(|node| node.assistant.as_ref())
-        .filter(|assistant| assistant.annotate);
+    let annotation = super::super::annotation::Annotating::configured();
     let configuration = super::children::server_config(
         &layout,
         &settings,
         insights.is_some(),
         &search,
-        annotation,
+        annotation.as_ref(),
     )?;
     let once = super::search::activation(&layout, &search).map_err(AppError::io)?;
     let plan = super::children::plan(

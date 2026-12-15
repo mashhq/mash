@@ -315,9 +315,16 @@ The server configuration's `[annotation]` table names the OpenAI-compatible
 service, the key's environment variable (or the copy in `~/.mash/node.env`),
 the model and, per group, `max_chats_per_run` (default 200, at most 1000) and
 an optional `monthly_token_limit`; a group it does not name cannot annotate.
-The native local service writes the table from the node's `[assistant]` when
-it sets `annotate = true` (`app/core/stack/native/children.rs`); the Compose
-stack's static `server.toml` has none.
+The service on this computer writes the table from the node's `[assistant]`
+when it sets `annotate = true` (`app/core/stack/annotation.rs`): natively with
+the node's own key variable, written each time the owner starts, which
+`services start` restarts when the table it wants differs from the one
+written; in containers into the stack's `server.toml` with `token_env =
+"MASH_ANNOTATION_KEY"`, the key in the stack's private `.env` and
+`MASH_SERVER_REVISION`, a digest of `server.toml` that the server's container
+is given so Compose recreates it when the file changes. A test keeps the two
+tables the same but for the variable. A release bundle's `install.sh` keeps an
+operator's `MASH_ANNOTATION_KEY` and writes the revision.
 
 | Route | Does |
 | --- | --- |

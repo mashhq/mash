@@ -1,6 +1,7 @@
 //! What each program of a service without containers is given: the same
 //! settings the Compose file passes its containers, with loopback addresses
 //! in place of container names. Credentials go through the environment.
+use super::super::annotation::Annotating;
 use super::super::files::{INSIGHTS_PORT, INSIGHTS_TOKEN, NATIVE_PORTS, setting};
 use super::super::{GROUP, NODE, TOKEN};
 use super::layout::Layout;
@@ -55,13 +56,14 @@ pub(super) const PYTHON_VARIABLES: &[&str] = &["PYTHON", "VIRTUAL_ENV", "PIP_", 
 /// service's own address and data directory. With `insights` it names the
 /// Insights runtime and the token that runtime asks for. With `annotation`,
 /// the node's `[assistant]` that set `annotate = true`, the service annotates
-/// this computer's chats with that same service, model and key.
+/// this computer's chats with that same service, model and key, as the
+/// Compose stack's does (`super::super::annotation`).
 pub(super) fn server_config(
     layout: &Layout,
     settings: &str,
     insights: bool,
     search: &Search,
-    annotation: Option<&crate::config::Assistant>,
+    annotation: Option<&Annotating>,
 ) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
@@ -82,20 +84,7 @@ pub(super) fn server_config(
     } else {
         ""
     };
-    let annotation = annotation.map_or_else(String::new, |assistant| {
-        let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
-        let effort = assistant
-            .reasoning_effort
-            .and_then(|effort| serde_json::to_value(effort).ok())
-            .and_then(|effort| effort.as_str().map(text))
-            .map_or_else(String::new, |effort| format!("reasoning_effort = {effort}\n"));
-        format!(
-            "\n[annotation]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{effort}\n[annotation.groups.{GROUP}]\n",
-            text(&assistant.base_url),
-            text(&assistant.token_env),
-            text(&assistant.model),
-        )
-    });
+    let annotation = annotation.map_or_else(String::new, Annotating::native_table);
     Ok(format!(
         "# Written by the Mash service each time it starts.\n\
          version = 1\n\

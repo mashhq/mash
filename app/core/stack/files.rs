@@ -4,16 +4,15 @@ use super::selection::RUNTIME;
 use super::{Host, StartOutcome, TOKEN};
 use crate::AppError;
 
+/// The Compose stack's server configuration, before any `[annotation]`.
+pub(super) const SERVER_TOML: &str = include_str!("../../../deployment/compose/server.toml");
 /// The stack's files, as `deployment/compose` has them.
 const FILES: &[(&str, &str)] = &[
     (
         "compose.yaml",
         include_str!("../../../deployment/compose/compose.yaml"),
     ),
-    (
-        "server.toml",
-        include_str!("../../../deployment/compose/server.toml"),
-    ),
+    ("server.toml", SERVER_TOML),
     (
         "postgres-init.sh",
         include_str!("../../../deployment/compose/postgres-init.sh"),
@@ -203,6 +202,7 @@ pub(super) async fn prepare(
 ) -> Result<Prepared, AppError> {
     let directory = host.directory.clone();
     let first_port = host.first_port;
+    let annotating = host.annotation;
     crate::blocking(move || {
         let previous = std::fs::read_to_string(directory.join(SETTINGS)).unwrap_or_default();
         let earlier = std::fs::read_to_string(directory.join(VERSION_FILE)).unwrap_or_default();
@@ -217,12 +217,24 @@ pub(super) async fn prepare(
         };
         let native = runtime == Some(Runtime::Native);
         let new_database = !native && before_the_new_database(&previous);
-        let settings = settings(&previous, version, first_port, runtime)?;
+        let mut settings = settings(&previous, version, first_port, runtime)?;
+        // The server in containers annotates when the node opted in; its
+        // configuration and settings say so, and change when that does.
+        let (server, annotation) =
+            super::annotation::compose_files(SERVER_TOML, annotating().as_ref());
+        if !native {
+            settings.push_str(&annotation);
+        }
         let mut builder = std::fs::DirBuilder::new();
         builder.recursive(true);
         crate::platform::private_directory(&mut builder);
         builder.create(&directory).map_err(AppError::io)?;
         for (name, text) in FILES.iter().filter(|_| !native) {
+            let text = if *name == "server.toml" {
+                &server
+            } else {
+                *text
+            };
             crate::platform::write_private(&directory.join(name), text, 0o644)
                 .map_err(AppError::io)?;
         }

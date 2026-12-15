@@ -194,6 +194,33 @@ runtime accepts any request that reaches it, so never publish its port.
 The image has no BERTopic. Theme discovery with BERTopic needs a local runtime
 installed with that extra.
 
+## Annotation
+
+[Annotation](../../docs/insights.md#annotate-chats) sends chats' dialogue to a
+model service only when a person starts a run and confirms its estimate. It is
+off until `server.toml` has an `[annotation]` table naming the service, the
+model and each group that may annotate. The container reads the key from
+`MASH_ANNOTATION_KEY`, so name that variable and keep the key in `.env`:
+
+```toml
+[annotation]
+base_url = "https://openrouter.ai/api/v1"
+token_env = "MASH_ANNOTATION_KEY"
+model = "provider/model-name"
+
+[annotation.groups.personal]
+monthly_token_limit = 5000000  # optional
+```
+
+```sh
+MASH_ANNOTATION_KEY=sk-...
+```
+
+Run `./install.sh` again after changing either: it keeps the key, and it writes
+`MASH_SERVER_REVISION`, which changes with `server.toml` so Compose recreates
+the server to read it. Images never hold the key. For the service
+`mash services start` runs, the node's `annotate = true` writes both for you.
+
 ## Data and maintenance
 
 Four named disk volumes retain PostgreSQL history (`history`), Qdrant search

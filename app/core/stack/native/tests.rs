@@ -871,6 +871,7 @@ pub(super) fn host(directory: &Path) -> Host {
         service_name: None,
         owner_program: "/opt/mash/mash".into(),
         server_program: "/opt/mash/mash-server".into(),
+        annotation: || None,
     }
 }
 

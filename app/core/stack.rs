@@ -18,6 +18,7 @@ use crate::AppError;
 use serde::Serialize;
 use std::{ffi::OsString, path::PathBuf};
 
+mod annotation;
 mod containers;
 mod files;
 pub mod insights;
@@ -29,6 +30,7 @@ mod selection;
 pub mod sizes;
 #[cfg(test)]
 pub(in crate::core) mod tests;
+pub use annotation::Annotating;
 #[cfg(all(test, unix))]
 use containers::NEW_DATABASE;
 #[cfg(all(test, unix))]
@@ -72,6 +74,9 @@ pub struct Host {
     pub owner_program: PathBuf,
     /// The `mash-server` such a service runs.
     pub server_program: PathBuf,
+    /// The node's assistant, when its `annotate = true` lets the service
+    /// here annotate with it; read when the service's files are written.
+    pub annotation: fn() -> Option<Annotating>,
 }
 
 const PORT: u16 = 8787;
@@ -101,6 +106,7 @@ impl Host {
             service_name: set("MASH_SERVICE_NAME"),
             owner_program: crate::runtime::stable_executable().unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
+            annotation: Annotating::configured,
         })
     }
 

@@ -40,6 +40,7 @@ impl Fixture {
             service_name: None,
             owner_program: root.path().join("tools/mash"),
             server_program: root.path().join("tools/mash-server"),
+            annotation: || None,
         };
         Self { root, host }
     }

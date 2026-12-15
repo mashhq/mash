@@ -112,10 +112,19 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
     // local program can reach, so it asks for a token the server holds. In
     // the stack only the server can reach it, and it asks for none.
     let native_only = BTreeSet::from(["MASH_INSIGHTS_TOKEN"]);
+    // Containers only: the annotation key, which the native server reads
+    // from the node's own variable or Mash's saved copy, and the revision
+    // that has Compose recreate the server for a changed server.toml, where
+    // the native owner is started again (`annotation::kept`).
+    let container_only = BTreeSet::from(["MASH_ANNOTATION_KEY", "MASH_SERVER_REVISION"]);
     let mut expected = names(&compose);
+    expected.retain(|name| !container_only.contains(name));
     expected.extend(&native_only);
     assert_eq!(names(&native), expected);
-    for (name, written) in &compose {
+    for (name, written) in compose
+        .iter()
+        .filter(|(name, _)| !container_only.contains(name.as_str()))
+    {
         // The same value once the stack's service names are put where the
         // native programs' loopback addresses are.
         let mut ours = native[name].clone();
@@ -287,14 +296,20 @@ fn the_insights_runtime_gets_what_its_image_sets() {
     assert_eq!(native[1], "127.0.0.1:8999");
 }
 
-#[test]
-fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
-    let layout = Layout::new(Path::new("/home/ada/.mash/service"));
+fn annotating() -> Annotating {
     let assistant: crate::config::Assistant = toml::from_str(
         "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n",
     )
     .unwrap();
-    let written = server_config(&layout, SETTINGS, true, &Search::Words, Some(&assistant)).unwrap();
+    Annotating::from_assistant(assistant).unwrap()
+}
+
+#[test]
+fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
+    let layout = Layout::new(Path::new("/home/ada/.mash/service"));
+    let annotating = annotating();
+    let written =
+        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating)).unwrap();
     let parsed: crate::shared::server::configuration::Configuration =
         toml::from_str(&written).unwrap();
     let annotation = parsed.annotation.unwrap();
@@ -307,4 +322,57 @@ fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
         toml::from_str(&server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap())
             .unwrap();
     assert!(plain.annotation.is_none());
+}
+
+#[test]
+fn the_server_annotates_alike_in_containers_and_natively() {
+    let layout = Layout::new(Path::new("/home/ada/.mash/service"));
+    let annotating = annotating();
+    let native: toml::Table =
+        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating))
+            .unwrap()
+            .parse()
+            .unwrap();
+    let (compose, settings) =
+        super::super::super::annotation::compose_files(SERVER_TOML, Some(&annotating));
+    let compose: toml::Table = compose.parse().unwrap();
+    // The same table, but for the variable the key is read from: the
+    // container is given it under its own name.
+    let mut expected = native["annotation"].clone();
+    expected["token_env"] = toml::Value::String("MASH_ANNOTATION_KEY".into());
+    assert_eq!(compose["annotation"], expected);
+    let checked: crate::shared::server::configuration::Configuration =
+        toml::from_str(&toml::to_string(&compose).unwrap()).unwrap();
+    assert!(checked.annotation.unwrap().group(GROUP).is_some());
+    // The variable it names is one the server's container is given, and the
+    // settings name the file's revision, which changes with it.
+    assert!(environment("mash").contains_key("MASH_ANNOTATION_KEY"));
+    let (plain, plain_settings) = super::super::super::annotation::compose_files(SERVER_TOML, None);
+    assert_eq!(plain, SERVER_TOML);
+    assert_ne!(settings.lines().next(), plain_settings.lines().next());
+    assert!(plain_settings.starts_with("MASH_SERVER_REVISION="));
+    // A service without containers keeps its owner only while the file it
+    // wrote annotates as the node asks.
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("server.toml");
+    std::fs::write(
+        &path,
+        server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap(),
+    )
+    .unwrap();
+    assert!(super::super::super::annotation::kept(&path, None));
+    assert!(!super::super::super::annotation::kept(
+        &path,
+        Some(&annotating)
+    ));
+    std::fs::write(
+        &path,
+        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating)).unwrap(),
+    )
+    .unwrap();
+    assert!(super::super::super::annotation::kept(
+        &path,
+        Some(&annotating)
+    ));
+    assert!(!super::super::super::annotation::kept(&path, None));
 }

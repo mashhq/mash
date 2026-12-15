@@ -112,6 +112,12 @@ fi
         say 'COMPOSE_PROFILES=insights'
         say 'MASH_INSIGHTS_URL=http://insights:8790'
     fi
+    # The key of the model service server.toml's [annotation] names, kept;
+    # one in the environment replaces it.
+    annotation_key=${MASH_ANNOTATION_KEY:-$(setting MASH_ANNOTATION_KEY)}
+    [[ -z $annotation_key ]] || say "MASH_ANNOTATION_KEY=$annotation_key"
+    # Changes with server.toml, so Compose recreates the server to read it.
+    say "MASH_SERVER_REVISION=$(openssl dgst -sha256 -r server.toml | cut -c1-16)"
 } > .env.next
 mv -f .env.next .env
 chmod 600 .env

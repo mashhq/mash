@@ -180,7 +180,11 @@ streaming.
   [annotate chats](insights.md#annotate-chats) with this same service, model
   and key when you start a run. It is separate from Mashy: annotation sends
   chats' dialogue from the service, and only after you confirm an estimate.
-  Run `mash services start` after changing it.
+  **Settings** switches it, or edit the line and run `mash services start`:
+  either way the service starts again to take it up. A service in containers
+  (Docker or Podman, and every service on Windows) is given the key in its
+  private settings file, `~/.mash/service/.env`; a service without them reads
+  it where Mashy does.
 - `reasoning_effort` (optional) accepts `"none"`, `"low"`, `"medium"` or `"high"` for
   services and models that support it. It applies to chat, reflections,
   summaries and Insights interpretation. For example, add

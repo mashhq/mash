@@ -362,10 +362,11 @@ again.
 
 Annotation runs in the Mash service, which needs a model service for it:
 
-- **On your computer:** add `annotate = true` to the
-  [assistant's settings](configuration.md#the-dashboard-assistant) and run
+- **On your computer:** turn on **Annotate chats** in the dashboard's
+  **Settings**, under Mashy, or add `annotate = true` to the
+  [assistant's settings](configuration.md#the-dashboard-assistant), then run
   `mash services start`. The service then annotates with the same model
-  service, model and key as Mashy.
+  service, model and key as Mashy, with or without containers.
 - **On a shared server:** add an `[annotation]` table to the server's
   configuration, naming each group that may annotate:
 
@@ -380,7 +381,9 @@ Annotation runs in the Mash service, which needs a model service for it:
   monthly_token_limit = 5000000  # optional
   ```
 
-  Set the key in the server's environment under the name `token_env` gives.
+  Set the key in the server's environment under the name `token_env` gives;
+  for the Compose stack, `MASH_ANNOTATION_KEY` in its `.env`
+  ([details](../deployment/compose/README.md#annotation)).
 
 Notes are data for SQL and charts like the rest of your history: the
 `annotations` view has each chat's goal and outcome with a `state` of

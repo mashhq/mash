@@ -399,6 +399,53 @@ class ServiceBundle(unittest.TestCase):
         )
         self.assertIn("now running 1.3.0 at http://100.64.0.7:9000", result.stdout)
 
+    def test_the_annotation_key_is_kept_and_a_changed_server_toml_restarts_the_server(
+        self,
+    ) -> None:
+        bundle = self.unpack("1.2.3")
+        self.assertEqual(self.install(bundle).returncode, 0)
+        first = self.settings(bundle)
+        self.assertNotIn("MASH_ANNOTATION_KEY", first)
+        self.assertRegex(first["MASH_SERVER_REVISION"], r"^[0-9a-f]{16}$")
+        # The operator names the service and keeps its key in .env.
+        with (bundle / "server.toml").open("a") as server:
+            server.write(
+                "\n[annotation]\nbase_url = 'https://models.example.com/v1'\n"
+                "token_env = 'MASH_ANNOTATION_KEY'\nmodel = 'example/model'\n"
+                "[annotation.groups.personal]\n"
+            )
+        with (bundle / ".env").open("a") as env:
+            env.write("MASH_ANNOTATION_KEY=fixture-annotation-key\n")
+        result = self.install(bundle)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        after = self.settings(bundle)
+        self.assertEqual(after["MASH_ANNOTATION_KEY"], "fixture-annotation-key")
+        self.assertNotEqual(
+            after["MASH_SERVER_REVISION"], first["MASH_SERVER_REVISION"]
+        )
+        self.assertNotIn("fixture-annotation-key", result.stdout + result.stderr)
+        # The server's container is given both, from .env alone.
+        checked = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "--project-directory",
+                str(bundle),
+                "config",
+                "--format",
+                "json",
+            ],
+            env={k: v for k, v in os.environ.items() if not k.startswith("MASH_")},
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        environment = json.loads(checked.stdout)["services"]["mash"]["environment"]
+        self.assertEqual(environment["MASH_ANNOTATION_KEY"], "fixture-annotation-key")
+        self.assertEqual(
+            environment["MASH_SERVER_REVISION"], after["MASH_SERVER_REVISION"]
+        )
+
     def test_the_insights_runtime_is_turned_on_and_off_and_kept_on_upgrade(
         self,
     ) -> None:

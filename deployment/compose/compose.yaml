@@ -106,6 +106,14 @@ services:
       MASH_NODE_TOKEN: ${MASH_NODE_TOKEN:?Set MASH_NODE_TOKEN in .env}
       # Empty without the runtime: the server then has none, and says so.
       MASH_INSIGHTS_URL: ${MASH_INSIGHTS_URL:-}
+      # The annotation service's key, for a server.toml whose [annotation]
+      # names it: `mash services start` writes it into .env from the node's
+      # [assistant] when that sets annotate = true; a server's operator sets
+      # it there by hand. Empty, the server annotates nothing, and says so.
+      MASH_ANNOTATION_KEY: ${MASH_ANNOTATION_KEY:-}
+      # Changes with server.toml (`mash services start` writes it), so
+      # Compose recreates the server to read a changed file.
+      MASH_SERVER_REVISION: ${MASH_SERVER_REVISION:-}
     volumes:
       - mash:/var/lib/mash
       - ./server.toml:/etc/mash/server.toml:ro
