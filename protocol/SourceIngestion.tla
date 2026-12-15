@@ -16,8 +16,9 @@ Init == state = [
     receipts |-> EmptyReceipts, staged |-> 0, canonical |-> 0,
     revision |-> 0, stable |-> FALSE]
 
-\* A sealed source job already exists durably. Each command is persisted
-\* before transmission; the queue is private to one admitted client instance.
+\* A sealed source job already exists durably: its commands were committed
+\* and synced in one transaction before any is sent. The queue is private
+\* to one admitted client instance.
 Enqueue ==
     /\ state.journal = 0 /\ state.checkpoint < 4
     /\ state' = [state EXCEPT
@@ -56,22 +57,25 @@ AcceptChangedRetry ==
     /\ ChangedRetry /\ state.head > 0
     /\ state' = [state EXCEPT !.receipts[state.head] = 2]
 
-PersistCheckpoint ==
+\* One SQLite transaction records the receipt, advances the checkpoint and
+\* deletes the acknowledged command: none is durable without the others.
+Acknowledge ==
     /\ state.reply > state.checkpoint
-    /\ state' = [state EXCEPT !.checkpoint = state.reply, !.reply = 0]
+    /\ state' = [state EXCEPT
+        !.checkpoint = state.reply, !.reply = 0, !.journal = 0]
 
 PrematureCheckpoint ==
     /\ EarlyCheckpoint /\ state.journal > state.checkpoint
     /\ state' = [state EXCEPT !.checkpoint = state.journal]
 
-\* Queue removal follows durable checkpoint persistence in a separate step.
-Prune ==
-    /\ state.journal > 0
-    /\ (state.checkpoint >= state.journal \/ EarlyPrune)
+\* The mutation: the command is deleted by a write of its own before its
+\* receipt is recorded.
+PrematurePrune ==
+    /\ EarlyPrune /\ state.journal > state.checkpoint
     /\ state' = [state EXCEPT !.journal = 0]
 
 \* Process/network failure loses in-flight messages and responses. PostgreSQL
-\* commits, client journal and checkpoint survive. Interrupted transactions
+\* commits and the client's committed queue survive. Interrupted transactions
 \* have no durable effect and are represented by this same action.
 Crash ==
     /\ ~state.stable
@@ -82,10 +86,10 @@ Stabilize ==
     /\ state' = [state EXCEPT !.stable = TRUE]
 
 Next == Enqueue \/ Send \/ Apply \/ Replay \/ AcceptChangedRetry
-        \/ PersistCheckpoint \/ PrematureCheckpoint \/ Prune \/ Crash \/ Stabilize
+        \/ Acknowledge \/ PrematureCheckpoint \/ PrematurePrune \/ Crash \/ Stabilize
 Spec == Init /\ [][Next]_vars
         /\ WF_vars(Enqueue) /\ WF_vars(Send) /\ WF_vars(Apply)
-        /\ WF_vars(Replay) /\ WF_vars(PersistCheckpoint) /\ WF_vars(Prune)
+        /\ WF_vars(Replay) /\ WF_vars(Acknowledge)
 
 TypeOK ==
     /\ state.journal \in 0..4 /\ state.checkpoint \in 0..4

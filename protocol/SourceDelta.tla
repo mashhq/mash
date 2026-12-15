@@ -95,8 +95,8 @@ Replay == /\ wire # NoJob /\ receipts[wire.id] # "missing"
           /\ UNCHANGED <<native, reads, removed, held, expected, forgotten, applied, base,
                          acked, job, jobs, receipts, stable, nativeL, heldL, expectedL, baseL>>
 
-\* The receipt is persisted, then the base: kept on applied, dropped on
-\* anything else, after which the source is captured whole.
+\* One transaction records the receipt and the base: kept on applied,
+\* dropped on anything else, after which the source is captured whole.
 Acknowledge == /\ reply # 0 /\ job # NoJob /\ reply = job.id
                /\ base' = IF receipts[reply] = "applied" THEN job.whole ELSE None
                /\ acked' = IF receipts[reply] = "applied" THEN job.whole ELSE acked
@@ -118,7 +118,7 @@ Forget == /\ ~stable /\ ~forgotten /\ forgotten' = TRUE
 
 \* A complete scan that no longer finds the source removes it: a command of
 \* the same client's queue, so between its jobs. Its checkpoint goes; the
-\* base file stays, and no longer holds.
+\* kept base stays, and no longer holds.
 Remove == /\ ~stable /\ ~removed /\ job = NoJob /\ held # <<>>
           /\ removed' = TRUE /\ held' = <<>> /\ expected' = <<>>
           /\ heldL' = {} /\ expectedL' = {} /\ acked' = None

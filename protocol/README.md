@@ -120,10 +120,13 @@ database state and durable client files. A transaction interrupted before commit
 has no durable effect.
 
 The command and receipt types live in `crates/mash-silver/src/ingestion.rs`.
-`Enqueue`, `PersistCheckpoint` and `Prune` map to
-`crates/mash-sync/src/delivery.rs`. A sealed job directory is published before
-transmission. `acknowledge` persists the receipt and final source checkpoint
-before removing command files. `Apply` maps to the transaction in
+`Enqueue` and `Acknowledge` map to the client's upload queue, one SQLite
+database (`delivery/store.rs`). `Queue::seal` (`delivery/sealing.rs`) commits
+a job's commands in one transaction before any is sent. `Queue::acknowledge`
+(`delivery.rs`) records the receipt, deletes the acknowledged command and,
+with a job's last command, advances its source checkpoint in one
+transaction, which is the model's one `Acknowledge` action; earlier releases
+wrote the checkpoint and removed the command file as two steps. `Apply` maps to the transaction in
 `crates/mash-sync/src/history/ingestion.rs`. It locks the machine row through
 `HistoryStore::write`, applies the command, and commits its digest-bound receipt
 and delivery sequence together. `Replay` returns the stored receipt for matching
@@ -173,9 +176,13 @@ The finite post-rollback delay holds no database locks and is abstracted by
 stuttering before renewed admission. Its source mapping records the timer
 completion assumption and the ten-writer native contention regression.
 
-The model assumes exclusive admission of one client instance and sequence,
-immutable sealed job contents, and successful file/directory persistence before
-enqueue or checkpoint completion. It does not establish those assumptions,
+The model assumes exclusive admission of one client instance and sequence
+(`writer.lock`), immutable sealed job contents, and that every queue
+transaction is durable once it commits. The queue syncs each commit
+(`synchronous=FULL`, `F_FULLFSYNC` on macOS) for that reason: with commits
+that a power loss may roll back, an enqueue already sent and applied could
+be lost and its sequence reused for different bytes, which the service
+refuses for good. It does not establish those assumptions,
 power-loss durability, scan reconciliation, tombstone handling, attachments,
 multi-source ancestry, multiple writers or Qdrant certification. Those require
 separate implementation checks and the corresponding existing protocol models.
@@ -186,9 +193,12 @@ acknowledgement. Under weak fairness of delivery operations, it also checks
 completion after failures stop. The queue's restart and interruption tests in
 `delivery/tests.rs`, and PostgreSQL receipt/concurrency tests in
 `history/ingestion/tests.rs` and `history/ingestion/concurrency_tests.rs`, check
-the corresponding implementation boundaries. Five negative configurations independently
+the corresponding implementation boundaries; `delivery/tests/crash.rs` kills
+a process at each queue transaction's boundary, before and after its commit,
+and reopens the queue. Five negative configurations independently
 exercise premature checkpoints, split receipts, early canonical visibility,
-early queue pruning and conflicting retries. The focused command
+deleting a command in a write of its own before its receipt (`PrematurePrune`)
+and conflicting retries. The focused command
 `agent-test bash protocol/check.sh SourceIngestion` checks the positive case
 and all five expected counterexamples. The negative configurations deliberately
 change the model's contract. They complement the Rust boundary regressions.
@@ -196,9 +206,12 @@ change the model's contract. They complement the Rust boundary regressions.
 Outside the model, each computer's queue state carries a `generation`
 (`GENERATION` in `delivery.rs`). `Queue::open` discards a queue whose stored
 generation differs from the build's, including one written before the field
-existed, which counts as 0: it removes the queued job directories, creates a
-new installation identity with no acknowledgements or checkpoints, and every
-source is then read and uploaded again. `status::instance` and
+existed, which counts as 0: it deletes the queued jobs, checkpoints and
+bases, creates a new installation identity with no acknowledgements, in one
+transaction, and every source is then read and uploaded again. An earlier
+release's files (`delivery/legacy.rs`) are imported in the transaction that
+creates the database, or discarded the same way when their generation
+differs, and removed only after it commits. `status::instance` and
 `status::inspect` report such a queue as absent. The generation was raised
 for 0.5, whose service starts a new, empty history database that holds none
 of what earlier queues recorded as uploaded. `SourceIngestion` starts from an
@@ -209,8 +222,10 @@ always coincides with a service that has no record of this machine's uploads.
 A build that raised the generation against a service that kept its history
 would upload every source again under a new installation identity, which the
 model does not describe. `a_queue_about_an_earlier_history_database_is_replaced_when_opened`
-in `delivery/tests.rs` checks the discard, the absent status and that a
-queue of the current generation is kept.
+in `delivery/tests/legacy.rs` checks the discard, the absent status and that a
+queue of the current generation is kept; the same file checks the import,
+an import interrupted before and after its commit, and refusals that leave
+the files unchanged.
 
 `drain` in `shared/client/ingestion.rs` resends the front command when the
 service answers busy (its own retryable 503: mutation capacity, its wait
@@ -236,9 +251,9 @@ Reconciliation failure rolls back the savepoint. The outer transaction retains
 the previous canonical contribution, marks the source rejected, removes its
 staging and commits the delivery sequence with an immutable rejection receipt.
 `Replay` returns that receipt after an interrupted response. `Acknowledge` maps
-to the atomic state write in `delivery.rs`; it advances delivery while preserving
-the last successful source checkpoint. `Prune` removes acknowledged command
-files afterward. The client reports the rejection after acknowledgement, so a
+to the transaction in `Queue::acknowledge`; it advances delivery while
+preserving the last successful source checkpoint and deletes the acknowledged
+command. The client reports the rejection after acknowledgement, so a
 subsequent indexing attempt can read the repaired source.
 
 The model checks atomic rejection, receipt identity, canonical preservation and
@@ -256,7 +271,7 @@ The PostgreSQL regression
 checks transaction rollback, reopened receipt replay, changed-digest rejection,
 retained history, staging cleanup and repaired-source coverage. The queue test
 `delivery_rejected_source_receipt_survives_crash_without_advancing_source_checkpoint`
-interrupts between acknowledgement persistence and command pruning. The transport
+interrupts after the acknowledgement commits. The transport
 test `ingestion_transport_acknowledges_durable_rejection_after_lost_response`
 checks identical replay after an ambiguous response and durable acknowledgement
 before surfacing the rejection.
@@ -277,12 +292,12 @@ prefix the service no longer holds through the savepoint in
 `history/ingestion/rejection.rs`, and otherwise replaces the stored source from
 the base on; a forgotten chat's attempt is discarded first, delta or not.
 `Replay` is the stored receipt. `Acknowledge` maps to `Queue::acknowledge` in
-`delivery.rs`: the queue state with the receipt is written first, then the base
-file is written on `Applied` and removed on any other outcome
-(`delivery/base.rs::keep_base`); `scan.rs` then sends the whole source in the
+`delivery.rs`: one transaction records the receipt and keeps the base on
+`Applied` or deletes it on any other outcome (`delivery/base.rs::keep`);
+`scan.rs` then sends the whole source in the
 same pass. `Forget` is `history/forget.rs`; `Remove` is a complete scan of the
 same client that no longer finds the source, so it falls between that client's
-jobs and leaves the base file behind.
+jobs and leaves the kept base behind.
 
 The model checks that the service always holds what sending every source whole
 would hold (`Equivalent`), that a tombstone wins, that a kept base was applied
@@ -308,10 +323,9 @@ violates `Equivalent`. The model assumes one admitted client, durable files,
 messages abstracted to two values and lineage to two entries, sources of at
 most two messages, one read and one removal, and collision-resistant chain
 and lineage digests, which lets prefix and set identity stand for digest
-equality. Writing the base file after the
-queue state is not atomic with it; the model needs no step for that, because
-a base the client lost costs only a whole snapshot and one it kept too long is
-refused by the check.
+equality. Earlier releases wrote the base file after the queue state, not
+atomically with it; the base is now in the receipt's transaction, which is
+what the model's one `Acknowledge` action always described.
 
 The service's application by difference adds no modeled step: the stored
 source, the chat and every derived row are written in the same `Apply`
