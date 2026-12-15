@@ -14,6 +14,7 @@ mod incomplete;
 mod output;
 mod paging;
 mod rebuild;
+mod record_progress;
 mod records;
 mod redaction;
 mod runtime;

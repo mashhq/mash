@@ -1,7 +1,6 @@
 // The search futures this crate drives nest deeper than the default limit
 // when the compiler proves them `Send`, as they do in `mash-app`.
 #![recursion_limit = "256"]
-use futures_util::FutureExt;
 use mash_app::core::output::Detail;
 use mash_app::core::{self, IndexRequest, Operation, Paths, Request};
 use mash_app::{
@@ -32,6 +31,7 @@ use serde::Deserialize;
 pub mod console;
 pub mod guidance;
 mod listing;
+mod notify;
 use listing::ListRecords;
 // Renders docs/tools.md; only its currency test runs it.
 mod record;
@@ -171,54 +171,11 @@ impl Mash {
         let Some(token) = context.meta.get_progress_token() else {
             return self.perform(operation).await;
         };
-        let (sender, mut events) = tokio::sync::mpsc::channel(64);
-        let (finished, done) = tokio::sync::oneshot::channel();
-        let work = async {
-            let result = crate::progress::scope(sender, async {
-                crate::progress::phase(crate::progress::Phase::WaitingForIndex, 0);
-                self.perform(operation).await
-            })
-            .boxed()
-            .await;
-            let _ = finished.send(());
-            result
-        };
-        let notifications = async {
-            tokio::pin!(done);
-            let mut sequence = 0.0;
-            let mut complete = false;
-            loop {
-                let event = tokio::select! {
-                    _ = &mut done, if !complete => {
-                        complete = true;
-                        events.close();
-                        continue;
-                    }
-                    event = events.recv() => match event { Some(event) => event, None => break },
-                };
-                sequence += 1.0;
-                let mut notification =
-                    rmcp::model::ProgressNotificationParam::new(token.clone(), sequence)
-                        .with_message(crate::progress::display(&event));
-                let mut meta = rmcp::model::NotificationMetaObject::new();
-                if let Ok(event) = serde_json::to_value(&event) {
-                    meta.insert("io.getmash/index-progress".to_owned(), event);
-                }
-                notification.meta = Some(meta);
-                if !matches!(
-                    tokio::time::timeout(
-                        std::time::Duration::from_secs(2),
-                        context.peer.notify_progress(notification)
-                    )
-                    .await,
-                    Ok(Ok(()))
-                ) {
-                    break;
-                }
-            }
-        };
-        let (result, ()) = tokio::join!(work, notifications);
-        result
+        notify::with_progress(&context, token, async {
+            crate::progress::phase(crate::progress::Phase::WaitingForIndex, 0);
+            self.perform(operation).await
+        })
+        .await
     }
 
     async fn perform(&self, operation: Operation) -> CallToolResult {
@@ -440,7 +397,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = false, destructive_hint = true),
-        description = "Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note. A note is anything else the person asks you to keep, such as where something runs; save one only on their request. Cite evidence by message_id, or your own session by session_id, with the exact words of one message (line breaks and space runs may differ); Mash finds a session's message once it is indexed, waiting briefly for the index watcher, and a refusal names the evidence item that failed. An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates. Endorsements must quote the person's own message, not hook, task, program or another agent's text on their side. Record text with credentials or chat-template tokens is refused. Revise to correct, supersede when the choice changed. Pass operation_id so a retry is safe, and the expected revision when editing. Link marks two established, current records in one scope as supports or contradicts. Forget removes every revision. Review records the person's decision about a record on any machine in the group (node_id from the record) without changing what its owner wrote: decision keep, withdraw, holds (over target), both_hold or still_holds, with their reply as the one evidence citation; it stops applying when the owner next revises. A pair's target is {id, revision}, with node_id when another machine holds it. A create, revise or supersede answers may_conflict: current records on any machine about the same subject that may say something different, each with a note; ask the person which holds, then supersede or review, and never link them yourself. Every field sits at the top level: a create is {operation_id, action: \"create\", scope, kind, state, statement, recorded_by, evidence: [{quote, message_id or session_id}]}. Call help with topic=records for the rules."
+        description = "Create, revise, supersede, confirm, link or forget a saved record: a decision, preference or note. A note is anything else the person asks you to keep, such as where something runs; save one only on their request. Cite evidence by message_id, or your own session by session_id, with the exact words of one message (line breaks and space runs may differ); Mash finds a session's message once it is indexed; when it is not yet, Mash indexes that session, or waits for the index watcher, for up to about 40 seconds, reporting progress when the request carries a progress token, then answers a retryable error, so try again in a minute. A refusal names the evidence item that failed. An established record needs a citation of the user endorsing it, and a note is always established, and that is your reading, not proof of approval; keep unclear interpretations as candidates. Endorsements must quote the person's own message, not hook, task, program or another agent's text on their side. Record text with credentials or chat-template tokens is refused. Revise to correct, supersede when the choice changed. Pass operation_id so a retry is safe, and the expected revision when editing. Link marks two established, current records in one scope as supports or contradicts. Forget removes every revision. Review records the person's decision about a record on any machine in the group (node_id from the record) without changing what its owner wrote: decision keep, withdraw, holds (over target), both_hold or still_holds, with their reply as the one evidence citation; it stops applying when the owner next revises. A pair's target is {id, revision}, with node_id when another machine holds it. A create, revise or supersede answers may_conflict: current records on any machine about the same subject that may say something different, each with a note; ask the person which holds, then supersede or review, and never link them yourself. Every field sits at the top level: a create is {operation_id, action: \"create\", scope, kind, state, statement, recorded_by, evidence: [{quote, message_id or session_id}]}. Call help with topic=records for the rules."
     )]
     async fn record(
         &self,
@@ -451,10 +408,11 @@ impl Mash {
             Ok(change) => change,
             Err(error) => return tool_result(Err(error)),
         };
-        tool_result(
-            self.record_within(change, writes::RECORD_PATIENCE, context.ct.cancelled())
-                .await,
-        )
+        let saving = self.record_within(change, writes::RECORD_PATIENCE, context.ct.cancelled());
+        tool_result(match context.meta.get_progress_token() {
+            Some(token) => notify::with_progress(&context, token, saving).await,
+            None => saving.await,
+        })
     }
 
     #[tool(
