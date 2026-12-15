@@ -57,6 +57,7 @@ fn the_assistant_can_be_set_up_with_a_key_saved_under_its_variable() {
             model: "anthropic/claude-haiku-5.5".into(),
             reflection_model: None,
             annotate: Some(false),
+            background: Some(BackgroundSetting::of(None)),
         })
     );
     // The key itself never goes into the file.
@@ -145,6 +146,7 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
             model: "a/b".into(),
             reflection_model: None,
             annotate: Some(false),
+            background: Some(BackgroundSetting::of(None)),
         })
     );
     let mut request = change(&with);
@@ -153,6 +155,7 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
         model: "c/d".into(),
         reflection_model: Some("e/f".into()),
         annotate: Some(true),
+        background: Some(BackgroundSetting::of(None)),
     });
     let updated = revise(&with, &request, &detected()).unwrap();
     assert_eq!(
@@ -186,6 +189,7 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
         model: " ".into(),
         reflection_model: None,
         annotate: Some(false),
+        background: Some(BackgroundSetting::of(None)),
     });
     assert!(revise(&with, &unnamed, &detected()).is_err());
     unnamed.assistant = Some(Assistant {
@@ -193,6 +197,7 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
         model: "c/d".into(),
         reflection_model: Some(" ".into()),
         annotate: Some(false),
+        background: Some(BackgroundSetting::of(None)),
     });
     assert!(revise(&with, &unnamed, &detected()).is_err());
     // Null leaves Your month to Mashy's own model.
@@ -202,6 +207,7 @@ fn the_assistant_is_switched_and_given_a_model_only_where_one_is_configured() {
         model: "c/d".into(),
         reflection_model: None,
         annotate: Some(false),
+        background: Some(BackgroundSetting::of(None)),
     });
     let cleared = revise(&updated, &own, &detected()).unwrap();
     assert!(!cleared.contains("reflection_model"));
@@ -320,4 +326,78 @@ fn applying_keeps_the_previous_file_beside_the_new_one() {
         std::fs::read_to_string(root.path().join("config.toml.previous")).unwrap(),
         *file
     );
+}
+
+#[test]
+fn background_annotation_is_switched_with_its_limits_and_needs_annotation() {
+    let with = format!(
+        "{}\n[assistant]\nbase_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'KEY'\nmodel = 'a/b'\nannotate = true\n",
+        file()
+    );
+    let on = BackgroundSetting {
+        on: true,
+        daily_token_limit: 50_000,
+        monthly_token_limit: 900_000,
+        idle_minutes: 30,
+        daily_cost_limit_usd: Some(0.5),
+        monthly_cost_limit_usd: None,
+    };
+    let mut request = change(&with);
+    request.assistant = Some(Assistant {
+        enabled: true,
+        model: "a/b".into(),
+        reflection_model: None,
+        annotate: Some(true),
+        background: Some(on),
+    });
+    let updated = revise(&with, &request, &detected()).unwrap();
+    let parsed = super::super::document::parse_document(updated.as_bytes())
+        .unwrap()
+        .assistant
+        .unwrap()
+        .background
+        .unwrap();
+    assert_eq!(
+        (
+            parsed.daily_token_limit,
+            parsed.monthly_token_limit,
+            parsed.idle_minutes,
+            parsed.daily_cost_limit_usd
+        ),
+        (50_000, 900_000, 30, Some(0.5))
+    );
+    let view = describe(Path::new("/c.toml"), &updated, &detected()).unwrap();
+    assert_eq!(view.assistant.unwrap().background, Some(on));
+    // A daily limit above the monthly one, or an idle time too short, is refused.
+    for refused in [
+        BackgroundSetting {
+            daily_token_limit: 2_000_000,
+            ..on
+        },
+        BackgroundSetting {
+            idle_minutes: 1,
+            ..on
+        },
+    ] {
+        let mut bad = change(&updated);
+        bad.assistant = Some(Assistant {
+            background: Some(refused),
+            ..request.assistant.clone().unwrap()
+        });
+        assert!(revise(&updated, &bad, &detected()).is_err(), "{refused:?}");
+    }
+    // Switching annotation off switches background annotation off with it.
+    let mut off = change(&updated);
+    off.assistant = Some(Assistant {
+        annotate: Some(false),
+        ..request.assistant.clone().unwrap()
+    });
+    let cleared = revise(&updated, &off, &detected()).unwrap();
+    assert!(!cleared.contains("daily_token_limit"));
+    // A file cannot opt in without annotation.
+    let loose = format!(
+        "{with}[assistant.background]\ndaily_token_limit = 5000\nmonthly_token_limit = 9000\n"
+    )
+    .replace("annotate = true\n", "");
+    assert!(super::super::document::parse_document(loose.as_bytes()).is_err());
 }

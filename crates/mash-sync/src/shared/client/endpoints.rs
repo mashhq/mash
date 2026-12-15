@@ -32,6 +32,9 @@ pub enum Endpoint {
     AnnotationChat,
     AnnotationCorrect,
     AnnotationSummarize,
+    AnnotationBackground,
+    AnnotationBackgroundEstimate,
+    AnnotationBackgroundChange,
     References,
     View,
     Contexts,
@@ -100,6 +103,9 @@ impl Endpoint {
             Self::AnnotationChat => "annotations/chat",
             Self::AnnotationCorrect => "annotations/correct",
             Self::AnnotationSummarize => "annotations/summarize",
+            Self::AnnotationBackground => "annotations/background",
+            Self::AnnotationBackgroundEstimate => "annotations/background/estimate",
+            Self::AnnotationBackgroundChange => "annotations/background/change",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -148,7 +154,10 @@ impl Endpoint {
             // Every chapter of one chat is noted, one request at a time,
             // then the chat: each request has three minutes.
             Duration::from_mins(30)
-        } else if matches!(self, Self::AnnotationEstimate | Self::AnnotationStart) {
+        } else if matches!(
+            self,
+            Self::AnnotationEstimate | Self::AnnotationStart | Self::AnnotationBackgroundEstimate
+        ) {
             // A selection's chats are listed and its model service's prices
             // read before the answer.
             Duration::from_secs(60)
@@ -174,6 +183,8 @@ impl Endpoint {
                 | Self::AnnotationCancel
                 | Self::AnnotationChat
                 | Self::AnnotationCorrect
+                | Self::AnnotationBackground
+                | Self::AnnotationBackgroundChange
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove

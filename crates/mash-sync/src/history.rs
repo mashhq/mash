@@ -8,8 +8,8 @@ use std::{str::FromStr, time::Duration};
 mod activity;
 mod annotations;
 pub use annotations::{
-    Boundaries, DialogueRow, Kept as KeptAnnotation, KeptNote, PlanRow, RunRow, RunTotals,
-    StoredNote,
+    Boundaries, Decided, DialogueRow, Kept as KeptAnnotation, KeptNote, PlanRow, RunRow, RunTotals,
+    StoredNote, Wanted,
 };
 mod archive;
 mod catalog;

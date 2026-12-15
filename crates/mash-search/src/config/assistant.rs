@@ -1,5 +1,7 @@
 //! The model behind the dashboard's assistant. There is none unless the
-//! configuration names one: Mash itself never talks to a language model.
+//! configuration names one: Mash calls a language model only through the
+//! service this names, for Mashy, for annotation the person starts and, when
+//! `background` opts in, for annotation within its limits.
 use crate::AppError;
 use serde::{Deserialize, Serialize};
 
@@ -33,6 +35,90 @@ pub struct Assistant {
     /// opt-in from the assistant: the chats' dialogue is sent from the service.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub annotate: bool,
+    /// Lets that service keep chats annotated in the background as they go
+    /// quiet, within these limits; needs `annotate`. Off when absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub background: Option<Background>,
+}
+
+/// Background annotation's opt-in: the spend limits it never passes and
+/// how long a chat must be quiet first. Its presence is the opt-in, so it
+/// cannot be on without both token limits.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Background {
+    /// Tokens, input and output together, it may spend in a calendar day (UTC).
+    pub daily_token_limit: u64,
+    /// Tokens it may spend in a calendar month (UTC).
+    pub monthly_token_limit: u64,
+    /// Minutes a chat must be quiet before it is annotated.
+    #[serde(default = "default_idle")]
+    pub idle_minutes: u32,
+    /// Dollars it may spend in a calendar day and month (UTC), counted from
+    /// what the service charged where it reports it and from its listed
+    /// prices otherwise. Optional: the token limits always hold.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub daily_cost_limit_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub monthly_cost_limit_usd: Option<f64>,
+}
+
+// A validated configuration holds no NaN, so its dollar limits compare as
+// equal to themselves.
+impl Eq for Background {}
+
+const fn default_idle() -> u32 {
+    60
+}
+
+impl Background {
+    /// What the dashboard offers when it is first switched on.
+    pub const OFFERED: Self = Self {
+        daily_token_limit: 200_000,
+        monthly_token_limit: 2_000_000,
+        idle_minutes: 60,
+        daily_cost_limit_usd: None,
+        monthly_cost_limit_usd: None,
+    };
+
+    pub fn validate(&self, table: &str) -> Result<(), AppError> {
+        if !(1_000..=10_000_000_000).contains(&self.daily_token_limit)
+            || !(1_000..=100_000_000_000).contains(&self.monthly_token_limit)
+        {
+            return Err(AppError::configuration(format!(
+                "{table} background token limits must be at least 1000; daily at most 10000000000 and monthly at most 100000000000"
+            )));
+        }
+        if self.daily_token_limit > self.monthly_token_limit {
+            return Err(AppError::configuration(format!(
+                "{table} background daily_token_limit must not exceed monthly_token_limit"
+            )));
+        }
+        for (name, limit) in [
+            ("daily_cost_limit_usd", self.daily_cost_limit_usd),
+            ("monthly_cost_limit_usd", self.monthly_cost_limit_usd),
+        ] {
+            if limit.is_some_and(|limit| !(0.01..=100_000.0).contains(&limit)) {
+                return Err(AppError::configuration(format!(
+                    "{table} background {name} must be between 0.01 and 100000 dollars"
+                )));
+            }
+        }
+        if let (Some(daily), Some(monthly)) =
+            (self.daily_cost_limit_usd, self.monthly_cost_limit_usd)
+            && daily > monthly
+        {
+            return Err(AppError::configuration(format!(
+                "{table} background daily_cost_limit_usd must not exceed monthly_cost_limit_usd"
+            )));
+        }
+        if !(5..=10_080).contains(&self.idle_minutes) {
+            return Err(AppError::configuration(format!(
+                "{table} background idle_minutes must be between 5 and 10080"
+            )));
+        }
+        Ok(())
+    }
 }
 
 /// Portable effort levels understood by compatible model services.
@@ -61,6 +147,14 @@ impl Assistant {
             return Err(AppError::configuration(
                 "assistant model must be a name of at most 200 characters",
             ));
+        }
+        if let Some(background) = &self.background {
+            if !self.annotate {
+                return Err(AppError::configuration(
+                    "assistant background needs annotate = true",
+                ));
+            }
+            background.validate("assistant")?;
         }
         if self
             .reflection_model
@@ -116,6 +210,7 @@ mod tests {
             reasoning_effort: None,
             enabled: true,
             annotate: false,
+            background: None,
         }
     }
 

@@ -1536,6 +1536,15 @@
             "minimum": 0,
             "type": "integer"
           },
+          "output_per_request": {
+            "description": "Output tokens per request the estimate counts on, reasoning included,\nwhen earlier replies of this model measured more than the reply alone.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "output_tokens": {
             "format": "uint64",
             "minimum": 0,
@@ -1586,11 +1595,65 @@
         ],
         "type": "object"
       },
+      "AnnotationExclusion": {
+        "additionalProperties": false,
+        "description": "One exclusion. Nothing it names is sent to the model service, by the\nbackground work or by a run, and coverage reads it as excluded.",
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/AnnotationExclusionKind"
+          },
+          "label": {
+            "description": "A label to show: the project's name or the chat's title, when the\nservice knows it. Ignored in a change.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node_id": {
+            "description": "A chat's machine; left out for a project or an agent.",
+            "type": "string"
+          },
+          "value": {
+            "description": "The project's key, the agent's name or the chat's ID.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "value"
+        ],
+        "type": "object"
+      },
+      "AnnotationExclusionKind": {
+        "description": "What the person left out of annotation.",
+        "oneOf": [
+          {
+            "const": "project",
+            "description": "A project, by its key as the projects list gives it.",
+            "type": "string"
+          },
+          {
+            "const": "agent",
+            "description": "An agent, by its name as chats record it (`claude-code`, `codex`, ...).",
+            "type": "string"
+          },
+          {
+            "const": "chat",
+            "description": "One chat, with the machine that holds it.",
+            "type": "string"
+          }
+        ]
+      },
       "AnnotationMonth": {
         "description": "A group's annotation spend in the calendar month, and its limit.",
         "properties": {
+          "cost_estimated": {
+            "default": false,
+            "description": "Whether any of `cost_usd` is estimated rather than charged.",
+            "type": "boolean"
+          },
           "cost_usd": {
-            "description": "Approximate dollars, from runs whose service listed its prices.",
+            "description": "Dollars: what the service charged where it reported it, else the\ntokens at its listed prices.",
             "format": "double",
             "type": [
               "number",
@@ -1649,6 +1712,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "background": {
+            "description": "Sent by the service's background annotation, not asked for.",
+            "type": "boolean"
+          },
           "chapters_done": {
             "default": 0,
             "format": "uint64",
@@ -1661,6 +1728,18 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "charged_cost_usd": {
+            "description": "What the service said it charged, for the requests that reported it.\n`cost_usd` is that plus, for any other requests, their tokens at the\nservice's listed prices; `cost_estimated` says whether any were.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cost_estimated": {
+            "default": false,
+            "type": "boolean"
           },
           "cost_usd": {
             "format": "double",
@@ -1734,6 +1813,19 @@
           },
           "planned": {
             "description": "Chats it was to send, and those done, failed and excluded so far.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "reasoning_tokens": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "requests": {
+            "default": 0,
+            "description": "Requests sent, and the reasoning tokens among the output tokens\nwhere the service reported them.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
@@ -1980,6 +2072,483 @@
           "external"
         ],
         "type": "string"
+      },
+      "BackgroundAnnotation": {
+        "description": "The group's background annotation as it stands.",
+        "properties": {
+          "active": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "approved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundAnnotationApproval"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The version the person approved, which may be an earlier one."
+          },
+          "exclusions": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AnnotationExclusion"
+            },
+            "type": "array"
+          },
+          "idle_minutes": {
+            "description": "Minutes a chat must be quiet before it is annotated.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundAnnotationSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "paused": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundAnnotationPause"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "ready": {
+            "description": "Quiet chats left to annotate, and chats that will be once quiet.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "resumes_at": {
+            "description": "When a reached limit lets it go on (milliseconds since the epoch).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationRun"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest background run."
+          },
+          "sending": {
+            "default": [],
+            "description": "The chats being annotated now.",
+            "items": {
+              "$ref": "#/components/schemas/BackgroundAnnotationChat"
+            },
+            "type": "array"
+          },
+          "service": {
+            "description": "The model service's host, the model and the annotator version the\nservice sends with now, when the group opted in.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/BackgroundAnnotationState"
+          },
+          "today": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BackgroundAnnotationSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "state",
+          "annotator_version",
+          "idle_minutes",
+          "ready",
+          "active"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationApproval": {
+        "description": "The version the person approved: the annotator's, with the model and\nprompt it sends.",
+        "properties": {
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "at": {
+            "description": "Milliseconds since the epoch.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "prompt_digest": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "annotator_version",
+          "model",
+          "prompt_digest",
+          "at"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationChange": {
+        "description": "A decision of the person's.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "description": "Approve this version against its estimate's token, and go on.",
+            "properties": {
+              "action": {
+                "const": "approve",
+                "type": "string"
+              },
+              "token": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "token"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Send no more chats until resumed; chats in flight finish.",
+            "properties": {
+              "action": {
+                "const": "pause",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "resume",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Leave a project, agent or chat out.",
+            "properties": {
+              "action": {
+                "const": "exclude",
+                "type": "string"
+              },
+              "exclusion": {
+                "$ref": "#/components/schemas/AnnotationExclusion"
+              }
+            },
+            "required": [
+              "action",
+              "exclusion"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Take an exclusion back.",
+            "properties": {
+              "action": {
+                "const": "include",
+                "type": "string"
+              },
+              "exclusion": {
+                "$ref": "#/components/schemas/AnnotationExclusion"
+              }
+            },
+            "required": [
+              "action",
+              "exclusion"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "BackgroundAnnotationChat": {
+        "description": "A chat being annotated now.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node_id": {
+            "type": "string"
+          },
+          "since": {
+            "description": "Milliseconds since the epoch.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "node_id",
+          "chat_id",
+          "since"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationEstimate": {
+        "description": "What keeping the group's chats annotated would send and cost: every\nchat without a current annotation of this version, at its current size.",
+        "properties": {
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chats": {
+            "description": "Chats to annotate now and once they are quiet; those measured for\nthe estimate (the newest, when there are many).",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "daily_token_limit": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "days": {
+            "description": "Days of the daily limit the chats would take.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "idle_minutes": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "measured": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "monthly_token_limit": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "token": {
+            "description": "Approving gives it back; refused once the version or limits differ.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "annotator_version",
+          "model",
+          "service",
+          "chats",
+          "measured",
+          "input_tokens",
+          "output_tokens",
+          "daily_token_limit",
+          "monthly_token_limit",
+          "idle_minutes",
+          "days"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationPause": {
+        "properties": {
+          "at": {
+            "description": "Milliseconds since the epoch.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "by": {
+            "$ref": "#/components/schemas/BackgroundAnnotationPausedBy"
+          },
+          "reason": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "by",
+          "at"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationPausedBy": {
+        "description": "Who paused it.",
+        "oneOf": [
+          {
+            "enum": [
+              "person"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "service",
+            "description": "The model service refused in a way every request would meet: a key,\ncredit, a rate limit, or several chats in a row failing.",
+            "type": "string"
+          }
+        ]
+      },
+      "BackgroundAnnotationRequest": {
+        "additionalProperties": false,
+        "description": "Ask for the group's background annotation or its estimate.",
+        "type": "object"
+      },
+      "BackgroundAnnotationSpend": {
+        "description": "Spend in a calendar day or month (UTC) against its limit.",
+        "properties": {
+          "cost_estimated": {
+            "default": false,
+            "type": "boolean"
+          },
+          "cost_limit_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cost_usd": {
+            "description": "Dollars: what the service charged where it reported it, else the\ntokens at its listed prices; `cost_estimated` says whether any is.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "The token limit, and the dollar limit when one is set.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "limit"
+        ],
+        "type": "object"
+      },
+      "BackgroundAnnotationState": {
+        "description": "Where background annotation stands for a group.",
+        "oneOf": [
+          {
+            "const": "off",
+            "description": "The group's configuration does not opt in, or the key is not set.",
+            "type": "string"
+          },
+          {
+            "const": "unapproved",
+            "description": "Waiting for the person to approve this version after its estimate.",
+            "type": "string"
+          },
+          {
+            "const": "paused",
+            "description": "Paused by the person, or by the service with the reason given.",
+            "type": "string"
+          },
+          {
+            "const": "limited",
+            "description": "The day's or month's spend reached its limit; it goes on at\n`resumes_at`.",
+            "type": "string"
+          },
+          {
+            "const": "working",
+            "description": "Sending chats now.",
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "Nothing quiet is left to annotate.",
+            "type": "string"
+          }
+        ]
       },
       "BaselineCoverage": {
         "description": "Baseline coverage for one node, read from the transfer catalog.",
@@ -11040,6 +11609,177 @@
               }
             },
             "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/annotations/background": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundAnnotationRequest"
+              }
+            }
+          },
+          "description": "Ask for the group's background annotation or its estimate.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundAnnotation"
+                }
+              }
+            },
+            "description": "The group's background annotation as it stands."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/annotations/background/change": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundAnnotationChange"
+              }
+            }
+          },
+          "description": "A decision of the person's.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundAnnotation"
+                }
+              }
+            },
+            "description": "The group's background annotation as it stands."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/annotations/background/estimate": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BackgroundAnnotationRequest"
+              }
+            }
+          },
+          "description": "Ask for the group's background annotation or its estimate.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackgroundAnnotationEstimate"
+                }
+              }
+            },
+            "description": "What keeping the group's chats annotated would send and cost: every\nchat without a current annotation of this version, at its current size."
           },
           "400": {
             "content": {

@@ -11,6 +11,9 @@ use crate::shared::protocol::annotations::{
 use crate::shared::server::Identity;
 use sqlx::PgConnection;
 
+mod background;
+#[cfg(test)]
+mod background_tests;
 #[cfg(test)]
 mod correction_tests;
 mod corrections;
@@ -22,6 +25,7 @@ mod runs;
 mod summary_tests;
 #[cfg(test)]
 mod tests;
+pub use background::{Decided, Wanted};
 pub use notes::{Boundaries, KeptNote, StoredNote};
 pub use runs::{RunRow, RunTotals};
 
@@ -47,6 +51,9 @@ pub struct PlanRow {
     /// Characters of dialogue the annotator would read, before its budget.
     pub characters: i64,
     pub lines: i64,
+    /// Whether the person left the chat out of annotation, by itself, its
+    /// agent or its project.
+    pub excluded: bool,
     /// How this version's annotation for the chat's current content was
     /// written, if it was: ok, failed or excluded. The person's correction
     /// of that content stands for every version.
@@ -123,7 +130,9 @@ impl HistoryStore {
         sqlx::query_as::<_, PlanRow>(
             "SELECT c.node_id,c.id AS chat_id,c.fingerprint,(c.subagent IS NOT NULL) AS subagent,
                     coalesce(d.person,0) AS person_messages,coalesce(d.characters,0) AS characters,
-                    coalesce(d.lines,0) AS lines,a.status
+                    coalesce(d.lines,0) AS lines,a.status,
+                    mash.annotation_excluded(c.group_id,c.node_id,c.id,c.provider,c.repository,
+                                             c.main_project,c.project) AS excluded
              FROM unnest($2::text[],$3::text[]) AS wanted(node_id,chat_id)
              JOIN mash.chats c ON (c.group_id,c.node_id,c.id)=($1,wanted.node_id,wanted.chat_id)
              LEFT JOIN LATERAL (
@@ -354,7 +363,7 @@ async fn latest(
 /// last source or the machine's retirement) and nothing else, for a writer
 /// of what is derived from it: its annotations, chapter notes and the
 /// person's corrections. The answer is its fingerprint once locked, or none
-/// when it is gone. Ingestion holds the row only while it writes that chat,
+/// when it is gone or forgotten: a forget wins over any keep. Ingestion holds the row only while it writes that chat,
 /// so a large source committing elsewhere on the machine does not hold a
 /// keep up. Every deleter of these rows deletes the chat's row first (or
 /// in the same transaction before them), so a keep that waited sees it gone.
@@ -368,7 +377,10 @@ pub(super) async fn lock_chat(
         .await
         .map_err(database)?;
     sqlx::query_scalar(
-        "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3 FOR SHARE",
+        "SELECT c.fingerprint FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 AND c.id=$3
+           AND NOT EXISTS (SELECT 1 FROM mash.tombstones t
+                           WHERE (t.group_id,t.node_id,t.chat_id)=(c.group_id,c.node_id,c.id))
+         FOR SHARE OF c",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)
@@ -379,7 +391,8 @@ pub(super) async fn lock_chat(
 }
 
 /// Delete one chat's annotations, chapter notes, the person's corrections
-/// and their receipts, as forgetting it does.
+/// and their receipts, its exclusion from annotation and its mark as being
+/// sent in the background, as forgetting it does.
 pub(super) async fn forget_annotations(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -389,6 +402,8 @@ pub(super) async fn forget_annotations(
         "DELETE FROM mash.chat_annotations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
         "DELETE FROM mash.annotation_operations WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
         "DELETE FROM mash.chapter_notes WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+        "DELETE FROM mash.annotation_inflight WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+        "DELETE FROM mash.annotation_exclusions WHERE group_id=$1 AND kind='chat' AND node_id=$2 AND value=$3",
     ] {
         sqlx::query(statement)
             .bind(&identity.group_id)

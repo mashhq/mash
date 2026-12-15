@@ -821,6 +821,18 @@ exclusively, so they wait for the keep or the keep waits for them and finds
 the chat changed or gone; the keep holds nothing either needs before it, so
 no cycle is added, and nothing else on the machine waits for it. It adds no
 modeled step.
+Background annotation (schema 52) writes the same caches the same way. Its
+mark of a chat being sent (`annotation_inflight`) is an insert guarded by
+the chat row and its tombstone, its removal a delete of that row alone, and
+recovery at startup one transaction that records each leftover mark as a
+failed annotation for the fingerprint it names (only while the chat still
+has it) and deletes the marks; none takes a machine, record or group lock.
+A failure between the mark and the requests, or between a kept annotation
+and the mark's removal, leaves a mark that recovery turns into a failure
+(or into nothing, when the annotation was kept), never a resend. The
+pause, approval and exclusion rows are one-row writes the worker reads
+before each run. None of this orders canonical commits, publication or
+certification, so it adds no modeled step.
 A transaction takes at most one machine lock, its own, before any record
 lock, and the group's advisory lock last. Ingestion's statements after its
 chat write take the group lock for the project lookup, as a record write's

@@ -186,6 +186,8 @@ pub(super) fn takes_post(path: &str) -> bool {
             | "/api/annotations/start"
             | "/api/annotations/cancel"
             | "/api/annotations/correct"
+            | "/api/annotations/background/estimate"
+            | "/api/annotations/background/change"
             | "/api/insights/query"
             | "/api/insights/builder/query"
             | "/api/insights/builder/inspect"

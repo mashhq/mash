@@ -411,12 +411,41 @@ reaches the network. The dashboard assistant (Mashy) uses it only when
 alone never enables it. Annotation uses it in the Mash service, only for a
 group the service's `[annotation]` table names (the service, the model, the
 key's environment variable, and per group a run size and monthly token
-limit), and only when the person starts a run after its estimate: the
+limit), when the person starts a run after its estimate or, where they
+opted in, in the background (below): the
 service reads each chat's dialogue by chapter within one budget, masked,
 asks once with a reply constrained by a generated JSON Schema, checks every
 claim and that its citation's quote is in a message of the chat (choices in
 the person's own), allows one correction naming the failing fields, and
-records what still fails as failed; nothing annotates in the background yet.
+records what still fails as failed.
+Background annotation is the one model call Mash makes without being asked
+each time. It is off by default and runs in the Mash service, never the
+dashboard, only for a group whose `[annotation]` group has a `background`
+table with its daily and monthly token limits and idle time (`services
+start` writes it from the node's `[assistant.background]`, native and
+Compose alike; the settings toggle edits that). Every safeguard is required:
+it sends nothing until the person approves the current version (annotator
+version, model and prompt digest) against its estimate, and a changed
+version waits for a new approval, never an automatic re-spend; the person
+pauses and resumes it, and the service pauses it with the reason shown
+after a refusal every request would meet (key, credit, rate limit,
+unsupported request, five chats failing in a row); the day's and month's
+background spend (tokens, and dollars where limits name them) and the
+group's monthly limit bound each chat before it is sent, with the running
+totals shown, as charged where the service reports its charge and as
+estimated from listed prices otherwise; it takes only chats quiet for the idle
+time, without this version's annotation for their content, not annotated
+within that time, and not left out by the person by project, agent or chat
+(stored on the service, counted excluded by coverage and honoured by every
+run); each chat is marked while sent, and a chat a stopped service left
+marked is recorded as failed, never sent again by itself; keeps lock the
+chat row and check tombstones, so a forget wins; input is masked; and the
+person's own run goes first. It writes chapter notes, chat annotations,
+summaries and titles (topic naming joins them when it lands), never
+reports, memories or history. Its state, queue and spend appear in the
+dashboard's settings, `mash status`, `doctor` and the `annotate` tool's
+read-only `background` action; its decisions are typed POSTs held like a
+correction.
 Annotations are a derived cache kept by the chat's fingerprint, stale when
 it changes, never exported, deleted with a forgotten chat, and served
 through the scoped `annotations`, `annotation_facts` and `annotation_runs`
@@ -437,8 +466,8 @@ start and searching within the month, at most ten in all, then writes; Mash
 checks the draft and allows one correction turn naming the failing fields,
 and saves nothing that still fails. A chat's summary and its chapters'
 titles are written when the person presses Summarize on that chat, and
-whenever an annotation run the person started covers the chat (later also
-the opt-in background worker): where the service annotates for the group,
+whenever an annotation run the person started, or background annotation
+they opted into, covers the chat: where the service annotates for the group,
 its annotator writes them from the chapters' notes (below); otherwise Mashy
 writes them from that chat's chapter excerpts alone, dialogue only and
 masked, under the same rules (the opt-in service, one bounded

@@ -6,7 +6,10 @@
 //! person's computer writes this table from the node's `[assistant]` when it
 //! sets `annotate = true`; a shared server names it in its own configuration.
 //! Annotation is a separate opt-in from a dashboard's `[assistant]`: it
-//! sends chats' text from the service and spends per group.
+//! sends chats' text from the service and spends per group. A group's
+//! `background` table is a further opt-in: the service then annotates its
+//! chats by itself as they go quiet, within that table's daily and monthly
+//! limits and only for a version the person approved.
 use super::env_name;
 use crate::AppError;
 use crate::config::ReasoningEffort;
@@ -45,6 +48,11 @@ pub struct GroupAnnotation {
     /// Chats one run sends at once.
     #[serde(default = "default_concurrency")]
     pub concurrency: u32,
+    /// Keep the group's chats annotated in the background as they go quiet,
+    /// within these daily and monthly token limits (counted over background
+    /// runs; `monthly_token_limit` still bounds every run). Off when absent.
+    #[serde(default)]
+    pub background: Option<crate::config::Background>,
 }
 
 const fn default_concurrency() -> u32 {
@@ -91,6 +99,9 @@ impl Annotation {
                 return Err(AppError::configuration(format!(
                     "annotation concurrency must be between 1 and {MAX_CONCURRENCY}"
                 )));
+            }
+            if let Some(background) = &limits.background {
+                background.validate("annotation")?;
             }
         }
         Ok(())
@@ -142,11 +153,24 @@ mod tests {
         assert_eq!(annotation.group("personal").unwrap().max_chats_per_run, 200);
         assert_eq!(annotation.group("personal").unwrap().concurrency, 4);
         assert!(annotation.group("work").is_none());
+        assert!(annotation.group("personal").unwrap().background.is_none());
+        let background: Configuration = toml::from_str(&format!(
+            "{BASE}[annotation]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='m'\n[annotation.groups.personal.background]\ndaily_token_limit=10000\nmonthly_token_limit=100000\n"
+        ))
+        .unwrap();
+        let background = background.annotation.unwrap();
+        background.validate().unwrap();
+        let limits = background.group("personal").unwrap().background.unwrap();
+        assert_eq!(
+            (limits.daily_token_limit, limits.idle_minutes),
+            (10_000, 60)
+        );
         for refused in [
             "[annotation]\nbase_url='http://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={max_chats_per_run=0}}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel=' '\ngroups={}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={concurrency=0}}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={background={daily_token_limit=9000,monthly_token_limit=5000}}}\n",
         ] {
             let config: Configuration = toml::from_str(&format!("{BASE}{refused}")).unwrap();
             assert!(config.annotation.unwrap().validate().is_err(), "{refused}");

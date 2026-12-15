@@ -29,12 +29,18 @@ pub(crate) enum Action {
     Cancel,
     /// One chat's notes, and the notes of its chapters.
     Chat,
+    /// Background annotation: whether it runs, the chats it is sending and
+    /// has left, its spend today and this month against its limits, and
+    /// what the person left out. Only reads; the person decides about it in
+    /// the dashboard.
+    Background,
 }
 
 #[derive(Default, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct Annotate {
-    /// estimate (the default), status and chat only read; start and cancel act.
+    /// estimate (the default), status, chat and background only read; start
+    /// and cancel act.
     #[serde(default)]
     pub(crate) action: Action,
     /// estimate, start: which chats, by `scope` (a period, projects, agents
@@ -79,6 +85,7 @@ impl Annotate {
                 node_id: self.node_id.unwrap_or_default(),
                 chat_id: required(self.chat_id, "chat_id", "chat")?,
             }),
+            Action::Background => Request::Background,
         })
     }
 }
@@ -99,7 +106,7 @@ impl Mash {
             destructive_hint = false,
             open_world_hint = true
         ),
-        description = "Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message. Before starting anything, read what is already annotated with SQL over annotations and annotation_facts (query_analytics; latest rows whose state is current). estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused. One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections, and the notes of its chapters (a few summary sentences, friction and choices per chapter, each citing a message); claims name the chapter items they rest on in sources."
+        description = "Annotate chats with the model service the Mash service is set up with: a note per chapter, then a goal, an outcome, friction moments, choices and topic phrases per chat, each citing a message. Before starting anything, read what is already annotated with SQL over annotations and annotation_facts (query_analytics; latest rows whose state is current). estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused. One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections, and the notes of its chapters (a few summary sentences, friction and choices per chapter, each citing a message); claims name the chapter items they rest on in sources. background reads the service's background annotation, which the person may have opted into: its state (off, unapproved, paused with who paused it and why, limited until resumes_at, working, waiting), the chats it is sending, how many quiet chats are left (ready) and how many wait to go quiet (active), tokens and approximate dollars spent today and this month against its limits, and the projects, agents and chats left out. Approving, pausing, resuming and exclusions are the person's, in the dashboard's settings."
     )]
     async fn annotate(&self, Parameters(input): Parameters<Annotate>) -> CallToolResult {
         match input.request() {
@@ -144,6 +151,10 @@ mod tests {
         assert!(!status.request().unwrap().writes());
         let chat: Annotate = serde_json::from_str(r#"{"action":"chat","chat_id":"c"}"#).unwrap();
         assert!(matches!(chat.request(), Ok(Request::Chat(_))));
+        let background: Annotate = serde_json::from_str(r#"{"action":"background"}"#).unwrap();
+        let background = background.request().unwrap();
+        assert!(matches!(background, Request::Background));
+        assert!(!background.writes());
         assert!(serde_json::from_str::<Annotate>(r#"{"action":"start","key":"k"}"#).is_err());
     }
 }

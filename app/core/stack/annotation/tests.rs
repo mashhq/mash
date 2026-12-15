@@ -81,3 +81,38 @@ async fn a_service_without_containers_gets_no_container_settings() {
     assert_eq!(setting(&settings, CONTAINER_KEY), None);
     assert_eq!(setting(&settings, CONTAINER_REVISION), None);
 }
+
+/// Background annotation, opted into by the node with its limits, reaches
+/// the server alike in containers and without them: the same table, which
+/// the server reads back with the node's limits.
+#[test]
+fn background_annotation_reaches_both_runtimes_with_its_limits() {
+    let assistant = toml::from_str(
+        "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nannotate = true\n[background]\ndaily_token_limit = 40000\nmonthly_token_limit = 800000\nidle_minutes = 45\n",
+    )
+    .unwrap();
+    let annotating = Annotating::from_assistant(assistant).unwrap();
+    let (server, _) = super::compose_files("version = 1\n", Some(&annotating));
+    let native = annotating.native_table();
+    for table in [server.trim_start_matches("version = 1\n"), native.as_str()] {
+        let configured: toml::Table = table.parse().unwrap();
+        let annotation: crate::shared::server::configuration::Annotation =
+            configured["annotation"].clone().try_into().unwrap();
+        let background = annotation.group("personal").unwrap().background.unwrap();
+        assert_eq!(
+            (
+                background.daily_token_limit,
+                background.monthly_token_limit,
+                background.idle_minutes
+            ),
+            (40_000, 800_000, 45)
+        );
+    }
+    // Without it, neither runtime's table has a background table.
+    let plain = annotating_without_background();
+    assert!(!plain.native_table().contains("background"));
+}
+
+fn annotating_without_background() -> Annotating {
+    annotating().unwrap()
+}

@@ -17,6 +17,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+pub(crate) mod background;
 mod plan;
 mod pricing;
 mod run;
@@ -38,6 +39,8 @@ pub(crate) struct Annotations {
     unavailable: Option<String>,
     running: Arc<Mutex<HashMap<String, Active>>>,
     prices: Arc<Mutex<Option<Prices>>>,
+    /// Wakes background work after a decision of the person's.
+    wake: Arc<tokio::sync::Notify>,
 }
 
 /// A price listing as last read, and when.
@@ -49,6 +52,8 @@ pub(crate) struct Active {
     pub(crate) id: String,
     pub(crate) run: Arc<Mutex<Run>>,
     pub(crate) cancel: Arc<AtomicBool>,
+    /// Background work's, which a run the person starts goes before.
+    pub(crate) background: bool,
 }
 
 /// What a run sends with.
@@ -154,6 +159,7 @@ pub(super) fn routes() -> aide::axum::ApiRouter<App> {
         .api_route("/v1/annotations/chat", post(chat))
         .api_route("/v1/annotations/correct", post(correct))
         .api_route("/v1/annotations/summarize", post(starting::summarize))
+        .merge(background::routes())
 }
 
 async fn estimate(
@@ -195,6 +201,7 @@ async fn status_of(app: &App, group: &str) -> Result<RunStatus, AppError> {
                 input_tokens: spent.input_tokens,
                 output_tokens: spent.output_tokens,
                 cost_usd: spent.cost_usd,
+                cost_estimated: spent.cost_estimated,
                 limit: limits.monthly_token_limit,
             })
         }
@@ -202,16 +209,23 @@ async fn status_of(app: &App, group: &str) -> Result<RunStatus, AppError> {
     };
     Ok(RunStatus {
         enabled: service.is_some(),
-        run: current(app, group).await?,
+        run: current(app, group, false).await?,
         month,
     })
 }
 
-async fn current(app: &App, group: &str) -> Result<Option<Run>, AppError> {
-    if let Some(active) = app.annotations.active(group) {
+/// The group's run in progress or latest, of those the person or their
+/// agent asked for (`background` false) or of background work.
+async fn current(app: &App, group: &str, background: bool) -> Result<Option<Run>, AppError> {
+    if let Some(active) = app.annotations.active(group)
+        && active.background == background
+    {
         return Ok(active.run.lock().ok().map(|run| run.clone()));
     }
-    app.store.history().latest_annotation_run(group, None).await
+    app.store
+        .history()
+        .latest_annotation_run(group, None, background)
+        .await
 }
 
 async fn cancel(

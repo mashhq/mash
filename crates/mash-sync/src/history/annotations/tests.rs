@@ -381,6 +381,11 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         output_tokens: 0,
         cost_usd: None,
         message: None,
+        background: false,
+        requests: 0,
+        reasoning_tokens: 0,
+        charged_cost_usd: None,
+        cost_estimated: false,
     };
     store
         .start_annotation_run(RunRow {
@@ -394,13 +399,13 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         .await
         .unwrap();
     let latest = store
-        .latest_annotation_run(&identity.group_id, Some("run"))
+        .latest_annotation_run(&identity.group_id, Some("run"), false)
         .await
         .unwrap()
         .unwrap();
     assert_eq!(latest.state, RunState::Running);
     let latest = store
-        .latest_annotation_run(&identity.group_id, None)
+        .latest_annotation_run(&identity.group_id, None, false)
         .await
         .unwrap()
         .unwrap();
@@ -416,7 +421,7 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         .unwrap();
     assert_eq!(
         store
-            .latest_annotation_run(&identity.group_id, None)
+            .latest_annotation_run(&identity.group_id, None, false)
             .await
             .unwrap()
             .unwrap(),

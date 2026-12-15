@@ -6,6 +6,7 @@
 use crate::history::analytics::QueryScope;
 use serde::{Deserialize, Serialize};
 
+pub mod background;
 mod check;
 mod correction;
 mod facts;
@@ -124,6 +125,10 @@ pub struct Estimate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub month_limit: Option<u64>,
     pub month_used: u64,
+    /// Output tokens per request the estimate counts on, reasoning included,
+    /// when earlier replies of this model measured more than the reply alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_per_request: Option<u64>,
 }
 
 /// Who asked for a run.
@@ -138,6 +143,10 @@ pub enum Requester {
     Person,
     /// The person's agent, through Mash's MCP tool, after the person agreed.
     Agent,
+    /// The service's background annotation, after the person opted in and
+    /// approved its version. Never asked for over the API.
+    #[serde(skip)]
+    Schedule,
 }
 
 impl Requester {
@@ -145,6 +154,7 @@ impl Requester {
         match self {
             Self::Person => "person",
             Self::Agent => "agent",
+            Self::Schedule => "schedule",
         }
     }
 }
@@ -235,6 +245,22 @@ pub struct Run {
     /// Why it stopped early.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// Sent by the service's background annotation, not asked for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub background: bool,
+    /// Requests sent, and the reasoning tokens among the output tokens
+    /// where the service reported them.
+    #[serde(default)]
+    pub requests: u64,
+    #[serde(default)]
+    pub reasoning_tokens: u64,
+    /// What the service said it charged, for the requests that reported it.
+    /// `cost_usd` is that plus, for any other requests, their tokens at the
+    /// service's listed prices; `cost_estimated` says whether any were.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub charged_cost_usd: Option<f64>,
+    #[serde(default)]
+    pub cost_estimated: bool,
 }
 
 /// The group's run in progress, else its latest, and whether the group may
@@ -260,9 +286,13 @@ pub struct RunStatus {
 pub struct MonthSpend {
     pub input_tokens: u64,
     pub output_tokens: u64,
-    /// Approximate dollars, from runs whose service listed its prices.
+    /// Dollars: what the service charged where it reported it, else the
+    /// tokens at its listed prices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost_usd: Option<f64>,
+    /// Whether any of `cost_usd` is estimated rather than charged.
+    #[serde(default)]
+    pub cost_estimated: bool,
     /// Tokens the group may spend in the month, when limited.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limit: Option<u64>,

@@ -84,6 +84,15 @@ agent session after adding or removing its Mash connection.
   `mash services start`, and the line under the switch says when it is still
   waiting. With it on, that line also shows this month's tokens and
   approximate cost.
+- **Background annotation**, under it, lets that service
+  [annotate chats by itself](insights.md#background-annotation) once they
+  have been quiet for the time you choose, within the daily and monthly
+  token limits you set. Save and run `mash services start`, then approve its
+  estimate: nothing is sent before. The line under it says whether it is
+  working, up to date, at its limit, waiting for approval or paused, and
+  **Details** shows the chats it is sending, how many are left, today's and
+  this month's spend, **Pause** or **Resume**, and the projects, agents and
+  chats you left out.
 
 ## If settings are read-only
 

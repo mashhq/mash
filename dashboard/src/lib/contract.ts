@@ -4,6 +4,57 @@
  */
 
 export interface paths {
+    "/api/annotations/background": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Background annotation: whether it runs, the chats it is sending and has left, its spend today and this month against its limits, and what is left out. */
+        get: operations["getApiAnnotationsBackground"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/background/change": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** The person's decision: approve this version against its estimate's token, pause, resume, or leave a project, agent or chat out or take that back. Refused when the estimate no longer holds. */
+        post: operations["postApiAnnotationsBackgroundChange"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/background/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What keeping every chat annotated with this version would send and cost, and how many days of the daily limit it takes; nothing is sent. Reads only. */
+        post: operations["postApiAnnotationsBackgroundEstimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/annotations/cancel": {
         parameters: {
             query?: never;
@@ -1741,6 +1792,12 @@ export interface components {
              * @default 0
              */
             note_output_tokens: number;
+            /**
+             * Format: uint64
+             * @description Output tokens per request the estimate counts on, reasoning included,
+             *     when earlier replies of this model measured more than the reply alone.
+             */
+            output_per_request?: number | null;
             /** Format: uint64 */
             output_tokens: number;
             /**
@@ -1766,11 +1823,35 @@ export interface components {
              */
             token: string;
         };
+        /**
+         * @description One exclusion. Nothing it names is sent to the model service, by the
+         *     background work or by a run, and coverage reads it as excluded.
+         */
+        AnnotationExclusion: {
+            kind: components["schemas"]["AnnotationExclusionKind"];
+            /**
+             * @description A label to show: the project's name or the chat's title, when the
+             *     service knows it. Ignored in a change.
+             */
+            label?: string | null;
+            /** @description A chat's machine; left out for a project or an agent. */
+            node_id?: string;
+            /** @description The project's key, the agent's name or the chat's ID. */
+            value: string;
+        };
+        /** @description What the person left out of annotation. */
+        AnnotationExclusionKind: "project" | "agent" | "chat";
         /** @description A group's annotation spend in the calendar month, and its limit. */
         AnnotationMonth: {
             /**
+             * @description Whether any of `cost_usd` is estimated rather than charged.
+             * @default false
+             */
+            cost_estimated: boolean;
+            /**
              * Format: double
-             * @description Approximate dollars, from runs whose service listed its prices.
+             * @description Dollars: what the service charged where it reported it, else the
+             *     tokens at its listed prices.
              */
             cost_usd?: number | null;
             /** Format: uint64 */
@@ -1788,6 +1869,8 @@ export interface components {
             annotator: components["schemas"]["Annotator"];
             /** Format: uint32 */
             annotator_version: number;
+            /** @description Sent by the service's background annotation, not asked for. */
+            background?: boolean;
             /**
              * Format: uint64
              * @default 0
@@ -1799,6 +1882,15 @@ export interface components {
              * @default 0
              */
             chapters_planned: number;
+            /**
+             * Format: double
+             * @description What the service said it charged, for the requests that reported it.
+             *     `cost_usd` is that plus, for any other requests, their tokens at the
+             *     service's listed prices; `cost_estimated` says whether any were.
+             */
+            charged_cost_usd?: number | null;
+            /** @default false */
+            cost_estimated: boolean;
             /** Format: double */
             cost_usd?: number | null;
             /** Format: uint64 */
@@ -1831,6 +1923,18 @@ export interface components {
              * @description Chats it was to send, and those done, failed and excluded so far.
              */
             planned: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            reasoning_tokens: number;
+            /**
+             * Format: uint64
+             * @description Requests sent, and the reasoning tokens among the output tokens
+             *     where the service reported them.
+             * @default 0
+             */
+            requests: number;
             service: string;
             /**
              * Format: int64
@@ -1935,6 +2039,13 @@ export interface components {
              * @default null
              */
             annotate: boolean | null;
+            /**
+             * @description Whether that service keeps chats annotated in the background as they
+             *     go quiet, within its daily and monthly token limits; needs
+             *     `annotate`. Left out of a change, it stays as it is.
+             * @default null
+             */
+            background: components["schemas"]["BackgroundAnnotationSettings"] | null;
             enabled: boolean;
             model: string;
             /**
@@ -2032,6 +2143,234 @@ export interface components {
             action: components["schemas"]["FleetAction"];
             targets: string[];
         };
+        BackgroundAnnotation: {
+            /** Format: uint64 */
+            active: number;
+            /** Format: uint64 */
+            daily_token_limit: number;
+            /**
+             * @description Whether any of it is estimated from listed prices rather than what
+             *     the service said it charged.
+             */
+            month_cost_estimated: boolean;
+            /**
+             * Format: double
+             * @description Approximate dollars this month, where the service lists its prices.
+             */
+            month_cost_usd?: number | null;
+            /** Format: uint64 */
+            month_tokens: number;
+            /** Format: uint64 */
+            monthly_token_limit: number;
+            paused_by?: components["schemas"]["BackgroundAnnotationPausedBy"] | null;
+            /** Format: uint64 */
+            ready: number;
+            /** @description Why the service paused it. */
+            reason?: string | null;
+            /**
+             * Format: int64
+             * @description When a reached limit lets it go on (milliseconds since the epoch).
+             */
+            resumes_at?: number | null;
+            /**
+             * Format: uint
+             * @description Chats being sent now, quiet chats left, and chats waiting to go quiet.
+             */
+            sending: number;
+            state: components["schemas"]["BackgroundAnnotationState"];
+            /**
+             * Format: uint64
+             * @description Tokens spent today and this month (UTC), and their limits.
+             */
+            today_tokens: number;
+        };
+        /** @description The group's background annotation as it stands. */
+        BackgroundAnnotation2: {
+            /** Format: uint64 */
+            active: number;
+            /** Format: uint32 */
+            annotator_version: number;
+            /** @description The version the person approved, which may be an earlier one. */
+            approved?: components["schemas"]["BackgroundAnnotationApproval"] | null;
+            /** @default [] */
+            exclusions: components["schemas"]["AnnotationExclusion"][];
+            /**
+             * Format: uint32
+             * @description Minutes a chat must be quiet before it is annotated.
+             */
+            idle_minutes: number;
+            model?: string | null;
+            month?: components["schemas"]["BackgroundAnnotationSpend"] | null;
+            paused?: components["schemas"]["BackgroundAnnotationPause"] | null;
+            /**
+             * Format: uint64
+             * @description Quiet chats left to annotate, and chats that will be once quiet.
+             */
+            ready: number;
+            /**
+             * Format: int64
+             * @description When a reached limit lets it go on (milliseconds since the epoch).
+             */
+            resumes_at?: number | null;
+            /** @description The latest background run. */
+            run?: components["schemas"]["AnnotationRun"] | null;
+            /**
+             * @description The chats being annotated now.
+             * @default []
+             */
+            sending: components["schemas"]["BackgroundAnnotationChat"][];
+            /**
+             * @description The model service's host, the model and the annotator version the
+             *     service sends with now, when the group opted in.
+             */
+            service?: string | null;
+            state: components["schemas"]["BackgroundAnnotationState"];
+            today?: components["schemas"]["BackgroundAnnotationSpend"] | null;
+        };
+        /**
+         * @description The version the person approved: the annotator's, with the model and
+         *     prompt it sends.
+         */
+        BackgroundAnnotationApproval: {
+            /** Format: uint32 */
+            annotator_version: number;
+            /**
+             * Format: int64
+             * @description Milliseconds since the epoch.
+             */
+            at: number;
+            model: string;
+            prompt_digest: string;
+        };
+        /** @description A decision of the person's. */
+        BackgroundAnnotationChange: {
+            /** @constant */
+            action: "approve";
+            token: string;
+        } | {
+            /** @constant */
+            action: "pause";
+        } | {
+            /** @constant */
+            action: "resume";
+        } | {
+            /** @constant */
+            action: "exclude";
+            exclusion: components["schemas"]["AnnotationExclusion"];
+        } | {
+            /** @constant */
+            action: "include";
+            exclusion: components["schemas"]["AnnotationExclusion"];
+        };
+        /** @description A chat being annotated now. */
+        BackgroundAnnotationChat: {
+            chat_id: string;
+            node_id: string;
+            /**
+             * Format: int64
+             * @description Milliseconds since the epoch.
+             */
+            since: number;
+            title?: string | null;
+        };
+        /**
+         * @description What keeping the group's chats annotated would send and cost: every
+         *     chat without a current annotation of this version, at its current size.
+         */
+        BackgroundAnnotationEstimate: {
+            /** Format: uint32 */
+            annotator_version: number;
+            /**
+             * Format: uint64
+             * @description Chats to annotate now and once they are quiet; those measured for
+             *     the estimate (the newest, when there are many).
+             */
+            chats: number;
+            /** Format: double */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            daily_token_limit: number;
+            /**
+             * Format: uint64
+             * @description Days of the daily limit the chats would take.
+             */
+            days: number;
+            /** Format: uint32 */
+            idle_minutes: number;
+            /** Format: uint64 */
+            input_tokens: number;
+            /** Format: uint64 */
+            measured: number;
+            model: string;
+            /** Format: uint64 */
+            monthly_token_limit: number;
+            /** Format: uint64 */
+            output_tokens: number;
+            service: string;
+            /** @description Approving gives it back; refused once the version or limits differ. */
+            token: string;
+        };
+        BackgroundAnnotationPause: {
+            /**
+             * Format: int64
+             * @description Milliseconds since the epoch.
+             */
+            at: number;
+            by: components["schemas"]["BackgroundAnnotationPausedBy"];
+            reason?: string | null;
+        };
+        /** @description Who paused it. */
+        BackgroundAnnotationPausedBy: "person" | "service";
+        /** @description Ask for the group's background annotation or its estimate. */
+        BackgroundAnnotationRequest: Record<string, never>;
+        /**
+         * @description Background annotation's switch and limits. Off, the limits shown are
+         *     the ones offered when it is switched on.
+         */
+        BackgroundAnnotationSettings: {
+            /**
+             * Format: double
+             * @description Dollar limits a day and a month; null, only the token limits hold.
+             * @default null
+             */
+            daily_cost_limit_usd: number | null;
+            /** Format: uint64 */
+            daily_token_limit: number;
+            /** Format: uint32 */
+            idle_minutes: number;
+            /**
+             * Format: double
+             * @default null
+             */
+            monthly_cost_limit_usd: number | null;
+            /** Format: uint64 */
+            monthly_token_limit: number;
+            on: boolean;
+        };
+        /** @description Spend in a calendar day or month (UTC) against its limit. */
+        BackgroundAnnotationSpend: {
+            /** @default false */
+            cost_estimated: boolean;
+            /** Format: double */
+            cost_limit_usd?: number | null;
+            /**
+             * Format: double
+             * @description Dollars: what the service charged where it reported it, else the
+             *     tokens at its listed prices; `cost_estimated` says whether any is.
+             */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            input_tokens: number;
+            /**
+             * Format: uint64
+             * @description The token limit, and the dollar limit when one is set.
+             */
+            limit: number;
+            /** Format: uint64 */
+            output_tokens: number;
+        };
+        /** @description Where background annotation stands for a group. */
+        BackgroundAnnotationState: "off" | "unapproved" | "paused" | "limited" | "working" | "waiting";
         /** @description Baseline coverage for one node, read from the transfer catalog. */
         BaselineCoverage: {
             /** Format: uint64 */
@@ -6646,6 +6985,8 @@ export interface components {
             message: string;
         };
         StatusResponse: {
+            /** @description Where the service's background annotation stands, when it is on. */
+            background_annotation?: components["schemas"]["BackgroundAnnotation"] | null;
             configuration: components["schemas"]["ConfigurationStatus"];
             coverage?: components["schemas"]["CoverageReport"] | null;
             exporter_error?: string | null;
@@ -7100,6 +7441,160 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    getApiAnnotationsBackground: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group's background annotation as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundAnnotation2"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiAnnotationsBackgroundChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description A decision of the person's. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackgroundAnnotationChange"];
+            };
+        };
+        responses: {
+            /** @description The group's background annotation as it stands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundAnnotation2"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiAnnotationsBackgroundEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Ask for the group's background annotation or its estimate. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BackgroundAnnotationRequest"];
+            };
+        };
+        responses: {
+            /**
+             * @description What keeping the group's chats annotated would send and cost: every
+             *     chat without a current annotation of this version, at its current size.
+             */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackgroundAnnotationEstimate"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     postApiAnnotationsCancel: {
         parameters: {
             query?: never;

@@ -21,7 +21,7 @@ use mash_silver::{
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 
-mod fake;
+pub(super) mod fake;
 
 const HOUR: i64 = 3_600_000;
 

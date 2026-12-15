@@ -124,6 +124,8 @@ async fn serve(
         tracing::warn!(message = %error.error.message, "could not apply the added-machines file");
     }
     let watch = roster::spawn_watch(app.clone(), live);
+    // Background annotation, for the groups whose configuration opted in.
+    let background = crate::annotations::background::spawn(app.clone());
     let stopping = app.store.clone();
     let served = axum::serve(listener, router(app))
         .with_graceful_shutdown(async move {
@@ -137,6 +139,9 @@ async fn serve(
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
     watch.abort();
+    if let Some(background) = background {
+        background.abort();
+    }
     served
 }
 

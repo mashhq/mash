@@ -22,7 +22,15 @@ pub(super) async fn start(
     let (service, planned) = planned(&app, &identity, &input.selection).await?;
     allowed(&planned.estimate, &input.token)?;
     let (run, active) = begin(&app, &identity, &service, &planned, &input).await?;
-    tokio::spawn(run::run(app.clone(), identity, service, planned, active));
+    let budget = budget(&service, &identity, &planned);
+    tokio::spawn(run::run(
+        app.clone(),
+        identity,
+        service,
+        planned,
+        active,
+        budget,
+    ));
     Ok(Json(RunStatus {
         enabled: true,
         run: Some(run),
@@ -38,7 +46,17 @@ async fn planned(
     selection: &Selection,
 ) -> Result<(Service, plan::Planned), AppError> {
     let (service, limits) = app.annotations.service(&identity.group_id)?;
-    if app.annotations.active(&identity.group_id).is_some() {
+    if let Some(active) = app.annotations.active(&identity.group_id) {
+        if active.background {
+            // The person's run goes first: background work stops admitting
+            // chats, and those in flight finish their requests.
+            active
+                .cancel
+                .store(true, std::sync::atomic::Ordering::SeqCst);
+            return Err(AppError::conflict(
+                "Background annotation is finishing the chats it is sending. Start again in a moment.",
+            ));
+        }
         return Err(AppError::conflict(
             "A run is already annotating this group's chats.",
         ));
@@ -56,19 +74,32 @@ async fn planned(
     Ok((service, planned))
 }
 
+/// What a run the person or their agent asked for may spend: the group's
+/// monthly limit.
+fn budget(service: &Service, identity: &Identity, planned: &plan::Planned) -> run::Budget {
+    run::Budget::monthly(
+        service
+            .config
+            .group(&identity.group_id)
+            .and_then(|group| group.monthly_token_limit),
+        planned.estimate.month_used,
+    )
+}
+
 /// Record a run as started and hold the group's place for it.
-async fn begin(
+pub(super) async fn begin(
     app: &App,
     identity: &Identity,
     service: &Service,
     planned: &plan::Planned,
     input: &Start,
 ) -> Result<(Run, Active), AppError> {
-    let run = new_run(identity, service, planned);
+    let run = new_run(identity, service, planned, input.requested_by);
     let active = Active {
         id: run.id.clone(),
         run: Arc::new(Mutex::new(run.clone())),
         cancel: Arc::new(AtomicBool::new(false)),
+        background: run.background,
     };
     {
         let mut running = app
@@ -132,6 +163,7 @@ pub(super) async fn summarize(
         requested_by: Requester::Person,
     };
     let (_, active) = begin(&app, &identity, &service, &planned, &start).await?;
+    let budget = budget(&service, &identity, &planned);
     // The page waits for it; the work finishes and is kept even if it goes.
     let work = tokio::spawn(run::run(
         app.clone(),
@@ -139,6 +171,7 @@ pub(super) async fn summarize(
         service,
         planned,
         active.clone(),
+        budget,
     ));
     let _ = work.await;
     let ended = active.run.lock().ok().map(|run| run.clone());
@@ -188,7 +221,12 @@ pub(super) fn allowed(estimate: &Estimate, token: &str) -> Result<(), AppError> 
 }
 
 /// A run as it starts.
-fn new_run(identity: &Identity, service: &Service, planned: &plan::Planned) -> Run {
+fn new_run(
+    identity: &Identity,
+    service: &Service,
+    planned: &plan::Planned,
+    requested_by: Requester,
+) -> Run {
     let estimate = &planned.estimate;
     let started = jiff::Timestamp::now().as_millisecond();
     let id = blake3::hash(
@@ -222,5 +260,10 @@ fn new_run(identity: &Identity, service: &Service, planned: &plan::Planned) -> R
         output_tokens: 0,
         cost_usd: None,
         message: None,
+        background: requested_by == Requester::Schedule,
+        requests: 0,
+        reasoning_tokens: 0,
+        charged_cost_usd: None,
+        cost_estimated: false,
     }
 }

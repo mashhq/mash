@@ -30,12 +30,13 @@ const CANCEL: &str = "/api/annotations/cancel";
 const CHAT: &str = "/api/annotations/chat";
 const CORRECT: &str = "/api/annotations/correct";
 
+mod background;
 mod correct;
 
 pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
     use aide::axum::routing::{get_with, post_with};
-    router
+    background::routes(router)
         .api_route(
             ESTIMATE,
             post_with(
@@ -193,6 +194,8 @@ fn answered(result: Result<Answer, AppError>) -> Response {
         Ok(Answer::Chat(chat)) => axum::Json(chat).into_response(),
         Ok(Answer::Corrected(corrected)) => axum::Json(corrected).into_response(),
         Ok(Answer::Chapters(chapters)) => axum::Json(chapters).into_response(),
+        Ok(Answer::Background(status)) => axum::Json(status).into_response(),
+        Ok(Answer::BackgroundEstimate(estimate)) => axum::Json(estimate).into_response(),
         Err(error) if error.error.kind == crate::ErrorKind::Conflict => {
             refusal(StatusCode::CONFLICT, &error)
         }

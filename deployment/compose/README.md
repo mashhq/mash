@@ -197,7 +197,10 @@ installed with that extra.
 ## Annotation
 
 [Annotation](../../docs/insights.md#annotate-chats) sends chats' dialogue to a
-model service only when a person starts a run and confirms its estimate. It is
+model service only when a person starts a run and confirms its estimate, or,
+for a group whose table has a `background` table, by itself for chats gone
+quiet, within its daily and monthly limits and only after a person approves
+its estimate ([background annotation](../../docs/insights.md#background-annotation)). It is
 off until `server.toml` has an `[annotation]` table naming the service, the
 model and each group that may annotate. The container reads the key from
 `MASH_ANNOTATION_KEY`, so name that variable and keep the key in `.env`:
@@ -210,6 +213,14 @@ model = "provider/model-name"
 
 [annotation.groups.personal]
 monthly_token_limit = 5000000  # optional
+
+# Optional: background annotation, off without this table.
+[annotation.groups.personal.background]
+daily_token_limit = 200000
+monthly_token_limit = 2000000
+idle_minutes = 60
+daily_cost_limit_usd = 0.50    # optional dollar limits
+monthly_cost_limit_usd = 5.00
 ```
 
 ```sh
@@ -219,7 +230,8 @@ MASH_ANNOTATION_KEY=sk-...
 Run `./install.sh` again after changing either: it keeps the key, and it writes
 `MASH_SERVER_REVISION`, which changes with `server.toml` so Compose recreates
 the server to read it. Images never hold the key. For the service
-`mash services start` runs, the node's `annotate = true` writes both for you.
+`mash services start` runs, the node's `annotate = true` (and its
+`[assistant.background]`) writes both for you.
 
 ## Data and maintenance
 

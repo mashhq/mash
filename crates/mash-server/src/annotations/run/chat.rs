@@ -101,11 +101,8 @@ async fn keep(
     })
 }
 
-fn tokens(shared: &Shared, input: Option<u64>, output: Option<u64>) {
-    shared.record(|run| {
-        run.input_tokens += input.unwrap_or(0);
-        run.output_tokens += output.unwrap_or(0);
-    });
+fn tokens<T>(shared: &Shared, written: &writer::Written<T>) {
+    shared.spend(written.input_tokens, written.output_tokens, written.spent);
 }
 
 /// Send one chat through both passes.
@@ -221,7 +218,7 @@ async fn notes(
                 return Err(done);
             }
         };
-        tokens(shared, written.input_tokens, written.output_tokens);
+        tokens(shared, &written);
         let outcome = written.outcome.as_deref().map_err(String::as_str);
         let kept = keep_note(
             shared,
@@ -313,7 +310,7 @@ async fn whole(
             return Ok(done);
         }
     };
-    tokens(shared, written.input_tokens, written.output_tokens);
+    tokens(shared, &written);
     let used = (written.input_tokens, written.output_tokens);
     let written_over: Vec<ChapterNote> = noted.iter().map(|(_, note)| (*note).clone()).collect();
     let ChatWritten {

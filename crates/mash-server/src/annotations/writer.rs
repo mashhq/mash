@@ -46,11 +46,53 @@ pub(crate) fn prompt_digest() -> String {
 }
 
 /// What one pass came to: what passed Mash's checks, or why it did not after
-/// one correction; and the tokens the service reported.
+/// one correction; and the tokens the service reported, with what it spent.
 pub(crate) struct Written<T> {
     pub(crate) outcome: Result<T, String>,
     pub(crate) input_tokens: Option<u64>,
     pub(crate) output_tokens: Option<u64>,
+    pub(crate) spent: Spent,
+}
+
+/// What requests spent: their tokens, the amount the service charged for
+/// those that reported one, and the tokens of those that did not, whose
+/// cost can only be estimated from listed prices.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub(crate) struct Spent {
+    pub(crate) requests: u64,
+    pub(crate) reasoning_tokens: u64,
+    pub(crate) charged_usd: f64,
+    pub(crate) uncharged_requests: u64,
+    pub(crate) uncharged_input: u64,
+    pub(crate) uncharged_output: u64,
+}
+
+impl Spent {
+    pub(crate) fn of(reply: &model::Reply) -> Self {
+        let accounting = reply.accounting;
+        let mut spent = Self {
+            requests: 1,
+            reasoning_tokens: accounting.reasoning_tokens.unwrap_or(0),
+            ..Self::default()
+        };
+        if let Some(charged) = accounting.charged_usd {
+            spent.charged_usd = charged;
+        } else {
+            spent.uncharged_requests = 1;
+            spent.uncharged_input = reply.input_tokens.unwrap_or(0);
+            spent.uncharged_output = reply.output_tokens.unwrap_or(0);
+        }
+        spent
+    }
+
+    pub(crate) fn add(&mut self, other: Self) {
+        self.requests += other.requests;
+        self.reasoning_tokens += other.reasoning_tokens;
+        self.charged_usd += other.charged_usd;
+        self.uncharged_requests += other.uncharged_requests;
+        self.uncharged_input += other.uncharged_input;
+        self.uncharged_output += other.uncharged_output;
+    }
 }
 
 /// Ask once, check, and correct once. An error is a request that failed:
@@ -77,6 +119,7 @@ pub(crate) async fn exchange<D: DeserializeOwned, T>(
         outcome: Err(String::new()),
         input_tokens: reply.input_tokens,
         output_tokens: reply.output_tokens,
+        spent: Spent::of(&reply),
     };
     let problems = match read(&reply.text).and_then(&check) {
         Ok(value) => {
@@ -95,6 +138,7 @@ pub(crate) async fn exchange<D: DeserializeOwned, T>(
     let corrected = model::structured(endpoint, &messages, schema, limits).await?;
     written.input_tokens = sum(written.input_tokens, corrected.input_tokens);
     written.output_tokens = sum(written.output_tokens, corrected.output_tokens);
+    written.spent.add(Spent::of(&corrected));
     written.outcome = read(&corrected.text).and_then(check).map_err(|problems| {
         mash_app::shared::protocol::annotations::clip(
             &format!("The reply did not pass Mash's checks after one correction: {problems}"),

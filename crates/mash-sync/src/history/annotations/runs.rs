@@ -25,8 +25,11 @@ pub struct RunRow<'a> {
 pub struct RunTotals {
     pub input_tokens: u64,
     pub output_tokens: u64,
-    /// Approximate dollars, from runs whose service listed its prices.
+    /// Dollars: charged where the service reported it, else estimated from
+    /// its listed prices.
     pub cost_usd: Option<f64>,
+    /// Whether any of it is an estimate.
+    pub cost_estimated: bool,
 }
 
 #[derive(sqlx::FromRow)]
@@ -52,6 +55,11 @@ struct Stored {
     message: Option<String>,
     chapters_planned: i64,
     chapters_done: i64,
+    requested_by: String,
+    requests: i64,
+    reasoning_tokens: i64,
+    charged_cost_usd: Option<f64>,
+    cost_estimated: bool,
 }
 
 fn unsigned(value: i64) -> u64 {
@@ -90,6 +98,11 @@ impl TryFrom<Stored> for Run {
             output_tokens: unsigned(row.output_tokens),
             cost_usd: row.cost_usd,
             message: row.message,
+            background: row.requested_by == "schedule",
+            requests: unsigned(row.requests),
+            reasoning_tokens: unsigned(row.reasoning_tokens),
+            charged_cost_usd: row.charged_cost_usd,
+            cost_estimated: row.cost_estimated,
         })
     }
 }
@@ -136,7 +149,8 @@ impl HistoryStore {
         sqlx::query(
             "UPDATE mash.annotation_runs SET state=$3,chats_done=$4,chats_failed=$5,
                  chats_excluded=$6,input_tokens=$7,output_tokens=$8,cost_usd=$9,finished_at=$10,
-                 message=$11,chapters_done=$12
+                 message=$11,chapters_done=$12,requests=$13,reasoning_tokens=$14,
+                 charged_cost_usd=$15,cost_estimated=$16
              WHERE group_id=$1 AND id=$2",
         )
         .bind(group)
@@ -151,27 +165,37 @@ impl HistoryStore {
         .bind(run.finished_at)
         .bind(run.message.as_deref())
         .bind(signed(run.chapters_done))
+        .bind(signed(run.requests))
+        .bind(signed(run.reasoning_tokens))
+        .bind(run.charged_cost_usd)
+        .bind(run.cost_estimated)
         .execute(&self.pool)
         .await
         .map_err(database)?;
         Ok(())
     }
 
-    /// The group's latest run. One still marked running is reported as
-    /// interrupted unless `running` names it: this service is not running it.
+    /// The group's latest run asked for (by the person or their agent), or
+    /// with `background` its latest background run. One still marked
+    /// running is reported as interrupted unless `running` names it: this
+    /// service is not running it.
     pub async fn latest_annotation_run(
         &self,
         group: &str,
         running: Option<&str>,
+        background: bool,
     ) -> Result<Option<Run>, AppError> {
         let row: Option<Stored> = sqlx::query_as(
             "SELECT id,state,annotator,annotator_version,model,service,started_at,finished_at,
                     chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,
                     estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,
-                    message,chapters_planned,chapters_done
-             FROM mash.annotation_runs WHERE group_id=$1 ORDER BY started_at DESC,id DESC LIMIT 1",
+                    message,chapters_planned,chapters_done,requested_by,requests,
+                    reasoning_tokens,charged_cost_usd,cost_estimated
+             FROM mash.annotation_runs WHERE group_id=$1 AND (requested_by='schedule')=$2
+             ORDER BY started_at DESC,id DESC LIMIT 1",
         )
         .bind(group)
+        .bind(background)
         .fetch_optional(&self.pool)
         .await
         .map_err(database)?;
@@ -185,14 +209,35 @@ impl HistoryStore {
 
     /// Tokens the group's runs started this calendar month (UTC) spent.
     pub async fn annotation_spend(&self, group: &str) -> Result<RunTotals, AppError> {
-        let (input, output, cost): (i64, i64, Option<f64>) = sqlx::query_as(
+        self.spend(group, Period::Month, false).await
+    }
+
+    /// Tokens the group's background runs started this calendar day and
+    /// month (UTC) spent.
+    pub async fn background_spend(&self, group: &str) -> Result<(RunTotals, RunTotals), AppError> {
+        Ok((
+            self.spend(group, Period::Day, true).await?,
+            self.spend(group, Period::Month, true).await?,
+        ))
+    }
+
+    async fn spend(
+        &self,
+        group: &str,
+        period: Period,
+        background: bool,
+    ) -> Result<RunTotals, AppError> {
+        let (input, output, cost, estimated): (i64, i64, Option<f64>, bool) = sqlx::query_as(
             "SELECT coalesce(sum(input_tokens),0)::bigint,coalesce(sum(output_tokens),0)::bigint,
-                    sum(cost_usd)
-             FROM mash.annotation_runs WHERE group_id=$1
-               AND started_at >= (extract(epoch FROM date_trunc('month',now() AT TIME ZONE 'UTC')
+                    sum(cost_usd),
+                    coalesce(bool_or(cost_estimated) FILTER (WHERE input_tokens+output_tokens>0),false)
+             FROM mash.annotation_runs WHERE group_id=$1 AND (NOT $3 OR requested_by='schedule')
+               AND started_at >= (extract(epoch FROM date_trunc($2,now() AT TIME ZONE 'UTC')
                                                     AT TIME ZONE 'UTC') * 1000)::bigint",
         )
         .bind(group)
+        .bind(period.unit())
+        .bind(background)
         .fetch_one(&self.pool)
         .await
         .map_err(database)?;
@@ -200,7 +245,47 @@ impl HistoryStore {
             input_tokens: unsigned(input),
             output_tokens: unsigned(output),
             cost_usd: cost,
+            cost_estimated: estimated,
         })
+    }
+
+    /// Output tokens per request, reasoning included, that the group's runs
+    /// with `model` got back over the last 90 days; none before any. An
+    /// estimate counts on at least this much, since a reasoning model's
+    /// replies are longer than the reply alone.
+    pub async fn output_per_request(
+        &self,
+        group: &str,
+        model: &str,
+    ) -> Result<Option<u64>, AppError> {
+        let (output, requests): (i64, i64) = sqlx::query_as(
+            "SELECT coalesce(sum(output_tokens),0)::bigint,coalesce(sum(requests),0)::bigint
+             FROM mash.annotation_runs
+             WHERE group_id=$1 AND model=$2 AND requests>0 AND started_at>=$3",
+        )
+        .bind(group)
+        .bind(model)
+        .bind(now() - 90 * 86_400_000)
+        .fetch_one(&self.pool)
+        .await
+        .map_err(database)?;
+        Ok(unsigned(output).checked_div(unsigned(requests)))
+    }
+}
+
+/// A calendar period in UTC.
+#[derive(Clone, Copy)]
+enum Period {
+    Day,
+    Month,
+}
+
+impl Period {
+    const fn unit(self) -> &'static str {
+        match self {
+            Self::Day => "day",
+            Self::Month => "month",
+        }
     }
 }
 

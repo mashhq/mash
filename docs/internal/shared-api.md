@@ -338,6 +338,9 @@ operator's `MASH_ANNOTATION_KEY` and writes the revision.
 | `POST /v1/annotations/runs/cancel` | Stops the run after its current chat. |
 | `POST /v1/annotations/chat` | A chat's latest annotation with its state, `source` and `revision`, masked. |
 | `POST /v1/annotations/correct` | The person's correction of a chat's latest annotation (`goal`, `outcome`, `remove` a friction or choice fact by its place, or `wrong`), against the `revision` the page read and with an `operation_id`. A different revision answers 409 and nothing changes; a repeated operation ID answers from its receipt. Calls no model. |
+| `POST /v1/annotations/background` | Background annotation's state for the group (`off`, `unapproved`, `paused` with who and why, `limited` with `resumes_at`, `working`, `waiting`), the chats being sent with titles, `ready` and `active` counts, today's and this month's background spend against its token and dollar limits (`cost_estimated` when any of it is listed-price), the latest background run and the exclusions. Reads only. |
+| `POST /v1/annotations/background/estimate` | What keeping every chat annotated with this version would send: backlog chats, tokens scaled from up to 200 measured, an approximate cost, days of the daily limit, and a `token` naming the version (annotator version, model, prompt digest) and limits. Reads only. |
+| `POST /v1/annotations/background/change` | A typed decision: `approve` with the estimate's token (409 when the version or limits changed), `pause`, `resume`, `exclude` or `include` a project key, agent or chat. Answers the state. |
 
 A run (`annotations/run.rs`) sends up to the group's `concurrency` chats at
 once, each through two passes (`annotations/writer/`): for every chapter the
@@ -366,7 +369,26 @@ and otherwise records a chat's failure and goes on. Keeps lock the chat's
 row (`annotations::lock_chat`, `FOR SHARE`), not the machine, so ingestion
 of a large source elsewhere does not hold them up. `POST
 /v1/annotations/summarize` is a run of one chat without an estimate token,
-for Summarize. A correction (`history/annotations/corrections.rs`) writes the
+for Summarize. Background annotation (`annotations/background.rs`) is a
+loop per opted-in group that sends small runs (`requested_by = schedule`,
+`concurrency × 4` chats) of chats from `background_candidates`: quiet for
+`idle_minutes` (last session end, else `updated_at`), without this
+version's or the person's annotation for their fingerprint, not annotated
+within the quiet time, not excluded (`mash.annotation_excluded`), not
+marked. It runs only while the approved version equals the service's and
+nothing paused it, with a `Budget` of the tightest of the day's and month's
+background tokens (and dollars, where set) and the group's monthly limit; a
+chat whose estimate exceeds a whole day's limit is recorded excluded. Each
+chat is marked in `annotation_inflight` while sent; at startup
+`recover_sending` records leftover marks as failed for the content they
+were for, so a possibly charged request is never sent again by itself. A
+`Stopped::Service` pauses the group with the reason; the person's own run
+cancels the batch in flight and goes first. The model client reads each
+reply's `usage.cost` and `completion_tokens_details.reasoning_tokens`
+(`model/transport.rs`); runs keep `requests`, `reasoning_tokens`,
+`charged_cost_usd` and `cost_estimated` (schema 52), and a run's
+`cost_usd` is the charged amount plus listed-price estimates for requests
+without one. A correction (`history/annotations/corrections.rs`) writes the
 corrected annotation as a row of its own with `source = 'person'` for the same
 annotator, version, model and content, under the machine's write lock and
 with its receipt in `annotation_operations` in the same transaction; `source`

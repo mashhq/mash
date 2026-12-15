@@ -2,8 +2,8 @@
 //! each pass from what it is sent, citing the lines and items given, after a
 //! delay; it counts requests and how many were in flight at once. A chapter
 //! whose lines hold `FAIL-LOCAL` gets a reply that is not JSON, twice; one
-//! holding `FAIL-CREDIT` gets 402, and `refuse_after` answers 401 from that
-//! request on.
+//! holding `FAIL-CREDIT` gets 402, one holding `FAIL-LIMIT` 429, and
+//! `refuse_after` answers 401 from that request on.
 use axum::{Json, Router, http::StatusCode, routing::post};
 use serde_json::{Value, json};
 use std::sync::Arc;
@@ -11,17 +11,17 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use std::time::Duration;
 
 #[derive(Default)]
-pub(super) struct Counts {
-    pub(super) requests: AtomicU32,
-    pub(super) in_flight: AtomicU32,
-    pub(super) most: AtomicU32,
-    pub(super) chapters: AtomicU32,
-    pub(super) chats: AtomicU32,
+pub(in super::super) struct Counts {
+    pub(in super::super) requests: AtomicU32,
+    pub(in super::super) in_flight: AtomicU32,
+    pub(in super::super) most: AtomicU32,
+    pub(in super::super) chapters: AtomicU32,
+    pub(in super::super) chats: AtomicU32,
 }
 
-pub(super) struct Fake {
-    pub(super) base: String,
-    pub(super) counts: Arc<Counts>,
+pub(in super::super) struct Fake {
+    pub(in super::super) base: String,
+    pub(in super::super) counts: Arc<Counts>,
     task: tokio::task::JoinHandle<()>,
 }
 
@@ -110,13 +110,21 @@ fn answer(reply: &str, prompt: u64) -> (StatusCode, Json<Value>) {
             "id": "fixture", "object": "chat.completion", "created": 0, "model": "fixture/model",
             "choices": [{"index": 0, "finish_reason": "stop",
                          "message": {"role": "assistant", "content": reply}}],
-            "usage": {"prompt_tokens": prompt, "completion_tokens": 200, "total_tokens": prompt + 200}
+            "usage": {"prompt_tokens": prompt, "completion_tokens": 200, "total_tokens": prompt + 200,
+                      "cost": CHARGED, "completion_tokens_details": {"reasoning_tokens": 120}}
         })),
     )
 }
 
+/// Dollars each answer says it charged, as `OpenRouter`'s usage does.
+pub(in super::super) const CHARGED: f64 = 0.02;
+
 /// `prompt` is the input tokens each answer reports.
-pub(super) async fn fake(delay: Duration, refuse_after: Option<u32>, prompt: u64) -> Fake {
+pub(in super::super) async fn fake(
+    delay: Duration,
+    refuse_after: Option<u32>,
+    prompt: u64,
+) -> Fake {
     let counts = Arc::new(Counts::default());
     let shared = counts.clone();
     let app = Router::new().route(
@@ -146,6 +154,12 @@ pub(super) async fn fake(delay: Duration, refuse_after: Option<u32>, prompt: u64
                     return (
                         StatusCode::PAYMENT_REQUIRED,
                         Json(json!({"error": {"message": "no credit"}})),
+                    );
+                }
+                if sent.contains("FAIL-LIMIT") {
+                    return (
+                        StatusCode::TOO_MANY_REQUESTS,
+                        Json(json!({"error": {"message": "slow down"}})),
                     );
                 }
                 if sent.contains("FAIL-LOCAL") {

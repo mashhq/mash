@@ -132,6 +132,10 @@ pub struct StatusResponse {
     /// Why memory could not be read from a service that answered.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(in crate::core) memory_error: Option<String>,
+    /// Where the service's background annotation stands, when it is on.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(in crate::core) background_annotation:
+        Option<crate::core::inspection::BackgroundAnnotation>,
 }
 
 pub type ForgetResponse = shared::protocol::ForgetResult;

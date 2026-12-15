@@ -354,9 +354,9 @@ once (`concurrency`, 4 unless the service's configuration says otherwise). A
 chat whose notes still fail is marked failed with the reason and the run goes
 on; it stops when the model service refuses the key, needs credit, refuses
 the request, limits requests, or five chats in a row fail, and before the
-month's token limit would be passed. Nothing is retried by itself and nothing
-runs in the background: a failed chat shows as failed before in the next
-estimate. A chapter noted before a run stopped is kept for the next. You can
+month's token limit would be passed. Nothing is retried by itself: a failed
+chat shows as failed before in the next estimate. Nothing runs in the
+background unless you [opt in](#background-annotation). A chapter noted before a run stopped is kept for the next. You can
 cancel a run; chats being sent finish their current request, and its
 progress shows beside the button.
 
@@ -413,6 +413,75 @@ Annotation runs in the Mash service, which needs a model service for it:
   Set the key in the server's environment under the name `token_env` gives;
   for the Compose stack, `MASH_ANNOTATION_KEY` in its `.env`
   ([details](../deployment/compose/README.md#annotation)).
+
+### What annotation costs
+
+Where the model service reports what it charged for each request, as
+OpenRouter does, Mash keeps that amount and shows it as **charged**. For a
+service that does not, the cost is its tokens at the service's listed
+prices and reads **about**, as an estimate: it leaves out cached-prompt
+discounts and the price differences of the provider a gateway routed to. A
+run, a month or a day that mixes both reads as an estimate. Estimates before
+a run count on the reply tokens the same model needed before, reasoning
+included, when that is more than the reply alone; each run records its
+requests and the reasoning tokens the service reported.
+
+### Background annotation
+
+Background annotation keeps notes current without a run each time: once a
+chat has been quiet for a while, the Mash service notes it by itself, within
+daily and monthly token limits you set. It is off until you switch it on,
+and it never runs in the dashboard, so it goes on while the dashboard is
+closed.
+
+- **On your computer:** with **Annotate chats** on, turn on **Background
+  annotation** under it in **Settings**, choose the daily and monthly token
+  limits and how long a chat must be quiet (an hour unless you change it),
+  save and run `mash services start`. In the configuration file it is the
+  `[assistant.background]` table
+  ([details](configuration.md#the-dashboard-assistant)).
+- **On a shared server:** add a `background` table to the group in the
+  server's `[annotation]` configuration:
+
+  ```toml
+  [annotation.groups.personal.background]
+  daily_token_limit = 200000     # tokens a day (UTC), input and output together
+  monthly_token_limit = 2000000  # tokens a calendar month (UTC)
+  idle_minutes = 60              # quiet time before a chat is noted, the default
+  daily_cost_limit_usd = 0.50    # optional dollar limits, a UTC day and month
+  monthly_cost_limit_usd = 5.00
+  ```
+
+Nothing is sent until you approve it. **Review the estimate** under the
+switch shows how many chats it would note now and as they go quiet, about
+how many tokens and dollars that comes to, and how many days of the daily
+limit it takes; **Approve** starts it. A newer annotator, model or prompt, or
+changed limits, wait for a new approval: Mash never spends again on a change
+by itself.
+
+Then, every minute or so, the service takes the quiet chats without notes
+for their current content, a few at a time, newest first, and notes them as
+a run does: by chapter, masked, each request sent once. A chat is noted at
+most once in each quiet period, and a chat that failed stays failed until you
+annotate it yourself. Your own runs go first.
+
+The line under the switch says where it stands: working, up to date, waiting
+for your approval, at its limit until the day or month turns, or paused.
+**Details** lists the chats it is sending, how many quiet chats are left and
+how many wait to go quiet, and the tokens and dollars spent today
+and this month against the limits. **Pause** stops it after the chats it is
+sending; **Resume** goes on. When the model service refuses its key, runs out
+of credit, limits requests or five chats in a row fail, the service pauses it
+by itself and the line says why; fix the cause, then resume. A chat it was
+sending when the service stopped is marked failed rather than sent again, as
+that request may have been charged.
+
+Leave projects, agents or single chats out under **Details**, or from a
+chat's **⋯** menu under **Notes on this chat**. Nothing they hold is sent,
+by background annotation or by a run, and coverage counts them as
+`excluded`. Forgetting a chat removes its exclusion with it. `mash status`
+and `mash doctor` show the same line, and an agent reads it with the
+`annotate` tool's `background` action; only you approve, pause and resume.
 
 Notes are data for SQL and charts like the rest of your history: the
 `annotations` view has each chat's goal and outcome with a `state` of
@@ -781,7 +850,8 @@ covers: one row per chat and `field` (`sessions`, `activity_spans`,
 `programs`, `references`, `annotations`) with `state` `current`, `stale` (an
 older rule derived it, or the chat changed since it was annotated),
 `missing` (not derived or annotated yet), or for annotations `failed` or
-`excluded`. A result that reads a derived field also carries these counts in
+`excluded` (left out as written, or a chat you left out of annotation that
+has no current notes). A result that reads a derived field also carries these counts in
 its provenance, which the dashboard shows as one line under the chart.
 
 In `tool_calls`, `program` is what a shell call ran: the first word of its

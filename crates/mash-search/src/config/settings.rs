@@ -1,7 +1,8 @@
 //! The settings a person changes from the dashboard: which agents are
 //! indexed, how far back, where history goes, memory capture, credential
 //! masking, Insights' home time zone, and the assistant's switch, models and
-//! whether the service on this computer annotates with it. Every other setting in the file is kept as written, and history
+//! whether the service on this computer annotates with it, in the background
+//! too within its limits. Every other setting in the file is kept as written, and history
 //! locations come from this machine's own detection, never from the request.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -30,7 +31,7 @@ pub struct View {
 }
 
 /// The assistant's switch and models. Its service and key stay in the file.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
 #[schemars(rename = "AssistantSettings")]
 #[serde(deny_unknown_fields)]
 pub struct Assistant {
@@ -45,6 +46,56 @@ pub struct Assistant {
     /// change, it stays as it is.
     #[serde(default)]
     annotate: Option<bool>,
+    /// Whether that service keeps chats annotated in the background as they
+    /// go quiet, within its daily and monthly token limits; needs
+    /// `annotate`. Left out of a change, it stays as it is.
+    #[serde(default)]
+    background: Option<BackgroundSetting>,
+}
+
+/// Background annotation's switch and limits. Off, the limits shown are
+/// the ones offered when it is switched on.
+#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize, schemars::JsonSchema)]
+#[schemars(rename = "BackgroundAnnotationSettings")]
+#[serde(deny_unknown_fields)]
+pub struct BackgroundSetting {
+    on: bool,
+    daily_token_limit: u64,
+    monthly_token_limit: u64,
+    idle_minutes: u32,
+    /// Dollar limits a day and a month; null, only the token limits hold.
+    #[serde(default)]
+    daily_cost_limit_usd: Option<f64>,
+    #[serde(default)]
+    monthly_cost_limit_usd: Option<f64>,
+}
+
+impl BackgroundSetting {
+    fn of(configured: Option<super::Background>) -> Self {
+        let shown = configured.unwrap_or(super::Background::OFFERED);
+        Self {
+            on: configured.is_some(),
+            daily_token_limit: shown.daily_token_limit,
+            monthly_token_limit: shown.monthly_token_limit,
+            idle_minutes: shown.idle_minutes,
+            daily_cost_limit_usd: shown.daily_cost_limit_usd,
+            monthly_cost_limit_usd: shown.monthly_cost_limit_usd,
+        }
+    }
+
+    const fn configured(self) -> Option<super::Background> {
+        if self.on {
+            Some(super::Background {
+                daily_token_limit: self.daily_token_limit,
+                monthly_token_limit: self.monthly_token_limit,
+                idle_minutes: self.idle_minutes,
+                daily_cost_limit_usd: self.daily_cost_limit_usd,
+                monthly_cost_limit_usd: self.monthly_cost_limit_usd,
+            })
+        } else {
+            None
+        }
+    }
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -118,6 +169,7 @@ fn describe(path: &Path, text: &str, detected: &ProviderRoots) -> Result<View, A
             model: assistant.model,
             reflection_model: assistant.reflection_model,
             annotate: Some(assistant.annotate),
+            background: Some(BackgroundSetting::of(assistant.background)),
         }),
         home_time_zone: document.analytics.home_time_zone(),
     })
@@ -222,6 +274,9 @@ fn assistant_revision(
         annotate: configured
             .as_ref()
             .is_some_and(|assistant| assistant.annotate),
+        background: configured
+            .as_ref()
+            .and_then(|assistant| assistant.background),
         reflection_max_tokens: configured
             .as_ref()
             .and_then(|assistant| assistant.reflection_max_tokens),
@@ -272,6 +327,11 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
                     model: assistant.model.as_str(),
                     reflection_model: assistant.reflection_model.as_deref(),
                     annotate: assistant.annotate,
+                    background: assistant
+                        .background
+                        .map_or(super::document::BackgroundEdit::Keep, |background| {
+                            super::document::BackgroundEdit::Set(background.configured())
+                        }),
                 }),
             time_zone: change.time_zone.as_deref(),
         },

@@ -140,6 +140,16 @@ pub(super) struct AssistantEdit<'a> {
     pub(super) reflection_model: Option<&'a str>,
     /// `None` keeps it as it is.
     pub(super) annotate: Option<bool>,
+    pub(super) background: BackgroundEdit,
+}
+
+/// What a change does to background annotation.
+#[derive(Clone, Copy)]
+pub(super) enum BackgroundEdit {
+    /// Keep it as it is.
+    Keep,
+    /// Turn it off, or on with these limits.
+    Set(Option<super::Background>),
 }
 
 /// Apply `edit` to the file's text, preserving every other typed field. The
@@ -176,6 +186,13 @@ pub(super) fn edit(text: &str, edit: &Edit) -> Result<String, AppError> {
         assistant.reflection_model = change.reflection_model.map(str::to_owned);
         if let Some(annotate) = change.annotate {
             assistant.annotate = annotate;
+        }
+        if let BackgroundEdit::Set(background) = change.background {
+            assistant.background = background;
+        }
+        // Background annotation is a kind of annotation: off with it.
+        if !assistant.annotate {
+            assistant.background = None;
         }
     }
     let text = toml::to_string_pretty(&document)

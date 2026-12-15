@@ -2,12 +2,13 @@
 //! estimate, starts a run against it, follows and cancels it, and reads a
 //! chat's annotation; the person corrects one from the dashboard. The
 //! service does the work with its own model configuration; this machine only
-//! relays, with its credential.
+//! relays, with its credential. Background annotation's state is read the
+//! same way, and the person's decisions about it come from the dashboard.
 use super::{inspection::source_node, required_shared};
 use crate::shared::client::annotations as service;
 use crate::shared::protocol::annotations::{
     Cancel, ChatAnnotation, ChatRequest, Claim, Correct, Corrected, Estimate, RunStatus, Selection,
-    Start,
+    Start, background,
 };
 use crate::{AppError, config::ResolvedConfig};
 use serde::{Deserialize, Serialize};
@@ -26,6 +27,12 @@ pub enum Request {
     /// Summarize one chat through both passes, when the person pressed
     /// Summarize and the service annotates for the group.
     Summarize(ChatRequest),
+    /// Background annotation: its state, queue and spend.
+    Background,
+    /// What approving background annotation's version would mean.
+    BackgroundEstimate,
+    /// The person's decision about background annotation, from the dashboard.
+    BackgroundChange(background::Change),
 }
 
 impl Request {
@@ -34,7 +41,11 @@ impl Request {
     pub const fn writes(&self) -> bool {
         matches!(
             self,
-            Self::Start(_) | Self::Cancel(_) | Self::Correct(_) | Self::Summarize(_)
+            Self::Start(_)
+                | Self::Cancel(_)
+                | Self::Correct(_)
+                | Self::Summarize(_)
+                | Self::BackgroundChange(_)
         )
     }
 }
@@ -48,6 +59,8 @@ pub enum Response {
     Chat(ChatAnnotation),
     Corrected(Corrected),
     Chapters(crate::shared::protocol::chapters::ChatChapters),
+    Background(Box<background::Status>),
+    BackgroundEstimate(background::Estimate),
 }
 
 pub(super) async fn execute(
@@ -79,6 +92,17 @@ pub(super) async fn execute(
                 service::summarize(server, &chat).await?,
             ))
         }
+        Request::Background => Response::Background(Box::new(masked_background(
+            configuration,
+            service::background(server).await?,
+        ))),
+        Request::BackgroundEstimate => {
+            Response::BackgroundEstimate(service::background_estimate(server).await?)
+        }
+        Request::BackgroundChange(change) => Response::Background(Box::new(masked_background(
+            configuration,
+            service::background_change(server, &change).await?,
+        ))),
         Request::Correct(mut correct) => {
             correct.node_id = source_node(
                 configuration,
@@ -89,6 +113,26 @@ pub(super) async fn execute(
             Response::Corrected(corrected)
         }
     })
+}
+
+/// The chat titles and project names background annotation's state shows,
+/// masked for this machine.
+fn masked_background(
+    configuration: &ResolvedConfig,
+    mut status: background::Status,
+) -> background::Status {
+    let output = configuration.redaction.output();
+    for chat in &mut status.sending {
+        if let Some(title) = &mut chat.title {
+            *title = output.text(title);
+        }
+    }
+    for exclusion in &mut status.exclusions {
+        if let Some(label) = &mut exclusion.label {
+            *label = output.text(label);
+        }
+    }
+    status
 }
 
 /// Every text an annotation carries, masked for this machine.

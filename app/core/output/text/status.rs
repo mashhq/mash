@@ -77,6 +77,9 @@ pub(super) fn status(out: &mut String, value: &Status<'_>) -> Result<(), serde_j
         line(out, &memory_line(memory));
     }
     warning(out, "memory", value.memory_error);
+    if let Some(background) = value.background_annotation {
+        line(out, &background.line());
+    }
     if let Some(report) = value.coverage {
         coverage(out, report)?;
     }

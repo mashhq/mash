@@ -146,6 +146,7 @@ pub(crate) async fn plan(
             run_limit: u64::from(group.max_chats_per_run),
             month_limit: group.monthly_token_limit,
             month_used: 0,
+            output_per_request: None,
         },
         send: Vec::new(),
         exclude: Vec::new(),
@@ -162,6 +163,16 @@ pub(crate) async fn plan(
         .as_bytes(),
     );
     let sizes = sizes(app, identity, config, &rows).await;
+    // A reasoning model's replies run longer than the reply alone: count on
+    // what its earlier replies measured, where that is more.
+    planned.estimate.output_per_request = app
+        .store
+        .history()
+        .output_per_request(&identity.group_id, &config.model)
+        .await?
+        .filter(|measured| {
+            *measured > writer::chapter::OUTPUT_TOKENS.min(writer::chat::OUTPUT_TOKENS)
+        });
     for row in rows {
         let action = planned.classify(&row, selection.retry_failed, overheads, &sizes);
         hasher.update(
@@ -216,6 +227,11 @@ impl Planned {
                 estimate.excluded += 1;
                 "excluded"
             }
+            // The person left it out: nothing is sent or written for it.
+            _ if row.excluded => {
+                estimate.excluded += 1;
+                "left out"
+            }
             Some(_) if !retry_failed => {
                 estimate.failed_before += 1;
                 "failed"
@@ -259,10 +275,11 @@ impl Planned {
                 let notes_in = (written.min(size.write * count(CHAPTER_BUDGET))
                     + size.write * overheads.0)
                     .div_ceil(CHARACTERS_PER_TOKEN);
-                let notes_out = size.write * writer::chapter::OUTPUT_TOKENS;
+                let measured = estimate.output_per_request.unwrap_or(0);
+                let notes_out = size.write * writer::chapter::OUTPUT_TOKENS.max(measured);
                 let chat_in =
                     (chapters * NOTE_CHARACTERS + overheads.1).div_ceil(CHARACTERS_PER_TOKEN);
-                let chat_out = writer::chat::OUTPUT_TOKENS;
+                let chat_out = writer::chat::OUTPUT_TOKENS.max(measured);
                 estimate.chapters += size.write;
                 estimate.chapters_kept += size.kept;
                 estimate.note_input_tokens += notes_in;
@@ -299,7 +316,10 @@ async fn sizes(
     let wanted: Vec<ChatRef> = rows
         .iter()
         .filter(|row| {
-            row.status.as_deref() != Some("ok") && !row.subagent && row.person_messages > 0
+            row.status.as_deref() != Some("ok")
+                && !row.excluded
+                && !row.subagent
+                && row.person_messages > 0
         })
         .map(|row| ChatRef {
             node_id: row.node_id.clone(),

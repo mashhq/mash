@@ -477,7 +477,9 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
     let mut current: Value = reqwest::get(&settings).await.unwrap().json().await.unwrap();
     assert_eq!(
         current["assistant"],
-        json!({"enabled": true, "model": "test/model", "reflection_model": null, "annotate": false})
+        json!({"enabled": true, "model": "test/model", "reflection_model": null, "annotate": false,
+               "background": {"on": false, "daily_token_limit": 200_000, "monthly_token_limit": 2_000_000, "idle_minutes": 60,
+                              "daily_cost_limit_usd": null, "monthly_cost_limit_usd": null}})
     );
     for (enabled, status) in [
         (false, json!({"enabled": false, "model": null})),

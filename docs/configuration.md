@@ -199,6 +199,26 @@ streaming.
   (Docker or Podman, and every service on Windows) is given the key in its
   private settings file, `~/.mash/service/.env`; a service without them reads
   it where Mashy does.
+- `[assistant.background]` (optional, needs `annotate = true`) lets that
+  service [keep chats annotated in the background](insights.md#background-annotation)
+  as they go quiet. It is off without the table, and both limits are
+  required: `daily_token_limit` and `monthly_token_limit` are the tokens,
+  input and output together, it may spend in a UTC day and month, and
+  `idle_minutes` (60 unless set, 5 to 10080) is how long a chat must be quiet
+  first. Nothing is sent until you approve its estimate in **Settings**, and
+  the service takes a change up when `mash services start` runs:
+
+  ```toml
+  [assistant.background]
+  daily_token_limit = 200000
+  monthly_token_limit = 2000000
+  idle_minutes = 60
+  ```
+
+  `daily_cost_limit_usd` and `monthly_cost_limit_usd` (optional, in
+  dollars) bound it by money too, counted from what the service said it
+  charged and, where it does not say, from its listed prices
+  ([what annotation costs](insights.md#what-annotation-costs)).
 - `reasoning_effort` (optional) accepts `"none"`, `"low"`, `"medium"` or `"high"` for
   services and models that support it. It applies to chat, reflections,
   summaries and Insights interpretation. For example, add

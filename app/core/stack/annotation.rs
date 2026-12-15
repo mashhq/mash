@@ -1,6 +1,7 @@
 //! Annotation in the service on this computer: when the node's `[assistant]`
 //! sets `annotate = true`, the service annotates this computer's chats with
-//! that same model service, model and key. Both runtimes write the same
+//! that same model service, model and key, and with `[assistant.background]`
+//! keeps them annotated by itself within its limits. Both runtimes write the same
 //! strict `[annotation]` table into the server's configuration; they differ
 //! only in the variable the server reads the key from. A service without
 //! containers reads the node's own variable, or the copy saved under Mash's
@@ -47,8 +48,24 @@ impl Annotating {
             .map_or_else(String::new, |effort| {
                 format!("reasoning_effort = {effort}\n")
             });
+        // Background annotation, when the node opted in, with its limits.
+        let background = assistant.background.map_or_else(String::new, |background| {
+            let dollars = |name: &str, limit: Option<f64>| {
+                limit.map_or_else(String::new, |limit| {
+                    format!("{name} = {}\n", toml::Value::Float(limit))
+                })
+            };
+            format!(
+                "\n[annotation.groups.{GROUP}.background]\ndaily_token_limit = {}\nmonthly_token_limit = {}\nidle_minutes = {}\n{}{}",
+                background.daily_token_limit,
+                background.monthly_token_limit,
+                background.idle_minutes,
+                dollars("daily_cost_limit_usd", background.daily_cost_limit_usd),
+                dollars("monthly_cost_limit_usd", background.monthly_cost_limit_usd),
+            )
+        });
         format!(
-            "\n[annotation]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{effort}\n[annotation.groups.{GROUP}]\n",
+            "\n[annotation]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{effort}\n[annotation.groups.{GROUP}]\n{background}",
             text(&assistant.base_url),
             text(token_env),
             text(&assistant.model),

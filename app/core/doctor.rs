@@ -10,6 +10,7 @@ use serde::Serialize;
 use std::fmt::Write;
 use std::path::Path;
 
+mod annotation;
 mod copies;
 mod legacy;
 mod projects;
@@ -39,6 +40,8 @@ pub enum Check {
     Insights,
     /// Folders seen under repository addresses that are not one project.
     Projects,
+    /// The service's background annotation, when it is on.
+    Annotation,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -151,6 +154,34 @@ impl Response {
     }
 }
 
+/// Whether every queued upload was acknowledged.
+fn uploads(status: &StatusResponse) -> Option<Finding> {
+    if let Some(error) = &status.upload_error {
+        return Some(
+            Finding::found(
+                Check::History,
+                State::Problem,
+                "Pending uploads cannot be inspected.",
+            )
+            .cause(error.clone()),
+        );
+    }
+    let queue = status.uploads.as_ref()?;
+    Some(if queue.pending_commands == 0 {
+        Finding::ok(Check::History, "Every queued upload has been acknowledged.")
+    } else {
+        Finding::found(
+            Check::History,
+            State::Warning,
+            format!(
+                "{} upload commands are waiting for acknowledgement.",
+                queue.pending_commands
+            ),
+        )
+        .repair("mash index")
+    })
+}
+
 pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Response {
     let mut findings = Vec::new();
     match inspection::status(configuration, None, None).await {
@@ -172,31 +203,9 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             findings.extend(local_service(host.as_ref()).await);
             findings.push(watcher(&status));
             findings.push(integrations(&status));
-            if let Some(error) = &status.upload_error {
-                findings.push(
-                    Finding::found(
-                        Check::History,
-                        State::Problem,
-                        "Pending uploads cannot be inspected.",
-                    )
-                    .cause(error.clone()),
-                );
-            } else if let Some(queue) = &status.uploads {
-                findings.push(if queue.pending_commands == 0 {
-                    Finding::ok(Check::History, "Every queued upload has been acknowledged.")
-                } else {
-                    Finding::found(
-                        Check::History,
-                        State::Warning,
-                        format!(
-                            "{} upload commands are waiting for acknowledgement.",
-                            queue.pending_commands
-                        ),
-                    )
-                    .repair("mash index")
-                });
-            }
+            findings.extend(uploads(&status));
             findings.extend(rereads(&status.rereads));
+            findings.extend(annotation::findings(&status));
             if status.history.is_some() {
                 findings.extend(projects::cases(configuration).await);
             }

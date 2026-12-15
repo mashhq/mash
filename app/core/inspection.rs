@@ -2,10 +2,12 @@
 use super::{ViewResponse, required_shared};
 use crate::{AppError, config::ResolvedConfig, shared};
 
+mod background;
 pub(super) mod chapters;
 mod memory;
 mod reread;
 mod status;
+pub use background::BackgroundAnnotation;
 pub(super) use chapters::{chapters, keep_chapter_names};
 pub use memory::ProjectMemory;
 pub use reread::Reread;

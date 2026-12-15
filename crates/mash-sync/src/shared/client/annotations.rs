@@ -4,7 +4,7 @@
 use super::{Endpoint, post};
 use crate::shared::protocol::annotations::{
     Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, RunRequest, RunStatus,
-    Selection, Start,
+    Selection, Start, background,
 };
 use crate::{AppError, config::SharedConfig};
 
@@ -38,4 +38,32 @@ pub async fn summarize(
     input: &ChatRequest,
 ) -> Result<crate::shared::protocol::chapters::ChatChapters, AppError> {
     post(config, Endpoint::AnnotationSummarize, input).await
+}
+
+/// Background annotation: its state, queue and spend.
+pub async fn background(config: &SharedConfig) -> Result<background::Status, AppError> {
+    post(
+        config,
+        Endpoint::AnnotationBackground,
+        &background::Request::default(),
+    )
+    .await
+}
+
+/// What approving background annotation's version would mean.
+pub async fn background_estimate(config: &SharedConfig) -> Result<background::Estimate, AppError> {
+    post(
+        config,
+        Endpoint::AnnotationBackgroundEstimate,
+        &background::Request::default(),
+    )
+    .await
+}
+
+/// A decision of the person's about background annotation.
+pub async fn background_change(
+    config: &SharedConfig,
+    input: &background::Change,
+) -> Result<background::Status, AppError> {
+    post(config, Endpoint::AnnotationBackgroundChange, input).await
 }

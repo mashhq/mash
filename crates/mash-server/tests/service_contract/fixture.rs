@@ -140,6 +140,7 @@ impl Service {
             .env("MASH_TEST_QDRANT_URL", &endpoints.qdrant)
             .env("MASH_TEST_QDRANT_GRPC_URL", &endpoints.grpc)
             .env("MASH_TEST_EXIT_WITH_STDIN", "1")
+            .env("MASH_TEST_BACKGROUND_TICK_MS", "200")
             .env("MASH_TRACE", if trace { "1" } else { "0" })
             .stdin(Stdio::piped())
             .stdout(Stdio::null())

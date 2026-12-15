@@ -73,3 +73,80 @@ async fn dashboard_corrections_are_typed_revision_bound_and_taken_only_where_set
         reqwest::StatusCode::FORBIDDEN
     );
 }
+
+fn background(state: &str) -> Value {
+    json!({
+        "state": state, "annotator_version": 2, "idle_minutes": 60,
+        "sending": [{"node_id": "local", "chat_id": "c", "title": "token sk-live-1234567890abcdef1234", "since": 1}],
+        "ready": 3, "active": 1,
+        "today": {"input_tokens": 10, "output_tokens": 5, "limit": 1000},
+        "exclusions": []
+    })
+}
+
+fn background_routes() -> Router {
+    Router::new()
+        .route(
+            "/v1/annotations/background",
+            post(|| async { Json(background("working")) }),
+        )
+        .route(
+            "/v1/annotations/background/change",
+            post(|Json(input): Json<Value>| async move {
+                // Only the typed decision reaches the service.
+                assert!(input.get("command").is_none());
+                let state = if input["action"] == "pause" {
+                    "paused"
+                } else {
+                    "working"
+                };
+                Json(background(state)).into_response()
+            }),
+        )
+}
+
+#[tokio::test]
+async fn dashboard_background_annotation_is_read_anywhere_and_decided_only_where_settings_are() {
+    let directory = tempfile::tempdir().unwrap();
+    let paths = super::service::serve(directory.path(), background_routes()).await;
+    let private = dashboard(paths.clone(), true, None).await;
+    let open = dashboard(paths, false, None).await;
+    let client = reqwest::Client::new();
+    let read: Value = client
+        .get(format!("http://{private}/api/annotations/background"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(read["state"], "working");
+    assert_eq!(read["ready"], 3);
+    let change = |address: std::net::SocketAddr, body: Value| {
+        let request = client
+            .post(format!(
+                "http://{address}/api/annotations/background/change"
+            ))
+            .json(&body);
+        async move { request.send().await.unwrap() }
+    };
+    let paused = change(private, json!({"action": "pause"})).await;
+    assert_eq!(paused.status(), reqwest::StatusCode::OK);
+    assert_eq!(paused.json::<Value>().await.unwrap()["state"], "paused");
+    // A command or an untyped change is never taken, and a dashboard
+    // others reach without the services opt-in decides nothing.
+    for refused in [
+        json!({"action": "run", "command": "rm -rf /"}),
+        json!({"action": "pause", "reason": "mine"}),
+        json!({"action": "exclude", "exclusion": {"kind": "folder", "value": "/x"}}),
+    ] {
+        assert_eq!(
+            change(private, refused).await.status(),
+            reqwest::StatusCode::BAD_REQUEST
+        );
+    }
+    assert_eq!(
+        change(open, json!({"action": "resume"})).await.status(),
+        reqwest::StatusCode::FORBIDDEN
+    );
+}
