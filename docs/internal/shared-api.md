@@ -153,7 +153,11 @@ full on every change (GitHub #351).
   activity spans and the analytical projection are derived from the whole
   chat, as the write carries it rather than read back, and written by
   difference against what is stored, so they equal a fresh write
-  (`history/activity.rs` holds the session and span rules). Each rule's
+  (`history/activity.rs` holds the session and span rules). Derived rows
+  carry a digest of their values and of the statement that wrote them
+  (schema 49), and a write compares identifiers and digests rather than
+  reading the rows back: for a 5,000-message chat grown by three messages
+  that read was most of the derivations' cost. Each rule's
   version is stored on the chat (`sessions_version`, `spans_version`,
   `programs_version`); chats an older rule derived, or none, are derived
   again by a background pass the service starts, smallest first, and read

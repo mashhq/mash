@@ -224,7 +224,7 @@ async fn postgres_activity_is_derived_scoped_measured_backfilled_and_forgotten()
     for statement in [
         "DELETE FROM mash.chat_sessions WHERE group_id=$1",
         "DELETE FROM mash.chat_activity_spans WHERE group_id=$1",
-        "UPDATE mash.tool_activity SET program=NULL,program_status=NULL,exit_status=NULL WHERE group_id=$1",
+        "UPDATE mash.tool_activity SET program=NULL,program_status=NULL,exit_status=NULL,digest=NULL WHERE group_id=$1",
         "UPDATE mash.chats SET sessions_version=0,spans_version=0,programs_version=0 WHERE group_id=$1",
     ] {
         sqlx::query(statement)
