@@ -1893,6 +1893,13 @@
           "revision": {
             "description": "The revision the correction wrote.",
             "type": "string"
+          },
+          "summary": {
+            "description": "The chat's summary written over those notes, sentence by sentence\nwith the note items each rests on, while the chapters it was written\nfor stand.",
+            "items": {
+              "$ref": "#/components/schemas/SummarySentence"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -4037,6 +4044,13 @@
           },
           "chat_id": {
             "type": "string"
+          },
+          "summary": {
+            "description": "The chat's summary written over those notes, sentence by sentence\nwith the note items each rests on, while the chapters it was written\nfor stand.",
+            "items": {
+              "$ref": "#/components/schemas/SummarySentence"
+            },
+            "type": "array"
           }
         },
         "required": [
@@ -17258,6 +17272,26 @@
           "unverified",
           "unconfigured",
           "clients"
+        ],
+        "type": "object"
+      },
+      "SummarySentence": {
+        "additionalProperties": false,
+        "description": "One sentence of a chat's summary, with the items of its chapters' notes\nit rests on (`<chapter's first message>#<ordinal>`), and through them\nmessages: a summary is cited like every other claim.",
+        "properties": {
+          "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "statement",
+          "sources"
         ],
         "type": "object"
       },

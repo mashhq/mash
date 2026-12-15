@@ -1652,6 +1652,12 @@ export interface components {
             operation_id: string;
             /** @description The revision the correction wrote. */
             revision: string;
+            /**
+             * @description The chat's summary written over those notes, sentence by sentence
+             *     with the note items each rests on, while the chapters it was written
+             *     for stand.
+             */
+            summary?: components["schemas"]["SummarySentence"][];
         };
         /** @description One correction. */
         AnnotationCorrection: {
@@ -2443,6 +2449,12 @@ export interface components {
              */
             chapters?: components["schemas"]["ChapterNote"][];
             chat_id: string;
+            /**
+             * @description The chat's summary written over those notes, sentence by sentence
+             *     with the note items each rests on, while the chapters it was written
+             *     for stand.
+             */
+            summary?: components["schemas"]["SummarySentence"][];
         };
         ChatCatalogPage: {
             chats: components["schemas"]["Chat"][];
@@ -6630,6 +6642,15 @@ export interface components {
             unconfigured: number;
             /** Format: uint */
             unverified: number;
+        };
+        /**
+         * @description One sentence of a chat's summary, with the items of its chapters' notes
+         *     it rests on (`<chapter's first message>#<ordinal>`), and through them
+         *     messages: a summary is cited like every other claim.
+         */
+        SummarySentence: {
+            sources: string[];
+            statement: string;
         };
         Table: {
             columns: components["schemas"]["Column"][];
