@@ -265,7 +265,11 @@ async fn a_question_is_answered_from_lookups_the_model_asks_for_and_nothing_else
             "read_message",
             "status",
             "docs",
-            "memories"
+            "memories",
+            "notes",
+            "chapter_notes",
+            "time",
+            "coverage"
         ]
     );
     let system = &first["messages"][0]["content"];
@@ -699,7 +703,11 @@ fn the_lookups_are_a_fixed_read_only_list() {
             "read_message",
             "status",
             "docs",
-            "memories"
+            "memories",
+            "notes",
+            "chapter_notes",
+            "time",
+            "coverage"
         ]
     );
 }

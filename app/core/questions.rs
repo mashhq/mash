@@ -313,3 +313,84 @@ async fn reused(
         ..found
     })
 }
+
+/// One lookup from rungs 0 and 1 on its own, checked like a plan's step:
+/// what Mashy asks for when it reads stored notes, time or memory. Nothing
+/// is logged; the dashboard's question is.
+pub async fn look_up(
+    configuration: &ResolvedConfig,
+    scope: QueryScope,
+    time_zone: Option<String>,
+    method: plan::Method,
+) -> Result<(answer::StepResult, Vec<crate::analytics::FieldCoverage>), AppError> {
+    if method.rung() > 1 {
+        return Err(AppError::usage(
+            "only saved memory and lookups over stored notes and measures run on their own",
+        ));
+    }
+    let plan = Plan {
+        steps: vec![plan::Step {
+            id: "lookup".into(),
+            need: "lookup".into(),
+            proxy: None,
+            method,
+        }],
+    };
+    scope.validate()?;
+    let time_zone = time_zone.unwrap_or_else(|| "UTC".into());
+    let plan = planner::checked(plan, None, &scope, &time_zone)
+        .map_err(|problem| AppError::usage(format!("lookup: {problem}")))?;
+    let mut run = run::Run::new(configuration, None, scope, time_zone);
+    let approval = run::Approval {
+        question: "",
+        approved: None,
+        pricing: None,
+    };
+    let mut ran = run::steps(&mut run, &plan, &approval).await;
+    let step = ran
+        .steps
+        .pop()
+        .ok_or_else(|| AppError::internal("a lookup ran no step"))?;
+    if step.state == answer::StepState::Failed {
+        return Err(AppError::usage(step.reason.unwrap_or_default()));
+    }
+    Ok((step, ran.coverage))
+}
+
+/// How many of the scope's chats have annotations, chapter notes and
+/// topics, by state (current, stale, missing, failed, excluded).
+pub async fn coverage(
+    configuration: &ResolvedConfig,
+    scope: QueryScope,
+) -> Result<std::collections::BTreeMap<String, std::collections::BTreeMap<String, f64>>, AppError> {
+    scope.validate()?;
+    let run = run::Run::new(configuration, None, scope, "UTC".into());
+    planner::coverage(&run).await
+}
+
+/// The source the analytical views name a machine's chats by.
+pub async fn source_of(
+    configuration: &ResolvedConfig,
+    node: &str,
+) -> Result<Option<String>, AppError> {
+    let run = run::Run::new(configuration, None, QueryScope::default(), "UTC".into());
+    let result = run
+        .query(
+            statements::SOURCES.into(),
+            std::collections::BTreeMap::new(),
+            None,
+            1024,
+        )
+        .await?;
+    Ok(result.rows.iter().find_map(|row| {
+        (lookups::text(&result, row, "node").as_deref() == Some(node))
+            .then(|| lookups::text(&result, row, "id"))
+            .flatten()
+    }))
+}
+
+/// Check `plan` as a question's plan is checked, its measures compiled
+/// against the builder catalogue.
+pub fn check(plan: Plan, scope: &QueryScope, time_zone: &str) -> Result<Plan, String> {
+    planner::checked(plan, None, scope, time_zone)
+}

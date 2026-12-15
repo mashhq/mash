@@ -460,8 +460,10 @@ write text or ask for a lookup from a fixed read-only list enforced in code
 (`search`, `list_chats`, `view`, `list_records`, typed `query_silver`
 requests that count messages by chat over a period, never its SQL form,
 reading a chat's dialogue, `status`, which reports Mash's own readiness and
-never repairs it, and `docs`, which reads the user guides built into the
-binary), within a hard cap per question. A passage the reader
+never repairs it, `docs`, which reads the user guides built into the
+binary, and the question ladder's own typed lookups over stored notes
+(annotation facts and chapter notes), measured time (sessions and tool
+activity) and how far notes cover a period), within a hard cap per question. A passage the reader
 selected on screen may accompany a question, as bounded data. Mashy also
 writes the monthly reflection: the model gets the month's measured context
 and only two of those lookups, reading a chat around a message or from its

@@ -106,6 +106,9 @@ pub(super) const DIALOGUE: &str = "SELECT source_id, chat_id, id, ordinal, role,
      FROM messages WHERE has_dialogue AND (role = 'assistant' OR (role = 'user' AND origin = 'person')) \
      ORDER BY ordinal";
 
+/// The sources (machines' instances) the caller may read, by machine.
+pub(super) const SOURCES: &str = "SELECT id, node FROM sources";
+
 /// How many of the scope's chats have notes, by state.
 pub(super) const COVERAGE: &str = "SELECT field, state, count(*) AS chats FROM coverage \
      WHERE field IN ('annotations', 'chapter_notes', 'topics') GROUP BY field, state";
@@ -159,7 +162,7 @@ pub(super) fn all() -> Vec<Statement> {
         counts,
         rows,
     ];
-    for sql in [LATEST_CHATS, DIALOGUE, COVERAGE] {
+    for sql in [LATEST_CHATS, DIALOGUE, COVERAGE, SOURCES] {
         all.push((sql.to_owned(), BTreeMap::new()));
     }
     all

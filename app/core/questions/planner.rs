@@ -84,7 +84,9 @@ pub(super) fn checked(
 }
 
 /// How many of the scope's chats have notes, by state.
-async fn coverage(run: &Run<'_>) -> Result<BTreeMap<String, BTreeMap<String, f64>>, AppError> {
+pub(super) async fn coverage(
+    run: &Run<'_>,
+) -> Result<BTreeMap<String, BTreeMap<String, f64>>, AppError> {
     let sql = super::statements::COVERAGE;
     let result = run
         .query(sql.into(), BTreeMap::new(), Some(run.scope.clone()), 50)
