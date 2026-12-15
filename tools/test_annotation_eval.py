@@ -1,0 +1,235 @@
+"""The annotation evaluation harness against made-up history and verdicts."""
+
+from __future__ import annotations
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import annotation_eval
+import annotation_judging
+
+
+def rows() -> list[dict[str, object]]:
+    made = []
+    for agent, count, messages in (
+        ("codex", 30, 20),
+        ("claude-code", 60, 120),
+        ("claude-code", 10, 900),
+    ):
+        for number in range(count):
+            made.append(
+                {
+                    "node": "desktop",
+                    "chat_id": f"{agent}-{messages}-{number}",
+                    "agent": agent,
+                    "messages": messages,
+                    "person": 0 if number == 0 else 3,
+                }
+            )
+    return made
+
+
+DIALOGUE = [
+    {
+        "id": "p1",
+        "ordinal": 0,
+        "role": "user",
+        "origin": "person",
+        "dialogue_text": "Add a dark settings page in Svelte.",
+    },
+    {
+        "id": "a1",
+        "ordinal": 1,
+        "role": "assistant",
+        "origin": "person",
+        "dialogue_text": "The build failed on an import. " * 200,
+    },
+    {
+        "id": "a2",
+        "ordinal": 2,
+        "role": "assistant",
+        "origin": "person",
+        "dialogue_text": "Done: the page is dark.",
+    },
+]
+
+
+def fake_query(sql: str) -> list[dict[str, object]]:
+    if "FROM annotations" in sql:
+        facts = [
+            ("goal", "build_feature", None, "p1"),
+            ("outcome", "done", None, "a2"),
+            ("friction", None, None, "a1"),
+            ("choice", "technology", "Svelte", "p1"),
+        ]
+        return [
+            {
+                "node": "desktop",
+                "chat_id": "chat",
+                "state": "current",
+                "model": "fixture/model",
+                "annotator_version": 1,
+                "reason": None,
+                "run_id": "run",
+                "input_tokens": 1000,
+                "output_tokens": 300,
+                "ordinal": ordinal,
+                "facet": facet,
+                "value": value,
+                "subject": subject,
+                "statement": "A sentence.",
+                "message_id": message,
+                "quote": "x",
+            }
+            for ordinal, (facet, value, subject, message) in enumerate(facts)
+        ]
+    if "FROM annotation_runs" in sql:
+        return [
+            {
+                "id": "run",
+                "estimated_input_tokens": 1200,
+                "estimated_output_tokens": 900,
+                "input_tokens": 1000,
+                "output_tokens": 300,
+            }
+        ]
+    if "FROM messages" in sql:
+        assert "'chat'" in sql
+        return DIALOGUE
+    raise AssertionError(sql)
+
+
+class SampleTest(unittest.TestCase):
+    def test_every_stratum_is_drawn_in_proportion_and_silent_chats_are_left_out(
+        self,
+    ) -> None:
+        chosen = annotation_eval.sample(rows(), 20, seed=1)
+        self.assertEqual(len(chosen), 20)
+        strata = {chat["stratum"] for chat in chosen}
+        self.assertEqual(
+            strata, {"codex/short", "claude-code/medium", "claude-code/long"}
+        )
+        self.assertTrue(all(int(str(chat["person"])) > 0 for chat in chosen))
+        self.assertEqual(chosen, annotation_eval.sample(rows(), 20, seed=1))
+
+    def test_a_request_names_every_chat_and_the_estimate_when_starting(self) -> None:
+        chosen = [{"node": "desktop", "chat_id": "a"}]
+        self.assertEqual(
+            annotation_eval.dashboard_request(chosen, None),
+            {"chats": [{"id": "a", "node": "desktop"}]},
+        )
+        self.assertEqual(
+            annotation_eval.dashboard_request(chosen, "token")["token"], "token"
+        )
+
+    def test_literals_are_quoted(self) -> None:
+        self.assertEqual(annotation_eval.literal("it's"), "'it''s'")
+
+
+class JudgingTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.directory = tempfile.TemporaryDirectory()
+        self.out = Path(self.directory.name)
+        chats = [
+            {
+                "node": "desktop",
+                "chat_id": "chat",
+                "agent": "codex",
+                "stratum": "codex/short",
+            }
+        ]
+        self.collected = annotation_eval.collect(fake_query, chats)
+
+    def tearDown(self) -> None:
+        self.directory.cleanup()
+
+    def test_packets_carry_the_claims_the_cited_lines_and_a_bounded_dialogue(
+        self,
+    ) -> None:
+        count = annotation_judging.write_packets(self.collected, self.out, 2_000, 100)
+        self.assertEqual(count, 1)
+        packet = json.loads((self.out / "packets" / "chat-0000.json").read_text())
+        self.assertEqual(
+            [claim["facet"] for claim in packet["claims"]],
+            ["goal", "outcome", "friction", "choice"],
+        )
+        self.assertEqual({line["id"] for line in packet["cited"]}, {"p1", "a1", "a2"})
+        self.assertEqual(
+            len(packet["cited"][1]["text"]), len(DIALOGUE[1]["dialogue_text"])
+        )
+        self.assertTrue(
+            all(
+                len(line["text"]) <= 101
+                for line in packet["dialogue"]
+                if line["by"] == "agent"
+            )
+        )
+        self.assertTrue((self.out / "judge-instructions.md").exists())
+        schema = json.loads((self.out / "verdict.schema.json").read_text())
+        self.assertIn("claims", schema["required"])
+
+    def verdict(self, judge: str, friction_ok: bool) -> None:
+        verdict = {
+            "packet": "chat-0000",
+            "judge": judge,
+            "claims": [
+                {
+                    "ordinal": 0,
+                    "supported": True,
+                    "citation": "right",
+                    "category_right": True,
+                    "failure": None,
+                },
+                {
+                    "ordinal": 1,
+                    "supported": True,
+                    "citation": "right",
+                    "category_right": False,
+                    "failure": "wrong_category",
+                },
+                {
+                    "ordinal": 2,
+                    "supported": friction_ok,
+                    "citation": "right",
+                    "category_right": None,
+                    "failure": None if friction_ok else "unsupported",
+                },
+                {
+                    "ordinal": 3,
+                    "supported": True,
+                    "citation": "wrong",
+                    "category_right": None,
+                    "failure": "wrong_citation",
+                },
+            ],
+            "missing": [
+                {"facet": "choice", "message_id": "p1", "note": "Dark theme only."}
+            ],
+            "goal_category": "build_feature",
+            "outcome_value": "partly",
+        }
+        path = self.out / "verdicts" / f"chat-0000.{judge}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(verdict))
+
+    def test_scores_name_precision_failures_misses_and_agreement(self) -> None:
+        self.verdict("one", friction_ok=True)
+        self.verdict("two", friction_ok=False)
+        report = annotation_judging.score(self.collected, self.out / "verdicts")
+        facets = report["facets"]
+        self.assertEqual(facets["goal"]["precision"], 1.0)
+        self.assertEqual(facets["outcome"]["precision"], 0.0)
+        self.assertEqual(facets["outcome"]["failures"], {"wrong_category": 2})
+        self.assertEqual(facets["friction"]["precision"], 0.5)
+        self.assertEqual(facets["choice"]["citation_right"], 0.0)
+        self.assertEqual(facets["choice"]["missed_per_judged_chat"], 2.0)
+        self.assertEqual(report["label_agreement"], {"goal": 1.0, "outcome": 0.0})
+        self.assertEqual(report["judge_agreement"], 0.75)
+        self.assertEqual(report["tokens"]["input_tokens"], 1000)
+        self.assertIn("precision", annotation_judging.summary(report))
+
+
+if __name__ == "__main__":
+    unittest.main()
