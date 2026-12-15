@@ -244,6 +244,23 @@ history.
 </div>
 </details>
 
+<details class="mash-tool write" id="tool-annotate">
+<summary><span class="badge">WRITE</span><code>annotate</code><span class="about">Annotate chats with the model service the Mash service is set up with: a goal, an outcome, friction moments and choices per chat, each citing a message.</span></summary>
+<ul>
+<li>Before starting anything, read what is already annotated with SQL over annotations and annotation_facts (query_analytics; latest rows whose state is current). estimate (the default) says what annotating a selection would send and cost (chats, the model service's host, tokens, approximate dollars, what is skipped) and returns a token; it sends nothing. start sends the selected chats' dialogue to that service and spends the person's money: call it only when the person asked for annotation and agreed to that estimate, with the estimate's token and the same selection; a changed selection is refused.</li>
+<li>One run at a time; status follows it (enabled false means the service does not annotate for this group) and cancel stops it after the current chat. chat reads one chat's notes, including the person's corrections.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>action</code><small>one of <code>estimate</code>, <code>start</code>, <code>status</code>, <code>cancel</code>, <code>chat</code></small></span><span class="about">estimate (the default), status and chat only read; start and cancel act. <small>Default <code>estimate</code>.</small></span></div>
+<div class="param"><span class="name"><code>chat_id</code><small>text</small></span><span class="about">chat: the chat's ID.</span></div>
+<div class="param"><span class="name"><code>node_id</code><small>text</small></span><span class="about">chat: the machine that holds it; this machine when left out.</span></div>
+<div class="param"><span class="name"><code>run</code><small>text</small></span><span class="about">cancel: the run's ID from status.</span></div>
+<div class="param"><span class="name"><code>selection</code><small>object</small></span><span class="about">estimate, start: which chats, by <code>scope</code> (a period, projects, agents and machines, as <code>query_analytics</code> takes them) with <code>nodes</code>, or by <code>chats</code>, each with its <code>node_id</code>.</span></div>
+<div class="param"><span class="name"><code>token</code><small>text</small></span><span class="about">start: the <code>token</code> of the estimate the person agreed to.</span></div>
+</div>
+</details>
+
 ## Save and recall records
 
 <details class="mash-tool write" id="tool-record">

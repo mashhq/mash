@@ -107,6 +107,29 @@ pub struct Estimate {
     pub month_used: u64,
 }
 
+/// Who asked for a run.
+#[derive(
+    Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "AnnotationRequester")]
+pub enum Requester {
+    /// The person, from the dashboard.
+    #[default]
+    Person,
+    /// The person's agent, through Mash's MCP tool, after the person agreed.
+    Agent,
+}
+
+impl Requester {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Person => "person",
+            Self::Agent => "agent",
+        }
+    }
+}
+
 /// Start a run, confirming an estimate.
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -114,6 +137,10 @@ pub struct Estimate {
 pub struct Start {
     pub selection: Selection,
     pub token: String,
+    /// Who asked: the person from the dashboard (when left out), or their
+    /// agent. Runs record it.
+    #[serde(default)]
+    pub requested_by: Requester,
 }
 
 /// Where a run is.

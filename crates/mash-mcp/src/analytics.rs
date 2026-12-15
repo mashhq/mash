@@ -8,6 +8,8 @@ use rmcp::{
 };
 use serde::Deserialize;
 
+mod annotate;
+
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct QuerySilver {

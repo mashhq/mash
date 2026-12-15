@@ -222,6 +222,7 @@ async fn start(
         .start_annotation_run(mash_app::annotation_history::RunRow {
             group_id: &identity.group_id,
             node_id: &identity.node_id,
+            requested_by: input.requested_by,
             run: &run,
             prompt_digest: &writer::prompt_digest(),
             scope,

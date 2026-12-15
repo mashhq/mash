@@ -341,6 +341,11 @@ marked failed with the reason; a request that fails stops the run. Nothing is
 retried by itself and nothing runs in the background. You can cancel a run;
 its progress shows beside the button.
 
+An agent can do the same through Mash's `annotate` tool, at your request: it
+shows you the estimate first and starts a run only with that estimate's token
+after you agree; the run records that your agent asked. `/mash:analyze` reads
+existing notes with SQL before suggesting a run.
+
 Notes appear beside the chat under **Notes on this chat**, each opening the
 message it cites. When the chat changes later its notes read as written
 before; annotating it again replaces them. Subagent chats and chats with no

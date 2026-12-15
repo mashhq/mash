@@ -383,6 +383,7 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         .start_annotation_run(RunRow {
             group_id: &identity.group_id,
             node_id: &identity.node_id,
+            requested_by: crate::shared::protocol::annotations::Requester::Agent,
             run: &run,
             prompt_digest: DIGEST,
             scope: serde_json::json!({"chats": 1}),
@@ -424,13 +425,14 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         rows(
             &store,
             &identity,
-            "SELECT state,chats_done,input_tokens FROM annotation_runs"
+            "SELECT state,chats_done,input_tokens,requested_by FROM annotation_runs"
         )
         .await,
         [vec![
             text("finished"),
             Scalar::Integer(1),
-            Scalar::Integer(1200)
+            Scalar::Integer(1200),
+            text("agent")
         ]]
     );
 

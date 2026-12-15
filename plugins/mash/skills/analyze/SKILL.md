@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
@@ -64,6 +64,32 @@ retain their machine and message identity. Exact repeated text is one explicit
 method for finding repeated instructions. Optional model-assisted interpretation
 requires permission to send selected excerpts to the person's configured model
 service. Show which excerpts will be sent before running that analysis.
+
+## Judgments about chats: annotations
+
+For questions that need a judgment about each chat (what the person set out
+to do, how chats ended, where work got stuck, which design, technology or
+process choices they made), read the annotations first, with SQL through
+`query_analytics`: `annotations` has each chat's `goal`, `outcome`, `state`,
+`latest` and `source`; `annotation_facts` has one row per claim (`facet`
+goal, outcome, friction or choice; a choice's `value` is its kind and
+`subject` what it is about), each with the `message_id` it cites. Read rows
+where `latest` is true and `state` is `current`; rows with `source` `person`
+are the person's own corrections and outrank the model's. The builder's
+`annotated_chats`, `friction_moments` and `choices_made` measures count the
+same rows. Always say how many of the selected chats are annotated (count
+latest rows by `state`; chats with none are missing), and cite the messages
+behind each claim, reading them with `view` before attributing anything.
+
+When the chats the question needs are not annotated, say so and offer the
+`annotate` tool. Start a run only when the person asked for annotation:
+call `annotate` with `action` estimate (the default) and the selection,
+show the person the chats, the model service's host, the tokens and the
+approximate cost, and call `action` start with the estimate's `token` and the
+same selection only after they agree. A run sends chats' dialogue to the
+model service and spends their money; never start one to answer a question
+by yourself. Follow it with `action` status; `enabled` false means the
+service is not set up to annotate.
 
 ## Find themes and related conversations
 

@@ -132,6 +132,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         names,
         [
             "analyze_history",
+            "annotate",
             "describe_analytics",
             "describe_analytics_builder",
             "doctor",

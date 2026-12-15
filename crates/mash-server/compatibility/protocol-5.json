@@ -1546,6 +1546,21 @@
         ],
         "type": "object"
       },
+      "AnnotationRequester": {
+        "description": "Who asked for a run.",
+        "oneOf": [
+          {
+            "const": "person",
+            "description": "The person, from the dashboard.",
+            "type": "string"
+          },
+          {
+            "const": "agent",
+            "description": "The person's agent, through Mash's MCP tool, after the person agreed.",
+            "type": "string"
+          }
+        ]
+      },
       "AnnotationRun": {
         "description": "One run: what it was asked to do, how far it got and what it spent.",
         "properties": {
@@ -1754,6 +1769,15 @@
         "additionalProperties": false,
         "description": "Start a run, confirming an estimate.",
         "properties": {
+          "requested_by": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationRequester"
+              }
+            ],
+            "default": "person",
+            "description": "Who asked: the person from the dashboard (when left out), or their\nagent. Runs record it."
+          },
           "selection": {
             "$ref": "#/components/schemas/AnnotationSelection"
           },

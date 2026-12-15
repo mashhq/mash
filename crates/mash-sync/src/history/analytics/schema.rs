@@ -23,7 +23,7 @@ pub fn schema() -> Schema {
         ),
         (
             "annotation_runs",
-            "The annotation runs the person started, by the machine that asked: what each planned (chats_planned) and estimated, what it did (chats_done, chats_failed, chats_excluded) and the tokens the model service reported, with approximate costs in US dollars where the service lists its prices. state is running, finished, cancelled, stopped (a request failed or a limit was reached) or interrupted (the service stopped). service is the model service's host.",
+            "The annotation runs the person started from the dashboard or their agent started for them (requested_by person or agent), by the machine that asked: what each planned (chats_planned) and estimated, what it did (chats_done, chats_failed, chats_excluded) and the tokens the model service reported, with approximate costs in US dollars where the service lists its prices. state is running, finished, cancelled, stopped (a request failed or a limit was reached) or interrupted (the service stopped). service is the model service's host.",
             "source_id,id,annotator,annotator_version,model,service,requested_by,state,started_at,finished_at,chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,node",
         ),
         (

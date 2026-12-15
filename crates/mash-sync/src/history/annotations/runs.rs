@@ -14,6 +14,7 @@ pub fn now() -> i64 {
 pub struct RunRow<'a> {
     pub group_id: &'a str,
     pub node_id: &'a str,
+    pub requested_by: crate::shared::protocol::annotations::Requester,
     pub run: &'a Run,
     pub prompt_digest: &'a str,
     pub scope: serde_json::Value,
@@ -99,7 +100,7 @@ impl HistoryStore {
             "INSERT INTO mash.annotation_runs(group_id,id,node_id,annotator,annotator_version,
                  prompt_digest,model,service,requested_by,scope,state,chats_planned,
                  estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,started_at)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,'person',$9,'running',$10,$11,$12,$13,$14)",
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$15,$9,'running',$10,$11,$12,$13,$14)",
         )
         .bind(row.group_id)
         .bind(&run.id)
@@ -115,6 +116,7 @@ impl HistoryStore {
         .bind(signed(run.estimated_output_tokens))
         .bind(run.estimated_cost_usd)
         .bind(run.started_at)
+        .bind(row.requested_by.as_str())
         .execute(&mut *transaction)
         .await
         .map_err(database)?;

@@ -18,8 +18,8 @@ use axum::response::{IntoResponse, Response};
 use mash_app::core::annotations::{self as annotate, Response as Answer};
 use mash_app::core::insights::{documents, reflection};
 use mash_app::shared::protocol::annotations::{
-    Cancel, ChatAnnotation, ChatRef, ChatRequest, Corrected, Estimate, MAX_RUN, RunStatus,
-    Selection, Start,
+    Cancel, ChatAnnotation, ChatRef, ChatRequest, Corrected, Estimate, MAX_RUN, Requester,
+    RunStatus, Selection, Start,
 };
 use std::sync::Arc;
 
@@ -242,9 +242,17 @@ async fn start(
         return answered(Err(AppError::usage("confirm an estimate before starting")));
     };
     match input.selection() {
-        Ok(selection) => {
-            answered(relay(&state, annotate::Request::Start(Start { selection, token })).await)
-        }
+        Ok(selection) => answered(
+            relay(
+                &state,
+                annotate::Request::Start(Start {
+                    selection,
+                    token,
+                    requested_by: Requester::Person,
+                }),
+            )
+            .await,
+        ),
         Err(error) => answered(Err(error)),
     }
 }
