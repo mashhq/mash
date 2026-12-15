@@ -20,6 +20,14 @@ pub(super) fn used(checked: &CheckedQuery) -> Vec<&'static str> {
     if checked.tables.contains("annotations") || checked.tables.contains("annotation_facts") {
         fields.push("annotations");
     }
+    if checked.tables.contains("chapter_notes") || checked.tables.contains("chat_summaries") {
+        fields.push("chapter_notes");
+    }
+    if checked.tables.contains("annotation_facts")
+        && checked.sql.to_ascii_lowercase().contains("topic")
+    {
+        fields.push("topics");
+    }
     let lower = checked.sql.to_ascii_lowercase();
     if checked.tables.contains("tool_calls")
         && (lower.contains("program") || lower.contains("exit_status"))

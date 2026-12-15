@@ -307,14 +307,16 @@ async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
         vec![
             vec![text("activity_spans"), text("current")],
             vec![text("annotations"), text("missing")],
+            vec![text("chapter_notes"), text("missing")],
             vec![text("programs"), text("missing")],
             vec![text("references"), text("current")],
             vec![text("sessions"), text("stale")],
+            vec![text("topics"), text("missing")],
         ]
     );
     // An annotation reads as its latest row says: current for the chat as
-    // it is, stale once the chat changes.
-    sqlx::query("INSERT INTO mash.chat_annotations(group_id,node_id,chat_id,annotator,annotator_version,model,input_digest,prompt_digest,status,written_at) SELECT group_id,node_id,id,'chat_facets',1,'fixture',CASE WHEN fingerprint='' THEN 'none' ELSE fingerprint END,repeat('a',64),'ok',1 FROM mash.chats WHERE group_id=$1")
+    // it is, stale once the chat changes (or when written by version 1).
+    sqlx::query("INSERT INTO mash.chat_annotations(group_id,node_id,chat_id,annotator,annotator_version,model,input_digest,prompt_digest,status,written_at) SELECT group_id,node_id,id,'chat_facets',2,'fixture',CASE WHEN fingerprint='' THEN 'none' ELSE fingerprint END,repeat('a',64),'ok',1 FROM mash.chats WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)
         .await

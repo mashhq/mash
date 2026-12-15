@@ -10,6 +10,11 @@
 //! chat go with it), an extraction (its checkpoint names the chat's
 //! ingested version), an archive import and a retirement.
 //!
+//! A chat's derived caches (annotations, chapter notes, corrections, chapter
+//! names) take neither: they lock the chat's own row
+//! (`annotations::lock_chat`), which ingestion and a forget of that chat
+//! update or delete.
+//!
 //! Lock order: at most one machine lock, the transaction's own machine's,
 //! then record locks in machine order, then the group's advisory lock
 //! (`projects::lookup::lock`). `protocol/RecordLocks.tla` models a save, an

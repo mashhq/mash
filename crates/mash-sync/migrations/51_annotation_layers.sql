@@ -1,4 +1,4 @@
--- Schema 45: annotations in two layers, and the person's corrections.
+-- Schema 51: annotations in two layers, and the person's corrections.
 --
 -- Each chapter of a chat gets a note (chapter_notes): a few summary
 -- sentences, its friction moments and the person's choices, each citing a
@@ -23,7 +23,8 @@
 --
 -- No stored row changes and no search view is invalidated. The two views
 -- keep their columns; annotation_facts gains source and sources at its end,
--- and its facets topic.
+-- and its facets topic. Coverage reads the person's correction as the
+-- chat's latest annotation, and gains the chapter_notes and topics fields.
 
 CREATE OR REPLACE FUNCTION mash.require_current_writer() RETURNS trigger
     LANGUAGE plpgsql SET search_path TO 'pg_catalog' AS $$
@@ -274,3 +275,72 @@ WHERE s.group_id = (SELECT group_id FROM mash_analytics_v1.authorized_scope())
                   WHERE (t.group_id,t.node_id,t.chat_id) = (s.group_id,s.node_id,s.chat_id));
 
 GRANT SELECT ON mash_analytics_v1.chat_summaries TO mash_analytics_reader;
+
+-- As schema 46, but the chat's annotation is its latest as the annotations
+-- view reads it (the person's correction of the current content first), a
+-- version 1 annotation, written from excerpts, reads stale against version
+-- 2, and two fields are added. chapter_notes: current when the chat's notes
+-- reach its last message, stale when it has grown past them, failed when a
+-- chapter's note failed, missing when it has none. topics: current when the
+-- chat's latest annotation is current and names topics, stale when it names
+-- them for content the chat no longer has, missing otherwise.
+CREATE OR REPLACE VIEW mash_analytics_v1.coverage WITH (security_barrier=true) AS
+SELECT c.group_id,c.node_id,machine.instance AS source_id,c.id AS chat_id,f.field,
+       CASE WHEN f.version=0 THEN 'missing' WHEN f.version<d.version THEN 'stale' ELSE 'current' END AS state,
+       f.version,d.version AS current_version
+FROM mash.chats c
+JOIN mash.machines machine USING(group_id,node_id)
+CROSS JOIN LATERAL (VALUES ('sessions',c.sessions_version),('activity_spans',c.spans_version),
+                           ('programs',c.programs_version),('references',c.references_version)) f(field,version)
+JOIN mash.derivation_versions d ON d.name=f.field
+WHERE c.group_id=(SELECT group_id FROM mash_analytics_v1.authorized_scope())
+  AND c.node_id=ANY((SELECT nodes FROM mash_analytics_v1.authorized_scope())::text[])
+  AND NOT EXISTS (SELECT 1 FROM mash.tombstones forgotten
+                  WHERE (forgotten.group_id,forgotten.node_id,forgotten.chat_id)=(c.group_id,c.node_id,c.id))
+UNION ALL
+SELECT c.group_id,c.node_id,machine.instance AS source_id,c.id AS chat_id,f.field,f.state,f.version,
+       2 AS current_version
+FROM mash.chats c
+JOIN mash.machines machine USING(group_id,node_id)
+LEFT JOIN LATERAL (SELECT x.input_digest,x.status,x.annotator_version,x.annotator,x.model,x.source,
+                          EXISTS (SELECT 1 FROM mash.chat_annotation_facts t
+                                  WHERE (t.group_id,t.node_id,t.chat_id,t.annotator,t.annotator_version,
+                                         t.model,t.input_digest,t.source)
+                                      = (x.group_id,x.node_id,x.chat_id,x.annotator,x.annotator_version,
+                                         x.model,x.input_digest,x.source)
+                                    AND t.facet='topic') AS topics
+                   FROM mash.chat_annotations x
+                   WHERE (x.group_id,x.node_id,x.chat_id)=(c.group_id,c.node_id,c.id)
+                     AND x.annotator='chat_facets'
+                   ORDER BY (x.source='person' AND x.input_digest IS NOT DISTINCT FROM c.fingerprint) DESC,
+                            x.written_at DESC,x.annotator_version DESC,x.model,x.input_digest,x.source DESC
+                   LIMIT 1) a ON true
+LEFT JOIN LATERAL (SELECT bool_or(n.status='failed') AS failed,max(n.last_ordinal) AS reached,
+                          max(n.annotator_version) AS version
+                   FROM mash.chapter_notes n
+                   WHERE (n.group_id,n.node_id,n.chat_id)=(c.group_id,c.node_id,c.id)) n ON true
+CROSS JOIN LATERAL (VALUES
+    ('annotations',
+     CASE WHEN a.status IS NULL THEN 'missing'
+          WHEN a.input_digest IS DISTINCT FROM c.fingerprint THEN 'stale'
+          WHEN a.status<>'ok' THEN a.status
+          WHEN a.annotator_version<2 THEN 'stale'
+          ELSE 'current' END,
+     coalesce(a.annotator_version,0)),
+    ('chapter_notes',
+     CASE WHEN n.version IS NULL THEN 'missing'
+          WHEN n.failed THEN 'failed'
+          WHEN n.reached < (SELECT max(m.ordinal) FROM mash.messages m
+                            WHERE (m.group_id,m.node_id,m.chat_id)=(c.group_id,c.node_id,c.id)) THEN 'stale'
+          ELSE 'current' END,
+     coalesce(n.version,0)),
+    ('topics',
+     CASE WHEN NOT coalesce(a.topics,false) THEN 'missing'
+          WHEN a.input_digest IS DISTINCT FROM c.fingerprint THEN 'stale'
+          ELSE 'current' END,
+     CASE WHEN coalesce(a.topics,false) THEN a.annotator_version ELSE 0 END)
+) f(field,state,version)
+WHERE c.group_id=(SELECT group_id FROM mash_analytics_v1.authorized_scope())
+  AND c.node_id=ANY((SELECT nodes FROM mash_analytics_v1.authorized_scope())::text[])
+  AND NOT EXISTS (SELECT 1 FROM mash.tombstones forgotten
+                  WHERE (forgotten.group_id,forgotten.node_id,forgotten.chat_id)=(c.group_id,c.node_id,c.id));

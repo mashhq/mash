@@ -794,6 +794,15 @@ machine, which deletes the record state row, waits for a record writer; a
 review, a move and a record's own forget take record locks only, in machine
 order, and an agent's review also takes the reviewer's record lock, since
 its evidence is in the reviewer's chat, which that machine's forget deletes.
+Derived caches of one chat (schema 51: an annotation, a chapter note, the
+person's correction of an annotation, and chapter names and a summary) take
+neither lock: they lock the chat's own row `FOR SHARE`
+(`annotations::lock_chat`), check its fingerprint and write only rows of that
+chat. Ingestion changing the chat and a forget deleting it need that row
+exclusively, so they wait for the keep or the keep waits for them and finds
+the chat changed or gone; the keep holds nothing either needs before it, so
+no cycle is added, and nothing else on the machine waits for it. It adds no
+modeled step.
 A transaction takes at most one machine lock, its own, before any record
 lock, and the group's advisory lock last. Ingestion's statements after its
 chat write take the group lock for the project lookup, as a record write's
