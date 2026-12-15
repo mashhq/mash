@@ -11,6 +11,13 @@ Type a question and choose **Send**. Try “What did I work on yesterday?” or
 “What did we decide about the restart test?” On a transcript page, try
 “Summarise this chat.”
 
+For questions about your habits, where work got stuck or the choices you
+made, Mashy reads the [notes](insights.md#annotate-chats) a model already
+wrote of your chats and their chapters, and says how many of the period's chats
+they cover. For time spent, it reads measured sessions and tool activity; it
+calls the time a program such as `cargo` ran a stand-in for what that program
+does. To keep an answer, add the question to a [report](insights.md#ask-your-own-question).
+
 “Yesterday” and other dates use your browser’s clock. For a period such as
 last week, Mashy looks at messages from that period. If it reads only part
 of a long chat, check what the answer covers and ask a narrower question
@@ -103,7 +110,9 @@ to ten lookups read. **Summarize** sends that chat's title-less chapters as
 excerpts: for each chapter, the first few lines of its dialogue, starting with
 the request that opened it, and for a long chapter its last two lines, with no
 tool calls or tool output, each line cut short, plus the names already written
-for its other chapters. It sends nothing until you press it. By default, Mash
+for its other chapters. It sends nothing until you press it. Answering a report's own question
+sends the question and what Mash's steps found (notes, counts, groups), and
+the lines of chats only after you approve that estimate. By default, Mash
 masks recognizable credentials in lookup results and excerpts. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between

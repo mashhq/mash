@@ -42,6 +42,52 @@ that chart's definition: later edits to the original saved chart do not change
 the report. Its query runs within the report's period and scope; chart filters
 can narrow that selection further, but cannot expand it.
 
+## Ask your own question
+
+Under **Contents**, type a question under **Your own question** and press
+**Add question**: "What tech stacks do I lean towards?", "Where did I get stuck
+this month?", "What steps do I go through before a public release?" or "How
+much agent time went to tests last week?". The report answers it within its
+own period and scope when you press **Answer**, with [Mashy's](mashy.md) model.
+
+Mash answers by the cheapest method that can, step by step:
+
+1. memory you saved;
+2. counts and lookups over your history, including the
+   [notes](#annotate-chats) a model already wrote of your chats (goals,
+   outcomes, where work got stuck, your design, technology and process
+   choices, topics) and their chapters;
+3. grouping similar notes and finding the steps that recur in order, with no
+   model;
+4. the model reading what those steps found;
+5. the model reading chats themselves, only after you approve its estimate:
+   the answer shows how many chats, about how many tokens and, where your
+   service lists prices, about what it costs, and nothing is sent until you
+   press **Read N chats**;
+6. saying what your history does not record.
+
+The model only writes a plan of these steps; Mash checks it against a fixed
+set of lookups and limits before anything runs, and runs every lookup itself.
+Each part of the answer links to the messages it rests on, and its numbers
+come only from Mash's counts. Under the answer, a line for each step says how
+it was made (**Counted from history**, **From notes a model wrote earlier of 41
+chats**, **Clustered from 12 chats**, **A model's reading of 30 notes**),
+marks a count that stands in for what you asked (time running test commands
+for time spent on tests) as **a proxy**, and says how many of the period's
+chats have notes. **How this was answered** lists the steps and what the
+model requests cost. Annotate more chats to make the cheaper steps cover more.
+
+The report keeps the plan the first time the question is answered and the
+answer with it, so opening the report again shows the answer without asking
+the model, and **Answer again** runs the same plan. An answer from history
+that has changed since says so. Forgetting a chat it cites removes the kept
+answer. Mash keeps an answer only in the report you asked it in: it never
+builds a standing profile of you, and never scores or compares people.
+
+Each question is recorded in the [service's usage log](privacy.md#the-services-log-of-history-reads) with
+its steps, how long it took and what the model cost, as `operation`
+`question`, so you can see which questions are asked again and cost the most.
+
 Choose **Save and read** to open the report. Saving, changing its title, moving
 sections and changing widths do not call a model. Measured sections and charts
 load from the selected history. With [Mashy configured](mashy.md), you can ask
@@ -1398,6 +1444,12 @@ With the [Mash plugin](plugin.md) connected, ask
 can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`, or find themes and related chats with `analyze_history`.
 It returns data and a chart hint that the host draws with its own tools. Open Insights to explore the chart interactively.
+
+For a free-form question, an agent calls `ask_history`: it gets the same
+ladder and example plans, writes a plan for the question, and Mash checks and
+runs it and returns what each step found, cited, with how it was made and
+what the notes cover; the agent writes the answer from that, and asks you
+before reading chats themselves.
 
 An agent can read [your month](#your-month), its facts and Mashy's writeup,
 with `analyze_history` (`action: "reflection"`); Mashy writes it in the
