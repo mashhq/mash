@@ -101,7 +101,12 @@ export function demoQuestionAnswer(question: string, waiting = false): QuestionA
       { rung: 1, label: "From notes a model wrote earlier of 3 chats", chats: 3, proxy: false },
       { rung: 2, label: "Clustered from 2 chats", chats: 2, proxy: false },
       waiting
-        ? { rung: 4, label: "Reading chats with a model waits for your approval", chats: 6, proxy: false }
+        ? {
+            rung: 4,
+            label: "Reading chats with a model waits for your approval",
+            chats: 6,
+            proxy: false,
+          }
         : { rung: 3, label: "A model's reading of 3 notes", chats: 0, proxy: false },
     ],
     parts: waiting
