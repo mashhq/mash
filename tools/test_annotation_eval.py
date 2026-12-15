@@ -110,6 +110,15 @@ def fake_query(sql: str) -> list[dict[str, object]]:
                 ]
             )
         ]
+    if "FROM chat_summaries" in sql:
+        return [
+            {
+                "ordinal": 0,
+                "statement": "The person asked for a dark page.",
+                "sources": "p1#0",
+            },
+            {"ordinal": 1, "statement": "It was finished.", "sources": "p1#1"},
+        ]
     if "FROM annotation_runs" in sql:
         return [
             {
@@ -199,6 +208,7 @@ class JudgingTest(unittest.TestCase):
         schema = json.loads((self.out / "verdict.schema.json").read_text())
         self.assertIn("claims", schema["required"])
         self.assertIn("notes", schema["required"])
+        self.assertEqual(packet["summary"][1]["sources"], ["p1#1"])
 
     def verdict(self, judge: str, friction_ok: bool) -> None:
         verdict = {
@@ -216,6 +226,20 @@ class JudgingTest(unittest.TestCase):
                     "supported": friction_ok,
                     "citation": "right",
                     "failure": None if friction_ok else "unsupported",
+                },
+            ],
+            "summary": [
+                {
+                    "ordinal": 0,
+                    "supported": True,
+                    "sources_support": "right",
+                    "failure": None,
+                },
+                {
+                    "ordinal": 1,
+                    "supported": True,
+                    "sources_support": "partial",
+                    "failure": "unsupported_by_sources",
                 },
             ],
             "claims": [
@@ -291,6 +315,7 @@ class JudgingTest(unittest.TestCase):
         self.assertEqual(facets["topic"]["failures"], {"generic": 2})
         self.assertEqual(facets["goal"]["sources_right"], 1.0)
         self.assertEqual(report["notes"]["sentence"]["precision"], 0.75)
+        self.assertEqual(report["summary"], {"sentences_judged": 4, "precision": 0.5})
         self.assertEqual(report["judge_agreement"], 0.8)
         self.assertEqual(report["tokens"]["input_tokens"], 1000)
         self.assertIn("precision", annotation_judging.summary(report))

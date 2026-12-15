@@ -8,7 +8,9 @@ use super::writer::{self, chapter, chat::ChatWritten};
 use mash_app::model::{Failed, Failure};
 use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, State};
 use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
-use mash_app::shared::server::store::{FoundChat, KeepAnnotation, KeepNote, current_notes};
+use mash_app::shared::server::store::{
+    FoundChat, KeepAnnotation, KeepNote, current_notes, summary_text,
+};
 
 /// What one chat came to.
 pub(crate) enum Done {
@@ -352,14 +354,16 @@ async fn whole(
         if let Err(error) = shared
             .app
             .store
-            .keep_chapter_names(
+            .keep_annotated_names(
                 &shared.identity,
                 ChapterNames {
                     node_id: chat.node_id.clone(),
                     chat_id: chat.chat_id.clone(),
-                    summary,
+                    summary: summary_text(&summary),
                     chapters: names,
                 },
+                &summary,
+                &written_over,
             )
             .await
         {

@@ -336,8 +336,9 @@ within the chapter's own budget with your lines first, so a long chat is
 covered whole. A chapter's note is kept: when a chat grows, only its last
 chapter is noted again. Then the chat's goal, outcome, two to five short
 topic phrases (such as "delta ingestion protocol"), its summary and chapter
-titles are written from those notes alone; each claim cites the note
-sentences it rests on, and through them the messages. The chat's snags and
+titles are written from those notes alone; each claim, and each sentence of
+the summary, cites the note sentences it rests on, and through them the
+messages. The chat's snags and
 choices are its chapters' own, with repeats left out.
 
 Press **Annotate** in a report, for the chats in its period and scope, or

@@ -70,6 +70,8 @@ async fn postgres_history_schema_51_keys_annotations_by_their_writer() {
             ("mash.chapter_notes", false),
             ("mash.chapter_note_items", false),
             ("mash_analytics_v1.chapter_notes", true),
+            ("mash.chapter_summary_sentences", false),
+            ("mash_analytics_v1.chat_summaries", true),
             ("mash_analytics_v1.annotations", true),
             ("mash_analytics_v1.annotation_facts", true),
         ] {

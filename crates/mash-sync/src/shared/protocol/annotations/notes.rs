@@ -11,6 +11,20 @@ pub const NOTE_SENTENCES: (usize, usize) = (1, 4);
 pub const NOTE_FRICTION: usize = 3;
 /// Choices one chapter's note may name.
 pub const NOTE_CHOICES: usize = 4;
+/// Sentences a chat's summary holds, and its characters at most.
+pub const SUMMARY_SENTENCES: (usize, usize) = (1, 4);
+pub const SUMMARY_CHARACTERS: usize = 600;
+
+/// One sentence of a chat's summary, with the items of its chapters' notes
+/// it rests on (`<chapter's first message>#<ordinal>`), and through them
+/// messages: a summary is cited like every other claim.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SummarySentence {
+    pub statement: String,
+    pub sources: Vec<String>,
+}
+
 /// Characters of one chapter's dialogue read for its note: about four
 /// thousand tokens, the person's lines first.
 pub const CHAPTER_BUDGET: usize = 16_000;

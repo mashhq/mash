@@ -4,9 +4,10 @@
 //! of its chapter and the summary with all of them, so they are served while
 //! those chapters stand and never for a chat that has moved on. Forgetting
 //! the chat deletes them.
-use super::{Identity, Store};
+use super::{Identity, Store, check_summary, summary_text};
 use crate::AppError;
 use crate::history::{KeptNames, StoredNames};
+use crate::shared::protocol::annotations::{ChapterNote, SummarySentence};
 use crate::shared::protocol::chapters::{
     ChapterNames, Chapters, ChatChapters, check_names, outline_digest,
 };
@@ -19,6 +20,38 @@ impl Store {
         &self,
         identity: &Identity,
         input: ChapterNames,
+    ) -> Result<ChatChapters, AppError> {
+        self.keep_names(identity, input, &[]).await
+    }
+
+    /// Keep the summary and names an annotator wrote over `notes`: each
+    /// sentence of the summary rests on note items, checked like the
+    /// annotation's other claims, and the summary is those sentences.
+    pub async fn keep_annotated_names(
+        &self,
+        identity: &Identity,
+        input: ChapterNames,
+        sentences: &[SummarySentence],
+        notes: &[ChapterNote],
+    ) -> Result<ChatChapters, AppError> {
+        let mut problems = check_summary(sentences, notes);
+        if input.summary != summary_text(sentences) {
+            problems.push("summary: it must be its sentences.".to_owned());
+        }
+        if !problems.is_empty() {
+            return Err(AppError::usage(format!(
+                "invalid summary: {}",
+                problems.join(" ")
+            )));
+        }
+        self.keep_names(identity, input, sentences).await
+    }
+
+    async fn keep_names(
+        &self,
+        identity: &Identity,
+        input: ChapterNames,
+        sentences: &[SummarySentence],
     ) -> Result<ChatChapters, AppError> {
         let request = Chapters {
             node_id: input.node_id.clone(),
@@ -59,6 +92,7 @@ impl Store {
                     fingerprint: &fingerprint,
                     outline: &outline_digest(&found.chapters),
                     summary: &input.summary,
+                    sentences,
                     names: &input.chapters,
                 },
             )
@@ -78,7 +112,7 @@ pub(super) fn attach(
     stored: StoredNames,
     responses: crate::redaction::Policy,
 ) {
-    let StoredNames { summary, names } = stored;
+    let StoredNames { summary, names, .. } = stored;
     for chapter in &mut found.chapters {
         if let Some(name) = names.iter().find(|name| name.names(chapter)) {
             chapter.title = Some(responses.text(&name.title));

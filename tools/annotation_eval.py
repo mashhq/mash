@@ -212,8 +212,24 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
             f" WHERE node = {literal(key[0])} AND chat_id = {literal(key[1])} AND has_dialogue"
             " ORDER BY ordinal"
         )
+        summary = []
+        if notes:
+            summary = [
+                {**row, "sources": str(row.get("sources") or "").split()}
+                for row in query(
+                    "SELECT ordinal, statement, sources FROM chat_summaries"
+                    f" WHERE node = {literal(key[0])} AND chat_id = {literal(key[1])}"
+                    " ORDER BY ordinal"
+                )
+            ]
         collected.append(
-            {**chat, "annotation": annotation, "notes": notes, "dialogue": dialogue}
+            {
+                **chat,
+                "annotation": annotation,
+                "notes": notes,
+                "summary": summary,
+                "dialogue": dialogue,
+            }
         )
     return {"chats": collected, "runs": runs}
 

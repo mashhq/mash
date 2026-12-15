@@ -22,6 +22,11 @@ pub fn schema() -> Schema {
             "source_id,chat_id,annotator,annotator_version,model,state,latest,written_at,ordinal,facet,value,subject,statement,message_id,quote,source,sources,node",
         ),
         (
+            "chat_summaries",
+            "The summary an annotator (annotator_version 2) wrote of a chat over its chapter notes, one row per sentence in order (ordinal): statement, and sources, the chapter_notes items it rests on (item ids separated by spaces), through which it cites messages. Kept while the chat's chapters stand; deleted when the chat is forgotten.",
+            "source_id,chat_id,written_at,ordinal,statement,sources,node",
+        ),
+        (
             "chapter_notes",
             "The notes an annotator (annotator_version 2) wrote of chats' chapters, one row per item: chapter is the chapter's first message, with last_ordinal and messages the boundaries it was written for (a chapter whose boundaries moved, as a growing chat's last does, is noted again); status ok or failed (reason). item is '<chapter>#<ordinal>', how annotation_facts.sources name it. kind is sentence (of the chapter's summary), friction, or choice (value its kind, subject what it is about); message_id is the cited message (join messages on (source_id, message_id)), cited_by who wrote it (person, prompt or agent) and quote its words. A derived cache: never exported, deleted when the chat is forgotten.",
             "source_id,chat_id,chapter,last_ordinal,messages,annotator_version,model,status,reason,written_at,ordinal,item,kind,value,subject,statement,message_id,cited_by,quote,node",

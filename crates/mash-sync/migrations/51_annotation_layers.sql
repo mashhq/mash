@@ -136,6 +136,23 @@ CREATE TRIGGER require_current_writer BEFORE INSERT OR DELETE OR UPDATE ON mash.
 CREATE TRIGGER require_current_writer BEFORE INSERT OR DELETE OR UPDATE ON mash.chapter_note_items
     FOR EACH STATEMENT EXECUTE FUNCTION mash.require_current_writer();
 
+-- A chat's summary written over its chapter notes, sentence by sentence,
+-- each with the note items it rests on ('<chapter>#<ordinal>'). It goes with
+-- its summary: replaced or forgotten with it.
+CREATE TABLE mash.chapter_summary_sentences (
+    group_id text NOT NULL,
+    node_id text NOT NULL,
+    chat_id text NOT NULL,
+    ordinal integer NOT NULL CHECK (ordinal BETWEEN 0 AND 7),
+    statement text NOT NULL CHECK (char_length(statement) BETWEEN 1 AND 500),
+    sources text[] NOT NULL CHECK (cardinality(sources) BETWEEN 1 AND 6),
+    PRIMARY KEY (group_id,node_id,chat_id,ordinal),
+    FOREIGN KEY (group_id,node_id,chat_id)
+        REFERENCES mash.chapter_summaries(group_id,node_id,chat_id) ON DELETE CASCADE
+);
+CREATE TRIGGER require_current_writer BEFORE INSERT OR DELETE OR UPDATE ON mash.chapter_summary_sentences
+    FOR EACH STATEMENT EXECUTE FUNCTION mash.require_current_writer();
+
 -- What a run planned and did of chapter notes.
 ALTER TABLE mash.annotation_runs
     ADD COLUMN chapters_planned bigint NOT NULL DEFAULT 0 CHECK (chapters_planned >= 0),
@@ -241,3 +258,19 @@ WHERE n.group_id = (SELECT group_id FROM mash_analytics_v1.authorized_scope())
                   WHERE (t.group_id,t.node_id,t.chat_id) = (n.group_id,n.node_id,n.chat_id));
 
 GRANT SELECT ON mash_analytics_v1.chapter_notes TO mash_analytics_reader;
+
+-- One row per sentence of a chat's summary written over its chapter notes,
+-- with the note items it rests on (as chapter_notes.item, space separated).
+CREATE VIEW mash_analytics_v1.chat_summaries WITH (security_barrier=true) AS
+SELECT s.group_id,s.node_id,m.instance AS source_id,s.chat_id,
+       c.written_at,s.ordinal,s.statement,array_to_string(s.sources,' ') AS sources
+FROM mash.chapter_summary_sentences s
+JOIN mash.chapter_summaries c USING (group_id,node_id,chat_id)
+JOIN mash.machines m USING (group_id,node_id)
+JOIN mash.chats ch ON (ch.group_id,ch.node_id,ch.id) = (s.group_id,s.node_id,s.chat_id)
+WHERE s.group_id = (SELECT group_id FROM mash_analytics_v1.authorized_scope())
+  AND s.node_id = ANY((SELECT nodes FROM mash_analytics_v1.authorized_scope())::text[])
+  AND NOT EXISTS (SELECT 1 FROM mash.tombstones t
+                  WHERE (t.group_id,t.node_id,t.chat_id) = (s.group_id,s.node_id,s.chat_id));
+
+GRANT SELECT ON mash_analytics_v1.chat_summaries TO mash_analytics_reader;

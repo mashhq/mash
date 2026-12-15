@@ -229,6 +229,15 @@ async fn http_annotation_runs_both_passes_over_found_chapters_and_goes_on_past_a
         Some("Fixture work part 2")
     );
     assert!(chapters.summary.is_some());
+    // The summary is cited sentence by sentence, on the chapters' notes.
+    let read = notes(&service, "one").await;
+    assert_eq!(read.summary.len(), 1);
+    assert_eq!(read.summary[0].sources.len(), 2);
+    assert!(read.summary[0].sources.iter().all(|source| {
+        read.chapters
+            .iter()
+            .any(|note| source.starts_with(&format!("{}#", note.message_id)))
+    }));
     assert_eq!(
         notes(&service, "broken").await.annotation.unwrap().state,
         mash_app::shared::protocol::annotations::State::Failed

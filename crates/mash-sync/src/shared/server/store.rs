@@ -13,7 +13,7 @@ mod analytics;
 mod annotations;
 pub use annotations::{
     Found as FoundChat, Keep as KeepAnnotation, KeepNote, PreparedChapter, check_chain, check_note,
-    current as current_notes,
+    check_summary, current as current_notes, summary_text,
 };
 mod archive;
 mod catalog;

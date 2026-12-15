@@ -92,7 +92,7 @@ fn whole(input: &Value) -> Value {
     json!({
         "goal": {"category": "fix_bug", "statement": "The person set out to fix the fixture.", "cites": [first]},
         "outcome": {"value": "done", "statement": "The fixture work was finished.", "cites": [last]},
-        "summary": "The person worked through the fixture chat to the end.",
+        "summary": [{"statement": "The person worked through the fixture chat to the end.", "cites": [first, last]}],
         "chapters": named,
         "friction": [],
         "choices": [],

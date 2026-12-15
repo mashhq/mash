@@ -20,7 +20,7 @@ mod expressions;
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 23] = [
+pub const TABLES: [&str; 24] = [
     "references",
     "sessions",
     "activity_spans",
@@ -29,6 +29,7 @@ pub const TABLES: [&str; 23] = [
     "annotation_facts",
     "annotation_runs",
     "chapter_notes",
+    "chat_summaries",
     "sources",
     "chats",
     "messages",

@@ -500,8 +500,8 @@ message of that chapter, read within a per-chapter budget, the person's
 lines first), kept by the chapter's boundaries so a closed chapter is noted
 once and only a growing chat's last chapter again; then, over the notes
 alone, the chat's goal, outcome, 2 to 5 short topic phrases, summary and
-chapter titles, whose claims cite note items (`sources`) and through them
-messages. Runs send a few chats at once (per group `concurrency`), hold back
+chapter titles, whose claims and summary sentences cite note items
+(`sources`) and through them messages. Runs send a few chats at once (per group `concurrency`), hold back
 chats in flight from the monthly limit, and stop only for the model
 service (a refused key, credit, an unsupported request, a rate limit) or
 five chats failing in a row; a chat's own failure is recorded and the run

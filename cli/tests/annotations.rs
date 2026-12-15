@@ -46,7 +46,7 @@ async fn model() -> String {
                 json!({
                     "goal": {"category": "fix_bug", "statement": "The person set out to fix the fixture.", "cites": [first]},
                     "outcome": {"value": "done", "statement": "The fixture change was finished.", "cites": [first]},
-                    "summary": "The person had the fixture fixed and documented.",
+                    "summary": [{"statement": "The person had the fixture fixed and documented.", "cites": [first]}],
                     "chapters": chapters.iter().map(|chapter| json!({
                         "n": chapter["n"], "title": format!("Fixture part {}", chapter["n"]),
                         "description": "The fixture was worked on."})).collect::<Vec<_>>(),

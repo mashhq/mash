@@ -10,10 +10,10 @@ use crate::shared::protocol::annotations::{
     Annotator, CHAPTER_BUDGET, ChapterNote, ChatAnnotation, ChatRef, ChatRequest, Claim, Correct,
     Corrected, Fact, ItemKind, Line, NoteItem, Speaker, State, collapse, select,
 };
-use crate::shared::protocol::chapters::{Chapter, Chapters};
+use crate::shared::protocol::chapters::{Chapter, Chapters, outline_digest};
 
 mod checks;
-pub use checks::{check_chain, check_note};
+pub use checks::{check_chain, check_note, check_summary, summary_text};
 
 /// A chat as a run finds it: the machine that holds it, its fingerprint
 /// and its chapters.
@@ -333,6 +333,7 @@ impl Store {
             .await?;
         let responses = self.responses;
         let mut chapters = Vec::new();
+        let mut summary = Vec::new();
         if let Some(annotation) = &mut annotation {
             annotation.reason = annotation
                 .reason
@@ -347,7 +348,8 @@ impl Store {
                     *subject = responses.text(subject);
                 }
             }
-            chapters = self
+            let outline;
+            (chapters, outline) = self
                 .current_notes(
                     identity,
                     input,
@@ -355,6 +357,18 @@ impl Store {
                     &annotation.model,
                 )
                 .await?;
+            // The summary's sentences, while the chapters it was written for
+            // stand.
+            let stored = self.history.chapter_names(&scope, &input.chat_id).await?;
+            if stored
+                .summary
+                .is_some_and(|(written_for, _)| Some(written_for) == outline)
+            {
+                summary = stored.sentences;
+            }
+        }
+        for sentence in &mut summary {
+            sentence.statement = responses.text(&sentence.statement);
         }
         for note in &mut chapters {
             for item in &mut note.items {
@@ -369,31 +383,35 @@ impl Store {
             chat_id: input.chat_id.clone(),
             annotation,
             chapters,
+            summary,
         })
     }
 
-    /// The notes kept for the chapters the chat has now, in order.
+    /// The notes kept for the chapters the chat has now, in order, and the
+    /// digest of those chapters (none for a chat read whole).
     async fn current_notes(
         &self,
         identity: &Identity,
         input: &ChatRequest,
         version: u32,
         model: &str,
-    ) -> Result<Vec<ChapterNote>, AppError> {
+    ) -> Result<(Vec<ChapterNote>, Option<String>), AppError> {
         let chat = ChatRef {
             node_id: input.node_id.clone(),
             chat_id: input.chat_id.clone(),
         };
         let Some(found) = self.annotation_chapters(identity, &chat).await? else {
-            return Ok(Vec::new());
+            return Ok((Vec::new(), None));
         };
         let stored = self
             .chapter_notes(&found.scope, &input.chat_id, version, model)
             .await?;
-        Ok(current(&found.chapters, stored)
+        let outline = (!found.whole).then(|| outline_digest(&found.chapters));
+        let notes = current(&found.chapters, stored)
             .into_iter()
             .filter_map(|note| note.and_then(Result::ok))
-            .collect())
+            .collect();
+        Ok((notes, outline))
     }
 }
 

@@ -119,5 +119,8 @@ fn masked(configuration: &ResolvedConfig, mut found: ChatAnnotation) -> ChatAnno
             }
         }
     }
+    for sentence in &mut found.summary {
+        sentence.statement = output.text(&sentence.statement);
+    }
     found
 }

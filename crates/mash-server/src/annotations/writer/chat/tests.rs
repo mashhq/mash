@@ -74,7 +74,10 @@ fn draft(goal: &[&str], topics: &serde_json::Value) -> Draft {
     serde_json::from_value(serde_json::json!({
         "goal": {"category": "build_feature", "statement": "The person set out to make the sidebar quieter.", "cites": goal},
         "outcome": {"value": "done", "statement": "The quieter sidebar shipped with icons.", "cites": ["c2.s1"]},
-        "summary": "The person made the dashboard sidebar quieter, and it shipped with icons.",
+        "summary": [
+            {"statement": "The person asked for a quieter dashboard sidebar.", "cites": ["c1.s1"]},
+            {"statement": "The quieter sidebar shipped with icons.", "cites": ["c2.s1"]}
+        ],
         "chapters": [
             {"n": 1, "title": "Quieting the sidebar", "description": "The person asked for a quieter sidebar."},
             {"n": 2, "title": "Shipping sidebar icons", "description": "The sidebar shipped with icons."}
@@ -112,6 +115,9 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
     assert_eq!(topic.sources, ["p5#0"]);
     assert_eq!(written.titles.len(), 2);
     assert_eq!(check_chain(&written.facts, &stored).len(), 0);
+    // The summary is cited sentence by sentence.
+    assert_eq!(written.summary[1].sources, ["p5#0"]);
+    assert_eq!(check_summary(&written.summary, &stored).len(), 0);
 
     // A goal resting only on the agent's words, an id never given and a
     // one-word topic are refused.
@@ -125,4 +131,14 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
     ]);
     let vague = check(draft(&["c1.s2"], &vague), &ids, &noted).unwrap_err();
     assert!(vague.contains("phrase"), "{vague}");
+    // A summary sentence resting on a friction item, or on nothing known.
+    let mut uncited = draft(&["c1.s1", "c1.s2"], &topics);
+    uncited.summary[0].cites = vec!["c1.f1".to_owned()];
+    uncited.summary[1].cites = vec!["c7.s1".to_owned()];
+    let uncited = check(uncited, &ids, &noted).unwrap_err();
+    assert!(
+        uncited.contains("summary[0]: rest only on sentence items"),
+        "{uncited}"
+    );
+    assert!(uncited.contains("summary[1].cites: c7.s1"), "{uncited}");
 }

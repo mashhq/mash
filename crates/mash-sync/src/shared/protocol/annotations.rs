@@ -23,7 +23,7 @@ pub use input::{
 };
 pub use notes::{
     CHAPTER_BUDGET, ChapterNote, ItemKind, NOTE_CHOICES, NOTE_FRICTION, NOTE_SENTENCES, NoteItem,
-    item_id,
+    SUMMARY_CHARACTERS, SUMMARY_SENTENCES, SummarySentence, item_id,
 };
 
 /// Chats one run may send, whatever a group's configuration allows.
@@ -372,4 +372,9 @@ pub struct ChatAnnotation {
     /// without a note for its current boundaries is left out.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub chapters: Vec<ChapterNote>,
+    /// The chat's summary written over those notes, sentence by sentence
+    /// with the note items each rests on, while the chapters it was written
+    /// for stand.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub summary: Vec<SummarySentence>,
 }

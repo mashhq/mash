@@ -77,7 +77,9 @@ and `subject` what it is about, a topic's `subject` a short phrase naming
 what the chat was about), each with the `message_id` it cites. Claims of
 `annotator_version` 2 name the chapter notes they rest on in `sources`
 (`chapter_notes.item`); `chapter_notes` has each chapter's summary
-sentences, friction and choices with their cited messages. Group topic
+sentences, friction and choices with their cited messages, and
+`chat_summaries` each chat's summary sentence by sentence with the note items
+it rests on. Group topic
 phrases across chats for what the person works on. Read rows
 where `latest` is true and `state` is `current`; rows with `source` `person`
 are the person's own corrections and outrank the model's. The builder's

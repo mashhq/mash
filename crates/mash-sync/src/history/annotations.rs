@@ -19,6 +19,8 @@ mod lock_tests;
 mod notes;
 mod runs;
 #[cfg(test)]
+mod summary_tests;
+#[cfg(test)]
 mod tests;
 pub use notes::{Boundaries, KeptNote, StoredNote};
 pub use runs::{RunRow, RunTotals};

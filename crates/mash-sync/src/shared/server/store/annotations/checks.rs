@@ -3,7 +3,8 @@
 //! before it keeps anything.
 use crate::shared::protocol::annotations::{
     ChapterNote, Claim, Dialogue, Fact, ItemKind, NOTE_CHOICES, NOTE_FRICTION, NOTE_SENTENCES,
-    NoteItem, STATEMENT, SUBJECT, Speaker, check_citation, topic_problem,
+    NoteItem, STATEMENT, SUBJECT, SUMMARY_CHARACTERS, SUMMARY_SENTENCES, Speaker, SummarySentence,
+    check_citation, topic_problem,
 };
 use crate::shared::protocol::chapters::check_text;
 use std::collections::HashMap;
@@ -165,4 +166,67 @@ pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
         }
     }
     problems
+}
+
+/// Every problem with a chat's summary written over `notes`: one to four
+/// plain sentences, at most 600 characters together, each resting on one to
+/// six summary sentences of the notes.
+pub fn check_summary(sentences: &[SummarySentence], notes: &[ChapterNote]) -> Vec<String> {
+    let kinds: HashMap<String, &str> = notes
+        .iter()
+        .flat_map(|note| {
+            note.items
+                .iter()
+                .enumerate()
+                .map(|(ordinal, item)| (note.item_id(ordinal), item.kind.as_str()))
+        })
+        .collect();
+    let mut problems = Vec::new();
+    if sentences.len() < SUMMARY_SENTENCES.0 || sentences.len() > SUMMARY_SENTENCES.1 {
+        problems.push(format!(
+            "summary: give {} to {} sentences; there are {}.",
+            SUMMARY_SENTENCES.0,
+            SUMMARY_SENTENCES.1,
+            sentences.len()
+        ));
+    }
+    if summary_text(sentences).chars().count() > SUMMARY_CHARACTERS {
+        problems.push(format!(
+            "summary: keep it to {SUMMARY_CHARACTERS} characters."
+        ));
+    }
+    for (index, sentence) in sentences.iter().enumerate() {
+        let field = format!("summary[{index}]");
+        problems.extend(check_text(
+            &format!("{field}.statement"),
+            &sentence.statement,
+            STATEMENT,
+        ));
+        if sentence.sources.is_empty() || sentence.sources.len() > 6 {
+            problems.push(format!(
+                "{field}: name one to six chapter sentences it rests on."
+            ));
+        }
+        for source in &sentence.sources {
+            match kinds.get(source) {
+                None => problems.push(format!(
+                    "{field}: {source} is not an item of the chapter notes."
+                )),
+                Some(&kind) if kind != "sentence" => {
+                    problems.push(format!("{field}: rest only on sentence items."));
+                }
+                Some(_) => {}
+            }
+        }
+    }
+    problems
+}
+
+/// The summary as one paragraph, as it is shown.
+pub fn summary_text(sentences: &[SummarySentence]) -> String {
+    sentences
+        .iter()
+        .map(|sentence| sentence.statement.as_str())
+        .collect::<Vec<_>>()
+        .join(" ")
 }

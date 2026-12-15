@@ -202,6 +202,11 @@ WITH mash_query_nodes AS MATERIALIZED (
            n.node_id AS node
     FROM mash_analytics_v1.chapter_notes n JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(n.source_id,n.chat_id)
+), mash_query_data_chat_summaries AS NOT MATERIALIZED (
+    SELECT s.source_id,s.chat_id,s.written_at,s.ordinal::bigint,s.statement,s.sources,
+           s.node_id AS node
+    FROM mash_analytics_v1.chat_summaries s JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(s.source_id,s.chat_id)
 ), mash_query_data_annotation_runs AS NOT MATERIALIZED (
     -- The runs the selected machines asked for, started in the selected
     -- period; other selections do not apply to them.

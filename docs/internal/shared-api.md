@@ -349,7 +349,12 @@ chapter titles, whose facts name their note items in `sources`
 (`<chapter's first message>#<ordinal>`). The store checks a note against
 the chapter's lines and an annotation's chain against the notes
 (`store/annotations/checks.rs`) before keeping. Titles and the summary go to
-`chapter_names`/`chapter_summaries` when every chapter has a note.
+`chapter_names`/`chapter_summaries` when every chapter has a note; the
+summary is one to four sentences, each naming the note sentences it rests
+on, checked like the other claims (`check_summary`) and kept in
+`chapter_summary_sentences`, which goes with its summary. `annotations/chat`
+serves them as `summary` while the chapters they were written for stand,
+and the `chat_summaries` analytical view has them.
 Before admitting a chat the run holds back its estimated tokens from the
 monthly limit; it stops for `Failure::{Refused, Credit, Unsupported,
 Limited}` from the model client, five failed chats in a row, or the limit,
@@ -369,7 +374,8 @@ current (or excluded) for every version, so it is not sent again. Forgetting
 the chat deletes its corrections and receipts. Runs, annotations and facts
 are schema 44; chapter notes, topic facts, sources and corrections schema 51;
 the analytical views are
-`annotations`, `annotation_facts`, `annotation_runs` and `chapter_notes`, and the builder's
+`annotations`, `annotation_facts`, `annotation_runs`, `chapter_notes` and
+`chat_summaries`, and the builder's
 `annotations` and `annotation_facts` grains, which clients before protocol 5
 are not sent. The dashboard relays these routes at `/api/annotations/*`;
 `/api/annotations/correct` only where it takes the person's decisions (the

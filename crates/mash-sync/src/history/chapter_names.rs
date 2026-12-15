@@ -3,7 +3,11 @@
 //! written for and deleted with the chat when it is forgotten or loses its
 //! last source.
 use super::{HistoryStore, database};
-use crate::{AppError, shared::protocol::chapters::ChapterName, shared::server::Identity};
+use crate::{
+    AppError,
+    shared::protocol::{annotations::SummarySentence, chapters::ChapterName},
+    shared::server::Identity,
+};
 use sqlx::PgConnection;
 use std::collections::HashMap;
 
@@ -12,6 +16,9 @@ use std::collections::HashMap;
 pub struct StoredNames {
     /// The summary, with the digest of the chapters it was written for.
     pub summary: Option<(String, String)>,
+    /// The summary's sentences with the note items each rests on, when an
+    /// annotator wrote it over chapter notes.
+    pub sentences: Vec<SummarySentence>,
     pub names: Vec<ChapterName>,
 }
 
@@ -21,6 +28,8 @@ pub struct KeptNames<'a> {
     pub fingerprint: &'a str,
     pub outline: &'a str,
     pub summary: &'a str,
+    /// Its sentences and their note items, when written over notes.
+    pub sentences: &'a [SummarySentence],
     pub names: &'a [ChapterName],
 }
 
@@ -78,7 +87,25 @@ impl HistoryStore {
         .await
         .map_err(database)?;
         let names = rows.into_iter().map(ChapterName::from).collect();
-        Ok(StoredNames { summary, names })
+        let sentences: Vec<(String, Vec<String>)> = sqlx::query_as(
+            "SELECT statement,sources FROM mash.chapter_summary_sentences
+             WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal",
+        )
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database)?;
+        let sentences = sentences
+            .into_iter()
+            .map(|(statement, sources)| SummarySentence { statement, sources })
+            .collect();
+        Ok(StoredNames {
+            summary,
+            sentences,
+            names,
+        })
     }
 
     /// The names kept for several chats of one machine, in one read, by chat.
@@ -108,23 +135,17 @@ impl HistoryStore {
 
     /// Replace one chat's summary and names, unless the chat changed or went
     /// since its chapters were found: then nothing is kept and the answer is
-    /// false. The machine's write lock orders this against a forget.
+    /// false. The chat's own lock orders this against a forget, as for
+    /// annotations, so a run naming chapters is not held up by a large
+    /// source committing elsewhere on the machine.
     pub async fn keep_chapter_names(
         &self,
         identity: &Identity,
         chat: &str,
         kept: KeptNames<'_>,
     ) -> Result<bool, AppError> {
-        let mut transaction = self.write(identity).await?;
-        let current: Option<String> = sqlx::query_scalar(
-            "SELECT fingerprint FROM mash.chats WHERE group_id=$1 AND node_id=$2 AND id=$3",
-        )
-        .bind(&identity.group_id)
-        .bind(&identity.node_id)
-        .bind(chat)
-        .fetch_optional(&mut *transaction)
-        .await
-        .map_err(database)?;
+        let mut transaction = self.pool.begin().await.map_err(database)?;
+        let current = super::annotations::lock_chat(&mut transaction, identity, chat).await?;
         if current.as_deref() != Some(kept.fingerprint) {
             transaction.rollback().await.map_err(database)?;
             return Ok(false);
@@ -141,6 +162,20 @@ impl HistoryStore {
         .execute(&mut *transaction)
         .await
         .map_err(database)?;
+        for (ordinal, sentence) in kept.sentences.iter().enumerate() {
+            sqlx::query(
+                "INSERT INTO mash.chapter_summary_sentences(group_id,node_id,chat_id,ordinal,statement,sources) VALUES($1,$2,$3,$4,$5,$6)",
+            )
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(chat)
+            .bind(i32::try_from(ordinal).unwrap_or(i32::MAX))
+            .bind(&sentence.statement)
+            .bind(&sentence.sources)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+        }
         for name in kept.names {
             sqlx::query(
                 "INSERT INTO mash.chapter_names(group_id,node_id,chat_id,message_id,last_ordinal,messages,title,description) VALUES($1,$2,$3,$4,$5,$6,$7,$8)",
