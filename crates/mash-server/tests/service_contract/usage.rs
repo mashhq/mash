@@ -140,16 +140,25 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
 
     assert_eq!(events(&service, 3).await, recorded());
     // Reading the log is itself an analytics request: logged by the
-    // relations it read, without its statement.
-    let analytics: ResultSet = service
-        .json(
-            "analytics/query",
-            FIRST,
-            &query(
-                "SELECT parameters,outcome,query FROM usage WHERE operation='analytics_query' ORDER BY id LIMIT 1",
-            ),
-        )
-        .await;
+    // relations it read, without its statement, once the writer has it.
+    let mut analytics: Option<ResultSet> = None;
+    for _ in 0..100 {
+        let read: ResultSet = service
+            .json(
+                "analytics/query",
+                FIRST,
+                &query(
+                    "SELECT parameters,outcome,query FROM usage WHERE operation='analytics_query' ORDER BY id LIMIT 1",
+                ),
+            )
+            .await;
+        if !read.rows.is_empty() {
+            analytics = Some(read);
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    }
+    let analytics = analytics.expect("the log records analytics requests");
     let Scalar::Text(parameters) = &analytics.rows[0][0] else {
         panic!("parameters are text: {analytics:?}")
     };
