@@ -101,6 +101,7 @@ async fn deliver(
             attachments: configuration.attachments.clone(),
             redaction: configuration.redaction.publication(),
             reread,
+            parallel_reads: configuration.parallel_reads,
         },
     )
     .await?;

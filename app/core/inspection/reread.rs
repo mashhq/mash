@@ -62,7 +62,7 @@ pub(in crate::core) fn advice(
             };
             let summary = if here {
                 format!(
-                    "{} of {} sources on this computer{agents} were read by an earlier release of Mash, so search is not ready until they are read again. Run `{command}`.",
+                    "{} of {} sources on this computer{agents} were read by an earlier release of Mash, so search is not ready until they are read again. Run `{command}`; it reads the most recently changed first.",
                     reread.sources, reread.total
                 )
             } else {

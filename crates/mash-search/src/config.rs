@@ -37,6 +37,11 @@ pub use usage::{DEFAULT_USAGE_RETENTION_DAYS, Usage};
 
 const DEFAULT_SINCE_DAYS: u32 = 90;
 const MAX_SINCE_DAYS: u32 = 36_500;
+/// Sources `mash index` parses at once unless `[index] parallel_reads`
+/// says: enough to overlap one file's reading with another's parsing, few
+/// enough not to crowd a disk other work is using.
+pub const DEFAULT_PARALLEL_READS: usize = 3;
+const MAX_PARALLEL_READS: u32 = 16;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ResolvedConfig {
@@ -58,6 +63,8 @@ pub struct ResolvedConfig {
     pub views: crate::views::config::Configuration,
     pub providers: ProviderRoots,
     pub since_days: Option<u32>,
+    /// Sources `mash index` parses at once (`[index] parallel_reads`).
+    pub parallel_reads: usize,
     /// Agents that `mash init` registered Mash with (`[agents] connected`).
     /// `status --installation` expects them even if a registration is removed;
     /// empty when the configuration predates the field.

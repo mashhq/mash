@@ -224,19 +224,23 @@ when changing an existing deployment.
 ### After an upgrade that rereads history
 
 Some releases change how Mash reads your agents' history, as schemas 24 and
-25 did. Every chat read by the earlier release is then read again, and until
-that is done search is not ready and `mash status` and `mash doctor` say how
-many sources wait and what to run. The dashboard's overview says the same, with
+25 did. Most such changes concern one agent, and only that agent's chats are
+read again; a few concern every agent. Until the chats read by the earlier
+release are read again, search is not ready and `mash status` and `mash doctor`
+say how many sources wait, for which agents, and what to run. The dashboard's overview says the same, with
 the command, under its **Search** line.
 
 ```text
-Warning — history needs reading again: 1519 of 1519 sources on this computer were read by an earlier release of Mash, so search is not ready until they are read again. Run `mash index`; it takes about as long as the first index did.
+Warning — history needs reading again: 1120 of 1519 sources on this computer (claude-code 1120) were read by an earlier release of Mash, so search is not ready until they are read again. Run `mash index`; it reads the most recently changed first.
 ```
 
 Plain `mash index` does the reread: it reads again every source this computer
 last read with an earlier release, including those older than your indexing
-range. It shows each agent's progress as sources done of found, time elapsed
-and an estimate from the rate so far. A rerun picks up where an interrupted
+range. It reads the most recently changed chats first, so the ones you are
+using are right within minutes, and parses a few at once (`parallel_reads` in
+[the configuration](configuration.md#how-indexing-reads)). It shows each
+agent's progress as sources done of found, time elapsed and an estimate from
+the rate so far; the count `mash status` shows falls as it goes. A rerun picks up where an interrupted
 one stopped. While the service is busy with other machines' uploads, it
 waits, for up to 30 minutes, and shows `shared-waiting`, instead of failing.
 

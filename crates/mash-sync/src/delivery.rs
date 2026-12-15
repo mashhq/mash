@@ -8,6 +8,7 @@
 //! the queue as its last commit: what was sent and not acknowledged is sent
 //! again, and the service answers it with its stored receipt.
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use mash_model::{AppError, file_lock::FileLock, platform::durable};
 use mash_silver::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
@@ -134,7 +135,9 @@ pub struct Queue {
     directory: PathBuf,
     connection: Connection,
     delivery: Delivery,
-    _lock: FileLock,
+    /// The queue's writer lock. Each source being parsed for this queue
+    /// holds it too, so it is released only when the last parse ends.
+    writer: Arc<FileLock>,
     /// A delta commit acknowledged as not applied, whose source must be sent
     /// whole.
     rejected_delta: Option<Source>,
@@ -179,10 +182,15 @@ impl Queue {
             directory: directory.into(),
             connection,
             delivery,
-            _lock: lock,
+            writer: Arc::new(lock),
             rejected_delta: None,
             interrupt,
         })
+    }
+
+    /// A share of the queue's writer lock, for a parse of one of its sources.
+    pub(crate) fn writer(&self) -> Arc<FileLock> {
+        self.writer.clone()
     }
 
     pub fn instance(&self) -> &str {

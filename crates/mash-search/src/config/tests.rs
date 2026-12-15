@@ -311,6 +311,26 @@ all_history = true
 }
 
 #[test]
+fn parallel_reads_default_to_a_few_and_stay_bounded() {
+    let index = |line: &str| format!("version = 1\n[providers]\n[index]\n{line}\n");
+    assert_eq!(
+        parse_document(index("").as_bytes()).unwrap().parallel_reads,
+        super::DEFAULT_PARALLEL_READS
+    );
+    for reads in [1, 16] {
+        let parsed = parse_document(index(&format!("parallel_reads = {reads}")).as_bytes());
+        assert_eq!(parsed.unwrap().parallel_reads, reads);
+    }
+    for invalid in [
+        "parallel_reads = 0",
+        "parallel_reads = 17",
+        "parallel_reads = -1",
+    ] {
+        assert_configuration_error(&parse_document(index(invalid).as_bytes()).unwrap_err());
+    }
+}
+
+#[test]
 fn server_configuration_rejects_retired_storage_modes() {
     let server = toml::toml! {
         group_id = "test"

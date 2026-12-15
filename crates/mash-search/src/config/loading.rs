@@ -64,6 +64,7 @@ pub(super) fn load_from_paths(
                 views: crate::views::config::Configuration::default(),
                 providers,
                 since_days: Some(DEFAULT_SINCE_DAYS),
+                parallel_reads: super::DEFAULT_PARALLEL_READS,
                 connected_agents: Vec::new(),
                 usage: super::Usage::default(),
             });
@@ -118,6 +119,7 @@ pub(super) fn load_from_paths(
         loaded: true,
         providers: parsed.providers,
         since_days: parsed.since_days,
+        parallel_reads: parsed.parallel_reads,
         shared: parsed.shared,
         views: parsed.views,
         connected_agents: parsed.connected_agents,

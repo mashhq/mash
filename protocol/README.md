@@ -379,6 +379,18 @@ the model does not prove the interchange decoder or exporter correctness.
 Schema 42 only extends the chat-provider constraint and replaces the writer
 guard in the existing transactional migration; it adds no persistence step.
 
+An index pass parses several sources at once
+(`crates/mash-sync/src/delivery/scan.rs`, `[index] parallel_reads`). Each
+cache still has one writer: a pass parses a source at most once at a time
+(`scan/order.rs` names each source once, and a delta's whole resend parses
+after the first parse ended), and every parse holds a share of the upload
+queue's writer lock (`Queue::writer`), so another ingestion client cannot
+take the queue, and with it the caches, until the last parse ends. The pass
+alone decides which sources to parse and queues each parse's commands in
+the order it started them, so the upload queue keeps one writer and its
+sequence; `SourceIngestion` and `SourceDelta` are unchanged. No model
+changes.
+
 The model has one writer (the upload queue's existing lock), two abstract
 records with two possible values, atomic file replacement and successful
 file and directory synchronization. It checks safety, not liveness, source

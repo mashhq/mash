@@ -29,6 +29,7 @@ impl Fixture {
                 attachments: crate::attachments::Configuration::default(),
                 redaction: crate::redaction::Policy::ON,
                 reread: false,
+                parallel_reads: 2,
             },
             batched: false,
         }
@@ -36,15 +37,18 @@ impl Fixture {
 
     fn capture(&mut self, since_days: Option<u32>) -> Outcome {
         let cutoff = discovery::cutoff_modified_ns(SystemTime::now(), since_days).unwrap();
-        capture_one(
+        let scan = Scan {
+            id: "scan".into(),
+            cutoff,
+            recipe: recipe(&self.policy).unwrap(),
+            policy: self.policy.clone(),
+            batched: self.batched,
+        };
+        source::capture_one(
             &mut self.queue,
             Provider::Codex,
             &self.history,
-            "scan",
-            cutoff,
-            &recipe(&self.policy).unwrap(),
-            &self.policy,
-            self.batched,
+            &scan,
             false,
         )
         .unwrap()
@@ -77,7 +81,7 @@ impl Fixture {
     }
 }
 
-fn write_codex(path: &Path) {
+pub(super) fn write_codex(path: &Path) {
     std::fs::write(path, concat!(
         "{\"type\":\"session_meta\",\"payload\":{\"id\":\"thread\"}}\n",
         "{\"type\":\"response_item\",\"payload\":{\"type\":\"message\",\"id\":\"request\",\"role\":\"user\",\"content\":[{\"type\":\"input_text\",\"text\":\"postgres pooling\"}]}}\n"

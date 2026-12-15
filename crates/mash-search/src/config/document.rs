@@ -4,7 +4,9 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
-use super::{DEFAULT_SINCE_DAYS, MAX_SINCE_DAYS, SharedConfig};
+use super::{
+    DEFAULT_PARALLEL_READS, DEFAULT_SINCE_DAYS, MAX_PARALLEL_READS, MAX_SINCE_DAYS, SharedConfig,
+};
 use crate::AppError;
 use crate::config::Agent;
 use crate::provider::{Provider, ProviderRoots};
@@ -22,6 +24,7 @@ pub(super) struct ParsedDocument {
     pub(super) records: crate::records::capture::Policy,
     pub(super) providers: ProviderRoots,
     pub(super) since_days: Option<u32>,
+    pub(super) parallel_reads: usize,
     pub(super) shared: Option<SharedConfig>,
     pub(super) views: crate::views::config::Configuration,
     pub(super) connected_agents: Vec<Agent>,
@@ -84,6 +87,8 @@ struct RawIndex {
     since_days: Option<u32>,
     #[serde(default)]
     all_history: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    parallel_reads: Option<u32>,
 }
 
 /// Change only the settings offered by setup, preserving all other typed fields.
@@ -250,21 +255,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         )));
     }
     validate_tables(&raw)?;
-    if raw.index.all_history && raw.index.since_days.is_some() {
-        return Err(AppError::configuration(
-            "index all_history and since_days cannot both be specified",
-        ));
-    }
-    let since_days = if raw.index.all_history {
-        None
-    } else {
-        Some(raw.index.since_days.unwrap_or(DEFAULT_SINCE_DAYS))
-    };
-    if since_days.is_some_and(|days| !(1..=MAX_SINCE_DAYS).contains(&days)) {
-        return Err(AppError::configuration(
-            "index since_days must be between 1 and 36500",
-        ));
-    }
+    let (since_days, parallel_reads) = index(&raw.index)?;
     if let Some(shared) = &raw.shared {
         validate_identifier(&shared.group_id, "group ID")?;
         validate_identifier(&shared.node_id, "node ID")?;
@@ -315,11 +306,43 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
             .map(|(provider, roots)| validate_roots(roots, provider).map(|roots| (provider, roots)))
             .collect::<Result<_, _>>()?,
         since_days,
+        parallel_reads,
         shared: raw.shared,
         views: raw.views,
         connected_agents,
         usage: raw.usage,
     })
+}
+
+/// `[index]`: how far back history is read, and how many sources at once.
+fn index(index: &RawIndex) -> Result<(Option<u32>, usize), AppError> {
+    if index.all_history && index.since_days.is_some() {
+        return Err(AppError::configuration(
+            "index all_history and since_days cannot both be specified",
+        ));
+    }
+    let since_days = if index.all_history {
+        None
+    } else {
+        Some(index.since_days.unwrap_or(DEFAULT_SINCE_DAYS))
+    };
+    if since_days.is_some_and(|days| !(1..=MAX_SINCE_DAYS).contains(&days)) {
+        return Err(AppError::configuration(
+            "index since_days must be between 1 and 36500",
+        ));
+    }
+    let parallel_reads = match index.parallel_reads {
+        None => DEFAULT_PARALLEL_READS,
+        Some(reads @ 1..=MAX_PARALLEL_READS) => {
+            usize::try_from(reads).unwrap_or(DEFAULT_PARALLEL_READS)
+        }
+        Some(_) => {
+            return Err(AppError::configuration(
+                "index parallel_reads must be between 1 and 16",
+            ));
+        }
+    };
+    Ok((since_days, parallel_reads))
 }
 
 /// Add `agents` to the recorded `[agents] connected` list, or `None` when

@@ -43,6 +43,20 @@ those above are examples. Original provider files are never modified.
 `--all-history` override the configured age selection.
 [What happens when you shorten the history range](privacy.md#shorten-the-history-range)
 
+## How indexing reads
+
+`mash index` reads each agent's most recently changed histories first. It
+parses up to three at once; on a fast disk that the computer has to itself,
+more can be quicker:
+
+```toml
+[index]
+parallel_reads = 6
+```
+
+It takes 1 to 16. One reads a history at a time, for a disk other work keeps
+busy. Uploads go to the service in the same order whatever the number.
+
 ## Connected agents
 
 `mash init` records the agents it connected:

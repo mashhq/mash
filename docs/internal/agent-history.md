@@ -199,7 +199,7 @@ it. The service takes a source or scan only at its agent's current version,
 and reports a machine's coverage unverified while any of its sources holds
 another; `mash status` and `mash doctor` say how many remain, by agent. A
 source whose checkpoint holds another version is read again by the next
-`mash index`, whatever its age, and sent
+`mash index`, whatever its age, the most recently changed first, and sent
 whole. Fields absent from canonical history remain unknown until their source
 is read again; retained metadata survives archive and shared publication.
 

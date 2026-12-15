@@ -33,6 +33,7 @@ fn test_configuration(
         .map(|(provider, _, name)| (provider, vec![root.join(name)]))
         .collect(),
         since_days,
+        parallel_reads: config::DEFAULT_PARALLEL_READS,
         connected_agents: Vec::new(),
         usage: crate::config::Usage::default(),
     }

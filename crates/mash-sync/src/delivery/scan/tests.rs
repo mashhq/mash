@@ -4,6 +4,7 @@ use mash_model::service_protocol::PROTOCOL;
 
 mod capture;
 mod protocol;
+mod reading;
 
 #[tokio::test]
 async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() {
@@ -48,6 +49,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
         attachments: crate::attachments::Configuration::default(),
         redaction: crate::redaction::Policy::ON,
         reread: false,
+        parallel_reads: 2,
     };
     let queue = root.path().join("queue");
     let first = run(&config, &queue, options.clone(), policy.clone())
@@ -191,6 +193,7 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
             attachments: crate::attachments::Configuration::default(),
             redaction: crate::redaction::Policy::ON,
             reread: false,
+            parallel_reads: 2,
         };
         let queue = root.path().join("queue");
         let first = run(&config, &queue, options.clone(), policy.clone())
@@ -267,6 +270,7 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
             attachments: crate::attachments::Configuration::default(),
             redaction: crate::redaction::Policy::ON,
             reread: false,
+            parallel_reads: 2,
         };
         let queue = root.path().join("queue");
         run(&config, &queue, options.clone(), policy.clone())
@@ -318,6 +322,8 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
         attachments: crate::attachments::Configuration::default(),
         redaction: crate::redaction::Policy::ON,
         reread: false,
+        // The pass of named sessions reads them through the parallel path.
+        parallel_reads: 3,
     };
     let queue = root.path().join("queue");
     let paths = mash_silver::discovery::session_paths(

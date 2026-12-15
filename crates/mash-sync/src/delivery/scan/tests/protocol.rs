@@ -92,6 +92,7 @@ async fn delivery_service_upgrade_preserves_pending_uploads() {
         attachments: crate::attachments::Configuration::default(),
         redaction: crate::redaction::Policy::ON,
         reread: false,
+        parallel_reads: 2,
     };
     let directory = root.path().join("queue");
     let pending = || {
