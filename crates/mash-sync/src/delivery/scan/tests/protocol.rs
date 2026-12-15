@@ -86,6 +86,7 @@ async fn delivery_service_upgrade_preserves_pending_uploads() {
             .collect(),
         roots_are_authoritative: true,
         since_days: None,
+        reach: mash_silver::discovery::Reach::Everything,
     };
     let policy = Policy {
         attachments: crate::attachments::Configuration::default(),

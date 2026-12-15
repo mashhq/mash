@@ -65,6 +65,7 @@ pub async fn run(
                 provider,
                 authoritative,
                 cutoff_modified_ns: cutoff,
+                selection: options.reach.selection(),
                 interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             },
         )

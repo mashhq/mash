@@ -63,6 +63,7 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
                 provider,
                 authoritative: true,
                 cutoff_modified_ns: None,
+                selection: mash_silver::ingestion::Selection::Everything,
                 interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             },
             Command::ObserveSources {

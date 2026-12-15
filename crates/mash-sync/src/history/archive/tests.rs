@@ -183,6 +183,7 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
         interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         authoritative: true,
         cutoff_modified_ns: None,
+        selection: mash_silver::ingestion::Selection::Everything,
     };
     let upload =
         mash_silver::ingestion::Upload::new("new-installation".into(), 1, command).unwrap();

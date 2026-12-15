@@ -51,6 +51,7 @@ pub(super) async fn seed_canonical(fixture: &Fixture, projection: Option<&str>) 
             interpretation_version: version,
             authoritative: false,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
         Ingestion::BeginSource {
             base: None,

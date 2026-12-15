@@ -69,6 +69,7 @@ pub fn options(path: &Path) -> IndexOptions {
     IndexOptions {
         providers: [(Provider::Cursor, vec![path.into()])].into(),
         since_days: None,
+        reach: crate::discovery::Reach::Everything,
         roots_are_authoritative: true,
     }
 }

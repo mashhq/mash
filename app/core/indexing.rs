@@ -26,14 +26,19 @@ pub(super) async fn run(
 /// Index only the histories that hold `sessions`, whatever their age; every
 /// configured history when none is found here, so a session whose files are
 /// named otherwise is still published, by the whole pass. Its scans are not
-/// authoritative, so they remove nothing they did not read.
+/// authoritative, so they remove nothing they did not read, and the service
+/// counts them as reading only what they chose.
 #[tracing::instrument(name = "index_sessions", skip_all)]
 pub(super) async fn sessions(
     configuration: &ResolvedConfig,
     sessions: std::collections::BTreeSet<String>,
 ) -> Result<IndexResponse, AppError> {
     let providers = configuration.providers.clone();
-    let found = crate::blocking(move || Ok(session_roots(&providers, &sessions))).await?;
+    let (found, sessions) = crate::blocking(move || {
+        let found = session_roots(&providers, &sessions);
+        Ok((found, sessions))
+    })
+    .await?;
     if found.is_empty() {
         return run(configuration, IndexRequest::default()).await;
     }
@@ -41,6 +46,7 @@ pub(super) async fn sessions(
         providers: found,
         roots_are_authoritative: false,
         since_days: None,
+        reach: history::discovery::Reach::Sessions(sessions),
     };
     deliver(configuration, options, false).await
 }
@@ -148,6 +154,14 @@ fn resolve_index_options(
             .collect::<Result<_, _>>()?
     };
 
+    // A range of its own narrower than the configured one reads too little
+    // to show the agent's history is complete.
+    let recent = !all_history
+        && since_days.is_some_and(|days| {
+            configuration
+                .since_days
+                .is_none_or(|configured| days < configured)
+        });
     Ok(history::IndexOptions {
         providers,
         roots_are_authoritative: configuration.loaded,
@@ -155,6 +169,11 @@ fn resolve_index_options(
             None
         } else {
             since_days.or(configuration.since_days)
+        },
+        reach: if recent {
+            history::discovery::Reach::Recent
+        } else {
+            history::discovery::Reach::Everything
         },
     })
 }

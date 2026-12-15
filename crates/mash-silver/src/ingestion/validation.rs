@@ -58,14 +58,7 @@ impl Upload {
 impl Command {
     fn validate(&self) -> Result<(), AppError> {
         match self {
-            Self::StartScan {
-                scan,
-                interpretation_version,
-                ..
-            } => {
-                identifier(scan)?;
-                interpretation(*interpretation_version)
-            }
+            Self::StartScan { .. } => self.validate_start(),
             Self::BeginSource {
                 scan,
                 attempt,
@@ -310,4 +303,28 @@ fn digest(value: &str) -> Result<(), AppError> {
         return Err(AppError::usage("invalid ingestion digest"));
     }
     Ok(())
+}
+
+impl Command {
+    fn validate_start(&self) -> Result<(), AppError> {
+        let Self::StartScan {
+            scan,
+            interpretation_version,
+            authoritative,
+            selection,
+            ..
+        } = self
+        else {
+            return Ok(());
+        };
+        identifier(scan)?;
+        // A scan of named sessions reads only the files it names, so nothing
+        // it did not read may count as gone.
+        if *authoritative && *selection == super::Selection::Sessions {
+            return Err(AppError::usage(
+                "a scan of named sessions cannot be authoritative",
+            ));
+        }
+        interpretation(*interpretation_version)
+    }
 }

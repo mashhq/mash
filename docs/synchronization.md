@@ -70,8 +70,12 @@ Manual updates work after `mash init` or a one-time `mash index`. Search uses
 the history from the last indexing run. If an older release says “Live
 indexing is inactive,” it means updates happen when indexing runs again.
 
-A search can still return earlier chats when the last scan was incomplete or
-Mash could not read its status. Follow the warning to check or refresh your
+A search can still return earlier chats when the last scan of an agent's
+whole history was incomplete or Mash could not read its status. A narrower
+scan, such as `mash index --since-days 3` or the one a memory save runs for
+its own session, cannot show the rest was read: it never makes an incomplete
+history complete, and one that does not finish leaves it incomplete until the
+next whole scan. Follow the warning to check or refresh your
 index. If a recent chat is missing, run `mash index` and search again.
 
 - Keep a watcher running if you need ongoing updates. A running watcher is not

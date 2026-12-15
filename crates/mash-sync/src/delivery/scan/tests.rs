@@ -42,6 +42,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
             .collect(),
         roots_are_authoritative: true,
         since_days: None,
+        reach: mash_silver::discovery::Reach::Everything,
     };
     let mut policy = Policy {
         attachments: crate::attachments::Configuration::default(),
@@ -180,6 +181,7 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
                 .collect(),
             roots_are_authoritative: true,
             since_days: Some(90),
+            reach: mash_silver::discovery::Reach::Everything,
         };
         let policy = Policy {
             attachments: crate::attachments::Configuration::default(),
@@ -255,6 +257,7 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
                 .collect(),
             roots_are_authoritative: true,
             since_days: Some(90),
+            reach: mash_silver::discovery::Reach::Everything,
         };
         let policy = Policy {
             attachments: crate::attachments::Configuration::default(),

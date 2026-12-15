@@ -175,6 +175,7 @@ mod project_analytics_upgrade;
 mod projects_upgrade;
 mod reads_upgrade;
 mod record_state_upgrade;
+mod scan_selection_upgrade;
 mod schema;
 pub(super) mod scratch;
 mod search_upgrade;

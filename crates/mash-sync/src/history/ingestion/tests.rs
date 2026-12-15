@@ -75,6 +75,7 @@ pub(super) fn start(scan: &str) -> Command {
         interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         authoritative: true,
         cutoff_modified_ns: None,
+        selection: mash_silver::ingestion::Selection::Everything,
     }
 }
 

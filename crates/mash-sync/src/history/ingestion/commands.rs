@@ -9,24 +9,7 @@ pub(super) async fn apply(
     command: &Command,
 ) -> Result<bool, AppError> {
     match command {
-        Command::StartScan {
-            scan,
-            provider,
-            interpretation_version,
-            authoritative,
-            cutoff_modified_ns,
-        } => {
-            scans::start(
-                connection,
-                identity,
-                scan,
-                *provider,
-                *interpretation_version,
-                *authoritative,
-                *cutoff_modified_ns,
-            )
-            .await?;
-        }
+        Command::StartScan { .. } => scans::start(connection, identity, command).await?,
         Command::BeginSource { .. } => sources::begin(connection, identity, command).await?,
         Command::AppendMessages {
             attempt,

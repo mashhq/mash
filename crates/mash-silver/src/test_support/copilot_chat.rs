@@ -62,6 +62,7 @@ impl Fixture {
             providers: [(Provider::Copilot, vec![self.db.clone()])].into(),
             roots_are_authoritative: true,
             since_days: None,
+            reach: crate::discovery::Reach::Everything,
         }
     }
 }

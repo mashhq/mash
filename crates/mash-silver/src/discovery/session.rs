@@ -7,11 +7,36 @@
 //! hold the session: its own transcript file, or the store that keeps it
 //! beside the other sessions of the same agent.
 use super::{HistorySource, discover_history_files};
-use crate::{AppError, provider::Provider};
+use crate::{AppError, ingestion::Selection, provider::Provider};
 use std::{
+    collections::BTreeSet,
     ffi::OsStr,
     path::{Path, PathBuf},
 };
+
+/// How much of each agent's history an indexing pass reads.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub enum Reach {
+    /// Everything in the configured range, or more.
+    #[default]
+    Everything,
+    /// A more recent range than the configured one (`--since-days`).
+    Recent,
+    /// Only these sessions: the files `session_paths` names.
+    Sessions(BTreeSet<String>),
+}
+
+impl Reach {
+    /// What the scan tells the service it reads.
+    #[must_use]
+    pub const fn selection(&self) -> Selection {
+        match self {
+            Self::Everything => Selection::Everything,
+            Self::Recent => Selection::Recent,
+            Self::Sessions(_) => Selection::Sessions,
+        }
+    }
+}
 
 /// The history files under `roots` that hold `session`, as paths indexing
 /// discovers them at, so a scan of only these paths reads the same sources

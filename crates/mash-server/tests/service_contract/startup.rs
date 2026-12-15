@@ -246,6 +246,7 @@ async fn service_startup_owns_state_creates_collections_and_exposes_one_ingestio
                     interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
                     authoritative: false,
                     cutoff_modified_ns: None,
+                    selection: mash_silver::ingestion::Selection::Everything,
                 },
             ),
         )

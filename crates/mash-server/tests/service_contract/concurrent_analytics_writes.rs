@@ -128,6 +128,7 @@ pub(super) async fn seed(service: &Service) -> u64 {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             authoritative: false,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
         begin(1),
         append(1, 0, messages(false, false)),

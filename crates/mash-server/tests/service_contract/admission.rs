@@ -28,6 +28,7 @@ async fn http_busy_mutations_leave_authenticated_history_reads_available() {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             authoritative: false,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
     )
     .unwrap();

@@ -213,6 +213,7 @@ async fn lexical_readiness_uses_certification_and_pending_source_coverage() {
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             authoritative: false,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
     );
     fixture

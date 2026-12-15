@@ -27,7 +27,7 @@ proptest! {
             prop_assert!(store.head(&target).await.unwrap().unwrap().source_silver.is_none());
             // A complete scan of another provider supplies no evidence about
             // the unknown historical Codex capture retained by this archive.
-            for (index,command) in [Command::StartScan { scan:"unrelated".into(),provider:crate::provider::Provider::ClaudeCode,interpretation_version:mash_silver::certificate::INTERPRETATION_VERSION,authoritative:true,cutoff_modified_ns:None },Command::FinishScan { scan:"unrelated".into(),complete:true }].into_iter().enumerate() {
+            for (index,command) in [Command::StartScan { scan:"unrelated".into(),provider:crate::provider::Provider::ClaudeCode,interpretation_version:mash_silver::certificate::INTERPRETATION_VERSION,authoritative:true,cutoff_modified_ns:None,selection:mash_silver::ingestion::Selection::Everything },Command::FinishScan { scan:"unrelated".into(),complete:true }].into_iter().enumerate() {
                 store.ingest(&target,&Upload::new("new-installation".into(),index as u64+1,command).unwrap()).await.unwrap();
             }
             prop_assert_eq!(store.head(&target).await.unwrap().unwrap().source_silver.unwrap().completeness,mash_silver::certificate::Completeness::Incomplete);

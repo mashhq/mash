@@ -22,7 +22,9 @@ session's message is not in history yet, indexes that session itself when no
 other process owns the upload queue: a pass over only the files holding it
 (`discovery::session_paths`: a transcript named after the session, or the
 store that keeps it with that agent's other sessions), with scans that are not
-authoritative, so they remove nothing they did not read. It reads every
+authoritative, so they remove nothing they did not read, and that tell the
+service they read only named sessions (`StartScan.selection`), so they never
+decide whether the agent's history is complete. It reads every
 history when no file names the session. The pass is a task of its own: the
 save waits for it at most 40 seconds from the first refusal, reporting
 progress every 3, then answers a retryable `index_busy` error saying the

@@ -27,6 +27,7 @@ fn start() -> Command {
         interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
         authoritative: true,
         cutoff_modified_ns: None,
+        selection: mash_silver::ingestion::Selection::Everything,
     }
 }
 
@@ -71,6 +72,7 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
             interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
             authoritative: true,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
         Command::FinishScan {
             scan: "unrelated".into(),
@@ -335,5 +337,83 @@ async fn postgres_archive_import_racing_first_upload_preserves_admitted_work() {
     .await
     .unwrap();
     assert_eq!(sequence, 1);
+    clean(&store, &target).await;
+}
+
+/// An archive carries each agent's deciding scan: the latest of everything,
+/// incomplete when a narrower scan since did not finish what it chose.
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_archive_carries_the_scan_that_decides_coverage() {
+    use mash_silver::{certificate::Completeness, ingestion::Selection};
+    let (store, source, target, dir) = fixture().await;
+    let narrow = |scan: &str| Command::StartScan {
+        scan: scan.into(),
+        provider: Provider::Codex,
+        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        authoritative: false,
+        cutoff_modified_ns: None,
+        selection: Selection::Sessions,
+    };
+    let finish = |scan: &str, complete| Command::FinishScan {
+        scan: scan.into(),
+        complete,
+    };
+    for (index, command) in [
+        start(),
+        finish("scan", true),
+        narrow("saved"),
+        finish("saved", false),
+        narrow("saved-again"),
+        finish("saved-again", true),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        store
+            .ingest(
+                &source,
+                &Upload::new("instance".into(), index as u64 + 1, command).unwrap(),
+            )
+            .await
+            .unwrap();
+    }
+    let completeness = |identity: &Identity| {
+        let store = store.clone();
+        let identity = identity.clone();
+        async move {
+            store
+                .head(&identity)
+                .await
+                .unwrap()
+                .unwrap()
+                .source_silver
+                .unwrap()
+                .completeness
+        }
+    };
+    assert_eq!(completeness(&source).await, Completeness::Incomplete);
+    let path = dir.path().join("source.ndjson");
+    let manifest = store.export_archive(&source, &path).await.unwrap();
+    let scans: Vec<serde_json::Value> = std::fs::read_to_string(&path)
+        .unwrap()
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .filter(|frame| frame["type"] == "scan")
+        .collect();
+    assert_eq!(scans.len(), 1, "{scans:?}");
+    assert_eq!(scans[0]["complete"], false, "{scans:?}");
+    store
+        .import_archive(
+            &target,
+            &protocol::Import {
+                operation_id: "restore".into(),
+                digest: manifest.digest,
+            },
+            &path,
+        )
+        .await
+        .unwrap();
+    assert_eq!(completeness(&target).await, Completeness::Incomplete);
     clean(&store, &target).await;
 }

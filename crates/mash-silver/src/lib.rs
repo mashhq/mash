@@ -98,6 +98,8 @@ pub struct IndexOptions {
     pub providers: crate::provider::ProviderRoots,
     pub roots_are_authoritative: bool,
     pub since_days: Option<u32>,
+    /// How much of each agent's history the pass reads.
+    pub reach: discovery::Reach,
 }
 
 pub struct Chat {

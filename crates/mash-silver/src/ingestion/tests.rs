@@ -145,6 +145,7 @@ fn upload() -> Upload {
             interpretation_version: crate::certificate::INTERPRETATION_VERSION,
             authoritative: true,
             cutoff_modified_ns: None,
+            selection: crate::ingestion::Selection::Everything,
         },
     )
     .unwrap()
@@ -403,4 +404,46 @@ fn ingestion_observation_batches_are_bounded_and_name_each_source_once() {
     ] {
         assert!(Upload::new("instance".into(), 1, batch(sources)).is_err());
     }
+}
+
+#[test]
+fn a_scan_says_how_much_it_reads_and_one_of_sessions_removes_nothing() {
+    let start = |authoritative, selection| Command::StartScan {
+        scan: "scan".into(),
+        provider: Provider::Codex,
+        interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+        authoritative,
+        cutoff_modified_ns: None,
+        selection,
+    };
+    // A scan of everything is sent as older clients sent it.
+    let wire = serde_json::to_value(start(true, super::Selection::Everything)).unwrap();
+    assert!(wire.get("selection").is_none());
+    let decoded: Command = serde_json::from_value(wire).unwrap();
+    assert!(matches!(
+        decoded,
+        Command::StartScan {
+            selection: super::Selection::Everything,
+            ..
+        }
+    ));
+    let wire = serde_json::to_value(start(false, super::Selection::Sessions)).unwrap();
+    assert_eq!(wire["selection"], "sessions");
+    assert!(
+        Upload::new(
+            "instance".into(),
+            1,
+            start(false, super::Selection::Sessions)
+        )
+        .is_ok()
+    );
+    assert!(Upload::new("instance".into(), 1, start(true, super::Selection::Recent)).is_ok());
+    assert!(
+        Upload::new(
+            "instance".into(),
+            1,
+            start(true, super::Selection::Sessions)
+        )
+        .is_err()
+    );
 }

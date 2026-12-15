@@ -89,6 +89,7 @@ pub(super) async fn seed_chat(
             interpretation_version: version,
             authoritative: false,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
         Command::BeginSource {
             base: None,

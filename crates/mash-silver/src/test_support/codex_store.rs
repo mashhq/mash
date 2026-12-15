@@ -31,5 +31,6 @@ pub fn options(path: &Path) -> IndexOptions {
         providers: [(Provider::Codex, vec![path.into()])].into(),
         roots_are_authoritative: true,
         since_days: None,
+        reach: crate::discovery::Reach::Everything,
     }
 }

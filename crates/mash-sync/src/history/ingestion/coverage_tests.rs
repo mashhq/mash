@@ -2,7 +2,7 @@ use super::{tests::*, *};
 use crate::provider::Provider;
 use mash_silver::{
     certificate::Completeness,
-    ingestion::{Command, Source, Stamp},
+    ingestion::{Command, Selection, Source, Stamp},
 };
 
 struct Fixture {
@@ -172,6 +172,86 @@ async fn postgres_rejected_source_requires_repair_or_complete_in_range_absence()
             .messages,
         0
     );
+    sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
+        .bind(&fixture.identity.group_id)
+        .execute(&fixture.store.pool)
+        .await
+        .unwrap();
+}
+
+/// A scan reading `selection`, as `mash index --since-days` or a memory
+/// save's pass over its session starts one.
+fn narrow(scan: &str, selection: Selection) -> Command {
+    let mut command = start(scan);
+    let Command::StartScan {
+        authoritative,
+        cutoff_modified_ns,
+        selection: reach,
+        ..
+    } = &mut command
+    else {
+        unreachable!()
+    };
+    *reach = selection;
+    if selection == Selection::Sessions {
+        *authoritative = false;
+    } else {
+        *cutoff_modified_ns = Some(200);
+    }
+    command
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_a_narrower_scan_never_hides_an_incomplete_scan_of_everything() {
+    let mut fixture = Fixture::new().await;
+    // Only a save's pass over its session so far: nothing says the rest of
+    // the agent's history was read.
+    fixture.apply(narrow("save", Selection::Sessions)).await;
+    fixture.finish("save", true).await;
+    fixture.coverage(Completeness::Unverified, 0).await;
+
+    fixture.apply(start("whole")).await;
+    fixture.finish("whole", false).await;
+    fixture.coverage(Completeness::Incomplete, 0).await;
+    for (scan, selection) in [
+        ("session", Selection::Sessions),
+        ("recent", Selection::Recent),
+    ] {
+        fixture.apply(narrow(scan, selection)).await;
+        fixture.coverage(Completeness::Pending, 0).await;
+        fixture.finish(scan, true).await;
+        fixture.coverage(Completeness::Incomplete, 0).await;
+    }
+    fixture.apply(start("again")).await;
+    fixture.finish("again", true).await;
+    fixture.coverage(Completeness::Complete, 0).await;
+
+    // A narrower scan that does not finish reading what it chose leaves the
+    // history incomplete until the next scan of everything, whatever
+    // narrower scans complete meanwhile.
+    fixture
+        .apply(narrow("interrupted", Selection::Sessions))
+        .await;
+    fixture.apply(narrow("abandons", Selection::Recent)).await;
+    fixture.finish("abandons", true).await;
+    fixture.coverage(Completeness::Incomplete, 0).await;
+    fixture.apply(start("last")).await;
+    fixture.finish("last", true).await;
+    fixture.coverage(Completeness::Complete, 0).await;
+
+    // An archive carries the deciding scan's result.
+    fixture.apply(narrow("failed", Selection::Recent)).await;
+    fixture.finish("failed", false).await;
+    let exported: Vec<serde_json::Value> = sqlx::query_scalar(
+        "SELECT to_jsonb(s)-'group_id'-'node_id' FROM mash.ingestion_scans s WHERE group_id=$1 AND selection='everything' ORDER BY start_sequence DESC LIMIT 1",
+    )
+    .bind(&fixture.identity.group_id)
+    .fetch_all(&fixture.store.pool)
+    .await
+    .unwrap();
+    assert_eq!(exported[0]["id"], "last");
+    fixture.coverage(Completeness::Incomplete, 0).await;
     sqlx::query("DELETE FROM mash.machines WHERE group_id=$1")
         .bind(&fixture.identity.group_id)
         .execute(&fixture.store.pool)

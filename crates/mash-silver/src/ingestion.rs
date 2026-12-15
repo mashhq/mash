@@ -123,6 +123,38 @@ pub struct Chat {
     pub started: mash_model::chat_start::ChatStart,
 }
 
+/// How much of an agent's history a scan reads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Selection {
+    /// Everything in the configured range (or more): a pass of `mash index`
+    /// or of the watcher. The latest of these decides whether the agent's
+    /// history is complete.
+    #[default]
+    Everything,
+    /// A range more recent than the configured one (`--since-days`).
+    Recent,
+    /// Only the files that hold named sessions, as a memory save indexes the
+    /// session it cites. Never authoritative.
+    Sessions,
+}
+
+impl Selection {
+    #[must_use]
+    pub const fn is_everything(&self) -> bool {
+        matches!(self, Self::Everything)
+    }
+
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Everything => "everything",
+            Self::Recent => "recent",
+            Self::Sessions => "sessions",
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "kebab-case", deny_unknown_fields)]
 pub enum Command {
@@ -134,6 +166,11 @@ pub enum Command {
         authoritative: bool,
         /// Sources older than this cutoff remain retained when absent.
         cutoff_modified_ns: Option<i64>,
+        /// How much of the agent's history the scan reads. Only a scan of
+        /// everything decides whether history is complete. Older clients
+        /// never send it.
+        #[serde(default, skip_serializing_if = "Selection::is_everything")]
+        selection: Selection,
     },
     BeginSource {
         scan: String,

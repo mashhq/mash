@@ -1,16 +1,24 @@
-use crate::{AppError, history::database, provider::Provider, shared::server::Identity};
-use mash_silver::ingestion::{Source, Stamp};
+use crate::{AppError, history::database, shared::server::Identity};
+use mash_silver::ingestion::{Command, Source, Stamp};
 use sqlx::{PgConnection, types::Json};
 
+/// Start the scan a `StartScan` command names.
 pub(super) async fn start(
     connection: &mut PgConnection,
     identity: &Identity,
-    scan: &str,
-    provider: Provider,
-    version: u32,
-    authoritative: bool,
-    cutoff: Option<i64>,
+    command: &Command,
 ) -> Result<(), AppError> {
+    let Command::StartScan {
+        scan,
+        provider,
+        interpretation_version,
+        authoritative,
+        cutoff_modified_ns,
+        selection,
+    } = command
+    else {
+        return Err(AppError::internal("not a scan's start"));
+    };
     // A resumed queue acknowledges each old command first. A newly started scan
     // abandons only staging for this provider, retaining all committed sources.
     sqlx::query("UPDATE mash.ingestion_scans SET complete=false WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND complete IS NULL")
@@ -24,9 +32,10 @@ pub(super) async fn start(
     .execute(&mut *connection)
     .await
     .map_err(database)?;
-    sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,cutoff_modified_ns,start_sequence) SELECT group_id,node_id,$3,$4,$5,$6,$7,ingestion_sequence+1 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+    sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,cutoff_modified_ns,start_sequence,selection) SELECT group_id,node_id,$3,$4,$5,$6,$7,ingestion_sequence+1,$8 FROM mash.machines WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).bind(scan).bind(provider.as_str())
-        .bind(i64::from(version)).bind(authoritative).bind(cutoff).execute(connection).await.map_err(database)?;
+        .bind(i64::from(*interpretation_version)).bind(authoritative).bind(cutoff_modified_ns)
+        .bind(selection.as_str()).execute(connection).await.map_err(database)?;
     Ok(())
 }
 

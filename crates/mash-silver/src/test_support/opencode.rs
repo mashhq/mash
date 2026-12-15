@@ -34,6 +34,7 @@ pub fn options(path: &Path) -> IndexOptions {
         providers: [(Provider::Opencode, vec![path.into()])].into(),
         roots_are_authoritative: true,
         since_days: None,
+        reach: crate::discovery::Reach::Everything,
     }
 }
 

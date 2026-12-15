@@ -431,9 +431,33 @@ and must violate `CompleteHasNoUnresolved`. The PostgreSQL regression
 `postgres_rejected_source_requires_repair_or_complete_in_range_absence` exercises
 repair, narrow scans, other providers and authoritative removal.
 `SourceCoverageRetainedVersions` deliberately ignores retained interpreter
-versions and must violate `CompleteHasCurrentSources`. The model abstracts
-modification timestamps into membership of the scan's scope and interpreter
-versions into current or stale. It omits concurrent machines.
+versions and must violate `CompleteHasCurrentSources`.
+
+Since schema 48 a scan says how much of its agent's history it reads
+(`StartScan.selection`, `ingestion_scans.selection`): everything in the
+configured range (`whole` in the model, two agents' full scopes), a more
+recent range (`recent`, `--since-days`, the scope `{"new"}`), or only the
+files holding named sessions (`sessions`, a memory save's pass, any one
+source and never authoritative). `missed` is what discovery may not have
+found: an incomplete scan may have missed anything in its scope it did not
+see, a complete whole or recent scan found everything in its scope and a
+complete sessions scan only what it saw; the initial state lets any agent's
+last whole scan have been incomplete. Coverage (`history/ingestion/head.rs`,
+`coverage.sql`) keeps an agent open while its latest whole scan is incomplete
+or outdated, and while a narrower scan since it did not finish
+(`wholeOpen`, `narrowOpen`); a narrower scan that completes changes neither.
+`CompleteHasDiscoveredSources` requires that complete history leaves nothing
+possibly undiscovered. `SourceCoverageLatestDiscovery` takes each agent's
+latest scan of any reach, as coverage did before schema 48, and must violate
+it: an incomplete whole scan followed by a complete recent or sessions scan
+reads as complete. The PostgreSQL regression
+`postgres_a_narrower_scan_never_hides_an_incomplete_scan_of_everything`
+follows that sequence and an interrupted session scan through coverage, and
+`postgres_archive_carries_the_scan_that_decides_coverage` an archive's scan.
+The model abstracts modification timestamps into membership of the scan's
+scope and interpreter versions into current or stale. It omits concurrent
+machines and an agent with only narrow scans, which coverage reports as
+unverified.
 
 `ObserveSources` (protocol 2) carries up to 1024 unchanged sources, and the
 service validates each with the same `scans::observe` inside the command's one

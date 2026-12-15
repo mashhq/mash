@@ -34,6 +34,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
             interpretation_version: version,
             authoritative: true,
             cutoff_modified_ns: None,
+            selection: mash_silver::ingestion::Selection::Everything,
         },
         Command::BeginSource {
             base: None,

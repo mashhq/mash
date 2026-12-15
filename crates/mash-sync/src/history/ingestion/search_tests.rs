@@ -154,6 +154,7 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
                     interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
                     authoritative: false,
                     cutoff_modified_ns: None,
+                    selection: mash_silver::ingestion::Selection::Everything,
                 },
             ),
         )

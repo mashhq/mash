@@ -156,6 +156,7 @@ for model in "${models[@]}"; do
         SourceCoverage)
             check SourceCoverage SourceCoverageLatestScan CompleteHasNoUnresolved
             check SourceCoverage SourceCoverageRetainedVersions CompleteHasCurrentSources
+            check SourceCoverage SourceCoverageLatestDiscovery CompleteHasDiscoveredSources
             ;;
         AnalyticalReports)
             check AnalyticalReports AnalyticalReportsNoGuard RevisionChecked
