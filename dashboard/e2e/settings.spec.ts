@@ -261,7 +261,11 @@ test("Mashy is switched off and given another model where an assistant is config
   page,
 }) => {
   const posts: unknown[] = [{}];
-  await mock(page, { ...settings, assistant: { enabled: true, model: "test/model" } }, posts);
+  await mock(
+    page,
+    { ...settings, assistant: { enabled: true, model: "test/model", annotate: false } },
+    posts,
+  );
   await page.goto("/#/settings");
   await expect(page.getByText("Mashy has no API key on this computer yet.")).toBeVisible();
   const model = page.getByRole("combobox", { name: "Mashy's model" });
@@ -270,15 +274,20 @@ test("Mashy is switched off and given another model where an assistant is config
   await expect(page.locator("#assistant-models option")).toHaveCount(2);
   await page.getByRole("switch", { name: "Mashy", exact: true }).click();
   await model.fill("another/model");
+  // The service on this computer is let annotate with the same model service.
+  await page.getByRole("switch", { name: "Annotate chats" }).click();
   const bar = page.getByRole("region", { name: "Unsaved settings" });
   await bar.getByRole("button", { name: "Review changes" }).click();
   await expect(bar.getByRole("listitem")).toHaveText([
     /Mashy\s*on\s*→\s*off/,
     /Mashy's model\s*test\/model\s*→\s*another\/model/,
+    /annotate chats\s*off\s*→\s*on/,
   ]);
   await bar.getByRole("button", { name: "Save to file" }).click();
   await expect.poll(() => posts.length).toBe(2);
-  expect(posts[1]).toMatchObject({ assistant: { enabled: false, model: "another/model" } });
+  expect(posts[1]).toMatchObject({
+    assistant: { enabled: false, model: "another/model", annotate: true },
+  });
 });
 
 test("Mashy is set up from settings by choosing a service and pasting a key", async ({ page }) => {
@@ -293,7 +302,7 @@ test("Mashy is set up from settings by choosing a service and pasting a key", as
       json: {
         ...settings,
         revision: "r2",
-        assistant: { enabled: true, model: "anthropic/claude-haiku-5.5" },
+        assistant: { enabled: true, model: "anthropic/claude-haiku-5.5", annotate: false },
       },
     });
   });

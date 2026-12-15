@@ -8,8 +8,8 @@ use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
 use mash_app::shared::protocol::annotations::{
-    Annotator, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, Run, RunRequest,
-    RunState, RunStatus, Selection, Start,
+    Annotator, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend, Run,
+    RunRequest, RunState, RunStatus, Selection, Start,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
@@ -236,6 +236,7 @@ async fn start(
     Ok(Json(RunStatus {
         enabled: true,
         run: Some(run),
+        month: None,
     }))
 }
 
@@ -245,10 +246,29 @@ async fn status(
     input: Result<Json<RunRequest>, JsonRejection>,
 ) -> Result<Json<RunStatus>, ApiError> {
     json(input)?;
-    Ok(Json(RunStatus {
-        enabled: app.annotations.service(&identity.group_id).is_ok(),
-        run: current(&app, &identity.group_id).await?,
-    }))
+    Ok(Json(status_of(&app, &identity.group_id).await?))
+}
+
+/// Whether the group may annotate, its run, and this month's spend.
+async fn status_of(app: &App, group: &str) -> Result<RunStatus, AppError> {
+    let service = app.annotations.service(group).ok();
+    let month = match &service {
+        Some((_, limits)) => {
+            let spent = app.store.history().annotation_spend(group).await?;
+            Some(MonthSpend {
+                input_tokens: spent.input_tokens,
+                output_tokens: spent.output_tokens,
+                cost_usd: spent.cost_usd,
+                limit: limits.monthly_token_limit,
+            })
+        }
+        None => None,
+    };
+    Ok(RunStatus {
+        enabled: service.is_some(),
+        run: current(app, group).await?,
+        month,
+    })
 }
 
 async fn current(app: &App, group: &str) -> Result<Option<Run>, AppError> {
@@ -269,10 +289,7 @@ async fn cancel(
     {
         active.cancel.store(true, Ordering::SeqCst);
     }
-    Ok(Json(RunStatus {
-        enabled: app.annotations.service(&identity.group_id).is_ok(),
-        run: current(&app, &identity.group_id).await?,
-    }))
+    Ok(Json(status_of(&app, &identity.group_id).await?))
 }
 
 async fn chat(

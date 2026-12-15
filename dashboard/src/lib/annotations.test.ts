@@ -1,6 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { storyAnnotation, storyEstimate, storyRun } from "../stories/fixtures";
-import { blocked, cost, estimateLine, facts, label, runLine, tokens } from "./annotations";
+import {
+  blocked,
+  cost,
+  estimateLine,
+  facts,
+  label,
+  runLine,
+  serviceLine,
+  tokens,
+} from "./annotations";
 
 describe("annotation estimates", () => {
   it("say what is sent where, what it costs and what is skipped", () => {
@@ -50,5 +59,23 @@ describe("annotations", () => {
     expect(facts(annotation, "goal")[0]?.message_id).toBe("sign-in-1");
     expect(label("fix_bug")).toBe("Fix a bug");
     expect(label("unknown_word")).toBe("unknown_word");
+  });
+});
+
+describe("the setting's quiet line", () => {
+  const status = (enabled: boolean, month?: { input_tokens: number; output_tokens: number }) =>
+    ({ enabled, ...(month ? { month } : {}) }) as Parameters<typeof serviceLine>[0];
+  it("says when a change waits for the service to start again", () => {
+    expect(serviceLine(status(false), true)).toContain("mash services start");
+    expect(serviceLine(status(true), false)).toContain("still annotates");
+  });
+  it("is quiet when off, and says this month's spend when on", () => {
+    expect(serviceLine(status(false), false)).toBe("");
+    expect(serviceLine(status(true, { input_tokens: 0, output_tokens: 0 }), true)).toBe(
+      "Nothing sent this month",
+    );
+    expect(
+      serviceLine(status(true, { input_tokens: 1_000_000, output_tokens: 200_000 }), true),
+    ).toBe("This month: about 1.2M tokens");
   });
 });

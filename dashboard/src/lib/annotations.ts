@@ -220,6 +220,28 @@ export function blocked(estimate: Estimate): string | undefined {
   return undefined;
 }
 
+/**
+ * The quiet line under the setting: whether the service annotates now, what
+ * this month's runs spent, and whether a change waits for the service to
+ * start again. `wanted` is the setting as saved.
+ */
+export function serviceLine(status: RunStatus | undefined, wanted: boolean): string {
+  if (!status) return "";
+  if (wanted !== status.enabled)
+    return wanted
+      ? "Takes effect when the Mash service starts again: run `mash services start`. If it still does not, the service has no key for the model service."
+      : "The service still annotates until it starts again: run `mash services start`.";
+  if (!status.enabled) return "";
+  const month = status.month;
+  const spent = month ? month.input_tokens + month.output_tokens : 0;
+  const price = cost(month?.cost_usd);
+  const limit = month?.limit ? ` of ${tokens(month.limit).replace("about ", "")}` : "";
+  const used = spent
+    ? `This month: ${tokens(spent)}${limit}${price ? `, ${price}` : ""}`
+    : "Nothing sent this month";
+  return status.run ? `${used} · last run: ${runLine(status.run)}` : used;
+}
+
 /** Where a run is, as one line. */
 export function runLine(run: Run): string {
   const done = run.done + run.failed + run.excluded;

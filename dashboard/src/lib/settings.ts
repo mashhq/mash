@@ -39,6 +39,8 @@ interface AssistantChoice {
   readonly model: string;
   /** The model that writes Your month; empty, Mashy's own model writes it. */
   readonly reflectionModel: string;
+  /** Whether the Mash service on this computer annotates with the same service. */
+  readonly annotate: boolean;
 }
 /** What the page has chosen, which may differ from the file. */
 export interface Draft {
@@ -47,7 +49,12 @@ export interface Draft {
   memoryCapture: boolean;
   hideInResults: boolean;
   hideWhenPublishing: boolean;
-  assistant: { enabled: boolean; model: string; reflectionModel: string } | null;
+  assistant: {
+    enabled: boolean;
+    model: string;
+    reflectionModel: string;
+    annotate: boolean;
+  } | null;
   /** Insights' home time zone; null leaves it to the machine's own zone. */
   timeZone: string | null;
 }
@@ -69,6 +76,7 @@ export function parseSettings(body: Answer<"/api/services/settings">): Settings 
           enabled: body.assistant.enabled,
           model: body.assistant.model,
           reflectionModel: body.assistant.reflection_model ?? "",
+          annotate: body.assistant.annotate ?? false,
         }
       : null,
     homeTimeZone: { name: body.home_time_zone.time_zone, source: body.home_time_zone.source },
@@ -170,6 +178,12 @@ export function differences(
       writer(settings.assistant.reflectionModel),
       writer(draft.assistant.reflectionModel.trim()),
     );
+    row(
+      "annotate",
+      "annotate chats",
+      onOff(settings.assistant.annotate),
+      onOff(draft.assistant.annotate),
+    );
   }
   return changed;
 }
@@ -252,6 +266,7 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
             enabled: draft.assistant.enabled,
             model: draft.assistant.model.trim(),
             reflection_model: draft.assistant.reflectionModel.trim() || null,
+            annotate: draft.assistant.annotate,
           }
         : null,
       time_zone: draft.timeZone,

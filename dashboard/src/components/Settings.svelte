@@ -8,6 +8,7 @@ import Icon from "$lib/components/Icon.svelte";
 import { Switch } from "$lib/components/ui/switch";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { agentInfo, agents } from "../lib/agents";
+import { runStatus, serviceLine } from "../lib/annotations";
 import { assistantModelsOptions, assistantOptions } from "../lib/assistant";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { router } from "../lib/route.svelte";
@@ -39,6 +40,16 @@ const queryClient = useQueryClient();
 const status = createQuery(() => statusOptions);
 const assistant = createQuery(() => assistantOptions);
 const settings = createQuery(() => settingsOptions);
+// Whether the service annotates now and what it spent: the quiet line
+// under the setting, and whether a change waits for the service to restart.
+const annotating = createQuery(() => ({
+  queryKey: ["annotations", "run"],
+  queryFn: ({ signal }: { signal: AbortSignal }) => runStatus(signal),
+  enabled: !!settings.data?.assistant,
+}));
+const annotationLine = $derived(
+  settings.data?.assistant ? serviceLine(annotating.data, settings.data.assistant.annotate) : "",
+);
 const config = $derived(status.data?.configuration);
 const file = $derived(settings.data);
 // The file to edit for anything the page does not change, with a way to copy it.
@@ -330,6 +341,11 @@ async function save(): Promise<void> {
             <input class="field" list="assistant-models" aria-label="Your month's model" placeholder={draft.assistant.model || "Mashy's model"} autocomplete="off" autocapitalize="off" spellcheck="false" style:width="min(100%, 280px)" value={draft.assistant.reflectionModel} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.reflectionModel = event.currentTarget.value; }} />
           </span>
         </div>
+        <div class="set-row" class:changed={touched.has("annotate")}>
+          {@render title("Annotate chats", "Lets the Mash service on this computer use this model service to note each chat's goal, outcome, snags and choices, only when you start a run and confirm its estimate.")}
+          <span class="set-c">{@render changedPill("annotate")}{@render toggle("Annotate chats", draft.assistant.annotate, () => { if (draft?.assistant) draft.assistant.annotate = !draft.assistant.annotate; })}</span>
+        </div>
+        {#if annotationLine}<div class="set-foot"><p class="meta">{annotationLine}</p></div>{/if}
         <div class="set-foot">
           {#if file.assistant.enabled && assistant.data && !assistant.data.enabled}
             <p class="meta warn">Mashy has no API key on this computer yet.</p>
@@ -343,7 +359,7 @@ async function save(): Promise<void> {
       {:else}
         <dl class="set-dl set-mashy">
           {@render value("Mashy", assistant.data?.enabled ? "on" : "off", "Answers questions about your history.")}
-          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
+          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{@render value("Annotate chats", file.assistant.annotate ? "on" : "off", annotationLine || "Only when you start a run.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
         </dl>
         {#if !file?.assistant && !assistant.data?.enabled}
           <div class="set-foot">

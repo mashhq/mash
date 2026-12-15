@@ -21,10 +21,12 @@ pub struct RunRow<'a> {
 }
 
 /// What a group's runs spent since a moment.
-#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, Copy, PartialEq)]
 pub struct RunTotals {
     pub input_tokens: u64,
     pub output_tokens: u64,
+    /// Approximate dollars, from runs whose service listed its prices.
+    pub cost_usd: Option<f64>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -176,8 +178,9 @@ impl HistoryStore {
 
     /// Tokens the group's runs started this calendar month (UTC) spent.
     pub async fn annotation_spend(&self, group: &str) -> Result<RunTotals, AppError> {
-        let (input, output): (i64, i64) = sqlx::query_as(
-            "SELECT coalesce(sum(input_tokens),0)::bigint,coalesce(sum(output_tokens),0)::bigint
+        let (input, output, cost): (i64, i64, Option<f64>) = sqlx::query_as(
+            "SELECT coalesce(sum(input_tokens),0)::bigint,coalesce(sum(output_tokens),0)::bigint,
+                    sum(cost_usd)
              FROM mash.annotation_runs WHERE group_id=$1
                AND started_at >= (extract(epoch FROM date_trunc('month',now() AT TIME ZONE 'UTC')
                                                     AT TIME ZONE 'UTC') * 1000)::bigint",
@@ -189,6 +192,7 @@ impl HistoryStore {
         Ok(RunTotals {
             input_tokens: unsigned(input),
             output_tokens: unsigned(output),
+            cost_usd: cost,
         })
     }
 }

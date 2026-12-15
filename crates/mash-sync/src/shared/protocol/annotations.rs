@@ -224,6 +224,24 @@ pub struct RunStatus {
     pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<Run>,
+    /// What the group's runs spent this calendar month (UTC), when it may
+    /// annotate.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub month: Option<MonthSpend>,
+}
+
+/// A group's annotation spend in the calendar month, and its limit.
+#[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "AnnotationMonth")]
+pub struct MonthSpend {
+    pub input_tokens: u64,
+    pub output_tokens: u64,
+    /// Approximate dollars, from runs whose service listed its prices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
+    /// Tokens the group may spend in the month, when limited.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u64>,
 }
 
 /// Ask for the group's run.

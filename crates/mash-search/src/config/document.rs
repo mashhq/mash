@@ -119,12 +119,22 @@ pub(super) struct Edit<'a> {
     pub(super) since_days: Option<u32>,
     pub(super) memory_capture: bool,
     pub(super) redaction: crate::redaction::Settings,
-    /// Whether the assistant is on, which model it uses and which model
-    /// writes Your month (`None`, its own), when the request says. Its
-    /// service and key are never set here.
-    pub(super) assistant: Option<(bool, &'a str, Option<&'a str>)>,
+    /// The assistant's offered fields, when the request says. Its service
+    /// and key are never set here.
+    pub(super) assistant: Option<AssistantEdit<'a>>,
     /// Insights' home time zone; `None` leaves it to this machine's zone.
     pub(super) time_zone: Option<&'a str>,
+}
+
+/// Whether the assistant is on, which model it uses, which model writes
+/// Your month (`None`, its own), and whether the service on this computer
+/// annotates with it.
+pub(super) struct AssistantEdit<'a> {
+    pub(super) enabled: bool,
+    pub(super) model: &'a str,
+    pub(super) reflection_model: Option<&'a str>,
+    /// `None` keeps it as it is.
+    pub(super) annotate: Option<bool>,
 }
 
 /// Apply `edit` to the file's text, preserving every other typed field. The
@@ -150,15 +160,18 @@ pub(super) fn edit(text: &str, edit: &Edit) -> Result<String, AppError> {
     document.records.enabled = edit.memory_capture;
     document.redaction = edit.redaction;
     document.analytics.time_zone = edit.time_zone.map(str::to_owned);
-    if let Some((enabled, model, reflection_model)) = edit.assistant {
+    if let Some(change) = &edit.assistant {
         let assistant = document.assistant.as_mut().ok_or_else(|| {
             AppError::configuration(
                 "no assistant is configured; add an [assistant] table to the configuration file first",
             )
         })?;
-        assistant.enabled = enabled;
-        model.clone_into(&mut assistant.model);
-        assistant.reflection_model = reflection_model.map(str::to_owned);
+        assistant.enabled = change.enabled;
+        change.model.clone_into(&mut assistant.model);
+        assistant.reflection_model = change.reflection_model.map(str::to_owned);
+        if let Some(annotate) = change.annotate {
+            assistant.annotate = annotate;
+        }
     }
     let text = toml::to_string_pretty(&document)
         .map_err(|error| AppError::configuration(format!("serialize configuration: {error}")))?;

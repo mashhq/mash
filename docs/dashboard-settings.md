@@ -78,6 +78,12 @@ agent session after adding or removing its Mash connection.
 - Under **assistant**, you can switch **Mashy** on or off and choose a model if
   you’ve already set it up. The next question uses the saved choices.
   [Set up Mashy](mashy.md#set-up-mashy) or [see what it sends](mashy.md#what-mashy-sends).
+- **Annotate chats**, under Mashy, lets the Mash service on this computer
+  [annotate chats](insights.md#annotate-chats) with Mashy's model service when
+  you start a run. The service takes the change up when it starts again: run
+  `mash services start`, and the line under the switch says when it is still
+  waiting. With it on, that line also shows this month's tokens and
+  approximate cost.
 
 ## If settings are read-only
 

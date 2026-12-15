@@ -1,6 +1,7 @@
 //! The settings a person changes from the dashboard: which agents are
 //! indexed, how far back, where history goes, memory capture, credential
-//! masking and Insights' home time zone. Every other setting in the file is kept as written, and history
+//! masking, Insights' home time zone, and the assistant's switch, models and
+//! whether the service on this computer annotates with it. Every other setting in the file is kept as written, and history
 //! locations come from this machine's own detection, never from the request.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -38,6 +39,12 @@ pub struct Assistant {
     /// The model that writes Your month; null, Mashy's `model` writes it.
     #[serde(default)]
     reflection_model: Option<String>,
+    /// Whether the Mash service on this computer annotates chats with this
+    /// same service, model and key when the person starts a run. The
+    /// service takes a change up when it starts again. Left out of a
+    /// change, it stays as it is.
+    #[serde(default)]
+    annotate: Option<bool>,
 }
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
@@ -110,6 +117,7 @@ fn describe(path: &Path, text: &str, detected: &ProviderRoots) -> Result<View, A
             enabled: assistant.enabled,
             model: assistant.model,
             reflection_model: assistant.reflection_model,
+            annotate: Some(assistant.annotate),
         }),
         home_time_zone: document.analytics.home_time_zone(),
     })
@@ -256,13 +264,15 @@ fn revise(text: &str, change: &Change, detected: &ProviderRoots) -> Result<Strin
             since_days: change.since_days,
             memory_capture: change.memory_capture,
             redaction: change.hide_credentials,
-            assistant: change.assistant.as_ref().map(|assistant| {
-                (
-                    assistant.enabled,
-                    assistant.model.as_str(),
-                    assistant.reflection_model.as_deref(),
-                )
-            }),
+            assistant: change
+                .assistant
+                .as_ref()
+                .map(|assistant| super::document::AssistantEdit {
+                    enabled: assistant.enabled,
+                    model: assistant.model.as_str(),
+                    reflection_model: assistant.reflection_model.as_deref(),
+                    annotate: assistant.annotate,
+                }),
             time_zone: change.time_zone.as_deref(),
         },
     )

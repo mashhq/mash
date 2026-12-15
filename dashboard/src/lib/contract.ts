@@ -1732,6 +1732,23 @@ export interface components {
              */
             token: string;
         };
+        /** @description A group's annotation spend in the calendar month, and its limit. */
+        AnnotationMonth: {
+            /**
+             * Format: double
+             * @description Approximate dollars, from runs whose service listed its prices.
+             */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            input_tokens: number;
+            /**
+             * Format: uint64
+             * @description Tokens the group may spend in the month, when limited.
+             */
+            limit?: number | null;
+            /** Format: uint64 */
+            output_tokens: number;
+        };
         /** @description One run: what it was asked to do, how far it got and what it spent. */
         AnnotationRun: {
             annotator: components["schemas"]["Annotator"];
@@ -1788,6 +1805,11 @@ export interface components {
              * @default false
              */
             enabled: boolean;
+            /**
+             * @description What the group's runs spent this calendar month (UTC), when it may
+             *     annotate.
+             */
+            month?: components["schemas"]["AnnotationMonth"] | null;
             run?: components["schemas"]["AnnotationRun"] | null;
         };
         /** @description Who wrote an annotation as it stands. */
@@ -1860,6 +1882,14 @@ export interface components {
         };
         /** @description The assistant's switch and models. Its service and key stay in the file. */
         AssistantSettings: {
+            /**
+             * @description Whether the Mash service on this computer annotates chats with this
+             *     same service, model and key when the person starts a run. The
+             *     service takes a change up when it starts again. Left out of a
+             *     change, it stays as it is.
+             * @default null
+             */
+            annotate: boolean | null;
             enabled: boolean;
             model: string;
             /**

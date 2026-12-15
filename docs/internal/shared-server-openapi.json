@@ -1546,6 +1546,43 @@
         ],
         "type": "object"
       },
+      "AnnotationMonth": {
+        "description": "A group's annotation spend in the calendar month, and its limit.",
+        "properties": {
+          "cost_usd": {
+            "description": "Approximate dollars, from runs whose service listed its prices.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "limit": {
+            "description": "Tokens the group may spend in the month, when limited.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens"
+        ],
+        "type": "object"
+      },
       "AnnotationRequester": {
         "description": "Who asked for a run.",
         "oneOf": [
@@ -1691,6 +1728,17 @@
             "default": false,
             "description": "Whether the service's configuration names a model service for this\ngroup and its key is set.",
             "type": "boolean"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationMonth"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the group's runs spent this calendar month (UTC), when it may\nannotate."
           },
           "run": {
             "anyOf": [
