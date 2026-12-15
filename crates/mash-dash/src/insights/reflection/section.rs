@@ -59,7 +59,20 @@ impl Draft {
     ) -> Result<document_sections::Draft, String> {
         use document_sections::Draft as Saved;
         Ok(match self {
-            Self::Summary { headline, summary } => Saved::Summary { headline, summary },
+            Self::Summary { headline, summary } => {
+                // Strict model decoding can stop at the schema's character
+                // limit in the middle of a word while reporting success.
+                if summary.chars().count() >= 400
+                    && summary
+                        .trim_end()
+                        .chars()
+                        .last()
+                        .is_some_and(char::is_alphanumeric)
+                {
+                    return Err("summary ends at its length limit mid-sentence; return a shorter complete summary".into());
+                }
+                Saved::Summary { headline, summary }
+            }
             Self::Topics {
                 topics: named,
                 assignments,

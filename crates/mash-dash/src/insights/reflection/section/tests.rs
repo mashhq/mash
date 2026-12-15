@@ -23,6 +23,9 @@ pub(in crate::insights) enum Mode {
     Fails,
     UnsupportedSchema,
     CutOff,
+    TruncatedSummary,
+    StillTruncatedSummary,
+    CompleteAtLimit,
 }
 
 #[derive(Clone)]
@@ -69,7 +72,14 @@ async fn answer(
                     "name":"lookup", "arguments":json!({"lookup":{"kind":"search","query":"needle","by":"reader"}}).to_string()
                 }}]},"finish_reason":"tool_calls"}]})
             } else {
-                let text = if matches!(server.mode, Mode::Corrects) && number == 1 {
+                let text = if matches!(server.mode, Mode::CompleteAtLimit) {
+                    json!({"kind":"summary","headline":"Your work","summary":format!("{}.", "x".repeat(399))}).to_string()
+                } else if matches!(server.mode, Mode::StillTruncatedSummary)
+                    || (matches!(server.mode, Mode::TruncatedSummary) && number == 1)
+                {
+                    json!({"kind":"summary","headline":"Your work","summary":"x".repeat(400)})
+                        .to_string()
+                } else if matches!(server.mode, Mode::Corrects) && number == 1 {
                     "not JSON".into()
                 } else {
                     json!({"kind":"summary","headline":"Your work","summary":"You focused."})
@@ -185,6 +195,9 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
     for (mode, succeeds, expected_calls, expected_saves) in [
         (Mode::Writes, true, 1, 1),
         (Mode::Corrects, true, 2, 1),
+        (Mode::TruncatedSummary, true, 2, 1),
+        (Mode::StillTruncatedSummary, false, 2, 0),
+        (Mode::CompleteAtLimit, true, 1, 1),
         (Mode::Rejects, false, 2, 2),
         (Mode::Changed, false, 1, 1),
         (Mode::Fails, false, 1, 0),
