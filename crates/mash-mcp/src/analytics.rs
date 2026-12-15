@@ -9,6 +9,7 @@ use rmcp::{
 use serde::Deserialize;
 
 mod annotate;
+mod ask;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -33,6 +34,13 @@ pub(super) struct View {
     pub(super) context: Option<u32>,
     /// Machine ID copied from the result's lookup.view.
     pub(super) shared: Option<String>,
+}
+
+impl Mash {
+    /// The tools that analyse history: queries, analyses and questions.
+    pub(super) fn analytics_tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
+        Self::analytics_router() + Self::ask_router()
+    }
 }
 
 #[tool_router(router = analytics_router, vis = "pub(super)")]

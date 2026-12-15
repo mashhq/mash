@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts, and answer free-form questions about it cheapest method first. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
@@ -13,6 +13,35 @@ Read live tool help before composing a request. The [worked queries](references/
 cover prompt share, agent–machine rankings, model usage, response length,
 session distributions, slow tools, filtered custom aggregates and saved
 memory: which agents save it, what changed each week and what needs review.
+
+## Free-form questions: cheapest method first
+
+For a question that is not one measure ("What tech stacks do I lean
+towards?", "Where did I get stuck this month?", "What steps do I go through
+before a release?", "How much agent time went to tests last week?"), split it
+into the evidence it needs and get each piece from the cheapest rung that can
+supply it:
+
+0. saved memory records;
+1. SQL and builder measures over the analytics views, including stored
+   annotations (`annotation_facts`), chapter notes and topics;
+2. grouping similar phrases and finding steps that recur in order;
+3. your reading of what those steps found;
+4. a model, or you, reading the chats themselves, only after the person
+   approves an estimate;
+5. saying what history does not record.
+
+`ask_history` does this through Mash's own checked steps: call it with the
+question alone for the ladder and example plans, then with the question, a
+scope and a plan. It returns each step's items (each citing a message),
+figures, groups and ordered patterns, how each rung was made and how many of
+the scope's chats have notes. Write the answer from those: numbers only from
+figures, a cited message behind every claim about the person, a proxy named
+as a proxy, and the coverage stated. A `read_chats` step answers with
+`pending`, an estimate: show it to the person and repeat the call with
+`approved` set to its token only if they agree. Answer about the person's
+tendencies only when they ask, cite it, scope it, and never score or compare
+people.
 
 Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable
@@ -98,7 +127,8 @@ latest rows by `state`; chats with none are missing), and cite the messages
 behind each claim, reading them with `view` before attributing anything.
 
 When the chats the question needs are not annotated, say so and offer the
-`annotate` tool. Start a run only when the person asked for annotation:
+`annotate` tool, which stores notes every later question reuses, before
+reading chats yourself. Start a run only when the person asked for annotation:
 call `annotate` with `action` estimate (the default) and the selection,
 show the person the chats, the model service's host, the tokens and the
 approximate cost, and call `action` start with the estimate's `token` and the

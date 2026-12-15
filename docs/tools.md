@@ -143,6 +143,26 @@ history.
 
 ## Analyze history
 
+<details class="mash-tool read" id="tool-ask_history">
+<summary><span class="badge">READ</span><code>ask_history</code><span class="about">Answer a free-form question about the person's history (tendencies, habits, where they got stuck, how time went) by a plan of typed steps, cheapest first: saved memory, measures and lookups over stored annotations and chapter notes, grouping and ordered steps, then your own reading.</span></summary>
+<ul>
+<li>Call it first with just the question to get the ladder and example plans; then send question, scope (start and end in epoch ms, projects, agents) and plan.</li>
+<li>Mash checks the plan, runs each step and returns per step its items (each with a handle, text and the message it cites), figures (numbers from queries, each with a handle), groups and patterns, plus <code>how</code> (how each rung was made), <code>coverage</code> (how many of the scope's chats have notes) and what is unrecorded.</li>
+<li>Write the answer yourself from those: take numbers only from figures, cite messages for every claim about the person, say when a step measured a proxy and what the coverage leaves out.</li>
+<li>A read_chats step first returns <code>pending</code>, an estimate: show it to the person and repeat the call with approved set to its token only if they agree.</li>
+<li>Answer about the person's tendencies only when asked; never score or compare people.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>question</code><small>text</small><b>required</b></span><span class="about">The question, as the person asked it.</span></div>
+<div class="param"><span class="name"><code>approved</code><small>text</small></span><span class="about">The token of the estimate the person approved for reading chats.</span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Machines to read; all the caller may read when omitted.</span></div>
+<div class="param"><span class="name"><code>plan</code><small>object</small></span><span class="about">The plan. An agent writes one; without it the configured model writes one.</span></div>
+<div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">The period, projects, agents or chats the question is about. <small>Default <code>{"agents":null,"chats":null,"end":null,"exclude_subagents":false,"projects":null,"sources":null,"start":null,"turns":null}</code>.</small></span></div>
+<div class="param"><span class="name"><code>time_zone</code><small>text</small></span><span class="about">IANA time zone for grouping by day, week or month; UTC when omitted.</span></div>
+</div>
+</details>
+
 <details class="mash-tool read" id="tool-describe_analytics_builder">
 <summary><span class="badge">READ</span><code>describe_analytics_builder</code><span class="about">Discover the structured analytics builder's measures, fields, row grains, units, missing-data behavior and supported aggregations.</span></summary>
 <ul>
