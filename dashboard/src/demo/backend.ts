@@ -240,6 +240,12 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
       : refuse(404, "That chat is not in the demo's history.");
   },
   "/api/reference": (params, now) => touching(params, now),
+  // The demo has no model service, so nothing is annotated or offered.
+  "/api/annotations/run": () => ({ enabled: false }),
+  "/api/annotations/chat": (params) =>
+    chatOf(params.get("id"))
+      ? { chat_id: params.get("id") ?? "" }
+      : refuse(404, "That chat is not in the demo's history."),
   "/api/open-in": () => ({ link: null }), // the demo opens no agent apps
   "/api/server": (_, now) => server(now),
   "/api/server/admin": () => refuse(403, "Server administration is read-only in the demo."),

@@ -227,8 +227,9 @@ pub(super) enum Command {
     /// limit) or --sql for a read-only SQL query. Logical views are `sources`,
     /// `chats`, `messages`, `turns`, `tool_calls`, `references`, `memories`, `evidence`,
     /// `memory_records`, `memory_events`, `memory_links`, the service's log
-    /// of history reads, `usage` and `usage_results`, and the reads of saved
-    /// memory in it, `memory_reads` and `memory_misses`.
+    /// of history reads, `usage` and `usage_results`, the reads of saved
+    /// memory in it, `memory_reads` and `memory_misses`, and the notes of
+    /// annotated chats, `annotations`, `annotation_facts` and `annotation_runs`.
     Query(analytics::Query),
     /// Export this machine's canonical history to a new private directory.
     Export { directory: PathBuf },

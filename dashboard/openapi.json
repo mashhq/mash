@@ -1794,7 +1794,7 @@
       },
       "AnnotateRequest": {
         "additionalProperties": false,
-        "description": "What to annotate: a report's chats in its period, or one chat.",
+        "description": "What to annotate: a report's chats in its period, or chats named one by one.",
         "properties": {
           "chats": {
             "description": "Chats named one by one, such as the one a chat's side panel shows.",
@@ -2061,8 +2061,13 @@
         "type": "object"
       },
       "AnnotationRunStatus": {
-        "description": "The group's run in progress, else its latest.",
+        "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all.",
         "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Whether the service's configuration names a model service for this\ngroup and its key is set.",
+            "type": "boolean"
+          },
           "run": {
             "anyOf": [
               {
@@ -18058,7 +18063,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "400": {
             "content": {
@@ -18163,7 +18168,7 @@
               }
             }
           },
-          "description": "What to annotate: a report's chats in its period, or one chat.",
+          "description": "What to annotate: a report's chats in its period, or chats named one by one.",
           "required": true
         },
         "responses": {
@@ -18233,7 +18238,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "default": {
             "content": {
@@ -18260,7 +18265,7 @@
               }
             }
           },
-          "description": "What to annotate: a report's chats in its period, or one chat.",
+          "description": "What to annotate: a report's chats in its period, or chats named one by one.",
           "required": true
         },
         "responses": {
@@ -18272,7 +18277,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "400": {
             "content": {

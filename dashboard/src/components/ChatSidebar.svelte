@@ -1,6 +1,7 @@
 <script lang="ts">
 // Beside a chat: the other chats from the same project, as a list to move
-// between, then the places it moved on, the pull requests, issues, commits
+// between, then the places it moved on, the notes a model wrote of it when
+// the person had it annotated, the pull requests, issues, commits
 // and files it touched, the memories its agent recalled, an
 // outline of the reader's own prompts and the memories saved
 // from this chat. On a phone it takes the place of the transcript while open,
@@ -14,6 +15,7 @@ import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import ListNumbersIcon from "phosphor-svelte/lib/ListNumbersIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
+import { chatAnnotation, runStatus } from "../lib/annotations";
 import { assistantOptions } from "../lib/assistant";
 import { whenLabel } from "../lib/browse";
 import { chapterAt, chatChapters, type Summarizing, summarize } from "../lib/chapters";
@@ -27,6 +29,8 @@ import { chatReferences, touched } from "../lib/references";
 import { chatHref, projectHref, recordHref, recordsHref } from "../lib/route.svelte";
 import { recency } from "../lib/tone";
 import type { ChatSummary, Message } from "../lib/types";
+import AnnotateControl from "./AnnotateControl.svelte";
+import ChatAnnotation from "./ChatAnnotation.svelte";
 import ChatChapters from "./ChatChapters.svelte";
 import ChatPlace from "./ChatPlace.svelte";
 import ChatRecalled from "./ChatRecalled.svelte";
@@ -94,6 +98,18 @@ const references = createQuery(() => ({
   queryFn: ({ signal }) => chatReferences(id, chat?.machine ?? machine, signal),
 }));
 const referenced = $derived(touched(references.data?.references ?? []));
+// The notes a model wrote of it, if the person had it annotated; and whether
+// the service annotates for this group, so the way to do it is offered.
+const annotation = createQuery(() => ({
+  ...stableRead,
+  enabled: chat !== undefined,
+  queryKey: ["annotation", id, chat?.machine],
+  queryFn: ({ signal }) => chatAnnotation(id, chat?.machine ?? machine, signal),
+}));
+const annotating = createQuery(() => ({
+  queryKey: ["annotations", "run"],
+  queryFn: ({ signal }) => runStatus(signal),
+}));
 const timeZone = createQuery(() => homeTimeZoneOptions);
 // Summarize is offered only where Mashy is set up; it runs when pressed.
 const assistant = createQuery(() => assistantOptions);
@@ -125,6 +141,7 @@ $effect(() => {
     void chapters.refetch();
     void recalled.refetch();
     void references.refetch();
+    void annotation.refetch();
   });
 });
 // How many chats the project holds, for the list's heading.
@@ -160,6 +177,8 @@ const projectSessions = $derived.by(() => {
   {#if chapters.data?.chapters.length}
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
+  <ChatAnnotation annotation={annotation.data} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} />
+  {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />
   {#if prompts.length >= 2}

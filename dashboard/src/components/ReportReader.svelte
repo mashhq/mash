@@ -2,6 +2,7 @@
 import { agentInfo } from "../lib/agents";
 import { contextFacts } from "../lib/reflectionFacts";
 import { isWritten, type ReportPage } from "../lib/reportDocuments";
+import AnnotateControl from "./AnnotateControl.svelte";
 import ReflectionLeaned from "./ReflectionLeaned.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionSettled from "./ReflectionSettled.svelte";
@@ -32,6 +33,7 @@ const date = (value: string) =>
   <header><h1>{definition.name}</h1><p>{date(period.start)}–{date(new Date(Date.parse(period.end) - 1).toISOString())} · {period.time_zone.replaceAll("_", " ")}</p><p>{context.read.chats.toLocaleString()} chats in this report’s evidence.</p>
     <ul class="scope" aria-label="Report scope">{#each scopeLabels as label (label)}<li>{label}</li>{/each}</ul>
     {#each context.coverage.warnings as warning (warning)}<p>{warning}</p>{/each}
+    <AnnotateControl target={{ report: { scope: definition.scope, period } }} />
   </header>
   <div class="sections">
     {#each definition.sections.filter(section => section.enabled) as section (section.id)}

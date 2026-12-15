@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { storyAnnotation, storyEstimate, storyRun } from "../stories/fixtures";
+import { blocked, cost, estimateLine, facts, label, runLine, tokens } from "./annotations";
+
+describe("annotation estimates", () => {
+  it("say what is sent where, what it costs and what is skipped", () => {
+    expect(estimateLine(storyEstimate())).toBe(
+      "38 chats to models.example.com, about 446k tokens, about $0.31 · 5 already annotated, 3 left out",
+    );
+    expect(estimateLine(storyEstimate({ cost_usd: null, current: 0, excluded: 0 }))).toBe(
+      "38 chats to models.example.com, about 446k tokens",
+    );
+    expect(estimateLine(storyEstimate({ to_annotate: 0 }))).toMatch(/^Nothing to send/);
+  });
+
+  it("are refused over the run or monthly limit, or with nothing to do", () => {
+    expect(blocked(storyEstimate())).toBeUndefined();
+    expect(blocked(storyEstimate({ to_annotate: 260 }))).toMatch(/at most 200 chats/);
+    expect(blocked(storyEstimate({ month_limit: 400_000 }))).toMatch(/monthly|month's/);
+    expect(blocked(storyEstimate({ to_annotate: 0, excluded: 0 }))).toMatch(/already annotated/);
+  });
+
+  it("round tokens and costs as the estimates they are", () => {
+    expect(tokens(950)).toBe("about 950 tokens");
+    expect(tokens(12_400)).toBe("about 12k tokens");
+    expect(tokens(1_260_000)).toBe("about 1.3M tokens");
+    expect(cost(undefined)).toBeUndefined();
+    expect(cost(0.004)).toBe("under $0.01");
+    expect(cost(1.234)).toBe("about $1.23");
+  });
+});
+
+describe("annotation runs", () => {
+  it("read as one line by state", () => {
+    expect(runLine(storyRun())).toBe("Annotating · 22 of 41 chats, 1 failed");
+    expect(runLine(storyRun({ state: "finished", done: 37, cost_usd: 0.29 }))).toBe(
+      "Annotated 37 chats, 1 failed · about 212k tokens, about $0.29",
+    );
+    expect(runLine(storyRun({ state: "stopped", message: "No credit." }))).toMatch(
+      /: No credit\.$/,
+    );
+    expect(runLine(storyRun({ state: "interrupted" }))).toMatch(/^Interrupted/);
+  });
+});
+
+describe("annotations", () => {
+  it("list facts by facet and name their words", () => {
+    const annotation = storyAnnotation();
+    expect(facts(annotation, "choice")).toHaveLength(2);
+    expect(facts(annotation, "goal")[0]?.message_id).toBe("sign-in-1");
+    expect(label("fix_bug")).toBe("Fix a bug");
+    expect(label("unknown_word")).toBe("unknown_word");
+  });
+});

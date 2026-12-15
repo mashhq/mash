@@ -80,6 +80,7 @@
     "sign-in": ["src/components/SignIn.svelte"]
   },
   "specs": {
+    "annotations.spec.ts": ["chat"],
     "attachments.spec.ts": ["chat"],
     "consistency.spec.ts": [
       "overview",

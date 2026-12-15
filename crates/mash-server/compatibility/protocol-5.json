@@ -1532,8 +1532,13 @@
         "type": "object"
       },
       "AnnotationRunStatus": {
-        "description": "The group's run in progress, else its latest.",
+        "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all.",
         "properties": {
+          "enabled": {
+            "default": false,
+            "description": "Whether the service's configuration names a model service for this\ngroup and its key is set.",
+            "type": "boolean"
+          },
           "run": {
             "anyOf": [
               {
@@ -10605,7 +10610,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "400": {
             "content": {
@@ -10662,7 +10667,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "400": {
             "content": {
@@ -10719,7 +10724,7 @@
                 }
               }
             },
-            "description": "The group's run in progress, else its latest."
+            "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all."
           },
           "400": {
             "content": {

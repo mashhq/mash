@@ -1590,7 +1590,7 @@ export interface components {
             period: components["schemas"]["Period"];
             scope: components["schemas"]["ReportScope"];
         };
-        /** @description What to annotate: a report's chats in its period, or one chat. */
+        /** @description What to annotate: a report's chats in its period, or chats named one by one. */
         AnnotateRequest: {
             /** @description Chats named one by one, such as the one a chat's side panel shows. */
             chats?: components["schemas"]["AnnotateChat"][] | null;
@@ -1717,8 +1717,17 @@ export interface components {
             started_at: number;
             state: components["schemas"]["RunState"];
         };
-        /** @description The group's run in progress, else its latest. */
+        /**
+         * @description The group's run in progress, else its latest, and whether the group may
+         *     annotate at all.
+         */
         AnnotationRunStatus: {
+            /**
+             * @description Whether the service's configuration names a model service for this
+             *     group and its key is set.
+             * @default false
+             */
+            enabled: boolean;
             run?: components["schemas"]["AnnotationRun"] | null;
         };
         /** @description What writes a kind of annotation. */
@@ -6807,7 +6816,10 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The group's run in progress, else its latest. */
+            /**
+             * @description The group's run in progress, else its latest, and whether the group may
+             *     annotate at all.
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6893,7 +6905,7 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description What to annotate: a report's chats in its period, or one chat. */
+        /** @description What to annotate: a report's chats in its period, or chats named one by one. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnnotateRequest"];
@@ -6956,7 +6968,10 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The group's run in progress, else its latest. */
+            /**
+             * @description The group's run in progress, else its latest, and whether the group may
+             *     annotate at all.
+             */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -6983,14 +6998,17 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        /** @description What to annotate: a report's chats in its period, or one chat. */
+        /** @description What to annotate: a report's chats in its period, or chats named one by one. */
         requestBody: {
             content: {
                 "application/json": components["schemas"]["AnnotateRequest"];
             };
         };
         responses: {
-            /** @description The group's run in progress, else its latest. */
+            /**
+             * @description The group's run in progress, else its latest, and whether the group may
+             *     annotate at all.
+             */
             200: {
                 headers: {
                     [name: string]: unknown;

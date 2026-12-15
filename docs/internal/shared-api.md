@@ -285,6 +285,39 @@ Results include selected source identities, revisions and coverage. The Python
 SDK requests bounded canonical datasets for numerical work and rendering.
 Its public contract is maintained in [insights/README.md](../../insights/README.md).
 
+## Annotation
+
+Annotation is service work the person starts (`crates/mash-server/src/annotations.rs`).
+The server configuration's `[annotation]` table names the OpenAI-compatible
+service, the key's environment variable (or the copy in `~/.mash/node.env`),
+the model and, per group, `max_chats_per_run` (default 200, at most 1000) and
+an optional `monthly_token_limit`; a group it does not name cannot annotate.
+The native local service writes the table from the node's `[assistant]` when
+it sets `annotate = true` (`app/core/stack/native/children.rs`); the Compose
+stack's static `server.toml` has none.
+
+| Route | Does |
+| --- | --- |
+| `POST /v1/annotations/estimate` | A selection (a `QueryScope` with machines, or up to 1000 named chats, and `retry_failed`) as chats to send, already current, failed before and excluded, estimated tokens from stored dialogue lengths, an approximate cost from the service's `/models` prices when listed, the group's limits and a `token` digest of the plan. Reads only. |
+| `POST /v1/annotations/runs` | Starts a run for the selection and `token`; a different plan answers 409 and nothing starts. One run per group. |
+| `POST /v1/annotations/runs/status` | The group's running or latest run, and `enabled`. A run marked running that this process does not hold reads as interrupted. |
+| `POST /v1/annotations/runs/cancel` | Stops the run after its current chat. |
+| `POST /v1/annotations/chat` | A chat's latest annotation with its state, masked. |
+
+A run reads each chat's dialogue lines (`display_projection` of user and
+assistant messages with dialogue, masked and collapsed) and selects them per
+chapter within one 48,000-character budget (`shared/protocol/annotations/input.rs`),
+sends one strict-schema request, checks every claim
+(`shared/protocol/annotations/check.rs`: counts, plain one-line text, the
+cited message is a dialogue line of the chat, a choice cites the person, the
+quote is in it) and allows one correction. The store checks the facts again
+and keeps the annotation only if the chat's fingerprint is the one it read.
+A failed request records the chat as failed and stops the run; nothing is
+retried. Runs, annotations and facts are schema 44; the analytical views are
+`annotations`, `annotation_facts` and `annotation_runs`, and the builder's
+`annotations` and `annotation_facts` grains, which clients before protocol 5
+are not sent. The dashboard relays these routes at `/api/annotations/*`.
+
 ## Usage log
 
 The service records each history read it answers, once, at its route:

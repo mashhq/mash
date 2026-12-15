@@ -74,7 +74,7 @@ pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::Ap
         )
 }
 
-/// What to annotate: a report's chats in its period, or one chat.
+/// What to annotate: a report's chats in its period, or chats named one by one.
 #[derive(serde::Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "AnnotateRequest")]

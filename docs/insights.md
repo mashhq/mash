@@ -304,6 +304,71 @@ The page reads four SQL queries over `memory_records`, `memory_events`,
 `memory_reads` and `memory_misses`, described under
 [Use Python](#use-python); an agent can ask the same with `/mash:analyze`.
 
+## Annotate chats
+
+Some questions need a judgment about each chat, not a count: what you set
+out to do, how it ended, where it got stuck, and the design, technology and
+process choices you made ("what stacks do I lean toward", "what do I do
+before a release"). **Annotate** has a model note four things about each
+chat, each citing the message it rests on:
+
+| Note | What it says |
+| --- | --- |
+| Goal | One of build a feature, fix a bug, refactor, investigate, review, test, document, deploy or release, set up tooling, research, plan or design, analyse data, other; and one sentence |
+| Outcome | Done, partly done, abandoned, blocked or unclear; and one sentence |
+| Snags | Up to three moments the work got stuck or went wrong |
+| Choices | Up to six design, technology or process choices you made or confirmed in your own message, each naming its subject |
+
+Press **Annotate** in a report, for the chats in its period and scope, or
+beside one chat. Mash first shows what it would send: how many chats, to
+which model service, about how many tokens and, when the service lists its
+prices, about what it costs, with the chats already annotated or left out.
+Nothing is sent until you press **Annotate N chats**. The run then reads each
+chat's dialogue (never tool calls or their output) by chapter, credentials
+masked, sends it once, and checks every note and that each quote is in the
+message it cites, allowing one correction. A chat whose notes still fail is
+marked failed with the reason; a request that fails stops the run. Nothing is
+retried by itself and nothing runs in the background. You can cancel a run;
+its progress shows beside the button.
+
+Notes appear beside the chat under **Notes on this chat**, each opening the
+message it cites. When the chat changes later its notes read as written
+before; annotating it again replaces them. Subagent chats and chats with no
+message from you are left out. Forgetting a chat deletes its notes, and
+[exports](backup.md) never include them.
+
+Annotation runs in the Mash service, which needs a model service for it:
+
+- **On your computer:** add `annotate = true` to the
+  [assistant's settings](configuration.md#the-dashboard-assistant) and run
+  `mash services start`. The service then annotates with the same model
+  service, model and key as Mashy.
+- **On a shared server:** add an `[annotation]` table to the server's
+  configuration, naming each group that may annotate:
+
+  ```toml
+  [annotation]
+  base_url = "https://openrouter.ai/api/v1"
+  token_env = "MASH_ANNOTATION_KEY"
+  model = "openai/gpt-5-mini"
+
+  [annotation.groups.personal]
+  max_chats_per_run = 200        # the default
+  monthly_token_limit = 5000000  # optional
+  ```
+
+  Set the key in the server's environment under the name `token_env` gives.
+
+Notes are data for SQL and charts like the rest of your history: the
+`annotations` view has each chat's goal and outcome with a `state` of
+current, stale, failed or excluded and `latest` for the newest; the
+`annotation_facts` view has one row per note with its cited `message_id`;
+`annotation_runs` has each run's chats and tokens. In **Explore**, the
+`annotated_chats`, `friction_moments` and `choices_made` measures count the
+current notes, for example outcomes by month or snags by project. Report how
+many chats were annotated beside any count, since chats you have not
+annotated have no notes.
+
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service

@@ -231,7 +231,10 @@ async fn start(
         return Err(error.into());
     }
     tokio::spawn(run::run(app.clone(), identity, service, planned, active));
-    Ok(Json(RunStatus { run: Some(run) }))
+    Ok(Json(RunStatus {
+        enabled: true,
+        run: Some(run),
+    }))
 }
 
 async fn status(
@@ -241,6 +244,7 @@ async fn status(
 ) -> Result<Json<RunStatus>, ApiError> {
     json(input)?;
     Ok(Json(RunStatus {
+        enabled: app.annotations.service(&identity.group_id).is_ok(),
         run: current(&app, &identity.group_id).await?,
     }))
 }
@@ -264,6 +268,7 @@ async fn cancel(
         active.cancel.store(true, Ordering::SeqCst);
     }
     Ok(Json(RunStatus {
+        enabled: app.annotations.service(&identity.group_id).is_ok(),
         run: current(&app, &identity.group_id).await?,
     }))
 }

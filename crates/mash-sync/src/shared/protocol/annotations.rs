@@ -184,10 +184,15 @@ pub struct Run {
     pub message: Option<String>,
 }
 
-/// The group's run in progress, else its latest.
+/// The group's run in progress, else its latest, and whether the group may
+/// annotate at all.
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "AnnotationRunStatus")]
 pub struct RunStatus {
+    /// Whether the service's configuration names a model service for this
+    /// group and its key is set.
+    #[serde(default)]
+    pub enabled: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub run: Option<Run>,
 }

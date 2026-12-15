@@ -312,6 +312,32 @@ Keep model and transport measurements separate from end-to-end ingestion.
 Historical SQLite and direct-local benchmark captures describe their original
 implementation and corpus.
 
+## Annotator accuracy
+
+The annotator is judged without labelling by the person: independent judges
+(other agents) grade a stratified sample against the chats themselves, and
+`tools/annotation_eval.py` does the rest. With a dashboard on this computer
+and the service's annotation set up:
+
+```sh
+DIR=/home/james/scratch/mash-artifacts/analytics-plan/stage3/eval
+python3 tools/annotation_eval.py sample --out "$DIR" --size 200   # stratified by agent and length
+python3 tools/annotation_eval.py request --out "$DIR"             # DIR/request.json for /api/annotations/estimate
+# POST it to the dashboard's /api/annotations/estimate, then the same body
+# with the estimate's token to /api/annotations/start (or: request --token T).
+python3 tools/annotation_eval.py collect --out "$DIR"             # after the run: notes and dialogue
+python3 tools/annotation_eval.py packets --out "$DIR"             # DIR/packets, judge-instructions.md, verdict.schema.json
+# Judges write DIR/verdicts/<packet>.<judge>.json.
+python3 tools/annotation_eval.py score --out "$DIR"               # DIR/report.json
+```
+
+The report gives, per facet, precision (supported, cited right and, for a
+goal or outcome, the right category), support and citation accuracy alone,
+misses per judged chat and the kinds of failure; agreement between judges and
+between the annotation's goal and outcome and each judge's own; precision by
+stratum; and estimated against spent tokens. Its tests use made-up history
+and verdicts (`tools/test_annotation_eval.py`); nothing calls a model.
+
 ## Mutation audits
 
 [cargo-mutants](https://mutants.rs/) changes expressions or function bodies in
