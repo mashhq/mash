@@ -4046,7 +4046,11 @@ export interface components {
             machines: components["schemas"]["Machine"][];
         };
         Manifest: {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @description The interpretation part every agent shares; a change to one agent's
+             *     reading reaches views as a change of the silver state.
+             */
             interpretation_version: number;
             /** Format: uint32 */
             representation_version: number;
@@ -5775,6 +5779,26 @@ export interface components {
          */
         Reread: {
             /**
+             * @description The sources read by an earlier release, by agent: only the agents
+             *     whose reading changed. Empty from a service that does not say.
+             */
+            agents?: {
+                /** Format: uint64 */
+                antigravity?: number;
+                /** Format: uint64 */
+                "claude-code"?: number;
+                /** Format: uint64 */
+                codex?: number;
+                /** Format: uint64 */
+                copilot?: number;
+                /** Format: uint64 */
+                cursor?: number;
+                /** Format: uint64 */
+                custom?: number;
+                /** Format: uint64 */
+                opencode?: number;
+            };
+            /**
              * Format: uint64
              * @description Sources read by an earlier release.
              */
@@ -5787,6 +5811,26 @@ export interface components {
         };
         /** @description One machine whose history an earlier release read. */
         Reread2: {
+            /**
+             * @description The sources read by an earlier release, by agent; empty when the
+             *     service does not say.
+             */
+            agents: {
+                /** Format: uint64 */
+                antigravity?: number;
+                /** Format: uint64 */
+                "claude-code"?: number;
+                /** Format: uint64 */
+                codex?: number;
+                /** Format: uint64 */
+                copilot?: number;
+                /** Format: uint64 */
+                cursor?: number;
+                /** Format: uint64 */
+                custom?: number;
+                /** Format: uint64 */
+                opencode?: number;
+            };
             /** @description What to run, on that machine. */
             command: string;
             /**
@@ -6515,7 +6559,11 @@ export interface components {
         };
         SharedViewsManifest: {
             build: components["schemas"]["Build"];
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @description The interpretation part every agent shares; a change to one agent's
+             *     reading reaches views as a change of the silver state.
+             */
             interpretation_version: number;
             model_generation: string;
             /** Format: uint32 */

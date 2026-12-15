@@ -188,10 +188,34 @@ of its chat. This is stored at write time only, so rows written before schema
 exclude that turn, so there a tool row has a turn only when a selected
 endpoint message is itself a turn member.
 
-Interpretation version 4 causes existing source checkpoints to request replay
-through the ordinary indexing path. Retained metadata survives archive and
-shared publication. Fields absent from canonical history remain unknown until
-their provider source can be read again.
+### Interpretation versions
+
+Each agent's sources are read under that agent's interpretation version
+(`crates/mash-silver/src/certificate.rs`): the shared part
+`SHARED_INTERPRETATION` plus the agent's own part in
+`adapter_interpretation`. Source stamps, scans, the client's checkpoints,
+delta bases and parse caches, and the service's source contributions carry
+it. The service takes a source or scan only at its agent's current version,
+and reports a machine's coverage unverified while any of its sources holds
+another; `mash status` and `mash doctor` say how many remain, by agent. A
+source whose checkpoint holds another version is read again by the next
+`mash index`, whatever its age, and sent
+whole. Fields absent from canonical history remain unknown until their source
+is read again; retained metadata survives archive and shared publication.
+
+When an adapter change reads one agent's history differently, raise that
+agent's part only: its sources alone are read again. Raise the shared part
+only for a change to how every agent's history is read, such as canonical
+enrichment or the message model; it reads every source of every agent again.
+Neither part may ever fall, which keeps every agent's version rising and
+never repeating one it held. Versions became per agent at 9, the single
+version every stored stamp then carried, with every agent's own part 0, so
+that change read nothing again. Name the version in this guide where a field
+it introduces is described, as the earlier ones below are.
+
+Versions 1 to 9 were one number for every agent. Version 4 asked every
+checkpoint to replay through the ordinary indexing path; 5, 6, 7 and 9 are
+described where their fields are.
 
 The canonical analytical reader exposes `messages.model_id` as observed and
 `messages.requested_model_id` separately. Its `tool_calls` rows retain source,

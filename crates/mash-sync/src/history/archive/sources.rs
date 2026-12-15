@@ -152,7 +152,8 @@ pub(super) async fn preserve_unknown_coverage(
     }
     // Historical captures may have canonical chats without discovery evidence.
     // Retain that gap per provider until a fresh scan actually observes it.
-    sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,complete,start_sequence) SELECT DISTINCT c.group_id,c.node_id,'archive/unknown/'||c.provider,c.provider,$3,false,false,0 FROM mash.chats c WHERE c.group_id=$1 AND c.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_scans s WHERE s.group_id=c.group_id AND s.node_id=c.node_id AND s.provider=c.provider)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(i64::from(mash_silver::certificate::INTERPRETATION_VERSION)).execute(connection).await.map_err(database)?;
+    let (agents, versions) = crate::history::interpretation::current();
+    sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,complete,start_sequence) SELECT DISTINCT c.group_id,c.node_id,'archive/unknown/'||c.provider,c.provider,COALESCE(v.version,$5),false,false,0 FROM mash.chats c LEFT JOIN unnest($3::text[],$4::bigint[]) v(provider,version) ON v.provider=c.provider WHERE c.group_id=$1 AND c.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_scans s WHERE s.group_id=c.group_id AND s.node_id=c.node_id AND s.provider=c.provider)")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&agents).bind(&versions).bind(i64::from(mash_silver::certificate::SHARED_INTERPRETATION)).execute(connection).await.map_err(database)?;
     Ok(())
 }

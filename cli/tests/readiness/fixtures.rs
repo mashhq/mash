@@ -43,7 +43,7 @@ pub(super) fn upload(sequence: u64, command: Ingestion) -> Upload {
 /// Commit real normalized history while deliberately leaving search uncertified.
 pub(super) async fn seed_canonical(fixture: &Fixture, projection: Option<&str>) -> Upload {
     let chat = chat(projection);
-    let version = mash_silver::certificate::INTERPRETATION_VERSION;
+    let version = mash_silver::certificate::interpretation_version(Provider::Codex);
     let commands = vec![
         Ingestion::StartScan {
             scan: "first".into(),

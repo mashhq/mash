@@ -151,7 +151,9 @@ async fn postgres_ingestion_search_interruption_repair_and_forget_privacy() {
                 Command::StartScan {
                     scan: "next".into(),
                     provider: crate::provider::Provider::Codex,
-                    interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+                    interpretation_version: mash_silver::certificate::interpretation_version(
+                        crate::provider::Provider::Codex,
+                    ),
                     authoritative: false,
                     cutoff_modified_ns: None,
                     selection: mash_silver::ingestion::Selection::Everything,
@@ -356,7 +358,8 @@ async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness
         freshness.nodes[0].reread,
         Some(crate::shared::Reread {
             sources: 1,
-            total: 1
+            total: 1,
+            agents: [(crate::provider::Provider::Codex, 1)].into(),
         })
     );
     assert!(

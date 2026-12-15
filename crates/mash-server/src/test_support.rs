@@ -182,7 +182,7 @@ impl Service {
         let mut sequence = self.sequence.lock().await;
         let scan = format!("scan-{sequence}");
         let attempt = format!("attempt-{sequence}");
-        let version = mash_silver::certificate::INTERPRETATION_VERSION;
+        let version = mash_silver::certificate::interpretation_version(chat.provider);
         let source = mash_silver::ingestion::Source::from_native(chat.provider, &chat.source);
         let mut commands = vec![
             Command::StartScan {

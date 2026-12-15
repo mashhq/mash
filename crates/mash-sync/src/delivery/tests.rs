@@ -71,7 +71,9 @@ fn checkpoint() -> Checkpoint {
             size_bytes: 10,
             modified_ns: 20,
             fingerprint: "fingerprint".into(),
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                crate::provider::Provider::Codex,
+            ),
         },
     }
 }

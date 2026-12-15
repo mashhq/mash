@@ -6,6 +6,8 @@ use serde::{Deserialize, Serialize};
 #[serde(deny_unknown_fields)]
 pub struct Manifest {
     schema_version: u32,
+    /// The interpretation part every agent shares; a change to one agent's
+    /// reading reaches views as a change of the silver state.
     interpretation_version: u32,
     representation_version: u32,
     silver: State,
@@ -15,7 +17,7 @@ impl Manifest {
     pub(super) fn new(silver: State) -> Self {
         Self {
             schema_version: 1,
-            interpretation_version: crate::silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: crate::silver::certificate::SHARED_INTERPRETATION,
             representation_version: 1,
             silver,
         }
@@ -24,7 +26,7 @@ impl Manifest {
     pub fn matches(&self, silver: Option<&State>) -> bool {
         self.schema_version == 1
             && self.representation_version == 1
-            && self.interpretation_version == crate::silver::certificate::INTERPRETATION_VERSION
+            && self.interpretation_version == crate::silver::certificate::SHARED_INTERPRETATION
             && self.silver.validate().is_ok()
             && silver == Some(&self.silver)
     }

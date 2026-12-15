@@ -35,7 +35,7 @@ async fn incomplete_index_progress_matches_exit_status_and_recovers_after_source
         let certificate = certificate(&status);
         assert_eq!(
             certificate["interpretation_version"],
-            mash_silver::certificate::INTERPRETATION_VERSION
+            mash_silver::certificate::SHARED_INTERPRETATION
         );
         assert_eq!(certificate["rejected_sources"], malformed_records);
         assert_eq!(certificate["completeness"], phase);

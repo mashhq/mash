@@ -48,14 +48,12 @@ pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
     if delivery.generation != GENERATION {
         return Ok(None);
     }
-    let (commands, sources, reread): (i64, i64, i64) = snapshot
+    let (commands, sources): (i64, i64) = snapshot
         .query_row(
             "SELECT (SELECT count(*) FROM commands),
-                    (SELECT count(*) FROM jobs WHERE checkpoint IS NOT NULL),
-                    (SELECT count(*) FROM checkpoints
-                     WHERE json_extract(stamp, '$.interpretation_version') IS NOT ?1)",
-            [mash_silver::certificate::INTERPRETATION_VERSION],
-            |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
+                    (SELECT count(*) FROM jobs WHERE checkpoint IS NOT NULL)",
+            [],
+            |row| Ok((row.get(0)?, row.get(1)?)),
         )
         .map_err(AppError::database)?;
     Ok(Some(Status {
@@ -63,8 +61,41 @@ pub fn inspect(directory: &Path) -> Result<Option<Status>, AppError> {
         pending_sources: store::unsigned(sources)?,
         acknowledged: delivery.acknowledged,
         history_revision: delivery.history_revision,
-        reread_sources: store::unsigned(reread)?,
+        reread_sources: reread(&snapshot)?,
     }))
+}
+
+/// Checkpoints read under an earlier version of their agent's
+/// interpretation, counted by agent and version in the database.
+fn reread(connection: &rusqlite::Connection) -> Result<u64, AppError> {
+    let mut statement = connection
+        .prepare(
+            "SELECT substr(source, 1, instr(source, ':') - 1),
+                    json_extract(stamp, '$.interpretation_version'), count(*)
+             FROM checkpoints GROUP BY 1, 2",
+        )
+        .map_err(AppError::database)?;
+    let rows = statement
+        .query_map([], |row| {
+            Ok((
+                row.get::<_, String>(0)?,
+                row.get::<_, Option<i64>>(1)?,
+                row.get::<_, i64>(2)?,
+            ))
+        })
+        .map_err(AppError::database)?;
+    let mut stale = 0;
+    for row in rows {
+        let (provider, version, count) = row.map_err(AppError::database)?;
+        let current = provider
+            .parse::<crate::provider::Provider>()
+            .ok()
+            .map(mash_silver::certificate::interpretation_version);
+        if version.is_none() || version != current.map(i64::from) {
+            stale += store::unsigned(count)?;
+        }
+    }
+    Ok(stale)
 }
 
 #[cfg(test)]

@@ -180,7 +180,9 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
     let command = mash_silver::ingestion::Command::StartScan {
         scan: "new-scan".into(),
         provider: crate::provider::Provider::Codex,
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(
+            crate::provider::Provider::Codex,
+        ),
         authoritative: true,
         cutoff_modified_ns: None,
         selection: mash_silver::ingestion::Selection::Everything,

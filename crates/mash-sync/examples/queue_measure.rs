@@ -19,12 +19,12 @@ fn main() {
     }
 }
 
-fn stamp(size: u64) -> Stamp {
+fn stamp(provider: Provider, size: u64) -> Stamp {
     Stamp {
         size_bytes: size,
         modified_ns: 1,
         fingerprint: format!("measure:{size:064}"),
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(provider),
     }
 }
 
@@ -54,7 +54,7 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
                     provider,
                     key: format!("{key:064x}"),
                 },
-                stamp: stamp(key),
+                stamp: stamp(provider, key),
             })
             .collect();
         for command in [
@@ -64,7 +64,7 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
                 authoritative: true,
                 cutoff_modified_ns: None,
                 selection: mash_silver::ingestion::Selection::Everything,
-                interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+                interpretation_version: mash_silver::certificate::interpretation_version(provider),
             },
             Command::ObserveSources {
                 scan: scan.clone(),
@@ -92,7 +92,7 @@ fn source(queue: &mut Queue, upload: u64, file: &std::path::Path) -> Result<u64,
         format!("scan-{upload}"),
         format!("attempt-{upload}"),
         chat,
-        stamp(upload),
+        stamp(Provider::ClaudeCode, upload),
         capture::Reading {
             attachments: mash_model::attachments::Configuration::default(),
             policy: mash_model::redaction::Policy::ON,

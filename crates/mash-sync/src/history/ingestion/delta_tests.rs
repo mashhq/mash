@@ -264,7 +264,9 @@ fn chain(rows: &[NormalizedMessage]) -> Vec<Chain> {
 fn acknowledged(chain: &[Chain], lineage: &mash_silver::claude::Lineage) -> Option<SourceBase> {
     (!chain.is_empty()).then(|| SourceBase {
         lineage: (!lineage.is_empty()).then(|| lineage.clone()),
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(
+            crate::provider::Provider::ClaudeCode,
+        ),
         recipe: String::new(),
         messages: chain.len() as u64,
         chain: chain[chain.len().saturating_sub(WINDOW)..]

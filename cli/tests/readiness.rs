@@ -210,7 +210,9 @@ async fn lexical_readiness_uses_certification_and_pending_source_coverage() {
         Ingestion::StartScan {
             scan: "next".into(),
             provider: Provider::Codex,
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                Provider::Codex,
+            ),
             authoritative: false,
             cutoff_modified_ns: None,
             selection: mash_silver::ingestion::Selection::Everything,

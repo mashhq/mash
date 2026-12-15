@@ -80,7 +80,7 @@ pub(super) async fn seed_chat(
     sequence: &mut u64,
 ) {
     let attempt = format!("source-{}-{sequence}", chat.id);
-    let version = mash_silver::certificate::INTERPRETATION_VERSION;
+    let version = mash_silver::certificate::interpretation_version(provider);
     let count = u64::try_from(messages.len()).unwrap();
     let mut commands = vec![
         Command::StartScan {

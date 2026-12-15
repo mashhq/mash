@@ -173,7 +173,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
     sqlx::query("UPDATE mash.source_contributions SET interpretation_version=$2 WHERE group_id=$1")
         .bind(&identity.group_id)
         .bind(i64::from(
-            mash_silver::certificate::INTERPRETATION_VERSION - 1,
+            mash_silver::certificate::interpretation_version(Provider::ClaudeCode) - 1,
         ))
         .execute(&store.pool)
         .await
@@ -346,7 +346,9 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
             size_bytes: size,
             modified_ns: 100,
             fingerprint: "source".into(),
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                Provider::ClaudeCode,
+            ),
         },
     };
     let sources = [observed('a', 10), observed('b', 20)];

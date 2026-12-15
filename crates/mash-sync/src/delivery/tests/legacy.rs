@@ -19,7 +19,9 @@ fn json(path: &Path, value: &serde_json::Value) {
 
 fn base(messages: u64) -> SourceBase {
     SourceBase {
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(
+            crate::provider::Provider::Codex,
+        ),
         recipe: String::new(),
         messages,
         chain: vec!["a".repeat(64)],

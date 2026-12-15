@@ -1,5 +1,6 @@
 //! Authenticated service transport and replayable search views.
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 // Full-history upload, validation and staging share one bounded request budget.
 // Keep interactive client deadlines separate so ordinary search falls back promptly.
@@ -93,12 +94,16 @@ pub struct Freshness {
 /// A machine's sources whose stored history an earlier release's reading
 /// rules produced. Its coverage stays unverified until `mash index` reads
 /// them again with this release's rules.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct Reread {
     /// Sources read by an earlier release.
     pub sources: u64,
     /// Every source the machine has contributed.
     pub total: u64,
+    /// The sources read by an earlier release, by agent: only the agents
+    /// whose reading changed. Empty from a service that does not say.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub agents: BTreeMap<crate::provider::Provider, u64>,
 }
 
 #[derive(Debug, Deserialize, Serialize, schemars::JsonSchema)]

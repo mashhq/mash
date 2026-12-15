@@ -26,7 +26,7 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
         size_bytes: 100,
         modified_ns: 10,
         fingerprint: String::new(),
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(chat.provider),
     };
     enqueue(
         &mut queue,
@@ -95,7 +95,7 @@ fn delivery_capture_converts_attachments_and_respects_upload_opt_in() {
             size_bytes: 100,
             modified_ns: 10,
             fingerprint: String::new(),
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(chat.provider),
         };
         enqueue(
             &mut queue,

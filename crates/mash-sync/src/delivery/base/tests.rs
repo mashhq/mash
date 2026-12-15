@@ -24,7 +24,9 @@ fn acknowledged(labels: &[u8]) -> SourceBase {
     let values = chain(labels);
     SourceBase {
         lineage: None,
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(
+            crate::provider::Provider::ClaudeCode,
+        ),
         recipe: String::new(),
         messages: labels.len() as u64,
         chain: values[values.len().saturating_sub(WINDOW)..]
@@ -125,8 +127,8 @@ proptest! {
                 }
             }
         }
-        prop_assert_eq!(whole.base("", None), delta.base("", None));
-        prop_assert_eq!(whole.base("", None), Some(acknowledged(&labels)));
+        prop_assert_eq!(whole.base(crate::provider::Provider::ClaudeCode, "", None), delta.base(crate::provider::Provider::ClaudeCode, "", None));
+        prop_assert_eq!(whole.base(crate::provider::Provider::ClaudeCode, "", None), Some(acknowledged(&labels)));
     }
 }
 
@@ -154,7 +156,9 @@ fn stamp(size: u64) -> Stamp {
         size_bytes: size,
         modified_ns: 10,
         fingerprint: String::new(),
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(
+            crate::provider::Provider::ClaudeCode,
+        ),
     }
 }
 
@@ -183,7 +187,9 @@ fn deliver(queue: &mut Queue, commit: &Outcome) -> Vec<Command> {
 
 fn read(queue: &mut Queue, chat: mash_silver::Chat, size: u64) {
     let source = Source::from_native(chat.provider, &chat.source);
-    let base = queue.base(&source).filter(|base| base.compatible(""));
+    let base = queue
+        .base(&source)
+        .filter(|base| base.compatible(crate::provider::Provider::ClaudeCode, ""));
     enqueue(
         queue,
         "scan".into(),

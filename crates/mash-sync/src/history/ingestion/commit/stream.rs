@@ -52,7 +52,7 @@ pub(super) async fn read(
                 return Err(AppError::usage("Claude message has no lineage"));
             }
             let reading = if i64::from(row.interpretation_version)
-                == i64::from(mash_silver::certificate::INTERPRETATION_VERSION)
+                == i64::from(mash_silver::certificate::interpretation_version(provider))
             {
                 Reading::Current
             } else {

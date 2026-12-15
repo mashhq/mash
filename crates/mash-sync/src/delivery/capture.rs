@@ -121,6 +121,7 @@ pub fn enqueue(
         tail: eligible.then_some(tail),
     };
     let recipe = reading.recipe;
+    let provider = source.provider;
     queue.seal(
         &mut capture,
         Some(&Checkpoint { source, stamp }),
@@ -129,7 +130,7 @@ pub fn enqueue(
                 .tail
                 .as_ref()
                 .filter(|_| capture.finished)
-                .and_then(|tail| tail.base(&recipe, kept)),
+                .and_then(|tail| tail.base(provider, &recipe, kept)),
             delta,
         },
     )

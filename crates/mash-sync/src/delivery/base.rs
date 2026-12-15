@@ -60,9 +60,10 @@ pub fn eligible(provider: Provider) -> bool {
 }
 
 impl SourceBase {
-    /// Whether this base was taken under the same reading rules.
-    pub fn compatible(&self, recipe: &str) -> bool {
-        self.interpretation_version == mash_silver::certificate::INTERPRETATION_VERSION
+    /// Whether this base of a `provider` source was taken under the same
+    /// reading rules.
+    pub fn compatible(&self, provider: Provider, recipe: &str) -> bool {
+        self.interpretation_version == mash_silver::certificate::interpretation_version(provider)
             && self.recipe == recipe
     }
 
@@ -120,11 +121,12 @@ impl Tail {
 
     pub(super) fn base(
         &self,
+        provider: Provider,
         recipe: &str,
         lineage: Option<mash_silver::claude::Lineage>,
     ) -> Option<SourceBase> {
         (self.messages > 0).then(|| SourceBase {
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(provider),
             recipe: recipe.to_owned(),
             messages: self.messages,
             chain: self.chain.iter().map(|value| value.hex()).collect(),

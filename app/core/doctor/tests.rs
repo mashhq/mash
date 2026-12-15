@@ -107,6 +107,7 @@ fn history_an_earlier_release_read_is_a_warning_naming_the_command_and_machine()
         node_id: if here { "laptop" } else { "desktop" }.into(),
         sources: 3,
         total: 10,
+        agents: std::collections::BTreeMap::new(),
         here,
         command: command.into(),
         summary: "3 of 10 sources were read by an earlier release of Mash.".into(),

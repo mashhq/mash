@@ -86,7 +86,11 @@ protocol 0, a Mash from before protocol versions.
   Protocol 5 adds optional agent-chat delivery and message-source facts;
   protocol 4 clients receive answers without those fields. Archives carrying
   these facts use format 3 so older importers refuse them without losing data;
-  archives without them remain format 2.
+  archives without them remain format 2. Protocol 5 services also hold each
+  source and scan to its own agent's interpretation version rather than one
+  for all agents; every agent was at 9, the single version earlier clients
+  send, so their uploads are taken as before. A machine's freshness adds the
+  optional `reread.agents`, which earlier clients ignore.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against

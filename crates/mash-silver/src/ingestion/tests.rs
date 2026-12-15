@@ -72,7 +72,9 @@ fn ingestion_metadata_evidence_message_ids_preserve_the_4096_byte_bound() {
                     size_bytes: 0,
                     modified_ns: 0,
                     fingerprint: "fingerprint".into(),
-                    interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+                    interpretation_version: crate::certificate::interpretation_version(
+                        Provider::Codex,
+                    ),
                 },
                 chat: Box::new(chat),
             };
@@ -96,7 +98,7 @@ fn ingestion_rejects_a_chat_start_this_build_would_not_write() {
             size_bytes: 0,
             modified_ns: 0,
             fingerprint: "fingerprint".into(),
-            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+            interpretation_version: crate::certificate::interpretation_version(Provider::Codex),
         },
         chat: Box::new(Chat {
             delivery: None,
@@ -142,7 +144,7 @@ fn upload() -> Upload {
         Command::StartScan {
             scan: "scan-one".into(),
             provider: Provider::Codex,
-            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+            interpretation_version: crate::certificate::interpretation_version(Provider::Codex),
             authoritative: true,
             cutoff_modified_ns: None,
             selection: crate::ingestion::Selection::Everything,
@@ -159,6 +161,43 @@ fn ingestion_upload_round_trip_preserves_digest_and_typed_command() {
     decoded.validate().unwrap();
     assert_eq!(decoded.digest, upload.digest);
     assert_eq!(serde_json::to_vec(&decoded).unwrap(), bytes);
+}
+
+#[test]
+fn ingestion_takes_only_each_agents_own_interpretation_version() {
+    for &provider in Provider::ALL {
+        let current = crate::certificate::interpretation_version(provider);
+        for version in [current - 1, current, current + 1] {
+            let scan = Command::StartScan {
+                scan: "scan".into(),
+                provider,
+                interpretation_version: version,
+                authoritative: true,
+                cutoff_modified_ns: None,
+                selection: crate::ingestion::Selection::Everything,
+            };
+            let observed = Command::ObserveSource {
+                scan: "scan".into(),
+                source: Source {
+                    provider,
+                    key: "0".repeat(64),
+                },
+                stamp: Stamp {
+                    size_bytes: 1,
+                    modified_ns: 1,
+                    fingerprint: "source".into(),
+                    interpretation_version: version,
+                },
+            };
+            for command in [scan, observed] {
+                assert_eq!(
+                    Upload::new("instance".into(), 1, command).is_ok(),
+                    version == current,
+                    "{provider} at {version}"
+                );
+            }
+        }
+    }
 }
 
 #[test]
@@ -388,7 +427,7 @@ fn ingestion_observation_batches_are_bounded_and_name_each_source_once() {
             size_bytes: 1,
             modified_ns: 1,
             fingerprint: "source".into(),
-            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+            interpretation_version: crate::certificate::interpretation_version(Provider::Codex),
         },
     };
     let batch = |sources: Vec<Observation>| Command::ObserveSources {
@@ -411,7 +450,7 @@ fn a_scan_says_how_much_it_reads_and_one_of_sessions_removes_nothing() {
     let start = |authoritative, selection| Command::StartScan {
         scan: "scan".into(),
         provider: Provider::Codex,
-        interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+        interpretation_version: crate::certificate::interpretation_version(Provider::Codex),
         authoritative,
         cutoff_modified_ns: None,
         selection,

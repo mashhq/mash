@@ -243,7 +243,9 @@ async fn service_startup_owns_state_creates_collections_and_exposes_one_ingestio
                 mash_silver::ingestion::Command::StartScan {
                     scan: "first".into(),
                     provider: mash_model::provider::Provider::Codex,
-                    interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+                    interpretation_version: mash_silver::certificate::interpretation_version(
+                        mash_model::provider::Provider::Codex,
+                    ),
                     authoritative: false,
                     cutoff_modified_ns: None,
                     selection: mash_silver::ingestion::Selection::Everything,

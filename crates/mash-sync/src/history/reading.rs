@@ -58,21 +58,42 @@ impl HistoryStore {
         &self,
         identity: &Identity,
     ) -> Result<Option<crate::shared::Reread>, AppError> {
-        let (sources, total): (i64, i64) = sqlx::query_as(
-            "SELECT count(*) FILTER(WHERE interpretation_version<>$3),count(*)
-             FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2",
+        // Each source is held to its own agent's current version.
+        let (agents, versions) = super::interpretation::current();
+        let rows: Vec<(String, i64, i64)> = sqlx::query_as(
+            "SELECT c.provider,count(*) FILTER(WHERE v.provider IS NULL),count(*)
+             FROM mash.source_contributions c
+             LEFT JOIN unnest($3::text[],$4::bigint[]) v(provider,version)
+               ON v.provider=c.provider AND v.version=c.interpretation_version
+             WHERE c.group_id=$1 AND c.node_id=$2 GROUP BY c.provider",
         )
         .bind(&identity.group_id)
         .bind(&identity.node_id)
-        .bind(i64::from(mash_silver::certificate::INTERPRETATION_VERSION))
-        .fetch_one(&self.pool)
+        .bind(&agents)
+        .bind(&versions)
+        .fetch_all(&self.pool)
         .await
         .map_err(database)?;
         let count = |value| {
             u64::try_from(value).map_err(|_| AppError::database_data("invalid source count"))
         };
-        let (sources, total) = (count(sources)?, count(total)?);
-        Ok((sources > 0).then_some(crate::shared::Reread { sources, total }))
+        let mut reread = crate::shared::Reread {
+            sources: 0,
+            total: 0,
+            agents: BTreeMap::new(),
+        };
+        for (provider, outdated, sources) in rows {
+            let outdated = count(outdated)?;
+            reread.sources += outdated;
+            reread.total += count(sources)?;
+            if outdated > 0 {
+                let provider = provider
+                    .parse()
+                    .map_err(|_| AppError::database_data("unknown source agent"))?;
+                reread.agents.insert(provider, outdated);
+            }
+        }
+        Ok((reread.sources > 0).then_some(reread))
     }
 
     pub async fn counts(&self, identity: &Identity) -> Result<Counts, AppError> {

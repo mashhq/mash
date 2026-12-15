@@ -17,14 +17,14 @@ fn stamp() -> Stamp {
         size_bytes: 10,
         modified_ns: 100,
         fingerprint: "source-hash".into(),
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
     }
 }
 fn start() -> Command {
     Command::StartScan {
         scan: "scan".into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
         authoritative: true,
         cutoff_modified_ns: None,
         selection: mash_silver::ingestion::Selection::Everything,
@@ -69,7 +69,9 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
         Command::StartScan {
             scan: "unrelated".into(),
             provider: Provider::ClaudeCode,
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                Provider::ClaudeCode,
+            ),
             authoritative: true,
             cutoff_modified_ns: None,
             selection: mash_silver::ingestion::Selection::Everything,
@@ -350,7 +352,7 @@ async fn postgres_archive_carries_the_scan_that_decides_coverage() {
     let narrow = |scan: &str| Command::StartScan {
         scan: scan.into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
         authoritative: false,
         cutoff_modified_ns: None,
         selection: Selection::Sessions,

@@ -72,7 +72,7 @@ pub async fn run(
                 authoritative,
                 cutoff_modified_ns: cutoff,
                 selection: options.reach.selection(),
-                interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+                interpretation_version: mash_silver::certificate::interpretation_version(provider),
             },
         )
         .await?;
@@ -248,7 +248,7 @@ fn capture_one(
         return Ok(Outcome::default());
     }
     let mut outcome = Outcome::default();
-    let current = stamp(&native, recipe)?;
+    let current = stamp(provider, &native, recipe)?;
     if !policy.reread && queue.checkpoint_matches(&source, &current)? {
         outcome.state = SourceState::Unchanged;
         if batched {
@@ -284,7 +284,7 @@ fn capture_one(
     let (parsed, exporter_error) = super::inbox::diagnose(result, provider, history)?;
     outcome.exporter_error = exporter_error;
     native.verify(&history.identity)?;
-    let current = stamp(&native, recipe)?;
+    let current = stamp(provider, &native, recipe)?;
     outcome.malformed = parsed.malformed_records;
     outcome.issue = parsed.first_record_issue;
     match parsed.chat {
@@ -293,7 +293,9 @@ fn capture_one(
             let base = if whole || policy.reread || !batched {
                 None
             } else {
-                queue.base(&source).filter(|base| base.compatible(recipe))
+                queue
+                    .base(&source)
+                    .filter(|base| base.compatible(provider, recipe))
             };
             capture::enqueue(
                 queue,
@@ -345,8 +347,12 @@ fn recipe(policy: &Policy) -> Result<String, AppError> {
     Ok(format!("{}:", blake3::hash(&input).to_hex()))
 }
 
-fn stamp(native: &SourceStamp, recipe: &str) -> Result<Stamp, AppError> {
-    let mut stamp = Stamp::from_native(native)?;
+fn stamp(
+    provider: crate::provider::Provider,
+    native: &SourceStamp,
+    recipe: &str,
+) -> Result<Stamp, AppError> {
+    let mut stamp = Stamp::from_native(provider, native)?;
     stamp.fingerprint = format!("{recipe}{}", stamp.fingerprint);
     Ok(stamp)
 }

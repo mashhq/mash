@@ -26,6 +26,7 @@ mod head;
 mod supported;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
+mod interpretation;
 mod locks;
 mod projects;
 mod reading;

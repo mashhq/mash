@@ -125,7 +125,9 @@ pub(super) async fn seed(service: &Service) -> u64 {
         Command::StartScan {
             scan: "scan".into(),
             provider: Provider::Codex,
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                Provider::Codex,
+            ),
             authoritative: false,
             cutoff_modified_ns: None,
             selection: mash_silver::ingestion::Selection::Everything,

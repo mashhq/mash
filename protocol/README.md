@@ -457,7 +457,13 @@ follows that sequence and an interrupted session scan through coverage, and
 The model abstracts modification timestamps into membership of the scan's
 scope and interpreter versions into current or stale. It omits concurrent
 machines and an agent with only narrow scans, which coverage reports as
-unverified.
+unverified. Each agent has its own interpretation version
+(`mash_silver::certificate::interpretation_version`): `coverage.sql`
+compares each agent's latest whole scan and each source with its own agent's
+version, so the model's per-scan outdated flag and per-source stale flag
+already stand for that comparison, and making versions per agent changed no
+model. A one-agent change starts with only that agent's sources stale, one of
+the initial states the model checks.
 
 `ObserveSources` (protocol 2) carries up to 1024 unchanged sources, and the
 service validates each with the same `scans::observe` inside the command's one

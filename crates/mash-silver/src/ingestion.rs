@@ -276,14 +276,18 @@ impl Source {
 }
 
 impl Stamp {
-    pub fn from_native(stamp: &crate::SourceStamp) -> Result<Self, crate::AppError> {
+    /// The stamp of `provider`'s source, under that agent's interpretation.
+    pub fn from_native(
+        provider: Provider,
+        stamp: &crate::SourceStamp,
+    ) -> Result<Self, crate::AppError> {
         let (size, fingerprint) = stamp.checkpoint();
         Ok(Self {
             size_bytes: u64::try_from(size)
                 .map_err(|_| crate::AppError::usage("negative source size"))?,
             modified_ns: stamp.activity_ns.unwrap_or(stamp.modified_ns),
             fingerprint: fingerprint.to_owned(),
-            interpretation_version: crate::certificate::INTERPRETATION_VERSION,
+            interpretation_version: crate::certificate::interpretation_version(provider),
         })
     }
 }

@@ -5701,6 +5701,7 @@
         "additionalProperties": false,
         "properties": {
           "interpretation_version": {
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -8532,6 +8533,48 @@
       "Reread": {
         "description": "A machine's sources whose stored history an earlier release's reading\nrules produced. Its coverage stays unverified until `mash index` reads\nthem again with this release's rules.",
         "properties": {
+          "agents": {
+            "additionalProperties": false,
+            "description": "The sources read by an earlier release, by agent: only the agents\nwhose reading changed. Empty from a service that does not say.",
+            "properties": {
+              "antigravity": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "claude-code": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "codex": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "copilot": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "cursor": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "custom": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "opencode": {
+                "format": "uint64",
+                "minimum": 0,
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
           "sources": {
             "description": "Sources read by an earlier release.",
             "format": "uint64",
@@ -9657,6 +9700,7 @@
             "$ref": "#/components/schemas/Build"
           },
           "interpretation_version": {
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"

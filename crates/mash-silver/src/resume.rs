@@ -62,10 +62,11 @@ struct Manifest {
     ancestry: usize,
 }
 
-fn reader() -> String {
+/// The agent's interpretation and the build that read it.
+fn reader(provider: Provider) -> String {
     format!(
         "{}:{}",
-        crate::certificate::INTERPRETATION_VERSION,
+        crate::certificate::interpretation_version(provider),
         mash_model::build::revision()
     )
 }
@@ -84,7 +85,7 @@ impl Kept {
         let bytes = mash_model::platform::durable::read(&self.manifest, MAX_MANIFEST_BYTES).ok()?;
         let manifest: Manifest = serde_json::from_slice(&bytes).ok()?;
         let position = &manifest.position;
-        let trusted = position.reader == reader()
+        let trusted = position.reader == reader(provider)
             && position.provider == provider
             && now().saturating_sub(position.whole_at) < WHOLE_EVERY_SECONDS;
         if !trusted {
@@ -216,7 +217,7 @@ pub fn parse(
     match increment {
         Some(increment) => {
             let position = Position {
-                reader: reader(),
+                reader: reader(provider),
                 provider,
                 offset: capture.boundary,
                 digest: capture.digest,

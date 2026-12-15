@@ -229,7 +229,7 @@ impl Queue {
 
     pub fn needs_reinterpretation(&self, source: &Source, recipe: &str) -> Result<bool, AppError> {
         Ok(self.checkpoint(source)?.is_some_and(|stamp| {
-            stamp.interpretation_version != mash_silver::certificate::INTERPRETATION_VERSION
+            !current_interpretation(source.provider, &stamp)
                 || !stamp.fingerprint.starts_with(recipe)
         }))
     }
@@ -394,6 +394,20 @@ fn decode<T: serde::de::DeserializeOwned>(text: Option<String>) -> Result<Option
 
 fn source_key(source: &Source) -> String {
     format!("{}:{}", source.provider.as_str(), source.key)
+}
+
+/// Whether a checkpoint's stamp was read under its agent's current
+/// interpretation; another version's source is read again.
+fn current_interpretation(provider: crate::provider::Provider, stamp: &Stamp) -> bool {
+    stamp.interpretation_version == mash_silver::certificate::interpretation_version(provider)
+}
+
+/// Whether the checkpoint kept under `key` ([`source_key`]) is current. A key
+/// naming no agent this build knows is not.
+fn current_checkpoint(key: &str, stamp: &Stamp) -> bool {
+    key.split_once(':')
+        .and_then(|(provider, _)| provider.parse().ok())
+        .is_some_and(|provider| current_interpretation(provider, stamp))
 }
 
 #[cfg(test)]

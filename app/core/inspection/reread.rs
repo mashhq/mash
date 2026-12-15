@@ -1,7 +1,8 @@
 //! History an upgrade asks to be read again. A release that changes how Mash
-//! reads an agent's history leaves every source read by the earlier rules
-//! unverified until `mash index` reads it again, and search is not ready
-//! until then. This says which machines, how many sources and what to run.
+//! reads an agent's history leaves every source of that agent read by the
+//! earlier rules unverified until `mash index` reads it again, and search is
+//! not ready until then. This says which machines, how many sources of which
+//! agents remain and what to run.
 use serde::Serialize;
 
 /// One machine whose history an earlier release read.
@@ -12,6 +13,9 @@ pub struct Reread {
     pub sources: u64,
     /// Every source the machine has contributed.
     pub total: u64,
+    /// The sources read by an earlier release, by agent; empty when the
+    /// service does not say.
+    pub agents: std::collections::BTreeMap<crate::provider::Provider, u64>,
     /// Whether it is this computer's history; another machine's is read
     /// again on that machine.
     pub here: bool,
@@ -47,7 +51,8 @@ pub(in crate::core) fn advice(
         .nodes
         .iter()
         .filter_map(|node| {
-            let reread = node.reread?;
+            let reread = node.reread.as_ref()?;
+            let agents = agents(reread);
             let here = here == Some(node.node_id.as_str());
             let command = if here {
                 let remembered = uploads.map_or(0, |uploads| uploads.reread_sources);
@@ -57,12 +62,12 @@ pub(in crate::core) fn advice(
             };
             let summary = if here {
                 format!(
-                    "{} of {} sources on this computer were read by an earlier release of Mash, so search is not ready until they are read again. Run `{command}`; it takes about as long as the first index did.",
+                    "{} of {} sources on this computer{agents} were read by an earlier release of Mash, so search is not ready until they are read again. Run `{command}`.",
                     reread.sources, reread.total
                 )
             } else {
                 format!(
-                    "{} of {} sources on {} were read by an earlier release of Mash. Upgrade Mash on that computer and run `{command}` there.",
+                    "{} of {} sources on {}{agents} were read by an earlier release of Mash. Upgrade Mash on that computer and run `{command}` there.",
                     reread.sources, reread.total, node.node_id
                 )
             };
@@ -70,6 +75,7 @@ pub(in crate::core) fn advice(
                 node_id: node.node_id.clone(),
                 sources: reread.sources,
                 total: reread.total,
+                agents: reread.agents.clone(),
                 here,
                 command: command.to_owned(),
                 summary,
@@ -80,12 +86,26 @@ pub(in crate::core) fn advice(
     advice
 }
 
+/// Which agents' sources remain, for the sentence: ` (claude-code 312,
+/// codex 4)`, or nothing when the service does not say.
+fn agents(reread: &crate::shared::Reread) -> String {
+    if reread.agents.is_empty() {
+        return String::new();
+    }
+    let named: Vec<String> = reread
+        .agents
+        .iter()
+        .map(|(agent, sources)| format!("{agent} {sources}"))
+        .collect();
+    format!(" ({})", named.join(", "))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::shared::{Freshness, NodeFreshness, Reread as Count};
 
-    fn node(id: &str, reread: Option<Count>) -> NodeFreshness {
+    fn node(id: &str, reread: Option<&Count>) -> NodeFreshness {
         serde_json::from_value(serde_json::json!({
             "node_id": id,
             "instance": "instance",
@@ -122,10 +142,11 @@ mod tests {
         let count = Count {
             sources: 3,
             total: 10,
+            agents: [(crate::provider::Provider::ClaudeCode, 3)].into(),
         };
         let history = history(vec![
-            node("other", Some(count)),
-            node("here", Some(count)),
+            node("other", Some(&count)),
+            node("here", Some(&count)),
             node("current", None),
         ]);
         let advice = advice(Some("here"), true, &history, Some(&uploads(3)));
@@ -139,11 +160,11 @@ mod tests {
         assert!(
             advice[0]
                 .summary
-                .contains("3 of 10 sources on this computer")
+                .contains("3 of 10 sources on this computer (claude-code 3)")
         );
         assert!(advice[0].summary.contains("Run `mash index`"));
         assert!(!advice[1].here);
-        assert!(advice[1].summary.contains("on other"));
+        assert!(advice[1].summary.contains("on other (claude-code 3)"));
         assert!(advice[1].summary.contains("run `mash index` there"));
     }
 
@@ -151,14 +172,21 @@ mod tests {
     fn imported_history_outside_the_indexing_range_needs_all_history() {
         let history = history(vec![node(
             "here",
-            Some(Count {
+            Some(&Count {
                 sources: 204,
                 total: 1519,
+                agents: std::collections::BTreeMap::new(),
             }),
         )]);
         // Imported: this computer never read those sources itself.
         let limited = advice(Some("here"), true, &history, Some(&uploads(0)));
         assert_eq!(limited[0].command, "mash index --all-history");
+        // A service that does not name the agents leaves them out.
+        assert!(
+            limited[0]
+                .summary
+                .starts_with("204 of 1519 sources on this computer were")
+        );
         assert!(limited[0].summary.contains("`mash index --all-history`"));
         let unlimited = advice(Some("here"), false, &history, Some(&uploads(0)));
         assert_eq!(unlimited[0].command, "mash index");

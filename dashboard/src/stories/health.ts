@@ -90,6 +90,7 @@ const severalStatus: Answer<"/api/status"> = {
       here: true,
       sources: 12,
       total: 140,
+      agents: { "claude-code": 12 },
       command: "mash index --full",
       summary:
         "12 of this machine's 140 histories were read by an earlier release; read them again to search them fully.",

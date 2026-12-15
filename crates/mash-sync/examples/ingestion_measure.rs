@@ -76,7 +76,7 @@ fn begin(scan: &str, attempt: &str, base: Option<Value>) -> Value {
         "scan": scan,
         "attempt": attempt,
         "source": {"provider": "codex", "key": "a".repeat(64)},
-        "stamp": {"size_bytes": 10, "modified_ns": 100, "fingerprint": "source", "interpretation_version": mash_silver::certificate::INTERPRETATION_VERSION},
+        "stamp": {"size_bytes": 10, "modified_ns": 100, "fingerprint": "source", "interpretation_version": mash_silver::certificate::interpretation_version(mash_model::provider::Provider::Codex)},
         "chat": {
             "id": "long-chat", "source_session": null, "title": null, "project": null,
             "repository": null, "created_at": null, "updated_at": null, "subagent": null,
@@ -181,7 +181,7 @@ impl Pass {
         let (wal_before, since) = (wal(pool).await?, transactions(pool).await?);
         let started = Instant::now();
         let mut bytes = 0;
-        self.send(store, identity, json!({"kind":"start-scan","scan":scan,"provider":"codex","interpretation_version":mash_silver::certificate::INTERPRETATION_VERSION,"authoritative":false,"cutoff_modified_ns":null}), &mut bytes).await?;
+        self.send(store, identity, json!({"kind":"start-scan","scan":scan,"provider":"codex","interpretation_version":mash_silver::certificate::interpretation_version(mash_model::provider::Provider::Codex),"authoritative":false,"cutoff_modified_ns":null}), &mut bytes).await?;
         self.send(store, identity, begin(&scan, &attempt, base), &mut bytes)
             .await?;
         let messages: Vec<Value> = (from..total).map(|ordinal| message(ordinal, 0)).collect();

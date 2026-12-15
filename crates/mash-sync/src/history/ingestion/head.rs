@@ -1,6 +1,6 @@
 use crate::{AppError, history::Head, history::database, shared::server::Identity};
 use mash_silver::{
-    certificate::{Certificate, Completeness, INTERPRETATION_VERSION},
+    certificate::{Certificate, Completeness, SHARED_INTERPRETATION},
     ingestion::{Command, Upload},
 };
 use sqlx::{PgConnection, types::Json};
@@ -110,6 +110,9 @@ async fn coverage(
     identity: &Identity,
     revision: u64,
 ) -> Result<Certificate, AppError> {
+    // Each agent's scans and sources are held to that agent's current
+    // interpretation version.
+    let (providers, versions) = crate::history::interpretation::current();
     let (agents, unscanned, pending, incomplete, rejected, outdated): (
         i64,
         i64,
@@ -120,7 +123,8 @@ async fn coverage(
     ) = sqlx::query_as(include_str!("coverage.sql"))
         .bind(&identity.group_id)
         .bind(&identity.node_id)
-        .bind(i64::from(INTERPRETATION_VERSION))
+        .bind(&providers)
+        .bind(&versions)
         .fetch_one(connection)
         .await
         .map_err(database)?;
@@ -137,7 +141,7 @@ async fn coverage(
     };
     Ok(Certificate {
         revision,
-        interpretation_version: INTERPRETATION_VERSION,
+        interpretation_version: SHARED_INTERPRETATION,
         completeness,
         rejected_sources: u64::try_from(rejected)
             .map_err(|_| AppError::database_data("negative source count"))?,

@@ -33,7 +33,7 @@ fn reader() -> String {
     format!(
         "inbox:{}:{}:{}",
         super::format::VERSION,
-        crate::certificate::INTERPRETATION_VERSION,
+        crate::certificate::interpretation_version(crate::provider::Provider::Custom),
         mash_model::build::revision()
     )
 }

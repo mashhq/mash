@@ -70,7 +70,7 @@ impl Command {
                 identifier(scan)?;
                 identifier(attempt)?;
                 source.validate()?;
-                stamp.validate()?;
+                stamp.validate(source.provider)?;
                 base.as_ref().map_or(Ok(()), super::Base::validate)?;
                 chat.validate(source.provider)
             }
@@ -131,22 +131,11 @@ impl Command {
             } => {
                 identifier(scan)?;
                 source.validate()?;
-                stamp.validate()
+                stamp.validate(source.provider)
             }
             Self::ObserveSources { scan, sources } => {
                 identifier(scan)?;
-                if sources.is_empty() || sources.len() > super::MAX_OBSERVATIONS {
-                    return Err(AppError::usage("invalid ingestion observation batch size"));
-                }
-                let mut keys = std::collections::BTreeSet::new();
-                for observed in sources {
-                    observed.source.validate()?;
-                    observed.stamp.validate()?;
-                    if !keys.insert(&observed.source.key) {
-                        return Err(AppError::usage("an observation batch names a source twice"));
-                    }
-                }
-                Ok(())
+                observations(sources)
             }
             Self::FinishScan { scan, .. } => identifier(scan),
         }
@@ -228,8 +217,9 @@ impl super::Base {
 }
 
 impl super::Stamp {
-    fn validate(&self) -> Result<(), AppError> {
-        interpretation(self.interpretation_version)?;
+    /// A stamp of `provider`'s source, read under its current interpretation.
+    fn validate(&self, provider: crate::provider::Provider) -> Result<(), AppError> {
+        interpretation(provider, self.interpretation_version)?;
         if self.fingerprint.len() > 4096 || self.modified_ns < 0 {
             return Err(AppError::usage("invalid ingestion source stamp"));
         }
@@ -278,8 +268,27 @@ impl super::Chat {
     }
 }
 
-fn interpretation(version: u32) -> Result<(), AppError> {
-    if version != crate::certificate::INTERPRETATION_VERSION {
+/// A bounded batch that names each source once, each at its own agent's
+/// current interpretation.
+fn observations(sources: &[super::Observation]) -> Result<(), AppError> {
+    if sources.is_empty() || sources.len() > super::MAX_OBSERVATIONS {
+        return Err(AppError::usage("invalid ingestion observation batch size"));
+    }
+    let mut keys = std::collections::BTreeSet::new();
+    for observed in sources {
+        observed.source.validate()?;
+        observed.stamp.validate(observed.source.provider)?;
+        if !keys.insert(&observed.source.key) {
+            return Err(AppError::usage("an observation batch names a source twice"));
+        }
+    }
+    Ok(())
+}
+
+/// Each agent's sources are read under that agent's own version, and only
+/// the current one is taken.
+fn interpretation(provider: crate::provider::Provider, version: u32) -> Result<(), AppError> {
+    if version != crate::certificate::interpretation_version(provider) {
         return Err(AppError::usage(
             "unsupported ingestion interpretation version",
         ));
@@ -309,6 +318,7 @@ impl Command {
     fn validate_start(&self) -> Result<(), AppError> {
         let Self::StartScan {
             scan,
+            provider,
             interpretation_version,
             authoritative,
             selection,
@@ -325,6 +335,6 @@ impl Command {
                 "a scan of named sessions cannot be authoritative",
             ));
         }
-        interpretation(*interpretation_version)
+        interpretation(*provider, *interpretation_version)
     }
 }

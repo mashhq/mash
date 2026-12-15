@@ -81,7 +81,9 @@ fn send(
             size_bytes: 1,
             modified_ns: 1,
             fingerprint: String::new(),
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                source.provider,
+            ),
         },
         capture::Reading {
             attachments: mash_model::attachments::Configuration::default(),

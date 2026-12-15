@@ -25,7 +25,9 @@ async fn http_busy_mutations_leave_authenticated_history_reads_available() {
         Command::StartScan {
             scan: "scan".into(),
             provider: mash_model::provider::Provider::Codex,
-            interpretation_version: mash_silver::certificate::INTERPRETATION_VERSION,
+            interpretation_version: mash_silver::certificate::interpretation_version(
+                mash_model::provider::Provider::Codex,
+            ),
             authoritative: false,
             cutoff_modified_ns: None,
             selection: mash_silver::ingestion::Selection::Everything,

@@ -158,10 +158,8 @@ impl Earlier {
             reread_sources: self
                 .state
                 .checkpoints
-                .values()
-                .filter(|stamp| {
-                    stamp.interpretation_version != mash_silver::certificate::INTERPRETATION_VERSION
-                })
+                .iter()
+                .filter(|(key, stamp)| !super::current_checkpoint(key, stamp))
                 .count() as u64,
         })
     }

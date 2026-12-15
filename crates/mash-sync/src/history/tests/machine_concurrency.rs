@@ -25,7 +25,7 @@ async fn stage(store: &HistoryStore, identity: &Identity) -> Upload {
 
 async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<i64>) -> Upload {
     let provider = crate::provider::Provider::Codex;
-    let version = mash_silver::certificate::INTERPRETATION_VERSION;
+    let version = mash_silver::certificate::interpretation_version(provider);
     let row = super::message("message", 0, crate::role::Role::User);
     let commands = [
         Command::StartScan {
