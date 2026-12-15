@@ -218,6 +218,16 @@ pub(super) async fn prepare(
         let native = runtime == Some(Runtime::Native);
         let new_database = !native && before_the_new_database(&previous);
         let mut settings = settings(&previous, version, first_port, runtime)?;
+        if !native && setting(&settings, "MASH_MODELS_DIR").is_none() {
+            // The server reads Mash's own models directory, mounted
+            // read-only; it is made empty when `mash models install` has
+            // not filled it, as a bind mount needs it to exist.
+            let models = directory
+                .parent()
+                .map_or_else(|| directory.join("models"), |home| home.join("models"));
+            std::fs::create_dir_all(&models).map_err(AppError::io)?;
+            settings.push_str(&format!("MASH_MODELS_DIR={}\n", models.display()));
+        }
         // The server in containers annotates when the node opted in; its
         // configuration and settings say so, and change when that does.
         let (server, annotation) =

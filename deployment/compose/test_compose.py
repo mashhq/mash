@@ -106,6 +106,15 @@ class ComposeContract(unittest.TestCase):
             set(self.model["volumes"]), {"history", "search", "mash", "insights"}
         )
 
+    def test_server_reads_the_models_directory_read_only(self) -> None:
+        mash = self.model["services"]["mash"]
+        self.assertEqual(mash["command"], ["--models-dir", "/models"])
+        models = next(
+            volume for volume in mash["volumes"] if volume["target"] == "/models"
+        )
+        self.assertTrue(models["read_only"])
+        self.assertEqual(models["type"], "bind")
+
     def test_server_uses_configured_dependencies_and_explicit_tls_mode(self) -> None:
         services = self.model["services"]
         environment = services["mash"]["environment"]
@@ -362,6 +371,8 @@ class ServiceBundle(unittest.TestCase):
             self.assertRegex(secret, r"^[0-9a-f]{64}$")
             self.assertNotIn(secret, result.stdout + result.stderr)
         self.assertEqual(stat.S_IMODE((bundle / ".env").stat().st_mode), 0o600)
+        # The models directory the server mounts exists, empty.
+        self.assertTrue((bundle / "models").is_dir())
         self.assertIn("http://127.0.0.1:8787", result.stdout)
         self.assertIn("mash init", result.stdout)
         calls = self.log.read_text().splitlines()

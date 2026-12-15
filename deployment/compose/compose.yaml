@@ -117,6 +117,11 @@ services:
     volumes:
       - mash:/var/lib/mash
       - ./server.toml:/etc/mash/server.toml:ro
+      # The models `mash models install` put in a directory, read-only: the
+      # server embeds topic phrases with them, and builds search vectors with
+      # them when server.toml asks for search by meaning. Empty without them.
+      - ${MASH_MODELS_DIR:-./models}:/models:ro
+    command: [--models-dir, /models]
     ports:
       - '${MASH_BIND_ADDRESS:-127.0.0.1}:${MASH_PORT:-8787}:8787'
     networks: [storage, api]

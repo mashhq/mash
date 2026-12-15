@@ -118,9 +118,15 @@ fi
     [[ -z $annotation_key ]] || say "MASH_ANNOTATION_KEY=$annotation_key"
     # Changes with server.toml, so Compose recreates the server to read it.
     say "MASH_SERVER_REVISION=$(openssl dgst -sha256 -r server.toml | cut -c1-16)"
+    # The directory `mash models install` filled, which the server reads
+    # (search by meaning and topics); ./models beside this script otherwise.
+    models=${MASH_MODELS_DIR:-$(setting MASH_MODELS_DIR)}
+    [[ -z $models ]] || say "MASH_MODELS_DIR=$models"
 } > .env.next
 mv -f .env.next .env
 chmod 600 .env
+# Mounted read-only into the server; empty until models are installed.
+mkdir -p "${models:-models}"
 
 # Compose pulls the images this release names when they are not here yet.
 say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."

@@ -87,14 +87,21 @@ impl Search {
         }
     }
 
-    /// The server's arguments for this choice: where the models are.
-    pub(super) fn arguments(&self) -> Vec<OsString> {
-        match self {
-            Self::Words => Vec::new(),
-            Self::Local { models } | Self::Remote { models, .. } => {
-                vec!["--models-dir".into(), models.clone().into_os_string()]
-            }
-        }
+    /// The server's arguments for this choice: where the models are. A
+    /// service that searches by words is still given the models directory
+    /// when it exists, since topics embed their phrases with the search
+    /// model; it builds no search vectors with it.
+    pub(super) fn arguments(&self, settings: &str, layout: &Layout) -> Vec<OsString> {
+        let models = match self {
+            Self::Words => Some(
+                setting(settings, "MASH_MODELS_DIR").map_or_else(|| layout.models(), PathBuf::from),
+            )
+            .filter(|models| models.is_dir()),
+            Self::Local { models } | Self::Remote { models, .. } => Some(models.clone()),
+        };
+        models.map_or_else(Vec::new, |models| {
+            vec!["--models-dir".into(), models.into_os_string()]
+        })
     }
 
     /// The worker's token, given to the server through its environment.

@@ -33,6 +33,38 @@ fn search_by_meaning_is_off_unless_the_settings_ask_for_it() {
 }
 
 #[test]
+fn a_service_searching_words_is_given_the_models_directory_when_it_exists() {
+    let models = tempfile::tempdir().unwrap();
+    let settings = format!(
+        "{SETTINGS_TEXT}MASH_MODELS_DIR={}\n",
+        models.path().display()
+    );
+    let search = Search::from_settings(&settings).unwrap();
+    assert_eq!(search, Search::Words);
+    let layout = Layout::new(Path::new("/home/ada/.mash/service"));
+    assert_eq!(layout.models(), Path::new("/home/ada/.mash/models"));
+    assert_eq!(
+        search.arguments(&settings, &layout),
+        [
+            OsString::from("--models-dir"),
+            models.path().as_os_str().to_owned()
+        ]
+    );
+    // Without the setting, Mash's own models directory, which is not there.
+    assert!(Search::Words.arguments(SETTINGS_TEXT, &layout).is_empty());
+    let home = tempfile::tempdir().unwrap();
+    std::fs::create_dir_all(home.path().join("models")).unwrap();
+    let layout = Layout::new(&home.path().join("service"));
+    assert_eq!(
+        Search::Words.arguments(SETTINGS_TEXT, &layout),
+        [
+            OsString::from("--models-dir"),
+            home.path().join("models").into_os_string()
+        ]
+    );
+}
+
+#[test]
 fn a_remote_worker_needs_an_https_address_and_its_token() {
     for (settings, expected) in [
         (

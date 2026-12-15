@@ -14,6 +14,15 @@ impl Layout {
         }
     }
 
+    /// Mash's models directory beside the service's: `~/.mash/models` for
+    /// the service in `~/.mash/service`.
+    pub(in crate::core::stack) fn models(&self) -> PathBuf {
+        self.root
+            .parent()
+            .and_then(Path::parent)
+            .map_or_else(|| PathBuf::from("models"), |home| home.join("models"))
+    }
+
     /// The pinned programs, one directory for each name and version.
     pub(in crate::core::stack) fn programs(&self) -> PathBuf {
         self.root.join("programs")

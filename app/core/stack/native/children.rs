@@ -229,7 +229,7 @@ pub(super) fn plan(
                     program: server.to_path_buf(),
                     arguments: ["--server-config".into(), layout.server_config().into()]
                         .into_iter()
-                        .chain(search.arguments())
+                        .chain(search.arguments(settings, layout))
                         .collect(),
                     once: once.to_vec(),
                     environment: vec![
