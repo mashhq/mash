@@ -340,29 +340,30 @@ rebuilding search from restored history.
 
 Install model assets explicitly on the service host with `mash models install`.
 Each client that searches by meaning also needs its own installed assets.
-Create `compose.override.yaml` beside `compose.yaml`, replacing the host path
-with the installed model directory. Container user 10001 must be able to read
-the directory and its files.
+The server mounts the models directory read-only at `/models` and is given
+it with `--models-dir`: set `MASH_MODELS_DIR` in `.env` to the installed
+directory, such as `/home/mash/.mash/models` (`./models` beside
+`compose.yaml` when unset, which `install.sh` creates empty). Container user
+10001 must be able to read the directory and its files. The server embeds
+[topic](../../docs/insights.md#topics) phrases with these models whatever
+`server.toml` says about search.
+
+In `server.toml`, set `[views.build] representations = "lexical-and-dense"`.
+To activate that recipe and rebuild retained history, create
+`compose.override.yaml` beside `compose.yaml` with the activation flags,
+then start the stack again:
 
 ```yaml
 services:
   mash:
-    volumes:
-      - /absolute/path/to/models:/models:ro
-    command: [--models-dir, /models]
-```
-
-In `server.toml`, set `[views.build] representations = "lexical-and-dense"`.
-To activate that recipe and rebuild retained history, temporarily add
-`--activate-views` and `--replay-views` to the override's `command` list, then
-start the stack again. Allow the initial replay to finish.
+    command: [--models-dir, /models, --activate-views, --replay-views]
+``` Allow the initial replay to finish.
 Check `docker compose logs mash` and `mash status` for readiness. Increase the
 Mash container's memory limit if the installed model requires more than the
 starter allocation.
 
-After the replay succeeds, remove the two activation flags from the override
-and run `docker compose up --wait` again. Keep `--models-dir` for future
-ingestion. The history remains in PostgreSQL throughout recipe changes.
+After the replay succeeds, remove the override and run
+`docker compose up --wait` again. The history remains in PostgreSQL throughout recipe changes.
 
 ## Validate this setup
 

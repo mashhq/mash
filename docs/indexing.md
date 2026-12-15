@@ -99,8 +99,9 @@ way is not started again by itself, because a remote one is paid for. To ask
 for it again, stop the service, delete
 `~/.mash/service/native/data/server/search.applied` and start it.
 
-In containers, mount the service's model directory and pass it with
-`mash-server --models-dir PATH`. The
+In containers, `mash services start` mounts Mash's models directory into
+the server read-only; on a shared server, set `MASH_MODELS_DIR` in the
+stack's `.env`. The
 [Compose maintenance guide](../deployment/compose/README.md#semantic-search)
 shows the container settings.
 

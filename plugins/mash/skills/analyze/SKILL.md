@@ -79,8 +79,14 @@ what the chat was about), each with the `message_id` it cites. Claims of
 (`chapter_notes.item`); `chapter_notes` has each chapter's summary
 sentences, friction and choices with their cited messages, and
 `chat_summaries` each chat's summary sentence by sentence with the note items
-it rests on. Group topic
-phrases across chats for what the person works on. Read rows
+it rests on. For what the person works on, read the topics their phrases
+were grouped into: `topics` (one row per topic: `level` 0 for base topics,
+`parent_id`, `title`, `top` for the broadest, `chats`), `chat_topics` (each
+chat's topics at every level; count chats grouped by `topic_id` and `title`
+at one level or where `top`) and `topic_phrases`; any selection's `topics`
+takes topic IDs. Say how many chats' phrases are placed (`coverage` field
+`topic_hierarchy`); `annotate` action `topics` lists them with how they
+stand. Read rows
 where `latest` is true and `state` is `current`; rows with `source` `person`
 are the person's own corrections and outrank the model's. The builder's
 `annotated_chats`, `friction_moments` and `choices_made` measures count the
