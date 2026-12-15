@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# Exercise the default independently of the caller's validation concurrency.
+unset MASH_TEST_THREADS
 repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d "${TMPDIR:?}/dev-build-test.XXXXXXXX")
 cleanup() {
@@ -91,43 +93,50 @@ rm -f "$TEST_BUILD_CLIPPY_FAIL"
 run_build --validate-only >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 1 ]]
 grep -Fxq 'test-clif --locked --profile ci --test-threads 4' "$TEST_BUILD_CALLS"
+MASH_TEST_THREADS=1 run_build --validate-only >/dev/null
+grep -Fxq 'test-clif --locked --profile ci --test-threads 1' "$TEST_BUILD_CALLS"
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 2 ]]
+if MASH_TEST_THREADS=0 run_build --validate-only >/dev/null 2>&1; then echo 'Invalid concurrency was accepted.' >&2; exit 1; fi
+: > "$TEST_BUILD_CALLS"
+run_build --validate-only >/dev/null
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 ! grep -q '^build --release' "$TEST_BUILD_CALLS"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 1 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 grep -Fxq 'pnpm install --frozen-lockfile' "$TEST_BUILD_CALLS"
 grep -Fxq 'pnpm run build' "$TEST_BUILD_CALLS"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 1 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 [[ $(grep -c '^build --release' "$TEST_BUILD_CALLS") == 2 ]]
 fixture_commit
 run_build >/dev/null
 MASH_BUILD_REVISION=1111111111111111111111111111111111111111 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 1 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
 [[ $(grep -c '^build --release' "$TEST_BUILD_CALLS") == 4 ]]
 run_build --validate-only >/dev/null
 [[ $(grep -c '^build --release' "$TEST_BUILD_CALLS") == 4 ]]
 printf changed >> "$scratch/repository/app/source.rs"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 2 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 1 ]]
 touch "$TEST_BUILD_FAIL"
 printf changed >> "$scratch/repository/app/source.rs"
 if run_build >/dev/null 2>&1; then echo 'Failed gates were accepted.' >&2; exit 1; fi
 rm "$TEST_BUILD_FAIL"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 4 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 3 ]]
 touch "$TEST_BUILD_MUTATE"
 printf changed >> "$scratch/repository/app/source.rs"
 if run_build >/dev/null 2>&1; then echo 'Changing source was certified.' >&2; exit 1; fi
 rm "$TEST_BUILD_MUTATE"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 6 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 5 ]]
 TEST_BUILD_COMPILER_VERSION=rustc-new run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 7 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 6 ]]
 RUSTFLAGS=test-flags run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 8 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 7 ]]
 rm "$scratch/repository/app/source.rs"
 run_build >/dev/null
-[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 9 ]]
+[[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 8 ]]
 builds_before_failure=$(grep -c '^build --release' "$TEST_BUILD_CALLS")
 touch "$TEST_BUILD_FRONTEND_FAIL"
 if run_build >/dev/null 2>&1; then echo 'Failed frontend build was accepted.' >&2; exit 1; fi

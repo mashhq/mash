@@ -18,6 +18,10 @@ case "${1:-}" in
     '') [[ $# == 0 ]] || exit 2 ;;
     *) echo 'usage: build-dev-linux.sh [--focused NEXTEST_FILTER [--all-targets] | --validate-only]' >&2; exit 2 ;;
 esac
+# A slower shared disk can need fewer concurrent tests. Keep all tests and
+# the same profile; the value is part of the validation receipt's inputs.
+test_threads=${MASH_TEST_THREADS:-4}
+[[ $test_threads =~ ^[1-4]$ ]] || { echo 'MASH_TEST_THREADS must be between 1 and 4.' >&2; exit 2; }
 # mold links the large debug and test binaries about a third faster than the
 # default rust-lld (about 2 s instead of 3 s for mash on Xenia). Every mode
 # uses it, so a release build reuses a validation run's receipt; published
@@ -67,7 +71,7 @@ if [[ $mode == focused ]]; then
         run "${launch[@]}" cargo clippy --all-targets -- -D warnings >"$clippy_log" 2>&1 &
     clippy_job=$!
     tests=0
-    run "${launch[@]}" cargo test-clif --locked "${package[@]}" "${scope[@]}" -E "$focus" --no-tests fail --test-threads 4 || tests=$?
+    run "${launch[@]}" cargo test-clif --locked "${package[@]}" "${scope[@]}" -E "$focus" --no-tests fail --test-threads "$test_threads" || tests=$?
     clippy=0
     wait "$clippy_job" || clippy=$?
     echo "--- cargo clippy (exit $clippy) ---"
@@ -108,7 +112,7 @@ else
     run bash tools/test-controller-environment.sh
     run bash tools/test-ansible.sh
     run bash tools/generate-history-skill.sh --check
-    run cargo test-clif --locked --profile ci --test-threads 4
+    run cargo test-clif --locked --profile ci --test-threads "$test_threads"
     run cargo test --doc
     [[ $(validation_key) == "$key" ]] || { echo 'Source changed during validation; rerun the build gate.' >&2; exit 1; }
     printf '%s\n' "$key" > "$receipt.incoming.$$"
