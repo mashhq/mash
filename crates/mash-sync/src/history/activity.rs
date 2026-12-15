@@ -24,6 +24,29 @@ pub const SESSIONS_VERSION: i32 = 1;
 pub const SPANS_VERSION: i32 = 1;
 pub const PROGRAMS_VERSION: i32 = 1;
 
+/// Every derived field's current rule version, as the coverage view reads
+/// them; references are derived by their own rule (`references.rs`).
+const VERSIONS: [(&str, i32); 4] = [
+    ("sessions", SESSIONS_VERSION),
+    ("activity_spans", SPANS_VERSION),
+    ("programs", PROGRAMS_VERSION),
+    ("references", 1),
+];
+
+/// Record this build's rule versions, so the coverage view calls a chat an
+/// older rule derived stale until the background pass derives it again.
+pub(super) async fn record_versions(pool: &sqlx::PgPool) -> Result<(), AppError> {
+    for (name, version) in VERSIONS {
+        sqlx::query("INSERT INTO mash.derivation_versions(name,version) VALUES($1,$2) ON CONFLICT(name) DO UPDATE SET version=excluded.version WHERE mash.derivation_versions.version<>excluded.version")
+            .bind(name)
+            .bind(version)
+            .execute(pool)
+            .await
+            .map_err(database)?;
+    }
+    Ok(())
+}
+
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,

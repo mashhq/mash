@@ -49,6 +49,16 @@ it to write individual sections. Each section keeps its own result and status;
 if one fails, **Retry this section** leaves successful sections in place.
 Opening a saved report does not automatically request missing prose.
 
+Under each section a quiet line says how it was made: **Counted from** the
+report's chats, **Clustered from** them (the chat map), or **A model's reading
+of** the chats a written section cites. A chart that reads sessions, busy time,
+programs, references or annotations adds **Covers 1,480 of 1,650 chats** when some chats
+have not been derived or annotated yet, or were derived by an older rule;
+open it to see what each field lacks. Mash derives sessions, busy time,
+programs and references as each chat is written and brings older chats up to
+date in the background after an upgrade, so for those the line goes away on
+its own; annotations cover the chats you have annotated.
+
 Changing the period or filters selects different evidence. Existing prose is
 reused only for the same scope and period, and changes to its supporting history
 mark it out of date. Refreshing evidence does not pay for a rewrite: choose the
@@ -701,8 +711,8 @@ Results and CSV files may include sensitive history. Choose what to share.
 Add the package's `dataframes` extra to use `activity.to_pandas()`.
 
 Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
-views. They cover sources, chats, messages, turns, tool calls, working sessions and
-activity spans, memories and evidence,
+views. They cover sources, chats, messages, turns, tool calls, working sessions,
+activity spans and their coverage, memories and evidence,
 the history of saved memory in `memory_records`, `memory_events` and
 `memory_links`, your reviews of it in `memory_reviews`, and how often it is
 read in `memory_reads` and `memory_misses`. Joins use both `source_id` and the row's ID to keep machines
@@ -719,6 +729,14 @@ time without overlaps: `kind` is `tool` while a tool call ran, `agent` from a
 prompt you wrote to the agent's last message before your next one, and
 `person` from that message to your next prompt. Spans of different chats can
 overlap, so add them up per chat, or merge them again for wall-clock time.
+`coverage` says how much of the selection a derived or annotated field
+covers: one row per chat and `field` (`sessions`, `activity_spans`,
+`programs`, `references`, `annotations`) with `state` `current`, `stale` (an
+older rule derived it, or the chat changed since it was annotated),
+`missing` (not derived or annotated yet), or for annotations `failed` or
+`excluded`. A result that reads a derived field also carries these counts in
+its provenance, which the dashboard shows as one line under the chart.
+
 In `tool_calls`, `program` is what a shell call ran: the first word of its
 command once `cd`, `env`, `export`, `source`, `timeout`, `sudo`, `nice`,
 `bash -c` and similar wrappers are taken away. `program_status` is

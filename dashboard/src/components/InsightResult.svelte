@@ -11,6 +11,7 @@ import type { InsightResult } from "../lib/insights";
 import { cloudWords } from "../lib/wordcloud";
 import ChartView from "./ChartView.svelte";
 import Code from "./Code.svelte";
+import CoverageNote from "./CoverageNote.svelte";
 import InsightTable from "./InsightTable.svelte";
 import WordCloud from "./WordCloud.svelte";
 
@@ -221,6 +222,7 @@ async function exportChart(format: "svg" | "png"): Promise<void> {
   </header>
   {#if result.truncated}<p class="notice">Showing the bounded result. Add filters or aggregate further to include the full analysis in a smaller table.</p>{/if}
   {#if partial}<p class="notice">Source coverage is partial or unknown. Counts reflect the available indexed history.</p>{/if}
+  <CoverageNote coverage={result.provenance.coverage} />
   {#each result.warnings as warning (warning)}<p class="notice">{warning}</p>{/each}
   {#if result.rows.length === 0}<div class="empty"><h3>No matching results</h3><p>Try a wider date range or remove a filter.</p></div>
   {:else if view === "chart"}

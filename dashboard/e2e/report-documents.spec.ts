@@ -121,6 +121,8 @@ test("editing report contents does not generate text, and retry writes only the 
   await expect(page.getByRole("heading", { name: "Hermes review", exact: true })).toBeVisible();
   expect(calls.saves[0]?.sections[0]?.id).toBe("numbers");
   expect(calls.generations).toEqual([]);
+  // Each section says how it was made; a section not written yet says nothing.
+  await expect(page.getByText(/^Counted from \d/).first()).toBeVisible();
   const summary = page
     .locator(".written-section")
     .filter({ has: page.getByRole("heading", { name: "Summary", exact: true }) });
@@ -129,6 +131,9 @@ test("editing report contents does not generate text, and retry writes only the 
   expect(calls.generations).toHaveLength(1);
   await summary.getByRole("button", { name: "Retry this section", exact: true }).click();
   await expect(page.getByRole("heading", { name: "A focused engineering month" })).toBeVisible();
+  await expect(
+    page.getByText(/^(A model’s reading of \d+ chats?|Written by a model)$/).first(),
+  ).toBeVisible();
   expect(calls.generations.map((call) => call.section_id)).toEqual(["summary", "summary"]);
   expect(calls.generations[0]?.attempt).not.toBe(calls.generations[1]?.attempt);
   await expect(

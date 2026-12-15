@@ -3220,6 +3220,41 @@ export interface components {
          */
         Field: "provider" | "exporter" | "node" | "role" | "chat" | "project" | "repository" | "after" | "before";
         /**
+         * @description How many selected chats have a derived field, by state: `current` from
+         *     the current rule, `stale` from an older one, `missing` from none yet;
+         *     `excluded` and `failed` belong to fields a person or a run decides.
+         */
+        FieldCoverage: {
+            /** Format: uint64 */
+            chats: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            current: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            excluded: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            failed: number;
+            field: string;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            missing: number;
+            /**
+             * Format: uint64
+             * @default 0
+             */
+            stale: number;
+        };
+        /**
          * @description What the setup page shows: the file's choices, what this machine has, and
          *     the first index when this dashboard started one.
          */
@@ -4568,6 +4603,11 @@ export interface components {
         ProtocolCompatibility: "compatible" | "upgrade-service" | "upgrade-client";
         Provenance: components["schemas"]["Provenance2"] | components["schemas"]["Provenance3"];
         Provenance2: {
+            /**
+             * @description The derived fields the query read, and how many of its selected
+             *     chats have each from the current rule. Empty when it read none.
+             */
+            coverage?: components["schemas"]["FieldCoverage"][];
             /** Format: uint64 */
             excluded_undated_messages: number;
             executed_at: string;

@@ -226,7 +226,7 @@ pub(super) enum Command {
     /// Use --request for the typed contract (target, filter, `group_by`, order,
     /// limit) or --sql for a read-only SQL query. Logical views are `sources`,
     /// `chats`, `messages`, `turns`, `tool_calls`, `sessions`, `activity_spans`,
-    /// `references`, `memories`, `evidence`,
+    /// `coverage`, `references`, `memories`, `evidence`,
     /// `memory_records`, `memory_events`, `memory_links`, the service's log
     /// of history reads, `usage` and `usage_results`, the reads of saved
     /// memory in it, `memory_reads` and `memory_misses`, and the notes of

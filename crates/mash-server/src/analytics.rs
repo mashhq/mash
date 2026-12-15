@@ -117,6 +117,7 @@ pub(super) async fn schema() -> Json<analytics::Schema> {
 pub(super) async fn query(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     asking: Asking,
     Json(input): Json<analytics::Query>,
 ) -> Result<Json<analytics::ResultSet>, ApiError> {
@@ -129,7 +130,10 @@ pub(super) async fn query(
         .history()
         .analyze(&identity, &nodes(&app, &identity), &input)
         .await
-        .map(Json)
+        .map(|mut result| {
+            super::window::fit_result(client.as_deref(), &mut result);
+            Json(result)
+        })
         .map_err(ApiError::from);
     asking.answered(&app, &identity, read, &answer, |result| {
         (super::reads::count(result.rows.len()), Vec::new())
@@ -173,6 +177,7 @@ pub(super) async fn builder_inspect(
 pub(super) async fn builder_query(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<super::window::Client>>,
     asking: Asking,
     input: Result<Json<analytics::builder::Request>, JsonRejection>,
 ) -> Result<Json<analytics::BuilderResponse>, ApiError> {
@@ -186,7 +191,10 @@ pub(super) async fn builder_query(
         .history()
         .analyze_builder(&identity, &nodes(&app, &identity), input)
         .await
-        .map(Json)
+        .map(|mut response| {
+            super::window::fit_result(client.as_deref(), &mut response.result);
+            Json(response)
+        })
         .map_err(ApiError::from);
     asking.answered(&app, &identity, read, &answer, |response| {
         (super::reads::count(response.result.rows.len()), Vec::new())

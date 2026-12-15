@@ -91,6 +91,7 @@ mod tests {
                 executed_at: String::new(),
                 scope: None,
                 excluded_undated_messages: undated,
+                coverage: Vec::new(),
             },
             warnings: Vec::new(),
         }

@@ -96,7 +96,14 @@ impl HistoryStore {
             .await
             .map_err(|error| failure::explain(error, &sent))?;
         let columns = output::columns(statement.columns())?;
-        let provenance = provenance::read(transaction, group, context, request).await?;
+        let mut provenance = provenance::read(transaction, group, context, request).await?;
+        provenance.coverage = super::derived_coverage::read(
+            transaction,
+            group,
+            context,
+            &super::derived_coverage::used(checked),
+        )
+        .await?;
         let mut result = ResultSet {
             columns,
             rows: Vec::new(),
@@ -123,7 +130,7 @@ impl HistoryStore {
             "{opening}{query}) mash_query_result LIMIT {}",
             request.limits.max_rows + 1
         );
-        if ["sessions", "activity_spans"]
+        if ["sessions", "activity_spans", "coverage"]
             .iter()
             .any(|table| checked.tables.contains(*table))
         {

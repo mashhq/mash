@@ -147,6 +147,14 @@ pub(crate) fn fit_analytics_chats(
     }
 }
 
+/// A result's coverage of derived fields is new in protocol 5; older
+/// clients deny the unknown field.
+pub(crate) fn fit_result(client: Option<&Client>, result: &mut mash_app::analytics::ResultSet) {
+    if client.is_some_and(|client| client.protocol < 5) {
+        result.provenance.coverage.clear();
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::{Client, VERSION, negotiate};
@@ -154,6 +162,25 @@ mod tests {
     use mash_model::service_protocol::{
         OLDEST_CLIENT, OLDEST_HEADER, PROTOCOL, PROTOCOL_HEADER, VERSION_HEADER,
     };
+
+    #[test]
+    fn older_clients_do_not_receive_result_coverage() {
+        let value = serde_json::json!({"columns":[], "rows":[], "truncated":false, "warnings":[],
+            "provenance":{"source_revision":"r", "sources":[], "sql":"", "parameters":{},
+                "executed_at":"", "scope":null, "excluded_undated_messages":0,
+                "coverage":[{"field":"sessions", "chats":2, "current":1, "missing":1}]}});
+        for (protocol, kept) in [(4, false), (5, true)] {
+            let mut result: mash_app::analytics::ResultSet =
+                serde_json::from_value(value.clone()).unwrap();
+            let client = Client {
+                protocol,
+                version: None,
+            };
+            super::fit_result(Some(&client), &mut result);
+            let sent = serde_json::to_value(&result).unwrap();
+            assert_eq!(sent["provenance"].get("coverage").is_some(), kept);
+        }
+    }
 
     #[test]
     fn older_clients_do_not_receive_message_source_fields() {

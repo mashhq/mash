@@ -1,5 +1,6 @@
 import { queryOptions } from "@tanstack/svelte-query";
 import { MashError } from "./api";
+import { type FieldCoverage, parseCoverage } from "./coverage";
 import type { ChartKind } from "./insightChart";
 import { type HistorySelection, parseHistorySelection } from "./insightScope";
 import { stableRead } from "./queries";
@@ -61,6 +62,8 @@ export interface InsightResult {
     readonly executed_at: string;
     readonly scope?: HistorySelection | null;
     readonly excluded_undated_messages?: number;
+    /** Derived fields the result reads, and how many of its chats have them. */
+    readonly coverage?: readonly FieldCoverage[];
   };
 }
 export interface InsightTable {
@@ -224,6 +227,9 @@ export function parseResult(value: unknown): InsightResult {
       executed_at: text(provenance.executed_at),
       ...(provenance.scope === undefined ? {} : { scope: parseHistorySelection(provenance.scope) }),
       ...(excludedUndated === undefined ? {} : { excluded_undated_messages: excludedUndated }),
+      ...(provenance.coverage === undefined
+        ? {}
+        : { coverage: parseCoverage(provenance.coverage) }),
     },
   };
 }

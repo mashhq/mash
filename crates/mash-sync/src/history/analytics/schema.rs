@@ -62,6 +62,11 @@ pub fn schema() -> Schema {
             "source_id,chat_id,id,kind,started_at,ended_at,duration_ms,items,node",
         ),
         (
+            "coverage",
+            "Coverage of derived and annotated fields: one row per selected chat and field (sessions, activity_spans, programs, references, annotations). For a derived field state is current when the service's current rule derived it, stale when an older rule did, missing when none has yet; version is the rule that derived it (0 for none) and current_version the service's. For annotations state comes from the chat's latest annotation: current, stale (the chat changed since), failed or excluded, or missing when it has none; version is its annotator version and current_version is null. Count states by field to say how much of a period an answer covers.",
+            "source_id,chat_id,field,state,version,current_version,node",
+        ),
+        (
             "memories",
             "Current memory records with valid canonical evidence.",
             "source_id,id,kind,scope,revision,body,recorded_at,agent,machine,state,review",
@@ -162,6 +167,8 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "estimated_input_tokens"
         | "estimated_output_tokens"
         | "session_number"
+        | "version"
+        | "current_version"
         | "active_ms"
         | "busy_ms"
         | "messages"

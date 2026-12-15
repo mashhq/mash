@@ -51,6 +51,7 @@ fn analytics_builder_limit_note_keeps_truncated_for_safety_caps() {
             executed_at: String::new(),
             scope: None,
             excluded_undated_messages: 0,
+            coverage: Vec::new(),
         },
         warnings: Vec::new(),
     };

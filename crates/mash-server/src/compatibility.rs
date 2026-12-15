@@ -34,6 +34,9 @@ const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
     "POST /v1/analytics/source 200.chats[items].project_name: added where older clients refuse unknown fields",
     "POST /v1/analytics/catalog 200.chats[items].project_key: added where older clients refuse unknown fields",
     "POST /v1/analytics/catalog 200.chats[items].project_name: added where older clients refuse unknown fields",
+    // Coverage of derived fields in a result, from protocol 5
+    // (`window::fit_result`).
+    "POST /v1/analytics/builder/query 200.result.provenance.coverage: added where older clients refuse unknown fields",
 ];
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]

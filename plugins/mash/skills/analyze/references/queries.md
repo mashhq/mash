@@ -312,6 +312,9 @@ ORDER BY shown DESC LIMIT 50
 
 - State the period, time zone, machines, selection and measurement units.
 - Read warnings, missing-data coverage and `result.truncated`. Preserve unknowns.
+- When `provenance.coverage` is present, the result read derived sessions, busy
+  time, programs or references: say how many of its chats they cover (`current`
+  of `chats`) when not all, as "covers 1,480 of 1,650 chats".
 - Retain the request, generated SQL, parameters and source revision for reproduction.
 - Interpret `timing_ms.queue` as admission wait. `database` includes database
   session acquisition, preparation, provenance, execution and decoding. `total`

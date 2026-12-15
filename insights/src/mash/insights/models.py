@@ -261,6 +261,18 @@ class Column(Record):
     type: str
 
 
+class FieldCoverage(Record):
+    """How many of the selected chats have a derived field, by state."""
+
+    field: str
+    chats: Annotated[int, Field(ge=0)]
+    current: Annotated[int, Field(ge=0)] = 0
+    stale: Annotated[int, Field(ge=0)] = 0
+    missing: Annotated[int, Field(ge=0)] = 0
+    excluded: Annotated[int, Field(ge=0)] = 0
+    failed: Annotated[int, Field(ge=0)] = 0
+
+
 class Provenance(Record):
     source_revision: str
     sources: list[Source]
@@ -269,6 +281,7 @@ class Provenance(Record):
     executed_at: str
     scope: QueryScope | None = None
     excluded_undated_messages: Annotated[int, Field(ge=0)] = 0
+    coverage: list[FieldCoverage] = Field(default_factory=list)
 
 
 class Query(Record):

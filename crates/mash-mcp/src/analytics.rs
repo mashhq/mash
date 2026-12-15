@@ -81,7 +81,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools. Inspect describe_analytics first; source coverage and truncation must qualify conclusions."
+        description = "Run parameterized read-only analytical SQL against Mash Insights views. Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools. Inspect describe_analytics first; source coverage, truncation and provenance.coverage (how many selected chats have the derived sessions, spans, programs or references a query read) must qualify conclusions."
     )]
     async fn query_analytics(
         &self,

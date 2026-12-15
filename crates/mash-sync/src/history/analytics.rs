@@ -9,6 +9,7 @@ mod codex_tool_name_tests;
 mod continuity_tests;
 mod dataset;
 pub mod declarative;
+mod derived_coverage;
 #[cfg(test)]
 mod derived_duration_tests;
 #[cfg(test)]
@@ -61,7 +62,7 @@ pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
 pub use schema::schema;
 pub use selection::{ChatRef, QueryScope, Selection, Text, TurnRef};
 pub use source_types::*;
-pub use types::{Column, Limits, Provenance, Query, ResultSet, Scalar};
+pub use types::{Column, FieldCoverage, Limits, Provenance, Query, ResultSet, Scalar};
 
 /// One row that changes whenever anything a period's reflection reads changes:
 /// its dialogue messages, the chats they belong to and which machine each

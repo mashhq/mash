@@ -118,4 +118,28 @@ pub struct Provenance {
     pub executed_at: String,
     pub scope: Option<QueryScope>,
     pub excluded_undated_messages: u64,
+    /// The derived fields the query read, and how many of its selected
+    /// chats have each from the current rule. Empty when it read none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub coverage: Vec<FieldCoverage>,
+}
+
+/// How many selected chats have a derived field, by state: `current` from
+/// the current rule, `stale` from an older one, `missing` from none yet;
+/// `excluded` and `failed` belong to fields a person or a run decides.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct FieldCoverage {
+    pub field: String,
+    pub chats: u64,
+    #[serde(default)]
+    pub current: u64,
+    #[serde(default)]
+    pub stale: u64,
+    #[serde(default)]
+    pub missing: u64,
+    #[serde(default)]
+    pub excluded: u64,
+    #[serde(default)]
+    pub failed: u64,
 }

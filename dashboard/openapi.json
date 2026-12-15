@@ -6763,6 +6763,55 @@
         ],
         "type": "string"
       },
+      "FieldCoverage": {
+        "additionalProperties": false,
+        "description": "How many selected chats have a derived field, by state: `current` from\nthe current rule, `stale` from an older one, `missing` from none yet;\n`excluded` and `failed` belong to fields a person or a run decides.",
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "current": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "excluded": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "field": {
+            "type": "string"
+          },
+          "missing": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stale": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "chats"
+        ],
+        "type": "object"
+      },
       "FirstRun": {
         "description": "What the setup page shows: the file's choices, what this machine has, and\nthe first index when this dashboard started one.",
         "properties": {
@@ -11031,6 +11080,13 @@
       "Provenance2": {
         "additionalProperties": false,
         "properties": {
+          "coverage": {
+            "description": "The derived fields the query read, and how many of its selected\nchats have each from the current rule. Empty when it read none.",
+            "items": {
+              "$ref": "#/components/schemas/FieldCoverage"
+            },
+            "type": "array"
+          },
           "excluded_undated_messages": {
             "format": "uint64",
             "minimum": 0,

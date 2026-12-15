@@ -210,7 +210,7 @@ history.
 <summary><span class="badge">READ</span><code>query_analytics</code><span class="about">Run parameterized read-only analytical SQL against Mash Insights views.</span></summary>
 <ul>
 <li>Returns bounded rows, source provenance and, when chart is given, visualization: a renderer-neutral hint naming the columns to draw, for the host to draw with its own tools.</li>
-<li>Inspect describe_analytics first; source coverage and truncation must qualify conclusions.</li>
+<li>Inspect describe_analytics first; source coverage, truncation and provenance.coverage (how many selected chats have the derived sessions, spans, programs or references a query read) must qualify conclusions.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">

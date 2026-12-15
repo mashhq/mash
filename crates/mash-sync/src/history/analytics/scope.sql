@@ -95,6 +95,12 @@ WITH mash_query_nodes AS MATERIALIZED (
                   WHERE (c.group_id,c.node_id,c.id)=(a.group_id,a.node_id,a.chat_id))
       AND ($2->'selection'->>'start' IS NULL OR a.started_at_ms>=($2->'selection'->>'start')::bigint)
       AND ($2->'selection'->>'end' IS NULL OR a.started_at_ms<($2->'selection'->>'end')::bigint)
+), mash_query_data_coverage AS NOT MATERIALIZED (
+    -- Each selected chat's derived fields: current, stale or missing.
+    SELECT x.source_id,x.chat_id,x.field,x.state,x.version,x.current_version,x.node_id AS node
+    FROM mash_analytics_v1.coverage x JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(x.source_id,x.chat_id)
+    WHERE x.group_id=$1
 ), mash_query_evidence AS NOT MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)

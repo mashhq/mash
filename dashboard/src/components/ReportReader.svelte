@@ -1,5 +1,6 @@
 <script lang="ts">
 import { agentInfo } from "../lib/agents";
+import { citedChats, sectionMethod } from "../lib/coverage";
 import { contextFacts } from "../lib/reflectionFacts";
 import { isWritten, type ReportPage } from "../lib/reportDocuments";
 import AnnotateControl from "./AnnotateControl.svelte";
@@ -9,6 +10,7 @@ import ReflectionSettled from "./ReflectionSettled.svelte";
 import ReportBuiltinChart from "./ReportBuiltinChart.svelte";
 import ReportSavedChart from "./ReportSavedChart.svelte";
 import ReportSectionWriter from "./ReportSectionWriter.svelte";
+import SectionMethod from "./SectionMethod.svelte";
 
 let { page, mashy, oncomplete }: { page: ReportPage; mashy: boolean; oncomplete: () => void } =
   $props();
@@ -23,6 +25,15 @@ const scopeLabels = $derived([
   ...(definition.scope.sources ?? []).map((source) => `Source: ${source}`),
   ...(definition.scope.exclude_subagents ? ["Subagents excluded"] : []),
 ]);
+// A written section is a model's reading of the chats it cites; any other is
+// counted or clustered from the report's chats.
+const method = (section: (typeof definition.sections)[number]) => {
+  if (section.type === "chart") return { method: "counted" as const, chats: context.read.chats };
+  const kind = sectionMethod(section.kind);
+  if (kind !== "written") return { method: kind, chats: context.read.chats };
+  const saved = page.data.sections.find((item) => item.id === section.id)?.result?.saved;
+  return saved ? { method: kind, chats: citedChats(saved.content) } : null;
+};
 const date = (value: string) =>
   new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeZone: period.time_zone }).format(
     new Date(value),
@@ -37,6 +48,7 @@ const date = (value: string) =>
   </header>
   <div class="sections">
     {#each definition.sections.filter(section => section.enabled) as section (section.id)}
+      {@const made = method(section)}
       <div class="section" class:wide={section.width === "wide"}>
         {#if section.type === "chart"}
           <ReportSavedChart {page} {section} />
@@ -51,6 +63,7 @@ const date = (value: string) =>
         {:else if section.kind === "leaned_on"}
           {#if context.memory?.leaned_on?.length}<ReflectionLeaned leaned={context.memory.leaned_on} periodName="period" />{:else}<p class="empty">No memory usage recorded in this period.</p>{/if}
         {/if}
+        {#if made}<SectionMethod method={made.method} chats={made.chats} />{/if}
       </div>
     {/each}
   </div>
@@ -61,7 +74,7 @@ const date = (value: string) =>
   header { gap: 8px; }
   h1 { margin: 0; color: var(--text-strong); font-size: 28px; line-height: 1.25; overflow-wrap: anywhere; }
   p { margin: 0; color: var(--text-muted); font-size: 12px; line-height: 1.5; }
-  .section { min-width: 0; }
+  .section { display: grid; gap: 8px; min-width: 0; }
   .scope { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 0; }
   .scope li { padding: 4px 8px; border: var(--border-outline); border-radius: var(--radius-4); color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; max-width: 100%; }
   .empty { padding: 20px; border: var(--border-outline); border-radius: var(--radius-4); }

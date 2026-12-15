@@ -244,3 +244,121 @@ async fn postgres_activity_is_derived_scoped_measured_backfilled_and_forgotten()
     }
     store.retire(&identity).await.unwrap();
 }
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL and restricted analytics reader"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "each state of each field is shown on one history in turn"
+)]
+async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
+    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
+    let store = HistoryStore::open_with_analytics(&url, &reader)
+        .await
+        .unwrap();
+    let identity = crate::history::node_identity(&crate::history::token().unwrap(), "coverage");
+    store.admit(&identity).await.unwrap();
+    write(&store, &identity).await;
+    let allowed = [identity.node_id.clone()];
+    // A query over a stored relation says how much of it is current.
+    let sessions = store
+        .analyze(&identity, &allowed, &query("SELECT count(*) FROM sessions"))
+        .await
+        .unwrap();
+    assert_eq!(
+        sessions.provenance.coverage,
+        vec![analytics::FieldCoverage {
+            field: "sessions".into(),
+            chats: 1,
+            current: 1,
+            stale: 0,
+            missing: 0,
+            excluded: 0,
+            failed: 0
+        }]
+    );
+    let plain = store
+        .analyze(&identity, &allowed, &query("SELECT count(*) FROM messages"))
+        .await
+        .unwrap();
+    assert_eq!(plain.provenance.coverage, Vec::new());
+    // An older rule's rows are stale, and none at all are missing.
+    sqlx::query("UPDATE mash.derivation_versions SET version=2 WHERE name='sessions'")
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    sqlx::query("UPDATE mash.chats SET programs_version=0 WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    let states = store
+        .analyze(
+            &identity,
+            &allowed,
+            &query("SELECT field,state FROM coverage ORDER BY field"),
+        )
+        .await
+        .unwrap();
+    let text = |value: &str| Scalar::Text(value.into());
+    assert_eq!(
+        states.rows,
+        vec![
+            vec![text("activity_spans"), text("current")],
+            vec![text("annotations"), text("missing")],
+            vec![text("programs"), text("missing")],
+            vec![text("references"), text("current")],
+            vec![text("sessions"), text("stale")],
+        ]
+    );
+    // An annotation reads as its latest row says: current for the chat as
+    // it is, stale once the chat changes.
+    sqlx::query("INSERT INTO mash.chat_annotations(group_id,node_id,chat_id,annotator,annotator_version,model,input_digest,prompt_digest,status,written_at) SELECT group_id,node_id,id,'chat_facets',1,'fixture',CASE WHEN fingerprint='' THEN 'none' ELSE fingerprint END,repeat('a',64),'ok',1 FROM mash.chats WHERE group_id=$1")
+        .bind(&identity.group_id)
+        .execute(&store.pool)
+        .await
+        .unwrap();
+    let annotated = store
+        .analyze(
+            &identity,
+            &allowed,
+            &query("SELECT state FROM coverage WHERE field='annotations'"),
+        )
+        .await
+        .unwrap();
+    let fingerprinted: bool =
+        sqlx::query_scalar("SELECT fingerprint<>'' FROM mash.chats WHERE group_id=$1")
+            .bind(&identity.group_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+    assert_eq!(
+        annotated.rows,
+        vec![vec![text(if fingerprinted { "current" } else { "stale" })]]
+    );
+    let programs = store
+        .analyze(
+            &identity,
+            &allowed,
+            &query("SELECT program FROM tool_calls"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(programs.provenance.coverage[0].missing, 1);
+    // Opening the service records its own rule versions again.
+    let reopened = HistoryStore::open(&url).await.unwrap();
+    let version: i32 =
+        sqlx::query_scalar("SELECT version FROM mash.derivation_versions WHERE name='sessions'")
+            .fetch_one(&reopened.pool)
+            .await
+            .unwrap();
+    assert_eq!(version, super::SESSIONS_VERSION);
+    store.forget(&identity, "chat").await.unwrap();
+    let left = store
+        .analyze(&identity, &allowed, &query("SELECT * FROM coverage"))
+        .await
+        .unwrap();
+    assert_eq!(left.rows, Vec::<Vec<Scalar>>::new());
+    store.retire(&identity).await.unwrap();
+}

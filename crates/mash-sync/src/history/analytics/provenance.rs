@@ -20,6 +20,7 @@ pub(super) async fn read(
         executed_at: jiff::Timestamp::now().to_string(),
         scope: request.selection.clone(),
         excluded_undated_messages,
+        coverage: Vec::new(),
     })
 }
 

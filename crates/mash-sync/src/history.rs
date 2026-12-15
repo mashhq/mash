@@ -195,6 +195,7 @@ impl HistoryStore {
             pool,
             analytics_pool: None,
         };
+        activity::record_versions(&store.pool).await?;
         references::backfill(&store).await?;
         Ok(store)
     }
