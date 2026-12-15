@@ -31,6 +31,7 @@ mod join;
 mod machines;
 mod presence;
 mod projects;
+mod questions;
 mod reads;
 mod references;
 mod roster;

@@ -40,6 +40,9 @@ pub enum Operation {
     AnalyticsQuery,
     /// The scoped history reports and reflections take their facts from.
     AnalyticsSource,
+    /// A question answered by a plan of steps, as the asking machine
+    /// reported it: the steps, time and model cost.
+    Question,
 }
 
 impl Operation {
@@ -56,6 +59,7 @@ impl Operation {
             Self::AnalyticsMeasures => "analytics_measures",
             Self::AnalyticsQuery => "analytics_query",
             Self::AnalyticsSource => "analytics_source",
+            Self::Question => "question",
         }
     }
 }

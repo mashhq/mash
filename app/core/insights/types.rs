@@ -387,6 +387,12 @@ pub(super) enum ProcessRequest {
         nodes: Option<Vec<String>>,
         fingerprint: String,
     },
+    /// Rung 2 of a question: phrases grouped, or ordered steps found.
+    QuestionPatterns(crate::core::questions::patterns::Input),
+    /// The answers a person kept to their own report questions.
+    QuestionAnswers {
+        request: crate::core::questions::saved::Action,
+    },
     ReflectionForget {
         /// Each only when it names something: a runtime from before records
         /// were named refuses the field it does not know.

@@ -288,6 +288,37 @@ fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
     Ok(schema)
 }
 
+/// Rung 2 of a question, in the runtime.
+pub(crate) async fn question_patterns(
+    configuration: &ResolvedConfig,
+    input: crate::core::questions::patterns::Input,
+) -> Result<crate::core::questions::patterns::Output, AppError> {
+    let _permit = CAPACITY
+        .acquire()
+        .await
+        .map_err(|_| AppError::internal("analytics capacity unavailable"))?;
+    runtime::invoke(
+        configuration,
+        types::ProcessRequest::QuestionPatterns(input),
+        60_000,
+    )
+    .await
+}
+
+/// Keep, read or find a person's kept answers, in the runtime's report
+/// storage.
+pub(crate) async fn question_answers(
+    configuration: &ResolvedConfig,
+    request: crate::core::questions::saved::Action,
+) -> Result<crate::core::questions::saved::Answers, AppError> {
+    runtime::invoke(
+        configuration,
+        types::ProcessRequest::QuestionAnswers { request },
+        30_000,
+    )
+    .await
+}
+
 pub async fn source(
     configuration: &ResolvedConfig,
     nodes: Option<Vec<String>>,

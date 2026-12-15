@@ -1,0 +1,315 @@
+//! Answering a free-form question about the person's history by the
+//! cheapest method that can: a plan of typed steps on the ladder (see
+//! [`plan`]), checked in code, run step by step, and an answer that says
+//! how it was made, what it covers, which messages it rests on, and what
+//! it cost. Report sections, Mashy and agents all ask through here.
+//!
+//! Who reads what the steps found decides the top of the ladder: with a
+//! model ([`Reader::Model`], the configured `[assistant]` service), Mash
+//! writes the answer and checks it; with the calling agent
+//! ([`Reader::Caller`]), the agent gets the evidence and writes the answer
+//! itself. Reading chats themselves waits, either way, for the person to
+//! approve an estimate.
+pub mod answer;
+mod checks;
+mod compose;
+pub mod examples;
+mod how;
+mod lookups;
+mod measure;
+mod measured;
+pub(crate) mod patterns;
+pub mod plan;
+mod planner;
+mod reading;
+mod run;
+pub mod saved;
+mod statements;
+#[cfg(test)]
+mod tests;
+
+use crate::AppError;
+use crate::analytics::QueryScope;
+use crate::config::{ReasoningEffort, ResolvedConfig};
+use crate::shared::protocol::questions::{Planner, Surface};
+pub use answer::Answer;
+pub use plan::Plan;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+use std::time::Instant;
+
+/// Characters of a question.
+pub const MAX_QUESTION: usize = 500;
+
+/// A question, its scope, and the plan to answer it by.
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionRequest")]
+pub struct Request {
+    /// The question, as the person asked it.
+    pub question: String,
+    /// Machines to read; all the caller may read when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nodes: Option<Vec<String>>,
+    /// The period, projects, agents or chats the question is about.
+    #[serde(default)]
+    pub scope: QueryScope,
+    /// IANA time zone for grouping by day, week or month; UTC when omitted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub time_zone: Option<String>,
+    /// The plan. An agent writes one; without it the configured model
+    /// writes one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub plan: Option<Plan>,
+    /// The token of the estimate the person approved for reading chats.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub approved: Option<String>,
+}
+
+/// Who reads what the steps found and writes the answer.
+pub enum Reader {
+    /// The calling agent: it gets the evidence.
+    Caller,
+    /// The configured model, through Mash's model client.
+    Model(Model),
+}
+
+/// The configured service and model, with its key.
+pub struct Model {
+    pub base_url: String,
+    pub token: String,
+    pub model: String,
+    pub reasoning_effort: Option<ReasoningEffort>,
+}
+
+impl Model {
+    fn endpoint(&self) -> crate::model::Endpoint<'_> {
+        crate::model::Endpoint {
+            base_url: &self.base_url,
+            token: &self.token,
+            model: &self.model,
+            reasoning_effort: self.reasoning_effort,
+        }
+    }
+}
+
+/// Where the answer is kept: a report section's key, or nowhere.
+pub struct Asked {
+    pub surface: Surface,
+    pub keep: Option<String>,
+}
+
+impl Request {
+    fn validate(&self) -> Result<(), AppError> {
+        let length = self.question.trim().chars().count();
+        if length == 0 || length > MAX_QUESTION {
+            return Err(AppError::usage(format!(
+                "a question has 1 to {MAX_QUESTION} characters"
+            )));
+        }
+        self.scope.validate()?;
+        if let Some(zone) = &self.time_zone
+            && (zone.is_empty()
+                || zone.len() > 64
+                || !zone
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '/' | '_' | '-' | '+')))
+        {
+            return Err(AppError::usage(format!(
+                "{zone:?} is not an IANA time zone"
+            )));
+        }
+        if let Some(plan) = &self.plan {
+            plan.validate()?;
+        }
+        Ok(())
+    }
+}
+
+/// Answer `request`: reuse a kept answer when history is unchanged, else
+/// plan, run the steps, and read what they found.
+pub async fn answer(
+    configuration: &ResolvedConfig,
+    request: Request,
+    reader: &Reader,
+    asked: Asked,
+) -> Result<Answer, AppError> {
+    request.validate()?;
+    let started = Instant::now();
+    let mut run = run::Run::new(
+        configuration,
+        request.nodes.clone(),
+        request.scope.clone(),
+        request.time_zone.clone().unwrap_or_else(|| "UTC".into()),
+    );
+    if let Some(found) = reused(configuration, &request, &asked).await {
+        how::log(configuration, &found, asked.surface, Planner::Reused, 0).await;
+        return Ok(found);
+    }
+    let mut spend = answer::Spend::default();
+    let (plan, planned_by) =
+        the_plan(&mut run, &request, reader, &asked, &started, &mut spend).await?;
+    let pricing = match reader {
+        Reader::Model(model) => {
+            crate::model::pricing::cached(&model.base_url, &model.token, &model.model).await
+        }
+        Reader::Caller => None,
+    };
+    let approval = run::Approval {
+        question: &request.question,
+        approved: request.approved.as_deref(),
+        pricing,
+    };
+    let mut ran = run::steps(&mut run, &plan, &approval).await;
+    let mut parts = Vec::new();
+    if ran.pending.is_none() {
+        match reader {
+            Reader::Model(model) => {
+                match compose::write(model, &request.question, &plan, &mut ran, &mut spend).await {
+                    Ok(written) => parts = written,
+                    Err(error) => {
+                        how::failed(
+                            configuration,
+                            &request.question,
+                            asked.surface,
+                            planned_by,
+                            &started,
+                        )
+                        .await;
+                        return Err(error);
+                    }
+                }
+            }
+            Reader::Caller => {
+                for step in &mut ran.steps {
+                    if matches!(step.method.as_str(), "read" | "read_chats") {
+                        step.state = answer::StepState::Yours;
+                    }
+                }
+            }
+        }
+    }
+    spend.cost_usd = pricing.map(|price| price.cost(spend.input_tokens, spend.output_tokens));
+    let found = Answer {
+        question: request.question.clone(),
+        how: how::lines(
+            &plan,
+            &ran.steps,
+            matches!(reader, Reader::Model(_)) && !parts.is_empty(),
+        ),
+        plan,
+        scope: request.scope.clone(),
+        parts,
+        steps: ran.steps,
+        coverage: ran.coverage,
+        unrecorded: ran.unrecorded,
+        pending: ran.pending,
+        spend,
+        elapsed_ms: u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX),
+        source_revision: ran.revision,
+        reused: false,
+    };
+    how::log(
+        configuration,
+        &found,
+        asked.surface,
+        planned_by,
+        found.elapsed_ms,
+    )
+    .await;
+    if let Some(key) = asked.keep
+        && found.pending.is_none()
+    {
+        saved::keep(configuration, key, request.nodes.as_ref(), &found).await?;
+    }
+    Ok(found)
+}
+
+/// The caller's plan, checked, or one the model writes.
+async fn the_plan(
+    run: &mut run::Run<'_>,
+    request: &Request,
+    reader: &Reader,
+    asked: &Asked,
+    started: &Instant,
+    spend: &mut answer::Spend,
+) -> Result<(Plan, Planner), AppError> {
+    Ok(match (request.plan.clone(), reader) {
+        (Some(plan), _) => {
+            let plan = planner::checked(plan, run.nodes.as_deref(), &run.scope, &run.time_zone)
+                .map_err(|problem| AppError::usage(format!("question plan: {problem}")))?;
+            let by = if matches!(reader, Reader::Caller) {
+                Planner::Caller
+            } else {
+                Planner::Kept
+            };
+            (plan, by)
+        }
+        (None, Reader::Model(model)) => {
+            let planned = planner::plan(run, &model.endpoint(), &request.question).await?;
+            spend.input_tokens += planned.input_tokens;
+            spend.output_tokens += planned.output_tokens;
+            spend.requests += planned.requests;
+            let plan = match planned.plan {
+                Ok(plan) => plan,
+                Err(problem) => {
+                    how::failed(
+                        run.configuration,
+                        &request.question,
+                        asked.surface,
+                        Planner::Model,
+                        started,
+                    )
+                    .await;
+                    return Err(AppError::configuration(format!(
+                        "The model's plan did not pass Mash's checks: {problem}"
+                    )));
+                }
+            };
+            (plan, Planner::Model)
+        }
+        (None, Reader::Caller) => {
+            return Err(AppError::usage(
+                "write a plan for the question: see this tool's description and examples",
+            ));
+        }
+    })
+}
+
+/// A kept answer to the same question over the same scope while history
+/// is unchanged: a report section's own, or one kept by another report.
+async fn reused(
+    configuration: &ResolvedConfig,
+    request: &Request,
+    asked: &Asked,
+) -> Option<Answer> {
+    let revision = crate::core::insights::revision(configuration, request.nodes.clone())
+        .await
+        .ok()?;
+    let found = match &asked.keep {
+        Some(key) => saved::get(configuration, key)
+            .await
+            .ok()
+            .flatten()
+            .filter(|kept| {
+                kept.source_revision.as_deref() == Some(revision.as_str())
+                    && Some(&kept.plan) == request.plan.as_ref()
+                    && kept.question == request.question
+                    && kept.scope == request.scope
+            }),
+        None => saved::find(
+            configuration,
+            &request.question,
+            request.nodes.as_ref(),
+            &request.scope,
+            &revision,
+        )
+        .await
+        .ok()
+        .flatten(),
+    }?;
+    Some(Answer {
+        reused: true,
+        ..found
+    })
+}

@@ -154,3 +154,14 @@ pub async fn clear_usage(config: &SharedConfig) -> Result<u64, AppError> {
     let cleared: Cleared = post(config, Endpoint::UsageClear, &serde_json::json!({})).await?;
     Ok(cleared.deleted)
 }
+
+/// Report an answered question to the service's usage log.
+pub async fn log_question(
+    config: &SharedConfig,
+    log: &protocol::questions::QuestionLog,
+) -> Result<(), AppError> {
+    #[derive(serde::Deserialize)]
+    struct Logged {}
+    let _: Logged = post(config, Endpoint::UsageQuestion, log).await?;
+    Ok(())
+}

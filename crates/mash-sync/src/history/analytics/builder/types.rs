@@ -155,7 +155,7 @@ pub enum ComputedDimension {
     },
 }
 
-#[derive(Debug, Clone, Copy, Deserialize, Serialize, JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "AnalyticsBuilderTimeBucket")]
 pub enum TimeBucket {

@@ -138,6 +138,9 @@ pub enum Operation {
         id: String,
     },
     Analytics(super::insights::Request),
+    /// A question answered by a plan the calling agent wrote; the agent
+    /// reads what the steps found.
+    Question(Box<super::questions::Request>),
     /// A declarative history query, scoped to one authorized machine.
     Query {
         request: crate::silver_query::Request,
@@ -218,6 +221,7 @@ pub enum Response {
     Search(SearchResponse),
     View(ViewResponse),
     Chapters(crate::shared::protocol::chapters::ChatChapters),
+    Question(Box<super::questions::Answer>),
     Annotations(super::annotations::Response),
     Status(Box<StatusResponse>),
     Installation(super::installation::Report),

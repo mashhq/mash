@@ -4,13 +4,16 @@
 //! is sent once and never retried, and gets no tool that writes, runs
 //! commands, reads files or reaches the network; what comes back is
 //! untrusted text that the caller validates.
+mod checked;
 mod client;
 mod completion;
+pub mod pricing;
 pub mod schema;
 mod structured;
 mod transport;
 mod wire;
 
+pub use checked::{Used, Written, exchange};
 pub use client::CLIENT;
 pub use completion::{section, stream, text};
 pub use structured::{Endpoint, Failed, Failure, Limits, Reply, structured};

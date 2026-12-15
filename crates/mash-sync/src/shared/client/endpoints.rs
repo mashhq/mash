@@ -55,6 +55,7 @@ pub enum Endpoint {
     Ingestion,
     Forget,
     UsageClear,
+    UsageQuestion,
     Archive,
     ArchiveImport,
 }
@@ -127,6 +128,7 @@ impl Endpoint {
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
             Self::UsageClear => "usage/clear",
+            Self::UsageQuestion => "usage/question",
             Self::Archive => "archive",
             Self::ArchiveImport => "archive/import",
         }
@@ -193,6 +195,7 @@ impl Endpoint {
                 | Self::RecordMove
                 | Self::Forget
                 | Self::UsageClear
+                | Self::UsageQuestion
         ) {
             // The server runs a bounded query; leave room for its 30s budget.
             Duration::from_secs(35)

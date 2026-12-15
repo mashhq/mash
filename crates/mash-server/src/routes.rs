@@ -63,6 +63,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .merge(super::projects::routes())
         .api_route("/v1/usage/clear", post(super::usage::clear))
         .api_route(
+            "/v1/usage/question",
+            post_with(super::questions::log, |operation| {
+                operation.input::<Json<mash_app::shared::protocol::questions::QuestionLog>>()
+            }),
+        )
+        .api_route(
             "/v1/forget",
             post_with(super::mutations::forget, |operation| {
                 operation.input::<Json<protocol::Forget>>()

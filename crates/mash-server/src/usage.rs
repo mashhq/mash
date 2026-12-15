@@ -252,6 +252,44 @@ impl Asking {
     }
 }
 
+impl Asking {
+    /// Record work the asking machine did and timed itself, such as a
+    /// question answered in steps: its own elapsed time stands for latency.
+    pub(crate) fn reported(
+        self,
+        app: &App,
+        identity: &Identity,
+        mut read: Read,
+        latency_ms: u64,
+        outcome: Outcome,
+        result_count: Option<u64>,
+    ) {
+        read.named.truncate(mash_app::service_usage::MAX_REFERENCES);
+        masked(&mut read.parameters);
+        app.usage.submit(Event {
+            group_id: identity.group_id.clone(),
+            node_id: identity.node_id.clone(),
+            at_ms: self
+                .at_ms
+                .saturating_sub(i64::try_from(latency_ms).unwrap_or(0)),
+            operation: read.operation,
+            caller: self.said.kind,
+            client: self.said.client,
+            client_version: self.said.client_version,
+            mash_version: self.mash_version,
+            caller_session: self.said.session,
+            call_id: self.said.call_id,
+            query: read.query.map(|query| redaction::Policy::ON.text(&query)),
+            parameters: read.parameters,
+            outcome,
+            error_kind: None,
+            result_count,
+            results: read.named,
+            latency_ms,
+        });
+    }
+}
+
 /// Mask every string in `value`, as displayed history is masked.
 fn masked(value: &mut serde_json::Value) {
     match value {

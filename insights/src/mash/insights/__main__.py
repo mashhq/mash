@@ -37,6 +37,10 @@ from .reports.document_service import execute as execute_document
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
 from .reports.section_service import SectionRequest
+from .questions.models import AnswersRequest, PatternsRequest
+from .questions.patterns import execute as find_patterns
+from .questions.store import execute as keep_answers
+from .questions.store import forget as forget_answers
 from .reports.section_service import execute as execute_section
 from .reports.section_store import forget as forget_sections
 from .reports.service import execute as execute_report
@@ -50,6 +54,17 @@ REQUEST = TypeAdapter(ProcessRequest)
 def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
     if isinstance(request, LookupRequest):
         return {"ok": True, "result": lookup_document(request).model_dump(mode="json")}
+    if isinstance(request, PatternsRequest):
+        return {"ok": True, "result": find_patterns(request).model_dump(mode="json")}
+    if isinstance(request, AnswersRequest):
+        if reports_dir is None:
+            raise AnalyticsError(
+                "reports_unavailable", "Saved report storage is not configured."
+            )
+        return {
+            "ok": True,
+            "result": keep_answers(request, reports_dir).model_dump(mode="json"),
+        }
     if isinstance(request, AnalysisRequest):
         # The Rust host owns the deadline of this single process. SDK callers use
         # their own killable worker, avoiding an orphaned grandchild on host stop.
@@ -76,6 +91,9 @@ def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
                 reports_dir, set(request.chat_ids), set(request.record_ids)
             )
             + forget_sections(
+                reports_dir, set(request.chat_ids), set(request.record_ids)
+            )
+            + forget_answers(
                 reports_dir, set(request.chat_ids), set(request.record_ids)
             )
         )

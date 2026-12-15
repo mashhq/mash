@@ -18,8 +18,8 @@ pub mod records;
 mod revocation;
 pub use reads::{
     catalog, chapters, chat_page, clear_usage, coverage, events, fingerprints, forget, freshness,
-    get_record, keep_chapter_names, list_chats, list_records, query, query_with_token, references,
-    view,
+    get_record, keep_chapter_names, list_chats, list_records, log_question, query,
+    query_with_token, references, view,
 };
 pub mod window;
 pub(super) use contexts::read as context_batch;

@@ -8,7 +8,7 @@
 //! request; its annotations stay readable, superseded. Version 3 judges an
 //! outcome against what was asked, files chats a program ran as other and
 //! lets claims rest on any note item.
-use mash_app::model::{self, Endpoint, Failed, Limits, Message};
+use mash_app::model::{self, Endpoint, Failed, Limits};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
@@ -68,7 +68,7 @@ pub(crate) struct Spent {
 }
 
 impl Spent {
-    pub(crate) fn of(reply: &model::Reply) -> Self {
+    pub(crate) fn of(reply: &model::Used) -> Self {
         let accounting = reply.accounting;
         let mut spent = Self {
             requests: 1,
@@ -110,42 +110,17 @@ pub(crate) async fn exchange<D: DeserializeOwned, T>(
         max_request: MAX_REQUEST,
         max_response: MAX_RESPONSE,
     };
-    let mut messages = vec![
-        Message::text("system", instructions.to_owned()),
-        Message::text("user", input),
-    ];
-    let reply = model::structured(endpoint, &messages, schema.clone(), limits).await?;
-    let mut written = Written {
-        outcome: Err(String::new()),
-        input_tokens: reply.input_tokens,
-        output_tokens: reply.output_tokens,
-        spent: Spent::of(&reply),
-    };
-    let problems = match read(&reply.text).and_then(&check) {
-        Ok(value) => {
-            written.outcome = Ok(value);
-            return Ok(written);
-        }
-        Err(problems) => problems,
-    };
-    messages.push(Message::text("assistant", reply.text));
-    messages.push(Message::text(
-        "user",
-        format!(
-            "Mash rejected these fields. Return the whole corrected JSON object only:\n{problems}"
-        ),
-    ));
-    let corrected = model::structured(endpoint, &messages, schema, limits).await?;
-    written.input_tokens = sum(written.input_tokens, corrected.input_tokens);
-    written.output_tokens = sum(written.output_tokens, corrected.output_tokens);
-    written.spent.add(Spent::of(&corrected));
-    written.outcome = read(&corrected.text).and_then(check).map_err(|problems| {
-        mash_app::shared::protocol::annotations::clip(
-            &format!("The reply did not pass Mash's checks after one correction: {problems}"),
-            900,
-        )
-    });
-    Ok(written)
+    let written = model::exchange(endpoint, limits, (instructions, schema), input, check).await?;
+    let mut spent = Spent::default();
+    for used in &written.used {
+        spent.add(Spent::of(used));
+    }
+    Ok(Written {
+        outcome: written.outcome,
+        input_tokens: written.input_tokens,
+        output_tokens: written.output_tokens,
+        spent,
+    })
 }
 
 /// Text as one plain line: each run of whitespace, line breaks included,
@@ -163,51 +138,14 @@ pub(crate) fn unfinished(field: &str, statement: &str) -> Option<String> {
         .then(|| format!("{field}.statement: write a whole sentence, ending with a full stop."))
 }
 
-/// The reply as the schema's type, or what is wrong with it. A raw control
-/// character, which JSON allows in no string, is read as a space: between
-/// values it is whitespace either way, and every text is one line.
-fn read<D: DeserializeOwned>(reply: &str) -> Result<D, String> {
-    let spaced: String = reply
-        .chars()
-        .map(|character| {
-            if character.is_control() {
-                ' '
-            } else {
-                character
-            }
-        })
-        .collect();
-    let mut deserializer = serde_json::Deserializer::from_str(spaced.trim());
-    let draft: D = serde_path_to_error::deserialize(&mut deserializer)
-        .map_err(|error| format!("reply: {error}; return one JSON object matching the schema."))?;
-    deserializer
-        .end()
-        .map_err(|_| "reply: return one JSON object and nothing else.".to_owned())?;
-    Ok(draft)
-}
-
-fn sum(first: Option<u64>, second: Option<u64>) -> Option<u64> {
-    match (first, second) {
-        (Some(a), Some(b)) => Some(a.saturating_add(b)),
-        (one, other) => one.or(other),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[derive(serde::Deserialize)]
-    struct Line {
-        statement: String,
-    }
-
     #[test]
-    fn a_reply_with_a_raw_line_break_in_a_string_is_read_as_one_line() {
-        let line: Line = read("{\"statement\": \"The build\npassed.\"}\n").unwrap();
-        assert_eq!(plain(&line.statement), "The build passed.");
+    fn text_is_kept_as_one_line_and_a_cut_off_statement_is_named() {
+        assert_eq!(plain("The build\npassed."), "The build passed.");
         assert_eq!(plain("  two\t words \n"), "two words");
-        assert!(read::<Line>("{\"statement\": 1}").is_err());
         assert_eq!(unfinished("summary[0]", "The build passed."), None);
         assert_eq!(
             unfinished("summary[0]", "The person said \"ship it.\""),

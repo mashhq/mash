@@ -21,6 +21,7 @@ mod operation;
 pub mod output;
 mod projects;
 mod query;
+pub mod questions;
 pub mod search;
 #[cfg(test)]
 mod service_tests;
@@ -381,6 +382,17 @@ async fn dispatch(
         Operation::KeepChapterNames(names) => inspection::keep_chapter_names(configuration, names)
             .await
             .map(Response::Chapters),
+        Operation::Question(request) => questions::answer(
+            configuration,
+            *request,
+            &questions::Reader::Caller,
+            questions::Asked {
+                surface: crate::shared::protocol::questions::Surface::Agent,
+                keep: None,
+            },
+        )
+        .await
+        .map(|answer| Response::Question(Box::new(answer))),
         Operation::Annotations(request) => annotations::execute(configuration, request)
             .await
             .map(Response::Annotations),
