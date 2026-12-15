@@ -4085,6 +4085,55 @@
         ],
         "type": "object"
       },
+      "FieldCoverage": {
+        "additionalProperties": false,
+        "description": "How many selected chats have a derived field, by state: `current` from\nthe current rule, `stale` from an older one, `missing` from none yet;\n`excluded` and `failed` belong to fields a person or a run decides.",
+        "properties": {
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "current": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "excluded": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "field": {
+            "type": "string"
+          },
+          "missing": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stale": {
+            "default": 0,
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "field",
+          "chats"
+        ],
+        "type": "object"
+      },
       "Filter": {
         "description": "Values within one field are alternatives. Compose fields with all, any, and not.",
         "oneOf": [
@@ -6525,6 +6574,13 @@
       "Provenance": {
         "additionalProperties": false,
         "properties": {
+          "coverage": {
+            "description": "The derived fields the query read, and how many of its selected\nchats have each from the current rule. Empty when it read none.",
+            "items": {
+              "$ref": "#/components/schemas/FieldCoverage"
+            },
+            "type": "array"
+          },
           "excluded_undated_messages": {
             "format": "uint64",
             "minimum": 0,
