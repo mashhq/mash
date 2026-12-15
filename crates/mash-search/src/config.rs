@@ -29,7 +29,7 @@ pub use assistant::{Assistant, ReasoningEffort};
 pub use connection::{ConnectionState, ServerConnection};
 pub use decisions::{DecisionService, Decisions};
 pub use document::validate_identifier;
-pub use embeddings::Embeddings;
+pub use embeddings::{Embeddings, validate_service};
 pub use loading::{default_path, load};
 pub use qdrant::QdrantConfig;
 pub use reranking::Reranking;

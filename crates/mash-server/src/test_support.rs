@@ -107,6 +107,7 @@ impl Service {
                 store.history().clone(),
                 configuration::Usage::default(),
             ),
+            annotations: crate::annotations::Annotations::default(),
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

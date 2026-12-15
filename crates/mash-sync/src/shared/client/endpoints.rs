@@ -25,6 +25,11 @@ pub enum Endpoint {
     ChatPage,
     Chapters,
     ChapterNames,
+    AnnotationEstimate,
+    AnnotationStart,
+    AnnotationStatus,
+    AnnotationCancel,
+    AnnotationChat,
     References,
     View,
     Contexts,
@@ -86,6 +91,11 @@ impl Endpoint {
             Self::ChatPage => "chat",
             Self::Chapters => "chapters",
             Self::ChapterNames => "chapters/names",
+            Self::AnnotationEstimate => "annotations/estimate",
+            Self::AnnotationStart => "annotations/runs",
+            Self::AnnotationStatus => "annotations/runs/status",
+            Self::AnnotationCancel => "annotations/runs/cancel",
+            Self::AnnotationChat => "annotations/chat",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -130,6 +140,10 @@ impl Endpoint {
                 | Self::AnalyticsBuilderQuery
         ) {
             Duration::from_secs(125)
+        } else if matches!(self, Self::AnnotationEstimate | Self::AnnotationStart) {
+            // A selection's chats are listed and its model service's prices
+            // read before the answer.
+            Duration::from_secs(60)
         } else if matches!(self, Self::AnalyticsRuntime) {
             // The longest analysis the runtime accepts, and room to answer.
             Duration::from_secs(185)
@@ -148,6 +162,9 @@ impl Endpoint {
                 | Self::RecordMutate
                 | Self::RecordReview
                 | Self::ChapterNames
+                | Self::AnnotationStatus
+                | Self::AnnotationCancel
+                | Self::AnnotationChat
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove

@@ -116,6 +116,7 @@ async fn serve(
             None => None,
         },
         usage,
+        annotations: crate::annotations::Annotations::configured(config.annotation.clone()),
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.

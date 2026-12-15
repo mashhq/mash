@@ -1,0 +1,140 @@
+//! `[annotation]`: the model service the server's annotator sends chats'
+//! dialogue to, and the groups that opted in with their limits. Absent, or
+//! for a group it does not name, nothing is ever annotated. The key is read
+//! from the environment variable it names, like every server credential.
+//! Annotation is a separate opt-in from a dashboard's `[assistant]`: it
+//! sends chats' text from the service and spends per group.
+use super::env_name;
+use crate::AppError;
+use crate::config::ReasoningEffort;
+use serde::Deserialize;
+use std::collections::HashMap;
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Annotation {
+    /// An OpenAI-compatible API base, such as `https://openrouter.ai/api/v1`.
+    pub base_url: String,
+    /// The environment variable that holds the service's key.
+    pub token_env: String,
+    /// The model's name as that service knows it.
+    pub model: String,
+    #[serde(default)]
+    pub reasoning_effort: Option<ReasoningEffort>,
+    /// Reply tokens per request, reasoning included.
+    #[serde(default = "default_reply_tokens")]
+    pub max_reply_tokens: u32,
+    /// The groups that may annotate, each with its limits.
+    pub groups: HashMap<String, GroupAnnotation>,
+}
+
+/// One group's opt-in and spend limits.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GroupAnnotation {
+    /// Chats one run may send.
+    #[serde(default = "default_run")]
+    pub max_chats_per_run: u32,
+    /// Tokens the group's runs may spend in a calendar month (UTC), input
+    /// and output together; unlimited when absent.
+    #[serde(default)]
+    pub monthly_token_limit: Option<u64>,
+}
+
+const fn default_reply_tokens() -> u32 {
+    8_000
+}
+
+const fn default_run() -> u32 {
+    200
+}
+
+impl Annotation {
+    pub(super) fn validate(&self) -> Result<(), AppError> {
+        crate::config::validate_service(&self.base_url, &self.token_env, "annotation")?;
+        env_name(&self.token_env)?;
+        if self.model.trim().is_empty() || self.model.len() > 200 {
+            return Err(AppError::configuration(
+                "annotation model must be a name of at most 200 characters",
+            ));
+        }
+        if !(1_000..=64_000).contains(&self.max_reply_tokens) {
+            return Err(AppError::configuration(
+                "annotation max_reply_tokens must be between 1000 and 64000",
+            ));
+        }
+        for (group, limits) in &self.groups {
+            crate::config::validate_identifier(group, "group_id")?;
+            let most =
+                u32::try_from(crate::shared::protocol::annotations::MAX_RUN).unwrap_or(u32::MAX);
+            if !(1..=most).contains(&limits.max_chats_per_run) {
+                return Err(AppError::configuration(format!(
+                    "annotation max_chats_per_run must be between 1 and {most}"
+                )));
+            }
+        }
+        Ok(())
+    }
+
+    /// The group's limits, when it opted in.
+    pub fn group(&self, group: &str) -> Option<&GroupAnnotation> {
+        self.groups.get(group)
+    }
+
+    /// The service's key, from its environment variable.
+    pub fn token(&self) -> Result<String, AppError> {
+        std::env::var(&self.token_env)
+            .ok()
+            .filter(|token| !token.is_empty())
+            .ok_or_else(|| {
+                AppError::configuration(format!(
+                    "set {} to the annotation service's key",
+                    self.token_env
+                ))
+            })
+    }
+
+    /// The service's host, as runs record it.
+    pub fn host(&self) -> String {
+        reqwest::Url::parse(&self.base_url)
+            .ok()
+            .and_then(|url| url.host_str().map(str::to_owned))
+            .unwrap_or_default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Configuration;
+
+    const BASE: &str = "version=1\ndatabase_url_env='MASH_TEST_DATABASE_URL'\nanalytics_database_url_env='MASH_TEST_ANALYTICS_DATABASE_URL'\nnodes=[]\n";
+
+    #[test]
+    fn annotation_is_off_unless_configured_and_names_its_groups() {
+        let off: Configuration = toml::from_str(BASE).unwrap();
+        assert!(off.annotation.is_none());
+        let on: Configuration = toml::from_str(&format!(
+            "{BASE}[annotation]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='MASH_ANNOTATION_KEY'\nmodel='fixture/model'\n[annotation.groups.personal]\nmonthly_token_limit=2000000\n"
+        ))
+        .unwrap();
+        let annotation = on.annotation.as_ref().unwrap();
+        annotation.validate().unwrap();
+        assert_eq!(annotation.host(), "openrouter.ai");
+        assert_eq!(annotation.group("personal").unwrap().max_chats_per_run, 200);
+        assert!(annotation.group("work").is_none());
+        for refused in [
+            "[annotation]\nbase_url='http://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={max_chats_per_run=0}}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel=' '\ngroups={}\n",
+        ] {
+            let config: Configuration = toml::from_str(&format!("{BASE}{refused}")).unwrap();
+            assert!(config.annotation.unwrap().validate().is_err(), "{refused}");
+        }
+        assert!(
+            toml::from_str::<Configuration>(&format!(
+                "{BASE}[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nkey='secret'\ngroups={{}}\n"
+            ))
+            .is_err()
+        );
+    }
+}

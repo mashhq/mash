@@ -166,7 +166,7 @@ history.
 <div class="param"><span class="name"><code>calculations</code><small>list of object (<code>AnalyticsBuilderCalculation</code>)</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>evidence</code><small>object</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>filter</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>grain</code><small>one of <code>chats</code>, <code>messages</code>, <code>turns</code>, <code>tool_calls</code>, <code>sessions</code></small></span><span class="about"></span></div>
+<div class="param"><span class="name"><code>grain</code><small>one of <code>chats</code>, <code>messages</code>, <code>turns</code>, <code>tool_calls</code>, <code>sessions</code>, <code>annotations</code>, <code>annotation_facts</code></small></span><span class="about">annotations: Each chat's annotations, one row per annotator, version and content. annotation_facts: The claims annotations make, one row each, citing a message.</span></div>
 <div class="param"><span class="name"><code>group_by</code><small>list of object</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>having</code><small>object (<code>AnalyticsBuilderFilter</code>)</small></span><span class="about"></span></div>
 <div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about"></span></div>

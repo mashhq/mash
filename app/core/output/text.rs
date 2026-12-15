@@ -228,6 +228,7 @@ pub fn render(
         Response::Init(value) => json(&mut out, "Init", value)?,
         Response::View(value) => operations::view(&mut out, value)?,
         Response::Chapters(value) => json(&mut out, "Chapters", value)?,
+        Response::Annotations(value) => json(&mut out, "Annotations", value)?,
         Response::Index(value) => operations::index(&mut out, value)?,
         Response::Forget(value) => {
             line(

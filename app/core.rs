@@ -4,6 +4,7 @@ use crate::config::{self, ResolvedConfig};
 use futures_util::{FutureExt, future::BoxFuture};
 use std::path::{Path, PathBuf};
 
+pub mod annotations;
 pub mod archive;
 mod chats;
 pub mod coverage;
@@ -380,6 +381,9 @@ async fn dispatch(
         Operation::KeepChapterNames(names) => inspection::keep_chapter_names(configuration, names)
             .await
             .map(Response::Chapters),
+        Operation::Annotations(request) => annotations::execute(configuration, request)
+            .await
+            .map(Response::Annotations),
         Operation::Status { coverage, project } => {
             inspection::status(configuration, coverage, project.as_deref())
                 .await

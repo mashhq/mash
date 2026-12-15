@@ -5,6 +5,7 @@ use serde::Serialize;
 use std::{sync::LazyLock, time::Duration};
 use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
+pub mod annotations;
 pub mod archive;
 mod body;
 pub mod caller;

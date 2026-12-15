@@ -397,9 +397,29 @@ separate `mash index` process started from the dashboard's own executable; the
 dashboard process still never indexes. Service dependencies are provisioned
 through Compose, model downloads require `models install`, and memory
 backfill requires its explicit workflow.
-The dashboard assistant (Mashy) is the one place Mash calls a language model,
-and only when `[assistant]` names an OpenAI-compatible service and its key is
-set; a key alone never enables it. It is chat, not an agent: the model may
+Mash calls a language model only through its model client (`app/model.rs`,
+on Rig), from two places with the same guarantees: an opt-in service the
+configuration names, bounded single-attempt requests that are never retried
+by themselves, masked input, untrusted output that is schema-validated and
+citation-checked, and no tool that writes, runs commands, reads files or
+reaches the network. The dashboard assistant (Mashy) uses it only when
+`[assistant]` names an OpenAI-compatible service and its key is set; a key
+alone never enables it. Annotation uses it in the Mash service, only for a
+group the service's `[annotation]` table names (the service, the model, the
+key's environment variable, and per group a run size and monthly token
+limit), and only when the person starts a run after its estimate: the
+service reads each chat's dialogue by chapter within one budget, masked,
+asks once with a reply constrained by a generated JSON Schema, checks every
+claim and that its citation's quote is in a message of the chat (choices in
+the person's own), allows one correction naming the failing fields, and
+records what still fails as failed; nothing annotates in the background yet.
+Annotations are a derived cache kept by the chat's fingerprint, stale when
+it changes, never exported, deleted with a forgotten chat, and served
+through the scoped `annotations`, `annotation_facts` and `annotation_runs`
+analytical views; a new prompt or model is a new version, never an
+automatic re-spend. The dashboard only offers the controls (an estimate,
+start, progress, cancel) and relays them with its machine credential. Mashy
+is chat, not an agent: the model may
 write text or ask for a lookup from a fixed read-only list enforced in code
 (`search`, `list_chats`, `view`, `list_records`, typed `query_silver`
 requests that count messages by chat over a period, never its SQL form,
@@ -429,7 +449,7 @@ downloads or runs a model itself.
 Service checks must not migrate databases. Keep process liveness, schema
 compatibility and application readiness distinct. Persist action receipts before
 calling a supervisor, never retry ambiguous mutations automatically, and keep
-remote credentials server-side. History routes remain read-only, with two
+remote credentials server-side. History routes remain read-only, with three
 exceptions. `POST /api/records/review` records the person's review of a memory
 in the Needs you queue (keep, withdraw, this one holds, both hold, still
 holds). It takes only that typed decision, never record text, evidence, a
@@ -450,6 +470,12 @@ counts); a stale page is refused with a conflict and nothing is retried. A
 move is previewed first and its confirm names the preview, which the service
 refuses if the selection changed. The dashboard relays it with its machine
 credential to the service's `/v1/projects/change` or `/v1/records/move`.
+`POST /api/annotations/start` starts the service's annotation of a report's
+chats or of named chats, only with the token of the estimate the page showed
+(`/api/annotations/estimate`, which reads only); a changed selection is
+refused with a conflict. It and `/api/annotations/cancel` are held to the
+same origin, sign-in and place as a review, and relayed with the machine
+credential to `/v1/annotations/runs`.
 
 `dashboard/` holds the front end for `mash dash`, a local web
 dashboard (Beads mash-twg6; design mockup linked there). It uses Svelte 5, Vite,

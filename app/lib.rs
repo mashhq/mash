@@ -11,6 +11,10 @@ pub use mash_sync::history::analytics;
 pub use mash_sync::history::schema_version as postgres_schema_version;
 /// The service's usage log of history reads (the local one is [`usage`]).
 pub use mash_sync::history::usage as service_usage;
+/// What the service keeps of annotation runs and reads for them.
+pub mod annotation_history {
+    pub use mash_sync::history::{PlanRow, RunRow, RunTotals};
+}
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;

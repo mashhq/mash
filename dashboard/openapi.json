@@ -1358,14 +1358,28 @@
         ]
       },
       "AnalyticsBuilderGrain": {
-        "enum": [
-          "chats",
-          "messages",
-          "turns",
-          "tool_calls",
-          "sessions"
-        ],
-        "type": "string"
+        "oneOf": [
+          {
+            "enum": [
+              "chats",
+              "messages",
+              "turns",
+              "tool_calls",
+              "sessions"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "annotations",
+            "description": "Each chat's annotations, one row per annotator, version and content.",
+            "type": "string"
+          },
+          {
+            "const": "annotation_facts",
+            "description": "The claims annotations make, one row each, citing a message.",
+            "type": "string"
+          }
+        ]
       },
       "AnalyticsBuilderInspection": {
         "additionalProperties": false,
@@ -1732,6 +1746,345 @@
           "month"
         ],
         "type": "string"
+      },
+      "AnnotateCancel": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "AnnotateChat": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node"
+        ],
+        "type": "object"
+      },
+      "AnnotateReport": {
+        "additionalProperties": false,
+        "description": "A prepared report's scope and the period it was prepared for.",
+        "properties": {
+          "period": {
+            "$ref": "#/components/schemas/Period"
+          },
+          "scope": {
+            "$ref": "#/components/schemas/ReportScope"
+          }
+        },
+        "required": [
+          "scope",
+          "period"
+        ],
+        "type": "object"
+      },
+      "AnnotateRequest": {
+        "additionalProperties": false,
+        "description": "What to annotate: a report's chats in its period, or one chat.",
+        "properties": {
+          "chats": {
+            "description": "Chats named one by one, such as the one a chat's side panel shows.",
+            "items": {
+              "$ref": "#/components/schemas/AnnotateChat"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotateReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "retry_failed": {
+            "default": false,
+            "description": "Send the chats whose annotation failed before again.",
+            "type": "boolean"
+          },
+          "token": {
+            "default": null,
+            "description": "The estimate the person confirmed; only for starting.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "AnnotationEstimate": {
+        "description": "What a run over a selection would do and cost, before anything is sent.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/Annotator"
+          },
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_usd": {
+            "description": "Approximate cost in US dollars, when the service lists its prices.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "current": {
+            "description": "Chats already annotated by this version for their current content.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "excluded": {
+            "description": "Subagent chats and chats with no dialogue from the person: recorded\nas excluded, without a request.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed_before": {
+            "description": "Chats whose annotation failed for their current content; sent only\nwhen the selection asks to retry them.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "input_tokens": {
+            "description": "Estimated tokens, from the stored dialogue lengths.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "month_limit": {
+            "description": "Tokens this group may spend in the calendar month, if limited, and\nwhat its runs this month have spent.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "month_used": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "run_limit": {
+            "description": "Chats one run may send for this group.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selected": {
+            "description": "Chats the selection holds.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "description": "The host of the model service the chats' dialogue would be sent to.",
+            "type": "string"
+          },
+          "to_annotate": {
+            "description": "Chats a run would send to the model service.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "token": {
+            "description": "Names this estimate; starting a run must give it back, and is refused\nwhen the selection no longer gives the same estimate.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "annotator",
+          "annotator_version",
+          "model",
+          "service",
+          "selected",
+          "to_annotate",
+          "current",
+          "failed_before",
+          "excluded",
+          "input_tokens",
+          "output_tokens",
+          "run_limit",
+          "month_used"
+        ],
+        "type": "object"
+      },
+      "AnnotationRun": {
+        "description": "One run: what it was asked to do, how far it got and what it spent.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/Annotator"
+          },
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "done": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "estimated_cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "estimated_input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "estimated_output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "excluded": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "failed": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "finished_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "input_tokens": {
+            "description": "Tokens the service reported, and the approximate cost of them.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "message": {
+            "description": "Why it stopped early.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "model": {
+            "type": "string"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "planned": {
+            "description": "Chats it was to send, and those done, failed and excluded so far.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "service": {
+            "type": "string"
+          },
+          "started_at": {
+            "description": "Milliseconds since the epoch.",
+            "format": "int64",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/RunState"
+          }
+        },
+        "required": [
+          "id",
+          "state",
+          "annotator",
+          "annotator_version",
+          "model",
+          "service",
+          "started_at",
+          "planned",
+          "done",
+          "failed",
+          "excluded",
+          "estimated_input_tokens",
+          "estimated_output_tokens",
+          "input_tokens",
+          "output_tokens"
+        ],
+        "type": "object"
+      },
+      "AnnotationRunStatus": {
+        "description": "The group's run in progress, else its latest.",
+        "properties": {
+          "run": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationRun"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "Annotator": {
+        "description": "What writes a kind of annotation.",
+        "oneOf": [
+          {
+            "const": "chat_facets",
+            "description": "Goal, outcome, friction and choices, from the chat's dialogue.",
+            "type": "string"
+          }
+        ]
       },
       "Answer": {
         "description": "A tool's answer as an agent receives it: the structured reply and the text\nbeside it. `failed` covers tool errors and rejected arguments alike.",
@@ -3235,6 +3588,74 @@
         ],
         "type": "object"
       },
+      "ChatAnnotation": {
+        "description": "One chat's latest annotation.",
+        "properties": {
+          "annotator": {
+            "$ref": "#/components/schemas/Annotator"
+          },
+          "annotator_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "facts": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Fact"
+            },
+            "type": "array"
+          },
+          "model": {
+            "type": "string"
+          },
+          "reason": {
+            "description": "Why it failed or was excluded.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "written_at": {
+            "description": "Milliseconds since the epoch.",
+            "format": "int64",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "annotator",
+          "annotator_version",
+          "model",
+          "state",
+          "written_at"
+        ],
+        "type": "object"
+      },
+      "ChatAnnotations": {
+        "description": "One chat's annotation, if it has one.",
+        "properties": {
+          "annotation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ChatAnnotation"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "chat_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "chat_id"
+        ],
+        "type": "object"
+      },
       "ChatCatalogPage": {
         "additionalProperties": false,
         "properties": {
@@ -3733,6 +4154,25 @@
         ],
         "type": "object"
       },
+      "ChatParams2": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "ChatRef": {
         "additionalProperties": false,
         "properties": {
@@ -3947,6 +4387,26 @@
         ],
         "type": "object"
       },
+      "ChoiceKind": {
+        "description": "What kind of choice the person made or confirmed.",
+        "oneOf": [
+          {
+            "const": "design",
+            "description": "How something should look, read or behave for its users.",
+            "type": "string"
+          },
+          {
+            "const": "technology",
+            "description": "A language, library, tool, service or platform.",
+            "type": "string"
+          },
+          {
+            "const": "process",
+            "description": "How the work is done: steps, checks, order, conventions.",
+            "type": "string"
+          }
+        ]
+      },
       "Choices": {
         "description": "The pinned and hidden projects, each in the order the reader chose them.",
         "properties": {
@@ -4066,6 +4526,79 @@
           "saved_at"
         ],
         "type": "object"
+      },
+      "Claim": {
+        "description": "What one fact claims.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "category": {
+                "$ref": "#/components/schemas/Goal"
+              },
+              "facet": {
+                "const": "goal",
+                "type": "string"
+              }
+            },
+            "required": [
+              "facet",
+              "category"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "facet": {
+                "const": "outcome",
+                "type": "string"
+              },
+              "value": {
+                "$ref": "#/components/schemas/Outcome"
+              }
+            },
+            "required": [
+              "facet",
+              "value"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "facet": {
+                "const": "friction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "facet"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "facet": {
+                "const": "choice",
+                "type": "string"
+              },
+              "kind": {
+                "$ref": "#/components/schemas/ChoiceKind"
+              },
+              "subject": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "facet",
+              "kind",
+              "subject"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "ClientSummary": {
         "properties": {
@@ -6173,6 +6706,31 @@
         ],
         "type": "object"
       },
+      "Fact": {
+        "additionalProperties": false,
+        "description": "One claim about a chat, in one sentence, and the message it rests on\nwith the words of it that show it.",
+        "properties": {
+          "claim": {
+            "$ref": "#/components/schemas/Claim"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "claim",
+          "statement",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
       "Failure": {
         "description": "What a failed request answers with, whatever the route.",
         "properties": {
@@ -6925,6 +7483,25 @@
           "via"
         ],
         "type": "object"
+      },
+      "Goal": {
+        "description": "What the person set out to do in the chat.",
+        "enum": [
+          "build_feature",
+          "fix_bug",
+          "refactor",
+          "investigate",
+          "review",
+          "test",
+          "document",
+          "deploy_release",
+          "configure_tooling",
+          "research",
+          "plan_design",
+          "analyze_data",
+          "other"
+        ],
+        "type": "string"
       },
       "GroupCount": {
         "anyOf": [
@@ -9232,6 +9809,36 @@
           "windows"
         ],
         "type": "string"
+      },
+      "Outcome": {
+        "description": "Where the chat got to.",
+        "oneOf": [
+          {
+            "const": "done",
+            "description": "What was asked for was finished.",
+            "type": "string"
+          },
+          {
+            "const": "partly",
+            "description": "Some of it was finished.",
+            "type": "string"
+          },
+          {
+            "const": "abandoned",
+            "description": "The person dropped it.",
+            "type": "string"
+          },
+          {
+            "const": "blocked",
+            "description": "Something outside the chat stopped it.",
+            "type": "string"
+          },
+          {
+            "const": "unclear",
+            "description": "The chat does not show how it ended.",
+            "type": "string"
+          }
+        ]
       },
       "Page": {
         "properties": {
@@ -14094,6 +14701,29 @@
         ],
         "type": "string"
       },
+      "RunState": {
+        "description": "Where a run is.",
+        "oneOf": [
+          {
+            "enum": [
+              "running",
+              "finished",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "stopped",
+            "description": "It stopped before every chat was sent, for the reason given.",
+            "type": "string"
+          },
+          {
+            "const": "interrupted",
+            "description": "The service stopped while it ran.",
+            "type": "string"
+          }
+        ]
+      },
       "SampleMessage": {
         "additionalProperties": false,
         "properties": {
@@ -15842,6 +16472,31 @@
         ],
         "type": "string"
       },
+      "State": {
+        "description": "How an annotation stands against its chat now.",
+        "oneOf": [
+          {
+            "const": "current",
+            "description": "Written for the chat as it is now.",
+            "type": "string"
+          },
+          {
+            "const": "stale",
+            "description": "The chat changed since.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "The model's reply failed Mash's checks, or the request failed.",
+            "type": "string"
+          },
+          {
+            "const": "excluded",
+            "description": "Not sent: a subagent chat, or one with no dialogue from the person.",
+            "type": "string"
+          }
+        ]
+      },
       "Status": {
         "description": "Whether this dashboard has an assistant.",
         "properties": {
@@ -17381,6 +18036,288 @@
   },
   "openapi": "3.1.0",
   "paths": {
+    "/api/annotations/cancel": {
+      "post": {
+        "operationId": "postApiAnnotationsCancel",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotateCancel"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationRunStatus"
+                }
+              }
+            },
+            "description": "The group's run in progress, else its latest."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Stop a run after the chat it is sending."
+      }
+    },
+    "/api/annotations/chat": {
+      "get": {
+        "operationId": "getApiAnnotationsChat",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "node",
+            "schema": {
+              "default": null,
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChatAnnotations"
+                }
+              }
+            },
+            "description": "One chat's annotation, if it has one."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "One chat's latest annotation, masked."
+      }
+    },
+    "/api/annotations/estimate": {
+      "post": {
+        "operationId": "postApiAnnotationsEstimate",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotateRequest"
+              }
+            }
+          },
+          "description": "What to annotate: a report's chats in its period, or one chat.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationEstimate"
+                }
+              }
+            },
+            "description": "What a run over a selection would do and cost, before anything is sent."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "What annotating a report's chats, or one chat, would send and cost; nothing is sent. Reads only."
+      }
+    },
+    "/api/annotations/run": {
+      "get": {
+        "operationId": "getApiAnnotationsRun",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationRunStatus"
+                }
+              }
+            },
+            "description": "The group's run in progress, else its latest."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "The group's annotation run in progress, else its latest."
+      }
+    },
+    "/api/annotations/start": {
+      "post": {
+        "operationId": "postApiAnnotationsStart",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnnotateRequest"
+              }
+            }
+          },
+          "description": "What to annotate: a report's chats in its period, or one chat.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnnotationRunStatus"
+                }
+              }
+            },
+            "description": "The group's run in progress, else its latest."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Start annotating against an estimate the person confirmed: the service sends each chat once, checks and keeps what passes. Refused when the selection no longer gives that estimate."
+      }
+    },
     "/api/assistant": {
       "get": {
         "operationId": "getApiAssistant",

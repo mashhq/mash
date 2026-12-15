@@ -96,7 +96,7 @@ impl Embeddings {
 
 /// An authenticated inference service: HTTPS (HTTP only on loopback), no URL
 /// credentials, query or fragment, and a token named by an environment variable.
-pub(super) fn validate_service(url: &str, token_env: &str, service: &str) -> Result<(), AppError> {
+pub fn validate_service(url: &str, token_env: &str, service: &str) -> Result<(), AppError> {
     let url = reqwest::Url::parse(url)
         .map_err(|_| AppError::configuration(format!("invalid {service} service URL")))?;
     let loopback = matches!(url.host_str(), Some("localhost" | "127.0.0.1" | "[::1]"));

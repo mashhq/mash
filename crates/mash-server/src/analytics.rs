@@ -5,7 +5,7 @@ use axum::{
 };
 use mash_app::analytics;
 
-fn nodes(app: &App, identity: &Identity) -> Vec<String> {
+pub(super) fn nodes(app: &App, identity: &Identity) -> Vec<String> {
     app.nodes
         .current()
         .tokens

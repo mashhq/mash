@@ -14,6 +14,7 @@ use axum::response::{IntoResponse, Response};
 mod admin;
 mod admission;
 mod analytics;
+mod annotations;
 mod archive;
 mod attachments;
 mod chapters;
@@ -70,6 +71,8 @@ struct App {
     insights: Option<Arc<insights::Runtime>>,
     /// Where answered history reads are recorded.
     usage: usage::Recorder,
+    /// The annotation service and the runs in progress.
+    annotations: annotations::Annotations,
 }
 
 #[derive(serde::Serialize)]

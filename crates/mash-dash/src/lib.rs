@@ -22,6 +22,7 @@ use std::net::SocketAddr;
 use std::sync::Arc;
 
 mod access;
+mod annotations;
 pub(crate) use access::allowed_hosts;
 mod assets;
 mod assistant;
@@ -89,10 +90,10 @@ fn api() -> (Router<Arc<Dash>>, aide::openapi::OpenApi) {
         },
         ..Default::default()
     };
-    let router = project_changes::routes(insights::routes(project_choices::routes(
-        settings::routes(review::routes(history::routes(setup::routes(
-            assistant::routes(live::routes(summaries::routes(services::routes(
-                server::routes(aide::axum::ApiRouter::new()),
+    let router = annotations::routes(project_changes::routes(insights::routes(
+        project_choices::routes(settings::routes(review::routes(history::routes(
+            setup::routes(assistant::routes(live::routes(summaries::routes(
+                services::routes(server::routes(aide::axum::ApiRouter::new())),
             )))),
         )))),
     )))

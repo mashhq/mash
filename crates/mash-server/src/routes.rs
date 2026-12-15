@@ -9,6 +9,10 @@ use axum::Router;
 
 /// Every route, and the `OpenAPI` document `aide` derives from the handlers'
 /// own request and answer types.
+#[expect(
+    clippy::too_many_lines,
+    reason = "one table of every route keeps the service's surface in one place"
+)]
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     use aide::axum::routing::{get, post, post_with};
     use axum::Json;
@@ -68,6 +72,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/chat", post(chat_page))
         // What is read beside a chat: its chapters and its typed references.
         .merge(super::chapters::routes().merge(super::references::routes()))
+        .merge(super::annotations::routes())
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))

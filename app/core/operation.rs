@@ -28,6 +28,7 @@ impl Operation {
             Self::View { .. } | Self::ChatMessages { .. } | Self::ChatContext { .. } => "view",
             Self::Chapters { .. } => "chapters",
             Self::KeepChapterNames(_) => "chapter_names",
+            Self::Annotations(_) => "annotations",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
@@ -67,6 +68,7 @@ impl Operation {
             Self::Analytics(super::insights::Request::Document(request)) => request.writes(),
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
+            Self::Annotations(request) => request.writes(),
             Self::Analytics(
                 super::insights::Request::ReflectionSave(_)
                 | super::insights::Request::DocumentSection(_),

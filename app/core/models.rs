@@ -118,6 +118,8 @@ pub enum Operation {
     },
     /// Keep the summary and chapter names Mashy wrote for a chat.
     KeepChapterNames(crate::shared::protocol::chapters::ChapterNames),
+    /// Annotation through the service: estimate, run, progress, a chat's.
+    Annotations(super::annotations::Request),
     Status {
         coverage: Option<super::coverage::Scope>,
         /// The directory whose project's memory is reported; none reads no
@@ -216,6 +218,7 @@ pub enum Response {
     Search(SearchResponse),
     View(ViewResponse),
     Chapters(crate::shared::protocol::chapters::ChatChapters),
+    Annotations(super::annotations::Response),
     Status(Box<StatusResponse>),
     Installation(super::installation::Report),
     Doctor(super::doctor::Response),

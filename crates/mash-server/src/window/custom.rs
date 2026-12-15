@@ -44,6 +44,17 @@ pub(crate) fn fit_builder_catalog(
     client: Option<&Client>,
     catalog: &mut mash_app::analytics::builder::Catalog,
 ) {
+    // Protocols before 5 cannot decode the annotation grains.
+    if client.is_some_and(|client| client.protocol < 5) {
+        use mash_app::analytics::builder::Grain;
+        let old = |grain: &Grain| !matches!(grain, Grain::Annotations | Grain::AnnotationFacts);
+        catalog.grains.retain(old);
+        catalog.measures.retain(|measure| old(&measure.grain));
+        for field in &mut catalog.fields {
+            field.grains.retain(old);
+        }
+        catalog.fields.retain(|field| !field.grains.is_empty());
+    }
     if !reads_custom(client) {
         catalog.examples.retain(|example| {
             example.request.selection.as_ref().is_none_or(|selection| {

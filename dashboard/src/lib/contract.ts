@@ -4,6 +4,91 @@
  */
 
 export interface paths {
+    "/api/annotations/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop a run after the chat it is sending. */
+        post: operations["postApiAnnotationsCancel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One chat's latest annotation, masked. */
+        get: operations["getApiAnnotationsChat"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/estimate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** What annotating a report's chats, or one chat, would send and cost; nothing is sent. Reads only. */
+        post: operations["postApiAnnotationsEstimate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The group's annotation run in progress, else its latest. */
+        get: operations["getApiAnnotationsRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/annotations/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start annotating against an estimate the person confirmed: the service sends each chat once, checks and keeps what passes. Refused when the selection no longer gives that estimate. */
+        post: operations["postApiAnnotationsStart"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/assistant": {
         parameters: {
             query?: never;
@@ -1398,8 +1483,7 @@ export interface components {
             /** @constant */
             op: "not";
         };
-        /** @enum {string} */
-        AnalyticsBuilderGrain: "chats" | "messages" | "turns" | "tool_calls" | "sessions";
+        AnalyticsBuilderGrain: ("chats" | "messages" | "turns" | "tool_calls" | "sessions") | "annotations" | "annotation_facts";
         AnalyticsBuilderInspection: {
             advice: components["schemas"]["AnalyticsBuilderAdvice"][];
             grain: components["schemas"]["AnalyticsBuilderGrain"];
@@ -1494,6 +1578,151 @@ export interface components {
         };
         /** @enum {string} */
         AnalyticsBuilderTimeBucket: "day" | "week" | "month";
+        AnnotateCancel: {
+            id: string;
+        };
+        AnnotateChat: {
+            id: string;
+            node: string;
+        };
+        /** @description A prepared report's scope and the period it was prepared for. */
+        AnnotateReport: {
+            period: components["schemas"]["Period"];
+            scope: components["schemas"]["ReportScope"];
+        };
+        /** @description What to annotate: a report's chats in its period, or one chat. */
+        AnnotateRequest: {
+            /** @description Chats named one by one, such as the one a chat's side panel shows. */
+            chats?: components["schemas"]["AnnotateChat"][] | null;
+            report?: components["schemas"]["AnnotateReport"] | null;
+            /**
+             * @description Send the chats whose annotation failed before again.
+             * @default false
+             */
+            retry_failed: boolean;
+            /**
+             * @description The estimate the person confirmed; only for starting.
+             * @default null
+             */
+            token: string | null;
+        };
+        /** @description What a run over a selection would do and cost, before anything is sent. */
+        AnnotationEstimate: {
+            annotator: components["schemas"]["Annotator"];
+            /** Format: uint32 */
+            annotator_version: number;
+            /**
+             * Format: double
+             * @description Approximate cost in US dollars, when the service lists its prices.
+             */
+            cost_usd?: number | null;
+            /**
+             * Format: uint64
+             * @description Chats already annotated by this version for their current content.
+             */
+            current: number;
+            /**
+             * Format: uint64
+             * @description Subagent chats and chats with no dialogue from the person: recorded
+             *     as excluded, without a request.
+             */
+            excluded: number;
+            /**
+             * Format: uint64
+             * @description Chats whose annotation failed for their current content; sent only
+             *     when the selection asks to retry them.
+             */
+            failed_before: number;
+            /**
+             * Format: uint64
+             * @description Estimated tokens, from the stored dialogue lengths.
+             */
+            input_tokens: number;
+            model: string;
+            /**
+             * Format: uint64
+             * @description Tokens this group may spend in the calendar month, if limited, and
+             *     what its runs this month have spent.
+             */
+            month_limit?: number | null;
+            /** Format: uint64 */
+            month_used: number;
+            /** Format: uint64 */
+            output_tokens: number;
+            /**
+             * Format: uint64
+             * @description Chats one run may send for this group.
+             */
+            run_limit: number;
+            /**
+             * Format: uint64
+             * @description Chats the selection holds.
+             */
+            selected: number;
+            /** @description The host of the model service the chats' dialogue would be sent to. */
+            service: string;
+            /**
+             * Format: uint64
+             * @description Chats a run would send to the model service.
+             */
+            to_annotate: number;
+            /**
+             * @description Names this estimate; starting a run must give it back, and is refused
+             *     when the selection no longer gives the same estimate.
+             */
+            token: string;
+        };
+        /** @description One run: what it was asked to do, how far it got and what it spent. */
+        AnnotationRun: {
+            annotator: components["schemas"]["Annotator"];
+            /** Format: uint32 */
+            annotator_version: number;
+            /** Format: double */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            done: number;
+            /** Format: double */
+            estimated_cost_usd?: number | null;
+            /** Format: uint64 */
+            estimated_input_tokens: number;
+            /** Format: uint64 */
+            estimated_output_tokens: number;
+            /** Format: uint64 */
+            excluded: number;
+            /** Format: uint64 */
+            failed: number;
+            /** Format: int64 */
+            finished_at?: number | null;
+            id: string;
+            /**
+             * Format: uint64
+             * @description Tokens the service reported, and the approximate cost of them.
+             */
+            input_tokens: number;
+            /** @description Why it stopped early. */
+            message?: string | null;
+            model: string;
+            /** Format: uint64 */
+            output_tokens: number;
+            /**
+             * Format: uint64
+             * @description Chats it was to send, and those done, failed and excluded so far.
+             */
+            planned: number;
+            service: string;
+            /**
+             * Format: int64
+             * @description Milliseconds since the epoch.
+             */
+            started_at: number;
+            state: components["schemas"]["RunState"];
+        };
+        /** @description The group's run in progress, else its latest. */
+        AnnotationRunStatus: {
+            run?: components["schemas"]["AnnotationRun"] | null;
+        };
+        /** @description What writes a kind of annotation. */
+        Annotator: "chat_facets";
         /**
          * @description A tool's answer as an agent receives it: the structured reply and the text
          *     beside it. `failed` covers tool errors and rejected arguments alike.
@@ -2008,6 +2237,28 @@ export interface components {
             /** Format: int64 */
             updated_at?: number | null;
         };
+        /** @description One chat's latest annotation. */
+        ChatAnnotation: {
+            annotator: components["schemas"]["Annotator"];
+            /** Format: uint32 */
+            annotator_version: number;
+            /** @default [] */
+            facts: components["schemas"]["Fact"][];
+            model: string;
+            /** @description Why it failed or was excluded. */
+            reason?: string | null;
+            state: components["schemas"]["State"];
+            /**
+             * Format: int64
+             * @description Milliseconds since the epoch.
+             */
+            written_at: number;
+        };
+        /** @description One chat's annotation, if it has one. */
+        ChatAnnotations: {
+            annotation?: components["schemas"]["ChatAnnotation"] | null;
+            chat_id: string;
+        };
         ChatCatalogPage: {
             chats: components["schemas"]["Chat"][];
             /** Format: uint */
@@ -2157,6 +2408,11 @@ export interface components {
              */
             offset: number;
         };
+        ChatParams2: {
+            id: string;
+            /** @default null */
+            node: string | null;
+        };
         ChatRef: {
             chat_id: string;
             source_id: string;
@@ -2230,6 +2486,8 @@ export interface components {
             published?: components["schemas"]["Published2"] | null;
             status: components["schemas"]["JoinStatus"];
         };
+        /** @description What kind of choice the person made or confirmed. */
+        ChoiceKind: "design" | "technology" | "process";
         /** @description The pinned and hidden projects, each in the order the reader chose them. */
         Choices: {
             hidden: string[];
@@ -2262,6 +2520,24 @@ export interface components {
             source_id: string;
             statement: string;
             truncated: boolean;
+        };
+        /** @description What one fact claims. */
+        Claim: {
+            category: components["schemas"]["Goal"];
+            /** @constant */
+            facet: "goal";
+        } | {
+            /** @constant */
+            facet: "outcome";
+            value: components["schemas"]["Outcome"];
+        } | {
+            /** @constant */
+            facet: "friction";
+        } | {
+            /** @constant */
+            facet: "choice";
+            kind: components["schemas"]["ChoiceKind"];
+            subject: string;
         };
         ClientSummary: {
             agent: components["schemas"]["SetupAgent"];
@@ -2915,6 +3191,16 @@ export interface components {
             /** Format: int64 */
             revision: number;
         };
+        /**
+         * @description One claim about a chat, in one sentence, and the message it rests on
+         *     with the words of it that show it.
+         */
+        Fact: {
+            claim: components["schemas"]["Claim"];
+            message_id: string;
+            quote: string;
+            statement: string;
+        };
         /** @description What a failed request answers with, whatever the route. */
         Failure: {
             error: components["schemas"]["ErrorBody"];
@@ -3144,6 +3430,11 @@ export interface components {
             model: string | null;
             via: components["schemas"]["Via"];
         };
+        /**
+         * @description What the person set out to do in the chat.
+         * @enum {string}
+         */
+        Goal: "build_feature" | "fix_bug" | "refactor" | "investigate" | "review" | "test" | "document" | "deploy_release" | "configure_tooling" | "research" | "plan_design" | "analyze_data" | "other";
         GroupCount: number | components["schemas"]["Automatic"];
         Guidance: {
             content: string;
@@ -3882,6 +4173,8 @@ export interface components {
          * @enum {string}
          */
         Os: "macos" | "linux" | "windows";
+        /** @description Where the chat got to. */
+        Outcome: "done" | "partly" | "abandoned" | "blocked" | "unclear";
         Page: {
             next_cursor?: components["schemas"]["Cursor"] | null;
             /** Format: uint */
@@ -5496,6 +5789,8 @@ export interface components {
         Role: string;
         /** @enum {string} */
         Role2: "user" | "assistant";
+        /** @description Where a run is. */
+        RunState: ("running" | "finished" | "cancelled") | "stopped" | "interrupted";
         SampleMessage: {
             ref: components["schemas"]["MessageRef"];
             role: components["schemas"]["Role2"];
@@ -6025,6 +6320,8 @@ export interface components {
          * @enum {string}
          */
         Started: "interactive" | "headless";
+        /** @description How an annotation stands against its chat now. */
+        State: "current" | "stale" | "failed" | "excluded";
         /** @description Whether this dashboard has an assistant. */
         Status: {
             enabled: boolean;
@@ -6497,6 +6794,249 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    postApiAnnotationsCancel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotateCancel"];
+            };
+        };
+        responses: {
+            /** @description The group's run in progress, else its latest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationRunStatus"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiAnnotationsChat: {
+        parameters: {
+            query: {
+                id: string;
+                node?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One chat's annotation, if it has one. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChatAnnotations"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiAnnotationsEstimate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What to annotate: a report's chats in its period, or one chat. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotateRequest"];
+            };
+        };
+        responses: {
+            /** @description What a run over a selection would do and cost, before anything is sent. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationEstimate"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiAnnotationsRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group's run in progress, else its latest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationRunStatus"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiAnnotationsStart: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description What to annotate: a report's chats in its period, or one chat. */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnnotateRequest"];
+            };
+        };
+        responses: {
+            /** @description The group's run in progress, else its latest. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnnotationRunStatus"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
     getApiAssistant: {
         parameters: {
             query?: never;
