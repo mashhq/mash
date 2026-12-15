@@ -14,6 +14,8 @@ use std::collections::BTreeMap;
 pub(crate) mod build;
 pub(crate) mod cluster;
 pub(crate) mod embed;
+#[cfg(test)]
+mod evaluation;
 pub(crate) mod naming;
 pub(crate) mod update;
 

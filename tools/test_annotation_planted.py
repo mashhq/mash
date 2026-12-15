@@ -115,6 +115,25 @@ class PlantedTest(unittest.TestCase):
         self.assertEqual(report["topic"]["recall"], 0.0)
         self.assertEqual(report["goal"]["recall"], 1.0)
 
+    def test_topic_hierarchy_is_scored_by_work_and_area(self) -> None:
+        # Base topics by piece of work, one broad topic per area: perfect.
+        rows = []
+        for chat in self.truth:
+            rows.append(
+                {"chat_id": chat["chat_id"], "level": 0, "topic_id": chat["work"]}
+            )
+            rows.append(
+                {"chat_id": chat["chat_id"], "level": 1, "topic_id": chat["area"]}
+            )
+        report = annotation_planted.topic_recovery(self.truth, lambda _sql: rows)
+        self.assertEqual(report["0"]["work"]["purity"], 1.0)
+        self.assertEqual(report["1"]["area"]["recall"], 1.0)
+        # Every chat under one topic: pure for nothing, complete for all.
+        lumped = [{**row, "topic_id": "all"} for row in rows if row["level"] == 0]
+        report = annotation_planted.topic_recovery(self.truth, lambda _sql: lumped)
+        self.assertEqual(report["0"]["work"]["recall"], 1.0)
+        self.assertLess(report["0"]["work"]["purity"], 0.2)
+
 
 if __name__ == "__main__":
     unittest.main()

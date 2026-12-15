@@ -1,0 +1,250 @@
+//! The synthetic check of topics, Clio-style: planted chats whose phrases
+//! come from known subtopics of known areas (`tools/topic_planted.py
+//! plant`), embedded with the installed search model and built into a
+//! hierarchy, then the held-out fifth of the chats joining it as new
+//! phrases do. It writes what each phrase was given for
+//! `tools/topic_planted.py score`.
+//!
+//! Naming and grouping use the model service named by
+//! `MASH_TOPIC_EVAL_BASE_URL` and `MASH_TOPIC_EVAL_MODEL`, with its key in
+//! the environment variable `MASH_TOPIC_EVAL_KEY_ENV` names, when they are
+//! set. Otherwise they are stood in for without a model: a base topic is
+//! named after its most typical phrase and a neighbourhood is grouped by
+//! k-means over the names' vectors; the report says which ran.
+use super::build::{self, Halt, Phrase, Steps};
+use super::cluster;
+use super::embed::Embedder;
+use super::naming::{self, Group, Name, ToGroup, ToName};
+use mash_app::model::Endpoint;
+use mash_app::topic_history::PhraseKey;
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU64, Ordering};
+
+struct Service {
+    base_url: String,
+    model: String,
+    token: String,
+}
+
+fn service() -> Option<Service> {
+    let base_url = std::env::var("MASH_TOPIC_EVAL_BASE_URL").ok()?;
+    let model = std::env::var("MASH_TOPIC_EVAL_MODEL").ok()?;
+    let token = std::env::var(std::env::var("MASH_TOPIC_EVAL_KEY_ENV").ok()?).ok()?;
+    Some(Service {
+        base_url,
+        model,
+        token,
+    })
+}
+
+async fn stand_in_group(
+    embedder: &Embedder,
+    topics: Vec<ToGroup>,
+    want: usize,
+) -> Result<Vec<Group>, Halt> {
+    let vectors = embedder
+        .embed(topics.iter().map(|t| t.title.clone()).collect())
+        .await?;
+    let points: Vec<&[f32]> = vectors.iter().map(Vec::as_slice).collect();
+    let groups = cluster::kmeans(&points, want, &[], 11);
+    Ok(groups
+        .members
+        .iter()
+        .zip(&groups.centres)
+        .map(|(members, centre)| {
+            let typical = members
+                .iter()
+                .max_by(|a, b| {
+                    cluster::dot(&vectors[**a], centre)
+                        .total_cmp(&cluster::dot(&vectors[**b], centre))
+                })
+                .copied()
+                .unwrap_or(members[0]);
+            Group {
+                name: Name {
+                    title: format!("Around {}", topics[typical].title),
+                    description: format!("Chats around {}.", topics[typical].title),
+                },
+                members: members.iter().map(|m| topics[*m].id.clone()).collect(),
+            }
+        })
+        .collect())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires MASH_TEST_MODELS_DIR and MASH_TOPIC_EVAL_DIR from tools/topic_planted.py plant"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "one evaluation, read, built and written in order"
+)]
+async fn planted_topics_are_recovered_with_the_search_model() {
+    let models = std::env::var_os("MASH_TEST_MODELS_DIR").expect("MASH_TEST_MODELS_DIR");
+    let dir = std::path::PathBuf::from(
+        std::env::var_os("MASH_TOPIC_EVAL_DIR").expect("MASH_TOPIC_EVAL_DIR"),
+    );
+    let planted: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(dir.join("phrases.json")).unwrap()).unwrap();
+    let embedder = Embedder::of(
+        Some(std::path::Path::new(&models)),
+        &mash_app::config::Embeddings::default(),
+    )
+    .unwrap();
+    let (mut kept, mut held) = (Vec::new(), Vec::new());
+    for chat in &planted {
+        for phrase in chat["phrases"].as_array().unwrap() {
+            let key = PhraseKey {
+                node_id: "planted".into(),
+                chat_id: chat["chat_id"].as_str().unwrap().into(),
+                phrase: phrase.as_str().unwrap().into(),
+            };
+            if chat["held_out"].as_bool().unwrap_or(false) {
+                held.push(key);
+            } else {
+                kept.push(key);
+            }
+        }
+    }
+    let vectors = embedder
+        .embed(kept.iter().map(|k| k.phrase.clone()).collect())
+        .await
+        .unwrap();
+    let phrases: Vec<Phrase> = kept
+        .iter()
+        .zip(vectors)
+        .map(|(key, vector)| Phrase {
+            key: key.clone(),
+            vector,
+            previous: None,
+        })
+        .collect();
+    let model = service();
+    let requests = AtomicU64::new(0);
+    let tokens = AtomicU64::new(0);
+    let target = model.as_ref().map(|service| Endpoint {
+        base_url: &service.base_url,
+        token: &service.token,
+        model: &service.model,
+        reasoning_effort: None,
+    });
+    let steps = Steps {
+        embed: |texts: Vec<String>| embedder.embed(texts),
+        name: |tasks: Vec<ToName>| {
+            let endpoint = target.as_ref();
+            let (requests, tokens) = (&requests, &tokens);
+            async move {
+                let Some(endpoint) = endpoint else {
+                    return Ok(tasks
+                        .into_iter()
+                        .map(|task| {
+                            let title = task.phrases[0].clone();
+                            (
+                                task.id,
+                                Name {
+                                    description: format!("Chats about {title}."),
+                                    title,
+                                },
+                            )
+                        })
+                        .collect::<HashMap<_, _>>());
+                };
+                let mut names = HashMap::new();
+                for batch in tasks.chunks(naming::PER_REQUEST) {
+                    requests.fetch_add(1, Ordering::SeqCst);
+                    let written = naming::name(endpoint, 4000, batch)
+                        .await
+                        .map_err(|failed| Halt(failed.error.error.message))?;
+                    tokens.fetch_add(
+                        written.input_tokens.unwrap_or(0) + written.output_tokens.unwrap_or(0),
+                        Ordering::SeqCst,
+                    );
+                    if let Ok(named) = written.outcome {
+                        names.extend(named);
+                    }
+                }
+                Ok(names)
+            }
+        },
+        group: |topics: Vec<ToGroup>, want: usize| {
+            let endpoint = target.as_ref();
+            let (embedder, requests, tokens) = (&embedder, &requests, &tokens);
+            async move {
+                let Some(endpoint) = endpoint else {
+                    return stand_in_group(embedder, topics, want).await;
+                };
+                requests.fetch_add(1, Ordering::SeqCst);
+                let written = naming::group(endpoint, 8000, &topics, want)
+                    .await
+                    .map_err(|failed| Halt(failed.error.error.message))?;
+                tokens.fetch_add(
+                    written.input_tokens.unwrap_or(0) + written.output_tokens.unwrap_or(0),
+                    Ordering::SeqCst,
+                );
+                written.outcome.map_err(Halt)
+            }
+        },
+    };
+    let started = std::time::Instant::now();
+    let built = build::build("planted", &phrases, &[], 1, &steps)
+        .await
+        .unwrap();
+    let elapsed = started.elapsed().as_millis();
+    let by_id: HashMap<&str, &mash_app::topic_history::TopicRow> =
+        built.topics.iter().map(|t| (t.id.as_str(), t)).collect();
+    let rows: Vec<Value> = built
+        .placements
+        .iter()
+        .map(|(key, base, _)| {
+            let mut path = BTreeMap::new();
+            let mut at = by_id.get(base.as_str()).copied();
+            while let Some(topic) = at {
+                path.insert(topic.level.to_string(), topic.id.clone());
+                at = topic
+                    .parent_id
+                    .as_deref()
+                    .and_then(|p| by_id.get(p).copied());
+            }
+            json!({"chat_id": key.chat_id, "phrase": key.phrase, "path": path})
+        })
+        .collect();
+    let held_vectors = embedder
+        .embed(held.iter().map(|k| k.phrase.clone()).collect())
+        .await
+        .unwrap();
+    let bases: Vec<&mash_app::topic_history::TopicRow> =
+        built.topics.iter().filter(|t| t.level == 0).collect();
+    let held_rows: Vec<Value> = held
+        .iter()
+        .zip(&held_vectors)
+        .map(|(key, vector)| {
+            let best = bases
+                .iter()
+                .map(|t| (t.id.as_str(), cluster::dot(vector, &t.centroid)))
+                .max_by(|a, b| a.1.total_cmp(&b.1));
+            let joined = best
+                .filter(|(_, s)| *s >= super::update::JOIN)
+                .map(|(id, _)| id);
+            json!({"chat_id": key.chat_id, "phrase": key.phrase, "joined": joined,
+                   "similarity": best.map(|(_, s)| s)})
+        })
+        .collect();
+    let topics: Vec<Value> = built
+        .topics
+        .iter()
+        .map(|t| json!({"id": t.id, "level": t.level, "parent_id": t.parent_id, "title": t.title, "description": t.description}))
+        .collect();
+    let report = json!({
+        "naming": if model.is_some() { "model" } else { "stand-in without a model" },
+        "requests": requests.load(Ordering::SeqCst),
+        "tokens": tokens.load(Ordering::SeqCst),
+        "build_milliseconds": elapsed,
+        "phrases": rows,
+        "held_out": held_rows,
+        "topics": topics,
+    });
+    std::fs::write(
+        dir.join("assignments.json"),
+        serde_json::to_string_pretty(&report).unwrap(),
+    )
+    .unwrap();
+}

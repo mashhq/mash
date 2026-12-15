@@ -10,7 +10,9 @@ through the real pipeline (both passes), and recovery measured per facet.
     request   write the dashboard request that estimates or starts a run
               over them: DIR/request.json (start with --token)
     score     read their annotations (through `mash query`) and report what
-              was recovered per facet: DIR/planted-report.json
+              was recovered per facet, and how the topic hierarchy grouped
+              the chats by their piece of work and its area, per level:
+              DIR/planted-report.json
 
 Index DIR/sessions with a node configuration of its own and a service that
 holds no real history (a throwaway group), never into a real one: the chats
@@ -90,6 +92,18 @@ WORK = (
         ("technology", "Redis"),
     ),
 )
+# The broader area of each piece of work, for the topic hierarchy's levels
+# above its base topics.
+AREAS = {
+    "the invoice export": "billing",
+    "the billing module": "billing",
+    "a dark settings page": "interface",
+    "flaky upload tests": "quality",
+    "the release checklist": "delivery",
+    "the deploy pipeline": "delivery",
+    "the search ranking": "data",
+    "cache libraries": "data",
+}
 OUTCOMES = ("done", "partly", "abandoned", "blocked")
 ENDINGS = {
     "done": (
@@ -119,6 +133,7 @@ class Planted:
     goal: str
     outcome: str
     topics: tuple[str, ...]
+    work: str = ""
     friction: list[str] = field(default_factory=list)
     choices: list[tuple[str, str, str]] = field(default_factory=list)
     lines: list[dict[str, object]] = field(default_factory=list)
@@ -133,7 +148,7 @@ def plant(count: int, seed: int) -> list[Planted]:
     for number in range(count):
         work, goal, topics, snag, (kind, subject) = WORK[number % len(WORK)]
         outcome = OUTCOMES[chosen.randrange(len(OUTCOMES))]
-        chat = Planted(f"planted-{number:03d}", goal, outcome, topics)
+        chat = Planted(f"planted-{number:03d}", goal, outcome, topics, work)
         clock = 1_800_000_000 + number * 86_400
 
         def say(by: str, text: str, gap: int = 60, chat: Planted = chat) -> str:
@@ -196,6 +211,8 @@ def sessions(planted: Sequence[Planted], out: Path) -> None:
             "goal": chat.goal,
             "outcome": chat.outcome,
             "topics": list(chat.topics),
+            "work": chat.work,
+            "area": AREAS.get(chat.work, ""),
             "friction": chat.friction,
             "choices": [list(choice) for choice in chat.choices],
         }
@@ -268,6 +285,34 @@ def recovered(truth: Sequence[dict[str, object]], query: Query) -> dict[str, obj
     }
 
 
+def topic_recovery(
+    truth: Sequence[dict[str, object]], query: Query
+) -> dict[str, object]:
+    """How the topic hierarchy grouped the planted chats, per level: purity
+    (the share of chats under a topic whose most common planted piece of
+    work, or area, is theirs) and recall (per piece of work or area, the
+    share of its chats under the one topic holding most of them)."""
+    import topic_planted
+
+    ids = ",".join(literal(str(chat["chat_id"])) for chat in truth)
+    rows = query(
+        f"SELECT chat_id, level, topic_id FROM chat_topics WHERE chat_id IN ({ids})"
+    )
+    planted = {str(chat["chat_id"]): chat for chat in truth}
+    by_level: dict[str, dict[str, list[tuple[str, str]]]] = {}
+    for row in rows:
+        chat = planted[str(row["chat_id"])]
+        level = by_level.setdefault(str(row["level"]), {"work": [], "area": []})
+        level["work"].append((str(row["topic_id"]), str(chat.get("work", ""))))
+        level["area"].append((str(row["topic_id"]), str(chat.get("area", ""))))
+    return {
+        level: {
+            label: topic_planted.purity_recall(pairs) for label, pairs in labels.items()
+        }
+        for level, labels in sorted(by_level.items())
+    }
+
+
 def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
     import annotation_eval
 
@@ -302,9 +347,14 @@ def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
         )
         print(f"request for {len(chats)} planted chats in {out / 'request.json'}")
         return 0
-    report = recovered(truth, query or annotation_eval.mash_query(arguments.mash))
+    run = query or annotation_eval.mash_query(arguments.mash)
+    report = recovered(truth, run)
+    report["topic_hierarchy"] = topic_recovery(truth, run)
     annotation_eval.write_json(out / "planted-report.json", report)
     for facet, numbers in report.items():
+        if facet == "topic_hierarchy":
+            print(f"topics    {json.dumps(numbers)}")
+            continue
         print(
             f"{facet:9} recall {numbers['recall']}  ({numbers['recovered']}/{numbers['planted']}), beyond truth {numbers['beyond_truth']}"
         )
