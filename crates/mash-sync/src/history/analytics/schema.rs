@@ -32,6 +32,21 @@ pub fn schema() -> Schema {
             "source_id,chat_id,chapter,last_ordinal,messages,annotator_version,model,status,reason,written_at,ordinal,item,kind,value,subject,statement,message_id,cited_by,quote,node",
         ),
         (
+            "topics",
+            "Topics grouped from the topic phrases of chats' latest annotations (annotation_facts with facet topic), one row per topic with a selected chat under it. level 0 is a base topic, a group of similar phrases; each level above groups the one below (parent_id names the topic one level up; top is true for a topic without one, so a history with few topics may have one level only). title and description were written by the annotation service from the topic's phrases (null while it is unnamed: it was never named, or a chat its naming was shown was forgotten). chats counts the selected chats with a phrase under the topic, phrases those phrases. Group chats by topic through chat_topics. A derived cache: never exported, rebuilt by annotation runs as phrases change; a topic keeps its topic_id across rebuilds while it keeps most of its phrases.",
+            "topic_id,level,parent_id,title,description,top,chats,phrases,written_at",
+        ),
+        (
+            "chat_topics",
+            "One row per selected chat and topic it falls under, at every level: the base topics of its phrases and their ancestors. level, title, parent_id and top are the topic's (see topics); phrases counts the chat's phrases under it. Count distinct (source_id, chat_id) grouped by topic_id and title at one level (WHERE level = 1, or top) for chats by topic; join chats or other relations on (source_id, chat_id) to measure work by topic. Chats whose phrases are not yet placed are absent: read coverage field topic_hierarchy.",
+            "source_id,chat_id,level,topic_id,title,parent_id,top,phrases,node",
+        ),
+        (
+            "topic_phrases",
+            "The topic phrases of selected chats' latest annotations, one row each, with the base topic it was placed in (topic_id, null until the next annotation run places it) and its cosine similarity to that topic's centre.",
+            "source_id,chat_id,phrase,topic_id,similarity,added_at,node",
+        ),
+        (
             "annotation_runs",
             "The annotation runs the person started from the dashboard or their agent started for them (requested_by person or agent), by the machine that asked: what each planned (chats_planned) and estimated, what it did (chats_done, chats_failed, chats_excluded, and chapters_planned and chapters_done of chapter notes) and the tokens the model service reported, with approximate costs in US dollars where the service lists its prices. state is running, finished, cancelled, stopped (a request failed or a limit was reached) or interrupted (the service stopped). service is the model service's host.",
             "source_id,id,annotator,annotator_version,model,service,requested_by,state,started_at,finished_at,chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,chapters_planned,chapters_done,node",
@@ -73,7 +88,7 @@ pub fn schema() -> Schema {
         ),
         (
             "coverage",
-            "Coverage of derived and annotated fields: one row per selected chat and field (sessions, activity_spans, programs, references, annotations, chapter_notes, topics). For a derived field state is current when the service's current rule derived it, stale when an older rule did, missing when none has yet; version is the rule that derived it (0 for none) and current_version the service's. For annotations state comes from the chat's latest annotation (annotations.latest): current, stale (the chat changed since, or it was written by annotator version 1, from excerpts), failed or excluded, or missing when it has none; version is its annotator version and current_version 2. chapter_notes is current when the chat's chapter notes reach its last message, stale when it has grown past them, failed when a chapter's note failed, missing when it has none. topics is current when the latest annotation names topic phrases for the chat as it is, stale for content it no longer has, missing otherwise. Count states by field to say how much of a period an answer covers.",
+            "Coverage of derived and annotated fields: one row per selected chat and field (sessions, activity_spans, programs, references, annotations, chapter_notes, topics, topic_hierarchy). For a derived field state is current when the service's current rule derived it, stale when an older rule did, missing when none has yet; version is the rule that derived it (0 for none) and current_version the service's. For annotations state comes from the chat's latest annotation (annotations.latest): current, stale (the chat changed since, or it was written by annotator version 1, from excerpts), failed or excluded, or missing when it has none; version is its annotator version and current_version 2. chapter_notes is current when the chat's chapter notes reach its last message, stale when it has grown past them, failed when a chapter's note failed, missing when it has none. topics is current when the latest annotation names topic phrases for the chat as it is, stale for content it no longer has, missing otherwise. topic_hierarchy is current when every topic phrase of the latest annotation is placed in a topic, stale while some wait for the next annotation run to place them, missing when it names none; current_version 1. Count states by field to say how much of a period an answer covers.",
             "source_id,chat_id,field,state,version,current_version,node",
         ),
         (
@@ -151,7 +166,7 @@ fn kind(table: &str, field: &str) -> &'static str {
     match field {
         "started_at" | "completed_at" | "updated_at" | "created_at" | "recorded_at"
         | "effective_at" | "ended_at" | "first_saved_at" | "occurred_at" | "linked_at"
-        | "read_at" | "written_at" => "TIMESTAMP WITH TIME ZONE",
+        | "read_at" | "written_at" | "added_at" => "TIMESTAMP WITH TIME ZONE",
         // A usage event's id is a number; every other id is text.
         "id" if table == "usage" => "BIGINT",
         "duration_ms" if table == "activity_spans" => "BIGINT",
@@ -184,11 +199,14 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "messages"
         | "turns"
         | "tool_calls"
-        | "items" => "BIGINT",
-        "estimated_cost_usd" | "cost_usd" => "DOUBLE PRECISION",
+        | "items"
+        | "level"
+        | "chats"
+        | "phrases" => "BIGINT",
+        "estimated_cost_usd" | "cost_usd" | "similarity" => "DOUBLE PRECISION",
         "duration_ms" => "NUMERIC",
         "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"
-        | "opened" | "queried" | "latest" => "BOOLEAN",
+        | "opened" | "queried" | "latest" | "top" => "BOOLEAN",
         _ => "TEXT",
     }
 }

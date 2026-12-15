@@ -4,6 +4,7 @@ pub mod archive;
 pub mod chapters;
 pub mod coverage;
 pub mod references;
+pub mod topics;
 
 pub use crate::views::retrieval::Candidates;
 pub use crate::views::retrieval::Search;

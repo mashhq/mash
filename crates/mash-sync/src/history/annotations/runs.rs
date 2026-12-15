@@ -61,6 +61,7 @@ struct Stored {
     charged_cost_usd: Option<f64>,
     cost_estimated: bool,
     over_estimate: bool,
+    topics_message: Option<String>,
 }
 
 fn unsigned(value: i64) -> u64 {
@@ -105,6 +106,7 @@ impl TryFrom<Stored> for Run {
             charged_cost_usd: row.charged_cost_usd,
             cost_estimated: row.cost_estimated,
             over_estimate: row.over_estimate,
+            topics_message: row.topics_message,
         })
     }
 }
@@ -152,7 +154,7 @@ impl HistoryStore {
             "UPDATE mash.annotation_runs SET state=$3,chats_done=$4,chats_failed=$5,
                  chats_excluded=$6,input_tokens=$7,output_tokens=$8,cost_usd=$9,finished_at=$10,
                  message=$11,chapters_done=$12,requests=$13,reasoning_tokens=$14,
-                 charged_cost_usd=$15,cost_estimated=$16,over_estimate=$17
+                 charged_cost_usd=$15,cost_estimated=$16,over_estimate=$17,topics_message=$18
              WHERE group_id=$1 AND id=$2",
         )
         .bind(group)
@@ -172,6 +174,7 @@ impl HistoryStore {
         .bind(run.charged_cost_usd)
         .bind(run.cost_estimated)
         .bind(run.over_estimate)
+        .bind(run.topics_message.as_deref())
         .execute(&self.pool)
         .await
         .map_err(database)?;
@@ -193,7 +196,7 @@ impl HistoryStore {
                     chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,
                     estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,
                     message,chapters_planned,chapters_done,requested_by,requests,
-                    reasoning_tokens,charged_cost_usd,cost_estimated,over_estimate
+                    reasoning_tokens,charged_cost_usd,cost_estimated,over_estimate,topics_message
              FROM mash.annotation_runs WHERE group_id=$1 AND (requested_by='schedule')=$2
              ORDER BY started_at DESC,id DESC LIMIT 1",
         )

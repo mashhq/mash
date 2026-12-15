@@ -19,6 +19,9 @@ pub struct Selection {
     pub exporters: Option<Vec<String>>,
     pub sources: Option<Vec<String>>,
     pub exclude_subagents: bool,
+    /// Chats under any of these topics (`topics.topic_id`, at any level).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topics: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, schemars::JsonSchema)]
@@ -56,6 +59,7 @@ impl Selection {
             exporters: self.exporters.clone(),
             sources: self.sources.clone(),
             exclude_subagents: self.exclude_subagents,
+            topics: self.topics.clone(),
         }
     }
 
@@ -67,6 +71,17 @@ impl Selection {
                     .any(|name| !mash_model::provider::valid_exporter(name))
         }) {
             return Err(AppError::usage("invalid custom exporter selection"));
+        }
+        if self.topics.as_ref().is_some_and(|topics| {
+            topics.is_empty()
+                || topics.len() > 256
+                || topics
+                    .iter()
+                    .any(|id| id.len() != 16 || !id.bytes().all(|b| b.is_ascii_hexdigit()))
+        }) {
+            return Err(AppError::usage(
+                "choose between 1 and 256 topics, by their topic_id",
+            ));
         }
         if self.chats.is_some() && self.turns.is_some() {
             return Err(AppError::usage("select chats or turns, not both"));
@@ -110,6 +125,9 @@ pub struct QueryScope {
     pub exporters: Option<Vec<String>>,
     pub sources: Option<Vec<String>>,
     pub exclude_subagents: bool,
+    /// Chats under any of these topics (`topics.topic_id`, at any level).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub topics: Option<Vec<String>>,
 }
 
 impl QueryScope {
@@ -124,6 +142,7 @@ impl QueryScope {
             exporters: self.exporters.clone(),
             sources: self.sources.clone(),
             exclude_subagents: self.exclude_subagents,
+            topics: self.topics.clone(),
             ..Selection::default()
         }
     }

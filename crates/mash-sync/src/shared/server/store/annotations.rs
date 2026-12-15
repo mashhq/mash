@@ -379,11 +379,30 @@ impl Store {
                 }
             }
         }
+        // The topics of a current annotation; its phrases as kept, since a
+        // stale or failed one's may no longer be the chat's.
+        let mut topics = Vec::new();
+        if annotation
+            .as_ref()
+            .is_some_and(|annotation| annotation.state == State::Current)
+        {
+            topics = self
+                .history
+                .chat_topics(&scope.group_id, &input.node_id, &input.chat_id)
+                .await?;
+        }
+        for topic in &mut topics {
+            topic.phrase = responses.text(&topic.phrase);
+            for step in &mut topic.path {
+                step.title = step.title.as_deref().map(|title| responses.text(title));
+            }
+        }
         Ok(ChatAnnotation {
             chat_id: input.chat_id.clone(),
             annotation,
             chapters,
             summary,
+            topics,
         })
     }
 

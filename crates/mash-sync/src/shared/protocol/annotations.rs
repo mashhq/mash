@@ -129,6 +129,10 @@ pub struct Estimate {
     /// when earlier replies of this model measured more than the reply alone.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_per_request: Option<u64>,
+    /// What the run would do of the group's topics after its chats; its
+    /// tokens are in the totals above.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topics: Option<super::topics::Estimate>,
 }
 
 /// Who asked for a run.
@@ -266,6 +270,10 @@ pub struct Run {
     /// a new estimate covers the rest.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub over_estimate: bool,
+    /// Why the group's topics were not brought up to date after its chats,
+    /// if they were not.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub topics_message: Option<String>,
 }
 
 /// The group's run in progress, else its latest, and whether the group may
@@ -412,4 +420,8 @@ pub struct ChatAnnotation {
     /// for stand.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub summary: Vec<SummarySentence>,
+    /// The topic phrases of its latest annotation and the topics each falls
+    /// under, while that annotation is current.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub topics: Vec<super::topics::ChatTopic>,
 }

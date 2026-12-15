@@ -235,6 +235,12 @@ impl Store {
         self
     }
 
+    /// Where the service's models are, if it was given them, and how it
+    /// embeds: what topics embed their phrases with.
+    pub fn embedding(&self) -> (Option<&std::path::Path>, &crate::config::Embeddings) {
+        (self.models.as_deref(), &self.embeddings)
+    }
+
     async fn heads(&self, group: &str) -> Result<BTreeMap<String, Head>, AppError> {
         self.history.heads(group).await
     }

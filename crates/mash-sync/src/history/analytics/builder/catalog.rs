@@ -3,7 +3,7 @@ use super::{Advice, AggregateOp, Catalog, Grain, MeasureDefinition, TimeBucket, 
 pub fn catalog() -> Catalog {
     Catalog {
         version: 1,
-        grains: vec![Grain::Chats, Grain::Messages, Grain::Turns, Grain::ToolCalls, Grain::Sessions, Grain::Annotations, Grain::AnnotationFacts],
+        grains: vec![Grain::Chats, Grain::Messages, Grain::Turns, Grain::ToolCalls, Grain::Sessions, Grain::Annotations, Grain::AnnotationFacts, Grain::ChatTopics],
         fields: fields::definitions(),
         measures: definitions(),
         aggregate_ops: vec![AggregateOp::Count, AggregateOp::CountDistinct, AggregateOp::Sum, AggregateOp::Mean, AggregateOp::Min, AggregateOp::Max, AggregateOp::Percentile],
@@ -19,7 +19,7 @@ pub fn catalog() -> Catalog {
     reason = "the flat measure catalogue keeps each measure's grain, unit and coverage meaning together"
 )]
 pub(super) fn definitions() -> Vec<MeasureDefinition> {
-    use Grain::{AnnotationFacts, Annotations, Messages, Sessions, ToolCalls, Turns};
+    use Grain::{AnnotationFacts, Annotations, ChatTopics, Messages, Sessions, ToolCalls, Turns};
     let definitions = [
         (
             "prompts",
@@ -181,6 +181,13 @@ pub(super) fn definitions() -> Vec<MeasureDefinition> {
             "choices",
             "Design, technology and process choices the person made or confirmed, from chats' latest current annotations, each citing the person's message. Group by value (the kind) and subject.",
             "Chats not annotated, or whose annotation is stale, failed or excluded, contribute none; report annotated_chats beside it.",
+        ),
+        (
+            "topic_chats",
+            ChatTopics,
+            "chats",
+            "Chats under a topic: group by topic (with topic_id, since names need not be unique) and filter topic_level, or topic_top for the broadest topics, so each chat counts once per topic at one level.",
+            "Only chats whose annotation names topic phrases placed in a topic count; phrases wait for the next annotation run to be placed. Read coverage topic_hierarchy for how many are.",
         ),
     ];
     definitions

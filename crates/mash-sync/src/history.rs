@@ -36,6 +36,10 @@ mod rows;
 mod search;
 mod starting;
 mod tool_activity;
+mod topics;
+pub use topics::{
+    HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicName, TopicRow, chat_key,
+};
 mod transcript;
 mod turns;
 pub mod usage;

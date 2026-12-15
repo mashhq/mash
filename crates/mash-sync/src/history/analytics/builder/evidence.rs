@@ -97,6 +97,7 @@ fn matching_rows(
         let mut rows = request.clone();
         let row_id = match grain {
             Grain::Chats | Grain::Annotations => "chat_id",
+            Grain::ChatTopics => "topic_id",
             Grain::Messages => "message_id",
             Grain::Turns => "turn_id",
             Grain::ToolCalls => "tool_id",
@@ -133,7 +134,7 @@ fn activity(
     selected: &[&measures::Compiled],
 ) -> Result<Expr, AppError> {
     Ok(match grain {
-        Grain::Chats | Grain::Turns => fields::expression("updated_at", grain)?,
+        Grain::Chats | Grain::Turns | Grain::ChatTopics => Expr::col(("c", "updated_at")),
         Grain::Messages => fields::expression("created_at", grain)?,
         Grain::Sessions => fields::expression("ended_at", grain)?,
         Grain::Annotations | Grain::AnnotationFacts => fields::expression("written_at", grain)?,

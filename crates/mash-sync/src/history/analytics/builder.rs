@@ -27,6 +27,7 @@ mod sessions;
 mod tests;
 #[cfg(test)]
 mod tool_tests;
+mod topic_fields;
 mod types;
 mod validate;
 

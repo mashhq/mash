@@ -15,6 +15,8 @@ pub enum Grain {
     Annotations,
     /// The claims annotations make, one row each, citing a message.
     AnnotationFacts,
+    /// Each chat's topics, one row per chat and topic at every level.
+    ChatTopics,
 }
 
 impl Grain {
@@ -28,6 +30,7 @@ impl Grain {
             Self::Sessions => "sessions",
             Self::Annotations => "annotations",
             Self::AnnotationFacts => "annotation_facts",
+            Self::ChatTopics => "chat_topics",
         }
     }
 }

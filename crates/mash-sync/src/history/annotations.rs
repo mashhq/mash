@@ -413,5 +413,5 @@ pub(super) async fn forget_annotations(
             .await
             .map_err(database)?;
     }
-    Ok(())
+    super::topics::forget_topics(connection, identity, chat).await
 }

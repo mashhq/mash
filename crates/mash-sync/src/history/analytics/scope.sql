@@ -16,6 +16,10 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR (c.agent='custom' AND split_part(c.id,':',2) IN
                (SELECT jsonb_array_elements_text($2->'selection'->'exporters'))))
       AND (NOT coalesce(($2->'selection'->>'exclude_subagents')::boolean,false) OR NOT c.is_subagent)
+      AND ($2->'selection'->'topics' IS NULL OR $2->'selection'->'topics'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_analytics_v1.chat_topics t
+                      WHERE (t.group_id,t.node_id,t.chat_id)=(c.group_id,c.node_id,c.id)
+                        AND t.topic_id IN (SELECT jsonb_array_elements_text($2->'selection'->'topics'))))
       AND ($2->'selection'->'chats' IS NULL OR $2->'selection'->'chats'='null'::jsonb
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'chats') ref
                       WHERE ref->>'source_id'=c.source_id AND ref->>'chat_id'=c.id))
@@ -207,6 +211,21 @@ WITH mash_query_nodes AS MATERIALIZED (
            s.node_id AS node
     FROM mash_analytics_v1.chat_summaries s JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(s.source_id,s.chat_id)
+), mash_query_data_topic_phrases AS NOT MATERIALIZED (
+    SELECT p.source_id,p.chat_id,p.phrase,p.topic_id,p.similarity,p.added_at,p.node_id AS node
+    FROM mash_analytics_v1.topic_phrases p JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(p.source_id,p.chat_id)
+), mash_query_data_chat_topics AS NOT MATERIALIZED (
+    SELECT t.source_id,t.chat_id,t.level,t.topic_id,t.title,t.parent_id,t.top,t.phrases,
+           t.node_id AS node
+    FROM mash_analytics_v1.chat_topics t JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(t.source_id,t.chat_id)
+), mash_query_data_topics AS NOT MATERIALIZED (
+    -- The topics of the selected chats, counted over them alone.
+    SELECT t.topic_id,t.level,t.parent_id,t.title,t.description,t.top,s.chats,s.phrases,t.written_at
+    FROM mash_analytics_v1.topics t
+    JOIN (SELECT topic_id,count(*) AS chats,sum(phrases)::bigint AS phrases
+          FROM mash_query_data_chat_topics GROUP BY topic_id) s USING (topic_id)
 ), mash_query_data_annotation_runs AS NOT MATERIALIZED (
     -- The runs the selected machines asked for, started in the selected
     -- period; other selections do not apply to them.
