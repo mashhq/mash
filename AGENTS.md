@@ -138,7 +138,8 @@ this to another agent.
   connectors or connector ingress. Slack, Obsidian, and other
   non-agent content are outside the product boundary.
 - The service keeps a usage log of the history reads it answers (search,
-  view, chat pages, chat and memory lists), naming the caller from optional
+  view, chat pages, chat and memory lists, and analytics requests by measure,
+  relation and window with no text), naming the caller from optional
   headers no client is required to send, in its own table beside history:
   never exported, searched or replayed, kept 90 days (`[usage]`), deleted
   with a forgotten chat (events naming it or made from it) or memory and by

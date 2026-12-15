@@ -324,7 +324,19 @@ are not sent. The dashboard relays these routes at `/api/annotations/*`.
 The service records each history read it answers, once, at its route:
 `/v1/search` (`search`), `/v1/view` (`view`), `/v1/chat` (`read_chat`),
 `/v1/chats` (`list_chats`), `/v1/records` (`list_records`), `/v1/record`
-(`get_record`) and `/v1/records/recall` (`recall_records`). As-you-type
+(`get_record`) and `/v1/records/recall` (`recall_records`), and each
+analytics request: `/v1/analytics/builder/query` (`analytics_measures`),
+`/v1/analytics/query` (`analytics_query`) and `/v1/analytics/source`
+(`analytics_source`, the scoped history reports and reflections read their
+facts from). An analytics event keeps no text: its `parameters` name the
+grain, measures, aggregates and groupings, or the relations a SQL statement
+reads (`tables`, null when it does not parse), and the window (`all`, or
+`start`, `end` and `days`) and whether chats were narrowed beyond it;
+`result_count` is its rows (a source's chats) and `latency_ms` its time.
+`SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
+'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
+table to add next. Requests to the Insights runtime pass through unread and
+are not recorded. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody

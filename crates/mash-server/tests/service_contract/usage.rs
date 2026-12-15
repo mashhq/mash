@@ -4,6 +4,8 @@
 //! unreadable caller is ignored, never refused. Forgetting the chat removes
 //! every event that named it, and clearing removes the group's log. A recall
 //! that returns another machine's record names that machine, not the asker.
+//! An analytics request is recorded by what it read and its window, never
+//! its text; it names no chat, so a forget keeps it.
 use super::*;
 use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
 use mash_model::caller::{
@@ -27,7 +29,7 @@ fn query(sql: &str) -> Query {
 async fn events(service: &Service, expected: usize) -> Vec<Vec<Scalar>> {
     let request = query(
         "SELECT operation,caller,client,client_version,mash_version,caller_session,query,outcome,result_count,call_id
-         FROM usage ORDER BY id",
+         FROM usage WHERE operation NOT LIKE 'analytics%' ORDER BY id",
     );
     for _ in 0..100 {
         let result: ResultSet = service.json("analytics/query", FIRST, &request).await;
@@ -137,12 +139,32 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
     assert_eq!(unreadable.status(), StatusCode::OK);
 
     assert_eq!(events(&service, 3).await, recorded());
+    // Reading the log is itself an analytics request: logged by the
+    // relations it read, without its statement.
+    let analytics: ResultSet = service
+        .json(
+            "analytics/query",
+            FIRST,
+            &query(
+                "SELECT parameters,outcome,query FROM usage WHERE operation='analytics_query' ORDER BY id LIMIT 1",
+            ),
+        )
+        .await;
+    let Scalar::Text(parameters) = &analytics.rows[0][0] else {
+        panic!("parameters are text: {analytics:?}")
+    };
+    let parameters: Value = serde_json::from_str(parameters).unwrap();
+    assert_eq!(
+        parameters,
+        json!({"kind":"sql","tables":["usage"],"window":"all","narrowed":false})
+    );
+    assert_eq!(analytics.rows[0][1..], [text("ok"), Scalar::Null]);
     // Another group's machine sees none of them.
     let other: ResultSet = service
         .json(
             "analytics/query",
             OTHER,
-            &query("SELECT count(*) FROM usage"),
+            &query("SELECT count(*) FROM usage WHERE operation NOT LIKE 'analytics%'"),
         )
         .await;
     assert_eq!(other.rows, vec![vec![Scalar::Integer(0)]]);
@@ -156,7 +178,7 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
         .json(
             "analytics/query",
             FIRST,
-            &query("SELECT count(*) FROM usage"),
+            &query("SELECT count(*) FROM usage WHERE operation NOT LIKE 'analytics%'"),
         )
         .await;
     assert_eq!(left.rows, vec![vec![Scalar::Integer(0)]]);
@@ -165,7 +187,11 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
     let _: Value = service.json("chats", FIRST, &json!({})).await;
     events(&service, 1).await;
     let cleared: Value = service.json("usage/clear", SECOND, &json!({})).await;
-    assert_eq!(cleared["deleted"], 1);
+    assert!(
+        cleared["deleted"]
+            .as_u64()
+            .is_some_and(|deleted| deleted > 1)
+    );
     service.cleanup().await;
 }
 

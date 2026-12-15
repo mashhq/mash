@@ -101,7 +101,7 @@ Mash keeps two logs of how it is used, and neither holds message text:
 
 | | Usage log on this computer | [The service's log of history reads](#the-services-log-of-history-reads) |
 | --- | --- | --- |
-| Records | Every command and tool call made on this computer, including ones that failed before reaching the service, and each search's final ranking with its scores. | The history reads the service answered, from every machine connected to it. |
+| Records | Every command and tool call made on this computer, including ones that failed before reaching the service, and each search's final ranking with its scores. | The history reads the service answered, from every machine connected to it, and its analytics requests by measure, relation and period, never their text. |
 | Kept in | `usage.sqlite3` on this computer; it never leaves it. | The service's history database, beside your history. |
 | Read with | Any SQLite tool. | `mash query --sql`, through the `usage` and `usage_results` views. |
 | Kept for | 90 days. | 90 days. |

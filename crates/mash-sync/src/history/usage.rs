@@ -34,6 +34,12 @@ pub enum Operation {
     ListRecords,
     GetRecord,
     RecallRecords,
+    /// Builder measures and aggregates.
+    AnalyticsMeasures,
+    /// SQL over the analytical relations.
+    AnalyticsQuery,
+    /// The scoped history reports and reflections take their facts from.
+    AnalyticsSource,
 }
 
 impl Operation {
@@ -47,6 +53,9 @@ impl Operation {
             Self::ListRecords => "list_records",
             Self::GetRecord => "get_record",
             Self::RecallRecords => "recall_records",
+            Self::AnalyticsMeasures => "analytics_measures",
+            Self::AnalyticsQuery => "analytics_query",
+            Self::AnalyticsSource => "analytics_source",
         }
     }
 }

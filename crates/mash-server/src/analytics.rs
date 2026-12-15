@@ -1,9 +1,11 @@
+use super::usage::{Asking, Read};
 use super::{ApiError, App, Identity};
 use axum::{
     Json,
     extract::{Extension, State, rejection::JsonRejection},
 };
 use mash_app::analytics;
+use mash_app::service_usage::Operation;
 
 pub(super) fn nodes(app: &App, identity: &Identity) -> Vec<String> {
     app.nodes
@@ -15,11 +17,37 @@ pub(super) fn nodes(app: &App, identity: &Identity) -> Vec<String> {
         .collect()
 }
 
+/// A read of analytics: its kind, measures or relations and window, never
+/// its text, so the log shows which questions are slow.
+fn analytics_read(operation: Operation, parameters: serde_json::Value) -> Read {
+    let mut read = Read::new(operation);
+    read.parameters = parameters;
+    read
+}
+
 pub(super) async fn source(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
     client: Option<Extension<super::window::Client>>,
+    asking: Asking,
     Json(input): Json<analytics::SourceQuery>,
+) -> Result<Json<analytics::Dataset>, ApiError> {
+    let read = analytics_read(
+        Operation::AnalyticsSource,
+        analytics::logged::source_parameters(&input),
+    );
+    let answer = source_answer(&app, &identity, client, input).await;
+    asking.answered(&app, &identity, read, &answer, |dataset| {
+        (super::reads::count(dataset.chats.len()), Vec::new())
+    });
+    answer
+}
+
+async fn source_answer(
+    app: &App,
+    identity: &Identity,
+    client: Option<Extension<super::window::Client>>,
+    input: analytics::SourceQuery,
 ) -> Result<Json<analytics::Dataset>, ApiError> {
     super::window::require_custom(
         client.as_deref(),
@@ -34,7 +62,7 @@ pub(super) async fn source(
     let mut result = app
         .store
         .history()
-        .analytics_source(&identity, &nodes(&app, &identity), &input)
+        .analytics_source(identity, &nodes(app, identity), &input)
         .await?;
     super::window::require_custom(
         client.as_deref(),
@@ -89,14 +117,24 @@ pub(super) async fn schema() -> Json<analytics::Schema> {
 pub(super) async fn query(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    asking: Asking,
     Json(input): Json<analytics::Query>,
 ) -> Result<Json<analytics::ResultSet>, ApiError> {
-    Ok(Json(
-        app.store
-            .history()
-            .analyze(&identity, &nodes(&app, &identity), &input)
-            .await?,
-    ))
+    let read = analytics_read(
+        Operation::AnalyticsQuery,
+        analytics::logged::query_parameters(&input),
+    );
+    let answer = app
+        .store
+        .history()
+        .analyze(&identity, &nodes(&app, &identity), &input)
+        .await
+        .map(Json)
+        .map_err(ApiError::from);
+    asking.answered(&app, &identity, read, &answer, |result| {
+        (super::reads::count(result.rows.len()), Vec::new())
+    });
+    answer
 }
 
 pub(super) async fn builder_catalog(
@@ -135,15 +173,25 @@ pub(super) async fn builder_inspect(
 pub(super) async fn builder_query(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    asking: Asking,
     input: Result<Json<analytics::builder::Request>, JsonRejection>,
 ) -> Result<Json<analytics::BuilderResponse>, ApiError> {
     let input = builder_request(input)?;
-    Ok(Json(
-        app.store
-            .history()
-            .analyze_builder(&identity, &nodes(&app, &identity), input)
-            .await?,
-    ))
+    let read = analytics_read(
+        Operation::AnalyticsMeasures,
+        analytics::logged::builder_parameters(&input),
+    );
+    let answer = app
+        .store
+        .history()
+        .analyze_builder(&identity, &nodes(&app, &identity), input)
+        .await
+        .map(Json)
+        .map_err(ApiError::from);
+    asking.answered(&app, &identity, read, &answer, |response| {
+        (super::reads::count(response.result.rows.len()), Vec::new())
+    });
+    answer
 }
 
 #[cfg(test)]
