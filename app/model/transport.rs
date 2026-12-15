@@ -1,4 +1,5 @@
 //! Rig's provider wires on Mash's bounded, single-attempt HTTP client.
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -13,6 +14,45 @@ pub(super) struct Transport {
     pub(super) timeout: Duration,
     pub(super) max_request: usize,
     pub(super) max_response: usize,
+    /// What the service said the exchange cost, read from its reply.
+    pub(super) accounting: Arc<Mutex<Option<Accounting>>>,
+}
+
+/// What a service reports of an exchange beyond Rig's token counts: the
+/// amount it charged (`usage.cost`, which `OpenRouter` returns in its
+/// dollar-denominated credits on every reply) and the reasoning tokens
+/// among the completion tokens.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Accounting {
+    pub charged_usd: Option<f64>,
+    pub reasoning_tokens: Option<u64>,
+}
+
+#[derive(serde::Deserialize)]
+struct Body {
+    usage: Option<Usage>,
+}
+
+#[derive(serde::Deserialize)]
+struct Usage {
+    cost: Option<f64>,
+    completion_tokens_details: Option<Details>,
+}
+
+#[derive(serde::Deserialize)]
+struct Details {
+    reasoning_tokens: Option<u64>,
+}
+
+/// The accounting in a reply's body, when it has any.
+fn accounting(body: &[u8]) -> Option<Accounting> {
+    let usage = serde_json::from_slice::<Body>(body).ok()?.usage?;
+    Some(Accounting {
+        charged_usd: usage.cost.filter(|cost| cost.is_finite() && *cost >= 0.0),
+        reasoning_tokens: usage
+            .completion_tokens_details
+            .and_then(|details| details.reasoning_tokens),
+    })
 }
 
 fn too_large() -> Error {
@@ -30,10 +70,14 @@ impl HttpClientExt for Transport {
         async move {
             let response = transport.send_streaming(request).await?;
             let (parts, mut stream) = response.into_parts();
+            let kept = transport.accounting.clone();
             let body: LazyBody = Box::pin(async move {
                 let mut bytes = Vec::new();
                 while let Some(chunk) = stream.next().await {
                     bytes.extend_from_slice(&chunk?);
+                }
+                if let Ok(mut kept) = kept.lock() {
+                    *kept = accounting(&bytes);
                 }
                 Ok(Bytes::from(bytes))
             });
@@ -114,10 +158,25 @@ impl HttpClientExt for Transport {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::{
-        Arc,
-        atomic::{AtomicUsize, Ordering},
-    };
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    #[test]
+    fn a_charged_cost_and_reasoning_are_read_where_the_service_reports_them() {
+        let body = br#"{"usage":{"prompt_tokens":194,"completion_tokens":40,"cost":0.0012,"completion_tokens_details":{"reasoning_tokens":30}}}"#;
+        assert_eq!(
+            accounting(body),
+            Some(Accounting {
+                charged_usd: Some(0.0012),
+                reasoning_tokens: Some(30)
+            })
+        );
+        assert_eq!(
+            accounting(br#"{"usage":{"prompt_tokens":1,"cost":-1}}"#),
+            Some(Accounting::default())
+        );
+        assert_eq!(accounting(br#"{"choices":[]}"#), None);
+        assert_eq!(accounting(b"not json"), None);
+    }
 
     #[tokio::test]
     async fn oversized_replies_are_stopped_and_never_resent() {
@@ -141,6 +200,7 @@ mod tests {
             timeout: Duration::from_secs(5),
             max_request: 128,
             max_response: 8,
+            accounting: Arc::default(),
         };
         let request = Request::post(format!("http://{address}/"))
             .body(Bytes::new())

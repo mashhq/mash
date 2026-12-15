@@ -14,4 +14,5 @@ mod wire;
 pub use client::CLIENT;
 pub use completion::{section, stream, text};
 pub use structured::{Endpoint, Failed, Failure, Limits, Reply, structured};
+pub use transport::Accounting;
 pub use wire::{Call, Completion, Definition, Function, Message, Tool};

@@ -25,12 +25,15 @@ pub struct Limits {
     pub max_response: usize,
 }
 
-/// What came back: the reply's text and the tokens the service reported.
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// What came back: the reply's text, the tokens the service reported and,
+/// where it reports them, what it charged and how many of the output
+/// tokens were reasoning.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Reply {
     pub text: String,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
+    pub accounting: super::transport::Accounting,
 }
 
 /// Why a request failed, as a caller decides what it means for the work
@@ -89,13 +92,12 @@ async fn structured_inner(
     limits: Limits,
 ) -> Result<Reply, (Failure, AppError)> {
     let unanswered = |error: AppError| (Failure::Unanswered, error);
-    let model = super::completion::model(
-        endpoint.base_url,
-        endpoint.token,
-        endpoint.model,
+    let transport =
         super::completion::transport(limits.timeout, limits.max_request, limits.max_response)
-            .map_err(unanswered)?,
-    );
+            .map_err(unanswered)?;
+    let accounting = transport.accounting.clone();
+    let model =
+        super::completion::model(endpoint.base_url, endpoint.token, endpoint.model, transport);
     let mut additional = serde_json::json!({"stream": false});
     if let Some(reasoning) = endpoint.reasoning_effort {
         additional["reasoning_effort"] = serde_json::to_value(reasoning)
@@ -146,5 +148,10 @@ async fn structured_inner(
         text: AssistantContent::concat_text(&response.choice),
         input_tokens: response.usage.input_tokens,
         output_tokens: response.usage.output_tokens,
+        accounting: accounting
+            .lock()
+            .ok()
+            .and_then(|kept| *kept)
+            .unwrap_or_default(),
     })
 }

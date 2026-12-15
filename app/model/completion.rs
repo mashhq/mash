@@ -48,6 +48,7 @@ pub(super) fn transport(
         timeout,
         max_request,
         max_response,
+        accounting: std::sync::Arc::default(),
     })
 }
 
