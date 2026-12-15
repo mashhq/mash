@@ -231,8 +231,7 @@ fn spent(shared: &Shared) -> (u64, u64) {
         .active
         .run
         .lock()
-        .map(|run| (run.input_tokens, run.output_tokens))
-        .unwrap_or_default()
+        .map_or_default(|run| (run.input_tokens, run.output_tokens))
 }
 
 fn tokens(shared: &Shared, input: Option<u64>, output: Option<u64>) {
@@ -294,7 +293,7 @@ async fn name_all(shared: &Shared, tasks: Vec<ToName>) -> Result<HashMap<String,
     let mut names = HashMap::new();
     while let Some(answer) = answers.next().await {
         match answer? {
-            Ok(named) => names.extend(named),
+            Ok(written) => names.extend(written),
             Err(reason) => tracing::warn!(%reason, "some topics were left unnamed"),
         }
     }

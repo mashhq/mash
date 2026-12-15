@@ -154,7 +154,7 @@ pub(crate) async fn name(
         max_tokens,
         (NAMING, naming_schema()),
         input,
-        |draft: NamingDraft| check_names(draft, &ids),
+        |draft: NamingDraft| check_names(&draft, &ids),
     )
     .await?;
     Ok(Written {
@@ -194,7 +194,7 @@ pub(crate) async fn group(
         max_tokens,
         (GROUPING, grouping_schema()),
         input,
-        |draft: GroupingDraft| check_groups(draft, &ids, want),
+        |draft: GroupingDraft| check_groups(&draft, &ids, want),
     )
     .await?;
     let real = |short: &str| -> Option<String> {
@@ -270,7 +270,7 @@ fn distinct(names: &[&Name], problems: &mut Vec<String>) {
     }
 }
 
-fn check_names(draft: NamingDraft, ids: &[String]) -> Result<HashMap<String, Name>, String> {
+fn check_names(draft: &NamingDraft, ids: &[String]) -> Result<HashMap<String, Name>, String> {
     let mut problems = Vec::new();
     let mut names = HashMap::new();
     for (index, item) in draft.topics.iter().enumerate() {
@@ -308,7 +308,7 @@ pub(crate) fn bounds(want: usize, topics: usize) -> (usize, usize) {
     (low, high)
 }
 
-fn check_groups(draft: GroupingDraft, ids: &[String], want: usize) -> Result<Vec<Group>, String> {
+fn check_groups(draft: &GroupingDraft, ids: &[String], want: usize) -> Result<Vec<Group>, String> {
     let mut problems = Vec::new();
     let (low, high) = bounds(want, ids.len());
     if draft.groups.len() < low || draft.groups.len() > high {
@@ -373,7 +373,7 @@ mod tests {
     #[test]
     fn names_must_cover_every_group_once_with_distinct_plain_titles() {
         let ok = check_names(
-            NamingDraft {
+            &NamingDraft {
                 topics: vec![
                     named("g1", "Delta ingestion."),
                     named("g2", "Fleet deploys"),
@@ -384,7 +384,7 @@ mod tests {
         .unwrap();
         assert_eq!(ok["g1"].title, "Delta ingestion");
         let problems = check_names(
-            NamingDraft {
+            &NamingDraft {
                 topics: vec![
                     named("g1", "Fleet deploys"),
                     named("g1", "fleet deploys"),
@@ -407,7 +407,7 @@ mod tests {
             members: members.iter().map(|m| (*m).to_owned()).collect(),
         };
         let ok = check_groups(
-            GroupingDraft {
+            &GroupingDraft {
                 groups: vec![group("Search", &["t1", "t2"]), group("Fleet", &["t3"])],
             },
             &ids(3, 't'),
@@ -416,7 +416,7 @@ mod tests {
         .unwrap();
         assert_eq!(ok.len(), 2);
         let problems = check_groups(
-            GroupingDraft {
+            &GroupingDraft {
                 groups: vec![
                     group("Search", &["t1", "t2"]),
                     group("Search engines", &["t2", "t7"]),
@@ -430,7 +430,7 @@ mod tests {
             assert!(problems.contains(expected), "{problems}");
         }
         let problems = check_groups(
-            GroupingDraft {
+            &GroupingDraft {
                 groups: vec![group("Search", &["t1"]), group("search", &["t2", "t3"])],
             },
             &ids(3, 't'),

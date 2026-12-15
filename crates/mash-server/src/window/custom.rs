@@ -119,11 +119,21 @@ mod tests {
             ..mash_app::analytics::QueryScope::default()
         });
         catalog.examples.push(example);
+        // The example counting chats by topic is for protocol 5 too.
+        let topical = catalog
+            .examples
+            .iter()
+            .filter(|example| {
+                example.request.grain == Some(mash_app::analytics::builder::Grain::ChatTopics)
+            })
+            .count();
+        assert_eq!(topical, 1);
         let count = catalog.examples.len();
         fit_builder_catalog(Some(&old), &mut catalog);
-        assert_eq!(catalog.examples.len(), count - 1);
+        assert_eq!(catalog.examples.len(), count - 1 - topical);
         let sent = serde_json::to_string(&catalog).unwrap();
         assert!(!sent.contains("\"exporters\""));
         assert!(!sent.contains("\"custom\""));
+        assert!(!sent.contains("chat_topics"));
     }
 }

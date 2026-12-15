@@ -226,7 +226,10 @@ pub(super) async fn prepare(
                 .parent()
                 .map_or_else(|| directory.join("models"), |home| home.join("models"));
             std::fs::create_dir_all(&models).map_err(AppError::io)?;
-            settings.push_str(&format!("MASH_MODELS_DIR={}\n", models.display()));
+            let _ = std::fmt::Write::write_fmt(
+                &mut settings,
+                format_args!("MASH_MODELS_DIR={}\n", models.display()),
+            );
         }
         // The server in containers annotates when the node opted in; its
         // configuration and settings say so, and change when that does.

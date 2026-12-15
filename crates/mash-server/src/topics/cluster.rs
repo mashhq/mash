@@ -258,6 +258,6 @@ mod tests {
         let groups = kmeans(&refs, 5, &[], 1);
         assert!(groups.members.iter().all(|members| !members.is_empty()));
         assert_eq!(groups.members.iter().map(Vec::len).sum::<usize>(), 2);
-        assert!(kmeans(&[], 3, &[], 1).members.is_empty());
+        assert_eq!(kmeans(&[], 3, &[], 1).members.len(), 0);
     }
 }

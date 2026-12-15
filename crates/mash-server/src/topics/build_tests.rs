@@ -39,8 +39,7 @@ fn planted(areas: usize, subtopics: usize, each: usize) -> Vec<Phrase> {
 fn planted_subtopic(phrase: &str) -> String {
     phrase
         .rsplit_once(' ')
-        .map(|(head, _)| head.to_owned())
-        .unwrap_or_default()
+        .map_or_default(|(head, _)| head.to_owned())
 }
 
 /// Steps that name a topic after its most typical phrase's subtopic and
@@ -205,7 +204,7 @@ async fn planted_topics_are_recovered_and_kept_across_rebuilds() {
 
 #[test]
 fn levels_follow_the_number_of_base_topics() {
-    assert!(targets(8).is_empty());
+    assert_eq!(targets(8), Vec::<usize>::new());
     assert_eq!(targets(30), [TOP]);
     assert_eq!(targets(1000), [100, TOP]);
 }

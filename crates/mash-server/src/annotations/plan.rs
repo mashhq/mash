@@ -189,12 +189,38 @@ pub(crate) async fn plan(
         );
     }
     planned.estimate.to_annotate = count(planned.send.len());
+    with_topics(app, identity, config, &mut planned, &mut hasher).await?;
+    planned.estimate.cost_usd = pricing.map(|price| {
+        price.cost(
+            planned.estimate.input_tokens,
+            planned.estimate.output_tokens,
+        )
+    });
+    let spent = app
+        .store
+        .history()
+        .annotation_spend(&identity.group_id)
+        .await?;
+    planned.estimate.month_used = spent.input_tokens + spent.output_tokens;
+    planned.estimate.token = hasher.finalize().to_hex().to_string();
+    Ok(planned)
+}
+
+/// Add what the run would do of the group's topics after its chats: its
+/// tokens to the estimate's, its numbers to the token.
+async fn with_topics(
+    app: &App,
+    identity: &Identity,
+    config: &Annotation,
+    planned: &mut Planned,
+    hasher: &mut blake3::Hasher,
+) -> Result<(), AppError> {
     let topics = crate::topics::estimate(
         app,
         &identity.group_id,
         &config.model,
         planned.estimate.to_annotate,
-        rebuild_topics,
+        planned.rebuild_topics,
     )
     .await?;
     hasher.update(
@@ -211,20 +237,7 @@ pub(crate) async fn plan(
     planned.estimate.input_tokens += topics.input_tokens;
     planned.estimate.output_tokens += topics.output_tokens;
     planned.estimate.topics = Some(topics);
-    planned.estimate.cost_usd = pricing.map(|price| {
-        price.cost(
-            planned.estimate.input_tokens,
-            planned.estimate.output_tokens,
-        )
-    });
-    let spent = app
-        .store
-        .history()
-        .annotation_spend(&identity.group_id)
-        .await?;
-    planned.estimate.month_used = spent.input_tokens + spent.output_tokens;
-    planned.estimate.token = hasher.finalize().to_hex().to_string();
-    Ok(planned)
+    Ok(())
 }
 
 fn count(value: usize) -> u64 {

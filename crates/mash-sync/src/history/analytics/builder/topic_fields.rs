@@ -1,4 +1,4 @@
-//! The fields of the chat_topics grain: each chat's topics at every level.
+//! The fields of the `chat_topics` grain: each chat's topics at every level.
 //! Read with the chat's own fields, as every grain is.
 use super::{FieldKind, Grain};
 

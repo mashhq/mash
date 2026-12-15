@@ -169,13 +169,6 @@ where
     )
     .await?;
     let mut root: Vec<usize> = (0..proposed.len()).collect();
-    fn find(root: &mut [usize], mut at: usize) -> usize {
-        while root[at] != at {
-            root[at] = root[root[at]];
-            at = root[at];
-        }
-        at
-    }
     for a in 0..proposed.len() {
         for b in a + 1..proposed.len() {
             let same_title = proposed[a]
@@ -208,4 +201,13 @@ where
             (proposed[largest].0.clone(), children)
         })
         .collect())
+}
+
+/// The root of `at` in a union-find forest, flattening the path to it.
+fn find(root: &mut [usize], mut at: usize) -> usize {
+    while root[at] != at {
+        root[at] = root[root[at]];
+        at = root[at];
+    }
+    at
 }

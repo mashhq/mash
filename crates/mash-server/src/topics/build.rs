@@ -144,8 +144,7 @@ where
         let named_from = earlier
             .get(id.as_str())
             .filter(|_| name.is_some())
-            .map(|t| t.named_from.iter().cloned().collect())
-            .unwrap_or_default();
+            .map_or_default(|t| t.named_from.iter().cloned().collect());
         base.push(Node {
             id,
             name,
@@ -165,7 +164,7 @@ where
     }
     let mut levels = vec![base];
     for (depth, target) in targets(levels[0].len()).into_iter().enumerate() {
-        let below = levels.last().map(Vec::as_slice).unwrap_or_default();
+        let below = levels.last().map_or_default(Vec::as_slice);
         let above = level(below, target, previous, &mut ids, depth + 1, steps).await?;
         levels.push(above);
     }

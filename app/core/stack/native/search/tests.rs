@@ -51,7 +51,10 @@ fn a_service_searching_words_is_given_the_models_directory_when_it_exists() {
         ]
     );
     // Without the setting, Mash's own models directory, which is not there.
-    assert!(Search::Words.arguments(SETTINGS_TEXT, &layout).is_empty());
+    assert_eq!(
+        Search::Words.arguments(SETTINGS_TEXT, &layout),
+        Vec::<OsString>::new()
+    );
     let home = tempfile::tempdir().unwrap();
     std::fs::create_dir_all(home.path().join("models")).unwrap();
     let layout = Layout::new(&home.path().join("service"));

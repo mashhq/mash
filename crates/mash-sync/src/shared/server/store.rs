@@ -29,6 +29,7 @@ mod records;
 mod replay;
 mod retire;
 mod search;
+mod topics;
 pub use catalog::without_subagents;
 pub use retire::Retired;
 #[cfg(any(test, feature = "test-support"))]
