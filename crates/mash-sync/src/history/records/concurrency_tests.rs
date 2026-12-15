@@ -49,6 +49,7 @@ async fn postgres_records_concurrent_retries_and_revision_conflicts() {
     let revise = |operation: &str| Mutation {
         operation_id: operation.into(),
         change: Change::Revise {
+            scope: None,
             expected: Expected {
                 id: saved.record_id.clone(),
                 revision: 1,

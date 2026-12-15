@@ -101,6 +101,7 @@ async fn history(store: &HistoryStore, identity: &Identity) -> History {
         Some(1_700_000_000_000),
     );
     let supersede = Change::Supersede {
+        scope: None,
         expected: expected(&old),
         body: spaces,
         evidence: endorsed("codex-0"),
@@ -121,6 +122,7 @@ async fn history(store: &HistoryStore, identity: &Identity) -> History {
     };
     apply(store, identity, "link", link).await;
     let withdraw = Change::Revise {
+        scope: None,
         expected: expected(&kept),
         body: secret_note(NoteState::Withdrawn),
         evidence: endorsed("message-1"),
@@ -131,6 +133,7 @@ async fn history(store: &HistoryStore, identity: &Identity) -> History {
     let proposed = create(Scope::Personal, proposed, context);
     let proposed = apply(store, identity, "proposed", proposed).await;
     let accept = Change::Revise {
+        scope: None,
         expected: expected(&proposed),
         body: decision(DecisionState::Accepted, Review::Established),
         evidence: endorsed("message-1"),

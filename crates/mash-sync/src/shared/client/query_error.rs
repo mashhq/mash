@@ -20,6 +20,9 @@ pub(super) struct Recognized {
     /// A record change's evidence item the service could not verify,
     /// rebuilt from the refusal's own recognized form.
     pub(super) citation: Option<AppError>,
+    /// A record change the service refused in one of the exact,
+    /// content-free forms `records::REFUSALS` lists.
+    pub(super) record: Option<AppError>,
 }
 
 pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recognized, AppError> {
@@ -41,6 +44,14 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
         && error.error.message.contains("(SQLSTATE 57014)");
     let citation = crate::records::citation::Refusal::read(&error)
         .map(crate::records::citation::Refusal::error);
+    let record = (error.error.kind == ErrorKind::Usage)
+        .then(|| {
+            crate::records::REFUSALS
+                .into_iter()
+                .find(|refusal| *refusal == error.error.message)
+        })
+        .flatten()
+        .map(AppError::usage);
     match guidance(&error) {
         Some(error) if error.error.kind == ErrorKind::SchemaIncompatible => Err(error),
         guidance => Ok(Recognized {
@@ -48,6 +59,7 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
             busy,
             timed_out,
             citation,
+            record,
         }),
     }
 }

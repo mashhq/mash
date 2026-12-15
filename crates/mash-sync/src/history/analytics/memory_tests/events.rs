@@ -129,6 +129,7 @@ proptest! {
                     continue;
                 };
                 let revise = |withdrawn: bool| Change::Revise {
+ scope: None,
                     expected: expected(&current.receipt),
                     body: body(&name, withdrawn),
                     evidence: vec![cite("message-0", EvidenceUse::Endorsement)],
@@ -148,6 +149,7 @@ proptest! {
                     }
                     Step::Supersede if !current.withdrawn => {
                         let successor = apply(&store, &identity, &name, Change::Supersede {
+ scope: None,
                             expected: expected(&current.receipt),
                             body: body(&name, false),
                             evidence: vec![cite("message-0", EvidenceUse::Endorsement)],

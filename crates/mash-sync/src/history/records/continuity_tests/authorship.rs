@@ -43,11 +43,13 @@ async fn postgres_records_agent_authorship_requires_agent_evidence_and_respects_
         .unwrap();
     for change in [
         Change::Revise {
+            scope: None,
             expected: expected(&person),
             body: agent_body.clone(),
             evidence: vec![reported("agent")],
         },
         Change::Supersede {
+            scope: None,
             expected: expected(&person),
             body: agent_body,
             evidence: vec![reported("agent")],
@@ -71,6 +73,7 @@ async fn postgres_records_agent_authorship_requires_agent_evidence_and_respects_
             &Mutation {
                 operation_id: "person-over-agent".into(),
                 change: Change::Supersede {
+                    scope: None,
                     expected: expected(&agent),
                     body: Body {
                         statement: "Keep search inline".into(),

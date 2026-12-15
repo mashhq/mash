@@ -189,6 +189,7 @@ async fn postgres_queue_suggests_a_pair_across_machines_until_the_person_settles
 
     // Until one of them changes.
     let revise = Change::Revise {
+        scope: None,
         expected: spaces.clone(),
         body: body("Use spaces for indentation in the dashboard."),
         evidence: vec![citation("person")],

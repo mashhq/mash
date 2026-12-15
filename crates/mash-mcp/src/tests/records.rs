@@ -221,7 +221,33 @@ async fn native_records_sdk_mutations_reads_and_writer_admission_need_no_models(
     // Open questions are no longer a kind of record: the tool refuses one.
     let question = call("record", json!({"operation_id":"sdk-question","action":"create","scope":{"kind":"chat","id":"decision-thread"},"statement":"Which engine?","review":"established","recorded_by":"test agent","kind":"open_question","state":"open","evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant.","purpose":"context"}]})).await;
     assert!(question.map_or(true, |result| result.is_error == Some(true)));
-    let revised = call("record", json!({"operation_id":"sdk-revise","action":"revise","expected":{"id":receipt["record_id"],"revision":1},"statement":"Use Qdrant for search","review":"established","recorded_by":"test agent","kind":"decision","state":"accepted","evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant.","purpose":"endorsement"}]})).await.unwrap();
+    // A revision may repeat the record's scope as a create gives it, never
+    // change it, and a refusal names only fields the caller can see.
+    let revise = |scope: serde_json::Value| json!({"operation_id":"sdk-revise","action":"revise","expected":{"id":receipt["record_id"],"revision":1},"scope":scope,"statement":"Use Qdrant for search","review":"established","recorded_by":"test agent","kind":"decision","state":"accepted","evidence":[{"message_id":"message-2","quote":"Yes, let's use Qdrant.","purpose":"endorsement"}]});
+    let moved = call("record", revise(json!({"kind":"personal"})))
+        .await
+        .unwrap();
+    assert_eq!(moved.is_error, Some(true));
+    let refusal = format!("{:?}", moved.content);
+    assert!(
+        refusal.contains("scope cannot change on revise or supersede"),
+        "{refusal}"
+    );
+    let mut linked = revise(json!({"kind":"chat","id":"decision-thread"}));
+    linked["relation"] = json!("supports");
+    let refusal = call("record", linked).await.unwrap();
+    assert_eq!(refusal.is_error, Some(true));
+    let refusal = format!("{:?}", refusal.content);
+    assert!(
+        refusal.contains("revise does not take relation") && !refusal.contains("body"),
+        "{refusal}"
+    );
+    let revised = call(
+        "record",
+        revise(json!({"kind":"chat","id":"decision-thread"})),
+    )
+    .await
+    .unwrap();
     assert_ne!(revised.is_error, Some(true), "{revised:?}");
     let page = call(
         "get_record",

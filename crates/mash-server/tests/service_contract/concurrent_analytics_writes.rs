@@ -170,6 +170,7 @@ async fn edit_memory(
     let edit = |operation: &str| Mutation {
         operation_id: operation.into(),
         change: Change::Revise {
+            scope: None,
             expected: ExpectedRecord {
                 id: saved.record_id.clone(),
                 revision: 1,

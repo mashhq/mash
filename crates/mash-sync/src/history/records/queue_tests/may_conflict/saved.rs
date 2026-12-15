@@ -137,6 +137,7 @@ async fn postgres_a_save_is_told_what_it_may_conflict_with_on_any_machine() {
 
     // A record that no longer holds is not suggested.
     let withdrawn = Change::Revise {
+        scope: None,
         expected: expected(&first),
         body: Body {
             details: records::Details::Note {

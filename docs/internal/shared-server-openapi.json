@@ -2059,6 +2059,17 @@
               },
               "expected": {
                 "$ref": "#/components/schemas/Expected"
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Scope"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The record's own scope, when the caller repeats it; a revision\nnever changes where a record applies, so another one is refused."
               }
             },
             "required": [
@@ -2087,6 +2098,17 @@
               },
               "expected": {
                 "$ref": "#/components/schemas/Expected"
+              },
+              "scope": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/Scope"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The record's own scope, when the caller repeats it; the successor\napplies where the record it replaces did, so another one is refused."
               }
             },
             "required": [

@@ -323,6 +323,7 @@ async fn postgres_recall_spans_end_where_the_chain_moves_on() {
         ..body("Deploy on Mondays")
     };
     let change = Change::Supersede {
+        scope: None,
         expected: records::Expected {
             id: old.record_id.clone(),
             revision: 1,
@@ -345,6 +346,7 @@ async fn postgres_recall_spans_end_where_the_chain_moves_on() {
         .await
         .unwrap();
     let change = Change::Revise {
+        scope: None,
         expected: records::Expected {
             id: withdrawn.record_id.clone(),
             revision: 1,
@@ -405,6 +407,7 @@ async fn postgres_recall_leaves_out_a_superseded_candidate() {
         .await
         .unwrap();
     let change = Change::Supersede {
+        scope: None,
         expected: records::Expected {
             id: saved.record_id,
             revision: 1,

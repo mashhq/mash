@@ -165,6 +165,7 @@ async fn postgres_review_from_another_machine_decides_how_a_record_reads() {
 
     // The owner's next revision is the later word: the review stops applying.
     let revise = Change::Revise {
+        scope: None,
         expected: settled.clone(),
         body: body("Answer briefly, with the reason"),
         evidence: vec![citation("person")],
@@ -214,6 +215,7 @@ async fn postgres_review_receipts_replay_and_a_changed_request_conflicts() {
     assert_eq!(reviews(&store, &group).await.len(), 1);
     // The receipt answers after the owner has moved on, without a new review.
     let revise = Change::Revise {
+        scope: None,
         expected: record.clone(),
         body: body("Staging resets on Tuesdays"),
         evidence: vec![citation("person")],
@@ -252,6 +254,7 @@ async fn postgres_review_races_the_owners_revision_and_one_of_them_is_current() 
         let revise = records::Mutation {
             operation_id: format!("revise-{round}"),
             change: Change::Revise {
+                scope: None,
                 expected: record.clone(),
                 body: body("Cache for five minutes"),
                 evidence: vec![citation("person")],

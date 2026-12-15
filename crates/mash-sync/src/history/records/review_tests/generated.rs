@@ -91,6 +91,7 @@ proptest! {
                         let Some(record) = saved.get_mut(at).filter(|record| !record.forgotten) else { continue };
                         let statement = format!("Statement {step}");
                         let revise = Change::Revise {
+ scope: None,
                             expected: Expected { id: record.id.clone(), revision: record.revision },
                             body: if record.candidate { candidate(&statement) } else { body(&statement) },
                             evidence: vec![citation("person")],

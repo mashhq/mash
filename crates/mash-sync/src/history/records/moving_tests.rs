@@ -157,6 +157,7 @@ async fn postgres_records_move_previews_confirms_and_is_undone_by_moving_back() 
 
     // The selection changes after the preview: its confirm is refused.
     let revise = Change::Revise {
+        scope: None,
         expected: records::Expected {
             id: liked.clone(),
             revision: 1,

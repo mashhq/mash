@@ -83,6 +83,7 @@ async fn postgres_records_under_a_renamed_repositorys_two_addresses_may_conflict
     assert_eq!(found.items[0].records.len(), 2);
     // A save under the new address is told about the old one's record.
     let revise = Change::Revise {
+        scope: None,
         expected: expected(&new),
         body: body(&format!("{OTHER_PORT}.")),
         evidence: vec![citation("said-laptop")],

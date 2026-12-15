@@ -113,6 +113,7 @@ async fn postgres_analytics_memory_reviews_show_each_decision_and_how_the_record
     // The owner's next revision leaves the review as history: it no longer
     // applies, and the record reads as written again.
     let revise = Change::Revise {
+        scope: None,
         expected: expected(&settled),
         body: records::Body {
             details: records::Details::Preference {

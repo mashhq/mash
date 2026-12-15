@@ -160,6 +160,7 @@ async fn apply(
                 ..saved.body.clone()
             };
             let change = Change::Supersede {
+                scope: None,
                 expected: saved.expected.clone(),
                 body: body.clone(),
                 evidence: vec![citation("person")],
@@ -175,6 +176,7 @@ async fn apply(
             };
             let saved = &model.saved[index];
             let change = Change::Revise {
+                scope: None,
                 expected: saved.expected.clone(),
                 body: retired(saved.body.clone()),
                 evidence: vec![citation("person")],

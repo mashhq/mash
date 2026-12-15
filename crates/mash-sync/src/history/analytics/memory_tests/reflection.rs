@@ -109,6 +109,7 @@ async fn postgres_reflection_memory_reads_what_the_period_saved_replaced_and_wit
 
     // A supersession: both records are read, and the link names them.
     let supersede = Change::Supersede {
+        scope: None,
         expected: expected(&first),
         body: note("Deploy from main", NoteState::Active),
         evidence: vec![cite("message-2", EvidenceUse::Endorsement)],
@@ -131,6 +132,7 @@ async fn postgres_reflection_memory_reads_what_the_period_saved_replaced_and_wit
 
     // A revision changes the row; a withdrawal dates its end.
     let withdraw = Change::Revise {
+        scope: None,
         expected: expected(&kept),
         body: note("Use tabs", NoteState::Withdrawn),
         evidence: vec![cite("message-1", EvidenceUse::Endorsement)],
@@ -224,6 +226,7 @@ async fn postgres_reflection_memory_reads_records_as_the_person_reviewed_them() 
     // The owner's next revision ends the review, and the row reads as the
     // owner wrote it again.
     let revise = Change::Revise {
+        scope: None,
         expected: expected(&settled),
         body: preference("Answer briefly and plainly", records::Review::Established),
         evidence: vec![cite("message-1", EvidenceUse::Endorsement)],

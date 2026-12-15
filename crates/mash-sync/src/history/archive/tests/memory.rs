@@ -76,6 +76,7 @@ async fn memory_history(store: &HistoryStore, identity: &Identity, create: &reco
         identity,
         "revise",
         records::Change::Revise {
+            scope: None,
             expected: records::Expected {
                 id: original.record_id,
                 revision: 1,

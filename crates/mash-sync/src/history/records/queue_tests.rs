@@ -178,6 +178,7 @@ async fn postgres_queue_names_each_reason_across_the_groups_machines() {
     // A new revision of a queued record changes the queue's revision even
     // though the same items remain.
     let revise = Change::Revise {
+        scope: None,
         expected: unsure.clone(),
         body: candidate("Retry three times, then alert"),
         evidence: vec![citation("person")],
@@ -189,6 +190,7 @@ async fn postgres_queue_names_each_reason_across_the_groups_machines() {
 
     // Withdrawing one side ends the conflict; neither record stays queued.
     let withdraw = Change::Revise {
+        scope: None,
         expected: fresh,
         body: Body {
             details: Details::Note {

@@ -72,6 +72,7 @@ async fn revise(
             &Mutation {
                 operation_id: operation.into(),
                 change: Change::Revise {
+                    scope: None,
                     expected: expected(receipt),
                     body: body(operation),
                     evidence: vec![citation("person")],

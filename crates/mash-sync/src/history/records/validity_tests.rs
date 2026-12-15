@@ -62,6 +62,7 @@ async fn supersede(
 ) -> String {
     let name = format!("supersede {id}");
     let supersede = Change::Supersede {
+        scope: None,
         expected: Expected {
             id: id.into(),
             revision: 1,
@@ -74,6 +75,7 @@ async fn supersede(
 
 async fn withdraw(store: &HistoryStore, identity: &Identity, id: &str, body: Body) {
     let revise = Change::Revise {
+        scope: None,
         expected: Expected {
             id: id.into(),
             revision: 1,

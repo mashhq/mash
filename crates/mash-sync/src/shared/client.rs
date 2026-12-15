@@ -314,7 +314,7 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
             if matches!(
                 endpoint,
                 Endpoint::RecordMutate | Endpoint::RecordReview | Endpoint::RecordExtract
-            ) && let Some(error) = recognized.citation
+            ) && let Some(error) = recognized.citation.or(recognized.record)
             {
                 return Err(error);
             }

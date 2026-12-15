@@ -108,6 +108,7 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
     let invalid = Mutation {
         operation_id: "invalid".into(),
         change: Change::Revise {
+            scope: None,
             expected: Expected {
                 id: saved.record_id.clone(),
                 revision: 1,
@@ -142,6 +143,7 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
     let revise = Mutation {
         operation_id: "revise".into(),
         change: Change::Revise {
+            scope: None,
             expected: Expected {
                 id: saved.record_id.clone(),
                 revision: 1,
@@ -173,6 +175,7 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
     let supersede = Mutation {
         operation_id: "supersede".into(),
         change: Change::Supersede {
+            scope: None,
             expected: Expected {
                 id: saved.record_id.clone(),
                 revision: 2,

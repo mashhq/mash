@@ -36,11 +36,13 @@ pub(super) async fn apply(
             Ok(receipt(id, 1))
         }
         records::Change::Revise {
+            scope,
             expected,
             body,
             evidence: citations,
         } => {
             let record = mutation::current(connection, identity, expected).await?;
+            same_scope(&record, scope.as_ref())?;
             let previous = first(&record)?.body.clone();
             if previous.details.kind() != body.details.kind() {
                 return Err(AppError::usage("revision cannot change record kind"));
@@ -65,11 +67,13 @@ pub(super) async fn apply(
             Ok(receipt(expected.id.clone(), expected.revision + 1))
         }
         records::Change::Supersede {
+            scope,
             expected,
             body,
             evidence: citations,
         } => {
             let record = mutation::current(connection, identity, expected).await?;
+            same_scope(&record, scope.as_ref())?;
             let previous = first(&record)?;
             if body
                 .effective_at
@@ -158,6 +162,16 @@ pub(super) fn first(record: &records::Record) -> Result<&records::RecordRevision
         .revisions
         .first()
         .ok_or_else(|| AppError::database_data("missing record revision"))
+}
+
+/// A revise or supersede may repeat the record's scope, as a create gives
+/// one; it never changes it. A record moves to another project only through
+/// a project decision.
+fn same_scope(record: &records::Record, given: Option<&records::Scope>) -> Result<(), AppError> {
+    match given {
+        Some(scope) if *scope != record.scope => Err(AppError::usage(records::SCOPE_UNCHANGED)),
+        _ => Ok(()),
+    }
 }
 
 pub(super) fn receipt(id: String, revision: i64) -> records::Receipt {

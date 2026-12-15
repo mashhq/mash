@@ -278,6 +278,7 @@ async fn postgres_record_search_follows_revisions_and_confirmations_and_forgets_
         revision,
     };
     let revise = Change::Revise {
+        scope: None,
         expected: expected(1),
         body: body("Build with osprey"),
         evidence: vec![cite("first", "use the")],

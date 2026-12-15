@@ -8,24 +8,12 @@
 //! before.
 use crate::records::{
     AssertionRelation, Citation, DecidedBy, DuplicatePolicy, Expected, Kind, Mutation, Review,
-    Scope, TopicIcon, extraction, matches,
+    Scope, TopicIcon,
 };
 use mash_model::AppError;
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
-
-#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub(crate) enum Action {
-    Create,
-    Revise,
-    Supersede,
-    Confirm,
-    Link,
-    Forget,
-    Review,
-}
 
 #[derive(Clone, Copy, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
@@ -154,6 +142,13 @@ macro_rules! with_record_fields {
     };
 }
 
+mod action;
+mod batch;
+
+pub(crate) use action::Action;
+use action::only_what;
+pub(crate) use batch::{Extract, Find};
+
 with_record_fields! {
     /// What the `record` tool takes.
     Record {
@@ -161,12 +156,15 @@ with_record_fields! {
         operation_id: String,
         /// create needs scope, kind, state, statement, `recorded_by` and evidence.
         /// revise (a correction) and supersede (the choice changed) need expected
-        /// and the same record fields. confirm needs expected and new evidence.
+        /// and the same record fields; scope may be repeated but never changes.
+        /// confirm needs expected and new evidence.
         /// link needs expected, target and relation. forget needs expected.
         /// review needs expected, decision and the person's reply as evidence.
         action: Action,
         /// Where a new record applies: {kind: personal}, {kind: repository,
-        /// identity}, {kind: `local_project`, path} or {kind: chat, id}.
+        /// identity}, {kind: `local_project`, path} or {kind: chat, id}. A
+        /// revise or supersede may repeat the record's own scope; another one
+        /// is refused.
         #[serde(
             default,
             deserialize_with = "given",
@@ -233,51 +231,6 @@ with_record_fields! {
     }
 }
 
-with_record_fields! {
-    /// One candidate record in an `extract_records` batch.
-    Draft {
-        /// The messages of this chat that support it: each a quote with `message_id`.
-        #[serde(
-            default,
-            deserialize_with = "given",
-            skip_serializing_if = "Option::is_none"
-        )]
-        evidence: Option<Vec<Citation>>,
-        /// report (default) an identical live record, or reuse it.
-        #[serde(
-            default,
-            deserialize_with = "given",
-            skip_serializing_if = "Option::is_none"
-        )]
-        on_duplicate: Option<DuplicatePolicy>,
-    }
-}
-
-with_record_fields! {
-    /// What `find_record_matches` takes: the record about to be created.
-    Find {
-        /// Where the record would apply; matches are in this exact scope.
-        scope: Scope,
-    }
-}
-
-/// What `extract_records` takes.
-#[derive(Deserialize, Serialize, schemars::JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(crate) struct Extract {
-    /// A stable ID for this batch, so a retry is safe.
-    operation_id: String,
-    /// Where the records apply.
-    scope: Scope,
-    /// The reviewed chat; every citation must be in it.
-    chat_id: String,
-    /// From `get_extraction_checkpoint`; a changed chat rejects the batch.
-    source_fingerprint: String,
-    /// The candidates, each with a record's fields at its own top level.
-    /// Empty records a review with no conclusions.
-    records: Vec<Draft>,
-}
-
 /// The fields of a record's body, and of its details within the body.
 const BODY: [&str; 6] = [
     "statement",
@@ -330,19 +283,17 @@ fn object(tool: &str, input: &impl Serialize) -> Result<Map<String, Value>, AppE
 }
 
 impl Record {
-    /// The typed change these fields describe. Which fields an action needs,
-    /// and which a kind allows, is decided by the typed models.
+    /// The typed change these fields describe. Which fields an action takes
+    /// is decided here; which it needs, and which a kind allows, by the typed
+    /// models.
     pub(crate) fn mutation(self) -> Result<Mutation, AppError> {
         let action = self.action;
         let mut change = object("record", &self)?;
         let operation_id = change.remove("operation_id");
-        if matches!(action, Action::Create | Action::Revise | Action::Supersede) {
+        only_what(action, &change)?;
+        if action.takes_a_record() {
             let body = body(&mut change);
             change.insert("body".into(), body);
-        } else if names_a_record(&change) {
-            return Err(AppError::usage(
-                "record: statement, kind, state and the other record fields apply only to create, revise and supersede",
-            ));
         }
         // No evidence given is an empty list of it, for the model to judge.
         if !matches!(action, Action::Link | Action::Forget) {
@@ -380,45 +331,6 @@ impl Record {
             !value.is_null() && !value.as_array().is_some_and(Vec::is_empty) && value != ""
         });
         Ok(Value::Object(flat))
-    }
-}
-
-impl Extract {
-    /// The typed batch, each candidate grouped into its body.
-    pub(crate) fn request(self) -> Result<extraction::Request, AppError> {
-        let tool = "extract_records";
-        let mut batch = object(tool, &self)?;
-        let drafts = match batch.remove("records") {
-            Some(Value::Array(drafts)) => drafts,
-            _ => Vec::new(),
-        };
-        let records: Vec<Value> = drafts
-            .into_iter()
-            .filter_map(|draft| match draft {
-                Value::Object(mut draft) => {
-                    let body = body(&mut draft);
-                    draft.insert("body".into(), body);
-                    draft
-                        .entry("evidence")
-                        .or_insert_with(|| Value::Array(Vec::new()));
-                    Some(Value::Object(draft))
-                }
-                _ => None,
-            })
-            .collect();
-        batch.insert("records".into(), Value::Array(records));
-        serde_json::from_value(Value::Object(batch)).map_err(|error| invalid(tool, &error))
-    }
-}
-
-impl Find {
-    /// The typed request: the scope and the record's body.
-    pub(crate) fn request(self) -> Result<matches::Request, AppError> {
-        let tool = "find_record_matches";
-        let mut request = object(tool, &self)?;
-        let body = body(&mut request);
-        request.insert("body".into(), body);
-        serde_json::from_value(Value::Object(request)).map_err(|error| invalid(tool, &error))
     }
 }
 
@@ -551,6 +463,56 @@ mod tests {
             )
             .contains("decision")
         );
+    }
+
+    #[test]
+    fn a_revision_carries_a_repeated_scope_and_refusals_name_only_tool_fields() {
+        let edit = |action: &str| {
+            json!({"operation_id": "one", "action": action, "expected": {"id": "r", "revision": 2},
+                "scope": {"kind": "personal"}, "kind": "decision", "state": "accepted",
+                "statement": "Use SSE", "recorded_by": "agent", "review": "established",
+                "evidence": [{"message_id": "m1", "quote": "use SSE"}]})
+        };
+        let revised = change(edit("revise")).unwrap();
+        assert!(matches!(
+            revised.change,
+            Change::Revise {
+                scope: Some(crate::records::Scope::Personal),
+                ..
+            }
+        ));
+        assert_eq!(
+            Record::arguments(&revised).unwrap()["scope"],
+            json!({"kind": "personal"})
+        );
+        let superseded = change(edit("supersede")).unwrap();
+        assert!(matches!(
+            superseded.change,
+            Change::Supersede { scope: Some(_), .. }
+        ));
+        for (action, field, value) in [
+            ("revise", "target", json!({"id": "o", "revision": 1})),
+            ("supersede", "on_duplicate", json!("reuse")),
+            ("revise", "decision", json!("keep")),
+        ] {
+            let mut arguments = edit(action);
+            arguments[field] = value;
+            let message = change(arguments).unwrap_err().error.message;
+            assert!(
+                message.contains(&format!("{action} does not take {field}"))
+                    && message.contains("expected, scope, evidence")
+                    && !message.contains("body")
+                    && !message.contains("details"),
+                "{message}"
+            );
+        }
+        let message = change(json!({"operation_id": "two", "action": "confirm",
+            "expected": {"id": "r", "revision": 2}, "scope": {"kind": "personal"},
+            "evidence": [{"message_id": "m1", "quote": "use SSE"}]}))
+        .unwrap_err()
+        .error
+        .message;
+        assert!(message.contains("confirm does not take scope"), "{message}");
     }
 
     #[test]

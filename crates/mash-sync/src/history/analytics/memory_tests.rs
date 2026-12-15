@@ -187,6 +187,7 @@ async fn postgres_analytics_memory_links_made_before_schema_28_read_their_succes
         &identity,
         "second",
         Change::Supersede {
+            scope: None,
             expected: expected(&first),
             body: note("Second", NoteState::Active),
             evidence: vec![cite("message-0", EvidenceUse::Endorsement)],

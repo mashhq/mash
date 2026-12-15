@@ -122,6 +122,7 @@ pub(crate) fn examples() -> Result<Vec<Example>, serde_json::Error> {
             crate::record::Record::arguments(&crate::records::Mutation {
                 operation_id: "NEW_STABLE_REVISE_OPERATION_ID".into(),
                 change: crate::records::Change::Revise {
+                    scope: None,
                     expected: crate::records::Expected {
                         id: "RETURNED_RECORD_ID".into(),
                         revision: 1,

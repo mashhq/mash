@@ -125,6 +125,7 @@ async fn postgres_review_settles_a_conflict_for_one_record_or_for_both() {
     assert!(!read(&store, &desktop, &cached.id).await.conflicted);
     assert!(!read(&store, &desktop, &fresh.id).await.conflicted);
     let revise = Change::Revise {
+        scope: None,
         expected: fresh,
         body: body("Never cache search"),
         evidence: vec![citation("person")],
