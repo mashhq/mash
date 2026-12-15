@@ -36,7 +36,9 @@ def test_similar_phrases_from_several_chats_form_one_group() -> None:
         item("e5", "PostgreSQL remains the database", "c4"),
         item("e6", "One phrase about bananas", "c5"),
     ]
-    result = execute(PatternsRequest(operation="question_patterns", kind="group", items=items))
+    result = execute(
+        PatternsRequest(operation="question_patterns", kind="group", items=items)
+    )
     labels = [group.label for group in result.groups]
     assert any("tailwind" in label for label in labels)
     tailwind = next(group for group in result.groups if "tailwind" in group.label)
@@ -45,7 +47,9 @@ def test_similar_phrases_from_several_chats_form_one_group() -> None:
     # A phrase from one chat alone is no group.
     assert all("bananas" not in label for label in labels)
     # The same input gives the same groups.
-    again = execute(PatternsRequest(operation="question_patterns", kind="group", items=items))
+    again = execute(
+        PatternsRequest(operation="question_patterns", kind="group", items=items)
+    )
     assert again == result
 
 
@@ -103,7 +107,9 @@ def test_kept_answers_are_found_and_forgotten(tmp_path: Path) -> None:
     found = keep(
         AnswersRequest(
             operation="question_answers",
-            request=FindAnswers(action="find", question_digest=DIGEST, scope_digest=DIGEST),
+            request=FindAnswers(
+                action="find", question_digest=DIGEST, scope_digest=DIGEST
+            ),
         ),
         tmp_path,
     )
@@ -135,6 +141,8 @@ def test_the_process_answers_both_operations(tmp_path: Path) -> None:
         operation="question_answers",
         request=SaveAnswer(action="save", saved=saved("3" * 64)),
     )
-    answer = orjson.loads(respond(orjson.dumps(request.model_dump(mode="json")), tmp_path))
+    answer = orjson.loads(
+        respond(orjson.dumps(request.model_dump(mode="json")), tmp_path)
+    )
     assert answer["ok"] is True
     assert answer["result"]["answers"][0]["key"] == "3" * 64

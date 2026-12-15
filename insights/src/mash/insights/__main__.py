@@ -18,6 +18,10 @@ from .chart_validation import validate_hint
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
+from .questions.models import AnswersRequest, PatternsRequest
+from .questions.patterns import execute as find_patterns
+from .questions.store import execute as keep_answers
+from .questions.store import forget as forget_answers
 from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
 from .reflection.service import prompts as reflection_prompts
@@ -37,10 +41,6 @@ from .reports.document_service import execute as execute_document
 from .reports.models import ReportInspectRequest, ReportRequest
 from .reports.reflections import forget as forget_reflections
 from .reports.section_service import SectionRequest
-from .questions.models import AnswersRequest, PatternsRequest
-from .questions.patterns import execute as find_patterns
-from .questions.store import execute as keep_answers
-from .questions.store import forget as forget_answers
 from .reports.section_service import execute as execute_section
 from .reports.section_store import forget as forget_sections
 from .reports.service import execute as execute_report
