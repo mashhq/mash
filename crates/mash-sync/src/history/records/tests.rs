@@ -71,7 +71,7 @@ async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
     let replayed = store.mutate_record(&identity, &create).await.unwrap();
     assert_eq!(saved.record_id, replayed.record_id);
     let revision: i64 = sqlx::query_scalar(
-        "SELECT record_revision FROM mash.machines WHERE group_id=$1 AND node_id=$2",
+        "SELECT revision FROM mash.record_state WHERE group_id=$1 AND node_id=$2",
     )
     .bind(&identity.group_id)
     .bind(&identity.node_id)

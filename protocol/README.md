@@ -39,14 +39,18 @@ counterexamples are in [Native transaction retry](native-transaction-retry.md).
 
 `ProjectLookup` checks a chat write racing an alias change on another machine.
 `Stage` represents uncommitted canonical writes under the existing machine
-locks; `Refresh` maps to `history/projects/lookup.rs`, taking the group's
+and record locks; `Refresh` maps to `history/projects/lookup.rs`, taking the group's
 transaction advisory lock before reading current committed places and aliases.
 Alias mutations also acquire it before touching an alias row. Ingestion adds
 only missing raw values; an alias change refreshes all retained values, which
 is the full-map operation abstracted by this model.
 `Commit` publishes history and lookup together; cancellation rolls both back.
-The model assumes PostgreSQL READ COMMITTED and the existing machine lock
-order. Refresh acquires no further machine locks. The bounded model has two
+The model assumes PostgreSQL READ COMMITTED and the existing lock order
+(machine, then records, then the group). Refresh acquires no further machine
+or record locks. A source commit deletes its staging before it writes the
+chat, so the group lock its chat write ends with is held only for that
+commit's last statements; that reorders statements inside one transaction
+and adds no modeled step. The bounded model has two
 writers and two raw values; it checks lookup equality after either writer
 commits or aborts, not throughput, SQL privileges or normalization itself.
 Its three negative configurations detect a missing group lock, a snapshot
@@ -61,7 +65,11 @@ from `FOR UPDATE` changed no modeled step. It differs only in no longer
 conflicting with `FOR KEY SHARE`, which only foreign-key checks take, and no
 model orders anything by a foreign-key check. Usage recording, whose order
 against a forget had rested on such a check, takes the group lock first
-instead (see `docs/internal/records.md`).
+instead (see `docs/internal/records.md`). A machine's records have a lock of
+their own since schema 47 (`history/locks.rs::RECORD_LOCK`, on the
+`mash.record_state` row that holds its record revision), which the models
+of memory transactions below hold where they say the machine's lock;
+`RecordLocks` checks how the two locks divide the writers.
 
 Requires Bash, Java 11+, GNU `timeout`, `sha256sum`, and `curl` for installation.
 The checker is the fixed [TLA+ tools v1.7.4 release](https://github.com/tlaplus/tlaplus/releases/tag/v1.7.4),
@@ -646,8 +654,9 @@ an explicit operator action.
 
 `Records` bounds two competing successors prepared against one record revision.
 `Prepare` represents a retained caller request. `Commit` maps to the PostgreSQL
-transaction in `history/records/mutation.rs::mutate_record`. `HistoryStore::write`
-locks the machine row. The transaction checks the operation digest and saved
+transaction in `history/records/mutation.rs::mutate_record`.
+`HistoryStore::write_records` locks the machine's record state row (the record
+lock; until schema 47 the machine row, see `RecordLocks`). The transaction checks the operation digest and saved
 receipt, validates expected record revisions, writes changes, inserts the receipt
 and increments the record revision before committing.
 
@@ -670,8 +679,8 @@ Schema 31 adds a second writer of a machine's record state: the person's
 review, which any machine of the group may write for a record another machine
 owns (`history/records/review.rs::review_record`). `Observe` is the reviewer
 reading the record and stating the revision the person saw; `Review` is its
-one PostgreSQL transaction, which takes the owner's machine row lock (the lock
-`HistoryStore::write` takes for the owner's own `Commit` and `Forget`),
+one PostgreSQL transaction, which takes the owner's record lock (the lock
+`HistoryStore::write_records` takes for the owner's own `Commit` and `Forget`),
 compares the stated revision with the record's, writes the review row, the
 receipt and the owner's record revision, and commits. `Refuse` is that
 transaction rejecting a stale or forgotten target and leaving nothing. A
@@ -687,13 +696,13 @@ uses the same `record_operations` row and transaction boundary as `Commit`, so
 `CompleteReceipt` is not modeled again for it. A review with a pair (`holds`,
 `both_hold`) writes both rows in that one transaction. Since schema 33 the
 pair may be on two machines (a pair that may conflict); the review then takes
-both owners' machine row locks, in machine order, before it reads either
+both owners' record locks, in machine order, before it reads either
 record, so each row is written under its owner's lock as a one-machine review
 writes its own, and neither owner's `Commit` or `Forget` interleaves. Forgetting a chat on the reviewer's machine deletes the
 reviews that cite it inside that machine's forget transaction and increments
-each owner's record revision. That transaction takes the machine row locks
-of the forgetting machine and of every such owner first, in machine order
-(`forget.rs::lock_machines`), so two forgets on two machines that each hold
+each owner's record revision. That transaction takes the forgetting
+machine's machine lock, then the record locks of that machine and of every
+such owner, in machine order (`forget.rs::lock_records`), so two forgets on two machines that each hold
 the other's review evidence wait for one another and neither deadlocks
 (`postgres_forgets_of_chats_cited_by_each_others_reviews_do_not_deadlock`).
 The owners are read before the locks are held; a review citing the chat that
@@ -704,7 +713,7 @@ machines takes its two locks in the same machine order. A record's `Forget`,
 alone or with a chat that a record cites, also deletes the reviews naming
 it on other machines and increments their record revisions; it takes those
 machines' locks with its own in the same machine order before it changes
-anything (`HistoryStore::forgetting`, `forget.rs::lock_machines`), reads the
+anything (`HistoryStore::forgetting`, `forget.rs::lock_records`), reads the
 machines again once its own lock is held (a review that adds one holds that
 lock), and starts over if they grew, so it waits for a review of the same
 pair instead of deadlocking with it
@@ -725,15 +734,60 @@ covers a review racing the owner's revision over two connections, receipt
 replay, pair atomicity and purge from both sides, and
 `review_tests/generated.rs` checks generated interleavings of owner revisions,
 reviews and forgets against a reference model. The model assumes
-PostgreSQL transaction atomicity and machine-row serialization. It abstracts
+PostgreSQL transaction atomicity and record-lock serialization. It abstracts
 payload digests, evidence meaning and storage durability.
+
+### Record locks
+
+`RecordLocks` checks how a machine's two locks divide its writers (schema
+47). The machine lock (`history.rs::MACHINE_LOCK`) is held by ingestion from
+its first statement to its commit (`IngestBegin`, `IngestCommit`:
+`HistoryStore::ingest` through `write_bulk`), which for a very large source is
+minutes. The record lock (`history/locks.rs::RECORD_LOCK`) is held by every
+writer of the machine's records: `SaveBegin` maps to `write_records` in
+`mutate_record`, `SaveVerify` to `records/evidence.rs::verify`, which reads the
+cited message as committed and refuses a save whose chat is gone, and
+`SaveCommit` to the evidence rows and receipt committing. A chat's forget
+(`forget.rs`) takes both, the machine lock first (`ForgetBegin`,
+`ForgetLockRecords`), and commits the tombstone, the chat's deletion and
+`mutation::purge` of the records citing it at once (`ForgetCommit`).
+`ForgottenHasNoEvidence` requires that a forget leaves no record citing the
+chat, `EvidenceNamesCommittedVersion` that a save cites a version of the chat
+that was committed, and `SavesWaitOnlyForRecordWriters` that a save waits for
+no lock but the record lock; `AllFinish` checks under weak fairness that the
+lock order (machine before record) leaves no cycle.
+`RecordLocksMachineLock` takes the machine lock for a save, as `write` did
+before schema 47, and must violate `SavesWaitOnlyForRecordWriters`: the save
+waits for the whole ingestion. `RecordLocksForgetWithoutRecordLock` lets a
+forget commit between a save's verification and its commit, and must violate
+`ForgottenHasNoEvidence`.
+
+The other writers follow the same discipline as lock order and are not
+modeled separately: an extraction (`write_both`) holds both locks because
+its checkpoint names the chat's ingested version (`RecordExtraction`); an
+archive import and a retirement hold both, so a retirement's delete of the
+machine, which deletes the record state row, waits for a record writer; a
+review, a move and a record's own forget take record locks only, in machine
+order, and an agent's review also takes the reviewer's record lock, since
+its evidence is in the reviewer's chat, which that machine's forget deletes.
+A transaction takes at most one machine lock, its own, before any record
+lock, and the group's advisory lock last. Ingestion's statements after its
+chat write take the group lock for the project lookup, as a record write's
+do; that lock is held from the end of the chat write to commit only. The
+PostgreSQL regressions in `history/records/lock_tests.rs` hold a long
+ingestion while a save, revision, review and record forget finish, hold a
+save while a chat's forget and a retirement wait, and hold a forget while a
+save and an agent's review wait and then find the chat gone. The model
+abstracts the chat into a version number and has one save, one ingestion
+and one forget.
 
 ### Extraction checkpoints
 
 `RecordExtraction` bounds two explicit reviews and two source versions. `Read`
 represents `HistoryStore::extraction_checkpoint` followed by the caller's review.
-`Refresh` changes canonical chat history. `Commit` maps to the single machine-row
-transaction in `history/records/extraction.rs::extract_records`. It compares the
+`Refresh` changes canonical chat history. `Commit` maps to the single
+transaction, holding the machine row lock and then the record lock
+(`HistoryStore::write_both`), in `history/records/extraction.rs::extract_records`. It compares the
 source fingerprint, applies all reviewed candidates, saves the checkpoint and
 receipt, and increments the record revision before committing.
 

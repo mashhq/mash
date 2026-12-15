@@ -31,6 +31,7 @@ impl HistoryStore {
         // Every chat and message of the archive is written in this one
         // transaction, so its statements run under the bulk limit.
         let mut transaction = self.write_bulk(identity).await?;
+        crate::history::locks::lock_records(&mut transaction, identity, Vec::new()).await?;
         let previous: Option<(String,Json<protocol::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.archive_imports WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
         if let Some((digest, receipt)) = previous {
@@ -54,9 +55,20 @@ impl HistoryStore {
         super::memory::verify(&mut transaction, identity).await?;
         validate_history(&mut transaction, identity).await?;
         super::sources::preserve_unknown_coverage(&mut transaction, identity, &header).await?;
-        sqlx::query("UPDATE mash.machines SET record_owner=$3,record_revision=$4 WHERE group_id=$1 AND node_id=$2")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(&header.record_owner).bind(header.record_revision)
-            .execute(&mut *transaction).await.map_err(database)?;
+        sqlx::query("UPDATE mash.machines SET record_owner=$3 WHERE group_id=$1 AND node_id=$2")
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(&header.record_owner)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+        sqlx::query("UPDATE mash.record_state SET revision=$3 WHERE group_id=$1 AND node_id=$2")
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .bind(header.record_revision)
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
         crate::history::ingestion::head::commit(&mut transaction, identity, 1, true).await?;
         let Json(mut head): Json<Head> =
             sqlx::query_scalar("SELECT head FROM mash.machines WHERE group_id=$1 AND node_id=$2")
@@ -89,7 +101,7 @@ impl HistoryStore {
 }
 
 async fn pristine(connection: &mut PgConnection, identity: &Identity) -> Result<(), AppError> {
-    let pristine: bool = sqlx::query_scalar("SELECT revision=0 AND record_revision=0 AND ingestion_sequence=0 AND ingestion_instance IS NULL AND head IS NULL AND NOT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.records WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2) FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+    let pristine: bool = sqlx::query_scalar("SELECT revision=0 AND (SELECT revision FROM mash.record_state r WHERE r.group_id=$1 AND r.node_id=$2)=0 AND ingestion_sequence=0 AND ingestion_instance IS NULL AND head IS NULL AND NOT EXISTS(SELECT 1 FROM mash.chats WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.records WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.tombstones WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2) AND NOT EXISTS(SELECT 1 FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2) FROM mash.machines WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).fetch_one(connection).await.map_err(database)?;
     if !pristine {
         return Err(AppError::usage(

@@ -83,7 +83,7 @@ async fn postgres_records_concurrent_retries_and_revision_conflicts() {
             .revision,
         2
     );
-    let (revision, operations): (i64, i64) = sqlx::query_as("SELECT record_revision,(SELECT count(*) FROM mash.record_operations r WHERE r.group_id=m.group_id AND r.node_id=m.node_id) FROM mash.machines m WHERE group_id=$1 AND node_id=$2")
+    let (revision, operations): (i64, i64) = sqlx::query_as("SELECT m.revision,(SELECT count(*) FROM mash.record_operations r WHERE r.group_id=m.group_id AND r.node_id=m.node_id) FROM mash.record_state m WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&history.pool).await.unwrap();
     assert_eq!((revision, operations), (2, 2));
     history.forget(&identity, "chat").await.unwrap();

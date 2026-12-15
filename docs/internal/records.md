@@ -110,8 +110,35 @@ retain the canonical memory state and remap ownership and links when importing
 into a new machine.
 
 The [PostgreSQL migration contract](database-migrations.md) defines schema
-upgrades. Memory mutations and their receipts commit atomically under the same
-machine transaction boundary as other canonical mutations.
+upgrades. Memory mutations and their receipts commit atomically in one
+transaction, as other canonical mutations do.
+
+### Record locks
+
+A machine's records have a lock of their own (schema 47): its row in
+`mash.record_state`, which holds the machine's `record_revision` and which
+every writer of its records, reviews and record revision locks
+(`history/locks.rs`). It is not the machine row, which ingestion holds from
+its first statement to its commit: minutes for a very large source, during
+which a save, even one citing a session indexed long before, used to wait
+and fail at the 30-second lock limit. A save reads the messages it cites as
+committed, so it neither waits for ingestion nor is waited for by it; a chat
+the ingestion is rewriting is cited as it was last committed, and a later
+change to the message shows as the evidence having changed, as it would
+after the save.
+
+The writers that conflict with both take both, the machine row first: a
+chat's forget, which deletes the chat and the records citing it (a save
+racing it either commits first and is purged, or waits and finds the chat
+gone); an extraction, whose checkpoint names the chat's ingested version; an
+archive import; and a retirement, whose delete of the machine deletes its
+record state row. A review, a move and a record's own forget take record
+locks only, in machine order; an agent's review also takes the reviewer's,
+since its evidence is in the reviewer's chat. A transaction takes at most
+one machine lock, its own, then record locks in machine order, then the
+group's advisory lock. `protocol/RecordLocks.tla` checks a save, an
+ingestion and a forget under these locks; `history/records/lock_tests.rs`
+holds each against the others on PostgreSQL.
 
 ## Topic icons
 
@@ -226,8 +253,8 @@ longer exist, and names the `projects` tool call for each.
 `/v1/records/move` previews or carries out a move (`records/moving.rs`). The
 preview is a read-only repeatable-read transaction; its `revision` is a
 BLAKE3 hash of the target and each selected `(node, id, revision)`. The
-confirm reads the selection, locks the caller's and every selected owner's
-machine row in machine order (as forgets do), reads it again and refuses
+confirm reads the selection, takes the record locks of the caller's and every
+selected owner's machine in machine order (as forgets do), reads it again and refuses
 with a conflict unless it hashes to the confirmed revision. Each record
 gains revision N+1 copying N's body, `recorded_at`, search key, evidence,
 confirmations and reviews, with `moved_from` = N's scope; reviews naming it
@@ -290,9 +317,11 @@ ingestion reads only that chat's missing places, and usage reads only its
 batch; aliases, names, records, moves, forgets and imports reconcile the
 group's distinct places. Startup does the same for existing data and a new
 `lookup::VERSION`. It is not exported and never invalidates search vectors.
-After taking all machine locks, a writer takes the group advisory lock before
-reading or changing aliases, then keeps it through commit. Reconciliation
-never takes machine locks. Machine deletion removes that machine's lookup
+After taking its machine and record locks, a writer takes the group advisory
+lock before reading or changing aliases, then keeps it through commit.
+Reconciliation never takes machine or record locks. A source commit takes it
+when it has written the chat, as its last step but the receipt, so a record
+write elsewhere in the group waits for no more than that. Machine deletion removes that machine's lookup
 rows by trigger; retirement also prunes aliases and reconciles the group.
 Usage recording takes its group locks in order before inserting. Usage
 cleanup selects bounded candidate IDs without locking rows, then takes
@@ -471,27 +500,29 @@ a review is stored beside the record under the owner's `node_id`, with
   candidate is kept through an agent. Forgetting the cited chat deletes the
   review (`forget.rs`) and the record reads as before it.
 - **Transaction.** `POST /v1/records/review` runs through `mutations::run`
-  like every canonical write. The transaction takes the owner's machine row
-  lock (the one the owner's own mutations and forgets take), and for a pair
-  on two machines both owners' locks in machine order, answers a
+  like every canonical write. The transaction takes the owner's record lock
+  (the one the owner's own mutations and forgets take; see
+  [Record locks](#record-locks)), for a pair on two machines both owners'
+  locks, and for an agent's review also the reviewer's, whose chat its
+  evidence is in, all in machine order. It answers a
   repeated `operation_id` from `record_operations` (under the owner's node;
   a different request with the same ID is a conflict), checks the stated
   revision, writes the rows and the receipt and increments each owner's
   `record_revision`, then commits. Forgetting a record deletes the reviews
   that name it on any machine (`mutation::purge`) and increments the
   `record_revision` of each other machine it deleted one from. It first takes
-  the locks of its own machine and of those machines in machine order
-  (`HistoryStore::forgetting` for a record, `forget.rs::lock_machines` for a
-  chat's records, both through `forget::lock_in_order`), so it waits for a
+  the record locks of its own machine and of those machines in machine order
+  (`HistoryStore::forgetting` for a record, `forget.rs::lock_records` for a
+  chat's records, both through `locks::lock_records`), so it waits for a
   review of the same pair rather than deadlocking with it. The machines are
   read before the locks; a review naming the record written in between held
-  the record's machine lock, so the set is read again once that lock is held
+  the record's record lock, so the set is read again once that lock is held
   and the forget starts over, at most four times, if it grew; `purge`
   refuses to run without them. A stale revision is refused with a
   conflict. Forgetting a chat that reviews made on this machine cite
   (`forget.rs`) moves the record revision of each machine owning a reviewed
-  record; it locks those machines and its own in machine order before it
-  changes anything, and starts over when a review citing the chat appears
+  record; it takes its own machine lock, then the record locks of those
+  machines and its own in machine order, before it changes anything, and starts over when a review citing the chat appears
   for a machine it had not locked. The protocol model is `protocol/Records.tla`.
 - **Agents.** `record` with `action: "review"` (`Change::Review`) is sent to
   `/v1/records/mutate`, which hands it to the same transaction with

@@ -26,6 +26,9 @@ impl HistoryStore {
     pub async fn retire(&self, identity: &Identity) -> Result<(), AppError> {
         // Deleting the machine cascades through all of its history.
         let mut transaction = self.write_bulk(identity).await?;
+        // The machine's record writers too: deleting the machine deletes the
+        // row their lock is on.
+        super::locks::lock_records(&mut transaction, identity, Vec::new()).await?;
         super::projects::lookup::lock(&mut transaction, &identity.group_id).await?;
         sqlx::query("DELETE FROM mash.machines WHERE group_id=$1 AND node_id=$2")
             .bind(&identity.group_id)

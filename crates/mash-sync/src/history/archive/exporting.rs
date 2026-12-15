@@ -47,7 +47,7 @@ async fn export(
     // Each chat's messages are read, and written to the file, as one
     // statement, so a large chat's needs the bulk limit.
     crate::history::bulk_limits(&mut transaction).await?;
-    let (instance, revision, owner, record_revision, head): (String,i64,String,i64,Option<Json<Head>>) = sqlx::query_as("SELECT instance,revision,record_owner,record_revision,head FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+    let (instance, revision, owner, record_revision, head): (String,i64,String,i64,Option<Json<Head>>) = sqlx::query_as("SELECT m.instance,m.revision,m.record_owner,r.revision,m.head FROM mash.machines m JOIN mash.record_state r USING(group_id,node_id) WHERE m.group_id=$1 AND m.node_id=$2")
         .bind(&identity.group_id).bind(&identity.node_id).fetch_one(&mut *transaction).await.map_err(database)?;
     let format_version = format_version(&mut transaction, identity).await?;
     writer

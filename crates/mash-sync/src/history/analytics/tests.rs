@@ -153,7 +153,7 @@ async fn postgres_analytics_scopes_named_parameters_and_preserves_numbers() {
             Scalar::Text("0.1234567890123456789".into())
         ]]
     );
-    sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1")
+    sqlx::query("UPDATE mash.record_state SET revision=revision+1 WHERE group_id=$1")
         .bind(&identity.group_id)
         .execute(&store.pool)
         .await

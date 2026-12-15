@@ -73,7 +73,9 @@ impl HistoryStore {
             ));
         }
         let digest = blake3::hash(serialized.as_bytes()).to_hex().to_string();
-        let mut transaction = self.write(identity).await?;
+        // Its checkpoint names the chat's ingested version: the machine lock
+        // keeps ingestion from committing another before this does.
+        let mut transaction = self.write_both(identity).await?;
         let previous:Option<(String,Json<Receipt>)>=sqlx::query_as("SELECT request_digest,result FROM mash.record_extractions WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
         if let Some((saved, result)) = previous {

@@ -1,10 +1,10 @@
 //! Moving records to another scope. A preview reads; a confirm that names
-//! the preview's revision writes, in one transaction holding the lock of
-//! every machine whose records move, taken in machine order as forgets take
+//! the preview's revision writes, in one transaction holding the record lock
+//! of every machine whose records move, taken in machine order as forgets take
 //! them. Each record gains a revision with the same body, saved time,
 //! evidence, confirmations and reviews, its new scope, and the scope it
 //! moved from. Records another machine saved are written the way the
-//! person's reviews are: under that machine's lock, never rewriting a
+//! person's reviews are: under that machine's record lock, never rewriting a
 //! revision it wrote.
 use super::{HistoryStore, Identity, database, mutation, validate_scope};
 use crate::records::moving::{LIMIT, Request, Response, Selected};
@@ -73,31 +73,15 @@ impl HistoryStore {
     }
 }
 
-/// Lock the caller's machine and every machine whose records are selected,
-/// in machine order.
+/// Lock the records of the caller's machine and of every machine whose
+/// records are selected, in machine order.
 async fn lock(
     connection: &mut PgConnection,
     identity: &Identity,
     found: &[Selected],
 ) -> Result<Vec<String>, AppError> {
-    let mut machines: Vec<String> = found.iter().map(|record| record.node_id.clone()).collect();
-    machines.push(identity.node_id.clone());
-    machines.sort();
-    machines.dedup();
-    for machine in &machines {
-        let held: Option<String> = sqlx::query_scalar(crate::history::MACHINE_LOCK)
-            .bind(&identity.group_id)
-            .bind(machine)
-            .fetch_optional(&mut *connection)
-            .await
-            .map_err(database)?;
-        if held.is_none() && *machine == identity.node_id {
-            return Err(AppError::configuration(
-                "machine is not admitted to this history database",
-            ));
-        }
-    }
-    Ok(machines)
+    let machines: Vec<String> = found.iter().map(|record| record.node_id.clone()).collect();
+    crate::history::locks::lock_records(connection, identity, machines).await
 }
 
 fn validate(request: &Request) -> Result<(), AppError> {

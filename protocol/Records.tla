@@ -18,7 +18,7 @@ Init == /\ revision = 0
         /\ reviewed = FALSE
 
 \* Both clients read revision zero; their later writes must compare inside
-\* the committing PostgreSQL transaction, under the machine row lock.
+\* the committing PostgreSQL transaction, under the machine's record lock.
 Prepare(op) == /\ op \notin staged
                /\ staged' = staged \cup {op}
                /\ UNCHANGED <<revision, receipts, executions, forgotten, text, seen, reviews, reviewed>>
@@ -46,7 +46,7 @@ Forget == /\ ~forgotten
           /\ reviews' = {}
           /\ UNCHANGED <<revision, receipts, executions, staged, seen, reviewed>>
 \* A second writer: another machine reads the record and states the revision
-\* the person saw. Its review commits under the owner's machine row lock, so
+\* the person saw. Its review commits under the owner's record lock, so
 \* it is one step against the owner's Commit, and compares the stated
 \* revision inside that transaction. A review row holds the revision it
 \* names and the revision the record was at when the row was written.

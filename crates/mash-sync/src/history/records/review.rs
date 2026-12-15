@@ -1,7 +1,7 @@
 //! The person's reviews: a second writer of a machine's record state. A
-//! review is of one revision of one record and is written under the lock of
-//! the machine that owns the record, the lock that machine's own changes
-//! take, so a review and an owner's revision never interleave. The stated
+//! review is of one revision of one record and is written under the record
+//! lock of the machine that owns the record, the lock that machine's own
+//! changes take, so a review and an owner's revision never interleave. The stated
 //! revision is checked inside that transaction; the receipt, the review and
 //! the owner's record revision commit together.
 use super::changes::first;
@@ -70,8 +70,11 @@ impl HistoryStore {
         }
         let digest = blake3::hash(serialized.as_bytes()).to_hex().to_string();
         let mut transaction = self.pool.begin().await.map_err(database)?;
-        // The owners' locks, in machine order: their mutations and forgets
-        // take the same ones, one each. A pair on two machines takes both.
+        // The owners' record locks, in machine order: their mutations and
+        // forgets take the same ones, one each. A pair on two machines takes
+        // both. An agent's review also takes the reviewer's, whose chat its
+        // evidence is in: a forget of that chat takes it too, so the review
+        // either cites a chat still there or is seen by that forget.
         let mut machines = vec![owner.node_id.as_str()];
         if let Some(other) = request
             .related
@@ -81,16 +84,15 @@ impl HistoryStore {
             records::bounded(other, 512, "machine ID")?;
             machines.push(other);
         }
+        if request.via == Via::Agent {
+            machines.push(identity.node_id.as_str());
+        }
         machines.sort_unstable();
         machines.dedup();
         for machine in machines {
-            let held: Option<String> = sqlx::query_scalar(crate::history::MACHINE_LOCK)
-                .bind(&owner.group_id)
-                .bind(machine)
-                .fetch_optional(&mut *transaction)
-                .await
-                .map_err(database)?;
-            if held.is_none() {
+            if !crate::history::locks::lock_record(&mut transaction, &owner.group_id, machine)
+                .await?
+            {
                 return Err(AppError::usage("the record's machine is not in this group"));
             }
         }

@@ -236,6 +236,8 @@ again while that process publishes the session. Either way it waits at most
 retryable error that says why. Indexing a long session can take longer,
 especially after an upgrade that reads history again; it goes on after the
 answer, so try again a minute later, or cite the message by `message_id`.
+A save whose message is already in history does not wait for indexing, even
+of a very large session on the same computer: memory has a lock of its own.
 
 A quote must be the message's own words. Line breaks and runs of spaces may
 differ, so a quote may join two lines with one space; letters, case and
@@ -441,7 +443,7 @@ agent previews again. A move takes at most 256 records. Each moved record
 gains a revision with the same statement, saved time, sources, confirmations
 and reviews, whose `moved_from` names the scope it left; moving it back
 undoes the move. A repository or personal target takes records every machine
-saved, each written under its own machine's lock as reviews are; a folder or
+saved, each written under its own machine's record lock as reviews are; a folder or
 chat target takes only the calling machine's records and counts the rest as
 `elsewhere`.
 

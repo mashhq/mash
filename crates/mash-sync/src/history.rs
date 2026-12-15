@@ -23,6 +23,7 @@ mod head;
 mod supported;
 pub use head::{Head, node_identity, now, token};
 mod ingestion;
+mod locks;
 mod projects;
 mod reading;
 mod records;
@@ -244,9 +245,10 @@ impl HistoryStore {
 }
 
 /// Lock one machine's row (`$1` group, `$2` machine) for a transaction that
-/// writes its history, records or receipts. Every such writer takes it, so
+/// writes its history or ingestion receipts. Every such writer takes it, so
 /// two writers of one machine serialize, and so do a writer and the
-/// machine's retirement, whose delete needs the row's strongest lock.
+/// machine's retirement, whose delete needs the row's strongest lock. Its
+/// records have a lock of their own (`locks.rs`).
 /// `NO KEY UPDATE` rather than `UPDATE`: only a change to the row's key
 /// (none is ever made) or its deletion needs the stronger lock, and the
 /// weaker one leaves a foreign-key check from another transaction, such as

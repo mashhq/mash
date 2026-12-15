@@ -32,7 +32,7 @@ async fn postgres_forgets_of_chats_cited_by_each_others_reviews_do_not_deadlock(
         assert_eq!(reviews(&store, &group).await.len(), 2);
         let revisions = || async {
             sqlx::query_scalar::<_, i64>(
-                "SELECT record_revision FROM mash.machines WHERE group_id=$1 ORDER BY node_id",
+                "SELECT revision FROM mash.record_state WHERE group_id=$1 ORDER BY node_id",
             )
             .bind(&group)
             .fetch_all(&store.pool)

@@ -120,7 +120,7 @@ async fn postgres_history_schema_28_upgrades_the_previous_schema_in_place_and_ke
         }
 
         // The previous release's writers are fenced; reading is not.
-        let error = sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1")
+        let error = sqlx::query("UPDATE mash.machines SET revision=revision+1")
             .execute(&earlier)
             .await
             .unwrap_err();
@@ -157,7 +157,7 @@ async fn postgres_history_interrupted_schema_28_upgrade_leaves_the_previous_sche
         assert_eq!(records(scratch).await, rows);
         assert_eq!(ledger(scratch).await, ledger_before);
         // The previous schema's writers still write, so nothing was half applied.
-        sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1")
+        sqlx::query("UPDATE mash.machines SET revision=revision+1")
             .execute(&earlier)
             .await
             .unwrap();

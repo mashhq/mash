@@ -32,7 +32,7 @@ fn review(
 }
 
 async fn changes(store: &HistoryStore, identity: &Identity) -> i64 {
-    sqlx::query_scalar("SELECT record_revision FROM mash.machines WHERE group_id=$1 AND node_id=$2")
+    sqlx::query_scalar("SELECT revision FROM mash.record_state WHERE group_id=$1 AND node_id=$2")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .fetch_one(&store.pool)

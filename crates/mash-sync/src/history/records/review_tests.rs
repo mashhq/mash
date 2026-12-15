@@ -12,7 +12,12 @@ mod forgets;
 mod generated;
 mod pairs;
 
-fn review(node: &Identity, expected: &Expected, action: Action, operation: &str) -> Request {
+pub(super) fn review(
+    node: &Identity,
+    expected: &Expected,
+    action: Action,
+    operation: &str,
+) -> Request {
     Request {
         operation_id: operation.into(),
         record: Target {
@@ -232,7 +237,7 @@ async fn postgres_review_receipts_replay_and_a_changed_request_conflicts() {
     );
     // Each review moved the owner's record revision, as its own changes do.
     let revision: i64 = sqlx::query_scalar(
-        "SELECT record_revision FROM mash.machines WHERE group_id=$1 AND node_id='laptop'",
+        "SELECT revision FROM mash.record_state WHERE group_id=$1 AND node_id='laptop'",
     )
     .bind(&group)
     .fetch_one(&store.pool)

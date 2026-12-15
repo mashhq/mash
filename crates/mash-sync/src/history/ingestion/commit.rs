@@ -103,12 +103,16 @@ pub(super) async fn source(
     .await?;
     sqlx::query("INSERT INTO mash.attachments(group_id,node_id,digest,content) SELECT group_id,node_id,digest,content FROM mash.ingestion_attachments WHERE group_id=$1 AND node_id=$2 AND attempt_id=$3 ON CONFLICT DO NOTHING")
         .bind(&identity.group_id).bind(&identity.node_id).bind(attempt).execute(&mut *connection).await.map_err(database)?;
+    // Its staging, copied above, goes before the chat is written: writing
+    // the chat ends by taking the group's lock (`projects::chat`), which
+    // every record write in the group also takes, so nothing as long as
+    // deleting a large source's staged rows may follow it.
+    super::sources::abort(connection, identity, attempt).await?;
     reconcile::chat(connection, identity, &metadata.id).await?;
     if let Some(previous) = previous.flatten().filter(|id| id != &metadata.id) {
         reconcile::chat(connection, identity, &previous).await?;
     }
-    super::scans::seen(connection, identity, &staged.scan_id, &source.key, false).await?;
-    super::sources::abort(connection, identity, attempt).await
+    super::scans::seen(connection, identity, &staged.scan_id, &source.key, false).await
 }
 
 pub(super) async fn remove(

@@ -15,8 +15,10 @@ impl HistoryStore {
     pub async fn forget(&self, identity: &Identity, id: &str) -> Result<ForgetResult, AppError> {
         crate::records::bounded(id, 512, "chat ID")?;
         for _ in 0..LOCK_ROUNDS {
-            let mut transaction = self.pool.begin().await.map_err(database)?;
-            let locked = lock_machines(&mut transaction, identity, id).await?;
+            // The machine lock first, as ingestion takes it: the chat's
+            // deletion and tombstone exclude a commit of its source.
+            let mut transaction = self.write(identity).await?;
+            let locked = lock_records(&mut transaction, identity, id).await?;
             // Deleting the chat cascades through every message and derived
             // row, so once the locks are held it runs under the bulk limit.
             super::bulk_limits(&mut transaction).await?;
@@ -32,15 +34,16 @@ impl HistoryStore {
     }
 }
 
-/// Lock every machine whose record revision this forget moves, in machine
-/// order: the forgetting machine, each machine owning a record that a review
-/// made here decided by citing the chat, and each machine holding a review
-/// that names a record citing it. Two forgets that each hold the other's
-/// review evidence, or a forget and a review of a pair it removes, therefore
-/// wait for one another instead of deadlocking. The machines are read before
-/// any lock is held, so a review written in between is found by
-/// `forget_reviews` or `purge`, which start over.
-async fn lock_machines(
+/// Lock the records of every machine whose record revision this forget
+/// moves, in machine order (`locks::lock_records`): the forgetting machine,
+/// each machine owning a record that a review made here decided by citing
+/// the chat, and each machine holding a review that names a record citing
+/// it. Two forgets that each hold the other's review evidence, or a forget
+/// and a review of a pair it removes, therefore wait for one another instead
+/// of deadlocking. The machines are read before those locks are held, so a
+/// review written in between is found by `forget_reviews` or `purge`, which
+/// start over.
+async fn lock_records(
     connection: &mut PgConnection,
     identity: &Identity,
     chat: &str,
@@ -52,33 +55,7 @@ async fn lock_machines(
         .bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(&mut *connection).await.map_err(database)?;
     machines.extend(super::records::mutation::naming(connection, identity, &records).await?);
-    lock_in_order(connection, identity, machines).await
-}
-
-/// Lock this machine and `machines` in machine order, the one order every
-/// transaction that takes more than one machine lock uses.
-pub(super) async fn lock_in_order(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    mut machines: Vec<String>,
-) -> Result<Vec<String>, AppError> {
-    machines.push(identity.node_id.clone());
-    machines.sort();
-    machines.dedup();
-    for machine in &machines {
-        let held: Option<String> = sqlx::query_scalar(super::MACHINE_LOCK)
-            .bind(&identity.group_id)
-            .bind(machine)
-            .fetch_optional(&mut *connection)
-            .await
-            .map_err(database)?;
-        if held.is_none() && *machine == identity.node_id {
-            return Err(AppError::configuration(
-                "machine is not admitted to this history database",
-            ));
-        }
-    }
-    Ok(machines)
+    super::locks::lock_records(connection, identity, machines).await
 }
 
 /// Forget the chat under the locks of `locked`; `None` when a review of a

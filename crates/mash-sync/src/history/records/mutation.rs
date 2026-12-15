@@ -19,7 +19,7 @@ impl HistoryStore {
         }
         let mut transaction = match &request.change {
             records::Change::Forget { expected } => self.forgetting(identity, &expected.id).await?,
-            _ => self.write(identity).await?,
+            _ => self.write_records(identity).await?,
         };
         let previous: Option<(String,Json<records::Receipt>)> = sqlx::query_as("SELECT request_digest,result FROM mash.record_operations WHERE group_id=$1 AND node_id=$2 AND operation_id=$3")
             .bind(&identity.group_id).bind(&identity.node_id).bind(&request.operation_id).fetch_optional(&mut *transaction).await.map_err(database)?;
@@ -57,12 +57,12 @@ impl HistoryStore {
 
 impl HistoryStore {
     /// The transaction a record's forget runs in: it holds this machine's
-    /// lock and those of the machines holding reviews that name the record,
-    /// taken in machine order (`forget::lock_in_order`) like a chat's forget
-    /// and a review of a pair. The machines are read before any lock is
-    /// held; a review naming the record written in between holds this
-    /// machine's lock, so once it is held the set is read again and the
-    /// forget starts over if it grew.
+    /// record lock and those of the machines holding reviews that name the
+    /// record, taken in machine order (`locks::lock_records`) like a chat's
+    /// forget and a review of a pair. The machines are read before any lock
+    /// is held; a review naming the record written in between holds this
+    /// machine's record lock, so once it is held the set is read again and
+    /// the forget starts over if it grew.
     async fn forgetting(
         &self,
         identity: &Identity,
@@ -73,7 +73,7 @@ impl HistoryStore {
             let mut transaction = self.pool.begin().await.map_err(database)?;
             let machines = naming(&mut transaction, identity, &ids).await?;
             let locked =
-                crate::history::forget::lock_in_order(&mut transaction, identity, machines).await?;
+                crate::history::locks::lock_records(&mut transaction, identity, machines).await?;
             let now = naming(&mut transaction, identity, &ids).await?;
             if now.iter().all(|machine| locked.contains(machine)) {
                 return Ok(transaction);
@@ -90,8 +90,14 @@ pub(in crate::history) async fn bump(
     connection: &mut PgConnection,
     identity: &Identity,
 ) -> Result<(), AppError> {
-    sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1 AND node_id=$2")
-        .bind(&identity.group_id).bind(&identity.node_id).execute(&mut *connection).await.map_err(database)?;
+    sqlx::query(
+        "UPDATE mash.record_state SET revision=revision+1 WHERE group_id=$1 AND node_id=$2",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .execute(&mut *connection)
+    .await
+    .map_err(database)?;
     crate::history::projects::lookup::refresh(connection, &identity.group_id).await
 }
 
@@ -255,7 +261,7 @@ pub(in crate::history) async fn purge(
     // Another machine's record now reads without the review naming this
     // one; its record revision says so, as a review's own write does.
     if !others.is_empty() {
-        sqlx::query("UPDATE mash.machines SET record_revision=record_revision+1 WHERE group_id=$1 AND node_id=ANY($2)")
+        sqlx::query("UPDATE mash.record_state SET revision=revision+1 WHERE group_id=$1 AND node_id=ANY($2)")
             .bind(&identity.group_id).bind(&others)
             .execute(&mut *connection).await.map_err(database)?;
     }

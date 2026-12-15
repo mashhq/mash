@@ -14,6 +14,8 @@ mod extraction;
 mod extraction_tests;
 mod likeness;
 mod listing;
+#[cfg(test)]
+mod lock_tests;
 mod matches;
 mod moving;
 #[cfg(test)]
