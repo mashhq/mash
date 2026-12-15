@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use std::time::{Duration, Instant};
 
 /// A model service that answers each pass from what it is sent.
-async fn model() -> String {
+pub(super) async fn model() -> String {
     use axum::{Json, Router, routing::post};
     let text = |content: &Value| {
         content.as_str().map_or_else(
@@ -28,7 +28,11 @@ async fn model() -> String {
             let messages = body["messages"].as_array().cloned().unwrap_or_default();
             let system = text(&messages[0]["content"]);
             let input: Value = serde_json::from_str(&text(&messages[1]["content"])).unwrap();
-            let reply = if system.contains("note of one chapter") {
+            let reply = if system.contains("You plan how Mash answers") {
+                super::questions::planned()
+            } else if system.contains("answer a person's question") {
+                super::questions::answered(&input)
+            } else if system.contains("note of one chapter") {
                 let line = input["lines"]
                     .as_array()
                     .unwrap()
@@ -71,7 +75,7 @@ async fn model() -> String {
 
 /// One Claude Code session of fourteen turns in two chapters, five hours
 /// apart.
-fn history(path: &std::path::Path) {
+pub(super) fn history(path: &std::path::Path) {
     let mut lines = Vec::new();
     let mut parent: Option<String> = None;
     let mut minute = 0;
