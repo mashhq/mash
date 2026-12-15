@@ -9,7 +9,19 @@ use crate::shared::protocol::questions::{
 use std::collections::BTreeSet;
 
 /// One line per rung the answer rests on, cheapest first.
-pub(super) fn lines(plan: &Plan, steps: &[StepResult], worded: bool) -> Vec<How> {
+/// Who reads the findings, and whether they have yet.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Reading {
+    /// The model wrote the answer.
+    Written,
+    /// The model will, once reading chats is approved.
+    Pending,
+    /// The calling agent reads them.
+    Caller,
+}
+
+pub(super) fn lines(plan: &Plan, steps: &[StepResult], reading: Reading) -> Vec<How> {
+    let worded = reading == Reading::Written;
     let mut lines = Vec::new();
     for rung in 0..=5u8 {
         let done: Vec<&StepResult> = steps
@@ -54,6 +66,11 @@ pub(super) fn lines(plan: &Plan, steps: &[StepResult], worded: bool) -> Vec<How>
                     .sum();
                 if worded {
                     format!("A model's reading of {}", counted(read as u64, "note"))
+                } else if reading == Reading::Pending {
+                    format!(
+                        "A model will read {} once you approve",
+                        counted(read as u64, "note")
+                    )
                 } else {
                     format!("{} for you to read", counted(read as u64, "note"))
                 }

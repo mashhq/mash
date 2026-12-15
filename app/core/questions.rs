@@ -195,7 +195,11 @@ pub async fn answer(
         how: how::lines(
             &plan,
             &ran.steps,
-            matches!(reader, Reader::Model(_)) && !parts.is_empty(),
+            match reader {
+                Reader::Caller => how::Reading::Caller,
+                Reader::Model(_) if ran.pending.is_some() => how::Reading::Pending,
+                Reader::Model(_) => how::Reading::Written,
+            },
         ),
         plan,
         scope: request.scope.clone(),

@@ -259,9 +259,10 @@ export async function insightRequest(
   signal: AbortSignal,
   body?: unknown,
   method = "POST",
+  timeoutMs = 120_000,
 ): Promise<unknown> {
   const response = await send(`/api/insights/${path}`, {
-    signal: AbortSignal.any([signal, AbortSignal.timeout(120_000)]),
+    signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     cache: "no-store",
     ...(body === undefined
       ? {}

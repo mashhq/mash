@@ -178,3 +178,44 @@ describe("saved demo reports", () => {
     expect(call("documents/generate", request).status).toBe(400);
   });
 });
+
+describe("a demo report's own question", () => {
+  it("reads none, answers on consent, keeps the plan and reads the answer back", () => {
+    const report = save({
+      ...base,
+      sections: [
+        ...base.sections,
+        {
+          type: "question",
+          id: "q1",
+          question: "Where did I get stuck?",
+          enabled: true,
+          width: "wide",
+        },
+      ],
+    });
+    const page = read(report);
+    const scope_key = object(page.prepared).scope_key;
+    const ask = (revision: unknown, run: boolean, consent = run) =>
+      call("documents/question", {
+        id: report.id,
+        expected_revision: revision,
+        expected_scope_key: scope_key,
+        section_id: "q1",
+        run,
+        consent,
+        approved: null,
+      });
+    expect(object(ask(report.revision, false).body).state).toBe("none");
+    expect(ask(report.revision, true, false).status).toBe(400);
+    const answered = object(ask(report.revision, true).body);
+    expect(answered.state).toBe("current");
+    expect(answered.revision).toBe(Number(report.revision) + 1);
+    expect(list(object(answered.answer).parts).length).toBeGreaterThan(0);
+    const kept = object(ask(answered.revision, false).body);
+    expect(kept.state).toBe("current");
+    const definition = object(read({ id: report.id, revision: answered.revision }).prepared);
+    const sections = list(object(object(definition.report).definition).sections).map(object);
+    expect(sections.find((section) => section.id === "q1")?.plan).toBeTruthy();
+  });
+});

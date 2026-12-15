@@ -208,3 +208,72 @@ export function moveSection(
   sections[other] = selected;
   return { ...definition, sections };
 }
+
+export type QuestionSection = Extract<ReportSection, { type: "question" }>;
+export type ReportQuestion = Wire["ReportQuestionAnswer"];
+export type QuestionAnswer = Wire["QuestionAnswer"];
+export type QuestionEstimate = Wire["QuestionEstimate"];
+
+/** A new question section; its plan is written the first time it is answered. */
+export function insertQuestion(definition: ReportDefinition, question: string): ReportDefinition {
+  return {
+    ...definition,
+    sections: [
+      ...definition.sections,
+      {
+        type: "question",
+        id: `question-${newAttempt()}`,
+        question: question.trim(),
+        enabled: true,
+        width: "wide",
+      },
+    ],
+  };
+}
+
+function asked(page: ReportPage, sectionId: string, run: boolean, approved: string | null) {
+  return {
+    id: page.prepared.report.id,
+    expected_revision: page.prepared.report.revision,
+    expected_scope_key: page.prepared.scope_key,
+    section_id: sectionId,
+    run,
+    consent: run,
+    approved,
+  };
+}
+
+/** The kept answer of a question section; reads, calls no model. */
+export function questionAnswer(
+  page: ReportPage,
+  sectionId: string,
+  signal: AbortSignal,
+): Promise<ReportQuestion> {
+  return request("/api/insights/documents/question", asked(page, sectionId, false, null), signal);
+}
+
+/** Only on the person's press: plans once, runs the steps and has the model
+ * read them, which can take minutes. A lost answer is kept; reading finds it. */
+export async function answerQuestion(
+  page: ReportPage,
+  sectionId: string,
+  approved: string | null = null,
+): Promise<ReportQuestion> {
+  return (await insightRequest(
+    "documents/question",
+    new AbortController().signal,
+    asked(page, sectionId, true, approved),
+    "POST",
+    360_000,
+  )) as ReportQuestion;
+}
+
+/** What reading chats would take, in a line. */
+export function questionEstimateLine(estimate: QuestionEstimate): string {
+  const chats = `${estimate.chats.toLocaleString()} chat${estimate.chats === 1 ? "" : "s"}`;
+  const tokens = `about ${(estimate.input_tokens + estimate.output_tokens).toLocaleString()} tokens`;
+  const dollars = estimate.cost_usd;
+  const cost =
+    dollars == null ? "" : dollars < 0.01 ? ", under one cent" : `, about US$${dollars.toFixed(2)}`;
+  return `Reading ${chats} with your model would send ${tokens}${cost}.`;
+}

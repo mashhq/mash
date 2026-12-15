@@ -60,6 +60,7 @@ const blocks = [
   "ProjectTimelineChart",
   "ProjectTimelineDetails",
   "ProjectTimelineList",
+  "QuestionAnswer",
   "KindPill",
   "LoadError",
   "MachineCard",

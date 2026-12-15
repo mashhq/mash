@@ -186,7 +186,7 @@ fn how_names_each_rung_and_flags_proxies() {
     let mut measured = step("test_time", 1, Vec::new(), vec![figure("f1", 3.0)]);
     measured.method = "measure".into();
     measured.proxy = Some("test programs".into());
-    let lines = super::how::lines(tests, &[measured], true);
+    let lines = super::how::lines(tests, &[measured], super::how::Reading::Written);
     assert_eq!(lines[0].label, "Counted from history");
     assert!(lines[0].proxy);
     assert_eq!(lines[1].label, "Worded by a model from the evidence above");
@@ -206,10 +206,29 @@ fn how_names_each_rung_and_flags_proxies() {
                 read
             },
         ],
-        true,
+        super::how::Reading::Written,
     );
     assert_eq!(lines[0].label, "From notes a model wrote earlier of 1 chat");
     assert_eq!(lines[1].label, "A model's reading of 2 notes");
+    let pending = super::how::lines(
+        stuck,
+        &[step("friction", 1, vec![item("e1", "x")], Vec::new()), {
+            let mut read = step("reading", 3, Vec::new(), Vec::new());
+            read.method = "read".into();
+            read
+        }],
+        super::how::Reading::Pending,
+    );
+    assert_eq!(
+        pending[1].label,
+        "A model will read 1 note once you approve"
+    );
+    let yours = super::how::lines(
+        stuck,
+        &[step("friction", 1, vec![item("e1", "x")], Vec::new())],
+        super::how::Reading::Caller,
+    );
+    assert!(yours.iter().all(|line| !line.label.contains("Worded")));
 }
 
 #[test]

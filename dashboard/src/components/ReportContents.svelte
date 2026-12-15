@@ -9,6 +9,7 @@ import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { stableRead } from "../lib/queries";
 import {
   insertChart,
+  insertQuestion,
   moveSection,
   type ReportDefinition,
   type ReportSection,
@@ -41,7 +42,12 @@ function update(id: string, change: Pick<ReportSection, "enabled" | "width">) {
   });
 }
 const name = (section: ReportSection) =>
-  section.type === "builtin" ? sectionNames[section.kind] : section.definition.name;
+  section.type === "builtin"
+    ? sectionNames[section.kind]
+    : section.type === "chart"
+      ? section.definition.name
+      : section.question;
+let question = $state("");
 </script>
 
 <section class="contents" aria-labelledby="report-contents-heading">
@@ -49,7 +55,7 @@ const name = (section: ReportSection) =>
   <ol>
     {#each definition.sections as section, index (section.id)}
       <li class:excluded={!section.enabled}>
-        <label><Checkbox checked={section.enabled} onCheckedChange={(enabled) => update(section.id, { enabled, width: section.width })} /><span>{name(section)}{#if section.type === "chart"}<small>Saved chart · revision {section.chart_revision}</small>{/if}</span></label>
+        <label><Checkbox checked={section.enabled} onCheckedChange={(enabled) => update(section.id, { enabled, width: section.width })} /><span>{name(section)}{#if section.type === "chart"}<small>Saved chart · revision {section.chart_revision}</small>{:else if section.type === "question"}<small>Your own question</small>{/if}</span></label>
         <div class="controls">
           <ToggleGroup.Root type="single" value={section.width} aria-label={`Width of ${name(section)}`} onValueChange={(width) => { if (width === "normal" || width === "wide") update(section.id, { enabled: section.enabled, width }); }}>
             <ToggleGroup.Item value="normal">Normal</ToggleGroup.Item>
@@ -57,11 +63,16 @@ const name = (section: ReportSection) =>
           </ToggleGroup.Root>
           <button type="button" class="btn-icon" aria-label={`Move ${name(section)} up`} disabled={index === 0} onclick={() => onchange(moveSection(definition, section.id, -1))}><Icon icon={ArrowUpIcon} size={16} /></button>
           <button type="button" class="btn-icon" aria-label={`Move ${name(section)} down`} disabled={index === definition.sections.length - 1} onclick={() => onchange(moveSection(definition, section.id, 1))}><Icon icon={ArrowDownIcon} size={16} /></button>
-          {#if section.type === "chart"}<button type="button" class="btn" disabled={definition.sections.length === 1} aria-label={`Remove ${name(section)} from report`} onclick={() => onchange({ ...definition, sections: definition.sections.filter(item => item.id !== section.id) })}>Remove</button>{/if}
+          {#if section.type !== "builtin"}<button type="button" class="btn" disabled={definition.sections.length === 1} aria-label={`Remove ${name(section)} from report`} onclick={() => onchange({ ...definition, sections: definition.sections.filter(item => item.id !== section.id) })}>Remove</button>{/if}
         </div>
       </li>
     {/each}
   </ol>
+  <form class="question-picker" onsubmit={(event) => { event.preventDefault(); if (question.trim()) { onchange(insertQuestion(definition, question)); question = ""; } }}>
+    <label>Your own question<input maxlength="500" placeholder="Where did I get stuck this month?" bind:value={question} /></label>
+    <button class="btn" type="submit" disabled={!question.trim() || definition.sections.length >= 40}>Add question</button>
+    <p>Answered within the report’s scope and period: from stored notes and counts first, and a model reads chats only after you approve its estimate.</p>
+  </form>
   <div class="chart-picker">
     <Select.Root type="single" bind:value={chosen}>
       <Select.Trigger aria-label="Saved chart to insert">{selected?.definition.name ?? "Choose a saved chart"}</Select.Trigger>
@@ -75,7 +86,9 @@ const name = (section: ReportSection) =>
 </section>
 
 <style>
-  .contents, header, .chart-picker { display: grid; gap: 8px; }
+  .contents, header, .chart-picker, .question-picker { display: grid; gap: 8px; }
+  .question-picker label { display: grid; gap: 6px; }
+  .question-picker input { min-width: 0; width: 100%; padding: 8px; border: var(--border-outline); border-radius: var(--radius-4); background: var(--surface-well); color: var(--text-strong); }
   h2, p { margin: 0; }
   h2 { color: var(--text-strong); font-size: 15px; }
   p, small { color: var(--text-muted); font-size: 12px; line-height: 1.5; }

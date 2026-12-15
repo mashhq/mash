@@ -3,6 +3,7 @@
 // chats; what the demo lacks is made up here, in the demo's own world.
 import { respond } from "../demo/backend";
 import { insightFixture } from "../demo/insights";
+import { demoQuestionAnswer } from "../demo/questionAnswer";
 import { themeFixture } from "../demo/themes";
 import { traceDemo } from "../demo/trace";
 import { usageDemo, usageFixture } from "../demo/usage";
@@ -19,6 +20,7 @@ import {
   type Reference,
   type TouchingChat,
 } from "../lib/references";
+import type { QuestionAnswer } from "../lib/reportDocuments";
 import type { Answer, ReadPath } from "../lib/routes";
 import { type Machine, parseMachines } from "../lib/services.svelte";
 import { defaultThemeControls } from "../lib/themeControls";
@@ -414,3 +416,25 @@ export {
   storyEstimate,
   storyRun,
 } from "./annotations";
+
+/** A made-up answer to a report's own question. */
+export function storyQuestionAnswer(
+  options: { readonly waiting?: boolean; readonly proxy?: boolean } = {},
+): QuestionAnswer {
+  const answer = demoQuestionAnswer("Where did I get stuck this month?", options.waiting);
+  if (!options.proxy) return answer;
+  return {
+    ...answer,
+    question: "How much agent time went to tests last week?",
+    how: [{ rung: 1, label: "Counted from history", chats: 0, proxy: true }],
+    parts: [
+      {
+        text: "Test commands ran for 41.5 minutes across 37 runs.",
+        citations: [],
+        figures: ["f1", "f2"],
+        rung: 1,
+      },
+    ],
+    unrecorded: [],
+  };
+}

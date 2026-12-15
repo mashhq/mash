@@ -8,6 +8,7 @@ import ReflectionLeaned from "./ReflectionLeaned.svelte";
 import ReflectionNumbers from "./ReflectionNumbers.svelte";
 import ReflectionSettled from "./ReflectionSettled.svelte";
 import ReportBuiltinChart from "./ReportBuiltinChart.svelte";
+import ReportQuestion from "./ReportQuestion.svelte";
 import ReportSavedChart from "./ReportSavedChart.svelte";
 import ReportSectionWriter from "./ReportSectionWriter.svelte";
 import SectionMethod from "./SectionMethod.svelte";
@@ -29,6 +30,8 @@ const scopeLabels = $derived([
 // counted or clustered from the report's chats.
 const method = (section: (typeof definition.sections)[number]) => {
   if (section.type === "chart") return { method: "counted" as const, chats: context.read.chats };
+  // A question's answer says how each of its parts was made.
+  if (section.type === "question") return null;
   const kind = sectionMethod(section.kind);
   if (kind !== "written") return { method: kind, chats: context.read.chats };
   const saved = page.data.sections.find((item) => item.id === section.id)?.result?.saved;
@@ -52,6 +55,8 @@ const date = (value: string) =>
       <div class="section" class:wide={section.width === "wide"}>
         {#if section.type === "chart"}
           <ReportSavedChart {page} {section} />
+        {:else if section.type === "question"}
+          <ReportQuestion {page} {section} {mashy} />
         {:else if isWritten(section.kind)}
           <ReportSectionWriter {page} id={section.id} kind={section.kind} result={page.data.sections.find(item => item.id === section.id)?.result ?? null} {mashy} {oncomplete} />
         {:else if section.kind === "numbers"}

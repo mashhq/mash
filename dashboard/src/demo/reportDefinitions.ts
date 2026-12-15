@@ -113,6 +113,13 @@ export function definition(
         definition: pinned(chart_id, chart_revision),
       };
     }
+    if (item.type === "question") {
+      const question = text(item.question);
+      if (!question.trim() || question.length > 500)
+        throw new Error("Write a question of at most 500 characters.");
+      const plan = item.plan == null ? null : (object(item.plan) as Wire["QuestionPlan"]);
+      return { ...base, type: "question", question, ...(plan ? { plan } : {}) };
+    }
     const kind = kinds.find((kind) => kind === item.kind);
     if (item.type !== "builtin" || !kind) throw new Error("Choose a known report section.");
     return { ...base, type: "builtin", kind };

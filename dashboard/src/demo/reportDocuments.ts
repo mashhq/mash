@@ -3,6 +3,7 @@ import { text } from "../lib/insights";
 import type { ReportPage, SavedDocument } from "../lib/reportDocuments";
 import type { Wire } from "../lib/routes";
 import { dayOf } from "../lib/zoneDays";
+import { demoQuestionAnswer } from "./questionAnswer";
 import { reflectionWriteup } from "./reflectionWriteup";
 import { definition, resolve } from "./reportDefinitions";
 import { evidence } from "./reportEvidence";
@@ -10,6 +11,7 @@ import { builtinChart } from "./reportMonths";
 import { reportPage } from "./reportPage";
 
 const saved = new Map<string, SavedDocument>();
+const answered = new Map<string, Wire["QuestionAnswer"]>();
 let serial = 1;
 
 function documentPage(report: SavedDocument, now: number): ReportPage {
@@ -114,10 +116,49 @@ export function documentDemo(
   );
   if (!section) throw new Error("Choose an enabled report section.");
   if (path.endsWith("/writing")) return { status: 200, body: { state: "idle" } };
+  if (path.endsWith("/question")) return question(report, section, request);
   if (!path.endsWith("/chart")) return null;
   if (request.expected_source_revision !== page.data.context.source_revision)
     throw new Error("This report's evidence changed. Refresh it.");
   if (section.type === "chart") return { status: 200, body: chart(page, section) };
   const { example } = evidence(report.definition, page.prepared.period, now);
   return builtinChart(page, request, now, example);
+}
+
+/** A question section: its kept answer, or a new one that keeps the plan. */
+function question(
+  report: SavedDocument,
+  section: Wire["ReportSection"],
+  request: Record<string, unknown>,
+) {
+  if (section.type !== "question") throw new Error("Choose an enabled question section.");
+  const key = `${report.id}:${section.id}:${section.question}`;
+  if (request.run !== true) {
+    const held = answered.get(key);
+    return {
+      status: 200,
+      body: held
+        ? { state: "current", answer: held, revision: report.revision }
+        : { state: "none", revision: report.revision },
+    };
+  }
+  if (request.consent !== true)
+    throw new Error("Confirm sending this question to your configured model service.");
+  const answer = demoQuestionAnswer(section.question);
+  answered.set(key, answer);
+  if (section.plan)
+    return { status: 200, body: { state: "current", answer, revision: report.revision } };
+  const next: SavedDocument = {
+    ...report,
+    revision: report.revision + 1,
+    updated_at: new Date().toISOString(),
+    definition: {
+      ...report.definition,
+      sections: report.definition.sections.map((item) =>
+        item.id === section.id && item.type === "question" ? { ...item, plan: answer.plan } : item,
+      ),
+    },
+  };
+  saved.set(next.id, next);
+  return { status: 200, body: { state: "current", answer, revision: next.revision } };
 }

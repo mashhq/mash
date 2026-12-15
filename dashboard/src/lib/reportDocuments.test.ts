@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { insertChart, monthDefinition, moveSection } from "./reportDocuments";
+import {
+  insertChart,
+  insertQuestion,
+  monthDefinition,
+  moveSection,
+  questionEstimateLine,
+} from "./reportDocuments";
 import type { Wire } from "./routes";
 
 function chart(): Wire["Saved"] {
@@ -60,5 +66,41 @@ describe("report contents", () => {
     expect(moved.period).toEqual({ mode: "month", month: null, offset: -1 });
     expect(moveSection(original, "summary", -1)).toBe(original);
     expect(moveSection(original, "missing", 1)).toBe(original);
+  });
+});
+
+describe("own questions", () => {
+  it("adds a wide question section with a fresh id and no plan yet", () => {
+    const definition = insertQuestion(
+      monthDefinition("UTC"),
+      "  What tech stacks do I lean towards? ",
+    );
+    const added = definition.sections.at(-1);
+    expect(added).toMatchObject({
+      type: "question",
+      question: "What tech stacks do I lean towards?",
+      enabled: true,
+      width: "wide",
+    });
+    expect(added?.id).toMatch(/^question-[0-9a-f]{32}$/);
+    expect(added && "plan" in added).toBe(false);
+  });
+
+  it("says what reading chats would send and cost", () => {
+    const estimate = {
+      chats: 1,
+      characters: 9000,
+      input_tokens: 8250,
+      output_tokens: 6000,
+      cost_usd: 0.004,
+      token: "t",
+    };
+    expect(questionEstimateLine(estimate)).toBe(
+      `Reading 1 chat with your model would send about ${(14_250).toLocaleString()} tokens, under one cent.`,
+    );
+    expect(questionEstimateLine({ ...estimate, chats: 6, cost_usd: 0.031 })).toContain(
+      "6 chats with your model would send about",
+    );
+    expect(questionEstimateLine({ ...estimate, cost_usd: null })).not.toContain("US$");
   });
 });
