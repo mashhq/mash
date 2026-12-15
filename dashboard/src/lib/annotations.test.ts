@@ -45,6 +45,18 @@ describe("annotation runs", () => {
     expect(runLine(storyRun({ state: "finished", done: 37, cost_usd: 0.29 }))).toBe(
       "Annotated 37 chats, 1 failed · about 212k tokens, about $0.29",
     );
+    // What the service said it charged reads as charged, not as an estimate.
+    expect(
+      runLine(
+        storyRun({
+          state: "finished",
+          done: 37,
+          cost_usd: 0.29,
+          charged_cost_usd: 0.29,
+          cost_estimated: false,
+        }),
+      ),
+    ).toBe("Annotated 37 chats, 1 failed · about 212k tokens, $0.29 charged");
     expect(runLine(storyRun({ state: "stopped", message: "No credit." }))).toMatch(
       /: No credit\.$/,
     );

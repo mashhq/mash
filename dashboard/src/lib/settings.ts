@@ -41,7 +41,28 @@ interface AssistantChoice {
   readonly reflectionModel: string;
   /** Whether the Mash service on this computer annotates with the same service. */
   readonly annotate: boolean;
+  /** Background annotation's switch and limits; off, the limits it would start with. */
+  readonly background: Background;
 }
+/** Background annotation's switch, its daily and monthly token limits and quiet time. */
+interface Background {
+  readonly on: boolean;
+  readonly dailyTokenLimit: number;
+  readonly monthlyTokenLimit: number;
+  readonly idleMinutes: number;
+  /** Dollar limits a day and a month; null, only the token limits hold. */
+  readonly dailyCostLimitUsd: number | null;
+  readonly monthlyCostLimitUsd: number | null;
+}
+/** What the file's settings offer when background annotation is first switched on. */
+const offered: Background = {
+  on: false,
+  dailyTokenLimit: 200_000,
+  monthlyTokenLimit: 2_000_000,
+  idleMinutes: 60,
+  dailyCostLimitUsd: null,
+  monthlyCostLimitUsd: null,
+};
 /** What the page has chosen, which may differ from the file. */
 export interface Draft {
   agents: Partial<Record<Agent, boolean>>;
@@ -54,6 +75,14 @@ export interface Draft {
     model: string;
     reflectionModel: string;
     annotate: boolean;
+    background: {
+      on: boolean;
+      dailyTokenLimit: number;
+      monthlyTokenLimit: number;
+      idleMinutes: number;
+      dailyCostLimitUsd: number | null;
+      monthlyCostLimitUsd: number | null;
+    };
   } | null;
   /** Insights' home time zone; null leaves it to the machine's own zone. */
   timeZone: string | null;
@@ -77,6 +106,16 @@ export function parseSettings(body: Answer<"/api/services/settings">): Settings 
           model: body.assistant.model,
           reflectionModel: body.assistant.reflection_model ?? "",
           annotate: body.assistant.annotate ?? false,
+          background: body.assistant.background
+            ? {
+                on: body.assistant.background.on,
+                dailyTokenLimit: body.assistant.background.daily_token_limit,
+                monthlyTokenLimit: body.assistant.background.monthly_token_limit,
+                idleMinutes: body.assistant.background.idle_minutes,
+                dailyCostLimitUsd: body.assistant.background.daily_cost_limit_usd ?? null,
+                monthlyCostLimitUsd: body.assistant.background.monthly_cost_limit_usd ?? null,
+              }
+            : offered,
         }
       : null,
     homeTimeZone: { name: body.home_time_zone.time_zone, source: body.home_time_zone.source },
@@ -96,7 +135,9 @@ export function draftOf(settings: Settings): Draft {
     memoryCapture: settings.memoryCapture,
     hideInResults: settings.hideInResults,
     hideWhenPublishing: settings.hideWhenPublishing,
-    assistant: settings.assistant ? { ...settings.assistant } : null,
+    assistant: settings.assistant
+      ? { ...settings.assistant, background: { ...settings.assistant.background } }
+      : null,
     timeZone: configuredZone(settings),
   };
 }
@@ -184,6 +225,12 @@ export function differences(
       onOff(settings.assistant.annotate),
       onOff(draft.assistant.annotate),
     );
+    row(
+      "background",
+      "background annotation",
+      backgroundWords(settings.assistant.background),
+      backgroundWords(draft.assistant.background),
+    );
   }
   return changed;
 }
@@ -204,7 +251,45 @@ export function problem(settings: Settings, draft: Draft): string {
     return "Mashy's model must be a name of at most 200 characters.";
   if (draft.assistant && draft.assistant.reflectionModel.trim().length > 200)
     return "Your month's model must be a name of at most 200 characters.";
+  const background = draft.assistant?.background;
+  if (background?.on) {
+    if (!draft.assistant?.annotate) return "Background annotation needs Annotate chats on.";
+    const whole = (value: number, low: number, high: number): boolean =>
+      Number.isSafeInteger(value) && value >= low && value <= high;
+    if (
+      !whole(background.dailyTokenLimit, 1_000, 10_000_000_000) ||
+      !whole(background.monthlyTokenLimit, 1_000, 100_000_000_000)
+    )
+      return "Background annotation's token limits must be at least 1,000.";
+    if (background.dailyTokenLimit > background.monthlyTokenLimit)
+      return "Background annotation's daily limit must not be above its monthly limit.";
+    if (!whole(background.idleMinutes, 5, 10_080))
+      return "A chat's quiet time must be between 5 and 10,080 minutes.";
+    for (const dollars of [background.dailyCostLimitUsd, background.monthlyCostLimitUsd])
+      if (dollars !== null && !(Number.isFinite(dollars) && dollars >= 0.01 && dollars <= 100_000))
+        return "A dollar limit must be between $0.01 and $100,000, or empty.";
+    if (
+      background.dailyCostLimitUsd !== null &&
+      background.monthlyCostLimitUsd !== null &&
+      background.dailyCostLimitUsd > background.monthlyCostLimitUsd
+    )
+      return "Background annotation's daily dollar limit must not be above its monthly one.";
+  }
   return "";
+}
+
+/** Background annotation as a short phrase, for the list of changes. */
+function backgroundWords(background: Background): string {
+  const dollars = [
+    background.dailyCostLimitUsd !== null ? `$${background.dailyCostLimitUsd} a day` : "",
+    background.monthlyCostLimitUsd !== null ? `$${background.monthlyCostLimitUsd} a month` : "",
+  ]
+    .filter(Boolean)
+    .map((limit) => `, ${limit}`)
+    .join("");
+  return background.on
+    ? `on, ${background.dailyTokenLimit.toLocaleString()} tokens a day, ${background.monthlyTokenLimit.toLocaleString()} a month${dollars}, after ${background.idleMinutes} quiet minutes`
+    : "off";
 }
 
 /** Model services Mashy can be pointed at from the dashboard, by their API base. */
@@ -267,6 +352,14 @@ export async function saveSettings(settings: Settings, draft: Draft): Promise<Se
             model: draft.assistant.model.trim(),
             reflection_model: draft.assistant.reflectionModel.trim() || null,
             annotate: draft.assistant.annotate,
+            background: {
+              on: draft.assistant.annotate && draft.assistant.background.on,
+              daily_token_limit: draft.assistant.background.dailyTokenLimit,
+              monthly_token_limit: draft.assistant.background.monthlyTokenLimit,
+              idle_minutes: draft.assistant.background.idleMinutes,
+              daily_cost_limit_usd: draft.assistant.background.dailyCostLimitUsd,
+              monthly_cost_limit_usd: draft.assistant.background.monthlyCostLimitUsd,
+            },
           }
         : null,
       time_zone: draft.timeZone,

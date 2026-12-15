@@ -242,6 +242,15 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/reference": (params, now) => touching(params, now),
   // The demo has no model service, so nothing is annotated or offered.
   "/api/annotations/run": () => ({ enabled: false }),
+  "/api/annotations/background": () => ({
+    state: "off",
+    annotator_version: 2,
+    idle_minutes: 0,
+    sending: [],
+    ready: 0,
+    active: 0,
+    exclusions: [],
+  }),
   "/api/annotations/chat": (params) =>
     chatOf(params.get("id"))
       ? { chat_id: params.get("id") ?? "" }

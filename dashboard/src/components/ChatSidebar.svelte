@@ -37,6 +37,7 @@ import ChatPlace from "./ChatPlace.svelte";
 import ChatRecalled from "./ChatRecalled.svelte";
 import ChatReferences from "./ChatReferences.svelte";
 import KindIcon from "./KindIcon.svelte";
+import LeaveOutChat from "./LeaveOutChat.svelte";
 import SubagentPill from "./SubagentPill.svelte";
 
 let {
@@ -209,6 +210,7 @@ const projectSessions = $derived.by(() => {
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
   <ChatAnnotation annotation={annotation.data} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
+  {#if settings.data?.editable && chat}<LeaveOutChat {id} node={chat.machine ?? machine} />{/if}
   {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />

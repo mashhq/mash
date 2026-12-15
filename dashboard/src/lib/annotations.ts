@@ -183,9 +183,13 @@ export function tokens(value: number): string {
   return `about ${rounded} tokens`;
 }
 
-/** "about $0.42", or nothing when the service lists no prices. */
-export function cost(usd: number | null | undefined): string | undefined {
+/**
+ * "about $0.42" for an estimate from listed prices, "$0.42 charged" for what
+ * the service said it charged, or nothing when there is neither.
+ */
+export function cost(usd: number | null | undefined, charged = false): string | undefined {
   if (usd === null || usd === undefined) return undefined;
+  if (charged) return usd < 0.01 ? "under $0.01 charged" : `$${usd.toFixed(2)} charged`;
   return usd < 0.01 ? "under $0.01" : `about $${usd.toFixed(2)}`;
 }
 
@@ -238,7 +242,7 @@ export function serviceLine(status: RunStatus | undefined, wanted: boolean): str
   if (!status.enabled) return "";
   const month = status.month;
   const spent = month ? month.input_tokens + month.output_tokens : 0;
-  const price = cost(month?.cost_usd);
+  const price = cost(month?.cost_usd, month ? !month.cost_estimated : false);
   const limit = month?.limit ? ` of ${tokens(month.limit).replace("about ", "")}` : "";
   const used = spent
     ? `This month: ${tokens(spent)}${limit}${price ? `, ${price}` : ""}`
@@ -250,7 +254,7 @@ export function serviceLine(status: RunStatus | undefined, wanted: boolean): str
 export function runLine(run: Run): string {
   const done = run.done + run.failed + run.excluded;
   const spent = tokens(run.input_tokens + run.output_tokens);
-  const price = cost(run.cost_usd);
+  const price = cost(run.cost_usd, !run.cost_estimated && run.charged_cost_usd != null);
   const chapters = run.chapters_planned
     ? ` (${run.chapters_done.toLocaleString()} of ${run.chapters_planned.toLocaleString()} chapters)`
     : "";

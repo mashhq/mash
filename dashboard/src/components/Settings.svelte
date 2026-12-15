@@ -24,6 +24,7 @@ import {
 import { statusOptions } from "../lib/status";
 import AgentMark from "./AgentMark.svelte";
 import AssistantKeyForm from "./AssistantKeyForm.svelte";
+import BackgroundAnnotation from "./BackgroundAnnotation.svelte";
 import QueryError from "./QueryError.svelte";
 import ServerConnection from "./ServerConnection.svelte";
 import SettingsNav from "./SettingsNav.svelte";
@@ -346,6 +347,27 @@ async function save(): Promise<void> {
           <span class="set-c">{@render changedPill("annotate")}{@render toggle("Annotate chats", draft.assistant.annotate, () => { if (draft?.assistant) draft.assistant.annotate = !draft.assistant.annotate; })}</span>
         </div>
         {#if annotationLine}<div class="set-foot"><p class="meta">{annotationLine}</p></div>{/if}
+        {#if draft.assistant.annotate}
+          <div class="set-row" class:changed={touched.has("background")}>
+            {@render title("Background annotation", "Notes each chat by itself once it has been quiet for a while, within the token limits below. Nothing is sent until you approve its estimate.")}
+            <span class="set-c">{@render changedPill("background")}{@render toggle("Background annotation", draft.assistant.background.on, () => { if (draft?.assistant) draft.assistant.background.on = !draft.assistant.background.on; })}</span>
+          </div>
+          {#if draft.assistant.background.on}
+            {#each [["dailyTokenLimit", "Tokens a day", 1_000], ["monthlyTokenLimit", "Tokens a month", 1_000], ["idleMinutes", "Quiet minutes first", 5]] as const as [field, label, least] (field)}
+              <div class="set-row">
+                {@render title(label)}
+                <span class="set-c"><input class="field" type="number" min={least} step="1" aria-label={label} style:width="140px" value={draft.assistant.background[field]} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.background[field] = Number(event.currentTarget.value); }} /></span>
+              </div>
+            {/each}
+            {#each [["dailyCostLimitUsd", "Dollars a day"], ["monthlyCostLimitUsd", "Dollars a month"]] as const as [field, label] (field)}
+              <div class="set-row">
+                {@render title(label, "Optional. Counted from what the service says it charged, else from its listed prices.")}
+                <span class="set-c"><input class="field" type="number" min="0.01" step="0.01" placeholder="No limit" aria-label={label} style:width="140px" value={draft.assistant.background[field] ?? ""} oninput={(event) => { saved = 0; if (draft?.assistant) draft.assistant.background[field] = event.currentTarget.value === "" ? null : Number(event.currentTarget.value); }} /></span>
+              </div>
+            {/each}
+          {/if}
+          {#if file.assistant.background.on}<div class="set-foot"><BackgroundAnnotation editable={file.editable} /></div>{/if}
+        {/if}
         <div class="set-foot">
           {#if file.assistant.enabled && assistant.data && !assistant.data.enabled}
             <p class="meta warn">Mashy has no API key on this computer yet.</p>
@@ -359,8 +381,9 @@ async function save(): Promise<void> {
       {:else}
         <dl class="set-dl set-mashy">
           {@render value("Mashy", assistant.data?.enabled ? "on" : "off", "Answers questions about your history.")}
-          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{@render value("Annotate chats", file.assistant.annotate ? "on" : "off", annotationLine || "Only when you start a run.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
+          {#if file?.assistant}{@render value("Mashy's model", file.assistant.model, "Used only when you ask Mashy something.")}{@render value("Your month's model", file.assistant.reflectionModel || file.assistant.model, "Writes Your month.")}{@render value("Annotate chats", file.assistant.annotate ? "on" : "off", annotationLine || "Only when you start a run.")}{@render value("Background annotation", file.assistant.background.on ? "on" : "off", file.assistant.background.on ? `Up to ${file.assistant.background.dailyTokenLimit.toLocaleString()} tokens a day and ${file.assistant.background.monthlyTokenLimit.toLocaleString()} a month.` : "Only runs you start.")}{:else if assistant.data?.model}{@render value("Mashy's model", assistant.data.model, "Used only when you ask Mashy something.")}{/if}
         </dl>
+        {#if file?.assistant?.background.on}<div class="set-foot"><BackgroundAnnotation editable={false} /></div>{/if}
         {#if !file?.assistant && !assistant.data?.enabled}
           <div class="set-foot">
             {#if file?.editable}

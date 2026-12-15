@@ -1,6 +1,7 @@
 // Made-up annotations, estimates and runs for stories, in the demo's world
 // (the sign-in chat of the storefront). A story never shows real chats.
 import type { Annotation, Estimate, Run } from "../lib/annotations";
+import type { Background } from "../lib/background";
 
 /** What annotating a month of chats would send. */
 export function storyEstimate(change: Partial<Estimate> = {}): Estimate {
@@ -53,6 +54,9 @@ export function storyRun(change: Partial<Run> = {}): Run {
     output_tokens: 15_800,
     cost_usd: null,
     message: null,
+    requests: 59,
+    reasoning_tokens: 0,
+    cost_estimated: true,
     ...change,
   };
 }
@@ -113,6 +117,53 @@ export function storyAnnotation(change: Partial<Annotation> = {}): Annotation {
         claim: { facet: "topic", phrase: "clock skew tests" },
         ...cite("sign-in-9", "clock skew tests", "tests pass"),
       },
+    ],
+    ...change,
+  };
+}
+
+/** Background annotation as the service reports it: working, by default. */
+export function storyBackground(change: Partial<Background> = {}): Background {
+  return {
+    state: "working",
+    service: "openrouter.ai",
+    model: "example/fast-model",
+    annotator_version: 2,
+    idle_minutes: 60,
+    approved: {
+      annotator_version: 2,
+      model: "example/fast-model",
+      prompt_digest: "d".repeat(64),
+      at: Date.UTC(2026, 11, 1, 9),
+    },
+    sending: [
+      {
+        node_id: "laptop",
+        chat_id: "invoice-run",
+        title: "Fix the invoice export",
+        since: Date.UTC(2026, 11, 9, 13, 40),
+      },
+    ],
+    ready: 14,
+    active: 3,
+    today: {
+      input_tokens: 41_200,
+      output_tokens: 6_100,
+      cost_usd: 0.03,
+      cost_estimated: false,
+      limit: 200_000,
+      cost_limit_usd: 0.5,
+    },
+    month: {
+      input_tokens: 612_000,
+      output_tokens: 88_000,
+      cost_usd: 0.41,
+      cost_estimated: false,
+      limit: 2_000_000,
+    },
+    exclusions: [
+      { kind: "project", value: "github.com/example/private", label: "private" },
+      { kind: "agent", value: "cursor" },
     ],
     ...change,
   };
