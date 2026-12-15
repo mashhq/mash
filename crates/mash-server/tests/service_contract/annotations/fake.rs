@@ -1,0 +1,173 @@
+//! A made-up OpenAI-compatible model service for annotation runs: it answers
+//! each pass from what it is sent, citing the lines and items given, after a
+//! delay; it counts requests and how many were in flight at once. A chapter
+//! whose lines hold `FAIL-LOCAL` gets a reply that is not JSON, twice; one
+//! holding `FAIL-CREDIT` gets 402, and `refuse_after` answers 401 from that
+//! request on.
+use axum::{Json, Router, http::StatusCode, routing::post};
+use serde_json::{Value, json};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU32, Ordering};
+use std::time::Duration;
+
+#[derive(Default)]
+pub(super) struct Counts {
+    pub(super) requests: AtomicU32,
+    pub(super) in_flight: AtomicU32,
+    pub(super) most: AtomicU32,
+    pub(super) chapters: AtomicU32,
+    pub(super) chats: AtomicU32,
+}
+
+pub(super) struct Fake {
+    pub(super) base: String,
+    pub(super) counts: Arc<Counts>,
+    task: tokio::task::JoinHandle<()>,
+}
+
+impl Drop for Fake {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+/// The text of one message, sent as a string or as text blocks.
+fn text(content: &Value) -> String {
+    content.as_str().map_or_else(
+        || {
+            content
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|block| block["text"].as_str())
+                .collect()
+        },
+        str::to_owned,
+    )
+}
+
+fn quote(line: &str) -> String {
+    line.chars().take(24).collect::<String>().trim().to_owned()
+}
+
+/// A chapter's note citing its first line of the person's, else its first.
+fn note(input: &Value) -> Value {
+    let lines = input["lines"].as_array().cloned().unwrap_or_default();
+    let line = lines
+        .iter()
+        .find(|line| line["by"] == "person")
+        .or_else(|| lines.first())
+        .cloned()
+        .unwrap_or_default();
+    json!({
+        "summary": [{"statement": "The person asked about the fixture work.",
+                     "line": line["ref"], "quote": quote(line["text"].as_str().unwrap_or_default())}],
+        "friction": [],
+        "choices": [],
+    })
+}
+
+/// The chat's annotation over its chapters' notes.
+fn whole(input: &Value) -> Value {
+    let chapters = input["chapters"].as_array().cloned().unwrap_or_default();
+    let sentences: Vec<Value> = chapters
+        .iter()
+        .flat_map(|chapter| chapter["items"].as_array().cloned().unwrap_or_default())
+        .filter(|item| item["kind"] == "sentence")
+        .collect();
+    let first = sentences
+        .first()
+        .map(|item| item["id"].clone())
+        .unwrap_or_default();
+    let last = sentences
+        .last()
+        .map(|item| item["id"].clone())
+        .unwrap_or_default();
+    let named: Vec<Value> = chapters
+        .iter()
+        .map(|chapter| {
+            let n = chapter["n"].as_u64().unwrap_or(1);
+            json!({"n": n, "title": format!("Fixture work part {n}"),
+                   "description": format!("The fixture chapter {n} was worked through.")})
+        })
+        .collect();
+    json!({
+        "goal": {"category": "fix_bug", "statement": "The person set out to fix the fixture.", "cites": [first]},
+        "outcome": {"value": "done", "statement": "The fixture work was finished.", "cites": [last]},
+        "summary": "The person worked through the fixture chat to the end.",
+        "chapters": named,
+        "friction": [],
+        "choices": [],
+        "topics": [
+            {"phrase": "fixture annotation runs", "cites": [first]},
+            {"phrase": "service contract testing", "cites": [last]}
+        ],
+    })
+}
+
+fn answer(reply: String, prompt: u64) -> (StatusCode, Json<Value>) {
+    (
+        StatusCode::OK,
+        Json(json!({
+            "id": "fixture", "object": "chat.completion", "created": 0, "model": "fixture/model",
+            "choices": [{"index": 0, "finish_reason": "stop",
+                         "message": {"role": "assistant", "content": reply}}],
+            "usage": {"prompt_tokens": prompt, "completion_tokens": 200, "total_tokens": prompt + 200}
+        })),
+    )
+}
+
+/// `prompt` is the input tokens each answer reports.
+pub(super) async fn fake(delay: Duration, refuse_after: Option<u32>, prompt: u64) -> Fake {
+    let counts = Arc::new(Counts::default());
+    let shared = counts.clone();
+    let app = Router::new().route(
+        "/chat/completions",
+        post(move |Json(body): Json<Value>| {
+            let counts = shared.clone();
+            async move {
+                let number = counts.requests.fetch_add(1, Ordering::SeqCst) + 1;
+                let now = counts.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+                counts.most.fetch_max(now, Ordering::SeqCst);
+                tokio::time::sleep(delay).await;
+                counts.in_flight.fetch_sub(1, Ordering::SeqCst);
+                let messages = body["messages"].as_array().cloned().unwrap_or_default();
+                let system = messages
+                    .first()
+                    .map(|m| text(&m["content"]))
+                    .unwrap_or_default();
+                let sent = messages
+                    .get(1)
+                    .map(|m| text(&m["content"]))
+                    .unwrap_or_default();
+                if refuse_after.is_some_and(|after| number > after) {
+                    return (
+                        StatusCode::UNAUTHORIZED,
+                        Json(json!({"error": {"message": "bad key"}})),
+                    );
+                }
+                if sent.contains("FAIL-CREDIT") {
+                    return (
+                        StatusCode::PAYMENT_REQUIRED,
+                        Json(json!({"error": {"message": "no credit"}})),
+                    );
+                }
+                if sent.contains("FAIL-LOCAL") {
+                    return answer("not a JSON object".to_owned(), prompt);
+                }
+                let input: Value = serde_json::from_str(&sent).unwrap_or_default();
+                if system.contains("note of one chapter") {
+                    counts.chapters.fetch_add(1, Ordering::SeqCst);
+                    answer(note(&input).to_string(), prompt)
+                } else {
+                    counts.chats.fetch_add(1, Ordering::SeqCst);
+                    answer(whole(&input).to_string(), prompt)
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base = format!("http://{}", listener.local_addr().unwrap());
+    let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    Fake { base, counts, task }
+}

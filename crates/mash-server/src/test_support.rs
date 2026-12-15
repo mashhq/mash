@@ -44,10 +44,43 @@ impl Service {
         Self::configured(directory, None, policy).await
     }
 
+    /// A service that annotates for its group with the OpenAI-compatible
+    /// service at `base_url` (made up by the test) and a made-up key.
+    pub async fn start_annotating(directory: &Path, base_url: &str) -> Self {
+        let annotation: configuration::Annotation = toml::from_str(&format!(
+            "base_url={base_url:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\n\
+             [groups.\"mcp-{}\"]\nconcurrency=2\n",
+            directory.file_name().unwrap().to_string_lossy()
+        ))
+        .unwrap();
+        Self::built(
+            directory,
+            None,
+            mash_model::redaction::Policy::ON,
+            crate::annotations::Annotations::with_token(annotation, "fixture-key"),
+        )
+        .await
+    }
+
     async fn configured(
         directory: &Path,
         models: Option<&Path>,
         policy: mash_model::redaction::Policy,
+    ) -> Self {
+        Self::built(
+            directory,
+            models,
+            policy,
+            crate::annotations::Annotations::default(),
+        )
+        .await
+    }
+
+    async fn built(
+        directory: &Path,
+        models: Option<&Path>,
+        policy: mash_model::redaction::Policy,
+        annotations: crate::annotations::Annotations,
     ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
         let representations = if models.is_some() {
@@ -75,10 +108,11 @@ impl Service {
         if let Some(models) = models {
             store = store.with_models(models.to_owned());
         }
-        Self::with_store(
+        Self::serve(
             store,
             configuration::identities(&configuration).unwrap(),
             members[0].clone(),
+            annotations,
         )
         .await
     }
@@ -87,6 +121,21 @@ impl Service {
         store: store::Store,
         identities: std::collections::HashMap<blake3::Hash, Identity>,
         identity: Identity,
+    ) -> Self {
+        Self::serve(
+            store,
+            identities,
+            identity,
+            crate::annotations::Annotations::default(),
+        )
+        .await
+    }
+
+    async fn serve(
+        store: store::Store,
+        identities: std::collections::HashMap<blake3::Hash, Identity>,
+        identity: Identity,
+        annotations: crate::annotations::Annotations,
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -107,7 +156,7 @@ impl Service {
                 store.history().clone(),
                 configuration::Usage::default(),
             ),
-            annotations: crate::annotations::Annotations::default(),
+            annotations,
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

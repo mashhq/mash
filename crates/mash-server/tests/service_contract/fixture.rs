@@ -68,7 +68,18 @@ impl Service {
         Self::configured(false, endpoints)
     }
 
+    /// A service whose configuration ends with `table`, such as an
+    /// `[annotation]` table naming its own group (`GROUP` in it is replaced
+    /// by the group's name).
+    pub(super) fn with_table(table: &str) -> Self {
+        Self::configured_with(false, Endpoints::environment(), table)
+    }
+
     fn configured(trace: bool, endpoints: Endpoints) -> Self {
+        Self::configured_with(trace, endpoints, "")
+    }
+
+    fn configured_with(trace: bool, endpoints: Endpoints, table: &str) -> Self {
         let root = tempfile::tempdir().unwrap();
         let group = format!(
             "http-contract-{}",
@@ -88,6 +99,7 @@ impl Service {
             data = root.path().join("service").to_str().unwrap(),
             other = format!("{group}-other")
         );
+        let config = format!("{config}{}", table.replace("GROUP", &group));
         std::fs::write(root.path().join("server.toml"), config).unwrap();
         let child = Self::spawn(root.path(), trace, &endpoints, false);
         let mut service = Self {
@@ -122,6 +134,7 @@ impl Service {
             .env("MASH_HTTP_FIRST", FIRST)
             .env("MASH_HTTP_SECOND", SECOND)
             .env("MASH_HTTP_OTHER", OTHER)
+            .env("MASH_TEST_ANNOTATION_KEY", "fixture-annotation-key")
             .env("MASH_TEST_POSTGRES_URL", &endpoints.postgres)
             .env("MASH_TEST_ANALYTICS_POSTGRES_URL", &endpoints.reader)
             .env("MASH_TEST_QDRANT_URL", &endpoints.qdrant)
