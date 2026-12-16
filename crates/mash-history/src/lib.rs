@@ -28,5 +28,7 @@ pub mod chapters;
 pub mod history;
 /// The tests that publish through the store to a real Qdrant.
 #[cfg(test)]
-mod qdrant_tests;
+mod qdrant {
+    mod tests;
+}
 pub mod store;
