@@ -269,4 +269,111 @@ WITH mash_query_nodes AS MATERIALIZED (
              WHEN 'incomplete' THEN 'partial'
              ELSE 'unknown' END AS coverage
     FROM mash_query_nodes
+), mash_query_data_graph_edges AS NOT MATERIALIZED (
+    -- The links Mash already stores between what the graph explorer draws,
+    -- one row per pair and kind of link, read from the scoped relations
+    -- above, so the selection, the machines and forgetting apply alike. A
+    -- node is (kind, scope, key): scope is the machine for chats, chapters
+    -- and memories, the repository for commits and files, and empty for the
+    -- rest. Evidence is the chat and message a link rests on, where it has
+    -- one.
+    SELECT 'in_project'::text AS relation,NULL::text AS detail,
+           'chat'::text AS from_kind,c.node AS from_scope,c.id AS from_key,
+           'project'::text AS to_kind,''::text AS to_scope,c.project_key AS to_key,
+           c.source_id,c.id AS chat_id,NULL::text AS message_id,c.started_at AS at,c.node
+    FROM mash_query_data_chats c WHERE c.project_key IS NOT NULL
+    UNION ALL
+    SELECT 'chapter_of',NULL,'chapter',n.node,n.chapter,'chat',n.node,n.chat_id,
+           n.source_id,n.chat_id,n.chapter,min(n.written_at),n.node
+    FROM mash_query_data_chapter_notes n
+    GROUP BY n.node,n.source_id,n.chat_id,n.chapter
+    UNION ALL
+    SELECT 'choice',min(n.value),'chapter',n.node,n.chapter,'subject','',s.subject_id,
+           n.source_id,n.chat_id,min(n.message_id),min(n.written_at),n.node
+    FROM mash_query_data_chapter_notes n
+    JOIN mash_query_data_subject_mentions s
+      ON (s.source_id,s.chat_id,s.variant)=(n.source_id,n.chat_id,n.subject)
+    WHERE n.kind='choice' AND s.subject_id IS NOT NULL
+    GROUP BY n.node,n.source_id,n.chat_id,n.chapter,s.subject_id
+    UNION ALL
+    SELECT 'choice',min(f.value),'chat',s.node,s.chat_id,'subject','',s.subject_id,
+           s.source_id,s.chat_id,min(f.message_id),min(f.written_at),s.node
+    FROM mash_query_data_subject_mentions s
+    LEFT JOIN mash_query_data_annotation_facts f
+      ON (f.source_id,f.chat_id,f.subject)=(s.source_id,s.chat_id,s.variant)
+     AND f.facet='choice' AND f.latest
+    WHERE s.subject_id IS NOT NULL
+    GROUP BY s.node,s.source_id,s.chat_id,s.subject_id
+    UNION ALL
+    SELECT 'references',
+           CASE min(CASE r.relation WHEN 'made' THEN 0 WHEN 'edited' THEN 1 WHEN 'read' THEN 2 ELSE 3 END)
+             WHEN 0 THEN 'made' WHEN 1 THEN 'edited' WHEN 2 THEN 'read' ELSE 'mentioned' END,
+           'chat',r.node,r.chat_id,r.kind,
+           CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key,
+           r.source_id,r.chat_id,min(r.message_id),min(c.started_at),r.node
+    FROM mash_query_data_references r
+    JOIN mash_query_data_chats c ON (c.source_id,c.id)=(r.source_id,r.chat_id)
+    GROUP BY r.node,r.source_id,r.chat_id,r.kind,
+             CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key
+    UNION ALL
+    SELECT 'in_topic',min(p.phrase),'chat',p.node,p.chat_id,'topic','',p.topic_id,
+           p.source_id,p.chat_id,min(f.message_id),min(p.added_at),p.node
+    FROM mash_query_data_topic_phrases p
+    LEFT JOIN mash_query_data_annotation_facts f
+      ON (f.source_id,f.chat_id,f.subject)=(p.source_id,p.chat_id,p.phrase)
+     AND f.facet='topic' AND f.latest
+    WHERE p.topic_id IS NOT NULL
+    GROUP BY p.node,p.source_id,p.chat_id,p.topic_id
+    UNION ALL
+    SELECT 'within',NULL,'topic','',t.topic_id,'topic','',t.parent_id,
+           NULL,NULL,NULL,t.written_at,NULL
+    FROM mash_query_data_topics t WHERE t.parent_id IS NOT NULL
+    UNION ALL
+    SELECT 'cites',NULL,'memory',n.node_id,e.record_id,'chat',n.node_id,e.chat_id,
+           e.source_id,e.chat_id,min(e.message_id),NULL,n.node_id
+    FROM mash_query_data_evidence e JOIN mash_query_nodes n ON n.instance=e.source_id
+    GROUP BY n.node_id,e.source_id,e.record_id,e.chat_id
+    UNION ALL
+    SELECT l.relation,NULL,'memory',n.node_id,l.record_id,'memory',n.node_id,l.target_id,
+           NULL,NULL,NULL,l.linked_at,n.node_id
+    FROM mash_query_data_memory_links l JOIN mash_query_nodes n ON n.instance=l.source_id
+), mash_query_data_graph_nodes AS NOT MATERIALIZED (
+    -- What the graph explorer shows of each node it can draw: a label, a
+    -- line of detail, the topic level, the selected chats under it (for a
+    -- node chats share), its friction moments (for a chat or a chapter) and
+    -- a time, for the selected chats and records.
+    SELECT 'project'::text AS kind,''::text AS scope,c.project_key AS key,
+           max(c.project_name) AS label,NULL::text AS detail,NULL::bigint AS level,
+           count(*)::bigint AS chats,NULL::bigint AS friction,max(c.updated_at) AS at
+    FROM mash_query_data_chats c WHERE c.project_key IS NOT NULL GROUP BY c.project_key
+    UNION ALL
+    SELECT 'chat',c.node,c.id,c.title,c.agent,NULL,NULL,
+           (SELECT max(a.friction_count) FROM mash_query_data_annotations a
+            WHERE (a.source_id,a.chat_id)=(c.source_id,c.id) AND a.latest),c.started_at
+    FROM mash_query_data_chats c
+    UNION ALL
+    SELECT 'chapter',n.node,n.chapter,
+           (array_agg(n.statement ORDER BY n.ordinal) FILTER (WHERE n.kind='sentence'))[1],
+           min(c.title),NULL,NULL,count(*) FILTER (WHERE n.kind='friction'),min(n.written_at)
+    FROM mash_query_data_chapter_notes n
+    JOIN mash_query_data_chats c ON (c.source_id,c.id)=(n.source_id,n.chat_id)
+    GROUP BY n.node,n.chapter
+    UNION ALL
+    SELECT 'topic','',t.topic_id,t.title,t.description,t.level,t.chats,NULL,t.written_at
+    FROM mash_query_data_topics t
+    UNION ALL
+    SELECT 'subject','',s.subject_id,s.subject,s.variants,NULL,s.chats,NULL,s.written_at
+    FROM mash_query_data_subjects s
+    UNION ALL
+    SELECT r.kind,CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,
+           r.key,r.key,
+           CASE WHEN r.kind IN ('commit','file') THEN min(r.repository) END,NULL,
+           count(DISTINCT (r.source_id,r.chat_id))::bigint,NULL,max(c.started_at)
+    FROM mash_query_data_references r
+    JOIN mash_query_data_chats c ON (c.source_id,c.id)=(r.source_id,r.chat_id)
+    GROUP BY r.kind,CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key
+    UNION ALL
+    SELECT 'memory',n.node_id,r.id,r.body,r.kind || ' ' || coalesce(r.effective_state,r.state),
+           NULL,NULL,NULL,r.recorded_at
+    FROM mash_query_data_memory_records r JOIN mash_query_nodes n ON n.instance=r.source_id
 )

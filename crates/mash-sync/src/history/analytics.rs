@@ -16,6 +16,7 @@ mod derived_duration_tests;
 mod errors_tests;
 mod execution;
 mod failure;
+pub mod graph;
 pub mod logged;
 #[cfg(test)]
 mod memory_tests;

@@ -20,7 +20,7 @@ mod expressions;
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 30] = [
+pub const TABLES: [&str; 32] = [
     "references",
     "sessions",
     "activity_spans",
@@ -51,6 +51,8 @@ pub const TABLES: [&str; 30] = [
     "memory_reviews",
     "memory_reads",
     "memory_misses",
+    "graph_edges",
+    "graph_nodes",
 ];
 
 /// A checked query whose relation names refer exclusively to generated CTEs.

@@ -40,6 +40,14 @@ pub(super) fn used(checked: &CheckedQuery) -> Vec<&'static str> {
     {
         fields.push("subjects");
     }
+    if checked.tables.contains("graph_edges") {
+        // Its links come from references, chapter notes, topics and subjects.
+        for field in ["references", "chapter_notes", "topic_hierarchy", "subjects"] {
+            if !fields.contains(&field) {
+                fields.push(field);
+            }
+        }
+    }
     let lower = checked.sql.to_ascii_lowercase();
     if checked.tables.contains("tool_calls")
         && (lower.contains("program") || lower.contains("exit_status"))

@@ -446,4 +446,5 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     );
 }
 
+mod graph;
 mod subjects;

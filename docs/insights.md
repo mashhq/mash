@@ -686,6 +686,29 @@ selection takes `subjects`, subject IDs: a chat counts when its choices name
 any of them, however spelled. The `coverage` field `subjects` says how many
 chats' choice subjects are merged.
 
+### Links between things
+
+`graph_edges` reads, from the views above, the links the dashboard's
+[graph](dashboard.md#explore-links) draws: chats in projects, chapters of
+chats, choices to their subjects, references to pull requests, issues,
+commits and files, chats in topics, topics in broader topics, memories citing
+chats, and memories superseding, supporting or contradicting one another.
+Each node is a `kind`, a `scope` (the machine for chats, chapters and
+memories, the repository for commits and files) and a `key`; each link
+carries the chat and message it rests on. `graph_nodes` names each node. The
+files most chats in one project touched:
+
+```sql
+SELECT n.label, count(DISTINCT e.chat_id) AS chats
+FROM graph_edges e
+JOIN graph_edges p ON p.relation = 'in_project' AND (p.from_scope, p.from_key) = (e.from_scope, e.from_key)
+JOIN graph_nodes n ON (n.kind, n.scope, n.key) = (e.to_kind, e.to_scope, e.to_key)
+WHERE e.relation = 'references' AND e.to_kind = 'file' AND p.to_key = $project
+GROUP BY n.label ORDER BY chats DESC LIMIT 20
+```
+
+Agents read one thing's links with the `explore_links` tool.
+
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service

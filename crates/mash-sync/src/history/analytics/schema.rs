@@ -67,6 +67,16 @@ pub fn schema() -> Schema {
             "source_id,id,annotator,annotator_version,model,service,requested_by,state,started_at,finished_at,chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,chapters_planned,chapters_done,node",
         ),
         (
+            "graph_edges",
+            "The links Mash already stores between things, as the dashboard's graph explorer draws them, one row per pair and kind of link: a node is (kind, scope, key). kind is project (key project_key), chat (scope the machine node, key the chat id), chapter (scope the node, key its first message, chapter_notes.chapter), topic (key topic_id, any level), subject (key subject_id), pull_request or issue (key as in references), commit or file (scope the repository, key as in references) or memory (scope the node, key the record id). relation is in_project (chat to project), chapter_of (chapter to chat), choice (chat or chapter to the subject of a choice it made; detail the choice's kind), references (chat to a pull request, issue, commit or file; detail the strongest of made, edited, read, mentioned), in_topic (chat to the base topic of a topic phrase; detail the phrase), within (topic to its parent), cites (memory to a chat its current revision cites) or supersedes, supports, contradicts (memory to memory). source_id, chat_id and message_id are the evidence a link rests on, where it has one (join messages on (source_id, message_id)); at orders links. A derived reading of the other views: the selection, the machines and forgetting apply as they do there. Expand one node with WHERE (from_kind, from_scope, from_key) = (...) OR (to_kind, to_scope, to_key) = (...); join graph_nodes for labels.",
+            "relation,detail,from_kind,from_scope,from_key,to_kind,to_scope,to_key,source_id,chat_id,message_id,at,node",
+        ),
+        (
+            "graph_nodes",
+            "One row per node graph_edges can name, by (kind, scope, key) as there: label is what to show (a project's name, a chat's title, a chapter's first summary sentence, a topic's or subject's name, a reference's key, a memory's body), detail a line more (a chat's agent, a chapter's chat title, a topic's description, a subject's spellings, a commit's or file's repository, a memory's kind and state), level a topic's level, chats the selected chats under a project, topic, subject or reference, friction a chat's or chapter's friction moments, and at a time (when a chat started, a memory was saved). Labels are history: they may hold anything the chats did.",
+            "kind,scope,key,label,detail,level,chats,friction,at",
+        ),
+        (
             "sources",
             "Machine revisions and ingestion coverage.",
             "id,node,revision,record_revision,schema_version,coverage",
@@ -181,7 +191,7 @@ fn kind(table: &str, field: &str) -> &'static str {
     match field {
         "started_at" | "completed_at" | "updated_at" | "created_at" | "recorded_at"
         | "effective_at" | "ended_at" | "first_saved_at" | "occurred_at" | "linked_at"
-        | "read_at" | "written_at" | "added_at" => "TIMESTAMP WITH TIME ZONE",
+        | "read_at" | "written_at" | "added_at" | "at" => "TIMESTAMP WITH TIME ZONE",
         // A usage event's id is a number; every other id is text.
         "id" if table == "usage" => "BIGINT",
         "duration_ms" if table == "activity_spans" => "BIGINT",
@@ -218,7 +228,8 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "level"
         | "chats"
         | "phrases"
-        | "mentions" => "BIGINT",
+        | "mentions"
+        | "friction" => "BIGINT",
         "estimated_cost_usd" | "cost_usd" | "similarity" => "DOUBLE PRECISION",
         "duration_ms" => "NUMERIC",
         "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"
