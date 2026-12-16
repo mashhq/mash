@@ -61,6 +61,27 @@ class TopicPlantedTest(unittest.TestCase):
         self.assertEqual(lumped["levels"]["0"]["subtopics"]["recall"], 1.0)
         self.assertLess(lumped["levels"]["0"]["subtopics"]["purity"], 0.2)
 
+    def test_subject_merging_is_scored_over_pairs_of_spellings(self) -> None:
+        exact = {
+            "subjects": [
+                {"variant": "pg", "subject_id": "postgres"},
+                {"variant": "Postgres", "subject_id": "postgres"},
+                {"variant": "Svelte", "subject_id": "svelte"},
+                {"variant": "SvelteKit", "subject_id": "svelte"},
+                {"variant": "Redis", "subject_id": "redis"},
+                {"variant": "redis", "subject_id": "redis-two"},
+            ],
+            "held_out_subjects": [{"variant": "PostgreSQL", "joined": "postgres"}],
+        }
+        report = topic_planted.subject_scores(exact)
+        # pg+Postgres right, Svelte+SvelteKit wrong; Redis+redis missed.
+        self.assertEqual(report["pair_precision"], 0.5)
+        self.assertEqual(report["pair_recall"], 0.5)
+        self.assertEqual(report["merged_by_mistake"], ["Svelte + SvelteKit"])
+        self.assertEqual(report["held_out"]["joined_to_its_thing"], 1)
+        for chat in self.planted:
+            self.assertTrue(1 <= len(chat["subjects"]) <= 3)  # type: ignore[arg-type]
+
 
 if __name__ == "__main__":
     unittest.main()

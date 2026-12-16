@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 /// each earlier topic once; a new id otherwise. `members` names, for each
 /// new topic, the earlier topic each of its members was in; `held` is how
 /// many of the current members each earlier topic held.
-pub(super) fn stable(
+pub(crate) fn stable(
     members: &[Vec<Option<&str>>],
     held: &HashMap<&str, usize>,
     ids: &mut Ids,
@@ -43,16 +43,16 @@ pub(super) fn stable(
 }
 
 /// New topic ids: unique within a build, and never an earlier topic's.
-pub(super) struct Ids {
+pub(crate) struct Ids {
     hasher: blake3::Hasher,
     made: u64,
     taken: HashSet<String>,
 }
 
 impl Ids {
-    pub(super) fn new(group: &str, now: i64, previous: &[TopicRow]) -> Self {
+    pub(crate) fn new(kind: &str, group: &str, now: i64, previous: &[TopicRow]) -> Self {
         let mut hasher = blake3::Hasher::new();
-        hasher.update(format!("topic\0{group}\0{now}\0").as_bytes());
+        hasher.update(format!("{kind}\0{group}\0{now}\0").as_bytes());
         Self {
             hasher,
             made: 0,
@@ -60,7 +60,7 @@ impl Ids {
         }
     }
 
-    pub(super) fn fresh(&mut self, level: usize) -> String {
+    pub(crate) fn fresh(&mut self, level: usize) -> String {
         loop {
             self.made += 1;
             let mut hasher = self.hasher.clone();
@@ -74,7 +74,7 @@ impl Ids {
 }
 
 /// The seed a group's builds choose centres from.
-pub(super) fn seed(text: &str) -> u64 {
+pub(crate) fn seed(text: &str) -> u64 {
     let hash = blake3::hash(text.as_bytes());
     let mut bytes = [0u8; 8];
     bytes.copy_from_slice(&hash.as_bytes()[..8]);

@@ -304,3 +304,37 @@ AREAS: dict[str, dict[str, tuple[str, ...]]] = {
         ),
     },
 }
+
+# Things choices are about, each with spellings annotations might use.
+# Spellings of one thing must merge; different things, some of them close
+# (Svelte and SvelteKit, TypeScript and JavaScript, Ruff and Black), must
+# not.
+SUBJECTS: dict[str, tuple[str, ...]] = {
+    "PostgreSQL": (
+        "PostgreSQL",
+        "Postgres",
+        "postgres",
+        "pg",
+        "PostgreSQL 19",
+        "Postgres database",
+    ),
+    "MySQL": ("MySQL", "mysql", "MySQL 8"),
+    "SQLite": ("SQLite", "sqlite3", "SQLite database"),
+    "Redis": ("Redis", "redis", "Redis cache"),
+    "Qdrant": ("Qdrant", "qdrant", "Qdrant vector store"),
+    "Svelte": ("Svelte", "svelte 5", "Svelte components"),
+    "SvelteKit": ("SvelteKit", "sveltekit", "Svelte Kit"),
+    "React": ("React", "ReactJS", "React.js"),
+    "GitHub Actions": ("GitHub Actions", "GH Actions", "github workflows"),
+    "GitLab CI": ("GitLab CI", "gitlab-ci"),
+    "Docker Compose": ("Docker Compose", "docker-compose", "compose file"),
+    "Podman": ("Podman", "podman"),
+    "Rust": ("Rust", "rust lang"),
+    "TypeScript": ("TypeScript", "TS", "typescript 7"),
+    "JavaScript": ("JavaScript", "JS", "plain javascript"),
+    "Tailwind CSS": ("Tailwind", "Tailwind CSS", "tailwindcss 4"),
+    "Ruff": ("Ruff", "ruff linter"),
+    "Black": ("Black", "black formatter"),
+    "dark theme": ("dark theme", "dark mode only"),
+    "release checklist": ("release checklist", "checklist before release"),
+}

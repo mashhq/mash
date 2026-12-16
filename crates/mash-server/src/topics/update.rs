@@ -1,99 +1,55 @@
-//! Bringing a group's topics up to date at the end of an annotation run.
+//! Bringing a group's topics and subjects up to date at the end of an
+//! annotation run.
 //!
-//! First, without a request: the phrases its chats' latest annotations name
-//! are compared with those kept, gone ones are removed, and new ones are
-//! embedded and join the nearest base topic when they are close enough to
-//! it (`JOIN`). Then the whole hierarchy is built again, with requests, only
-//! when it has drifted: there is none yet, what built it changed (version,
-//! parameters, embedding recipe, prompts or model), a topic lost its name
-//! to a forgotten chat, or the phrases left unplaced reach a tenth of those
-//! placed (at least `MIN_UNPLACED`). A rebuild keeps topic ids and base
-//! names where membership holds (`build`), and replaces the hierarchy in one
-//! transaction; one that stops writes nothing and leaves the phrases waiting
-//! for the next run.
+//! First, without a request: the phrases (or choice subjects) its chats'
+//! latest annotations name are compared with those kept, gone ones are
+//! removed, and new ones are embedded and placed when close enough: a topic
+//! phrase in the nearest base topic (`recipe::JOIN`), a subject in the
+//! subject of the same spelling or of the nearest spelling
+//! (`subjects::JOIN`). Then they are built again, with requests, only when
+//! they drifted (`recipe::needs_rebuild`). A rebuild keeps ids and names
+//! where membership holds, and replaces what was kept in one transaction;
+//! one that stops writes nothing and leaves the phrases waiting for the next
+//! run.
 use super::build::{self, Halt, Phrase, Steps};
 use super::embed::Embedder;
+use super::merging::{self, Merged, ToMerge};
 use super::naming::{self, Group, Name, ToGroup, ToName};
+use super::recipe::{self, needs_rebuild, same_recipe};
+use super::subjects::{self, spelling};
 use crate::annotations::run::Shared;
 use futures_util::StreamExt as _;
 use mash_app::model::{Failed, Failure};
-use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, StoredTopics};
+use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, StoredTopics, TopicKind};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
-
-/// Bumped whenever how topics are built changes: every group is rebuilt.
-pub(crate) const VERSION: i32 = 1;
-/// A new phrase joins the nearest base topic at least this similar to it.
-pub(crate) const JOIN: f32 = 0.55;
-/// Unplaced phrases that start a rebuild at least.
-pub(crate) const MIN_UNPLACED: usize = 12;
-
-/// A digest of the clustering parameters, kept with the hierarchy.
-pub(crate) fn parameters() -> String {
-    blake3::hash(
-        format!(
-            "{VERSION}\0{}\0{}\0{}\0{}\0{JOIN}\0{MIN_UNPLACED}\0{}\0{}\0{}",
-            build::BASE_SIZE,
-            build::TOP,
-            build::NEIGHBOURHOOD,
-            build::MERGE,
-            naming::PER_REQUEST,
-            naming::INSIDE,
-            naming::NEARBY
-        )
-        .as_bytes(),
-    )
-    .to_hex()
-    .to_string()
-}
-
-/// Whether what built a hierarchy is what would build it now.
-pub(crate) fn same_recipe(hierarchy: &HierarchyRow, model: &str) -> bool {
-    hierarchy.version == VERSION
-        && hierarchy.parameters == parameters()
-        && hierarchy.prompt_digest == naming::prompt_digest()
-        && hierarchy.model == model
-        && hierarchy.recipe == Embedder::recipe()
-}
-
-/// Whether the group's topics need building again, and why not otherwise.
-pub(crate) fn needs_rebuild(
-    stored: &StoredTopics,
-    model: &str,
-    unplaced: usize,
-    placed: usize,
-) -> bool {
-    match &stored.hierarchy {
-        None => unplaced > 0,
-        Some(hierarchy) => {
-            (unplaced + placed > 0)
-                && (!same_recipe(hierarchy, model)
-                    || stored.topics.iter().any(|topic| topic.title.is_none())
-                    || unplaced >= MIN_UNPLACED.max(placed / 10))
-        }
-    }
-}
 
 /// What bringing the topics up to date came to, for the run's record.
 pub(crate) struct Outcome {
     pub(crate) message: Option<String>,
 }
 
-/// Bring the group's topics up to date. `rebuild` is false when the run may
-/// only place phrases, as Summarize's is.
+/// Bring the group's topics, then its subjects, up to date. `rebuild` is
+/// false when the run may only place phrases, as Summarize's is.
 pub(crate) async fn update(shared: &Shared, rebuild: bool) -> Outcome {
-    match refresh(shared, rebuild).await {
-        Ok(message) => Outcome { message },
-        Err(Halt(reason)) => Outcome {
-            message: Some(mash_app::shared::protocol::annotations::clip(
-                &format!("Topics were not grouped: {reason}"),
-                900,
-            )),
-        },
+    let mut said = Vec::new();
+    for (kind, what) in [
+        (TopicKind::Topic, "Topics were not grouped"),
+        (TopicKind::Subject, "Subjects were not merged"),
+    ] {
+        match refresh(shared, rebuild, kind).await {
+            Ok(Some(message)) if !said.contains(&message) => said.push(message),
+            Ok(_) => {}
+            Err(Halt(reason)) => said.push(format!("{what}: {reason}")),
+        }
+    }
+    Outcome {
+        message: (!said.is_empty())
+            .then(|| mash_app::shared::protocol::annotations::clip(&said.join(" "), 900)),
     }
 }
 
-async fn refresh(shared: &Shared, rebuild: bool) -> Result<Option<String>, Halt> {
+async fn refresh(shared: &Shared, rebuild: bool, kind: TopicKind) -> Result<Option<String>, Halt> {
     let store = &shared.app.store;
     let (models, execution) = store.embedding();
     let embedder = match Embedder::of(models, execution) {
@@ -103,14 +59,20 @@ async fn refresh(shared: &Shared, rebuild: bool) -> Result<Option<String>, Halt>
     let history = store.history();
     let group = &shared.identity.group_id;
     let local = |error: crate::AppError| Halt(error.error.message);
-    let wanted = history.wanted_topic_phrases(group).await.map_err(local)?;
-    let stored = history.stored_topics(group, true).await.map_err(local)?;
+    let wanted = history
+        .wanted_topic_phrases(group, kind)
+        .await
+        .map_err(local)?;
+    let stored = history
+        .stored_topics(group, kind, true)
+        .await
+        .map_err(local)?;
     let recipe = Embedder::recipe();
     let model = shared.service.config.model.clone();
     let usable = stored
         .hierarchy
         .as_ref()
-        .is_some_and(|hierarchy| same_recipe(hierarchy, &model));
+        .is_some_and(|hierarchy| same_recipe(hierarchy, &model, kind));
     let kept: HashSet<PhraseKey> = stored
         .phrases
         .iter()
@@ -128,56 +90,126 @@ async fn refresh(shared: &Shared, rebuild: bool) -> Result<Option<String>, Halt>
     let vectors = embedder
         .embed(add.iter().map(|key| key.phrase.clone()).collect())
         .await?;
-    let bases: Vec<(&str, &[f32])> = stored
-        .topics
-        .iter()
-        .filter(|topic| usable && topic.level == 0)
-        .map(|topic| (topic.id.as_str(), topic.centroid.as_slice()))
-        .collect();
+    let where_to = Places::new(&stored, usable, kind);
     let new: Vec<NewPhrase> = add
         .into_iter()
         .zip(vectors)
-        .map(|(key, vector)| {
-            let placed = bases
-                .iter()
-                .map(|(id, centre)| (*id, super::cluster::dot(&vector, centre)))
-                .max_by(|a, b| a.1.total_cmp(&b.1))
-                .filter(|(_, similarity)| *similarity >= JOIN)
-                .map(|(id, similarity)| ((*id).to_owned(), similarity));
-            NewPhrase {
-                key: key.clone(),
-                vector,
-                placed,
-            }
+        .map(|(key, vector)| NewPhrase {
+            placed: where_to.place(&key.phrase, &vector),
+            key: key.clone(),
+            vector,
         })
         .collect();
     let joined = new.iter().filter(|phrase| phrase.placed.is_some()).count();
     history
-        .sync_topic_phrases(group, &recipe, &remove, &new)
+        .sync_topic_phrases(group, kind, &recipe, &remove, &new)
         .await
         .map_err(local)?;
-    let stored = history.stored_topics(group, true).await.map_err(local)?;
+    let stored = history
+        .stored_topics(group, kind, true)
+        .await
+        .map_err(local)?;
     let unplaced = stored
         .phrases
         .iter()
         .filter(|p| p.topic_id.is_none())
         .count();
     let placed = stored.phrases.len() - unplaced;
-    if !rebuild || !needs_rebuild(&stored, &model, unplaced, placed) {
+    if !rebuild || !needs_rebuild(&stored, &model, kind, unplaced, placed) {
         return Ok(None);
     }
     if !shared.sending() {
-        return Ok(Some(
-            "Topics were not grouped again: the run stopped before it got to them.".to_owned(),
-        ));
+        return Ok(Some(format!(
+            "{} were not built again: the run stopped before it got to them.",
+            if kind == TopicKind::Topic {
+                "Topics"
+            } else {
+                "Subjects"
+            }
+        )));
     }
     tracing::info!(
         phrases = stored.phrases.len(),
         joined,
         unplaced,
+        kind = kind.as_str(),
         "rebuilding topics"
     );
-    rebuild_all(shared, &embedder, stored).await.map(|()| None)
+    rebuild_all(shared, &embedder, stored, kind)
+        .await
+        .map(|()| None)
+}
+
+/// Where a new phrase is placed without a request.
+enum Places<'a> {
+    /// Topics: the nearest base topic, when close enough.
+    Topics(Vec<(&'a str, &'a [f32])>),
+    /// Subjects: the subject of the same spelling, else of the nearest
+    /// placed spelling, when close enough.
+    Subjects {
+        spelled: HashMap<String, &'a str>,
+        placed: Vec<(&'a str, &'a [f32])>,
+    },
+}
+
+impl<'a> Places<'a> {
+    fn new(stored: &'a StoredTopics, usable: bool, kind: TopicKind) -> Self {
+        if !usable {
+            return Self::Topics(Vec::new());
+        }
+        match kind {
+            TopicKind::Topic => Self::Topics(
+                stored
+                    .topics
+                    .iter()
+                    .filter(|topic| topic.level == 0)
+                    .map(|topic| (topic.id.as_str(), topic.centroid.as_slice()))
+                    .collect(),
+            ),
+            TopicKind::Subject => {
+                let placed: Vec<(&str, &[f32], &str)> = stored
+                    .phrases
+                    .iter()
+                    .filter_map(|p| {
+                        Some((
+                            p.topic_id.as_deref()?,
+                            p.vector.as_slice(),
+                            p.phrase.as_str(),
+                        ))
+                    })
+                    .collect();
+                Self::Subjects {
+                    spelled: placed
+                        .iter()
+                        .map(|(id, _, text)| (spelling(text), *id))
+                        .collect(),
+                    placed: placed
+                        .into_iter()
+                        .map(|(id, vector, _)| (id, vector))
+                        .collect(),
+                }
+            }
+        }
+    }
+
+    fn nearest(candidates: &[(&str, &[f32])], vector: &[f32], join: f32) -> Option<(String, f32)> {
+        candidates
+            .iter()
+            .map(|(id, centre)| (*id, super::cluster::dot(vector, centre)))
+            .max_by(|a, b| a.1.total_cmp(&b.1))
+            .filter(|(_, similarity)| *similarity >= join)
+            .map(|(id, similarity)| (id.to_owned(), similarity))
+    }
+
+    fn place(&self, phrase: &str, vector: &[f32]) -> Option<(String, f32)> {
+        match self {
+            Self::Topics(bases) => Self::nearest(bases, vector, recipe::JOIN),
+            Self::Subjects { spelled, placed } => spelled
+                .get(&spelling(phrase))
+                .map(|id| ((*id).to_owned(), 1.0))
+                .or_else(|| Self::nearest(placed, vector, subjects::JOIN)),
+        }
+    }
 }
 
 /// Build the hierarchy again and replace the stored one.
@@ -185,6 +217,7 @@ async fn rebuild_all(
     shared: &Shared,
     embedder: &Embedder,
     stored: StoredTopics,
+    kind: TopicKind,
 ) -> Result<(), Halt> {
     let phrases: Vec<Phrase> = stored
         .phrases
@@ -203,13 +236,25 @@ async fn rebuild_all(
         group: |topics: Vec<ToGroup>, want: usize| group_one(shared, topics, want),
     };
     let group = &shared.identity.group_id;
-    let built = build::build(group, &phrases, &stored.topics, now, &steps).await?;
+    let built = match kind {
+        TopicKind::Topic => build::build(group, &phrases, &stored.topics, now, &steps).await?,
+        TopicKind::Subject => {
+            subjects::build(
+                group,
+                &phrases,
+                &stored.topics,
+                now,
+                |spellings: Vec<ToMerge>| merge_one(shared, spellings),
+            )
+            .await?
+        }
+    };
     let after = spent(shared);
     let hierarchy = HierarchyRow {
-        version: VERSION,
+        version: recipe::VERSION,
         recipe: Embedder::recipe(),
-        parameters: parameters(),
-        prompt_digest: naming::prompt_digest(),
+        parameters: recipe::parameters(kind),
+        prompt_digest: recipe::prompt_digest(kind),
         model: shared.service.config.model.clone(),
         run_id: Some(shared.active.id.clone()),
         built_at: now,
@@ -221,7 +266,7 @@ async fn rebuild_all(
         .app
         .store
         .history()
-        .replace_topics(group, &hierarchy, &built.topics, &built.placements)
+        .replace_topics(group, kind, &hierarchy, &built.topics, &built.placements)
         .await
         .map_err(|error| Halt(error.error.message))
 }
@@ -310,6 +355,22 @@ async fn group_one(shared: &Shared, topics: Vec<ToGroup>, want: usize) -> Result
         shared.service.config.max_reply_tokens,
         &topics,
         want,
+    )
+    .await
+    .map_err(|failed| halted(shared, &failed))?;
+    tokens(shared, written.input_tokens, written.output_tokens);
+    written.outcome.map_err(Halt)
+}
+
+/// Merge one neighbourhood of subject spellings; a reply that still fails
+/// Mash's checks stops the merge, as subjects cannot be kept without it.
+async fn merge_one(shared: &Shared, spellings: Vec<ToMerge>) -> Result<Vec<Merged>, Halt> {
+    may_send(shared)?;
+    let endpoint = shared.endpoint();
+    let written = merging::merge(
+        &endpoint,
+        shared.service.config.max_reply_tokens,
+        &spellings,
     )
     .await
     .map_err(|failed| halted(shared, &failed))?;

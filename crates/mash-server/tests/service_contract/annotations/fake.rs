@@ -62,11 +62,23 @@ fn note(input: &Value) -> Value {
         .or_else(|| lines.first())
         .cloned()
         .unwrap_or_default();
+    // A person's line holding `SUBJECT=<word>` makes a choice about it.
+    let text = line["text"].as_str().unwrap_or_default();
+    let choices: Vec<Value> = text
+        .split_whitespace()
+        .find_map(|word| word.strip_prefix("SUBJECT="))
+        .map(|subject| {
+            json!({"kind": "technology", "subject": subject,
+                   "statement": "The person chose it for the fixture work.",
+                   "line": line["ref"], "quote": quote(text)})
+        })
+        .into_iter()
+        .collect();
     json!({
         "summary": [{"statement": "The person asked about the fixture work.",
-                     "line": line["ref"], "quote": quote(line["text"].as_str().unwrap_or_default())}],
+                     "line": line["ref"], "quote": quote(text)}],
         "friction": [],
-        "choices": [],
+        "choices": choices,
     })
 }
 
@@ -98,7 +110,12 @@ fn whole(input: &Value) -> Value {
         "summary": [{"statement": "The person worked through the fixture chat to the end.", "cites": [first, last]}],
         "chapters": named,
         "friction": [],
-        "choices": [],
+        "choices": chapters
+            .iter()
+            .flat_map(|chapter| chapter["items"].as_array().cloned().unwrap_or_default())
+            .filter(|item| item["kind"] == "choice")
+            .map(|item| item["id"].clone())
+            .collect::<Vec<_>>(),
         "topics": [
             {"phrase": "fixture annotation runs", "cites": [first]},
             {"phrase": "service contract testing", "cites": [last]}
@@ -119,6 +136,30 @@ fn names(input: &Value) -> Value {
         })
         .collect();
     json!({ "topics": topics })
+}
+
+/// Subjects: spellings starting with p are PostgreSQL, the rest their own.
+fn merged(input: &Value) -> Value {
+    let mut postgres = Vec::new();
+    let mut groups = Vec::new();
+    for spelling in input["spellings"].as_array().into_iter().flatten() {
+        let text = spelling["text"].as_str().unwrap_or_default();
+        if text.to_lowercase().starts_with('p') {
+            postgres.push(spelling["id"].clone());
+        } else {
+            groups.push(
+                json!({"title": text, "description": format!("The tool {text}."),
+                               "members": [spelling["id"]]}),
+            );
+        }
+    }
+    if !postgres.is_empty() {
+        groups.push(
+            json!({"title": "PostgreSQL", "description": "The relational database.",
+                           "members": postgres}),
+        );
+    }
+    json!({ "groups": groups })
 }
 
 /// Broader topics: the topics in as many groups as wanted, in order.
@@ -206,6 +247,10 @@ pub(in super::super) async fn fake(
                 if system.contains("You name groups of topic phrases") {
                     counts.topics.fetch_add(1, Ordering::SeqCst);
                     return answer(&names(&input).to_string(), prompt);
+                }
+                if system.contains("You merge the spellings") {
+                    counts.topics.fetch_add(1, Ordering::SeqCst);
+                    return answer(&merged(&input).to_string(), prompt);
                 }
                 if system.contains("into broader topics") {
                     counts.topics.fetch_add(1, Ordering::SeqCst);

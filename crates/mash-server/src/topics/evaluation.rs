@@ -14,6 +14,7 @@
 use super::build::{self, Halt, Phrase, Steps};
 use super::cluster;
 use super::embed::Embedder;
+use super::merging::{Merged, ToMerge};
 use super::naming::{self, Group, Name, ToGroup, ToName};
 use mash_app::model::Endpoint;
 use mash_app::topic_history::PhraseKey;
@@ -222,7 +223,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
                 .map(|t| (t.id.as_str(), cluster::dot(vector, &t.centroid)))
                 .max_by(|a, b| a.1.total_cmp(&b.1));
             let joined = best
-                .filter(|(_, s)| *s >= super::update::JOIN)
+                .filter(|(_, s)| *s >= super::recipe::JOIN)
                 .map(|(id, _)| id);
             json!({"chat_id": key.chat_id, "phrase": key.phrase, "joined": joined,
                    "similarity": best.map(|(_, s)| s)})
@@ -233,8 +234,13 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         .iter()
         .map(|t| json!({"id": t.id, "level": t.level, "parent_id": t.parent_id, "title": t.title, "description": t.description}))
         .collect();
+    let (subject_rows, held_subjects, subject_titles) =
+        subjects(&planted, &embedder, target.as_ref(), &requests, &tokens).await;
     let report = json!({
         "naming": if model.is_some() { "model" } else { "stand-in without a model" },
+        "subjects": subject_rows,
+        "held_out_subjects": held_subjects,
+        "subject_titles": subject_titles,
         "requests": requests.load(Ordering::SeqCst),
         "tokens": tokens.load(Ordering::SeqCst),
         "build_milliseconds": elapsed,
@@ -247,4 +253,141 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         serde_json::to_string_pretty(&report).unwrap(),
     )
     .unwrap();
+}
+
+#[expect(
+    clippy::too_many_lines,
+    reason = "one subject check, read, merged and joined in order"
+)]
+/// Merge the planted chats' subject spellings, the held-out chats' joining
+/// afterwards; with the model service when one is named, else by
+/// embeddings alone (spellings at least 0.85 alike, transitively).
+async fn subjects(
+    planted: &[Value],
+    embedder: &Embedder,
+    endpoint: Option<&Endpoint<'_>>,
+    requests: &AtomicU64,
+    tokens: &AtomicU64,
+) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
+    let (mut kept, mut held) = (Vec::new(), Vec::new());
+    for chat in planted {
+        for subject in chat["subjects"].as_array().into_iter().flatten() {
+            let key = PhraseKey {
+                node_id: "planted".into(),
+                chat_id: chat["chat_id"].as_str().unwrap().into(),
+                phrase: subject.as_str().unwrap().into(),
+            };
+            if chat["held_out"].as_bool().unwrap_or(false) {
+                held.push(key);
+            } else {
+                kept.push(key);
+            }
+        }
+    }
+    let vectors = embedder
+        .embed(kept.iter().map(|k| k.phrase.clone()).collect())
+        .await
+        .unwrap();
+    let phrases: Vec<Phrase> = kept
+        .iter()
+        .zip(vectors)
+        .map(|(key, vector)| Phrase {
+            key: key.clone(),
+            vector,
+            previous: None,
+        })
+        .collect();
+    let built = super::subjects::build(
+        "planted",
+        &phrases,
+        &[],
+        1,
+        |spellings: Vec<ToMerge>| async move {
+            if let Some(endpoint) = endpoint {
+                requests.fetch_add(1, Ordering::SeqCst);
+                let written = super::merging::merge(endpoint, 8000, &spellings)
+                    .await
+                    .map_err(|failed| Halt(failed.error.error.message))?;
+                tokens.fetch_add(
+                    written.input_tokens.unwrap_or(0) + written.output_tokens.unwrap_or(0),
+                    Ordering::SeqCst,
+                );
+                return written.outcome.map_err(Halt);
+            }
+            let vectors = embedder
+                .embed(spellings.iter().map(|s| s.text.clone()).collect())
+                .await?;
+            let mut root: Vec<usize> = (0..spellings.len()).collect();
+            for a in 0..spellings.len() {
+                for b in a + 1..spellings.len() {
+                    if cluster::dot(&vectors[a], &vectors[b]) >= 0.85 {
+                        let (x, y) = (root[a], root[b]);
+                        for r in &mut root {
+                            if *r == y.max(x) {
+                                *r = y.min(x);
+                            }
+                        }
+                    }
+                }
+            }
+            let mut groups: BTreeMap<usize, Vec<usize>> = BTreeMap::new();
+            for (index, r) in root.iter().enumerate() {
+                groups.entry(*r).or_default().push(index);
+            }
+            Ok(groups
+                .into_values()
+                .map(|members| Merged {
+                    title: spellings[members[0]].text.clone(),
+                    description: "A planted subject.".into(),
+                    members: members.iter().map(|m| spellings[*m].id.clone()).collect(),
+                })
+                .collect())
+        },
+    )
+    .await
+    .unwrap();
+    let rows: Vec<Value> = built
+        .placements
+        .iter()
+        .map(
+            |(key, id, _)| json!({"chat_id": key.chat_id, "variant": key.phrase, "subject_id": id}),
+        )
+        .collect();
+    let placed: Vec<(&str, &[f32], &str)> = built
+        .placements
+        .iter()
+        .filter_map(|(key, id, _)| {
+            let phrase = phrases.iter().find(|p| p.key == *key)?;
+            Some((id.as_str(), phrase.vector.as_slice(), key.phrase.as_str()))
+        })
+        .collect();
+    let held_vectors = embedder
+        .embed(held.iter().map(|k| k.phrase.clone()).collect())
+        .await
+        .unwrap();
+    let held_rows = held
+        .iter()
+        .zip(&held_vectors)
+        .map(|(key, vector)| {
+            let same = placed
+                .iter()
+                .find(|(_, _, text)| {
+                    super::subjects::spelling(text) == super::subjects::spelling(&key.phrase)
+                })
+                .map(|(id, ..)| *id);
+            let near = placed
+                .iter()
+                .map(|(id, v, _)| (*id, cluster::dot(vector, v)))
+                .max_by(|a, b| a.1.total_cmp(&b.1))
+                .filter(|(_, s)| *s >= super::subjects::JOIN)
+                .map(|(id, _)| id);
+            json!({"variant": key.phrase, "joined": same.or(near)})
+        })
+        .collect();
+    let titles = built
+        .topics
+        .iter()
+        .map(|t| json!({"id": t.id, "title": t.title}))
+        .collect();
+    (rows, held_rows, titles)
 }

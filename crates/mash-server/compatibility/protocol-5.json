@@ -1365,6 +1365,13 @@
             "description": "The revision the correction wrote.",
             "type": "string"
           },
+          "subjects": {
+            "description": "The subjects of its choices, each with the subject it was merged\ninto, while that annotation is current.",
+            "items": {
+              "$ref": "#/components/schemas/ChatSubject"
+            },
+            "type": "array"
+          },
           "summary": {
             "description": "The chat's summary written over those notes, sentence by sentence\nwith the note items each rests on, while the chapters it was written\nfor stand.",
             "items": {
@@ -1577,6 +1584,17 @@
           "service": {
             "description": "The host of the model service the chats' dialogue would be sent to.",
             "type": "string"
+          },
+          "subjects": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TopicsEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same for the subjects of the chats' choices."
           },
           "to_annotate": {
             "description": "Chats a run would send to the model service.",
@@ -3702,6 +3720,13 @@
           "chat_id": {
             "type": "string"
           },
+          "subjects": {
+            "description": "The subjects of its choices, each with the subject it was merged\ninto, while that annotation is current.",
+            "items": {
+              "$ref": "#/components/schemas/ChatSubject"
+            },
+            "type": "array"
+          },
           "summary": {
             "description": "The chat's summary written over those notes, sentence by sentence\nwith the note items each rests on, while the chapters it was written\nfor stand.",
             "items": {
@@ -4291,6 +4316,30 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "ChatSubject": {
+        "description": "A choice's subject as a chat's annotation spelled it, and the subject it\nwas merged into, with its canonical name, once it was.",
+        "properties": {
+          "id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variant": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "variant"
+        ],
         "type": "object"
       },
       "ChatTopic": {
@@ -10545,6 +10594,45 @@
         ],
         "type": "string"
       },
+      "Subject": {
+        "description": "A subject: the spellings of choices' subjects that name one thing.",
+        "properties": {
+          "chats": {
+            "description": "Selected chats naming it, how often, and its spellings.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "mentions": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Absent while it is unnamed.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "variants": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "chats",
+          "mentions",
+          "variants"
+        ],
+        "type": "object"
+      },
       "SummarySentence": {
         "additionalProperties": false,
         "description": "One sentence of a chat's summary, with the items of its chapters' notes\nit rests on (`<chapter's first message>#<ordinal>`), and through them\nmessages: a summary is cited like every other claim.",
@@ -11037,10 +11125,30 @@
         ]
       },
       "TopicList": {
-        "description": "The topics, broadest first.",
+        "description": "The topics, broadest first, and the subjects, most named first.",
         "properties": {
           "status": {
             "$ref": "#/components/schemas/TopicsStatus"
+          },
+          "subject_status": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/TopicsStatus"
+              }
+            ],
+            "default": {
+              "phrases": 0,
+              "rebuild": false,
+              "unplaced": 0
+            },
+            "description": "How the subjects stand, and the subjects."
+          },
+          "subjects": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Subject"
+            },
+            "type": "array"
           },
           "topics": {
             "items": {
@@ -14169,7 +14277,7 @@
                 }
               }
             },
-            "description": "The topics, broadest first."
+            "description": "The topics, broadest first, and the subjects, most named first."
           },
           "400": {
             "content": {

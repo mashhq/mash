@@ -9,6 +9,7 @@ use mash_app::shared::protocol::annotations::{
     Annotator, CHAPTER_BUDGET, ChatRef, Estimate, LINE_OVERHEAD, MAX_RUN, Selection,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
+use mash_app::topic_history::TopicKind;
 use std::collections::HashMap;
 
 /// Characters a token stands for in the estimate.
@@ -151,6 +152,7 @@ pub(crate) async fn plan(
             month_used: 0,
             output_per_request: None,
             topics: None,
+            subjects: None,
         },
         send: Vec::new(),
         exclude: Vec::new(),
@@ -206,8 +208,8 @@ pub(crate) async fn plan(
     Ok(planned)
 }
 
-/// Add what the run would do of the group's topics after its chats: its
-/// tokens to the estimate's, its numbers to the token.
+/// Add what the run would do of the group's topics and subjects after its
+/// chats: their tokens to the estimate's, their numbers to the token.
 async fn with_topics(
     app: &App,
     identity: &Identity,
@@ -215,28 +217,35 @@ async fn with_topics(
     planned: &mut Planned,
     hasher: &mut blake3::Hasher,
 ) -> Result<(), AppError> {
-    let topics = crate::topics::estimate(
-        app,
-        &identity.group_id,
-        &config.model,
-        planned.estimate.to_annotate,
-        planned.rebuild_topics,
-    )
-    .await?;
-    hasher.update(
-        format!(
-            "topics\0{}\0{}\0{}\0{}\0{}\n",
-            topics.phrases,
-            topics.unplaced,
-            topics.rebuild,
-            topics.input_tokens,
-            topics.output_tokens
+    for kind in [TopicKind::Topic, TopicKind::Subject] {
+        let estimate = crate::topics::estimate(
+            app,
+            &identity.group_id,
+            &config.model,
+            planned.estimate.to_annotate,
+            planned.rebuild_topics,
+            kind,
         )
-        .as_bytes(),
-    );
-    planned.estimate.input_tokens += topics.input_tokens;
-    planned.estimate.output_tokens += topics.output_tokens;
-    planned.estimate.topics = Some(topics);
+        .await?;
+        hasher.update(
+            format!(
+                "{}\0{}\0{}\0{}\0{}\0{}\n",
+                kind.as_str(),
+                estimate.phrases,
+                estimate.unplaced,
+                estimate.rebuild,
+                estimate.input_tokens,
+                estimate.output_tokens
+            )
+            .as_bytes(),
+        );
+        planned.estimate.input_tokens += estimate.input_tokens;
+        planned.estimate.output_tokens += estimate.output_tokens;
+        match kind {
+            TopicKind::Topic => planned.estimate.topics = Some(estimate),
+            TopicKind::Subject => planned.estimate.subjects = Some(estimate),
+        }
+    }
     Ok(())
 }
 

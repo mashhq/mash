@@ -99,7 +99,7 @@ where
     G: Fn(Vec<ToGroup>, usize) -> GF,
     GF: Future<Output = Result<Vec<Group>, Halt>>,
 {
-    let mut ids = Ids::new(group_id, now, previous);
+    let mut ids = Ids::new("topic", group_id, now, previous);
     let points: Vec<&[f32]> = phrases.iter().map(|p| p.vector.as_slice()).collect();
     let earlier: HashMap<&str, &TopicRow> = previous.iter().map(|t| (t.id.as_str(), t)).collect();
     // Earlier base topics, those holding the most of these phrases first.
@@ -269,7 +269,7 @@ fn distinct(
     texts
 }
 
-mod identity;
+pub(crate) mod identity;
 mod levels;
 
 #[cfg(test)]

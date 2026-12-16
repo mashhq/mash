@@ -16,7 +16,8 @@ known areas, grouped by the real pipeline, and recovery measured per level.
             subtopics and areas; and for the held-out chats, how many of their
             phrases joined a topic without a rebuild and how many of those
             joined one of their own subtopic, for all of them and for the
-            wordings the grouped chats never used
+            wordings the grouped chats never used; and for choice subjects,
+            how spellings were merged, over pairs of spellings
 
 Nothing here calls a model or reads a credential.
 """
@@ -30,7 +31,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from topic_planted_areas import AREAS
+from topic_planted_areas import AREAS, SUBJECTS
 
 
 def plant(chats: int, seed: int) -> list[dict[str, object]]:
@@ -51,16 +52,66 @@ def plant(chats: int, seed: int) -> list[dict[str, object]]:
             others = [sub for sub in AREAS[area] if sub != subtopic]
             other = others[chosen.randrange(len(others))]
             phrases.append(chosen.choice(AREAS[area][other][:-2]))
+        things = chosen.sample(sorted(SUBJECTS), chosen.randint(1, 3))
         planted.append(
             {
                 "chat_id": f"planted-{number:04d}",
                 "area": area,
                 "subtopic": f"{area}/{subtopic}",
                 "phrases": phrases,
+                "subjects": [chosen.choice(SUBJECTS[thing]) for thing in things],
                 "held_out": held_out,
             }
         )
     return planted
+
+
+def subject_scores(assigned: dict[str, object]) -> dict[str, object]:
+    """How spellings were merged, counted over pairs of distinct spellings:
+    precision (of the pairs merged, those naming one planted thing), recall
+    (of the pairs naming one thing, those merged), and the planted things
+    merged together by mistake."""
+    truth = {spelling: thing for thing, all in SUBJECTS.items() for spelling in all}
+    merged_into: dict[str, str] = {}
+    for row in assigned.get("subjects", []):  # type: ignore[union-attr]
+        if row.get("subject_id"):
+            merged_into[str(row["variant"])] = str(row["subject_id"])
+    spellings = sorted(merged_into)
+    pairs = Counter[str]()
+    wrong: set[tuple[str, str]] = set()
+    for index, first in enumerate(spellings):
+        for second in spellings[index + 1 :]:
+            same = truth[first] == truth[second]
+            together = merged_into[first] == merged_into[second]
+            pairs[f"{same}-{together}"] += 1
+            if together and not same:
+                wrong.add(tuple(sorted((truth[first], truth[second]))))  # type: ignore[arg-type]
+    merged = pairs["True-True"] + pairs["False-True"]
+    same = pairs["True-True"] + pairs["True-False"]
+    subjects = set(merged_into.values())
+    held = list(assigned.get("held_out_subjects", []))  # type: ignore[call-overload]
+    joined = [row for row in held if row.get("joined")]
+    return {
+        "spellings": len(spellings),
+        "things": len({truth[s] for s in spellings}),
+        "subjects": len(subjects),
+        "pair_precision": round(pairs["True-True"] / merged, 4) if merged else None,
+        "pair_recall": round(pairs["True-True"] / same, 4) if same else None,
+        "merged_by_mistake": sorted(" + ".join(pair) for pair in wrong),
+        "held_out": {
+            "mentions": len(held),
+            "joined": len(joined),
+            "joined_to_its_thing": sum(
+                1
+                for row in joined
+                if any(
+                    truth[str(row["variant"])] == truth[variant]
+                    for variant, subject in merged_into.items()
+                    if subject == row["joined"]
+                )
+            ),
+        },
+    }
 
 
 def labels(planted: Sequence[dict[str, object]]) -> dict[str, tuple[str, str]]:
@@ -124,6 +175,7 @@ def score(
         base = row["path"].get("0")
         if base is not None:
             majority[base][truth[row["phrase"]][0]] += 1
+    report["subjects"] = subject_scores(assigned)
     seen = {row["phrase"] for row in rows}
     report["joining"] = {
         "all": joining(held, majority, truth),

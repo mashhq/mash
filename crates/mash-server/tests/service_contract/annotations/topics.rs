@@ -4,7 +4,8 @@
 //! the run's end, read back on the chat, from the route and from SQL; the
 //! next estimate builds nothing; forgetting a chat clears the name its
 //! phrases were shown to, and the next run, with no chat to annotate,
-//! names it again and nothing else.
+//! names it again and nothing else. The chats' choice subjects, spelled
+//! differently, are merged into subjects the same way.
 use super::*;
 use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
 use mash_app::shared::protocol::topics::{Request, Topics};
@@ -28,6 +29,10 @@ async fn sql(service: &Service, sql: &str) -> Vec<Vec<Scalar>> {
 
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "requires mash-server, disposable PostgreSQL and Qdrant, and MASH_TEST_MODELS_DIR"]
+#[expect(
+    clippy::too_many_lines,
+    reason = "topics and subjects through a run, a read and a forget, in order"
+)]
 async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
     assert!(
         std::env::var_os("MASH_TEST_MODELS_DIR").is_some(),
@@ -35,7 +40,11 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
     );
     let model = fake::fake(Duration::from_millis(20), None, 1_000).await;
     let service = Service::with_table(&table(&model.base, 2, None));
-    let chats = [("alpha", ""), ("beta", ""), ("gamma", "")];
+    let chats = [
+        ("alpha", "SUBJECT=pg"),
+        ("beta", "SUBJECT=Postgres"),
+        ("gamma", "SUBJECT=Redis"),
+    ];
     seed(&service, &chats).await;
     let (estimate, _) = start(&service, &chats).await;
     let planned = estimate.topics.clone().unwrap();
@@ -65,6 +74,36 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
         sql(
             &service,
             "SELECT state,count(*) FROM coverage WHERE field='topic_hierarchy' GROUP BY state"
+        )
+        .await,
+        [vec![Scalar::Text("current".into()), Scalar::Integer(3)]]
+    );
+    // The choices' subjects: two spellings of one database, and another.
+    assert_eq!(
+        listed
+            .subjects
+            .iter()
+            .map(|subject| (
+                subject.title.clone().unwrap(),
+                subject.chats,
+                subject.variants.clone()
+            ))
+            .collect::<Vec<_>>(),
+        [
+            (
+                "PostgreSQL".to_owned(),
+                2,
+                vec!["Postgres".to_owned(), "pg".to_owned()]
+            ),
+            ("Redis".to_owned(), 1, vec!["Redis".to_owned()]),
+        ]
+    );
+    assert_eq!(read.subjects.len(), 1);
+    assert_eq!(read.subjects[0].title.as_deref(), Some("PostgreSQL"));
+    assert_eq!(
+        sql(
+            &service,
+            "SELECT state,count(*) FROM coverage WHERE field='subjects' GROUP BY state"
         )
         .await,
         [vec![Scalar::Text("current".into()), Scalar::Integer(3)]]
