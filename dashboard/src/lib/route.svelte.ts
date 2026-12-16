@@ -5,6 +5,8 @@ import { withoutScope } from "./scope.svelte";
 export type Route =
   | { readonly page: "overview" }
   | { readonly page: "insights"; readonly params: string }
+  /** The graph explorer, centred on the node its parameters name, if any. */
+  | { readonly page: "graph"; readonly params: string }
   /** Chats and search share one page: an empty query lists chats. */
   | { readonly page: "search"; readonly params: string }
   | { readonly page: "history" }
@@ -88,7 +90,7 @@ export function parseRoute(address: string): Route {
       const section = query(hash).get("section");
       return section ? { page: "settings", section } : { page: "settings" };
     }
-    for (const page of ["services", "search", "records", "export", "insights"] as const)
+    for (const page of ["services", "search", "records", "export", "insights", "graph"] as const)
       if (new RegExp(`^#/${page}(?:\\?|$)`).test(hash))
         return { page, params: query(hash).toString() };
     if (/^#\/project\?/.test(hash)) {

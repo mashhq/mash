@@ -3,6 +3,7 @@ import { createInfiniteQuery } from "@tanstack/svelte-query";
 import ArrowSquareOutIcon from "phosphor-svelte/lib/ArrowSquareOutIcon";
 import CaretDownIcon from "phosphor-svelte/lib/CaretDownIcon";
 import Icon from "$lib/components/Icon.svelte";
+import { graphHref } from "../lib/graph";
 import { stableRead } from "../lib/queries";
 import { referenceIcons } from "../lib/referenceIcons";
 import {
@@ -69,6 +70,7 @@ const count = (value: number): string =>
       {#if pages.data}{count(shown.length)}{pages.hasNextPage ? " so far" : ""}{/if}
       {#each repositories as name (name)}{" · "}{repositoryName(name)}{/each}
       {#if repository}{" · "}<a class="a" href={referenceHref(kind, referenceKey)}>every repository</a>{/if}
+      {#if pages.data}{" · "}<a class="a" href={graphHref({ kind, scope: kind === "file" || kind === "commit" ? repository || (repositories[0] ?? "") : "", key: referenceKey })}>Explore links</a>{/if}
       {#if github}{" · "}<a class="a" href={github} target="_blank" rel="noopener noreferrer">GitHub<Icon icon={ArrowSquareOutIcon} size={12} /></a>{/if}
     </p>
   </div>

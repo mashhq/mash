@@ -17,6 +17,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [PostgreSQL service architecture and migration](postgres-service.md)
 - [Documentation website](documentation-site.md)
 - [Desktop app](desktop-app.md)
+- [Graph explorer](graph-explorer.md)
 - [Contract with the Raycast extension](raycast-contract.md)
 - [Native first-user setup audits](setup-audits.md)
 - [macOS VM for Raycast checks](mac-vm.md)

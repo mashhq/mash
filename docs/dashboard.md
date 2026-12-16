@@ -108,6 +108,9 @@ The left rail is the way around. On a phone it opens from the menu button.
   each leading to the full filtered list, its chats by week, and what it is
   also known as. See [Organise projects](#organise-projects).
 - **memory:** saved decisions, preferences and notes.
+- **graph:** the links Mash keeps between projects, chats, topics, choices,
+  files and memories, grown from one of them a step at a time. See
+  [Explore links](#explore-links).
 - **services** and **fleet manager:** process and database checks, each
   machine's agent setup, and fleet actions. The fleet manager appears only
   where fleet control is set up. See [services](services.md).
@@ -462,6 +465,38 @@ evidence warnings and declared conflicts before relying on a record. Reading
 never confirms or changes one; ask your agent to make changes through Mash's
 [record tools](records.md). A record's source link identifies its owning machine
 and reports an error if that retained source is unavailable.
+
+## Explore links
+
+Open **graph** in the rail, or choose **Links** under a chat's title or
+**Explore links** on a memory, project, pull request, issue, commit or file.
+Type in the box to find a starting point: a project, a chat's title, a topic,
+a subject you made choices about, a file path, a pull request or a memory.
+
+The graph starts with that one thing and its direct links:
+
+- a chat's project, the files, pull requests, issues and commits it made,
+  edited, read or mentioned, its topics and the subjects of its choices, and
+  the memories that cite it;
+- a project's chats, a topic's chats and the broader topic it sits in, a
+  subject's chats, a file's chats, a memory's chats and the memories it
+  supersedes, supports or contradicts.
+
+Select a node to light up its links and list them on the right, or under the
+graph on a phone. **Expand** adds that node's own links. Each kind of link
+shows its latest twelve at first; **Show more links** shows up to fifty, and
+the list says how many more there are. **Open** goes to the node's page, and
+the quote mark beside a link opens the message it rests on. **Remove** takes a
+node off the picture.
+
+The chips above narrow which chats the links come from (a period, an agent, a
+project) and which kinds of node are drawn. Chapters are hidden until you add
+them. The machine chosen in the rail applies too.
+
+Topics, chapters and choice subjects exist only for chats Mash has annotated
+([Insights](insights.md)); when some chats are not, a line above the graph says
+how many are covered. Nothing here is written by the graph: every link is one
+Mash already stores, and forgetting a chat removes its links.
 
 ## Keep your place
 

@@ -5,6 +5,7 @@ import CopyIcon from "phosphor-svelte/lib/CopyIcon";
 import DownloadSimpleIcon from "phosphor-svelte/lib/DownloadSimpleIcon";
 import FileCodeIcon from "phosphor-svelte/lib/FileCodeIcon";
 import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
+import GraphIcon from "phosphor-svelte/lib/GraphIcon";
 import LinkSimpleHorizontalIcon from "phosphor-svelte/lib/LinkSimpleHorizontalIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
 import PrinterIcon from "phosphor-svelte/lib/PrinterIcon";
@@ -15,6 +16,7 @@ import { Tip } from "$lib/components/ui/tooltip";
 import { agentInfo } from "../lib/agents";
 import { whenLabel } from "../lib/browse";
 import type { ExportFormat } from "../lib/export";
+import { graphHref } from "../lib/graph";
 import { plainTitle } from "../lib/markdown";
 import { agentHref, machineHref, projectHref } from "../lib/route.svelte";
 import { shareLink } from "../lib/shareLink";
@@ -110,6 +112,7 @@ const age = $derived.by(() => {
           <a class="ch-a" href={agentHref(chat.agent)}><AgentMark agent={chat.agent} size="sm" />{agentInfo(chat.agent).name}</a>
           <a class="ch-a" href={machineHref(chat.machine)}>{chat.machine}</a>
           {#if chat.project}<a class="ch-a ch-p" href={projectHref(chat.projectKey || chat.project)} title={chat.project}>{folder}</a>{/if}
+          <a class="ch-a" href={graphHref({ kind: "chat", scope: chat.machine, key: id })} title="Explore what this chat links to"><Icon icon={GraphIcon} size={13} />Links</a>
           <SubagentState {chat} />
         {:else}<span class="mtx">{machine}</span>{/if}
         {#if total}<span class="mtx">{total.toLocaleString()} message{total === 1 ? "" : "s"}</span>{/if}

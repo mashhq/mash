@@ -151,6 +151,11 @@ const shots: readonly Shot[] = [
     route: `#/ref/pull_request/${encodeURIComponent("github.com/harbor-goods/storefront#214")}`,
     shows: "Pull request #214",
   },
+  {
+    name: "graph",
+    route: "#/graph?kind=chat&in=laptop&key=sign-in-tokens",
+    shows: "Choices about",
+  },
   { name: "memory", route: "#/records", shows: "What your agents saved" },
   { name: "review", route: "#/records/review", shows: "What your agents could not settle alone" },
   {

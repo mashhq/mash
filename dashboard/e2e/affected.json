@@ -75,6 +75,15 @@
     "review": ["src/components/ReviewQueue.svelte"],
     "chat": ["src/components/TranscriptView.svelte", "src/components/ChatTracePage.svelte"],
     "reference": ["src/components/ReferencePage.svelte"],
+    "graph": [
+      "src/components/GraphExplorer.svelte",
+      "src/components/GraphCanvas.svelte",
+      "src/components/GraphPanel.svelte",
+      "src/lib/graph.ts",
+      "src/lib/graphLayout.ts",
+      "src/lib/graphShown.ts",
+      "src/lib/graphIcons.ts"
+    ],
     "missing": ["src/components/Missing.svelte"],
     "assistant": ["src/components/Mashy.svelte"],
     "sign-in": ["src/components/SignIn.svelte"]
@@ -145,6 +154,7 @@
     "chapters.spec.ts": ["search", "chat"],
     "recalled.spec.ts": ["chat"],
     "references.spec.ts": ["chat", "reference"],
+    "graph.spec.ts": ["graph", "chat"],
     "records.spec.ts": ["overview", "records", "record", "chat"],
     "review.spec.ts": ["records", "review", "record"],
     "recovery.spec.ts": ["overview", "services"],

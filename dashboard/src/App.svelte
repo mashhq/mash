@@ -9,6 +9,7 @@ import ChatTracePage from "./components/ChatTracePage.svelte";
 import Console from "./components/Console.svelte";
 import ContextMenu from "./components/ContextMenu.svelte";
 import Fleet from "./components/Fleet.svelte";
+import GraphExplorer from "./components/GraphExplorer.svelte";
 import History from "./components/History.svelte";
 import Insights from "./components/Insights.svelte";
 import MachineExtras from "./components/MachineExtras.svelte";
@@ -224,6 +225,8 @@ function skip(event: MouseEvent): void {
       {/if}
       {#if route.page === "overview"}
         <Overview />
+      {:else if route.page === "graph"}
+        <GraphExplorer params={route.params} />
       {:else if route.page === "insights"}
         <Insights params={route.params} />
       {:else if route.page === "search"}

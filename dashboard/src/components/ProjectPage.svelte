@@ -9,6 +9,7 @@ import LinkIcon from "phosphor-svelte/lib/LinkIcon";
 import PencilSimpleIcon from "phosphor-svelte/lib/PencilSimpleIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agoLabel, groupChats } from "../lib/browse";
+import { graphHref } from "../lib/graph";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { weeklyActivity } from "../lib/projectActivity";
 import {
@@ -103,7 +104,7 @@ function detach(choices: readonly Identifier[]): void {
     <ProjectTile colour={project?.colour} icon={project?.icon} size="large" />
     <div class="pp-t">
       <h1 class="h1">{name}</h1>
-      <p class="meta">{count(chats.length, "chat")} · {count(memories, "memory", "memories")}{#if group}{" · "}{group.machines.map(([machine]) => machine).join(", ")}{" · "}active {agoLabel(group.latestMs, now)}{/if}</p>
+      <p class="meta">{count(chats.length, "chat")} · {count(memories, "memory", "memories")}{#if group}{" · "}{group.machines.map(([machine]) => machine).join(", ")}{" · "}active {agoLabel(group.latestMs, now)}{/if}{" · "}<a class="a" href={graphHref({ kind: "project", scope: "", key })}>Explore links</a></p>
       <p class="meta"><code class="pp-k">{key}</code></p>
       {#if catalogue.data}<ScopeNote scoped={catalogue.data} />{/if}
     </div>

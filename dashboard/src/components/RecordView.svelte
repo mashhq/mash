@@ -6,11 +6,13 @@ import CaretLeftIcon from "phosphor-svelte/lib/CaretLeftIcon";
 import CircleDashedIcon from "phosphor-svelte/lib/CircleDashedIcon";
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
 import FileTextIcon from "phosphor-svelte/lib/FileTextIcon";
+import GraphIcon from "phosphor-svelte/lib/GraphIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import LightbulbIcon from "phosphor-svelte/lib/LightbulbIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { agentNamed } from "../lib/agents";
 import { agoLabel } from "../lib/browse";
+import { graphHref } from "../lib/graph";
 import { chatOf } from "../lib/memoryView";
 import { catalogOptions, stableRead } from "../lib/queries";
 import { scopeIcons } from "../lib/recordIcons";
@@ -119,6 +121,7 @@ function date(value: number | null): string {
       <span class="mt">{#if record.node || catalogue.data?.localNode}<MachineIcon machine={record.node || catalogue.data?.localNode || ""} size={13} />{:else}<Icon icon={LaptopIcon} size={13} />{/if}{record.node || catalogue.data?.localNode || "this machine"}</span>
       <span class="mt">{#if recorder}<AgentMark agent={recorder} size="sm" />{/if}Recorded by {current.recordedBy}</span>
       <span class="mt">{@render ago(current.recordedAt)}</span>
+      <a class="mt a" href={graphHref({ kind: "memory", scope: record.node || node || catalogue.data?.localNode || "", key: id })}><Icon icon={GraphIcon} size={13} />Explore links</a>
       {#if record.validFrom !== null || record.validUntil !== null}<span class="mt"><ValiditySpan from={record.validFrom} until={record.validUntil} now={Date.now()} /></span>{/if}
     </p>
     {#if record.reads}<RecordReads reads={record.reads} />{/if}

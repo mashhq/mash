@@ -3,6 +3,7 @@
 import { providerOf } from "../lib/agents";
 import type { Answer, ReadPath, Sent } from "../lib/routes";
 import type { Transport } from "../lib/transport";
+import { demoFind, demoNeighbourhood } from "./graph";
 import { chats, localMachine } from "./history";
 import { insightDemo, insightReads } from "./insights";
 import { record, recordList, recordQueue, review } from "./memory";
@@ -240,6 +241,8 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
       : refuse(404, "That chat is not in the demo's history.");
   },
   "/api/reference": (params, now) => touching(params, now),
+  "/api/graph/neighbourhood": (params, now) => demoNeighbourhood(params, now),
+  "/api/graph/find": (params, now) => demoFind(params, now),
   // The demo has no model service, so nothing is annotated or offered.
   "/api/annotations/run": () => ({ enabled: false }),
   "/api/annotations/background": () => ({

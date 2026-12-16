@@ -13,6 +13,7 @@ import ClockCounterClockwiseIcon from "phosphor-svelte/lib/ClockCounterClockwise
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
 import FolderIcon from "phosphor-svelte/lib/FolderIcon";
 import GearSixIcon from "phosphor-svelte/lib/GearSixIcon";
+import GraphIcon from "phosphor-svelte/lib/GraphIcon";
 import HardDrivesIcon from "phosphor-svelte/lib/HardDrivesIcon";
 import LaptopIcon from "phosphor-svelte/lib/LaptopIcon";
 import MagnifyingGlassIcon from "phosphor-svelte/lib/MagnifyingGlassIcon";
@@ -82,6 +83,7 @@ const main: readonly Row[] = [
   { id: "chats", label: "Chats", href: "#/search", icon: ChatIcon },
   { id: "memory", label: "Memory", href: "#/records?", icon: BrainIcon },
   { id: "insights", label: "Insights", href: "#/insights", icon: ChartBarIcon },
+  { id: "graph", label: "Graph", href: "#/graph", icon: GraphIcon },
   { id: "machines", label: "Machines", href: "#/machines", icon: LaptopIcon },
   { id: "agents", label: "Agents", href: "#/agents", icon: RobotIcon },
   { id: "services", label: "Services", href: "#/services", icon: HardDrivesIcon },

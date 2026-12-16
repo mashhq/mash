@@ -62,6 +62,8 @@ const blocks = [
   "ProjectTimelineList",
   "QuestionAnswer",
   "QuestionHeader",
+  "GraphCanvas",
+  "GraphPanel",
   "KindPill",
   "LoadError",
   "MachineCard",
