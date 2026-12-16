@@ -41,19 +41,6 @@ test("the quick start draws its callout, Mashy's tip and a prompt that copies", 
   );
 });
 
-test("the French quick start keeps its layout with current English fallback content", async ({
-  page,
-}) => {
-  await page.goto("/fr/quick-start/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "fr");
-  const guide = page.locator(".sl-markdown-content");
-  await expect(guide.locator(".mash-mashy")).toContainText("filters");
-  await expect(guide.getByRole("button", { name: "Copy the prompt for your agent" })).toHaveText([
-    "Copy",
-    "Copy",
-  ]);
-});
-
 test("the tool reference marks reading and writing tools with pills", async ({ page }) => {
   await page.goto("/tools/");
   const guide = page.locator(".sl-markdown-content");
@@ -138,13 +125,12 @@ test("every code window has the same copy button inside its title bar", async ({
   expect(await prompt.evaluate(style, null)).toEqual(await code.evaluate(style, "::before"));
 });
 
-test("on a phone the docs menu starts with the links and the language picker", async ({ page }) => {
+test("on a phone the docs menu starts with the links", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/quick-start/");
   await page.getByRole("button", { name: "Menu", exact: true }).click();
   const menu = page.locator("nav.sidebar");
   await expect(menu.getByRole("link", { name: "Try the demo" })).toBeInViewport();
-  await expect(menu.locator("starlight-lang-select")).toBeInViewport();
 });
 
 test("on a phone every page's menu button is the same square at the left with three lines", async ({
@@ -178,11 +164,9 @@ test("on a phone every page's menu button is the same square at the left with th
   expect(sidebar.search).toEqual([338, 10, 36, 36]);
   expect(sidebar.lines).toContain("<path");
   // The guides directory is a docs page: the same button opens the sidebar.
-  for (const path of ["/guides/", "/es/guides/"]) {
-    await page.goto(path);
-    await expect(page.locator(".mash-menu")).toHaveCount(0);
-    expect(await measure(".sl-menu-button"), path).toEqual(sidebar);
-  }
+  await page.goto("/guides/");
+  await expect(page.locator(".mash-menu")).toHaveCount(0);
+  expect(await measure(".sl-menu-button")).toEqual(sidebar);
   // The missing page has no sidebar, and its own menu matches the button.
   await page.goto("/no-such-page/");
   await expect(page.locator(".sl-menu-button")).toHaveCount(0);
@@ -192,10 +176,11 @@ test("on a phone every page's menu button is the same square at the left with th
   const [button, brand, search] = [own.button?.[0], own.brand?.[0], own.search?.[0]];
   expect(brand).toBeGreaterThan((button ?? 0) + 36);
   expect(search).toBeGreaterThan(brand ?? 0);
-  // It still opens the links and the language menu; the site has no theme menu.
+  // It still opens the links; the site has no theme or language menu.
   await page.locator(".mash-menu summary").click();
   const panel = page.locator(".mash-menu .panel");
-  await expect(panel.locator("starlight-lang-select select")).toBeVisible();
+  await expect(panel.getByRole("link", { name: "Try the demo" })).toBeVisible();
+  await expect(page.locator("starlight-lang-select")).toHaveCount(0);
   await expect(page.locator("starlight-theme-select")).toHaveCount(0);
 });
 
@@ -215,11 +200,9 @@ const sidebarIndex = (sidebar: import("@playwright/test").Locator) =>
     ]),
   }));
 
-for (const [directory, guide, quickStart] of [
-  ["/guides/", "/quick-start/", "Quick start"],
-  ["/es/guides/", "/es/quick-start/", "Guía de inicio rápido"],
-] as const) {
-  test(`on a phone the menu on ${directory} is the docs sidebar every guide shows`, async ({
+{
+  const [directory, guide, quickStart] = ["/guides/", "/quick-start/", "Quick start"];
+  test("on a phone the menu on the guides directory is the docs sidebar every guide shows", async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -248,14 +231,13 @@ for (const [directory, guide, quickStart] of [
       "href",
       directory,
     );
-    // The links and both menus lead the panel, as on a guide, and it fills
-    // the screen under the header.
+    // The links lead the panel, as on a guide, and it fills the screen
+    // under the header.
     await expect(menu.locator(".mash-menu-top a.mash-nav")).toHaveCount(3);
     await expect(menu.locator('.mash-menu-top a[href="/demo/"]')).toBeInViewport();
     await expect(
       menu.locator('.mash-menu-top a[href="https://github.com/mashhq/mash"]'),
     ).toBeInViewport();
-    await expect(menu.locator("starlight-lang-select select")).toBeInViewport();
     await expect(menu.locator("starlight-theme-select")).toHaveCount(0);
     const box = await pane.boundingBox();
     expect(box && [box.x, box.width, Math.round(box.y + box.height)]).toEqual([0, 390, 844]);
@@ -275,13 +257,11 @@ for (const [directory, guide, quickStart] of [
 
 test("on a phone the guides directory's tip is as wide as the cards under it", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  for (const path of ["/guides/", "/es/guides/"]) {
-    await page.goto(path);
-    const tip = await page.locator(".mash-guides-intro .mash-mashy").boundingBox();
-    const card = await page.locator(".mash-guides .mash-guide").first().boundingBox();
-    expect([tip?.x, tip?.width], path).toEqual([card?.x, card?.width]);
-    expect(card?.width).toBe(358);
-  }
+  await page.goto("/guides/");
+  const tip = await page.locator(".mash-guides-intro .mash-mashy").boundingBox();
+  const card = await page.locator(".mash-guides .mash-guide").first().boundingBox();
+  expect([tip?.x, tip?.width]).toEqual([card?.x, card?.width]);
+  expect(card?.width).toBe(358);
 });
 
 test("on a wide screen the guides directory keeps the full width, with no sidebar column", async ({
@@ -294,7 +274,6 @@ test("on a wide screen the guides directory keeps the full width, with no sideba
   // The header holds what the phone's menu does.
   const header = page.locator("header.header");
   await expect(header.getByRole("link", { name: "GitHub" })).toBeVisible();
-  await expect(header.locator("starlight-lang-select select")).toBeVisible();
   // The cards sit in the middle of the page, three to a row, with the tip
   // beside the lead at its own width.
   const cards = page.locator(".mash-guides");

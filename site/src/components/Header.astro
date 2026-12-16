@@ -1,8 +1,8 @@
 ---
 // The site header, as the wireframes draw it: the blue tile and the lowercase
 // name whose full stop is a pat of butter, "Docs" beside it on the docs pages,
-// search in the middle, then the guides and the source, the language menu,
-// and the desktop app for the Mac in ink. The site is dark only, so there is
+// search in the middle, then the guides and the source, and the desktop app
+// for the Mac in ink. The site is dark only, so there is
 // no theme menu.
 //
 // On the landing page the header is an island: a rounded bar on a translucent
@@ -11,21 +11,18 @@
 // between pages. On a phone the island is the logo alone until the hero's
 // buttons have scrolled away, when a small download button fades in beside
 // it: the hero and the footer lead to the guides. The other
-// page without a sidebar, the missing page, gets a menu holding the links and
-// the language menu; docs pages, the guides directory among them, keep Starlight's
-// menu button, which opens the sidebar with the same controls at its top. The
-// two buttons are one raised square at the left with the same three lines,
-// and the landing page keeps the language menu in its footer.
+// page without a sidebar, the missing page, gets a menu holding the links;
+// docs pages, the guides directory among them, keep Starlight's menu button,
+// which opens the sidebar with the same links at its top. The two buttons are
+// one raised square at the left with the same three lines.
 import { Icon } from "@astrojs/starlight/components";
-import LanguageSelect from "./LanguageSelect.astro";
 import LineIcon from "./LineIcon.astro";
 import OsMark from "./OsMark.astro";
 import Search from "./Search.astro";
 import SocialIcons from "./SocialIcons.astro";
 
-const { hasSidebar, entry, locale } = Astro.locals.starlightRoute;
+const { hasSidebar, entry } = Astro.locals.starlightRoute;
 const home = entry.data.template === "splash" && entry.data.hero !== undefined;
-const base = locale ? `/${locale}/` : "/";
 const t = Astro.locals.t;
 ---
 
@@ -40,26 +37,20 @@ const t = Astro.locals.t;
         </summary>
         <div class="panel">
           <nav class="links"><SocialIcons /></nav>
-          <div class="controls">
-            <LanguageSelect />
-          </div>
         </div>
       </details>
     )
   }
-  <a class="brand" href={base}>
+  <a class="brand" href="/">
     <img src="/mash-mark.svg" alt="" width="22" height="22" />
     <span class="name">mash<i class="pat" aria-hidden="true"></i></span>
     {!home && <span class="section">{t("mash.nav.docs")}</span>}
   </a>
   <div class="search"><Search /></div>
   <nav class="links wide" aria-label={t("mash.nav.label")}>
-    <a href={`${base}guides/`}>{t("mash.nav.docs")}</a>
+    <a href="/guides/">{t("mash.nav.docs")}</a>
     <a class="repo" href="https://github.com/mashhq/mash" rel="me"><LineIcon name="github" size="0.9375rem" />GitHub<LineIcon name="star" size="0.75rem" /></a>
   </nav>
-  <div class="prefs wide">
-    <LanguageSelect />
-  </div>
   {
     home ? (
       // The same download as the hero's button, which Hero.astro's script points at the visitor's system.
@@ -149,11 +140,6 @@ const t = Astro.locals.t;
     background: var(--surface-hover);
     color: var(--text-strong);
   }
-  .prefs {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-  }
   /* The desktop app, in ink with the Apple mark in the action's text colour. */
   .download {
     display: inline-flex;
@@ -209,7 +195,6 @@ const t = Astro.locals.t;
     order: 1;
     margin-inline-start: 0.75rem;
   }
-  .home .prefs,
   .home .download {
     order: 3;
   }
@@ -223,11 +208,6 @@ const t = Astro.locals.t;
 
   .mash-menu {
     display: none;
-  }
-  @media (width < 72rem) {
-    .prefs.wide {
-      display: none;
-    }
   }
   @media (width < 50rem) {
     .wide,
@@ -314,12 +294,6 @@ const t = Astro.locals.t;
   }
   .panel .links {
     display: grid;
-  }
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.75rem;
   }
 </style>
 

@@ -192,15 +192,6 @@
   --radius-round: 50%;
   color-scheme: dark;
 }
-/* Geist has no Japanese or Chinese letters, so those pages name the fonts
-   each system draws them in next, before the generic fallback. */
-:root:lang(ja) {
-  --type-sans:
-    "Geist", "Hiragino Sans", "Hiragino Kaku Gothic ProN", "Yu Gothic", "Noto Sans JP", sans-serif;
-}
-:root:lang(zh-CN) {
-  --type-sans: "Geist", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", sans-serif;
-}
 
 /* Starlight's variables, set from the roles. Starlight restates its colours
    under :root[data-theme="dark"], so these are stated there too. */

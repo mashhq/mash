@@ -3,7 +3,7 @@
  * from. The guides stay plain Markdown that reads well on GitHub; these steps
  * add the website's cards, callouts and pills by recognising each page's
  * structure (a list under a heading, a lead paragraph, a quoted prompt), never
- * its words, so the translations get the same layout. When a page no longer
+ * its words, so a translation would get the same layout. When a page no longer
  * has the structure a step looks for, the step leaves it unchanged.
  */
 import type {
@@ -169,8 +169,8 @@ function toolStacks(tree: Root): void {
  * The guides directory: the lead and a search tip, then one card per group of
  * guides. A heading with no list of its own ("Using Mash") still heads the
  * cards after it for screen readers, but takes no card. The last group, the
- * reference, spans the grid. Icons follow the cards' order, which every
- * translation keeps.
+ * reference, spans the grid. Icons follow the cards' order, which a
+ * translation would keep.
  */
 function guideCards(tree: Root, strings: LayoutStrings): void {
   const order = [

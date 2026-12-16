@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { docsLocales } from "./locales.ts";
+import { readdir, readFile } from "node:fs/promises";
 import {
   readTranslationSource,
   type TranslationStatus,
@@ -14,14 +13,27 @@ const statusLabels: Record<Exclude<TranslationStatus, "current">, string> = {
   missing: "Translation missing",
 };
 
+/** The translations kept in the repository: each `docs/<language tag>/` folder. */
+async function translatedLocales(): Promise<string[]> {
+  const entries = await readdir(new URL("docs/", repository), { withFileTypes: true });
+  return entries
+    .filter((entry) => entry.isDirectory() && /^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/.test(entry.name))
+    .map((entry) => entry.name)
+    .sort();
+}
+
 export async function translationReport(selectedLocale?: string): Promise<string> {
-  const locales = Object.entries(docsLocales).filter(([locale]) => locale !== "root");
+  const locales = await translatedLocales();
+  if (!locales.length) {
+    // Translations are paused until the docs settle; see
+    // docs/internal/documentation-site.md.
+    return "## Documentation translation status\n\nNo translated guides are kept in `docs/`.";
+  }
   const selected = locales.filter(
-    ([locale]) => selectedLocale === undefined || locale === selectedLocale,
+    (locale) => selectedLocale === undefined || locale === selectedLocale,
   );
   if (!selected.length) {
-    const choices = locales.map(([locale]) => locale).join(", ");
-    throw new Error(`Unknown published translation language. Choose ${choices}.`);
+    throw new Error(`Unknown translation language. Choose ${locales.join(", ")}.`);
   }
 
   const sources = await Promise.all(
@@ -39,7 +51,8 @@ export async function translationReport(selectedLocale?: string): Promise<string
     "| --- | ---: | ---: | ---: | ---: |",
   ];
   const review: string[] = [];
-  for (const [locale, { label }] of selected) {
+  const names = new Intl.DisplayNames(["en"], { type: "language", fallback: "code" });
+  for (const locale of selected) {
     const counts: Record<TranslationStatus, number> = {
       current: 0,
       outdated: 0,
@@ -62,7 +75,7 @@ export async function translationReport(selectedLocale?: string): Promise<string
       review.push(`- \`${file}\` · ${statusLabels[status]}${action}`);
     }
     lines.push(
-      `| ${label} (${locale}) | ${counts.current} | ${counts.outdated} | ${counts.untracked} | ${counts.missing} |`,
+      `| ${names.of(locale)} (${locale}) | ${counts.current} | ${counts.outdated} | ${counts.untracked} | ${counts.missing} |`,
     );
   }
   return lines

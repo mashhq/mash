@@ -1,5 +1,5 @@
 ---
-// Starlight's sidebar with the phone menu's links and language picker first.
+// Starlight's sidebar with the phone menu's links first.
 // On a phone the sidebar is the whole menu, and Starlight puts these controls
 // after every guide, where a visitor would have to scroll past thirty entries
 // to reach them. From 50rem wide the header holds them and this block hides.
@@ -8,17 +8,17 @@
 // Each top-level section also gets a quiet line icon before its label, as
 // the dashboard's rail does. Starlight's sidebar config has no icon field, so the
 // icons are matched to the sections by position. The English labels below pin
-// that order: an English page fails the build if the sections change without
-// this list changing with them.
+// that order: the build fails if the sections change without this list
+// changing with them.
 import MobileMenuFooter from "@astrojs/starlight/components/MobileMenuFooter.astro";
 import SidebarPersister from "@astrojs/starlight/components/SidebarPersister.astro";
 import SidebarSublist from "@astrojs/starlight/components/SidebarSublist.astro";
 import { type IconName, iconSvg } from "../icons.ts";
 
-const { sidebar, lang, entry } = Astro.locals.starlightRoute;
+const { sidebar, entry } = Astro.locals.starlightRoute;
 // The guides directory (a splash page, given its sidebar by src/routeData.ts)
 // shows the sidebar only as the phone's menu: from 50rem wide its cards keep
-// the full width and the header holds the links and both menus.
+// the full width and the header holds the links.
 const phoneOnly = entry.data.template === "splash";
 
 /** One icon (see src/icons.ts) per top-level section, in order. */
@@ -36,14 +36,12 @@ const sections: { label: string; icon: IconName }[] = [
 const groups = sidebar.flatMap((entry, index) =>
   entry.type === "group" ? [{ label: entry.label, position: index + 1 }] : [],
 );
-if (lang === "en") {
-  const found = groups.map((group) => group.label);
-  const expected = sections.map((section) => section.label);
-  if (JSON.stringify(found) !== JSON.stringify(expected))
-    throw new Error(
-      `The sidebar's top-level sections are ${JSON.stringify(found)}, but Sidebar.astro gives icons to ${JSON.stringify(expected)}. Update its list.`,
-    );
-}
+const found = groups.map((group) => group.label);
+const expected = sections.map((section) => section.label);
+if (JSON.stringify(found) !== JSON.stringify(expected))
+  throw new Error(
+    `The sidebar's top-level sections are ${JSON.stringify(found)}, but Sidebar.astro gives icons to ${JSON.stringify(expected)}. Update its list.`,
+  );
 
 // The icon is a mask over the label's colour, so it follows the theme. It
 // is 15px, so it takes the bold weight.
@@ -91,8 +89,8 @@ const rules = sections
     border-top: 0;
     border-bottom: var(--border-divider);
   }
-  /* The links wrap onto a second line where their words are long, as in
-     Spanish and French on a phone, rather than running off the menu. */
+  /* The links wrap onto a second line where their words are long rather
+     than running off the menu. */
   .mash-menu-top :global(.social-icons) {
     flex-wrap: wrap;
     column-gap: 1.25rem;

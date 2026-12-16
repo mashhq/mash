@@ -13,74 +13,58 @@ quick start comes from the repository README. There is no second maintained
 copy: `site/scripts/content.ts` prepares ignored build inputs and rewrites
 relative Markdown links for the website. Links to repository source stay on
 GitHub. Each generated guide has an edit link to its original file.
-The English docs directory at `/guides/` comes from `docs/README.md`.
-Reviewed translated directories come from `docs/<locale>/guides.md`.
-The build publishes a translation when its recorded English source revision
-matches the current guide. Changed and untracked translations use Starlight's
-current English fallback at the existing locale URL, with its translated notice.
-Their source files remain available for review. Untracked locale welcome pages
-also use the English homepage during the PostgreSQL service transition.
+The docs directory at `/guides/` comes from `docs/README.md`.
 The directory is a splash page of cards across the full width, with no
 sidebar column. On a phone its menu button still opens Starlight's sidebar,
 as on every guide: `site/src/routeData.ts` gives the page its sidebar and
 `Sidebar.astro` hides it from 50rem wide. The missing page keeps a small menu
-of its own, because one English page answers every language's missing address.
+of its own.
 
 Add a guide to `docs/README.md` and, when appropriate, the sidebar in
 `site/astro.config.mjs`. Keep **Start here** and **Using Mash** as the two
 top-level sections. Put related pages under a collapsible topic and use
 the same hierarchy in the guide index. New Markdown guides are included
-in builds and search automatically. The build includes top-level `docs/*.md` files and Markdown
-under configured language folders. Keep engineering and maintenance notes in
+in builds and search automatically. The build includes top-level `docs/*.md` files.
+Keep engineering and maintenance notes in
 `docs/internal/`, outside the website and its search.
 Re-run the development command after editing source guides.
 
-## Translate a guide
+## Translations
 
-From `site/`, list the guides that need review.
+The site is English only. Translations into Spanish, French, Simplified
+Chinese and Japanese were removed on 2026-12-16: the guides changed faster
+than the translations were reviewed, and a stale translation (a privacy page
+describing an earlier Summarize, for one) misleads more than English does.
+Translations are paused until the docs settle, around 1.0; then they are
+drafted again with the tool below and reviewed before they are published.
+The old language homes (`/es/`, `/fr/`, `/zh-cn/`, `/ja/`) redirect to the
+English one (`site/astro.config.mjs`), and Git history keeps the last
+translated guides, the language menu and the site's translated labels.
 
-```sh
-pnpm --silent translate-docs --status
-pnpm --silent translate-docs --status fr
-```
-
-The report covers guides supported by the drafting tool. It shows missing
-translations, changed English sources, and translations without a recorded
-source revision. It runs offline with no Codex sign-in. The Documentation
-workflow includes the same report in its job summary.
-
-With a signed-in Codex CLI, run this from `site/` to draft a French guide.
-Use a supported language tag in place of `fr`. The help command lists the
-guides that the tool can draft.
+The drafting tool stays in `site/scripts/` (`translate-docs.ts`, with
+`translation.ts`, `translation-links.ts` and `translation-status.ts`). From
+`site/`, with a signed-in Codex CLI:
 
 ```sh
-pnpm --silent translate-docs fr quick-start
 pnpm --silent translate-docs --help
+pnpm --silent translate-docs fr quick-start
+pnpm --silent translate-docs --status
 ```
 
-The command sends the selected public English guide as context and returns a
-Markdown draft on stdout. It inserts the translated prose into the original
-structure and preserves command examples and inline code. It uses the
-translation’s spacing around links, emphasis, and inline code. The draft keeps the
-English section IDs, so links like `#find-and-read-a-chat` can still be used.
-It links to a translated guide when that guide contains the requested section.
-Links to missing translations or sections go to the English guide. After a
-successful draft, the command lists each distinct English fallback destination
-on stderr. Mark those links as English during review. The draft stays on stdout.
+A draft sends the selected public English guide as context and prints a
+Markdown draft on stdout. It keeps the original structure, command examples,
+inline code and English section IDs, links to a translated guide only when that
+guide has the requested section, and lists each English fallback link on
+stderr to mark during review. `--status` reports, for each `docs/<locale>/`
+folder, which guides are missing or were translated from an older English
+source; with no such folder it says so and succeeds. Review the prose and
+links before saving under `docs/<locale>/`, and record the source marker only
+after checking the translation against that English source.
 
-Review the prose and links before saving under `docs/fr/` at the repository
-root. For an existing translation, use the draft to help update the existing
-copy and keep reviewed wording where it still fits. Keep the section aliases
-and record the new source marker only after checking the translation against
-that English source.
-
-To publish a language, add it to `site/scripts/locales.ts`. Add a reviewed
-guide directory at `docs/<locale>/guides.md` with its English source marker.
-Add sidebar labels in `site/astro.config.mjs` and header labels in
-`site/src/content/i18n/` using Starlight's language code. Mark links to
-untranslated guides as English. The language picker and sidebar can open
-those guides in the locale with an English fallback notice.
-Commands and buttons in Mash itself still appear in English.
+Publishing a language again also needs the site's side restored: the locale
+in Starlight's `locales`, sidebar labels in `site/astro.config.mjs`, labels
+in `site/src/content/i18n/`, the language menu, and the locale routes in
+`site/scripts/content.ts`.
 
 ## The welcome page
 

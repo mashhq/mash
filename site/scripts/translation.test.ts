@@ -127,15 +127,13 @@ describe("documentation translation drafts", () => {
     expect(quickStart.body).toContain("sh -s -- --dashboard");
     expect(quickStart.body).toContain(" -Dashboard");
     expect(quickStart.body).toContain("## Find your first chat");
-    expect(quickStart.body).not.toContain("[Español]");
     expect(quickStart.body).not.toContain("## Licence");
   });
 
   it("can draft the installation guide without translating setup choices or shell commands", async () => {
-    const [installation, guides] = await Promise.all([
-      readTranslationSource("installation"),
-      readLocaleGuides("es"),
-    ]);
+    const installation = await readTranslationSource("installation");
+    // A Spanish download guide that has the linked section.
+    const guides = new Map([["downloads.md", new Set(["#inspect-the-installer"])]]);
     const draft = prepareTranslation(installation, "docs/es/installation.md", guides);
     expect(draft.passages).not.toContain("Set up and index without connecting agents");
     const output = draft.render({
@@ -270,9 +268,13 @@ describe("documentation translation drafts", () => {
   });
 
   it("uses translated guides only when the linked section exists", async () => {
-    const [localeGuides, quickStart] = await Promise.all([
-      readLocaleGuides("fr"),
-      readTranslationSource("quick-start"),
+    const quickStart = await readTranslationSource("quick-start");
+    // French guides that have these sections; nothing else is translated.
+    const localeGuides = new Map([
+      ["installation.md", new Set(["#what-setup-changes"])],
+      ["dashboard.md", new Set(["#set-up-mash-from-the-dashboard", "#find-and-read-a-chat"])],
+      ["agents.md", new Set(["#connect-claude-code-codex-or-copilot"])],
+      ["quick-start.md", new Set(["#quick-start", "#try-it"])],
     ]);
     const draft = prepareTranslation(quickStart, "docs/fr/quick-start.md", localeGuides);
     const output = draft.render({ translations: draft.passages });
@@ -351,7 +353,7 @@ describe("documentation translation drafts", () => {
     expect(guides.body).toContain("## Using Mash");
     expect(guides.body).toContain('<span id="find-past-work"></span>\n\n### Dashboard');
 
-    const localeGuides = await readLocaleGuides("fr");
+    const localeGuides = new Map([["guides.md", new Set(["#find-past-work"])]]);
     const draft = prepareTranslation(
       { ...source, body: "# Guide\n\n[Find past work](README.md#find-past-work)." },
       "docs/fr/privacy.md",

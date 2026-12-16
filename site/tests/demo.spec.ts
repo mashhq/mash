@@ -149,20 +149,6 @@ test("the sample handoff opens the Claude Code decision and its later Codex chat
   await expect(page.locator("#message-sign-in-tokens-2")).toHaveClass(/\bhit\b/);
 });
 
-test("the Japanese guide fallback leads to the same sample handoff", async ({ page }) => {
-  const guide = page.locator(".sl-markdown-content");
-  await page.goto("/ja/guides/");
-  await guide.getByRole("link", { name: "Pick up where you left off or leave a handoff" }).click();
-  await expect(page).toHaveURL("/pick-up-work/");
-  await page.goto("/ja/pick-up-work/");
-  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pick up where you left off");
-  await expect(page.locator("#follow-a-sample-handoff")).toBeAttached();
-  await expect(
-    guide.getByRole("link", { name: "Open the saved sign-in decision in the demo" }),
-  ).toHaveAttribute("href", "https://getmash.io/demo/#/record/record-sign-in-tokens?node=laptop");
-});
-
 test("the memory guide leads from a saved decision to its source message", async ({ page }) => {
   await page.goto("/records/");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Use Mash memory");
@@ -177,7 +163,7 @@ test("the memory guide leads from a saved decision to its source message", async
   await expect(page.locator("#message-sign-in-tokens-2")).toHaveClass(/\bhit\b/);
 });
 
-for (const [language, query, title, message, guide = "/search-languages/"] of [
+for (const [language, query, title, message] of [
   ["Spanish", "autenticación", "Depurar el inicio de sesión", "spanish-sign-in-0"],
   ["French", "corrigé", "Valider le correctif de pagination", "french-pagination-0"],
   ["Chinese", "我们更新了身份验证令牌", "更新身份验证令牌", "chinese-token-update-0"],
@@ -187,16 +173,9 @@ for (const [language, query, title, message, guide = "/search-languages/"] of [
     "認証トークンの更新手順",
     "japanese-token-update-0",
   ],
-  [
-    "日本語",
-    "認証トークンの更新手順を見直した",
-    "認証トークンの更新手順",
-    "japanese-token-update-0",
-    "/ja/search-languages/",
-  ],
 ]) {
   test(`the language guide opens the ${language} example in the demo`, async ({ page }) => {
-    await page.goto(guide);
+    await page.goto("/search-languages/");
     const example = page.getByRole("link", { name: language, exact: true });
     const target = new URL((await example.getAttribute("href")) ?? "");
     await page.goto(target.pathname + target.hash);
@@ -211,10 +190,10 @@ for (const [language, query, title, message, guide = "/search-languages/"] of [
   });
 }
 
-test("the Japanese guides retain current dashboard help and a downloadable sample chat", async ({
+test("the guides retain current dashboard help and a downloadable sample chat", async ({
   page,
 }) => {
-  await page.goto("/ja/quick-start/");
+  await page.goto("/quick-start/");
   await page
     .locator(".sl-markdown-content")
     .getByRole("link", { name: "Find and read a chat", exact: true })
@@ -225,8 +204,8 @@ test("the Japanese guides retain current dashboard help and a downloadable sampl
   await expect(page.locator(".sl-markdown-content")).toContainText(
     "download the whole chat as Markdown",
   );
-  await page.goto("/ja/search-languages/");
-  const example = page.getByRole("link", { name: "日本語", exact: true });
+  await page.goto("/search-languages/");
+  const example = page.getByRole("link", { name: "Japanese", exact: true });
   const target = new URL((await example.getAttribute("href")) ?? "");
   await page.goto(target.pathname + target.hash);
   await page

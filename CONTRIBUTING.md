@@ -1,18 +1,12 @@
 # Contributing
 
-Bug reports, fixes, translations and documentation improvements are welcome.
+Bug reports, fixes and documentation improvements are welcome.
 
 ## Where to start
 
 - **Fix a confusing instruction.** Use **Edit page** on a
   [guide](https://getmash.io/guides/) to open its source on GitHub. Small docs
   fixes can go straight to a pull request.
-- **Improve a translation.** The source files for Spanish, French,
-  Simplified Chinese and Japanese live in `docs/es/`, `docs/fr/`,
-  `docs/zh-cn/` and `docs/ja/`.
-  Run `pnpm --silent translate-docs --status` from `site/` to see which
-  guides need review.
-  [Translation workflow](docs/internal/documentation-site.md#translate-a-guide)
 - **Fix a bug.** Check the [open issues](https://github.com/mashhq/mash/issues)
   for a problem you can reproduce. A short example with made-up chat text is
   enough to get started.

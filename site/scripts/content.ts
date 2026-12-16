@@ -1,9 +1,7 @@
 import { cp, mkdir, readdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
-import { docsLocales } from "./locales.ts";
-import { readmeQuickStart, renderMarkdown, spaceFrenchPunctuation } from "./markdown.ts";
-import { isTranslationPage, readTranslationSource, translationStatus } from "./translation.ts";
+import { readmeQuickStart, renderMarkdown } from "./markdown.ts";
 
 const repo = new URL("../../", import.meta.url);
 const output = new URL("../src/content/docs/", import.meta.url);
@@ -14,28 +12,13 @@ const routes = new Map(
     name === "README.md" ? "/guides/" : `/${name.slice(0, -3)}/`,
   ]),
 );
-const locales = new Set(Object.keys(docsLocales).filter((locale) => locale !== "root"));
-const localeFolders = (await readdir(new URL("docs/", repo), { withFileTypes: true })).filter(
-  (entry) => entry.isDirectory() && locales.has(entry.name),
-);
-for (const { name: locale } of localeFolders) {
-  for (const name of await readdir(new URL(`docs/${locale}/`, repo))) {
-    if (!name.endsWith(".md")) continue;
-    const route = name === "index.md" ? `/${locale}/` : `/${locale}/${name.slice(0, -3)}/`;
-    routes.set(`docs/${locale}/${name}`, route);
-  }
-}
 routes.set("README.md", "/quick-start/");
 routes.set("docs/home.mdx", "/");
-/** The words the page layouts add, from the site's own translations. */
-async function layoutStrings(locale: string | undefined) {
-  const languages: Readonly<Record<string, { label: string; lang?: string }>> = docsLocales;
-  const lang = locale ? (languages[locale]?.lang ?? locale) : "en";
-  const read = async (name: string): Promise<Record<string, string>> =>
-    JSON.parse(
-      await readFile(new URL(`../src/content/i18n/${name}.json`, import.meta.url), "utf8"),
-    );
-  const strings = { ...(await read("en")), ...(locale ? await read(lang) : {}) };
+/** The words the page layouts add, from the site's own strings. */
+async function layoutStrings() {
+  const strings: Record<string, string> = JSON.parse(
+    await readFile(new URL("../src/content/i18n/en.json", import.meta.url), "utf8"),
+  );
   const word = (key: string): string => strings[key] ?? "";
   return {
     tip: word("mash.guides.tip"),
@@ -46,6 +29,7 @@ async function layoutStrings(locale: string | undefined) {
     no: word("mash.answer.no"),
   };
 }
+const strings = await layoutStrings();
 // Diagrams the guides link from the repository's assets directory.
 const diagrams = ["mash-architecture.svg", "mash-shared-index.svg"];
 const markdownRoutes = new Map(routes);
@@ -64,31 +48,16 @@ for (const [source, route] of routes) {
   if (source === "docs/home.mdx") continue;
   let body = await readFile(new URL(source, repo), "utf8");
   const page = route.split("/").at(-2);
-  const locale = route.split("/")[1];
-  if (
-    locales.has(locale ?? "") &&
-    (!isTranslationPage(page) ||
-      translationStatus((await readTranslationSource(page)).revision, body) !== "current")
-  ) {
-    // Starlight retains this URL with the current English page and its fallback
-    // notice. Keep the translation source for review before publishing it again.
-    console.warn(`${source} uses the English fallback until its source revision is reviewed.`);
-    continue;
-  }
   const heading = source === "README.md" ? "Quick start" : body.match(/^# (.+)$/m)?.[1];
   if (!heading) throw new Error(`Missing title in ${source}`);
-  const title = source.startsWith("docs/fr/") ? spaceFrenchPunctuation(heading) : heading;
   if (source === "README.md") {
     body = `<span id="quick-start"></span>\n\n${readmeQuickStart(body)}`;
   } else body = body.replace(/^# .+\n/m, "");
-  const filename = source.endsWith("/index.md") ? `${route.slice(1)}index` : route.slice(1, -1);
+  const filename = route.slice(1, -1);
   // The guides directory is a page of cards across the full width.
   const template = page === "guides" ? "template: splash\n" : "";
-  const frontmatter = `---\ntitle: ${JSON.stringify(title)}\neditUrl: ${JSON.stringify(`https://github.com/mashhq/mash/edit/main/${source}`)}\n${template}---\n`;
-  const layout = {
-    page: page ?? "",
-    strings: await layoutStrings(locales.has(locale ?? "") ? locale : undefined),
-  };
+  const frontmatter = `---\ntitle: ${JSON.stringify(heading)}\neditUrl: ${JSON.stringify(`https://github.com/mashhq/mash/edit/main/${source}`)}\n${template}---\n`;
+  const layout = { page: page ?? "", strings };
   pages.set(`${filename}.md`, frontmatter + renderMarkdown(body, source, markdownRoutes, layout));
 }
 pages.set("index.mdx", await readFile(new URL("docs/home.mdx", repo), "utf8"));

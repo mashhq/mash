@@ -45,6 +45,11 @@ refresh/include older history, share across machines, back up/restore/upgrade,
 and diagnose missing results. Keep the website sidebar and docs index aligned;
 the website builds from `docs/`, so never edit its generated content copies.
 
+The docs are English only. Translations are paused until the docs settle
+(around 1.0), when they will be drafted again with `translate-docs` and
+reviewed; until then do not add or update `docs/<locale>/` guides. See
+"Translations" in `docs/internal/documentation-site.md`.
+
 ## Describe current behavior
 
 Check relevant CLI definitions, configuration, implementation or tests before

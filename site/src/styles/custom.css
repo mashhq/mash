@@ -167,40 +167,6 @@ site-search button > kbd kbd {
   color: var(--text-secondary);
   font-family: var(--type-mono);
 }
-/* The theme and language menus: small ghost controls. */
-header starlight-theme-select label,
-header starlight-lang-select label,
-.mash-menu-top :is(starlight-theme-select, starlight-lang-select) label,
-.mash-menu :is(starlight-theme-select, starlight-lang-select) label {
-  height: 2rem;
-  padding-inline: 0.5rem;
-  border-radius: var(--radius-4);
-  color: var(--text-secondary);
-  font-size: 0.8125rem;
-}
-header :is(starlight-theme-select, starlight-lang-select) label:hover {
-  background: var(--surface-hover);
-  color: var(--text-strong);
-}
-/* Wide enough for the longest language name ("Français" in WebKit).
-   Starlight sets the width inline on the label, which only !important can
-   widen. */
-starlight-lang-select label {
-  /* biome-ignore lint/complexity/noImportantStyles: only !important outranks Starlight's inline width. */
-  --sl-select-width: 8.5em !important;
-}
-starlight-theme-select label {
-  /* biome-ignore lint/complexity/noImportantStyles: only !important outranks Starlight's inline width. */
-  --sl-select-width: 7em !important;
-}
-:is(starlight-theme-select, starlight-lang-select) select {
-  font-size: 0.8125rem;
-}
-:is(starlight-theme-select, starlight-lang-select) option {
-  background: var(--surface-raised);
-  color: var(--text-strong);
-}
-
 /* On a phone the menu and search buttons are raised squares: the menu at the
    left, search at the right. */
 @media (width < 50rem) {

@@ -5,7 +5,6 @@ type Route = App.Locals["starlightRoute"];
 
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute;
-  if (route.isFallback) keepOutOfSearch(route);
   if (route.entry.data.template === "splash" && route.entry.data.hero) brandLanding(route);
   if (isGuidesDirectory(route)) route.hasSidebar = true;
 });
@@ -17,15 +16,6 @@ export const onRequest = defineRouteMiddleware((context) => {
 // the directory's cards take the full width.
 function isGuidesDirectory(route: Route): boolean {
   return route.entry.data.template === "splash" && route.id.split("/").at(-1) === "guides";
-}
-
-// A guide that is not translated yet still has a page in each language, which
-// shows the English text. Search keeps one index per language, so such a page
-// would put English results in, say, the Japanese search. Only the guide in
-// its own language is indexed: the English text is found from English pages.
-function keepOutOfSearch(route: Route): void {
-  // The entry is shared with the English page, so it is copied, not changed.
-  route.entry = { ...route.entry, data: { ...route.entry.data, pagefind: false } };
 }
 
 // The landing page's title and link previews carry the tagline: the title is

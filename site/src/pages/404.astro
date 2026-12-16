@@ -4,45 +4,12 @@
 // and this page says plainly what happened and where to go next: Mashy tipped
 // over, the title, a field that opens search, Home in ink and the docs
 // beside it, and three places to start.
-//
-// GitHub Pages serves this one English page for every missing address, so a
-// script puts it in the language of the address asked for: /ja/… reads in
-// Japanese and leads to the Japanese home and guides.
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
-import { docsLocales } from "../../scripts/locales.ts";
 import tipped from "../art/mashy-tipped.svg?raw";
 import LineIcon from "../components/LineIcon.astro";
+import english from "../content/i18n/en.json";
 
-const files = import.meta.glob<Record<string, string>>("../content/i18n/*.json", {
-  eager: true,
-  import: "default",
-});
-const english = files["../content/i18n/en.json"] ?? {};
-const keys = [
-  "mash.missing.title",
-  "mash.missing.lead",
-  "mash.missing.home",
-  "mash.missing.startWith",
-  "mash.missing.quickStart",
-  "mash.missing.downloads",
-  "mash.missing.agents",
-  "mash.nav.docs",
-  "mash.guides.tipSearch",
-];
-const languages: Readonly<Record<string, { label: string; lang?: string }>> = docsLocales;
-/** Each translated locale's lang and words, keyed by its path segment. */
-const words = Object.fromEntries(
-  Object.entries(languages)
-    .filter(([locale]) => locale !== "root")
-    .map(([locale, { lang = locale }]) => {
-      const strings = { ...english, ...files[`../content/i18n/${lang}.json`] };
-      return [
-        locale,
-        { lang, strings: Object.fromEntries(keys.map((key) => [key, strings[key]])) },
-      ];
-    }),
-);
-const t = (key: string) => english[key] ?? "";
+const t = (key: keyof typeof english) => english[key];
 const art = tipped.replace("<svg", '<svg class="art" role="img" aria-label="Mashy, tipped over"');
 const starts = [
   ["mash.missing.quickStart", "quick-start/"],
@@ -57,55 +24,33 @@ const starts = [
   <div class="mash-missing not-content">
     <Fragment set:html={art} />
     <p class="code">404</p>
-    <h1 id="_top" data-word="mash.missing.title">{t("mash.missing.title")}</h1>
-    <p class="lead" data-word="mash.missing.lead">{t("mash.missing.lead")}</p>
+    <h1 id="_top">{t("mash.missing.title")}</h1>
+    <p class="lead">{t("mash.missing.lead")}</p>
     {/* Looks like a search field and opens the site's search. */}
     <button type="button" class="find" data-mash-search>
       <LineIcon name="search" size="1.0625rem" />
-      <span data-word="mash.guides.tipSearch">{t("mash.guides.tipSearch")}</span><kbd>Ctrl K</kbd>
+      <span>{t("mash.guides.tipSearch")}</span><kbd>Ctrl K</kbd>
     </button>
     <div class="actions">
-      <a class="button primary" href="/" data-path="">
+      <a class="button primary" href="/">
         <LineIcon name="house" size="0.9375rem" />
-        <span data-word="mash.missing.home">{t("mash.missing.home")}</span>
+        <span>{t("mash.missing.home")}</span>
       </a>
-      <a class="button" href="/guides/" data-path="guides/">
+      <a class="button" href="/guides/">
         <LineIcon name="book-open" size="0.9375rem" />
-        <span data-word="mash.nav.docs">{t("mash.nav.docs")}</span>
+        <span>{t("mash.nav.docs")}</span>
       </a>
     </div>
     <nav class="starts" aria-labelledby="missing-starts">
-      <p id="missing-starts" data-word="mash.missing.startWith">{t("mash.missing.startWith")}</p>
+      <p id="missing-starts">{t("mash.missing.startWith")}</p>
       <ul>
         {starts.map(([key, path]) => (
-          <li><a href={`/${path}`} data-path={path} data-word={key}>{t(key)}</a></li>
+          <li><a href={`/${path}`}>{t(key)}</a></li>
         ))}
       </ul>
     </nav>
   </div>
 </StarlightPage>
-
-<script is:inline define:vars={{ words }}>
-  // Runs as the page is read, before it is drawn, so English never flashes.
-  const locale = location.pathname.split("/")[1];
-  const entry = Object.hasOwn(words, locale) ? words[locale] : undefined;
-  if (entry) {
-    const say = (key) => entry.strings[key];
-    document.documentElement.lang = entry.lang;
-    document.title = document.title.replace(/^[^|]+/, `${say("mash.missing.title")} `);
-    for (const element of document.querySelectorAll(".mash-missing [data-word]")) {
-      element.textContent = say(element.dataset.word);
-    }
-    for (const link of document.querySelectorAll(".mash-missing [data-path]")) {
-      link.href = `/${locale}/${link.dataset.path}`;
-    }
-    // The header's link to the guides.
-    for (const link of document.querySelectorAll('header a[href="/guides/"]')) {
-      link.href = `/${locale}/guides/`;
-      link.textContent = say("mash.nav.docs");
-    }
-  }
-</script>
 
 <style>
   .mash-missing {

@@ -1,20 +1,11 @@
 ---
 // The landing page and the guides directory end with the logo and what Mash is, then the ways
 // onward in three columns. Every other page keeps Starlight's footer.
-//
-// The landing page's line ends with the language menu. Its header has room
-// for it only on a wide screen, and on a phone it is the logo alone, so this
-// is where a reader on any screen can change it.
 import Default from "@astrojs/starlight/components/Footer.astro";
 import { raycastLink, tagline } from "../brand";
-import LanguageSelect from "./LanguageSelect.astro";
 
-const { entry, locale } = Astro.locals.starlightRoute;
+const { entry } = Astro.locals.starlightRoute;
 const home = entry.data.template === "splash";
-const landing = home && entry.data.hero !== undefined;
-// The links lead to the guides in the reader's language. A guide that is not
-// translated yet still has a page there, which shows the English text.
-const base = locale ? `/${locale}/` : "/";
 const t = Astro.locals.t;
 ---
 
@@ -22,37 +13,32 @@ const t = Astro.locals.t;
   home ? (
     <footer class="mash-footer">
       <div class="brand">
-        <a class="logo" href={base}>
+        <a class="logo" href="/">
           <img src="/mash-mark.svg" alt="" width="26" height="26" />
           <span>mash<i>.</i></span>
         </a>
         <p>{tagline}</p>
-        {landing && (
-          <div class="prefs">
-            <LanguageSelect />
-          </div>
-        )}
         <p class="name">Mash · open source · MIT or Apache-2.0</p>
       </div>
       <nav aria-label={t("mash.footer.label")}>
         <div>
           <h2>{t("mash.footer.product")}</h2>
-          <a href={`${base}downloads/`}>{t("mash.download.short")}</a>
+          <a href="/downloads/">{t("mash.download.short")}</a>
           <a href="/demo/" data-astro-reload>{t("mash.nav.demo")}</a>
           <a href={raycastLink}>{t("mash.footer.raycast")}</a>
         </div>
         <div>
           <h2>{t("mash.footer.learn")}</h2>
-          <a href={`${base}guides/`}>{t("mash.nav.docs")}</a>
-          <a href={`${base}quick-start/`}>{t("mash.missing.quickStart")}</a>
-          <a href={`${base}supported-agents/`}>{t("mash.missing.agents")}</a>
-          <a href={`${base}troubleshooting/`}>{t("mash.footer.help")}</a>
+          <a href="/guides/">{t("mash.nav.docs")}</a>
+          <a href="/quick-start/">{t("mash.missing.quickStart")}</a>
+          <a href="/supported-agents/">{t("mash.missing.agents")}</a>
+          <a href="/troubleshooting/">{t("mash.footer.help")}</a>
         </div>
         <div>
           <h2>{t("mash.footer.project")}</h2>
           <a href="https://github.com/mashhq/mash">GitHub</a>
           <a href="https://github.com/mashhq/mash/releases">{t("mash.footer.releases")}</a>
-          <a href={`${base}privacy/`}>{t("mash.footer.privacy")}</a>
+          <a href="/privacy/">{t("mash.footer.privacy")}</a>
         </div>
       </nav>
     </footer>
@@ -133,20 +119,12 @@ const t = Astro.locals.t;
     color: var(--text-faint);
     font-size: 0.8125rem;
   }
-  /* The language menu is the header's small ghost control. */
-  .prefs :global(label) {
-    height: 2.75rem;
-    color: var(--text-faint);
-  }
-  .prefs :global(label:hover) {
-    color: var(--text-strong);
-  }
   @media (width < 50rem) {
     .mash-footer {
       grid-template-columns: minmax(0, 1fr);
     }
-    /* The licence line goes last, under the links; the logo, the tagline
-       and the language menu stay close together above them. */
+    /* The licence line goes last, under the links; the logo and the
+       tagline stay close together above them. */
     .mash-footer {
       row-gap: 0.75rem;
     }
@@ -155,9 +133,6 @@ const t = Astro.locals.t;
     }
     .brand .name {
       order: 3;
-    }
-    .prefs {
-      justify-self: start;
     }
     nav {
       margin-block: 1.5rem 0.75rem;
