@@ -46,6 +46,57 @@ pub(crate) fn located<'a>(line: &'a str, quote: &str) -> Option<&'a str> {
     Some(clipped(&line[start..end]))
 }
 
+/// Letters and digits the longest run a quote shares with its line must
+/// have, at least, to stand for it.
+const RUN: usize = 24;
+
+/// The line's own words for a quote that dropped or changed a word: the
+/// longest run of the quote's letters and digits found in `line` in one
+/// piece, widened to whole words, when it is at least [`RUN`] long and half
+/// of the quote. A model copying a long line sometimes leaves a word
+/// out or joins two sentences; the run it did copy is the line's own.
+/// `None` when no such run is there.
+pub(crate) fn overlap<'a>(line: &'a str, quote: &str) -> Option<&'a str> {
+    let letters = folded(line);
+    let wanted: Vec<char> = folded(quote).into_iter().map(|(c, _, _)| c).collect();
+    if wanted.len() < RUN || letters.is_empty() {
+        return None;
+    }
+    // The longest common run, by one row of the usual table at a time.
+    let mut row = vec![0usize; wanted.len() + 1];
+    let (mut best, mut end) = (0, 0);
+    for (at, (letter, _, _)) in letters.iter().enumerate() {
+        for index in (1..=wanted.len()).rev() {
+            row[index] = if wanted[index - 1] == *letter {
+                row[index - 1] + 1
+            } else {
+                0
+            };
+            if row[index] > best {
+                best = row[index];
+                end = at;
+            }
+        }
+    }
+    if best < RUN || best * 2 < wanted.len() {
+        return None;
+    }
+    let mut start = letters[end + 1 - best].1;
+    let mut stop = letters[end].2;
+    // Whole words: out to the letters and digits around the run.
+    while let Some(before) = line[..start]
+        .chars()
+        .next_back()
+        .filter(|c| c.is_alphanumeric())
+    {
+        start -= before.len_utf8();
+    }
+    while let Some(after) = line[stop..].chars().next().filter(|c| c.is_alphanumeric()) {
+        stop += after.len_utf8();
+    }
+    Some(clipped(&line[start..stop]))
+}
+
 /// Each letter or digit of `text`, lower case, with its byte span.
 fn folded(text: &str) -> Vec<(char, usize, usize)> {
     text.char_indices()
@@ -136,6 +187,43 @@ mod tests {
         assert_eq!(
             located(line, "Done. All 34 upload tests passed on the second run."),
             Some("All 34 upload tests passed on the second run.")
+        );
+    }
+
+    #[test]
+    fn a_quote_with_a_word_left_out_keeps_the_run_the_line_holds() {
+        let line = "The remaining connectors are now under the blueprints folder, marked experimental, with CI and documentation paths updated.";
+        // A word dropped inside a long quote: the longer run stands for it.
+        let dropped = "The remaining connectors are now under the blueprints folder, with CI and documentation paths updated.";
+        assert_eq!(located(line, dropped), None);
+        assert_eq!(
+            overlap(line, dropped),
+            Some("The remaining connectors are now under the blueprints folder")
+        );
+        // Words the line does not hold, or too little of them, stay refused.
+        assert_eq!(
+            overlap(line, "The release passed every check on Friday."),
+            None
+        );
+        assert_eq!(overlap(line, "ship it on Monday"), None);
+        assert_eq!(
+            overlap(
+                line,
+                "The remaining connectors were deleted after the release because nobody used them."
+            ),
+            None
+        );
+    }
+
+    #[test]
+    fn a_quote_with_a_word_changed_keeps_its_longer_part() {
+        let line = "All 116 relevant tests passed, along with linting and typing checks.";
+        assert_eq!(
+            overlap(
+                line,
+                "All 116 relevant tests passed, along with linting and type checks."
+            ),
+            Some("All 116 relevant tests passed, along with linting and typing")
         );
     }
 

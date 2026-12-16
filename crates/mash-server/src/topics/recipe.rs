@@ -11,8 +11,12 @@ use mash_history::history::{HierarchyRow, StoredPhrase, StoredTopics, TopicKind}
 /// Bumped whenever how topics or subjects are built changes: every group's
 /// are built again. Version 2 joins base groups of one subject, leaves
 /// phrases no subject fits in no topic, and carries a lone member up in
-/// place of a broader topic.
-pub(crate) const VERSION: i32 = 2;
+/// place of a broader topic. Version 3 splits base groups of two subjects,
+/// refuses names in another language, unfinished descriptions and titles
+/// joining two subjects of loosely alike phrases, joins siblings the
+/// grouping names as one subject, and leaves no topic of a lower level at
+/// the top beside broader ones where a broader one is alike.
+pub(crate) const VERSION: i32 = 3;
 /// A new topic phrase joins the nearest base topic at least this similar.
 pub(crate) const JOIN: f32 = 0.52;
 /// Unplaced phrases that start a rebuild at least.
@@ -22,10 +26,13 @@ pub(crate) const MIN_UNPLACED: usize = 12;
 pub(crate) fn parameters(kind: TopicKind) -> String {
     let text = match kind {
         TopicKind::Topic => format!(
-            "topic\0{VERSION}\0{}\0{}\0{}\0{}\0{}\0{}\0{JOIN}\0{MIN_UNPLACED}\0{}\0{}\0{}",
+            "topic\0{VERSION}\0{}\0{}\0{}\0{}\0{}\0{}\0{}\0{}\0{}\0{JOIN}\0{MIN_UNPLACED}\0{}\0{}\0{}",
             build::BASE_SIZE,
             build::COHESION,
             build::OUTLIER,
+            build::SPLIT,
+            build::LOOSE,
+            build::SAME,
             build::TOP,
             build::NEIGHBOURHOOD,
             build::MERGE,

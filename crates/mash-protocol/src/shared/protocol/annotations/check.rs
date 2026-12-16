@@ -7,8 +7,10 @@ use crate::records::citation;
 use crate::shared::protocol::chapters::check_text;
 use std::collections::HashMap;
 
-/// Characters of one sentence about the chat.
-pub const STATEMENT: (usize, usize) = (10, 220);
+/// Characters of one sentence about the chat. The annotator asks for at
+/// most 200 and fits what it writes to 220; one sentence with no clause to
+/// cut it at may run a little past.
+pub const STATEMENT: (usize, usize) = (10, 260);
 /// Characters of what a choice is about.
 pub const SUBJECT: (usize, usize) = (2, 40);
 /// Characters of a quote from the cited message.

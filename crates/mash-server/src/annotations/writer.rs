@@ -1,4 +1,4 @@
-//! The annotator `chat_facets`, version 5, in two passes: a note for each
+//! The annotator `chat_facets`, version 7, in two passes: a note for each
 //! chapter from its own masked lines (`chapter`), then the chat's goal,
 //! outcome, topics, summary and chapter titles from those notes and the
 //! chat's last lines (`chat`, `ending`). Each pass sends one request with a reply constrained by a
@@ -12,7 +12,10 @@
 //! version 5 asks the summary to cite sentences alone. Version 6 lets a
 //! summary sentence cite the friction or choice it states, keeps the items
 //! that show an outcome beside its ending line, cites a topic where it
-//! shows, and holds friction and choices to the person's own.
+//! shows, and holds friction and choices to the person's own. Version 7
+//! keeps a plain question out of friction and choices, keeps a friction
+//! statement to what its line shows, writes in English alone and never
+//! says who the person is.
 use mash_llm::spend::Meter;
 use mash_llm::{self as model, Endpoint, Failed, Limits};
 use mash_protocol::shared::protocol::annotations::STATEMENT;
@@ -23,10 +26,11 @@ pub(crate) mod chapter;
 pub(crate) mod chat;
 pub(crate) mod ending;
 mod quote;
+pub(crate) mod wording;
 
 /// Bumped whenever the instructions, the reply's schemas or what is read of
 /// a chat changes: a new version is annotated anew, never in place.
-pub(crate) const VERSION: u32 = 6;
+pub(crate) const VERSION: u32 = 7;
 /// Bytes of one request, the conversation and schema included.
 const MAX_REQUEST: usize = 256 * 1024;
 /// Bytes of one response, with the reasoning some services return beside it.
@@ -138,25 +142,59 @@ pub(crate) fn plain(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
-/// A statement as one plain line, and when it runs past a statement's
-/// longest, its leading whole sentences that fit: a statement that says
-/// more than one thing loses the rest rather than being refused. One long
-/// sentence is left whole, for the check to name.
+/// Characters a statement is fitted to; the checks allow one a little
+/// longer ([`STATEMENT`]), when it has no clause to cut it at.
+pub(crate) const FITTED: usize = 220;
+
+/// A statement as one plain line in English alone, with its full stop, and
+/// when it runs past [`FITTED`], its leading whole sentences that fit: a
+/// statement that says more than one thing loses the rest rather than being
+/// refused. One that cannot lose sentences so is kept whole up to
+/// [`STATEMENT`]'s longest, and past it cut before its last clause that
+/// starts within [`FITTED`], or else left for the check to name.
 pub(crate) fn fitted(text: &str) -> String {
-    let text = plain(text);
-    let longest = STATEMENT.1;
-    if text.chars().count() <= longest {
+    let text = wording::finished(wording::untranslated(&plain(text)));
+    if text.chars().count() <= FITTED {
         return text;
     }
-    sentences(&text)
+    fit(&text)
+}
+
+/// A statement longer than [`FITTED`] fitted, as [`fitted`] says.
+fn fit(text: &str) -> String {
+    let leading = sentences(text)
         .scan(0, |end, sentence| {
             *end += sentence.len();
             Some(*end)
         })
-        .take_while(|end| text[..*end].trim_end().chars().count() <= longest)
+        .take_while(|end| text[..*end].trim_end().chars().count() <= FITTED)
         .last()
-        .map_or(text.clone(), |end| text[..end].trim_end().to_owned())
+        .map(|end| text[..end].trim_end().to_owned())
+        .filter(|kept| kept.chars().count() >= SAYS_ENOUGH);
+    if let Some(kept) = leading {
+        return kept;
+    }
+    // A short opening ("Unclear.", "Done.") only restates a label: the
+    // sentences after it stand for the statement.
+    if let Some(first) = sentences(text).next()
+        && first.len() < text.len()
+        && first.trim_end().chars().count() < SAYS_ENOUGH
+    {
+        let rest = text[first.len()..].trim_start();
+        return if rest.chars().count() <= FITTED {
+            rest.to_owned()
+        } else {
+            fit(rest)
+        };
+    }
+    if text.chars().count() <= STATEMENT.1 {
+        return text.to_owned();
+    }
+    wording::clause_cut(text, FITTED).unwrap_or_else(|| text.to_owned())
 }
+
+/// Characters leading sentences must have to stand for a longer statement.
+const SAYS_ENOUGH: usize = 20;
 
 /// The sentences of plain text, each with the space after it: a sentence
 /// ends at a full stop, question or exclamation mark followed by a space and
@@ -189,8 +227,28 @@ pub(crate) fn sentences(text: &str) -> impl Iterator<Item = &str> {
 /// would have a service cut a reply off there; the checks name it instead.
 pub(crate) fn unfinished(field: &str, statement: &str) -> Option<String> {
     let end = statement.trim_end_matches([')', '"', '\'', '\u{201d}', '\u{2019}']);
-    (!end.ends_with(['.', '!', '?']))
-        .then(|| format!("{field}.statement: write a whole sentence, ending with a full stop."))
+    (!end.ends_with(['.', '!', '?']) || wording::dangling(end)).then(|| {
+        let tail: String = statement
+            .chars()
+            .rev()
+            .take(30)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        format!(
+            "{field}.statement: write a whole sentence, ending with a full stop; this one ends {tail:?}."
+        )
+    })
+}
+
+/// What is wrong with a statement's words, one a line: text in another
+/// language, and anyone's gender.
+pub(crate) fn misworded(field: &str, statement: &str) -> Vec<String> {
+    wording::not_english(field, statement)
+        .into_iter()
+        .chain(wording::gendered(field, statement))
+        .collect()
 }
 
 /// What is wrong with a statement that carries a reference of the input
@@ -251,6 +309,9 @@ mod tests {
             None
         );
         assert!(unfinished("summary[0]", "The build passed and the").is_some());
+        assert!(unfinished("summary[0]", "The group examined how versions of the.").is_some());
+        // A sentence missing only its full stop is given one.
+        assert_eq!(fitted("The build passed"), "The build passed.");
     }
 
     #[test]
@@ -258,11 +319,37 @@ mod tests {
         let first = "The person asked for a quieter settings page with fewer controls.";
         let second = format!("The agent then {}.", "rewrote the page again ".repeat(8));
         let long = format!("{first} {second}");
-        assert!(long.chars().count() > STATEMENT.1);
+        assert!(long.chars().count() > FITTED);
         assert_eq!(fitted(&long), first);
         // One long sentence is left whole, for the check to name.
         assert_eq!(fitted(&second), plain(&second));
         assert_eq!(fitted(" The build\npassed. "), "The build passed.");
+        // A short opening is left out; the rest is kept whole when a little
+        // long and cut at a clause when longer.
+        let opened = format!(
+            "Unclear. The agent {}twice.",
+            "moved the connectors again ".repeat(8)
+        );
+        assert_eq!(
+            fitted(&opened),
+            format!(
+                "The agent {}twice.",
+                "moved the connectors again ".repeat(8)
+            )
+        );
+        let longer = format!(
+            "Done. The agent {}, and all tests passed {}.",
+            "moved the connectors again ".repeat(6),
+            "on the second run of the slow suite".repeat(3)
+        );
+        assert!(longer.chars().count() > STATEMENT.1);
+        assert_eq!(
+            fitted(&longer),
+            format!(
+                "The agent {}.",
+                "moved the connectors again ".repeat(6).trim_end()
+            )
+        );
         // A full stop inside a version or a name does not end a sentence.
         let parts: Vec<&str> = sentences("It moved to v1.2 today. 3 tests passed. done.").collect();
         assert_eq!(parts, ["It moved to v1.2 today. ", "3 tests passed. done."]);

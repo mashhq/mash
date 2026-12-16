@@ -110,10 +110,10 @@ fn holds(text: &str, word: &str) -> bool {
         .any(|own| own.to_lowercase().starts_with(&stem))
 }
 
-/// A problem for each phrase whose naming words all name another's too:
-/// two phrases for one subject.
-pub(super) fn repeated(phrases: &[String]) -> Vec<String> {
-    let mut problems = Vec::new();
+/// Each phrase whose naming words all name another's too, with that
+/// other's index: two phrases for one subject.
+pub(super) fn repeated(phrases: &[String]) -> Vec<(usize, usize)> {
+    let mut repeats = Vec::new();
     for (index, phrase) in phrases.iter().enumerate() {
         let own = words(phrase);
         if own.is_empty() {
@@ -126,12 +126,17 @@ pub(super) fn repeated(phrases: &[String]) -> Vec<String> {
                 && own.iter().all(|word| holds(other, word))
         });
         if let Some((at, _)) = other {
-            problems.push(format!(
-                "topics[{index}].phrase: it names the subject of topics[{at}]; give each subject one phrase."
-            ));
+            repeats.push((index, at));
         }
     }
-    problems
+    repeats
+}
+
+/// The problem with a phrase that repeats another's subject.
+pub(super) fn repeat_problem((index, at): (usize, usize)) -> String {
+    format!(
+        "topics[{index}].phrase: it names the subject of topics[{at}]; give each subject one phrase."
+    )
 }
 
 /// Put first among `sources` the item whose quote, else its statement,
@@ -177,16 +182,15 @@ mod tests {
             "upload tests".to_owned(),
             "billing module".to_owned(),
         ];
-        let problems = repeated(&phrases);
-        assert_eq!(problems.len(), 1, "{problems:?}");
-        assert!(problems[0].starts_with("topics[2]"), "{problems:?}");
-        assert_eq!(repeated(&phrases[..2]), Vec::<String>::new());
+        assert_eq!(repeated(&phrases), [(2, 0)]);
+        assert!(repeat_problem((2, 0)).starts_with("topics[2]"));
+        assert_eq!(repeated(&phrases[..2]), []);
         // Sharing a word is not naming one subject.
         let apart = [
             "fixture parser repair".to_owned(),
             "fixture documentation work".to_owned(),
         ];
-        assert_eq!(repeated(&apart), Vec::<String>::new());
+        assert_eq!(repeated(&apart), []);
     }
 
     #[test]

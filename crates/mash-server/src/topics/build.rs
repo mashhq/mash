@@ -1,6 +1,7 @@
 //! Building a group's topic hierarchy from its phrases, Clio's way: base
 //! topics by k-means over the phrases' vectors, groups of one subject
-//! joined and phrases no subject fits left out, each named from phrases
+//! joined, groups of two subjects split, and phrases no subject fits left
+//! out, each named from phrases
 //! inside it and near it, and siblings named alike joined; then, level by
 //! level, the topics below embedded by their names, split into
 //! neighbourhoods by k-means, and each neighbourhood grouped into broader
@@ -15,7 +16,7 @@
 use super::cluster::{self, Groups};
 use super::naming::{Group, Name, ToGroup, ToName};
 use identity::{Ids, rows, seed, stable};
-use levels::level;
+use levels::{attach_strays, level};
 use mash_history::history::{PhraseKey, TopicRow, chat_key};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
@@ -27,12 +28,22 @@ pub(crate) const BASE_SIZE: usize = 12;
 pub(crate) const COHESION: f32 = 0.5;
 /// A phrase less alike than this to the rest of its group is in no topic.
 pub(crate) const OUTLIER: f32 = 0.4;
+/// A base group whose two halves' centres are less alike than this holds
+/// two subjects and is split.
+pub(crate) const SPLIT: f32 = 0.4;
+/// A base topic whose phrases are on average less alike than this to its
+/// centre is loose: a title joining two subjects with and is refused.
+pub(crate) const LOOSE: f32 = 0.6;
 /// About how many broadest topics a hierarchy ends with.
 pub(crate) const TOP: usize = 10;
 /// Topics a neighbourhood holds on average, as in Clio.
 pub(crate) const NEIGHBOURHOOD: usize = 40;
 /// Broader topics whose names are at least this similar are merged.
 pub(crate) const MERGE: f32 = 0.92;
+/// Siblings the grouping names as one subject join when their names are at
+/// least this similar: names of one subject in other words embed about 0.6
+/// alike, and pairs a grouping names by mistake under 0.3.
+pub(crate) const SAME: f32 = 0.5;
 
 /// Why a build stopped; nothing of it is kept.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +144,7 @@ where
     let k = phrases.len().div_ceil(BASE_SIZE);
     let groups = cluster::kmeans(&points, k, &seeds, seed(group_id));
     let groups = cluster::cohere(&points, groups, COHESION, seed(group_id));
+    let groups = cluster::split(&points, groups, SPLIT, seed(group_id));
     let chats: Vec<String> = phrases
         .iter()
         .map(|phrase| chat_key(&phrase.key.node_id, &phrase.key.chat_id))
@@ -174,19 +186,22 @@ where
     }
     name_base(&mut base, phrases, &groups, steps).await?;
     let base = siblings::deduplicated(base, phrases, steps).await?;
+    let mut levels = vec![base];
+    for (depth, target) in targets(levels[0].len()).into_iter().enumerate() {
+        let Some(below) = levels.last_mut() else {
+            break;
+        };
+        let above = level(below, target, previous, &mut ids, depth + 1, steps).await?;
+        levels.push(above);
+    }
+    attach_strays(&mut levels);
     let mut placements = Vec::with_capacity(phrases.len());
-    for node in &base {
+    for node in &levels[0] {
         for member in &node.children {
             let phrase = &phrases[*member];
             let similarity = cluster::dot(&phrase.vector, &node.centroid);
             placements.push((phrase.key.clone(), node.id.clone(), similarity));
         }
-    }
-    let mut levels = vec![base];
-    for (depth, target) in targets(levels[0].len()).into_iter().enumerate() {
-        let below = levels.last().map_or_default(Vec::as_slice);
-        let above = level(below, target, previous, &mut ids, depth + 1, steps).await?;
-        levels.push(above);
     }
     Ok(Built {
         topics: rows(&levels, now),
@@ -245,10 +260,13 @@ where
         }
         nearby.truncate(super::naming::NEARBY);
         shown.insert(node.id.clone(), from);
+        let members: Vec<&[f32]> = typical[index].iter().map(|p| p.vector.as_slice()).collect();
+        let all: Vec<usize> = (0..members.len()).collect();
         tasks.push(ToName {
             id: node.id.clone(),
             phrases: inside,
             nearby,
+            loose: cluster::cohesion(&members, &all, &node.centroid) < LOOSE,
         });
     }
     if tasks.is_empty() {

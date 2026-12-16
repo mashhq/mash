@@ -169,7 +169,14 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         {"phrase": "agent role instructions", "cites": ["c1.s2"]}
     ]);
     let vague = check(draft(&["c1.s2"], &vague), &ids, &noted, &last).unwrap_err();
-    assert!(vague.contains("facts[4].phrase"), "{vague}");
+    // The one-word phrase is left out, as two others remain.
+    assert!(!vague.contains("2 to 6 words"), "{vague}");
+    let short = serde_json::json!([
+        {"phrase": "coding", "cites": ["c2.s1"]},
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]}
+    ]);
+    let short = check(draft(&["c1.s2"], &short), &ids, &noted, &last).unwrap_err();
+    assert!(short.contains("2 to 6 words"), "{short}");
     assert!(
         vague.contains("topics[1].phrase: name the subject"),
         "{vague}"
@@ -329,5 +336,161 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
     assert!(
         unquoted_problems.contains("facts[1].quote"),
         "{unquoted_problems}"
+    );
+}
+
+#[test]
+fn ending_refs_in_a_summary_stand_for_the_items_citing_their_lines() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let topics = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    let mut drafted = draft(&["c1.s2"], &topics);
+    drafted.summary = vec![
+        serde_json::from_value(serde_json::json!({"statement": "The person asked for a quieter dashboard sidebar.", "cites": ["c1.s2", "e2"]})).unwrap(),
+        // e1 is cited by no item: this sentence rests on nothing and goes.
+        serde_json::from_value(serde_json::json!({"statement": "The person asked for the icons as well.", "cites": ["e1"]})).unwrap(),
+        // The last rests on the outcome's items when its refs leave nothing.
+        serde_json::from_value(serde_json::json!({"statement": "The quieter sidebar shipped with icons.", "cites": ["e1"]})).unwrap(),
+    ];
+    let written = check(drafted, &ids, &noted, &last).unwrap();
+    assert_eq!(written.summary.len(), 2);
+    assert_eq!(written.summary[0].sources, ["p1#1", "p5#0"]);
+    assert_eq!(written.summary[1].sources, written.facts[1].sources);
+    assert_eq!(check_summary(&written.summary, &stored).len(), 0);
+}
+
+#[test]
+fn an_outcome_quote_is_found_in_its_item_or_by_the_run_its_line_holds() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let topics = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    // Words of a note item's quote, though an ending line is named: the
+    // outcome rests on that item.
+    let mut itemised = draft(&["c1.s2"], &topics);
+    itemised.outcome.quote = "icons please".into();
+    let written = check(itemised, &ids, &noted, &last).unwrap();
+    let outcome = &written.facts[1];
+    assert_eq!(
+        (outcome.message_id.as_str(), outcome.quote.as_str()),
+        ("p5", "icons please")
+    );
+    assert_eq!(outcome.sources[0], "p5#1");
+    assert_eq!(
+        check_chain(&written.facts, &stored, &Dialogue::of(&last)).len(),
+        0
+    );
+    // A word slipped into a long quote: the run the line holds is kept.
+    let mut slipped = draft(&["c1.s2"], &topics);
+    slipped.outcome.quote =
+        "Done: the sidebar shipped with icons and all the checks passed.".into();
+    let written = check(slipped, &ids, &noted, &last).unwrap();
+    assert_eq!(
+        (
+            written.facts[1].message_id.as_str(),
+            written.facts[1].quote.as_str()
+        ),
+        ("a9", "Done: the sidebar shipped with icons and")
+    );
+}
+
+#[test]
+fn statements_in_another_language_or_naming_a_gender_are_corrected() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let topics = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    // A translation after a fullwidth comma is cut off, and a missing full
+    // stop is added.
+    let mut translated = draft(&["c1.s2"], &topics);
+    translated.summary[1].statement =
+        "The quieter sidebar shipped with icons\u{ff0c}\u{5e26}\u{56fe}\u{6807}\u{7684}\u{4fa7}\u{8fb9}\u{680f}\u{5df2}\u{53d1}\u{5e03}".into();
+    let written = check(translated, &ids, &noted, &last).unwrap();
+    assert_eq!(
+        written.summary[1].statement,
+        "The quieter sidebar shipped with icons."
+    );
+    // Anyone's gender, and a title in another language, are named.
+    let mut gendered = draft(&["c1.s2"], &topics);
+    gendered.goal.statement = "She set out to make the sidebar quieter.".into();
+    gendered.chapters[0].title = "\u{5b89}\u{9759}\u{7684}\u{4fa7}\u{8fb9}\u{680f}".into();
+    let problems = check(gendered, &ids, &noted, &last).unwrap_err();
+    assert!(
+        problems.contains("goal.statement: call the person \"the person\""),
+        "{problems}"
+    );
+    assert!(
+        problems.contains("chapters[1].title: write it in English alone"),
+        "{problems}"
+    );
+}
+
+#[test]
+fn an_outcome_stated_as_its_bare_value_takes_the_summarys_last_sentence() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let topics = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    let mut bare = draft(&["c1.s2"], &topics);
+    bare.outcome.statement = "Done.".into();
+    let written = check(bare, &ids, &noted, &last).unwrap();
+    assert_eq!(
+        written.facts[1].statement,
+        "The quieter sidebar shipped with icons."
+    );
+}
+
+#[test]
+fn a_topic_repeating_anothers_subject_is_left_out_while_two_remain() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let three = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    let written = check(draft(&["c1.s2"], &three), &ids, &noted, &last).unwrap();
+    let phrases: Vec<&str> = written
+        .facts
+        .iter()
+        .filter(|fact| fact.claim.facet() == "topic")
+        .map(|fact| fact.statement.as_str())
+        .collect();
+    assert_eq!(
+        phrases,
+        ["dashboard sidebar icons", "quiet interface design"]
+    );
+    let two = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
+        {"phrase": "sidebar icons", "cites": ["c2.s1"]}
+    ]);
+    let problems = check(draft(&["c1.s2"], &two), &ids, &noted, &last).unwrap_err();
+    assert!(
+        problems.contains("topics[1].phrase: it names the subject of topics[0]"),
+        "{problems}"
     );
 }

@@ -442,7 +442,12 @@ topic phrase the item whose words show it, and each sentence of the summary
 the note items that show what it says (a snag or choice it mentions among
 them), and through them the messages. The chat's snags and choices are its
 chapters' own, with repeats left out; a choice is one you made in your own
-message, never an agent's proposal you only approved as a whole.
+message, never an agent's proposal you only approved as a whole, and a plain
+question you asked ("should we…?") is neither a snag nor a choice. Every
+statement is a whole sentence in English that calls you "the person" (they,
+them), never he or she: a translation a model appends is cut off, and a
+statement in another language or naming anyone's gender is sent back for
+correction.
 
 Press **Annotate** in a report, for the chats in its period and scope, or
 beside one chat. Mash first shows what it would send: how many chats and
@@ -657,11 +662,17 @@ names into one or two broader levels, each also named. A history with a
 handful of topics has one level; a few dozen, two; more, three.
 
 Base topics start as small groups of similar phrases; groups whose centres
-are alike join, so one subject is one topic, and a phrase unlike the rest of
-its group, or a group only one chat names, is left in no topic rather than
-given a topic made up around it. Base topics named alike join too. A broader
-topic of a single member is not kept: that member stands at the level above
-in its own name, so no name appears twice on one path.
+are alike join, so one subject is one topic, a group whose two halves are
+unlike splits in two, and a phrase unlike the rest of its group, or a group
+only one chat names, is left in no topic rather than given a topic made up
+around it ("X and Y" joining two subjects its phrases do not share is sent
+back for correction). Base topics named alike join too, and so do siblings
+the grouping names as one subject in other words. A broader topic of a
+single member is not kept: that member stands at the level above in its own
+name, so no name appears twice on one path; one that reaches the top beside
+broader topics joins the broadest topic it is alike to, and otherwise stays
+a topic of its own there (`top` in SQL says which topics are broadest).
+Names and descriptions are in English, each description one whole sentence.
 
 Topics are built at the end of an annotation run, with the same model
 service, and the run's estimate says what that adds: **Then groups your

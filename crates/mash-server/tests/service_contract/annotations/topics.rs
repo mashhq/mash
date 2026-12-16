@@ -1,6 +1,6 @@
 //! Topics through the production server, with the service's installed
 //! embedding model (`MASH_TEST_MODELS_DIR`) and the made-up model service:
-//! a run's chats' phrases are embedded and grouped into a named topic at
+//! a run's chats' phrases are embedded and grouped into named topics at
 //! the run's end, read back on the chat, from the route and from SQL; the
 //! next estimate builds nothing; forgetting a chat clears the name its
 //! phrases were shown to, and the next run, with no chat to annotate,
@@ -81,20 +81,34 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
         );
     }
 
-    // Six phrases, two to a chat, make one named base topic.
+    // Six phrases, two subjects to a chat, make two named base topics:
+    // one group of two unlike subjects is split.
     let listed = topics(&service).await;
     assert_eq!((listed.status.phrases, listed.status.unplaced), (6, 0));
     assert!(!listed.status.rebuild);
-    assert_eq!(listed.topics.len(), 1, "{listed:?}");
-    let topic = &listed.topics[0];
-    assert_eq!((topic.level, topic.chats, topic.phrases), (0, 3, 6));
-    let title = topic.title.clone().unwrap();
-    assert!(title.starts_with("Work on "), "{title}");
+    assert_eq!(listed.topics.len(), 2, "{listed:?}");
+    let titles: Vec<String> = listed
+        .topics
+        .iter()
+        .map(|topic| {
+            assert_eq!((topic.level, topic.chats, topic.phrases), (0, 3, 3));
+            topic.title.clone().unwrap()
+        })
+        .collect();
+    assert!(
+        titles.iter().all(|title| title.starts_with("Work on ")),
+        "{titles:?}"
+    );
+    let ids: Vec<String> = listed.topics.iter().map(|topic| topic.id.clone()).collect();
     let read = notes(&service, "alpha").await;
     assert_eq!(read.topics.len(), 2);
-    assert!(read.topics.iter().all(
-        |topic| topic.path.len() == 1 && topic.path[0].title.as_deref() == Some(title.as_str())
-    ));
+    assert!(read.topics.iter().all(|topic| {
+        topic.path.len() == 1
+            && topic.path[0]
+                .title
+                .as_ref()
+                .is_some_and(|title| titles.contains(title))
+    }));
     assert_eq!(
         sql(
             &service,
@@ -157,8 +171,13 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
     assert!(forgotten.forgotten);
     let listed = topics(&service).await;
     assert!(listed.status.rebuild);
-    assert_eq!(listed.topics[0].title, None);
-    assert_eq!((listed.topics[0].chats, listed.status.phrases), (2, 4));
+    assert!(
+        listed
+            .topics
+            .iter()
+            .all(|topic| topic.title.is_none() && topic.chats == 2)
+    );
+    assert_eq!(listed.status.phrases, 4);
     let requests = model.counts.chats.load(Ordering::SeqCst);
     let rest = [("beta", ""), ("gamma", "")];
     let (estimate, _) = start(&service, &rest).await;
@@ -168,7 +187,8 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
     assert_eq!(run.state, RunState::Finished, "{:?}", run.message);
     assert_eq!(model.counts.chats.load(Ordering::SeqCst), requests);
     let listed = topics(&service).await;
-    assert!(listed.topics[0].title.is_some());
-    assert_eq!(listed.topics[0].id, topic.id, "the topic keeps its id");
+    assert!(listed.topics.iter().all(|topic| topic.title.is_some()));
+    let kept: Vec<String> = listed.topics.iter().map(|topic| topic.id.clone()).collect();
+    assert_eq!(kept, ids, "the topics keep their ids");
     service.cleanup().await;
 }

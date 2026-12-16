@@ -269,6 +269,9 @@ pub(crate) fn trimmed(
     (kept, left_out)
 }
 
+mod split;
+pub(crate) use split::{cohesion, split};
+
 /// One minus the best similarity to any centre: 1 with none yet.
 fn distance(point: &[f32], centres: &[Vec<f32>]) -> f32 {
     centres

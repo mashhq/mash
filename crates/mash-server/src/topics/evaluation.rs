@@ -69,6 +69,7 @@ async fn stand_in_group(
                     description: format!("Chats around {}.", topics[typical].title),
                 },
                 members: members.iter().map(|m| topics[*m].id.clone()).collect(),
+                same: Vec::new(),
             }
         })
         .collect())
@@ -169,8 +170,9 @@ async fn planted_topics_are_recovered_with_the_search_model() {
                         written.input_tokens.unwrap_or(0) + written.output_tokens.unwrap_or(0),
                         Ordering::SeqCst,
                     );
-                    if let Ok(named) = written.outcome {
-                        names.extend(named);
+                    match written.outcome {
+                        Ok(written) => names.extend(written),
+                        Err(why) => eprintln!("naming failed: {why}"),
                     }
                 }
                 Ok(names)
@@ -239,10 +241,23 @@ async fn planted_topics_are_recovered_with_the_search_model() {
                    "similarity": best.map(|(_, s)| s)})
         })
         .collect();
+    // How alike each base topic's phrases are to its centre, on average.
+    let mut similarity: HashMap<&str, (f32, f32)> = HashMap::new();
+    for (_, base, alike) in &built.placements {
+        let entry = similarity.entry(base.as_str()).or_default();
+        entry.0 += alike;
+        entry.1 += 1.0;
+    }
     let topics: Vec<Value> = built
         .topics
         .iter()
-        .map(|t| json!({"id": t.id, "level": t.level, "parent_id": t.parent_id, "title": t.title, "description": t.description}))
+        .map(|t| {
+            let cohesion = similarity
+                .get(t.id.as_str())
+                .map(|(sum, count)| sum / count);
+            json!({"id": t.id, "level": t.level, "parent_id": t.parent_id, "title": t.title,
+                   "description": t.description, "cohesion": cohesion})
+        })
         .collect();
     let (subject_rows, held_subjects, subject_titles) =
         subjects(&planted, &embedder, target.as_ref(), &requests, &tokens).await;

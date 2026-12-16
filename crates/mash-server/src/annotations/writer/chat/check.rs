@@ -3,11 +3,11 @@
 //! show it, a summary resting on the chapter items that show it, specific
 //! topics cited where they show, and every chapter named once.
 use super::{ChatWritten, Draft, MIN_TOPICS, Noted, SUGGESTED, listed};
-use crate::annotations::writer::{ending, fitted, plain, stray, unfinished};
+use crate::annotations::writer::{ending, fitted, misworded, plain, stray, unfinished};
 use mash_history::store::{check_chain, check_summary, summary_text};
 use mash_protocol::shared::protocol::annotations::{
     ChapterNote, Claim, Dialogue, Fact, ItemKind, Line, MAX_CHOICES, MAX_FRICTION, MAX_TOPICS,
-    SUMMARY_CHARACTERS, Speaker, SummarySentence,
+    SUMMARY_CHARACTERS, Speaker, SummarySentence, topic_problem,
 };
 use mash_protocol::shared::protocol::chapters::check_names;
 use std::collections::{HashMap, HashSet};
@@ -149,8 +149,25 @@ pub(super) fn check(
         .iter()
         .map(|topic| plain(&topic.phrase))
         .collect();
-    problems.extend(topics::repeated(&phrases));
+    // A phrase of the wrong shape (too many words) or repeating another's
+    // subject is left out while enough others remain, rather than refusing
+    // the chat for it.
+    let repeats = topics::repeated(&phrases);
+    let left_out: HashSet<usize> = phrases
+        .iter()
+        .enumerate()
+        .filter(|(_, phrase)| topic_problem("topic", phrase).is_some())
+        .map(|(index, _)| index)
+        .chain(repeats.iter().map(|(index, _)| *index))
+        .collect();
+    let spare = phrases.len() - left_out.len() >= MIN_TOPICS;
+    if !spare {
+        problems.extend(repeats.into_iter().map(topics::repeat_problem));
+    }
     for (index, (topic, phrase)) in draft.topics.into_iter().zip(phrases).enumerate() {
+        if spare && left_out.contains(&index) {
+            continue;
+        }
         let mut sources = resolve(
             ids,
             &mut problems,
@@ -177,14 +194,22 @@ pub(super) fn check(
             sources,
         ));
     }
+    // An outcome stated as its bare value ("Done.") says no more than the
+    // value: the summary's last sentence, which says where the chat ended,
+    // stands for it.
+    if facts[1].statement.split_whitespace().count() < 3
+        && let Some(ending) = draft.summary.last()
+    {
+        facts[1].statement = fitted(&ending.statement);
+    }
     problems.extend(check_chain(&facts, &stored, &Dialogue::of(last)));
     let mut summary: Vec<SummarySentence> = draft
         .summary
         .into_iter()
         .enumerate()
         .map(|(index, sentence)| SummarySentence {
-            sources: resolve(
-                ids,
+            sources: summary_sources(
+                (ids, &shown, &stored),
                 &mut problems,
                 &format!("summary[{index}].cites"),
                 &sentence.cites,
@@ -192,6 +217,7 @@ pub(super) fn check(
             statement: fitted(&sentence.statement),
         })
         .collect();
+    rested(&mut summary, &facts[1].sources);
     shortened(&mut summary);
     problems.extend(check_summary(&summary, &stored));
     for (field, statement) in [
@@ -207,6 +233,14 @@ pub(super) fn check(
     ) {
         problems.extend(unfinished(&field, statement));
         problems.extend(stray(&field, statement));
+        problems.extend(misworded(&format!("{field}.statement"), statement));
+    }
+    let phrases = facts.iter().filter_map(|fact| match &fact.claim {
+        Claim::Topic { phrase } => Some(phrase),
+        _ => None,
+    });
+    for (index, phrase) in phrases.enumerate() {
+        problems.extend(misworded(&format!("topics[{index}].phrase"), phrase));
     }
     let chapters: Vec<(usize, String, String)> = draft
         .chapters
@@ -230,6 +264,13 @@ pub(super) fn check(
     }
     if named.len() != wanted.len() {
         problems.push("chapters: name every chapter of the input.".to_owned());
+    }
+    for (n, title, description) in &chapters {
+        problems.extend(misworded(&format!("chapters[{n}].title"), title));
+        problems.extend(misworded(
+            &format!("chapters[{n}].description"),
+            description,
+        ));
     }
     problems.extend(check_names(
         &summary_text(&summary),
@@ -265,6 +306,69 @@ pub(super) fn resolve(
         })
         .collect()
 }
+
+/// What a summary sentence's cites are read against: the short ids, the
+/// ending's lines by their refs, and the notes.
+type Read<'a> = (
+    &'a HashMap<String, String>,
+    &'a [(String, &'a Line)],
+    &'a [ChapterNote],
+);
+
+/// The stored ids a summary sentence's `cites` name: a ref of the ending
+/// (eN), which the summary may not cite, stands for the note items citing
+/// that line's message, and is dropped when none does; an id that is
+/// neither is a problem.
+fn summary_sources(
+    (ids, shown, notes): Read<'_>,
+    problems: &mut Vec<String>,
+    field: &str,
+    cites: &[String],
+) -> Vec<String> {
+    let mut sources: Vec<String> = Vec::new();
+    for cite in cites {
+        let found = match ids.get(cite.trim()) {
+            Some(stored) => vec![stored.clone()],
+            None => {
+                if let Some((_, line)) = shown.iter().find(|(own, _)| own == cite.trim()) {
+                    outcome::items_citing(notes, &line.message_id)
+                } else {
+                    problems.push(format!("{field}: {cite} is not an id of the input."));
+                    Vec::new()
+                }
+            }
+        };
+        for source in found {
+            if !sources.contains(&source) {
+                sources.push(source);
+            }
+        }
+    }
+    sources.truncate(SUMMARY_SOURCES);
+    sources
+}
+
+/// A summary sentence left resting on nothing once its ending refs were
+/// dropped: the last, where the chat ended, rests on the outcome's items;
+/// another is left out while others remain.
+fn rested(summary: &mut Vec<SummarySentence>, outcome: &[String]) {
+    if let Some(last) = summary.last_mut()
+        && last.sources.is_empty()
+    {
+        last.sources = outcome.iter().take(SUMMARY_SOURCES).cloned().collect();
+    }
+    let mut index = 0;
+    while index + 1 < summary.len() {
+        if summary[index].sources.is_empty() && summary.len() > 1 {
+            summary.remove(index);
+        } else {
+            index += 1;
+        }
+    }
+}
+
+/// Items one summary sentence rests on at most.
+const SUMMARY_SOURCES: usize = 6;
 
 /// Leave out sentences of an overlong summary, the next to last first, so
 /// it keeps what was set out to do and where the chat ended; a summary of

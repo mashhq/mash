@@ -114,6 +114,7 @@ async fn run(fake: &Fake, phrases: &[Phrase], previous: &[TopicRow]) -> Built {
                             description: format!("Chats about {area}."),
                         },
                         members,
+                        same: Vec::new(),
                     })
                     .collect())
             }
@@ -261,4 +262,99 @@ async fn a_lone_member_is_carried_up_and_a_phrase_no_subject_fits_is_left_out() 
     );
     let top = built.topics.iter().filter(|t| t.level == 1).count();
     assert_eq!(top, 3);
+}
+
+fn node(id: &str, centroid: &[f32], children: &[usize], carried: bool) -> Node {
+    let mut centroid = centroid.to_vec();
+    cluster::normalize(&mut centroid);
+    Node {
+        id: id.into(),
+        name: Some(Name {
+            title: id.into(),
+            description: format!("Chats about {id}."),
+        }),
+        centroid,
+        named_from: BTreeSet::from([format!("chat-{id}")]),
+        children: children.to_vec(),
+        carried,
+    }
+}
+
+#[test]
+fn a_stray_at_the_top_joins_the_broader_topic_it_is_alike_to() {
+    let below = vec![
+        node("search ranking", &[1.0, 0.1, 0.0], &[0], false),
+        node("search parsing", &[1.0, -0.1, 0.0], &[1], false),
+        node("search reranking", &[1.0, 0.05, 0.0], &[2], false),
+        node("release notes", &[0.0, 0.0, 1.0], &[3], false),
+    ];
+    let top = vec![
+        node("Search", &[1.0, 0.0, 0.0], &[0, 1], false),
+        // Carried up alone, though alike to Search: it joins it.
+        Node {
+            carried: true,
+            children: vec![2],
+            ..below[2].clone()
+        },
+        // Alike to nothing at the top: it stays a topic of its own.
+        Node {
+            carried: true,
+            children: vec![3],
+            ..below[3].clone()
+        },
+    ];
+    let mut levels = vec![below, top];
+    levels::attach_strays(&mut levels);
+    let top = &levels[1];
+    assert_eq!(top.len(), 2);
+    assert_eq!(top[0].children, [0, 1, 2]);
+    assert_eq!(top[1].id, "release notes");
+}
+
+#[test]
+fn siblings_named_as_one_subject_join_where_their_names_are_alike() {
+    let mut below = vec![
+        node(
+            "API keys from the environment",
+            &[1.0, 0.0, 0.0],
+            &[0, 1, 2],
+            false,
+        ),
+        node(
+            "Keys kept out of configuration",
+            &[0.9, 0.2, 0.0],
+            &[3, 4],
+            false,
+        ),
+        node(
+            "Machine credential storage",
+            &[0.0, 1.0, 0.0],
+            &[5, 6],
+            false,
+        ),
+        node("Release notes", &[0.0, 0.0, 1.0], &[7, 8], false),
+    ];
+    let vectors: Vec<Vec<f32>> = below.iter().map(|n| n.centroid.clone()).collect();
+    let name = |title: &str| Name {
+        title: title.into(),
+        description: format!("Chats about {title}."),
+    };
+    let proposed = vec![
+        (name("Credentials"), vec![0, 1, 2]),
+        (name("Releases"), vec![3]),
+    ];
+    // The keys are one subject; storage is named with them but is not alike.
+    let same = vec![vec![0, 1, 2]];
+    let joined = siblings::joined(&mut below, proposed, &same, &vectors);
+    assert_eq!(below.len(), 3);
+    assert_eq!(below[0].id, "API keys from the environment");
+    assert_eq!(below[0].children, [0, 1, 2, 3, 4]);
+    assert!(
+        below[0]
+            .named_from
+            .contains("chat-Keys kept out of configuration")
+    );
+    assert_eq!(joined[0].1, [0, 1]);
+    assert_eq!(joined[1].1, [2]);
+    assert_eq!(below[2].id, "Release notes");
 }

@@ -16,7 +16,8 @@ const SOURCES: usize = 6;
 /// at an item, its claim, statement and sources for the chain's check. A
 /// ref of the ending given among `cites` is read as the line when `line`
 /// names neither a line nor an item, and a quote not in the line it names
-/// is read in the one ending line that holds it.
+/// is read in the one ending line that holds it, else as the note item
+/// whose quote holds it, else as the longest run of it the line holds.
 pub(super) fn outcome(
     draft: &DraftOutcome,
     shown: &[(String, &Line)],
@@ -42,7 +43,25 @@ pub(super) fn outcome(
         line = first.trim();
     }
     if let Some(index) = at(line) {
-        let (cited, quote) = located(shown, index, &draft.quote);
+        // A quote no ending line holds may be a note item's: the outcome
+        // then rests on that item, as one shown in no ending line does.
+        let found = located(shown, index, &draft.quote);
+        let holding = found
+            .is_none()
+            .then(|| item_quoting(notes, &draft.quote))
+            .flatten()
+            .filter(|item| Some(item) != request);
+        if let Some(item) = holding {
+            sources.retain(|source| *source != item);
+            sources.insert(0, item);
+            return Err((claim, statement, sources));
+        }
+        let (cited, quote) = found.unwrap_or_else(|| {
+            let named = shown[index].1;
+            let quote = quote::overlap(&named.text, &draft.quote)
+                .map_or_else(|| plain(&draft.quote), str::to_owned);
+            (named, quote)
+        });
         let mut rested: Vec<String> = items_citing(notes, &cited.message_id);
         for source in sources {
             if !rested.contains(&source) {
@@ -78,24 +97,38 @@ pub(super) fn outcome(
 
 /// The ending's line a quote is read in, and the quote as that line's own
 /// words: the line named when it holds them, else the one other line that
-/// does; a quote no line holds stays on the line named, to be refused.
-fn located<'a>(shown: &[(String, &'a Line)], index: usize, quoted: &str) -> (&'a Line, String) {
+/// does; `None` when no line holds them.
+fn located<'a>(
+    shown: &[(String, &'a Line)],
+    index: usize,
+    quoted: &str,
+) -> Option<(&'a Line, String)> {
     let named = shown[index].1;
     if let Some(found) = quote::located(&named.text, quoted) {
-        return (named, found.to_owned());
+        return Some((named, found.to_owned()));
     }
     let holding: Vec<(&Line, &str)> = shown
         .iter()
         .filter_map(|(_, line)| quote::located(&line.text, quoted).map(|found| (*line, found)))
         .collect();
     match holding.as_slice() {
-        [(line, found)] => (line, (*found).to_owned()),
-        _ => (named, plain(quoted)),
+        [(line, found)] => Some((line, (*found).to_owned())),
+        _ => None,
     }
 }
 
+/// The id of the first note item whose own quote holds `quoted`.
+fn item_quoting(notes: &[ChapterNote], quoted: &str) -> Option<String> {
+    notes.iter().find_map(|note| {
+        note.items
+            .iter()
+            .position(|item| quote::located(&item.quote, quoted).is_some())
+            .map(|ordinal| note.item_id(ordinal))
+    })
+}
+
 /// The ids of the note items that cite `message`, in order.
-fn items_citing(notes: &[ChapterNote], message: &str) -> Vec<String> {
+pub(super) fn items_citing(notes: &[ChapterNote], message: &str) -> Vec<String> {
     notes
         .iter()
         .flat_map(|note| {

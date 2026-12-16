@@ -4,14 +4,15 @@
 use super::super::cluster;
 use super::super::naming::{Group, Name, ToGroup};
 use super::identity::{Ids, seed, stable};
-use super::{Halt, MERGE, NEIGHBOURHOOD, Node, Steps};
+use super::{COHESION, Halt, MERGE, NEIGHBOURHOOD, Node, Steps, siblings};
 use mash_history::history::TopicRow;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 
-/// Build the level above `below`, of about `target` topics.
+/// Build the level above `below`, of about `target` topics; topics of
+/// `below` the grouping names as one subject are joined first.
 pub(super) async fn level<E, EF, N, G, GF>(
-    below: &[Node],
+    below: &mut Vec<Node>,
     target: usize,
     previous: &[TopicRow],
     ids: &mut Ids,
@@ -34,6 +35,8 @@ where
     );
     // Each broader topic: its name and the indexes of its members below.
     let mut proposed: Vec<(Name, Vec<usize>)> = Vec::new();
+    // Sets of topics below named as one subject.
+    let mut same: Vec<Vec<usize>> = Vec::new();
     for members in &neighbourhoods.members {
         if let [only] = members.as_slice() {
             // A topic alone in its neighbourhood is carried up as it is.
@@ -77,8 +80,14 @@ where
                 .filter_map(|id| index.get(id.as_str()).copied())
                 .collect();
             proposed.push((group.name, children));
+            same.extend(group.same.iter().map(|set| {
+                set.iter()
+                    .filter_map(|id| index.get(id.as_str()).copied())
+                    .collect()
+            }));
         }
     }
+    let proposed = siblings::joined(below, proposed, &same, &vectors);
     let proposed = merge(proposed, steps).await?;
     let mut matched = identities(below, &proposed, previous, ids, depth).into_iter();
     Ok(proposed
@@ -108,6 +117,62 @@ where
             })
         })
         .collect())
+}
+
+/// Topics carried up to the top level beside broader ones, each put under
+/// the broader topic of the top level whose centre is nearest, when it is
+/// as alike to it as one subject's groups are ([`COHESION`]) or as that
+/// topic's least alike member is: a stray at the top is then a member like
+/// the others. One alike to none stays a topic of its own at the top.
+pub(super) fn attach_strays(levels: &mut [Vec<Node>]) {
+    let Some(top) = levels.last_mut() else {
+        return;
+    };
+    if top.iter().all(|node| node.carried) || top.iter().all(|node| !node.carried) {
+        return;
+    }
+    let depth = levels.len() - 1;
+    let (below, above) = levels.split_at_mut(depth);
+    let (Some(below), Some(top)) = (below.last(), above.first_mut()) else {
+        return;
+    };
+    // The least alike member of each broader topic, as the bar to join it.
+    let bars: Vec<Option<f32>> = top
+        .iter()
+        .map(|node| {
+            (!node.carried).then(|| {
+                node.children
+                    .iter()
+                    .map(|child| cluster::dot(&below[*child].centroid, &node.centroid))
+                    .fold(f32::INFINITY, f32::min)
+            })
+        })
+        .collect();
+    let mut attached: Vec<(usize, usize)> = Vec::new();
+    for (stray, node) in top.iter().enumerate().filter(|(_, node)| node.carried) {
+        let best = bars
+            .iter()
+            .enumerate()
+            .filter_map(|(at, bar)| Some((at, (*bar)?)))
+            .map(|(at, bar)| (at, bar, cluster::dot(&node.centroid, &top[at].centroid)))
+            .max_by(|a, b| a.2.total_cmp(&b.2));
+        if let Some((at, bar, similarity)) = best
+            && similarity >= bar.min(COHESION)
+        {
+            attached.push((stray, at));
+        }
+    }
+    for (stray, at) in &attached {
+        let children = top[*stray].children.clone();
+        top[*at].children.extend(children);
+    }
+    let strays: Vec<usize> = attached.iter().map(|(stray, _)| *stray).collect();
+    let mut index = 0;
+    top.retain(|_| {
+        let keep = !strays.contains(&index);
+        index += 1;
+        keep
+    });
 }
 
 /// The ids of the broader topics of more than one member, in order:

@@ -2,10 +2,10 @@
 //! person's first within one budget. Its summary sentences, friction
 //! moments and the person's choices each cite a line of the chapter with
 //! words copied from it; a choice cites the person's own line.
-use super::{To, Written, exchange, fitted, plain, quote, stray, unfinished};
+use super::{To, Written, exchange, fitted, misworded, plain, quote, stray, unfinished};
 use mash_history::store::{PreparedChapter, check_note};
 use mash_llm::Failed;
-use mash_protocol::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
+use mash_protocol::shared::protocol::annotations::{ChoiceKind, ItemKind, Line, NoteItem, Speaker};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -30,12 +30,14 @@ Before saying work was under way, read the line you cite: a line that reports fi
 Say what the agent said or did only from agent lines shown: where the person's lines follow one another with no agent line between, never say the agent answered, agreed, admitted or conceded anything. \
 A number in a statement (files, tests, batches, attempts) is read or counted from the lines themselves, never from how many chapters, lines or messages there are. \
 friction: up to three moments in this chapter where the person met friction or the work stayed stuck: the person had to repeat or rephrase a request, pushed back on or corrected the agent, showed frustration or impatience, or reported a problem the agent's following lines left unanswered; an error the agent failed to fix after more than one attempt; a wrong approach undone. \
-Not friction: a slip the agent noticed and fixed at once (a typo, a command run again, a missing import added, a test fixed on the next try), a routine wait for a build or check, a clarifying question, a question left open or a decision still to make, the person correcting their own typo or slip, the person refining a design, adding scope or asking for the next task. Give none when it went smoothly; never invent friction. \
+Not friction: a slip the agent noticed and fixed at once (a typo, a command run again, a missing import added, a test fixed on the next try), a routine wait for a build or check, a plain question the person asked (\"should we …?\", \"is this normal?\"), a clarifying question, a question left open or a decision still to make, the person correcting their own typo or slip, the person refining a design, adding scope or asking for the next task. Give none when it went smoothly; never invent friction. \
+A friction statement says only what its cited line shows: never that the person asked again, repeated a request or did something a second or fifth time unless the lines show each time; a count is counted from the lines. \
 choices: up to four choices the person made or confirmed in this chapter between real alternatives. kind is design (how something should look, read or behave for its users), technology (a language, library, tool, service or platform chosen or turned down) or process (how the work is done: steps before a release, checks, order, conventions). subject names what the choice is about in 2 to 40 characters, such as PostgreSQL or release checks. \
 A choice is the person's: cite the person's own line (by person) where they pick, approve or turn down one option among alternatives, and name only what that line picks. An agent's plan, proposal or recommendation is never the person's choice unless the person's own line picks that option from it; a bare approval of a whole plan (\"go ahead\", \"yes\") is not a choice of each of its parts. \
-Not a choice: a plain request for work, a question, an observation or a hypothetical the person explored, setup text or a role prompt pasted into the chat, standing instructions such as an AGENTS.md, a dispatch or routine instruction a program sends a worker, or an automated message. Give none when there are none. \
+Not a choice: a plain request for work, a plain question (\"should we …?\", \"is this normal?\"), which picks nothing, an observation or a hypothetical the person explored, setup text or a role prompt pasted into the chat, standing instructions such as an AGENTS.md, a dispatch or routine instruction a program sends a worker, or an automated message. Give none when there are none. \
 Every item: line is a ref from the input, and quote copies 3 to 160 characters of that line's text exactly, from one line of it, enough to show the item, with no ellipsis. Give each item once. \
-Every statement is one whole plain sentence of 10 to 200 characters in the past tense, about the work, never about the person's skill or character: no markdown, links, line breaks or refs such as m3, and no credentials, long paths or long quotes.";
+Every statement is one whole plain sentence of 10 to 200 characters in English alone, in the past tense, about the work, never about the person's skill or character: no markdown, links, line breaks or refs such as m3, no translation, and no credentials, long paths or long quotes. \
+Call the person \"the person\" (they, them): never state or imply the person's or anyone's gender, age or other personal attributes the chat does not state.";
 
 /// The reply. Its texts have no longest length in the schema: a service held
 /// to one cuts a sentence off there, so the checks ask for a shorter one.
@@ -124,14 +126,7 @@ fn check(
     };
     let item = |kind: ItemKind, statement: String, line: &str, quoted: String| {
         let (message_id, by) = resolve(line);
-        // A quote that differs from its line only in punctuation, case or an
-        // ellipsis is kept as the line's own words.
-        let quoted = prepared
-            .dialogue
-            .iter()
-            .find(|shown| shown.message_id == message_id)
-            .and_then(|shown| quote::located(&shown.text, &quoted))
-            .map_or(quoted, str::to_owned);
+        let (message_id, by, quoted) = cited(prepared, (message_id, by), quoted);
         NoteItem {
             kind,
             statement: fitted(&statement),
@@ -198,6 +193,7 @@ fn check(
         let field = format!("{name}[{index}]");
         problems.extend(unfinished(&field, &item.statement));
         problems.extend(stray(&field, &item.statement));
+        problems.extend(misworded(&format!("{field}.statement"), &item.statement));
         if item.statement.contains(';') {
             problems.push(format!(
                 "{field}.statement: state one event, without a semicolon; write another item for the next event, citing its own line."
@@ -212,10 +208,48 @@ fn check(
     }
 }
 
+/// Where an item's quote is: the line named, its words as that line has
+/// them when they differ only in punctuation, case or an ellipsis; else the
+/// one other line of the chapter that holds them, which the item cites
+/// instead; else the longest run of them the line named holds. A quote
+/// found nowhere is left as it was, to be refused.
+fn cited(
+    prepared: &PreparedChapter,
+    (message_id, by): (String, Speaker),
+    quoted: String,
+) -> (String, Speaker, String) {
+    let named = prepared
+        .dialogue
+        .iter()
+        .find(|shown| shown.message_id == message_id);
+    if let Some(found) = named.and_then(|shown| quote::located(&shown.text, &quoted)) {
+        return (message_id, by, found.to_owned());
+    }
+    let holding: Vec<(&Line, &str)> = prepared
+        .section
+        .lines
+        .iter()
+        .filter_map(|shown| {
+            let full = prepared
+                .dialogue
+                .iter()
+                .find(|line| line.message_id == shown.message_id)?;
+            quote::located(&full.text, &quoted).map(|found| (full, found))
+        })
+        .collect();
+    if let [(line, found)] = holding.as_slice() {
+        return (line.message_id.clone(), line.by, (*found).to_owned());
+    }
+    match named.and_then(|shown| quote::overlap(&shown.text, &quoted)) {
+        Some(found) => (message_id, by, found.to_owned()),
+        None => (message_id, by, quoted),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mash_protocol::shared::protocol::annotations::{Line, Section};
+    use mash_protocol::shared::protocol::annotations::Section;
 
     fn prepared() -> PreparedChapter {
         let line = |id: &str, by, text: &str| Line {
@@ -269,12 +303,42 @@ mod tests {
         let items = check(agent_choice, &refs, &prepared).unwrap();
         assert_eq!(items.len(), 1);
         assert!(matches!(items[0].kind, ItemKind::Sentence));
+        // A line never shown is read as the one line holding its quote.
         let invented: Draft = serde_json::from_value(serde_json::json!({
             "summary": [{"statement": "The person asked for a dark settings page.", "line": "m9", "quote": "dark settings page"}],
             "friction": [], "choices": [],
         }))
         .unwrap();
+        let items = check(invented, &refs, &prepared).unwrap();
+        assert_eq!(items[0].message_id, "p1");
+        let invented: Draft = serde_json::from_value(serde_json::json!({
+            "summary": [{"statement": "The person asked for a dark settings page.", "line": "m9", "quote": "a light settings page"}],
+            "friction": [], "choices": [],
+        }))
+        .unwrap();
         assert!(check(invented, &refs, &prepared).is_err());
+        // A quote of another line is read there; one the line holds in
+        // part keeps the part it holds.
+        let elsewhere: Draft = serde_json::from_value(serde_json::json!({
+            "summary": [{"statement": "The build failed twice on an import.", "line": "m1", "quote": "failed twice on a missing import"}],
+            "friction": [{"statement": "The person asked for Svelte on the page", "line": "m1", "quote": "Add a dark settings page, and use Svelte for all of it"}],
+            "choices": [],
+        }))
+        .unwrap();
+        let items = check(elsewhere, &refs, &prepared).unwrap();
+        assert_eq!(
+            (items[0].message_id.as_str(), items[0].quote.as_str()),
+            ("a1", "failed twice on a missing import")
+        );
+        assert_eq!(
+            items[1].quote,
+            "Add a dark settings page, and use Svelte for"
+        );
+        // A friction statement missing its full stop is given one.
+        assert_eq!(
+            items[1].statement,
+            "The person asked for Svelte on the page."
+        );
     }
 
     #[test]
