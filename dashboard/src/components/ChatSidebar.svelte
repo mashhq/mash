@@ -218,7 +218,7 @@ const projectSessions = $derived.by(() => {
   {#if chapters.data?.chapters.length}
     <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
   {/if}
-  <ChatAnnotation annotation={annotation.data?.annotation} topics={annotation.data?.topics} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
+  <ChatAnnotation annotation={annotation.data?.annotation} topics={annotation.data?.topics} subjects={annotation.data?.subjects} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
   {#if settings.data?.editable && chat}<LeaveOutChat {id} node={chat.machine ?? machine} />{/if}
   {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />

@@ -556,6 +556,35 @@ to one `topic_level` or to `topic_top`. Any query's selection takes `topics`,
 topic IDs at any level. The `coverage` field `topic_hierarchy` says how many
 chats' phrases are placed.
 
+### Subjects
+
+Choices name their subject as the chat put it: "pg" in one chat, "Postgres"
+in another, "PostgreSQL 19" in a third. The same run merges these spellings
+into **subjects**, one per thing, with a canonical name: Mash embeds each
+spelling, splits them into neighbourhoods of similar ones, and the annotation
+service puts together those in a neighbourhood that name the same thing,
+never things that are only related (PostgreSQL and MySQL, Svelte and
+SvelteKit). A new spelling joins the subject of the same spelling, or of a
+nearly identical one, without a request; subjects are merged again when
+topics would be regrouped, and keep their identity and name while they keep
+most of their mentions. The estimate says what merging adds, and **Notes on
+this chat** shows a choice's subject by its canonical name with the chat's
+own spelling beside it. Forgetting a chat clears the name of every subject
+whose merging was shown its spellings.
+
+In SQL, `subjects` has one row per subject with its canonical name in
+`subject`, the selected `chats` and `mentions`, and its spellings in
+`variants`; `chat_subjects` has each chat's subjects; `subject_mentions` has
+each mention as spelled. For the technologies you lean on:
+
+```sql
+SELECT subject, count(*) AS chats
+FROM chat_subjects GROUP BY subject_id, subject ORDER BY chats DESC
+```
+
+The `coverage` field `subjects` says how many chats' choice subjects are
+merged.
+
 ## Where Insights runs
 
 SQL runs in the Mash server, so most of Insights works as soon as the service
@@ -909,7 +938,7 @@ overlap, so add them up per chat, or merge them again for wall-clock time.
 `coverage` says how much of the selection a derived or annotated field
 covers: one row per chat and `field` (`sessions`, `activity_spans`,
 `programs`, `references`, `annotations`, `chapter_notes`, `topics`,
-`topic_hierarchy`) with `state` `current`, `stale` (an
+`topic_hierarchy`, `subjects`) with `state` `current`, `stale` (an
 older rule derived it, or the chat changed since it was annotated, or its
 topic phrases wait to be placed),
 `missing` (not derived or annotated yet), or for annotations `failed` or

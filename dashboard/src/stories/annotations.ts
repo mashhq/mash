@@ -1,6 +1,6 @@
 // Made-up annotations, estimates and runs for stories, in the demo's world
 // (the sign-in chat of the storefront). A story never shows real chats.
-import type { Annotation, ChatTopic, Estimate, Run } from "../lib/annotations";
+import type { Annotation, ChatSubject, ChatTopic, Estimate, Run } from "../lib/annotations";
 import type { Background } from "../lib/background";
 
 /** What annotating a month of chats would send. */
@@ -182,4 +182,9 @@ export function storyChatTopics(): ChatTopic[] {
     },
     { phrase: "clock skew tests" },
   ];
+}
+
+/** The subject the sign-in chat's library choice was merged into. */
+export function storyChatSubjects(): ChatSubject[] {
+  return [{ variant: "jose", id: "5e6f7a8b9c0d1e2f", title: "jose JWT library" }];
 }

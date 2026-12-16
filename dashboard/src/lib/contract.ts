@@ -1721,6 +1721,11 @@ export interface components {
             /** @description The revision the correction wrote. */
             revision: string;
             /**
+             * @description The subjects of its choices, each with the subject it was merged
+             *     into, while that annotation is current.
+             */
+            subjects?: components["schemas"]["ChatSubject"][];
+            /**
              * @description The chat's summary written over those notes, sentence by sentence
              *     with the note items each rests on, while the chapters it was written
              *     for stand.
@@ -1834,6 +1839,8 @@ export interface components {
             selected: number;
             /** @description The host of the model service the chats' dialogue would be sent to. */
             service: string;
+            /** @description The same for the subjects of the chats' choices. */
+            subjects?: components["schemas"]["TopicsEstimate"] | null;
             /**
              * Format: uint64
              * @description Chats a run would send to the model service.
@@ -2827,6 +2834,11 @@ export interface components {
             chapters?: components["schemas"]["ChapterNote"][];
             chat_id: string;
             /**
+             * @description The subjects of its choices, each with the subject it was merged
+             *     into, while that annotation is current.
+             */
+            subjects?: components["schemas"]["ChatSubject"][];
+            /**
              * @description The chat's summary written over those notes, sentence by sentence
              *     with the note items each rests on, while the chapters it was written
              *     for stand.
@@ -3044,6 +3056,15 @@ export interface components {
             role?: string | null;
             /** @description The parent's tool call that started it, when recorded. */
             spawn_call_id?: string | null;
+        };
+        /**
+         * @description A choice's subject as a chat's annotation spelled it, and the subject it
+         *     was merged into, with its canonical name, once it was.
+         */
+        ChatSubject: {
+            id?: string | null;
+            title?: string | null;
+            variant: string;
         };
         /**
          * @description One topic phrase of a chat, and where it was placed: the broadest topic
@@ -7071,6 +7092,20 @@ export interface components {
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
         };
+        /** @description A subject: the spellings of choices' subjects that name one thing. */
+        Subject: {
+            /**
+             * Format: uint64
+             * @description Selected chats naming it, how often, and its spellings.
+             */
+            chats: number;
+            id: string;
+            /** Format: uint64 */
+            mentions: number;
+            /** @description Absent while it is unnamed. */
+            title?: string | null;
+            variants: string[];
+        };
         /** @description The chat to summarize. */
         SummarizeRequest: {
             id: string;
@@ -7346,9 +7381,20 @@ export interface components {
         TopicAlgorithm: "nmf" | "lda" | "bertopic";
         /** @description What something is about, from the fixed list of topic icons. */
         TopicIcon: "database" | "hard-drives" | "table" | "cloud-arrow-up" | "archive" | "lock" | "key" | "shield-check" | "rocket" | "git-branch" | "git-commit" | "terminal-window" | "bell" | "flag" | "arrows-clockwise" | "wrench" | "paint-brush" | "layout" | "device-mobile" | "chart-bar" | "sliders-horizontal" | "test-tube" | "bug" | "check-circle" | "lightning" | "gauge" | "heartbeat" | "magnifying-glass" | "funnel" | "book-open" | "pencil-simple" | "chat-text" | "users" | "handshake" | "list-checks" | "question" | "credit-card" | "receipt" | "clock" | "calendar-blank" | "hourglass" | "moon" | "globe" | "plugs-connected" | "package" | "code" | "broom" | "envelope-simple" | "dots-three-circle";
-        /** @description The topics, broadest first. */
+        /** @description The topics, broadest first, and the subjects, most named first. */
         TopicList: {
             status: components["schemas"]["TopicsStatus"];
+            /**
+             * @description How the subjects stand, and the subjects.
+             * @default {
+             *       "phrases": 0,
+             *       "rebuild": false,
+             *       "unplaced": 0
+             *     }
+             */
+            subject_status: components["schemas"]["TopicsStatus"];
+            /** @default [] */
+            subjects: components["schemas"]["Subject"][];
             topics: components["schemas"]["Topic3"][];
         };
         TopicMerge: {
@@ -10922,7 +10968,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The topics, broadest first. */
+            /** @description The topics, broadest first, and the subjects, most named first. */
             200: {
                 headers: {
                     [name: string]: unknown;

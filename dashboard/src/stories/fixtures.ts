@@ -409,6 +409,7 @@ export function storyRunChapters(): ChatChapters {
 export {
   storyAnnotation,
   storyBackground,
+  storyChatSubjects,
   storyChatTopics,
   storyEstimate,
   storyRun,

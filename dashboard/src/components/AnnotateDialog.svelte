@@ -1,7 +1,14 @@
 <script lang="ts">
 import * as Dialog from "$lib/components/ui/dialog";
 import { Switch } from "$lib/components/ui/switch";
-import { blocked, type Estimate, estimateLine, groupsTopics, topicsLine } from "../lib/annotations";
+import {
+  blocked,
+  type Estimate,
+  estimateLine,
+  groupsTopics,
+  subjectsLine,
+  topicsLine,
+} from "../lib/annotations";
 
 // The estimate before an annotation run: what would be sent to which model
 // service and about what it costs, with what is skipped. Nothing is sent
@@ -43,6 +50,7 @@ const refused = $derived(estimate ? blocked(estimate) : undefined);
     {:else if estimate}
       <p class="an-e">{estimateLine(estimate)}</p>
       {#if topicsLine(estimate)}<p class="an-q">{topicsLine(estimate)}</p>{/if}
+      {#if subjectsLine(estimate)}<p class="an-q">{subjectsLine(estimate)}</p>{/if}
       <p class="an-q">Model <code>{estimate.model}</code>. Each chat's dialogue is sent once, masked; nothing is retried.</p>
       {#if estimate.failed_before}
         <label class="an-r"><Switch bind:checked={retry} aria-label="Send the chats that failed before again" /><span>Send the {estimate.failed_before.toLocaleString()} that failed before again</span></label>

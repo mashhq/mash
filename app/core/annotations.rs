@@ -113,6 +113,12 @@ pub(super) async fn execute(
                 topic.title = topic.title.as_deref().map(|text| output.text(text));
                 topic.description = topic.description.as_deref().map(|text| output.text(text));
             }
+            for subject in &mut found.subjects {
+                subject.title = subject.title.as_deref().map(|text| output.text(text));
+                for variant in &mut subject.variants {
+                    *variant = output.text(variant);
+                }
+            }
             Response::Topics(found)
         }
         Request::Correct(mut correct) => {
@@ -177,6 +183,10 @@ fn masked(configuration: &ResolvedConfig, mut found: ChatAnnotation) -> ChatAnno
     }
     for sentence in &mut found.summary {
         sentence.statement = output.text(&sentence.statement);
+    }
+    for subject in &mut found.subjects {
+        subject.variant = output.text(&subject.variant);
+        subject.title = subject.title.as_deref().map(|title| output.text(title));
     }
     for topic in &mut found.topics {
         topic.phrase = output.text(&topic.phrase);

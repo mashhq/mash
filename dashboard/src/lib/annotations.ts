@@ -19,6 +19,7 @@ export type Correction = Wire["AnnotationCorrection"];
 /** A chat's latest notes and the topics its topic phrases fall under. */
 export type Notes = Answer<"/api/annotations/chat">;
 export type ChatTopic = Wire["ChatTopic"];
+export type ChatSubject = Wire["ChatSubject"];
 
 /** What to annotate: a prepared report's chats, or chats named one by one. */
 export type Target =
@@ -216,9 +217,17 @@ export function estimateLine(estimate: Estimate): string {
   return skipped.length ? `${sent} · ${skipped.join(", ")}` : sent;
 }
 
-/** Whether a run would build the group's topics again. */
+/** Whether a run would build the group's topics or subjects again. */
 export function groupsTopics(estimate: Estimate): boolean {
-  return estimate.topics?.rebuild === true && estimate.topics.unavailable == null;
+  return [estimate.topics, estimate.subjects].some(
+    (part) => part?.rebuild === true && part.unavailable == null,
+  );
+}
+
+/** The subject a choice's spelling was merged into, when it was named otherwise. */
+export function subjectName(subjects: readonly ChatSubject[] | undefined, spelled: string): string {
+  const title = subjects?.find((subject) => subject.variant === spelled)?.title;
+  return title && title !== spelled ? title : "";
 }
 
 /**
@@ -235,6 +244,13 @@ export function topicsLine(estimate: Estimate): string {
   if (topics.expected > 0 || topics.unplaced > 0)
     return "New topic phrases join the topics there are, without a request.";
   return "";
+}
+
+/** What a run does of subjects: merging their spellings again, with requests. */
+export function subjectsLine(estimate: Estimate): string {
+  const subjects = estimate.subjects;
+  if (!subjects?.rebuild || subjects.unavailable) return "";
+  return `And merges the spellings of your choices' subjects (pg, Postgres) into one name each: ${count(subjects.requests, "request")}, ${tokens(subjects.input_tokens + subjects.output_tokens)}, included above.`;
 }
 
 /** Why the estimate cannot be started, if it cannot. */

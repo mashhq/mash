@@ -459,8 +459,28 @@ joined; its tokens are in the estimate's totals and its numbers in the token.
 | --- | --- |
 | `POST /v1/topics` | The topics of the chats a `scope` selects on `nodes` (all by default), broadest first, through the `topics` view, with `status`: phrases, unplaced, whether the next run rebuilds, why the service cannot embed. |
 
-`annotations/chat` carries the chat's kept phrases with their topic paths
-while its annotation is current. The analytical views are `topics`,
+Subjects use the same tables with `kind = 'subject'` (one level, no
+parent; ids, hierarchy row and placements per kind) and the same update at
+the run's end: the subjects of choices (`annotation_facts` facet `choice`)
+are spellings, compared lower-cased with spaces collapsed
+(`subjects::spelling`). A new spelling joins the subject of the same
+spelling, else of the nearest placed spelling at least 0.9 alike
+(`subjects::JOIN`); rebuild triggers are those of topics. A rebuild
+(`topics/subjects.rs`) embeds the distinct spellings, splits them into
+neighbourhoods of about 40 by k-means and sends each neighbourhood of more
+than one spelling to the service (`topics/merging.rs`), which returns
+groups of spellings naming the same thing with a canonical title, every
+spelling in one group and titles distinct; a spelling alone is its own
+subject, named as spelled, unasked. Groups titled alike across
+neighbourhoods are one subject. Ids and names are kept as for base topics;
+`named_from` holds the chats of every spelling in the neighbourhood the
+merge was shown. A merge reply that still fails stops the subjects' rebuild.
+The estimate's `subjects` bounds it as one request per 40 mentions. Views:
+`subjects`, `chat_subjects`, `subject_mentions`; coverage `subjects`.
+
+`annotations/chat` carries the chat's kept phrases with their topic paths,
+and its choice subjects with the subjects they were merged into, while its
+annotation is current. The analytical views are `topics`,
 `chat_topics` and `topic_phrases`; selections take `topics`, and coverage
 has `topic_hierarchy`. The builder's `chat_topics` grain and selections by
 topics are not offered to clients before protocol 5. The dashboard relays

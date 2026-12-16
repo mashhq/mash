@@ -8,6 +8,8 @@ import {
   label,
   runLine,
   serviceLine,
+  subjectName,
+  subjectsLine,
   tokens,
   topicChoices,
   topicPath,
@@ -120,6 +122,21 @@ describe("topics", () => {
     expect(blocked(storyEstimate({ to_annotate: 0, excluded: 0 }))).toBe(
       "Every chat is already annotated.",
     );
+  });
+  it("say when subjects are merged, and name a choice's subject", () => {
+    expect(subjectsLine(storyEstimate())).toBe("");
+    expect(subjectsLine(storyEstimate({ subjects: grouping }))).toBe(
+      "And merges the spellings of your choices' subjects (pg, Postgres) into one name each: 2 requests, about 4k tokens, included above.",
+    );
+    const only = storyEstimate({ to_annotate: 0, excluded: 0, subjects: grouping });
+    expect(blocked(only)).toBeUndefined();
+    const subjects = [
+      { variant: "pg", id: "a", title: "PostgreSQL" },
+      { variant: "Redis", title: "Redis" },
+    ];
+    expect(subjectName(subjects, "pg")).toBe("PostgreSQL");
+    expect(subjectName(subjects, "Redis")).toBe("");
+    expect(subjectName(undefined, "pg")).toBe("");
   });
   it("name a phrase's place and each topic by its path", () => {
     expect(topicPath(storyChatTopics(), "mobile sign-in tokens")).toBe(

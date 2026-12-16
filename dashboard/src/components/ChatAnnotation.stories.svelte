@@ -2,7 +2,7 @@
 import { defineMeta } from "@storybook/addon-svelte-csf";
 import Case from "../stories/Case.svelte";
 import Cases from "../stories/Cases.svelte";
-import { storyAnnotation, storyChatTopics } from "../stories/fixtures";
+import { storyAnnotation, storyChatSubjects, storyChatTopics } from "../stories/fixtures";
 import ChatAnnotation from "./ChatAnnotation.svelte";
 
 // Beside a chat: the notes a model wrote of it, each leading to the message
@@ -23,7 +23,7 @@ const { Story } = defineMeta({
 
 <Story name="Open" />
 
-<Story name="With its topics" args={{ topics: storyChatTopics() }} />
+<Story name="With its topics and subjects" args={{ topics: storyChatTopics(), subjects: storyChatSubjects() }} />
 
 <Story name="Correcting the outcome" args={{ oncorrect: () => {}, menu: 1 }} />
 

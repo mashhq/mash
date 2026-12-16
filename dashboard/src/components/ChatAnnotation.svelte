@@ -22,6 +22,7 @@ import Icon from "$lib/components/Icon.svelte";
 import * as DropdownMenu from "$lib/components/ui/dropdown-menu";
 import {
   type Annotation,
+  type ChatSubject,
   type ChatTopic,
   type Correction,
   type Fact,
@@ -29,12 +30,14 @@ import {
   goals,
   label,
   outcomes,
+  subjectName,
   topicPath,
 } from "../lib/annotations";
 
 let {
   annotation,
   topics: grouped,
+  subjects,
   open = false,
   messageHref,
   action,
@@ -46,6 +49,8 @@ let {
   annotation: Annotation | null | undefined;
   /** Where its topic phrases were grouped, when they were. */
   topics?: readonly ChatTopic[] | undefined;
+  /** The subjects its choices' spellings were merged into. */
+  subjects?: readonly ChatSubject[] | undefined;
   /** Whether the notes start open; the reader opens them otherwise. */
   open?: boolean;
   /** Where a cited message is shown, opened and marked. */
@@ -69,13 +74,18 @@ const outcome = $derived(annotation ? facts(annotation, "outcome")[0] : undefine
 const friction = $derived(annotation ? facts(annotation, "friction") : []);
 const choices = $derived(annotation ? facts(annotation, "choice") : []);
 const topics = $derived(annotation ? facts(annotation, "topic") : []);
+/** A choice's subject, with the subject it was merged into when that is named otherwise. */
+const choiceSubject = (spelled: string): string => {
+  const merged = subjectName(subjects, spelled);
+  return merged ? `${merged} (${spelled})` : spelled;
+};
 const named = (fact: Fact): string =>
   fact.claim.facet === "goal"
     ? label(fact.claim.category)
     : fact.claim.facet === "outcome"
       ? label(fact.claim.value)
       : fact.claim.facet === "choice"
-        ? `${label(fact.claim.kind)} · ${fact.claim.subject}`
+        ? `${label(fact.claim.kind)} · ${choiceSubject(fact.claim.subject)}`
         : fact.claim.facet === "topic"
           ? topicPath(grouped, fact.claim.phrase)
           : "";
