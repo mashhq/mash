@@ -118,7 +118,9 @@ def test_saved_methods_merge_by_shape_and_are_found_by_phrasing(
     )
     assert [held.id for held in found.methods] == ["1" * 32]
     listed = keep(
-        MethodsRequest(operation="question_methods", request=ListMethods(action="list")),
+        MethodsRequest(
+            operation="question_methods", request=ListMethods(action="list")
+        ),
         tmp_path,
     )
     assert len(listed.methods) == 2
