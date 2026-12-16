@@ -47,6 +47,11 @@ impl IndexResponse {
     pub(in crate::core) fn needs_retry(&self) -> bool {
         self.summary.incomplete_scans > 0
     }
+
+    /// What the pass scanned and delivered.
+    pub fn into_summary(self) -> mash_protocol::delivery::scan::Summary {
+        self.summary
+    }
 }
 
 pub use crate::views::diagnostics::{SearchMode, SearchResponse};

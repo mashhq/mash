@@ -1,11 +1,11 @@
-use crate::provider::Provider;
+use mash_app::provider::Provider;
 use std::fs;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]
 async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
-    use crate::core::{IndexRequest, Operation, Paths, Request, Response};
-    use crate::search_results::{Results, SearchUnit};
+    use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
+    use mash_app::search_results::{Results, SearchUnit};
     for fixture in [
         include_str!("../../../../../fixtures/codex-native-lifecycle-only-0.159.2.jsonl"),
         include_str!("../../../../../fixtures/codex-native-migration-0.159.2.jsonl"),
@@ -37,17 +37,17 @@ async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
             config: Some(config),
             models_dir: Some(models),
         };
-        crate::core::execute(Request {
+        mash_app::core::execute(Request {
             paths: paths.clone(),
             operation: Operation::Index(IndexRequest::default()),
         })
         .await
         .unwrap();
         for unit in [SearchUnit::Messages, SearchUnit::Chats] {
-            let Response::Search(response) = crate::core::execute(Request {
+            let Response::Search(response) = mash_app::core::execute(Request {
                 paths: paths.clone(),
                 operation: Operation::Search {
-                    fusion: crate::views::config::FusionOverrides::default(),
+                    fusion: mash_app::views::config::FusionOverrides::default(),
                     ranking: None,
                     vector_search: None,
                     diagnostics: false,
@@ -56,10 +56,10 @@ async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
                     limit: Some(5),
                     offset: 0,
                     unit: Some(unit),
-                    filters: Box::new(crate::search_filter::Selection {
+                    filters: Box::new(mash_app::search_filter::Selection {
                         provider: vec![Provider::Codex],
                         project: vec!["/synthetic/mash".into()],
-                        role: vec![crate::role::Role::User],
+                        role: vec![mash_app::role::Role::User],
                         ..Default::default()
                     }),
                 },
@@ -84,7 +84,7 @@ async fn core_retrieves_native_codex_completed_and_mixed_dialogue() {
                     threads[0].matches[0].message_id.clone()
                 }
             };
-            let Response::View(view) = crate::core::execute(Request {
+            let Response::View(view) = mash_app::core::execute(Request {
                 paths: paths.clone(),
                 operation: Operation::View {
                     id,

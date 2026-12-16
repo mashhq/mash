@@ -1,10 +1,10 @@
-use crate::provider::Provider;
+use mash_app::provider::Provider;
 use mash_silver::test_support::copilot::{fixture, write};
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]
 async fn core_retrieves_native_copilot_prose_with_real_models() {
-    use crate::core::{IndexRequest, Operation, Paths, Request, Response};
+    use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
     let dir = tempfile::tempdir().unwrap();
     let history = dir.path().join("events.jsonl");
     write(&history, &fixture());
@@ -31,17 +31,17 @@ async fn core_retrieves_native_copilot_prose_with_real_models() {
         config: Some(config),
         models_dir: Some(models),
     };
-    crate::core::execute(Request {
+    mash_app::core::execute(Request {
         paths: paths.clone(),
         operation: Operation::Index(IndexRequest::default()),
     })
     .await
     .unwrap();
     for query in ["cbioportal importer", "structural variants"] {
-        let Response::Search(search) = crate::core::execute(Request {
+        let Response::Search(search) = mash_app::core::execute(Request {
             paths: paths.clone(),
             operation: Operation::Search {
-                fusion: crate::views::config::FusionOverrides::default(),
+                fusion: mash_app::views::config::FusionOverrides::default(),
                 ranking: None,
                 vector_search: None,
                 diagnostics: false,
@@ -49,8 +49,8 @@ async fn core_retrieves_native_copilot_prose_with_real_models() {
                 intent: None,
                 limit: Some(5),
                 offset: 0,
-                unit: Some(crate::search_results::SearchUnit::Chats),
-                filters: Box::new(crate::search_filter::Selection {
+                unit: Some(mash_app::search_results::SearchUnit::Chats),
+                filters: Box::new(mash_app::search_filter::Selection {
                     provider: vec![Provider::Copilot],
                     ..Default::default()
                 }),
@@ -60,7 +60,7 @@ async fn core_retrieves_native_copilot_prose_with_real_models() {
         .unwrap() else {
             panic!("search")
         };
-        let crate::search_results::Results::Chats(threads) = search.results else {
+        let mash_app::search_results::Results::Chats(threads) = search.results else {
             panic!("chats")
         };
         assert_eq!(threads.len(), 1, "{query}");

@@ -1,4 +1,4 @@
-use crate::provider::Provider;
+use mash_app::provider::Provider;
 use mash_silver::{
     cursor::Format,
     test_support::cursor::{fixture, path},
@@ -7,7 +7,7 @@ use mash_silver::{
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]
 async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project_filters() {
-    use crate::core::{IndexRequest, Operation, Paths, Request, Response};
+    use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
     for format in [Format::Agent, Format::Ide] {
         let dir = tempfile::tempdir().unwrap();
         let (path, _connection) = match format {
@@ -48,7 +48,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
             config: Some(config.clone()),
             models_dir: Some(models),
         };
-        crate::core::execute(Request {
+        mash_app::core::execute(Request {
             paths: paths.clone(),
             operation: Operation::Index(IndexRequest::default()),
         })
@@ -56,13 +56,13 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
         .unwrap();
         for query in ["cbioportal importer", "structural variants"] {
             for unit in [
-                crate::search_results::SearchUnit::Chats,
-                crate::search_results::SearchUnit::Messages,
+                mash_app::search_results::SearchUnit::Chats,
+                mash_app::search_results::SearchUnit::Messages,
             ] {
-                let Response::Search(response) = crate::core::execute(Request {
+                let Response::Search(response) = mash_app::core::execute(Request {
                     paths: paths.clone(),
                     operation: Operation::Search {
-                        fusion: crate::views::config::FusionOverrides::default(),
+                        fusion: mash_app::views::config::FusionOverrides::default(),
                         ranking: None,
                         vector_search: None,
                         diagnostics: false,
@@ -71,7 +71,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                         limit: Some(5),
                         offset: 0,
                         unit: Some(unit),
-                        filters: Box::new(crate::search_filter::Selection {
+                        filters: Box::new(mash_app::search_filter::Selection {
                             provider: vec![Provider::Cursor],
                             project: vec!["/work/cbioportal".into()],
                             repository: if format == Format::Ide {
@@ -88,11 +88,11 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
                     panic!("search")
                 };
                 match response.results {
-                    crate::search_results::Results::Chats(threads) => {
+                    mash_app::search_results::Results::Chats(threads) => {
                         assert_eq!(threads.len(), 1);
                         assert_eq!(threads[0].provider, Provider::Cursor);
                     }
-                    crate::search_results::Results::Messages(messages) => {
+                    mash_app::search_results::Results::Messages(messages) => {
                         assert!(!messages.is_empty());
                         assert!(messages.iter().all(|m| m.provider == Provider::Cursor));
                     }

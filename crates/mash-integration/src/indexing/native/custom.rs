@@ -1,6 +1,6 @@
 //! SDK-produced files across ingestion, search, replacement and forgetting.
 use super::*;
-use crate::shared::protocol;
+use mash_app::shared::protocol;
 use std::{fs, io::Write, time::Instant};
 
 const SNAPSHOT: &str = include_str!("../../../../../exporter/tests/fixtures/snapshot.json");
@@ -28,17 +28,17 @@ async fn search(fixture: &Fixture, query: &str, exporter: &str) -> protocol::Can
         .search(
             &fixture.service.identity,
             protocol::Search {
-                match_mode: crate::views::matching::Mode::Strict,
+                match_mode: mash_app::views::matching::Mode::Strict,
                 vector_policy: None,
-                intent: crate::views::exact::Intent::ExactMention,
-                unit: crate::search_results::SearchUnit::Messages,
+                intent: mash_app::views::exact::Intent::ExactMention,
+                unit: mash_app::search_results::SearchUnit::Messages,
                 query: query.into(),
-                generation: crate::views::retrieval::default_generation(),
+                generation: mash_app::views::retrieval::default_generation(),
                 vector: Vec::new(),
                 provider: None,
                 days: None,
                 exclude_self: false,
-                filter: Some(crate::search_filter::Filter::Exporter(vec![
+                filter: Some(mash_app::search_filter::Filter::Exporter(vec![
                     exporter.into(),
                 ])),
             },
@@ -83,39 +83,39 @@ async fn native_postgres_custom_sdk_snapshots_preserve_namespaces_coverage_tools
         .analyze(
             &fixture.service.identity,
             std::slice::from_ref(&fixture.service.identity.node_id),
-            &crate::analytics::Query {
+            &mash_app::analytics::Query {
                 nodes: None,
-                selection: Some(crate::analytics::QueryScope {
+                selection: Some(mash_app::analytics::QueryScope {
                     exporters: Some(vec!["reference".into()]),
                     ..Default::default()
                 }),
                 sql: "SELECT count(*) AS messages FROM messages".into(),
                 parameters: BTreeMap::new(),
-                limits: crate::analytics::Limits::default(),
+                limits: mash_app::analytics::Limits::default(),
             },
         )
         .await
         .unwrap();
     assert_eq!(
         result.rows,
-        vec![vec![crate::analytics::Scalar::Integer(4)]]
+        vec![vec![mash_app::analytics::Scalar::Integer(4)]]
     );
     let grouped = fixture.service.store.history().analyze(&fixture.service.identity,
-        std::slice::from_ref(&fixture.service.identity.node_id), &crate::analytics::Query {
+        std::slice::from_ref(&fixture.service.identity.node_id), &mash_app::analytics::Query {
             nodes: None, selection: None,
             sql: "SELECT CASE WHEN c.agent='custom' THEN concat('custom:',split_part(c.id,':',2)) ELSE c.agent END AS agent,count(*) FROM chats c GROUP BY 1 ORDER BY 1".into(),
-            parameters: BTreeMap::new(), limits: crate::analytics::Limits::default(),
+            parameters: BTreeMap::new(), limits: mash_app::analytics::Limits::default(),
         }).await.unwrap();
     assert_eq!(
         grouped.rows,
         vec![
             vec![
-                crate::analytics::Scalar::Text("custom:other".into()),
-                crate::analytics::Scalar::Integer(1)
+                mash_app::analytics::Scalar::Text("custom:other".into()),
+                mash_app::analytics::Scalar::Integer(1)
             ],
             vec![
-                crate::analytics::Scalar::Text("custom:reference".into()),
-                crate::analytics::Scalar::Integer(1)
+                mash_app::analytics::Scalar::Text("custom:reference".into()),
+                mash_app::analytics::Scalar::Integer(1)
             ],
         ]
     );
@@ -193,7 +193,7 @@ async fn native_postgres_custom_sdk_snapshots_preserve_namespaces_coverage_tools
         .store
         .list_chats(
             &fixture.service.identity,
-            crate::chat_catalog::Request {
+            mash_app::chat_catalog::Request {
                 exporter: vec!["reference".into()],
                 ..Default::default()
             },

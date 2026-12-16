@@ -323,7 +323,7 @@ recompiles everything once.
 Each provider-format fixture in `fixtures/` (synthetic, never real history)
 is read by its reader in a snapshot test, and the chat and messages it
 yields are recorded as JSON with [insta](https://insta.rs): Claude and Codex
-in `crates/mash-silver/src/claude` and `crates/mash-silver/src/codex`,
+in `crates/mash-silver/src/native_tests/snapshots`,
 Cursor in `crates/mash-silver/src/cursor`, and Antigravity in
 `crates/mash-silver/src/antigravity`. Message IDs appear as
 their position (`#0`, `#1`, ...), because some providers derive them from the
@@ -437,6 +437,7 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
 | `mash-cli` (`cli/`) | Both command lines: argument parsing and output | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-model` |
+| `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-silver`, `mash-protocol`, `mash-search` |
 | `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, each a few lines over `mash-cli`, the commit stamped into them, the Windows delay-load hook, and the CLI contract tests | `mash-cli` |
 
 The application library is being divided from the bottom up so that an edit recompiles only its
@@ -453,13 +454,19 @@ search result is `ChatMetadata::redact`, next to `ChatMetadata`, not in
 and the like still resolve, through imports in `app/lib.rs`, and
 `crate::silver` re-exports `mash-silver` beside the indexing pipeline.
 
-A test belongs to the highest crate it touches. Adapter tests that index
-through the service stay in `mash-app` under `app/core/indexing/tests/` and use
-public operations; they are why `mash-app` lists `mash-server` as a development
-dependency, beside it rather than below it. The native stack's real upgrade
-test opens the upgraded database with the history store, so `mash-stack` lists
-`mash-history` the same way. Neither reaches the programs: no client crate
-builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
+A test belongs to the highest crate it touches. Tests that index or search
+through `mash-app`'s core against a real service (adapter tests, tracing, the
+relevance matrix) live in `mash-integration`, a test-only crate above both
+`mash-app` and `mash-server`, and use public operations; so `mash-app` needs
+no `mash-server` to test, and an edit to the history store relinks those tests
+and not `mash-app`'s. The one item they need that the core does not otherwise
+publish, a memory save with a chosen bound (`core::save_within`), is `pub`
+only with `mash-app`'s `test-support` feature. The native stack's real
+upgrade test opens the upgraded database with the history store, so
+`mash-stack` lists `mash-history` as a development dependency: it drives a
+dozen private parts of the upgrade (the cluster tools, the job and its hooks,
+the upgrade record) and would need them all published to move. It does not
+reach the programs: no client crate builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
 `mash-silver`, `mash-protocol`, `mash-history`, `mash-stack`, `mash-app`), which
 the crates above enable as a development dependency; an item gated that way is `pub`, since the library is also built
@@ -550,7 +557,21 @@ script are in `mash-artifacts/crate-split/`:
 
 Repeated twice more, the history-store rows were the same before and after
 (35 to 41 s for `mash-app`, 87 to 110 s for `all`): `mash-app`'s tests still
-link `mash-server` (see below), so an edit to the store relinks them. A change
+linked `mash-server`, so an edit to the store relinked them. Moving those
+tests into `mash-integration` (December 2026) ended that. Touching the
+history store (`history/supported.rs`), four samples each, back to back on
+the commits before and after, warm caches, load average 7 to 17, wall-clock
+seconds including `agent-test` (logs and the script in
+`mash-artifacts/crate-split-followups/`):
+
+| `just iterate`, after touching the history store | Before | After |
+| --- | --- | --- |
+| `mash-app` | 93 / 22 / 24 / 20 (median 23) | 15 / 11 / 16 / 16 (median 15.5) |
+| `--package all` | 53 / 39 / 37 / 40 (median 40) | 33 / 30 / 82 / 33 (median 33) |
+
+`mash-app`'s test binary is no longer rebuilt at all, so what remains is
+Clippy rechecking the crates above the store; `--package all` now relinks
+`mash-integration`'s tests in its place. A change
 to `mash-server` no longer recompiles `mash-app` at all, and the optimized
 `mash` is the same size, since the linker already dropped what it did not
 call. In the lower crates the test build is now a few seconds and the rest is
@@ -1286,8 +1307,8 @@ compile, which is why they grew; they run beside the others, so the build ends
 when `mash-app` does. Compiled alone on four processors it takes 65 s, of
 which generating code is 50 s; beside the three crates above it, 145 s.
 
-Dependencies between our crates that could still be removed, and why they
-have not been. Neither shortens a build of everything:
+A dependency between our crates that could still be removed, and why it
+has not been. It would not shorten a build of everything:
 
 - `mash-dash` on `mash-mcp`. The dashboard's console and the assistant run
   the MCP tools in process (`mash_mcp::console`), so the dashboard is compiled
@@ -1296,11 +1317,6 @@ have not been. Neither shortens a build of everything:
   from a console and `mash-cli` handing it the MCP one, with the catalogue's
   tool type still coming from `rmcp` so that `dashboard/openapi.json` does not
   change.
-- `mash-app` on `mash-server`, for its tests that index through a real
-  service (`app/core/indexing/tests/`, `app/observability/tests.rs`). The
-  server no longer depends on `mash-app`, so this is not a cycle, and a change
-  to `mash-app` compiles none of the server; a change to `mash-history` relinks
-  `mash-app`'s tests. Moving those tests above both crates would end that.
 
 The chain from `mash-model` up to `mash-app` is in use at every step:
 `mash-protocol` and `mash-history` name `mash-search`'s views, models,

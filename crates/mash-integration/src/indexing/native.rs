@@ -1,6 +1,6 @@
 //! Provider mutations through the public client and real PostgreSQL service.
-use crate::core::{IndexRequest, Operation, Paths, Request, Response};
-use crate::provider::Provider;
+use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
+use mash_app::provider::Provider;
 use mash_server::test_support::Service;
 use mash_silver::ingestion::Stamp;
 use std::{collections::BTreeMap, path::Path};
@@ -39,15 +39,15 @@ impl Fixture {
         }
     }
 
-    async fn index(&self) -> Result<mash_protocol::delivery::scan::Summary, crate::AppError> {
+    async fn index(&self) -> Result<mash_protocol::delivery::scan::Summary, mash_model::AppError> {
         self.index_with(IndexRequest::default()).await
     }
 
     async fn index_with(
         &self,
         request: IndexRequest,
-    ) -> Result<mash_protocol::delivery::scan::Summary, crate::AppError> {
-        let Response::Index(response) = crate::core::execute(Request {
+    ) -> Result<mash_protocol::delivery::scan::Summary, mash_model::AppError> {
+        let Response::Index(response) = mash_app::core::execute(Request {
             paths: self.paths.clone(),
             operation: Operation::Index(request),
         })
@@ -55,10 +55,10 @@ impl Fixture {
         else {
             panic!("index response")
         };
-        Ok(response.summary)
+        Ok(response.into_summary())
     }
 
-    async fn rows(&self) -> Vec<crate::shared::protocol::MessageRecord> {
+    async fn rows(&self) -> Vec<mash_app::shared::protocol::MessageRecord> {
         let history = self.service.store.history();
         let mut rows = Vec::new();
         for chat in history.chats(&self.service.identity).await.unwrap() {

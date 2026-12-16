@@ -40,11 +40,13 @@ use tokio::time::Instant;
 /// How long a save waits for its session to be published, counted from the
 /// service's first refusal, and how often it reports progress and, while
 /// another process indexes, asks again. The whole save stays under the
-/// shortest tool-call limit agents use (a minute).
+/// shortest tool-call limit agents use (a minute). Public, as
+/// `core::SaveBound` with `core::save_within`, only for `mash-integration`'s
+/// tests, under the `test-support` feature.
 #[derive(Clone, Copy)]
-pub(super) struct Bound {
-    pub(super) total: Duration,
-    pub(super) interval: Duration,
+pub struct Bound {
+    pub total: Duration,
+    pub interval: Duration,
 }
 
 const BOUND: Bound = Bound {
@@ -59,7 +61,7 @@ pub(super) async fn mutate(
     mutate_within(configuration, request, BOUND).await
 }
 
-pub(super) async fn mutate_within(
+pub async fn mutate_within(
     configuration: &ResolvedConfig,
     request: &records::Mutation,
     bound: Bound,

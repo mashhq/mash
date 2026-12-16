@@ -114,8 +114,8 @@ and durable-write ordering are explicit boundaries. See the
 - `crates/mash-search/src/views/materialize.rs` prepares canonical dialogue,
   reuses compatible vectors and performs bounded document writes. Its caller
   owns canonical snapshots and final certification.
-- `app/core/indexing/tests/` exercises native ingestion through real service
-  fixtures. `crates/mash-history/src/qdrant/tests/` covers canonical-to-search recovery.
+- `crates/mash-integration/src/indexing/` exercises native ingestion through
+  `mash-app`'s core against real service fixtures. `crates/mash-history/src/qdrant/tests/` covers canonical-to-search recovery.
   PostgreSQL transaction tests live beside the history code in `mash-history`.
 - `cli/tests/` covers process-level CLI contracts and
   `crates/mash-server/tests/` covers real HTTP service boundaries.

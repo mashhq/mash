@@ -4,7 +4,8 @@
 // service scopes, masks and bounds them. An agent can run the same SQL with
 // `query_analytics`. Times come back as milliseconds, and the page counts
 // days in the home time zone itself. The SQL is in `memory/*.sql`, which the
-// service's own tests check and run (mash-sync, `memory_tests/dashboard.rs`).
+// history store's own tests check and run (`memory_tests/dashboard.rs` in
+// `crates/mash-history/src/history/analytics`).
 import { read } from "./api";
 import { type InsightQuery, type InsightResult, runInsight } from "./insights";
 import confirmations from "./memory/confirmations.sql?raw";

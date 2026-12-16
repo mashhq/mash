@@ -1,5 +1,5 @@
-use super::test_support::Capture;
-use super::*;
+use mash_app::observability::test_support::{self, Capture};
+use mash_app::observability::*;
 use std::sync::{Arc, Mutex};
 use tracing::instrument::WithSubscriber;
 
@@ -13,12 +13,12 @@ async fn qdrant_partial_index_result_is_traced_as_incomplete_without_source_text
     let service = mash_server::test_support::Service::start(directory.path()).await;
     write_configuration(&config, &service, &source);
     let (bytes, dispatcher) = test_support::capture();
-    let result = crate::core::execute(crate::core::Request {
-        paths: crate::core::Paths {
+    let result = mash_app::core::execute(mash_app::core::Request {
+        paths: mash_app::core::Paths {
             config: Some(config.clone()),
             models_dir: None,
         },
-        operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
+        operation: mash_app::core::Operation::Index(mash_app::core::IndexRequest::default()),
     })
     .with_subscriber(dispatcher)
     .await
@@ -57,7 +57,7 @@ async fn concurrent_requests_keep_blocking_spans_and_exclude_dependency_payloads
         async move {
             use tracing::Instrument;
             async {
-                crate::blocking(move || {
+                mash_app::blocking(move || {
                     let _stage = tracing::info_span!("blocking_stage").entered();
                     tracing::info!(outcome = "success", "blocking completed");
                     tracing::info!(target: "reqwest", secret = "credential-canary", "excluded dependency");
@@ -92,13 +92,13 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
     let bytes = Arc::new(Mutex::new(Vec::new()));
     let capture = Capture(bytes.clone());
     let subscriber = subscriber(move || capture.clone());
-    let request = crate::core::Request {
-        paths: crate::core::Paths {
+    let request = mash_app::core::Request {
+        paths: mash_app::core::Paths {
             config: Some(config.clone()),
             models_dir: None,
         },
-        operation: crate::core::Operation::Search {
-            fusion: crate::views::config::FusionOverrides::default(),
+        operation: mash_app::core::Operation::Search {
+            fusion: mash_app::views::config::FusionOverrides::default(),
             ranking: None,
             vector_search: None,
             diagnostics: false,
@@ -106,12 +106,12 @@ async fn failed_core_request_does_not_record_query_filters_paths_or_error_text()
             intent: None,
             limit: Some(5),
             offset: 0,
-            unit: Some(crate::search_results::SearchUnit::Chats),
+            unit: Some(mash_app::search_results::SearchUnit::Chats),
             filters: Box::default(),
         },
     };
     assert!(
-        crate::core::execute(request)
+        mash_app::core::execute(request)
             .with_subscriber(subscriber)
             .await
             .is_err()
@@ -147,13 +147,13 @@ async fn parser_threads_inherit_request_context_without_recording_source_content
     std::fs::write(&source, r#"{"type":"user","sessionId":"parent","uuid":"u1","message":{"role":"user","content":"history-canary"}}"#).unwrap();
     let (bytes, dispatcher) = test_support::capture();
     async {
-        crate::blocking(move || {
+        mash_app::blocking(move || {
             let history = mash_silver::HistorySource::file(&source);
             let mut stamp = history.stamp()?;
             let parsed = mash_silver::parse_source_with_retries(
                 &history,
                 &mut stamp,
-                mash_silver::Parser::Native(crate::provider::Provider::ClaudeCode),
+                mash_silver::Parser::Native(mash_app::provider::Provider::ClaudeCode),
             )?;
             assert_eq!(parsed.chat.unwrap().messages.len(), 1);
             Ok(())
@@ -191,17 +191,17 @@ async fn real_model_index_traces_client_parsing_and_service_inference_without_hi
     let config = directory.path().join("config.toml");
     write_configuration(&config, &service, &source);
     let (bytes, dispatcher) = test_support::capture();
-    let response = crate::core::execute(crate::core::Request {
-        paths: crate::core::Paths {
+    let response = mash_app::core::execute(mash_app::core::Request {
+        paths: mash_app::core::Paths {
             config: Some(config),
             models_dir: None,
         },
-        operation: crate::core::Operation::Index(crate::core::IndexRequest::default()),
+        operation: mash_app::core::Operation::Index(mash_app::core::IndexRequest::default()),
     })
     .with_subscriber(dispatcher)
     .await
     .unwrap();
-    assert!(matches!(response, crate::core::Response::Index(_)));
+    assert!(matches!(response, mash_app::core::Response::Index(_)));
     assert_eq!(
         service
             .store

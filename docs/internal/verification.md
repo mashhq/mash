@@ -246,7 +246,7 @@ regressions. Keep backend-dependent tests explicitly selected, and provide
 `MASH_TEST_MODELS_DIR` only for real-model cases.
 
 ```sh
-just test mash-app --run-ignored ignored-only -E 'test(native_postgres)'
+just test mash-integration --run-ignored only -E 'test(native_postgres)'
 ```
 
 The native tests preserve source replacement, rejected bodies, branch
@@ -261,7 +261,7 @@ fixtures add authentication, process lifecycle and user-entry-point assertions.
 runtime, with the real pinned PostgreSQL, Qdrant, `uv`, Python and locked
 packages rather than stand-ins. The unit tests under `crates/mash-stack/src/native`
 use stand-in programs and never download; this script is what shows the
-pinned builds run. Run it after changing anything under `app/core/stack`,
+pinned builds run. Run it after changing anything under `crates/mash-stack`,
 the pins in `native/release.rs`, the owner process, or the Insights
 installer, and on each platform a pin is added for.
 

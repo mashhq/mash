@@ -10,19 +10,15 @@ pub use mash_silver as silver;
 pub use mash_storage::silver_query;
 
 // View materialization, retrieval models, policies and query-oriented views.
+/// The models and embeddings.
+pub use mash_search::semantic;
+/// Local and shared views.
+pub use mash_search::views;
 pub use mash_storage::chat_catalog;
 pub use mash_storage::search_filter;
 use mash_storage::search_query;
 pub use mash_storage::search_results;
 pub use mash_storage::subagents;
-/// The models and embeddings, with the relevance harness that drives the core.
-pub mod semantic {
-    pub use mash_search::semantic::*;
-    #[cfg(any(test, feature = "test-support"))]
-    pub mod evaluation;
-}
-/// Local and shared views.
-pub use mash_search::views;
 
 // Application composition and infrastructure supporting both layers.
 pub use mash_model::output::{BROKEN_PIPE, write_json};
@@ -31,12 +27,8 @@ pub use mash_model::{attachments, database_error, platform, progress, redaction,
 pub use mash_search::{blocking, config};
 pub mod core;
 pub use mash_llm as model;
-/// Tracing and retrieval measurements; the tests that index through the core live here.
-pub mod observability {
-    pub use mash_search::observability::*;
-    #[cfg(test)]
-    mod tests;
-}
+/// Tracing and retrieval measurements.
+pub use mash_search::observability;
 #[cfg(test)]
 mod progress_tests;
 pub use mash_storage::projects;

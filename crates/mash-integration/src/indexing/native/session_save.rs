@@ -1,8 +1,9 @@
 //! Memory saves citing a session this machine has not published yet: the save
 //! indexes only that session's history, within a bound.
 use super::*;
-use crate::core::session_evidence::{Bound, mutate_within};
-use crate::{ErrorKind, records};
+use mash_app::core::{SaveBound as Bound, save_within as mutate_within};
+use mash_app::records;
+use mash_model::ErrorKind;
 use std::{fs, time::Duration};
 
 const QUOTE: &str = "note that staging resets on Mondays";
@@ -82,8 +83,8 @@ fn save_quoting(session: &str, quote: &str) -> records::Mutation {
 }
 
 impl Fixture {
-    fn configuration(&self) -> crate::config::ResolvedConfig {
-        crate::config::load(self.paths.config.as_deref()).unwrap()
+    fn configuration(&self) -> mash_app::config::ResolvedConfig {
+        mash_app::config::load(self.paths.config.as_deref()).unwrap()
     }
 
     async fn chats(&self) -> Vec<String> {

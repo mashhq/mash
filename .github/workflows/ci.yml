@@ -228,7 +228,7 @@ jobs:
       - run: cargo nextest run --profile ci
       - name: Verify native ingestion against PostgreSQL and Qdrant
         run: >-
-          cargo nextest run -p mash-app --lib --profile ci --run-ignored only
+          cargo nextest run -p mash-integration --lib --profile ci --run-ignored only
           --no-tests fail -j 2
           -E 'test(native_postgres_) or test(qdrant_partial_index_result)'
       - name: Verify PostgreSQL storage, archives and analytical authorization

@@ -1,5 +1,5 @@
 use super::*;
-use crate::message_context::MessageContext;
+use mash_app::message_context::MessageContext;
 use std::{fs, io::Write};
 
 fn transcript(path: &Path, session: &str, rows: &[(&str, Option<&str>, &str)]) {
@@ -58,7 +58,7 @@ async fn native_postgres_claude_copies_reconcile_branches_rewinds_and_source_rem
                 id: root_id.clone()
             }
         );
-        let Response::View(context) = crate::core::execute(Request {
+        let Response::View(context) = mash_app::core::execute(Request {
             paths: fixture.paths.clone(),
             operation: Operation::View {
                 id: row.id.clone(),

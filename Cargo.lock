@@ -2318,7 +2318,6 @@ dependencies = [
  "mash-model",
  "mash-protocol",
  "mash-search",
- "mash-server",
  "mash-silver",
  "mash-stack",
  "mash-storage",
@@ -2431,6 +2430,27 @@ dependencies = [
  "sqlx",
  "tempfile",
  "tokio",
+ "tracing",
+]
+
+[[package]]
+name = "mash-integration"
+version = "0.4.2"
+dependencies = [
+ "hex",
+ "mash-app",
+ "mash-model",
+ "mash-protocol",
+ "mash-search",
+ "mash-server",
+ "mash-silver",
+ "reqwest",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "toml",
  "tracing",
 ]
 

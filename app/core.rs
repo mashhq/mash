@@ -28,6 +28,8 @@ pub mod search;
 #[cfg(test)]
 mod service_tests;
 mod session_evidence;
+#[cfg(feature = "test-support")]
+pub use session_evidence::{Bound as SaveBound, mutate_within as save_within};
 pub mod setup;
 pub use mash_stack as stack;
 

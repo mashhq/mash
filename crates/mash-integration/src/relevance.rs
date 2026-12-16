@@ -1,6 +1,6 @@
 //! Public, synthetic relevance judgments exercised through the typed core.
-use crate::core::{Operation, Paths, Request, Response};
-use crate::search_results::{Results, SearchUnit};
+use mash_app::core::{Operation, Paths, Request, Response};
+use mash_app::search_results::{Results, SearchUnit};
 use serde::{Deserialize, Serialize};
 use std::io::Write;
 
@@ -25,12 +25,12 @@ struct Query {
     #[serde(default)]
     forbidden: Vec<String>,
     #[serde(default)]
-    filters: crate::search_filter::Selection,
+    filters: mash_app::search_filter::Selection,
 }
 #[derive(Serialize)]
 struct Record<'a> {
     #[serde(rename = "type")]
-    kind: crate::role::Role,
+    kind: mash_app::role::Role,
     #[serde(rename = "sessionId")]
     session_id: &'a str,
     uuid: String,
@@ -38,13 +38,13 @@ struct Record<'a> {
 }
 #[derive(Serialize)]
 struct Message<'a> {
-    role: crate::role::Role,
+    role: mash_app::role::Role,
     content: &'a str,
 }
 
 fn corpus() -> Corpus {
     let corpus: Corpus =
-        toml::from_str(include_str!("../../fixtures/search-relevance.toml")).unwrap();
+        toml::from_str(include_str!("../../../fixtures/search-relevance.toml")).unwrap();
     assert_eq!(corpus.version, 1);
     corpus
 }
@@ -59,11 +59,11 @@ pub fn fixture() -> (tempfile::TempDir, Paths) {
             std::fs::File::create(source.join(format!("{}.jsonl", document.id))).unwrap();
         for (i, content) in document.messages.iter().enumerate() {
             let record = Record {
-                kind: crate::role::Role::User,
+                kind: mash_app::role::Role::User,
                 session_id: &document.id,
                 uuid: format!("{}-{i}", document.id),
                 message: Message {
-                    role: crate::role::Role::User,
+                    role: mash_app::role::Role::User,
                     content,
                 },
             };
@@ -138,9 +138,9 @@ async fn labeled_synthetic_relevance_matrix_uses_real_models_and_the_application
     let server: toml::Table = toml::from_str(&service.configuration()).unwrap();
     document.insert("server".into(), server["server"].clone());
     std::fs::write(config_path, toml::to_string(&document).unwrap()).unwrap();
-    crate::core::execute(Request {
+    mash_app::core::execute(Request {
         paths: paths.clone(),
-        operation: Operation::Index(crate::core::IndexRequest::default()),
+        operation: Operation::Index(mash_app::core::IndexRequest::default()),
     })
     .await
     .unwrap();
@@ -160,15 +160,15 @@ pub async fn evaluate(paths: &Paths) -> Vec<String> {
         let mut positive_count = 0.0;
         for query in &corpus.queries {
             let started = std::time::Instant::now();
-            let Response::Search(response) = crate::core::execute(Request {
+            let Response::Search(response) = mash_app::core::execute(Request {
                 paths: paths.clone(),
                 operation: Operation::Search {
-                    fusion: crate::views::config::FusionOverrides::default(),
+                    fusion: mash_app::views::config::FusionOverrides::default(),
                     ranking: None,
                     vector_search: None,
                     diagnostics: false,
                     query: query.text.clone(),
-                    intent: Some(crate::views::exact::Intent::RelatedDiscussion),
+                    intent: Some(mash_app::views::exact::Intent::RelatedDiscussion),
                     limit: Some(5),
                     offset: 0,
                     unit: Some(unit),

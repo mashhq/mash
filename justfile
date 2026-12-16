@@ -262,7 +262,7 @@ coverage:
     @test -n "${MASH_TEST_CLI_BINARY:-}" || { echo 'Set MASH_TEST_CLI_BINARY to the coverage-target mash binary for MCP probe contracts'; exit 1; }
     cargo llvm-cov clean --workspace
     cargo llvm-cov nextest --no-report --run-ignored all -j 2 -E 'not test(benchmark)' {{ CARGO_ARGS }}
-    cargo llvm-cov report --json --ignore-filename-regex '/generated/|/(tests|benchmarks)(/|\.rs$)|/test_support\.rs$|/semantic/evaluation(/|\.rs$)|/semantic/embeddings/cpu/sensitivity\.rs$|/storage/indexing/memory\.rs$' --output-path "{{ COVERAGE_OUTPUT }}"
+    cargo llvm-cov report --json --ignore-filename-regex '/generated/|/(tests|benchmarks)(/|\.rs$)|/test_support\.rs$|/semantic/evaluation(/|\.rs$)|/mash-integration/|/semantic/embeddings/cpu/sensitivity\.rs$|/storage/indexing/memory\.rs$' --output-path "{{ COVERAGE_OUTPUT }}"
 
 # Remove containers tests left running (never a real Qdrant): [OWNER] for one run's
 [group('test')]

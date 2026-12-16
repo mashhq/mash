@@ -1,5 +1,5 @@
-use crate::core::{IndexRequest, Operation, Paths, Request, Response};
-use crate::provider::Provider;
+use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
+use mash_app::provider::Provider;
 use mash_silver::antigravity::fixture::write;
 
 #[tokio::test]
@@ -30,20 +30,20 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
         config: Some(config),
         models_dir: Some(models),
     };
-    crate::core::execute(Request {
+    mash_app::core::execute(Request {
         paths: paths.clone(),
         operation: Operation::Index(IndexRequest::default()),
     })
     .await
     .unwrap();
     for unit in [
-        crate::search_results::SearchUnit::Messages,
-        crate::search_results::SearchUnit::Chats,
+        mash_app::search_results::SearchUnit::Messages,
+        mash_app::search_results::SearchUnit::Chats,
     ] {
-        let Response::Search(result) = crate::core::execute(Request {
+        let Response::Search(result) = mash_app::core::execute(Request {
             paths: paths.clone(),
             operation: Operation::Search {
-                fusion: crate::views::config::FusionOverrides::default(),
+                fusion: mash_app::views::config::FusionOverrides::default(),
                 ranking: None,
                 vector_search: None,
                 diagnostics: false,
@@ -52,7 +52,7 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
                 limit: Some(5),
                 offset: 0,
                 unit: Some(unit),
-                filters: Box::new(crate::search_filter::Selection {
+                filters: Box::new(mash_app::search_filter::Selection {
                     provider: vec![Provider::Antigravity],
                     ..Default::default()
                 }),
@@ -63,11 +63,11 @@ async fn core_searches_native_antigravity_messages_and_threads_with_real_models(
             panic!("search result")
         };
         match result.results {
-            crate::search_results::Results::Messages(messages) => {
+            mash_app::search_results::Results::Messages(messages) => {
                 assert!(!messages.is_empty());
                 assert!(messages.iter().all(|m| m.provider == Provider::Antigravity));
             }
-            crate::search_results::Results::Chats(threads) => {
+            mash_app::search_results::Results::Chats(threads) => {
                 assert_eq!(threads.len(), 1);
                 assert_eq!(threads[0].provider, Provider::Antigravity);
             }

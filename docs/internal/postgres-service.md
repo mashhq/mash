@@ -607,7 +607,7 @@ What changed:
 - The server creates its schema in one step, a single migration at schema 23,
   on stock PostgreSQL. A database whose migration ledger records any earlier
   schema is refused before anything is applied and left unchanged
-  (`crates/mash-history/src/history/earlier.rs`). The per-step migrations of
+  (`crates/mash-history/src/history/supported.rs`). The per-step migrations of
   releases through 0.4.2 are no longer in the build.
 - `mash.message_analytics`, the one former hypertable, is one ordinary
   PostgreSQL table. The server no longer requires, checks for or uses TimescaleDB, and

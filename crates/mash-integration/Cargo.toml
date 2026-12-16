@@ -1,0 +1,39 @@
+[package]
+name = "mash-integration"
+version.workspace = true
+edition = "2024"
+description = "Tests that index and search through mash-app's core against a real Mash server"
+license = "MIT OR Apache-2.0"
+publish = false
+
+# Only tests: they sit above both `mash-app` and `mash-server`, so an edit to
+# the history store relinks these and not `mash-app`'s own unit tests.
+[lib]
+path = "src/lib.rs"
+doctest = false
+
+[dev-dependencies]
+mash-app = { path = "../../app", features = ["test-support"] }
+mash-server = { path = "../mash-server", features = ["test-support"] }
+mash-model = { path = "../mash-model", features = ["test-support"] }
+mash-protocol = { path = "../mash-protocol", features = ["test-support"] }
+mash-search = { path = "../mash-search", features = ["test-support"] }
+mash-silver = { path = "../mash-silver", features = ["test-support"] }
+hex = "0.4"
+reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "fs", "test-util"] }
+rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.149", features = ["raw_value"] }
+tempfile = "3.27.0"
+toml = "1.1"
+tracing = "0.1"
+
+[lints.rust]
+unsafe_code = "forbid"
+warnings = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"

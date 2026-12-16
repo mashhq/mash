@@ -16,8 +16,8 @@ fn sessions(path: &Path, rows: &[(&str, &str, Option<&str>)]) {
     fs::write(path, rows).unwrap();
 }
 
-async fn context(fixture: &Fixture, session: &str, id: &str) -> Vec<crate::storage::Message> {
-    let Response::View(response) = crate::core::execute(Request {
+async fn context(fixture: &Fixture, session: &str, id: &str) -> Vec<mash_app::storage::Message> {
+    let Response::View(response) = mash_app::core::execute(Request {
         paths: fixture.paths.clone(),
         operation: Operation::View {
             id: mash_silver::parsers::stable_id("claude-message", &[session, id]),

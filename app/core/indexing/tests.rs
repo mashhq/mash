@@ -1,8 +1,5 @@
 use super::*;
 
-mod native;
-mod providers;
-
 fn test_configuration(
     claude_enabled: bool,
     codex_enabled: bool,

@@ -20,7 +20,7 @@ async fn post(
 pub(super) async fn verify(fixture: &Fixture, source: &Path) {
     native_source(fixture, source);
     fixture.index().await.unwrap();
-    let request = crate::chat_catalog::Request {
+    let request = mash_app::chat_catalog::Request {
         limit: 10,
         ..Default::default()
     };
@@ -35,7 +35,7 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
     ] {
         let old = post(fixture, 3, path, &body).await;
         assert!(!old.status().is_success());
-        let error: crate::AppError = old.json().await.unwrap();
+        let error: mash_model::AppError = old.json().await.unwrap();
         assert_eq!(error.error.kind, mash_model::ErrorKind::SchemaIncompatible);
         assert!(error.error.message.contains("protocol 3"));
     }
@@ -44,7 +44,7 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
         let status = response.status();
         let body = response.text().await.unwrap();
         assert!(status.is_success(), "{status}: {body}");
-        let page: crate::chat_catalog::Page = serde_json::from_str(&body).unwrap();
+        let page: mash_app::chat_catalog::Page = serde_json::from_str(&body).unwrap();
         assert_eq!(page.chats.len(), 2);
         assert!(page.chats.iter().any(|chat| chat.chat_id == "native"));
         assert!(
@@ -57,7 +57,7 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
         let status = response.status();
         let body = response.text().await.unwrap();
         assert!(status.is_success(), "{status}: {body}");
-        let hits: crate::shared::protocol::Candidates = serde_json::from_str(&body).unwrap();
+        let hits: mash_app::shared::protocol::Candidates = serde_json::from_str(&body).unwrap();
         assert_eq!(hits.lexical.len(), 2);
         assert!(hits.lexical.iter().any(|hit| hit.chat_id == "native"));
         assert!(
@@ -66,8 +66,8 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
                 .any(|hit| hit.provider == Provider::Custom)
         );
 
-        let selection = crate::analytics::SourceQuery {
-            selection: Some(crate::analytics::Selection {
+        let selection = mash_app::analytics::SourceQuery {
+            selection: Some(mash_app::analytics::Selection {
                 exporters: Some(vec!["reference".into()]),
                 ..Default::default()
             }),
@@ -77,13 +77,13 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
         let status = response.status();
         let body = response.text().await.unwrap();
         assert!(status.is_success(), "{status}: {body}");
-        let dataset: crate::analytics::Dataset = serde_json::from_str(&body).unwrap();
+        let dataset: mash_app::analytics::Dataset = serde_json::from_str(&body).unwrap();
         assert_eq!(dataset.chats.len(), 1);
         assert_eq!(dataset.messages.len(), 5);
         assert_eq!(dataset.chats[0].agent, Provider::Custom);
     }
-    let mixed = crate::chat_catalog::Request {
-        agents: Some(crate::search_filter::Agents {
+    let mixed = mash_app::chat_catalog::Request {
+        agents: Some(mash_app::search_filter::Agents {
             providers: vec![Provider::Codex],
             exporters: vec!["reference".into()],
         }),
