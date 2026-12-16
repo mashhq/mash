@@ -34,10 +34,16 @@ import type { Agent } from "../lib/types";
 let {
   editable = true,
   status: given,
+  open = $bindable(false),
+  estimate = $bindable(),
 }: {
   editable?: boolean;
   /** A status to show instead of reading the service's, as stories do. */
   status?: Background;
+  /** Whether the details are open. */
+  open?: boolean;
+  /** The estimate being reviewed, once asked for. */
+  estimate?: BackgroundEstimate | undefined;
 } = $props();
 const client = useQueryClient();
 const query = createQuery(() => ({
@@ -48,8 +54,6 @@ const query = createQuery(() => ({
 }));
 const status = $derived(given ?? query.data);
 const line = $derived(backgroundLine(status));
-let open = $state(false);
-let estimate = $state<BackgroundEstimate | undefined>();
 let estimating = $state(false);
 let acting = $state(false);
 let failure = $state("");
