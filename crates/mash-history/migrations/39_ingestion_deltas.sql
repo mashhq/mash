@@ -24,7 +24,7 @@ ALTER TABLE mash.messages ADD COLUMN digest text;
 
 -- The chain value after each source message: BLAKE3 of the previous value
 -- and of the message's JSON as the client sent it
--- (mash_ingest::ingestion::chain). Equal values mean equal prefixes.
+-- (mash_silver::ingestion::chain). Equal values mean equal prefixes.
 ALTER TABLE mash.source_messages ADD COLUMN chain text;
 ALTER TABLE mash.ingestion_messages ADD COLUMN digest text;
 
