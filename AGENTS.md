@@ -120,10 +120,15 @@ this to another agent.
   machine. Scope primary keys and foreign keys accordingly. Search certification
   must match committed history and search recipes, and the index must remain
   replayable through `mash-server --replay-views`.
-- The history database is stock PostgreSQL. Do not add a PostgreSQL extension
-  or a database image of our own: every system Mash runs on must be able to use
-  PostgreSQL's official builds. Releases through 0.4 kept message analytics in
-  a TimescaleDB hypertable; 0.5 made a clean break. Its schema is created in
+- The history database is PostgreSQL from its official builds, with no
+  database image of our own. The contrib modules those builds ship (and the
+  native service's pinned builds include) may be used. Any other extension is a cost-benefit decision for James: its packaging
+  and upkeep on every platform Mash runs on (the native service's pinned,
+  verified downloads on macOS and Linux, the containers on Windows, each new
+  PostgreSQL major) against what it measurably buys; propose one with that
+  measurement, never add one silently. Releases through 0.4 kept message
+  analytics in a TimescaleDB hypertable; 0.5 made a clean break, because that
+  upkeep outweighed about 12% of analytics speed. Its schema is created in
   one step, schema 23 (`crates/mash-sync/migrations/`), which is the first
   supported baseline: a database that records an earlier schema is refused
   untouched (`crates/mash-sync/src/history/earlier.rs`), the Compose stack
