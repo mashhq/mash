@@ -549,7 +549,9 @@ OpenRouter is sent `reasoning: {"effort": "none"}`. On the planted check
 (40 invented chats with known answers), reasoning off annotated 36 of 40
 for $0.066 and recovered each chat's outcome, friction and topic as well as
 effort `low`, which reasoned 82% of its output and spent about five times as
-much a chat. `reasoning_effort` (`"low"`, `"medium"` or `"high"`) or a budget
+much a chat. Asking effort `low` of the chat pass alone (goal, outcome,
+topics and summary) did no better on the same chats, for about four times
+the cost a chat. `reasoning_effort` (`"low"`, `"medium"` or `"high"`) or a budget
 in `max_reasoning_tokens` turns it on; OpenRouter is sent it as `reasoning:
 {"effort": ...}` or `reasoning: {"max_tokens": N}` (set one, not both), other
 OpenAI-compatible services take only `reasoning_effort`, and a model its
