@@ -40,6 +40,7 @@ fn offered(
         max_reasoning_tokens: None,
         enabled: status.enabled && node.is_none_or(|node| node.enabled),
         annotate: false,
+        annotation_reasoning_effort: None,
         background: None,
     })
 }

@@ -230,8 +230,8 @@ streaming.
   ([what annotation costs](insights.md#what-annotation-costs)).
 - `reasoning_effort` (optional) accepts `"none"`, `"low"`, `"medium"` or `"high"` for
   services and models that support it. It applies to chat, reflections,
-  summaries, Insights interpretation and questions, and to annotation when
-  `annotate` is on. For example, add
+  summaries, Insights interpretation and questions, but not to annotation,
+  which has its own setting below. For example, add
   `reasoning_effort = "low"` when a reasoning model spends too much of its
   reply allowance thinking. Effort levels are preferences, not hard reasoning
   budgets; use `"none"` to disable reasoning when the model supports it.
@@ -243,7 +243,12 @@ streaming.
   reasoning tokens per request instead of an effort: set one or the other,
   not both. OpenRouter is sent it as `reasoning: {"max_tokens": N}`; other
   services take no budget, so it is not sent to them. Providers may reason
-  past it. Annotation reasons not at all unless one of the two is set
+  past it.
+- `annotation_reasoning_effort` (optional) is how much the model reasons
+  when the service on this computer annotates (`annotate = true`):
+  `"none"`, the default, or `"low"`, `"medium"` or `"high"`. Neither
+  `reasoning_effort` nor `max_reasoning_tokens` reaches annotation, which
+  reasons not at all unless this asks for it
   ([what annotation costs](insights.md#what-annotation-costs)).
 - `reflection_max_tokens` (optional) sets the reply allowance for report writing,
   including reasoning. It defaults to `24000` and accepts `1` through `100000`.

@@ -505,7 +505,9 @@ Annotation runs in the Mash service, which needs a model service for it:
   **Settings**, under Mashy, or add `annotate = true` to the
   [assistant's settings](configuration.md#the-dashboard-assistant), then run
   `mash services start`. The service then annotates with the same model
-  service, model and key as Mashy, with or without containers.
+  service, model and key as Mashy, with or without containers, but without
+  reasoning unless `annotation_reasoning_effort` asks for it: Mashy's
+  `reasoning_effort` does not apply.
 - **On a shared server:** add an `[annotation]` table to the server's
   configuration, naming each group that may annotate:
 

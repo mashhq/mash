@@ -55,9 +55,14 @@ async fn a_service_in_containers_is_told_to_annotate_and_given_the_key_by_name()
     let gateway = configured.assistant.unwrap();
     assert_eq!(gateway.token_env, CONTAINER_KEY);
     assert_eq!(gateway.model, "example/model");
-    // The node's reasoning budget holds for both.
-    assert_eq!(annotation.max_reasoning_tokens, Some(3_000));
+    // The node's reasoning budget holds for Mashy; annotation reasons not
+    // at all unless the node asks for it.
     assert_eq!(gateway.max_reasoning_tokens, Some(3_000));
+    assert_eq!(annotation.max_reasoning_tokens, None);
+    assert_eq!(
+        annotation.reasoning_effort,
+        Some(crate::config::ReasoningEffort::None)
+    );
     assert!(gateway.group("personal").is_some());
     let settings = read(SETTINGS);
     let home = std::env::var("HOME").unwrap();
@@ -163,4 +168,31 @@ async fn a_service_in_containers_makes_the_nodes_model_requests_with_the_key_by_
     let home = std::env::var("HOME").unwrap();
     assert_eq!(setting(&read(SETTINGS), CONTAINER_KEY), Some(home.as_str()));
     assert!(!read("compose.yaml").contains(&home));
+}
+
+/// Mashy's reasoning effort stays Mashy's: annotation is off unless
+/// `annotation_reasoning_effort` asks for some.
+#[test]
+fn annotation_reasons_only_when_the_node_asks_for_it() {
+    use crate::config::ReasoningEffort::{Low, Medium, None as Off};
+    let read = |extra: &str| {
+        let assistant = toml::from_str(&format!(
+            "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n{extra}"
+        ))
+        .unwrap();
+        let configured: toml::Table = NodeAssistant::from_assistant(assistant)
+            .native_table()
+            .parse()
+            .unwrap();
+        let annotation: crate::shared::server::configuration::Annotation =
+            configured["annotation"].clone().try_into().unwrap();
+        let gateway: crate::shared::server::configuration::Assistant =
+            configured["assistant"].clone().try_into().unwrap();
+        (annotation.reasoning().effort, gateway.reasoning_effort)
+    };
+    assert_eq!(read(""), (Some(Off), Some(Low)));
+    assert_eq!(
+        read("annotation_reasoning_effort = 'medium'\n"),
+        (Some(Medium), Some(Low))
+    );
 }

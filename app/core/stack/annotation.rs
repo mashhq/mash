@@ -73,13 +73,25 @@ impl NodeAssistant {
         if !assistant.annotate {
             return gateway;
         }
-        format!("{gateway}{}", self.annotation(token_env, &effort))
+        format!("{gateway}{}", self.annotation(token_env))
     }
 
-    /// The `[annotation]` table, with the key read from `token_env`.
-    fn annotation(&self, token_env: &str, effort: &str) -> String {
+    /// The `[annotation]` table, with the key read from `token_env`, and
+    /// reasoning off unless `annotation_reasoning_effort` asks for some:
+    /// Mashy's reasoning settings never reach it.
+    fn annotation(&self, token_env: &str) -> String {
         let assistant = &self.assistant;
         let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
+        let effort = serde_json::to_value(
+            assistant
+                .annotation_reasoning_effort
+                .unwrap_or(crate::config::ReasoningEffort::None),
+        )
+        .ok()
+        .and_then(|effort| effort.as_str().map(text))
+        .map_or_else(String::new, |effort| {
+            format!("reasoning_effort = {effort}\n")
+        });
         // Background annotation, when the node opted in, with its limits.
         let background = assistant.background.map_or_else(String::new, |background| {
             let dollars = |name: &str, limit: Option<f64>| {

@@ -26,7 +26,8 @@ pub struct Assistant {
     /// Reply tokens per reflection request, including reasoning; defaults to 24,000.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reflection_max_tokens: Option<u32>,
-    /// Optional reasoning effort shared by Mashy's model requests.
+    /// Optional reasoning effort shared by Mashy's model requests; it does
+    /// not reach annotation, which has `annotation_reasoning_effort`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
     /// Optional budget of reasoning tokens per request instead of an effort
@@ -41,6 +42,10 @@ pub struct Assistant {
     /// opt-in from the assistant: the chats' dialogue is sent from the service.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub annotate: bool,
+    /// How much the model reasons when the service here annotates: off
+    /// (`none`) unless set, whatever `reasoning_effort` says for Mashy.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotation_reasoning_effort: Option<ReasoningEffort>,
     /// Lets that service keep chats annotated in the background as they go
     /// quiet, within these limits; needs `annotate`. Off when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -230,6 +235,7 @@ mod tests {
             max_reasoning_tokens: None,
             enabled: true,
             annotate: false,
+            annotation_reasoning_effort: None,
             background: None,
         }
     }

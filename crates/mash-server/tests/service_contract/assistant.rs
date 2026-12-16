@@ -248,6 +248,7 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
         max_reasoning_tokens: None,
         enabled: true,
         annotate: false,
+        annotation_reasoning_effort: None,
         background: None,
     };
     let tools = [Tool {

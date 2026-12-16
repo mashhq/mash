@@ -277,6 +277,9 @@ fn assistant_revision(
         annotate: configured
             .as_ref()
             .is_some_and(|assistant| assistant.annotate),
+        annotation_reasoning_effort: configured
+            .as_ref()
+            .and_then(|assistant| assistant.annotation_reasoning_effort),
         background: configured
             .as_ref()
             .and_then(|assistant| assistant.background),
