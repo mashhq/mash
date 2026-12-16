@@ -16,7 +16,11 @@ made, Mashy reads the [notes](insights.md#annotate-chats) a model already
 wrote of your chats and their chapters, and says how many of the period's chats
 they cover. For time spent, it reads measured sessions and tool activity; it
 calls the time a program such as `cargo` ran a stand-in for what that program
-does. To keep an answer, add the question to a [report](insights.md#ask-your-own-question).
+does. For a question that needs several of these, Mashy asks the
+[question ladder](insights.md#ask-your-own-question) and answers with the
+same header: how it read the question, how each piece was made and what it
+cost. From Mashy, chats themselves are never read by a model; when that is
+needed, add the question to a report to approve a budget.
 
 “Yesterday” and other dates use your browser’s clock. For a period such as
 last week, Mashy looks at messages from that period. If it reads only part
@@ -112,7 +116,7 @@ the request that opened it, and for a long chapter its last two lines, with no
 tool calls or tool output, each line cut short, plus the names already written
 for its other chapters. It sends nothing until you press it. Answering a report's own question
 sends the question and what Mash's steps found (notes, counts, groups), and
-the lines of chats only after you approve that estimate. By default, Mash
+the notes and lines of chats only after you approve a budget for reading them. By default, Mash
 masks recognizable credentials in lookup results and excerpts. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between

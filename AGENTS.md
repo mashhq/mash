@@ -402,7 +402,7 @@ dashboard process still never indexes. Service dependencies are provisioned
 through Compose, model downloads require `models install`, and memory
 backfill requires its explicit workflow.
 Mash calls a language model only through its model client (`app/model.rs`,
-on Rig), from two places with the same guarantees: an opt-in service the
+on Rig), from three places with the same guarantees: an opt-in service the
 configuration names, bounded single-attempt requests that are never retried
 by themselves, masked input, untrusted output that is schema-validated and
 citation-checked, and no tool that writes, runs commands, reads files or
@@ -449,6 +449,16 @@ reports, memories or history. Its state, queue and spend appear in the
 dashboard's settings, `mash status`, `doctor` and the `annotate` tool's
 read-only `background` action; its decisions are typed POSTs held like a
 correction.
+The question ladder (`app/core/questions`) uses it for a report's own
+question and Mashy's `ask`, with Mashy's `[assistant]` service: a plan the
+model writes is data checked in code (fixed steps, caps, measures compiled
+against the builder catalogue, slots resolved against the history's own
+names); model work is priced before it is sent and reserved against a
+ceiling; reading chats waits for the person's approval of a budget; the
+answer cites messages and takes numbers only from counts. Saved questions
+are methods, never answers, saved only at the person's request; the question
+log keeps plan shapes, never the question's words, except when the person
+marks an answer wrong.
 Annotations are a derived cache kept by the chat's fingerprint, stale when
 it changes, never exported, deleted with a forgotten chat, and served
 through the scoped `annotations`, `annotation_facts` and `annotation_runs`
@@ -463,7 +473,9 @@ reading a chat's dialogue, `status`, which reports Mash's own readiness and
 never repairs it, `docs`, which reads the user guides built into the
 binary, and the question ladder's own typed lookups over stored notes
 (annotation facts and chapter notes), measured time (sessions and tool
-activity) and how far notes cover a period), within a hard cap per question. A passage the reader
+activity) and how far notes cover a period, and `ask`, which puts a question to the
+question ladder without ever approving a model's reading of chats), within a
+hard cap per question. A passage the reader
 selected on screen may accompany a question, as bounded data. Mashy also
 writes the monthly reflection: the model gets the month's measured context
 and only two of those lookups, reading a chat around a message or from its

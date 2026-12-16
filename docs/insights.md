@@ -48,45 +48,76 @@ Under **Contents**, type a question under **Your own question** and press
 **Add question**: "What tech stacks do I lean towards?", "Where did I get stuck
 this month?", "What steps do I go through before a public release?" or "How
 much agent time went to tests last week?". The report answers it within its
-own period and scope when you press **Answer**, with [Mashy's](mashy.md) model.
+own period and scope when you press **Answer**, with [Mashy's](mashy.md)
+model: its `model` plans and runs quick relevance checks, and its
+`reflection_model`, when set, reads and writes.
 
-Mash answers by the cheapest method that can, step by step:
+Mash first says how it read the question ("Read as: ..."). When the
+question has other readings, they appear as buttons that ask again that
+way. When readings would differ in method or cost, Mash asks which you meant
+before answering. When your history cannot answer it (work outside your
+agents' chats, a profile of you, a comparison with other people), Mash says
+so and offers nearer questions it can answer. Projects, agents, machines and
+days the question names are matched against your history's own names; a
+name that matches nothing is reported with the nearest ones instead of
+guessed.
+
+Mash then answers by the cheapest method that can, step by step:
 
 1. memory you saved;
 2. counts and lookups over your history, including the
    [notes](#annotate-chats) a model already wrote of your chats (goals,
    outcomes, where work got stuck, your design, technology and process
-   choices, topics) and their chapters;
+   choices, topics) and their chapters. Questions about your tendencies
+   start by counting: how many chats chose each technology or hit each kind
+   of snag;
 3. grouping similar notes and finding the steps that recur in order, with no
    model;
-4. the model reading what those steps found;
-5. the model reading chats themselves, only after you approve its estimate:
-   the answer shows how many chats, about how many tokens and, where your
-   service lists prices, about what it costs, and nothing is sent until you
-   press **Read N chats**;
+4. a model extracting cited claims from what those steps found, the largest
+   groups first; the answer may only combine those claims;
+5. a model reading chats themselves, after you approve a budget. Mash picks
+   candidate chapters by search, by your notes and by topic, has a quick
+   check test them (over their notes, or your own lines where a chat has
+   none) and reads the ones that pass. The budget shows how many candidates,
+   how many chapters it may read, and a likely and a largest cost; it never
+   spends more. Nothing is sent until you press **Approve and read**. The
+   answer says what it tested and read and why it stopped, and shows that
+   something happened in at least so many chats, never how often. How-often
+   questions are counted from notes instead, or tested on a random sample
+   with a range. Beside a search, Mash offers to annotate those chats so the
+   next such question counts from notes;
 6. saying what your history does not record.
 
 The model only writes a plan of these steps; Mash checks it against a fixed
-set of lookups and limits before anything runs, and runs every lookup itself.
-Each part of the answer links to the messages it rests on, and its numbers
-come only from Mash's counts. Under the answer, a line for each step says how
-it was made (**Counted from history**, **From notes a model wrote earlier of 41
-chats**, **Clustered from 12 chats**, **A model's reading of 30 notes**),
-marks a count that stands in for what you asked (time running test commands
-for time spent on tests) as **a proxy**, and says how many of the period's
-chats have notes. **How this was answered** lists the steps and what the
-model requests cost. Annotate more chats to make the cheaper steps cover more.
+set of lookups and limits, prices the model work before sending anything,
+and runs every lookup itself. A piece no lookup can express is named under
+**Not modelled**; a query a model writes is used only as a last resort and is
+shown. Each part of the answer links to the messages it rests on, and its
+numbers come only from Mash's counts. Above the answer, a line for each step
+says how it was made (**Counted from history**, **From notes a model wrote
+earlier of 41 chats**, **Clustered from 12 chats**, **A model's reading of 30
+notes**, **Read raw chats: 18 of 230 chapters**), marks a count that stands
+in for what you asked (time running test commands for time spent on tests) as
+**a proxy**, says how many of the period's chats have notes and what the model
+requests cost. **How this was answered** lists the steps.
 
-The report keeps the plan the first time the question is answered and the
-answer with it, so opening the report again shows the answer without asking
-the model, and **Answer again** runs the same plan. An answer from history
-that has changed since says so. Forgetting a chat it cites removes the kept
-answer. Mash keeps an answer only in the report you asked it in: it never
+Answers are never kept. The report keeps the plan the first time the
+question is answered, so **Answer again** runs the same method over history
+as it is then and says **Saved method (DATE), run now**. When you ask the same
+kind of question again, an answer offers **Save this question**: Mash keeps
+the method and your wording, never the answer, and a later question in the
+same words, over any period or project, runs that method and shows the
+saved wording it matched. A question that counts or groups differently is a
+new question. Saved questions are listed in the report editor, where you can
+add one to a report or remove it. **This answer is wrong** keeps the
+question for testing how Mash answers and changes nothing else. Mash never
 builds a standing profile of you, and never scores or compares people.
 
-Each question is recorded in the [service's usage log](privacy.md#the-services-log-of-history-reads) with
-its steps, how long it took and what the model cost, as `operation`
-`question`, so you can see which questions are asked again and cost the most.
+Each question is recorded in the [service's usage log](privacy.md#the-services-log-of-history-reads)
+by the shape of its plan (its steps, without your words, dates or projects),
+with how long it took and what the model cost, as `operation` `question`, so
+the questions asked again and again at high cost can be turned into stored
+counts.
 
 Choose **Save and read** to open the report. Saving, changing its title, moving
 sections and changing widths do not call a model. Measured sections and charts
@@ -1447,9 +1478,10 @@ It returns data and a chart hint that the host draws with its own tools. Open In
 
 For a free-form question, an agent calls `ask_history`: it gets the same
 ladder and example plans, writes a plan for the question, and Mash checks and
-runs it and returns what each step found, cited, with how it was made and
-what the notes cover; the agent writes the answer from that, and asks you
-before reading chats themselves.
+runs it and returns the same header and what each step found, cited; the
+agent writes the answer from that, and asks you before approving a budget for
+reading chats. At your request it can save a question's method, list or
+remove saved ones, and list the question shapes asked most often.
 
 An agent can read [your month](#your-month), its facts and Mashy's writeup,
 with `analyze_history` (`action: "reflection"`); Mashy writes it in the

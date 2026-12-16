@@ -26,22 +26,33 @@ supply it:
 1. SQL and builder measures over the analytics views, including stored
    annotations (`annotation_facts`), chapter notes and topics;
 2. grouping similar phrases and finding steps that recur in order;
-3. your reading of what those steps found;
-4. a model, or you, reading the chats themselves, only after the person
-   approves an estimate;
+3. your reading of what those steps found: cited claims, largest groups
+   first, combined into the answer with nothing added;
+4. reading the chats themselves, only after the person approves a budget;
+   a search finds what happened, never how often;
 5. saying what history does not record.
+
+For tendencies, count first (`tally`, `topics`, a measure), then read the
+largest groups. For how often, count over annotations, or test a random
+sample and give the range.
 
 `ask_history` does this through Mash's own checked steps: call it with the
 question alone for the ladder and example plans, then with the question, a
-scope and a plan. It returns each step's items (each citing a message),
-figures, groups and ordered patterns, how each rung was made and how many of
-the scope's chats have notes. Write the answer from those: numbers only from
+scope and a plan. A plan starts with an interpretation (what will be counted
+or read) and an outcome: answer, with other readings as alternatives; clarify,
+only when readings differ in method or cost; or unanswerable, with the reason
+and nearer questions. Put dates, projects, agents and machines the question
+names in slots; Mash resolves them. Name what no step expresses in
+`not_modelled` rather than writing SQL. The tool returns the answer header
+(show it with your answer), each step's items (each citing a message),
+figures, groups and patterns. Write the answer from those: numbers only from
 figures, a cited message behind every claim about the person, a proxy named
-as a proxy, and the coverage stated. A `read_chats` step answers with
-`pending`, an estimate: show it to the person and repeat the call with
-`approved` set to its token only if they agree. Answer about the person's
-tendencies only when they ask, cite it, scope it, and never score or compare
-people.
+as a proxy, and the coverage stated. A `read_chats` or `read_search` step
+answers with `pending`, a budget: show it to the person and repeat the call
+with `approved` set to its token only if they agree. When the person asks,
+`save` keeps the question's method (never its answer), and `wrong` records
+that an answer was wrong. Answer about the person's tendencies only when they
+ask, cite it, scope it, and never score or compare people.
 
 Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable

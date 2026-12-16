@@ -183,9 +183,11 @@ the calling agent's ID for the chat it asked from where the agent gives one
 (Claude Code and Codex do), the search words and other parameters, whether it
 succeeded, how long it took, and up to 50 references to the chats, messages
 and memories the answer named. A question asked of Mash Insights (a report's
-own question, or `ask_history` from an agent) is logged once answered, with
-its words, the kind of each step and how much it found, how long it took and
-the model tokens and cost, and the chats its answer cites. A search's references are the candidates the
+own question, Mashy's or `ask_history` from an agent) is logged once
+answered by the shape of its plan, never its words: the kind of each step
+and how much it found, how long it took, the model tokens and cost, and the
+chats its answer cites. When you mark an answer wrong, that question's words
+and plan are kept in the same log, for testing how Mash answers. A search's references are the candidates the
 service returned, before your computer ranks them. Never stored: message
 text, search vectors, or anything sent anywhere else.
 
