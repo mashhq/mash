@@ -55,6 +55,8 @@ class QueryScope(Record):
     exclude_subagents: bool = False
     # Chats under any of these topics, selected by the service.
     topics: list[str] | None = None
+    # Chats whose choices name any of these subjects, selected by the service.
+    subjects: list[str] | None = None
 
     @model_validator(mode="after")
     def selection(self):

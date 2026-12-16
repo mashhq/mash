@@ -41,6 +41,9 @@ pub struct Selection {
     /// Chats under any of these topics (`topics.topic_id`, at any level).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub topics: Option<Vec<String>>,
+    /// Chats whose choices name any of these subjects (`subjects.subject_id`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

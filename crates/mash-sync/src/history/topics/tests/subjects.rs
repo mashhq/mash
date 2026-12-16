@@ -140,6 +140,53 @@ async fn postgres_subject_spellings_merge_into_one_subject_read_scoped() {
             ],
         ]
     );
+    let counted: builder::Request = serde_json::from_value(serde_json::json!({
+        "version": 1, "grain": "chat_subjects", "measures": [{"name": "subject_chats"}],
+        "group_by": ["subject"], "order_by": [{"field": "subject"}]
+    }))
+    .unwrap();
+    let compiled = builder::compile(&counted).unwrap().query;
+    let counted = store
+        .analyze(
+            &identity,
+            std::slice::from_ref(&identity.node_id),
+            &compiled,
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        counted.rows,
+        [
+            vec![text("PostgreSQL"), Scalar::Integer(2)],
+            vec![text("Redis"), Scalar::Integer(1)]
+        ]
+    );
+    assert!(
+        counted
+            .provenance
+            .coverage
+            .iter()
+            .any(|field| field.field == "subjects")
+    );
+    let narrowed = analytics::Query {
+        sql: "SELECT id FROM chats ORDER BY id".into(),
+        nodes: None,
+        selection: Some(analytics::QueryScope {
+            subjects: Some(vec![postgres.into()]),
+            ..analytics::QueryScope::default()
+        }),
+        parameters: BTreeMap::new(),
+        limits: analytics::Limits::default(),
+    };
+    let selected = store
+        .analyze(
+            &identity,
+            std::slice::from_ref(&identity.node_id),
+            &narrowed,
+        )
+        .await
+        .unwrap();
+    assert_eq!(selected.rows, [vec![text("one")], vec![text("two")]]);
     assert_eq!(
         rows(
             &store,

@@ -1568,7 +1568,7 @@ export interface components {
             /** @constant */
             op: "not";
         };
-        AnalyticsBuilderGrain: ("chats" | "messages" | "turns" | "tool_calls" | "sessions") | "annotations" | "annotation_facts" | "chat_topics";
+        AnalyticsBuilderGrain: ("chats" | "messages" | "turns" | "tool_calls" | "sessions") | "annotations" | "annotation_facts" | "chat_topics" | "chat_subjects";
         AnalyticsBuilderInspection: {
             advice: components["schemas"]["AnalyticsBuilderAdvice"][];
             grain: components["schemas"]["AnalyticsBuilderGrain"];
@@ -5426,6 +5426,8 @@ export interface components {
              * @default null
              */
             start: number | null;
+            /** @description Chats whose choices name any of these subjects (`subjects.subject_id`). */
+            subjects?: string[] | null;
             /** @description Chats under any of these topics (`topics.topic_id`, at any level). */
             topics?: string[] | null;
             /** @default null */
@@ -6024,6 +6026,8 @@ export interface components {
             nodes?: string[] | null;
             projects?: string[] | null;
             sources?: string[] | null;
+            /** @description Chats whose choices name any of these subjects, by `subjects.subject_id`. */
+            subjects?: string[] | null;
             /** @description Chats under any of these topics, by `topics.topic_id` at any level. */
             topics?: string[] | null;
         };
@@ -6723,6 +6727,8 @@ export interface components {
             projects?: string[] | null;
             sources?: string[] | null;
             start?: string | null;
+            /** @description Chats whose choices name any of these subjects (`subjects.subject_id`). */
+            subjects?: string[] | null;
             /** @description Chats under any of these topics (`topics.topic_id`, at any level). */
             topics?: string[] | null;
             turns?: components["schemas"]["TurnRef2"][] | null;

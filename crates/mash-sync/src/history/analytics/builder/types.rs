@@ -17,6 +17,8 @@ pub enum Grain {
     AnnotationFacts,
     /// Each chat's topics, one row per chat and topic at every level.
     ChatTopics,
+    /// The subjects each chat's choices name, one row per chat and subject.
+    ChatSubjects,
 }
 
 impl Grain {
@@ -31,6 +33,7 @@ impl Grain {
             Self::Annotations => "annotations",
             Self::AnnotationFacts => "annotation_facts",
             Self::ChatTopics => "chat_topics",
+            Self::ChatSubjects => "chat_subjects",
         }
     }
 }

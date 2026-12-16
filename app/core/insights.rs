@@ -152,9 +152,11 @@ async fn execute(
         )
         .await
         .map(Response::Catalog),
-        Request::Source { nodes, selection } => source(configuration, nodes, selection)
-            .await
-            .map(|dataset| Response::Source(Box::new(dataset))),
+        Request::Source { nodes, selection } => {
+            source(configuration, nodes, selection.map(|selection| *selection))
+                .await
+                .map(|dataset| Response::Source(Box::new(dataset)))
+        }
         Request::Revision { nodes } => client::revision(
             super::required_shared(configuration)?,
             &crate::analytics::RevisionQuery { nodes },
@@ -166,7 +168,7 @@ async fn execute(
                 .await
                 .map(Response::Embeddings)
         }
-        Request::Analysis(query) => analysis::run(configuration, models, query)
+        Request::Analysis(query) => analysis::run(configuration, models, *query)
             .await
             .map(|result| Response::Analysis(Box::new(result))),
         Request::Status => {
@@ -186,7 +188,7 @@ async fn execute(
             .await
             .and_then(validate_schema)
             .map(Response::Schema),
-        Request::Query(query) => run_query(configuration, query)
+        Request::Query(query) => run_query(configuration, *query)
             .await
             .map(|result| Response::Query(Box::new(result))),
         Request::BuilderCatalog => builder::catalog(configuration)

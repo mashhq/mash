@@ -193,10 +193,10 @@ async fn serve(request: Request, mock: Mock) -> (Response, Vec<(&'static str, Va
 }
 
 fn read() -> Request {
-    Request::Analysis(analysis::Query {
+    Request::Analysis(Box::new(analysis::Query {
         nodes: Some(vec!["laptop".into()]),
         request: options(),
-    })
+    }))
 }
 
 fn save() -> Request {

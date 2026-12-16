@@ -1383,6 +1383,11 @@
             "const": "chat_topics",
             "description": "Each chat's topics, one row per chat and topic at every level.",
             "type": "string"
+          },
+          {
+            "const": "chat_subjects",
+            "description": "The subjects each chat's choices name, one row per chat and subject.",
+            "type": "string"
           }
         ]
       },
@@ -12933,6 +12938,16 @@
               "null"
             ]
           },
+          "subjects": {
+            "description": "Chats whose choices name any of these subjects (`subjects.subject_id`).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
           "topics": {
             "description": "Chats under any of these topics (`topics.topic_id`, at any level).",
             "items": {
@@ -14572,6 +14587,16 @@
             ]
           },
           "sources": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "subjects": {
+            "description": "Chats whose choices name any of these subjects, by `subjects.subject_id`.",
             "items": {
               "type": "string"
             },
@@ -16883,6 +16908,16 @@
           "start": {
             "type": [
               "string",
+              "null"
+            ]
+          },
+          "subjects": {
+            "description": "Chats whose choices name any of these subjects (`subjects.subject_id`).",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
               "null"
             ]
           },

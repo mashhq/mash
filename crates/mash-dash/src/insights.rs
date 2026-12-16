@@ -133,7 +133,7 @@ async fn query(
     input: Result<Json<insights::Query>, JsonRejection>,
 ) -> Response {
     match input {
-        Ok(Json(query)) => run(state, insights::Request::Query(query)).await,
+        Ok(Json(query)) => run(state, insights::Request::Query(Box::new(query))).await,
         Err(_) => crate::json_result(Err(AppError::usage("invalid analytical query"))),
     }
 }
@@ -143,7 +143,7 @@ async fn analysis(
     input: Result<Json<insights::analysis::Query>, JsonRejection>,
 ) -> Response {
     match input {
-        Ok(Json(query)) => run(state, insights::Request::Analysis(query)).await,
+        Ok(Json(query)) => run(state, insights::Request::Analysis(Box::new(query))).await,
         Err(_) => crate::json_result(Err(AppError::usage("invalid analysis request"))),
     }
 }

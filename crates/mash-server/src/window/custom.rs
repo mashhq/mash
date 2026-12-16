@@ -51,7 +51,10 @@ pub(crate) fn fit_builder_catalog(
         let old = |grain: &Grain| {
             !matches!(
                 grain,
-                Grain::Annotations | Grain::AnnotationFacts | Grain::ChatTopics
+                Grain::Annotations
+                    | Grain::AnnotationFacts
+                    | Grain::ChatTopics
+                    | Grain::ChatSubjects
             )
         };
         catalog.examples.retain(|example| {
@@ -59,7 +62,7 @@ pub(crate) fn fit_builder_catalog(
                 .request
                 .selection
                 .as_ref()
-                .is_none_or(|selection| selection.topics.is_none())
+                .is_none_or(|selection| selection.topics.is_none() && selection.subjects.is_none())
                 && example.request.grain.as_ref().is_none_or(old)
         });
         catalog.grains.retain(old);
@@ -119,15 +122,21 @@ mod tests {
             ..mash_app::analytics::QueryScope::default()
         });
         catalog.examples.push(example);
-        // The example counting chats by topic is for protocol 5 too.
+        // The examples counting chats by topic and subject are for protocol 5 too.
         let topical = catalog
             .examples
             .iter()
             .filter(|example| {
-                example.request.grain == Some(mash_app::analytics::builder::Grain::ChatTopics)
+                matches!(
+                    example.request.grain,
+                    Some(
+                        mash_app::analytics::builder::Grain::ChatTopics
+                            | mash_app::analytics::builder::Grain::ChatSubjects
+                    )
+                )
             })
             .count();
-        assert_eq!(topical, 1);
+        assert_eq!(topical, 2);
         let count = catalog.examples.len();
         fit_builder_catalog(Some(&old), &mut catalog);
         assert_eq!(catalog.examples.len(), count - 1 - topical);
@@ -135,5 +144,6 @@ mod tests {
         assert!(!sent.contains("\"exporters\""));
         assert!(!sent.contains("\"custom\""));
         assert!(!sent.contains("chat_topics"));
+        assert!(!sent.contains("chat_subjects"));
     }
 }

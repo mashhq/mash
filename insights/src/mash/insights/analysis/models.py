@@ -29,6 +29,8 @@ class AnalysisScope(Record):
     exclude_subagents: bool = False
     # Chats under any of these topics; the service selects them.
     topics: tuple[str, ...] | None = None
+    # Chats whose choices name any of these subjects; the service selects them.
+    subjects: tuple[str, ...] | None = None
 
     @field_validator(
         "chats",
@@ -38,6 +40,7 @@ class AnalysisScope(Record):
         "exporters",
         "sources",
         "topics",
+        "subjects",
         mode="before",
     )
     @classmethod

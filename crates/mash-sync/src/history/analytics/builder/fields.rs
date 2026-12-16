@@ -11,6 +11,7 @@ const ALL: &[Grain] = &[
     Grain::Annotations,
     Grain::AnnotationFacts,
     Grain::ChatTopics,
+    Grain::ChatSubjects,
 ];
 
 #[expect(
@@ -362,6 +363,11 @@ pub(super) fn expression(name: &str, grain: Grain) -> Result<Expr, AppError> {
         "topic_top" => Expr::col(("r", "top")),
         "parent_topic_id" => Expr::col(("r", "parent_id")),
         "topic_phrases" => Expr::col(("r", "phrases")),
+        "subject" if grain == Grain::ChatSubjects => {
+            Func::coalesce([Expr::col(("r", "subject")), Expr::val("Unnamed subject")]).into()
+        }
+        "subject_mentions" => Expr::col(("r", "mentions")),
+        "subject_variants" => Expr::col(("r", "variants")),
         "chat_id" if grain == Grain::Chats => Expr::col(("r", "id")),
         "message_id" | "tool_id" => Expr::col(("r", "id")),
         "turn_id" if grain == Grain::Turns => Expr::col(("r", "id")),

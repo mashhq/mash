@@ -20,6 +20,10 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR EXISTS (SELECT 1 FROM mash_analytics_v1.chat_topics t
                       WHERE (t.group_id,t.node_id,t.chat_id)=(c.group_id,c.node_id,c.id)
                         AND t.topic_id IN (SELECT jsonb_array_elements_text($2->'selection'->'topics'))))
+      AND ($2->'selection'->'subjects' IS NULL OR $2->'selection'->'subjects'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_analytics_v1.chat_subjects s
+                      WHERE (s.group_id,s.node_id,s.chat_id)=(c.group_id,c.node_id,c.id)
+                        AND s.subject_id IN (SELECT jsonb_array_elements_text($2->'selection'->'subjects'))))
       AND ($2->'selection'->'chats' IS NULL OR $2->'selection'->'chats'='null'::jsonb
            OR EXISTS (SELECT 1 FROM jsonb_array_elements($2->'selection'->'chats') ref
                       WHERE ref->>'source_id'=c.source_id AND ref->>'chat_id'=c.id))

@@ -25,6 +25,7 @@ pub(super) fn table(grain: Grain) -> &'static str {
         Grain::Annotations => "annotations",
         Grain::AnnotationFacts => "annotation_facts",
         Grain::ChatTopics => "chat_topics",
+        Grain::ChatSubjects => "chat_subjects",
     }
 }
 

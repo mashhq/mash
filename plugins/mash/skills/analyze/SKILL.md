@@ -88,7 +88,8 @@ takes topic IDs. Say how many chats' phrases are placed (`coverage` field
 `topic_hierarchy`); `annotate` action `topics` lists them with how they
 stand. For choices, count by canonical subject rather than spelling:
 `subjects` (one row per thing, `variants` its spellings), `chat_subjects`
-and `subject_mentions`; coverage field `subjects`. Read rows
+and `subject_mentions`; any selection's `subjects` takes subject IDs;
+coverage field `subjects`. Read rows
 where `latest` is true and `state` is `current`; rows with `source` `person`
 are the person's own corrections and outrank the model's. The builder's
 `annotated_chats`, `friction_moments` and `choices_made` measures count the

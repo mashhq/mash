@@ -34,9 +34,10 @@ const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
     "POST /v1/analytics/source 200.chats[items].project_name: added where older clients refuse unknown fields",
     "POST /v1/analytics/catalog 200.chats[items].project_key: added where older clients refuse unknown fields",
     "POST /v1/analytics/catalog 200.chats[items].project_name: added where older clients refuse unknown fields",
-    // A selection by topics, from protocol 5: examples with one are left
+    // A selection by topics or subjects, from protocol 5: examples with one are left
     // out for older clients by window::fit_builder_catalog.
     "GET /v1/analytics/builder/catalog 200.examples[items].request.selection<anyOf 0>.topics: added where older clients refuse unknown fields",
+    "GET /v1/analytics/builder/catalog 200.examples[items].request.selection<anyOf 0>.subjects: added where older clients refuse unknown fields",
     // Coverage of derived fields in a result, from protocol 5
     // (`window::fit_result`).
     "POST /v1/analytics/builder/query 200.result.provenance.coverage: added where older clients refuse unknown fields",

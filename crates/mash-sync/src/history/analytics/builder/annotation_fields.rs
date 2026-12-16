@@ -104,9 +104,9 @@ pub(super) const FIELDS: &[(&str, FieldKind, &[Grain], &str, &str)] = {
         (
             "subject",
             Text,
-            &[AnnotationFacts],
+            &[AnnotationFacts, Grain::ChatSubjects],
             "text",
-            "What a choice is about, such as PostgreSQL.",
+            "What a choice is about, such as PostgreSQL: as the annotation spelled it at annotation_facts grain, the subject's canonical name at chat_subjects grain.",
         ),
         (
             "ordinal",

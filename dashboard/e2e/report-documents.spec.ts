@@ -41,6 +41,17 @@ async function serve(page: Page) {
     else if (path === "/api/insights/time-zone") json = { time_zone: "UTC", source: "configured" };
     else if (path === "/api/insights/chats") json = { sources: [], chats: [], truncated: false };
     else if (path === "/api/insights/reports") json = { reports: [] };
+    else if (path === "/api/topics")
+      json = {
+        status: { phrases: 3, unplaced: 0, rebuild: false },
+        topics: [
+          { id: "a1b2c3d4e5f60718", level: 0, title: "Session tokens", chats: 2, phrases: 3 },
+        ],
+        subject_status: { phrases: 2, unplaced: 0, rebuild: false },
+        subjects: [
+          { id: "5e6f7a8b9c0d1e2f", title: "PostgreSQL", chats: 2, mentions: 2, variants: ["pg"] },
+        ],
+      };
     else if (path === "/api/insights/documents") {
       if (body.action === "save") {
         expect(body.expected_revision).toBe(saved.revision);
@@ -146,4 +157,20 @@ test("editing report contents does not generate text, and retry writes only the 
   });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("report-reader-phone.png"), fullPage: true });
+});
+
+test("a report's scope can be limited to topics and subjects of choices", async ({ page }) => {
+  const calls = await serve(page);
+  await page.goto("/#/insights?tab=reports");
+  await page.getByRole("button", { name: "Edit report", exact: true }).click();
+  await page.getByRole("combobox", { name: "Topics", exact: true }).click();
+  await page.getByRole("option", { name: "Session tokens" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("combobox", { name: "Subjects of choices", exact: true }).click();
+  await page.getByRole("option", { name: "PostgreSQL" }).click();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Save and read", exact: true }).click();
+  await expect.poll(() => calls.saves.length).toBe(1);
+  expect(calls.saves[0]?.scope.topics).toEqual(["a1b2c3d4e5f60718"]);
+  expect(calls.saves[0]?.scope.subjects).toEqual(["5e6f7a8b9c0d1e2f"]);
 });

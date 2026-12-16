@@ -48,10 +48,10 @@ async fn analytics_revision_detects_changes_without_reloading_selected_history()
         &configuration,
         Request::Source {
             nodes: nodes.clone(),
-            selection: Some(crate::analytics::Selection {
+            selection: Some(Box::new(crate::analytics::Selection {
                 projects: Some(vec!["mash".into()]),
                 ..Default::default()
-            }),
+            })),
         },
     )
     .await
@@ -226,7 +226,7 @@ async fn analytics_sql_is_not_queued_behind_runtime_work_or_datasets() {
     }
     let mut sql: super::Query = serde_json::from_str(r#"{"sql":"SELECT 3 AS prompts"}"#).unwrap();
     sql.limits.timeout_ms = 2_000;
-    let Response::Query(result) = run(&configuration, Request::Query(sql.clone()))
+    let Response::Query(result) = run(&configuration, Request::Query(Box::new(sql.clone())))
         .await
         .unwrap()
     else {
@@ -236,7 +236,9 @@ async fn analytics_sql_is_not_queued_behind_runtime_work_or_datasets() {
     // A query with a chart is drawn in the runtime, and waits its turn.
     sql.chart =
         Some(serde_json::from_value(json!({"type":"bar","x":"prompts","y":"prompts"})).unwrap());
-    let error = run(&configuration, Request::Query(sql)).await.unwrap_err();
+    let error = run(&configuration, Request::Query(Box::new(sql)))
+        .await
+        .unwrap_err();
     assert_eq!(error.error.kind, crate::ErrorKind::QueryTimeout);
     assert!(error.error.message.contains("within its 2 s time limit"));
     for task in held {

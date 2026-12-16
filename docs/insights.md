@@ -582,8 +582,11 @@ SELECT subject, count(*) AS chats
 FROM chat_subjects GROUP BY subject_id, subject ORDER BY chats DESC
 ```
 
-The `coverage` field `subjects` says how many chats' choice subjects are
-merged.
+In **Explore**, the `subject_chats` measure counts chats by `subject`. A
+report's **Scope** can be limited to **Subjects of choices**, and any query's
+selection takes `subjects`, subject IDs: a chat counts when its choices name
+any of them, however spelled. The `coverage` field `subjects` says how many
+chats' choice subjects are merged.
 
 ## Where Insights runs
 

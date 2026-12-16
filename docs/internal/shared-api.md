@@ -476,7 +476,10 @@ neighbourhoods are one subject. Ids and names are kept as for base topics;
 `named_from` holds the chats of every spelling in the neighbourhood the
 merge was shown. A merge reply that still fails stops the subjects' rebuild.
 The estimate's `subjects` bounds it as one request per 40 mentions. Views:
-`subjects`, `chat_subjects`, `subject_mentions`; coverage `subjects`.
+`subjects`, `chat_subjects`, `subject_mentions`; coverage `subjects`; the
+builder's `chat_subjects` grain (`subject_chats`) and selections by
+`subjects`, both kept from clients before protocol 5 like their topic
+counterparts.
 
 `annotations/chat` carries the chat's kept phrases with their topic paths,
 and its choice subjects with the subjects they were merged into, while its

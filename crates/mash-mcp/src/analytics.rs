@@ -52,7 +52,7 @@ impl Mash {
             }
             (None, Some(sql)) => {
                 self.execute(Operation::Analytics(core::insights::Request::Query(
-                    core::insights::Query {
+                    Box::new(core::insights::Query {
                         nodes: input.node.map(|node| vec![node]),
                         selection: None,
                         sql,
@@ -62,7 +62,7 @@ impl Mash {
                             ..Default::default()
                         },
                         chart: None,
-                    },
+                    }),
                 )))
                 .await
             }
@@ -89,8 +89,10 @@ impl Mash {
         &self,
         Parameters(input): Parameters<core::insights::Query>,
     ) -> CallToolResult {
-        self.execute(Operation::Analytics(core::insights::Request::Query(input)))
-            .await
+        self.execute(Operation::Analytics(core::insights::Request::Query(
+            Box::new(input),
+        )))
+        .await
     }
 
     #[tool(
@@ -141,7 +143,7 @@ impl Mash {
         Parameters(input): Parameters<core::insights::analysis::Query>,
     ) -> CallToolResult {
         self.execute(Operation::Analytics(core::insights::Request::Analysis(
-            input,
+            Box::new(input),
         )))
         .await
     }

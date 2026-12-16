@@ -63,6 +63,10 @@ def test_topics_intersect_and_pass_from_a_report_scope():
     scope = Scope(topics=["b" * 16, "a" * 16, "a" * 16])
     assert scope.selection(period).topics == ["a" * 16, "b" * 16]
     assert Scope().selection(period).topics is None
+    subjects = Scope(subjects=["c" * 16]).selection(period)
+    assert subjects.subjects == ["c" * 16]
+    base = QueryScope(subjects=["c" * 16, "d" * 16])
+    assert intersect(base, AnalysisScope(subjects=("d" * 16,))).subjects == ("d" * 16,)
 
 
 @pytest.mark.parametrize("reverse", [False, True])

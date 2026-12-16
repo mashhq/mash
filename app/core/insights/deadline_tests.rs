@@ -33,7 +33,7 @@ async fn serve(
 fn query(timeout_ms: u32) -> Request {
     let mut sql: super::Query = serde_json::from_str(r#"{"sql":"SELECT 1"}"#).unwrap();
     sql.limits.timeout_ms = timeout_ms;
-    Request::Query(sql)
+    Request::Query(Box::new(sql))
 }
 
 fn assert_names_its_limit(error: &crate::AppError, seconds: &str) {

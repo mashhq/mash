@@ -37,6 +37,9 @@ pub(super) fn examples() -> Vec<Example> {
             grain: Some(Grain::ChatTopics), measures: vec![measure("topic_chats")], group_by: group(&["topic", "topic_id"]),
             filter: Some(Filter::Eq { field: "topic_top".into(), value: Scalar::Boolean(true) }), ..Request::default()
         } },
+        Example { question: "Which subjects do the most chats' choices name, however they were spelled?".into(), request: Request {
+            grain: Some(Grain::ChatSubjects), measures: vec![measure("subject_chats")], group_by: group(&["subject", "subject_id"]), ..Request::default()
+        } },
         Example { question: "What percentage of prompts belongs to each agent?".into(), request: Request {
             measures: vec![measure("prompts")], group_by: group(&["agent"]), calculations: vec![Calculation {
                 alias: "prompt_percent".into(), expression: Arithmetic::Multiply {

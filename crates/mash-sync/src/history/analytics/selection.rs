@@ -22,6 +22,9 @@ pub struct Selection {
     /// Chats under any of these topics (`topics.topic_id`, at any level).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub topics: Option<Vec<String>>,
+    /// Chats whose choices name any of these subjects (`subjects.subject_id`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Copy, Default, Serialize, Deserialize, schemars::JsonSchema)]
@@ -60,6 +63,7 @@ impl Selection {
             sources: self.sources.clone(),
             exclude_subagents: self.exclude_subagents,
             topics: self.topics.clone(),
+            subjects: self.subjects.clone(),
         }
     }
 
@@ -72,16 +76,18 @@ impl Selection {
         }) {
             return Err(AppError::usage("invalid custom exporter selection"));
         }
-        if self.topics.as_ref().is_some_and(|topics| {
-            topics.is_empty()
-                || topics.len() > 256
-                || topics
-                    .iter()
-                    .any(|id| id.len() != 16 || !id.bytes().all(|b| b.is_ascii_hexdigit()))
-        }) {
-            return Err(AppError::usage(
-                "choose between 1 and 256 topics, by their topic_id",
-            ));
+        for (ids, what) in [(&self.topics, "topics"), (&self.subjects, "subjects")] {
+            if ids.as_ref().is_some_and(|ids| {
+                ids.is_empty()
+                    || ids.len() > 256
+                    || ids
+                        .iter()
+                        .any(|id| id.len() != 16 || !id.bytes().all(|b| b.is_ascii_hexdigit()))
+            }) {
+                return Err(AppError::usage(format!(
+                    "choose between 1 and 256 {what}, by their ID"
+                )));
+            }
         }
         if self.chats.is_some() && self.turns.is_some() {
             return Err(AppError::usage("select chats or turns, not both"));
@@ -128,6 +134,9 @@ pub struct QueryScope {
     /// Chats under any of these topics (`topics.topic_id`, at any level).
     #[serde(skip_serializing_if = "Option::is_none")]
     pub topics: Option<Vec<String>>,
+    /// Chats whose choices name any of these subjects (`subjects.subject_id`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<Vec<String>>,
 }
 
 impl QueryScope {
@@ -143,6 +152,7 @@ impl QueryScope {
             sources: self.sources.clone(),
             exclude_subagents: self.exclude_subagents,
             topics: self.topics.clone(),
+            subjects: self.subjects.clone(),
             ..Selection::default()
         }
     }

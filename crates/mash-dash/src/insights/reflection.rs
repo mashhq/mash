@@ -121,10 +121,10 @@ async fn read(state: &Dash, period: Period) -> Result<reflection::Reflection, Ap
     };
     let answer = execute(
         state,
-        insights::Request::Analysis(insights::analysis::Query {
+        insights::Request::Analysis(Box::new(insights::analysis::Query {
             nodes: None,
             request,
-        }),
+        })),
     )
     .await?;
     match answer {

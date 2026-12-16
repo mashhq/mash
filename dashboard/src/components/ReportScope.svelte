@@ -32,6 +32,15 @@ const topics = createQuery(() => ({
 const topicLabels = $derived(
   new Map(topicChoices(topics.data?.topics ?? []).map((topic) => [topic.id, topic.label])),
 );
+// The subjects the group's choices were merged into, most named first.
+const subjectLabels = $derived(
+  new Map(
+    (topics.data?.subjects ?? []).map((subject) => [
+      subject.id,
+      subject.title ?? "Unnamed subject",
+    ]),
+  ),
+);
 const providers = [
   "claude-code",
   "codex",
@@ -128,7 +137,16 @@ function period(next: ReportDefinition["period"]) {
       {#if definition.scope.topics?.length}<small>{definition.scope.topics.map((id) => topicLabels.get(id) ?? "A topic no longer grouped").join(", ")}</small><button type="button" class="btn" onclick={() => scope({ topics: null })}>Use all topics</button>{/if}
     </div>
   {/if}
-  <p>Filters combine: a chat must match every selected category; under topics, a chat under any of them. Selecting an exporter limits the report to that custom agent.</p>
+  {#if subjectLabels.size || definition.scope.subjects?.length}
+    <div class="filter">
+      <label>Subjects of choices<Select.Root type="multiple" value={definition.scope.subjects ?? []} onValueChange={(values) => scope({ subjects: values.length ? values : null })}>
+        <Select.Trigger aria-label="Subjects of choices">{definition.scope.subjects?.length ? `${definition.scope.subjects.length} selected` : "All"}</Select.Trigger>
+        <Select.Content>{#each [...subjectLabels] as [value, label] (value)}<Select.Item {value} {label} />{/each}</Select.Content>
+      </Select.Root></label>
+      {#if definition.scope.subjects?.length}<small>{definition.scope.subjects.map((id) => subjectLabels.get(id) ?? "A subject no longer merged").join(", ")}</small><button type="button" class="btn" onclick={() => scope({ subjects: null })}>Use all subjects</button>{/if}
+    </div>
+  {/if}
+  <p>Filters combine: a chat must match every selected category; under topics or subjects, a chat with any of them. Selecting an exporter limits the report to that custom agent.</p>
   <label class="choice"><Checkbox checked={definition.scope.exclude_subagents} onCheckedChange={(exclude_subagents) => scope({ exclude_subagents })} /><span>Exclude subagents</span></label>
 </section>
 

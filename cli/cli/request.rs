@@ -240,7 +240,7 @@ impl Cli {
                         node,
                     }
                 } else {
-                    Operation::Analytics(crate::core::insights::Request::Query(
+                    Operation::Analytics(crate::core::insights::Request::Query(Box::new(
                         crate::core::insights::Query {
                             nodes: node.map(|node| vec![node]),
                             selection: None,
@@ -253,7 +253,7 @@ impl Cli {
                             },
                             chart: None,
                         },
-                    ))
+                    )))
                 }
             }
             Command::Export { directory } => Operation::ExportSilver { directory },

@@ -58,6 +58,9 @@ pub struct Scope {
     /// Chats under any of these topics, by `topics.topic_id` at any level.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub topics: Option<Vec<String>>,
+    /// Chats whose choices name any of these subjects, by `subjects.subject_id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<Vec<String>>,
 }
 
 impl Default for Scope {
@@ -70,6 +73,7 @@ impl Default for Scope {
             sources: None,
             exclude_subagents: true,
             topics: None,
+            subjects: None,
         }
     }
 }
@@ -228,6 +232,7 @@ impl Scope {
             && self.exporters.is_none()
             && self.sources.is_none()
             && self.topics.is_none()
+            && self.subjects.is_none()
         {
             return Ok(None);
         }
@@ -243,6 +248,7 @@ impl Scope {
             &self.exporters,
             &self.sources,
             &self.topics,
+            &self.subjects,
         ]
         .into_iter()
         .flatten()
@@ -287,6 +293,7 @@ impl Scope {
             sources: selection.sources,
             exclude_subagents: selection.exclude_subagents,
             topics: selection.topics,
+            subjects: selection.subjects,
             ..crate::analytics::QueryScope::default()
         })
     }
@@ -302,6 +309,7 @@ impl Scope {
             sources: self.sources.clone(),
             exclude_subagents: self.exclude_subagents,
             topics: self.topics.clone(),
+            subjects: self.subjects.clone(),
             ..super::analysis::Selection::default()
         }
     }
