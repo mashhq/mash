@@ -222,6 +222,7 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
 
     let configuration = mash_app::config::load(Some(&config)).unwrap();
     asked(&configuration, &base, &node).await;
+    grouped(&configuration, &base, &service).await;
     searched(&configuration, &base).await;
     logged(&configuration, began).await;
     service.cleanup().await;
@@ -391,6 +392,162 @@ async fn asked(configuration: &mash_app::config::ResolvedConfig, base: &str, nod
     .await
     .unwrap();
     assert!(other.header.saved.is_none());
+}
+
+/// Topics placed in a hierarchy: the chat's two phrases in two base topics
+/// under one broad topic, as a rebuild would leave them.
+async fn plant_topics(service: &mash_server::test_support::Service) {
+    use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, TopicKind, TopicRow};
+    let (group, node) = (&service.identity.group_id, &service.identity.node_id);
+    let history = service.store.history();
+    let key = |phrase: &str| PhraseKey {
+        node_id: node.clone(),
+        chat_id: "thread".into(),
+        phrase: phrase.into(),
+    };
+    let phrases = [
+        (key("fixture parser repair"), "a000000000000001"),
+        (key("fixture documentation work"), "a000000000000002"),
+    ];
+    let added: Vec<NewPhrase> = phrases
+        .iter()
+        .map(|(key, _)| NewPhrase {
+            key: key.clone(),
+            vector: vec![1.0, 0.0],
+            placed: None,
+        })
+        .collect();
+    history
+        .sync_topic_phrases(group, TopicKind::Topic, "fixture", &[], &added)
+        .await
+        .unwrap();
+    let topic = |id: &str, level: i16, parent: Option<&str>, title: &str| TopicRow {
+        id: id.into(),
+        level,
+        parent_id: parent.map(str::to_owned),
+        title: Some(title.into()),
+        description: Some(format!("Chats about {}.", title.to_lowercase())),
+        centroid: vec![1.0, 0.0],
+        named_from: Vec::new(),
+        written_at: 1,
+    };
+    let topics = [
+        topic(
+            "a000000000000001",
+            0,
+            Some("b000000000000001"),
+            "Fixture parsing",
+        ),
+        topic(
+            "a000000000000002",
+            0,
+            Some("b000000000000001"),
+            "Fixture documentation",
+        ),
+        topic("b000000000000001", 1, None, "Fixture work"),
+    ];
+    let hierarchy = HierarchyRow {
+        version: 1,
+        recipe: "fixture".into(),
+        parameters: "0".repeat(64),
+        prompt_digest: "0".repeat(64),
+        model: "fixture/model".into(),
+        run_id: None,
+        built_at: 1,
+        built_phrases: 2,
+        input_tokens: 0,
+        output_tokens: 0,
+    };
+    let placements: Vec<(PhraseKey, String, f32)> = phrases
+        .iter()
+        .map(|(key, topic)| (key.clone(), (*topic).to_owned(), 0.9))
+        .collect();
+    history
+        .replace_topics(group, TopicKind::Topic, &hierarchy, &topics, &placements)
+        .await
+        .unwrap();
+}
+
+/// Once the history has a topic hierarchy, the topics step counts its
+/// topics at every level, tallies count a phrase under its topic, and a
+/// chapter search is seeded by the matched topics' chats.
+async fn grouped(
+    configuration: &mash_app::config::ResolvedConfig,
+    base: &str,
+    service: &mash_server::test_support::Service,
+) {
+    plant_topics(service).await;
+    let found = questions::answer(
+        configuration,
+        request(
+            "What were my chats about?",
+            Some(steps(&json!([
+                {"id": "parsing", "need": "parsing topics", "method": {"kind": "topics", "words": ["parser"]}},
+                {"id": "broad", "need": "the broad topics", "method": {"kind": "topics", "words": []}},
+                {"id": "tally", "need": "chats by topic", "method": {"kind": "tally", "facet": "topic", "words": []}}
+            ]))),
+        ),
+        &Reader::Caller,
+        agent(),
+    )
+    .await
+    .unwrap();
+    let step = |id: &str| found.steps.iter().find(|step| step.id == id).unwrap();
+    let labels = |id: &str| {
+        step(id)
+            .figures
+            .iter()
+            .map(|figure| (figure.label.clone(), figure.value))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        labels("parsing"),
+        [("chats about Fixture parsing".to_owned(), 1.0)]
+    );
+    assert!(
+        step("parsing")
+            .items
+            .iter()
+            .all(|item| item.value.as_deref() == Some("Fixture parsing")
+                && item.message_id.is_some()),
+        "{:?}",
+        step("parsing").items
+    );
+    assert_ne!(step("parsing").items.len(), 0);
+    assert_eq!(
+        labels("broad"),
+        [("chats about Fixture work".to_owned(), 1.0)]
+    );
+    // Two phrases, each counted under its own base topic's name.
+    let mut tallied = labels("tally");
+    tallied.sort_by(|a, b| a.0.cmp(&b.0));
+    assert_eq!(
+        tallied,
+        [
+            ("chats with topic fixture documentation".to_owned(), 1.0),
+            ("chats with topic fixture parsing".to_owned(), 1.0),
+        ]
+    );
+    assert_eq!(step("tally").items.len(), 2, "{:?}", step("tally").items);
+
+    let waiting = questions::answer(
+        configuration,
+        request(
+            "When did I repair the parser?",
+            Some(steps(&json!([
+                {"id": "found", "need": "the chapter", "method": {"kind": "read_search", "words": ["parser"], "facets": [], "chats_from": null, "focus": "the parser repair", "sample": false}}
+            ]))),
+        ),
+        &model(base),
+        agent(),
+    )
+    .await
+    .unwrap();
+    let budget = waiting.pending.expect("a budget");
+    assert!(
+        budget.seeds.iter().any(|seed| seed == "topics"),
+        "{budget:?}"
+    );
 }
 
 /// Reading chats: a pinned read and a budgeted search, each waiting for the
