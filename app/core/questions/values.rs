@@ -57,7 +57,7 @@ pub(super) async fn read(run: &Run<'_>) -> Result<Values, AppError> {
 /// What resolving slots came to: the scope narrowed, or the names that
 /// match nothing with the nearest that exist.
 pub(super) enum Resolved {
-    Scope(QueryScope, Option<Vec<String>>),
+    Scope(Box<QueryScope>, Option<Vec<String>>),
     Unknown(Vec<String>),
 }
 
@@ -153,7 +153,7 @@ pub(super) fn resolve(
         }
     }
     if unknown.is_empty() {
-        Resolved::Scope(scope, nodes)
+        Resolved::Scope(Box::new(scope), nodes)
     } else {
         Resolved::Unknown(unknown)
     }

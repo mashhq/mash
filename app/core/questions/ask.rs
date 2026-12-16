@@ -79,7 +79,7 @@ pub async fn answer(
         &time_zone,
     ) {
         Resolved::Scope(scope, nodes) => {
-            run.scope = scope;
+            run.scope = *scope;
             run.nodes = nodes;
         }
         Resolved::Unknown(unknown) => {

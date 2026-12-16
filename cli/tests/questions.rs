@@ -457,14 +457,14 @@ async fn logged(configuration: &mash_app::config::ResolvedConfig, began: Instant
     let rows = loop {
         let rows = mash_app::core::insights::run(
             configuration,
-            mash_app::core::insights::Request::Query(mash_app::core::insights::Query {
+            mash_app::core::insights::Request::Query(Box::new(mash_app::core::insights::Query {
                 nodes: None,
                 selection: None,
                 sql: "SELECT query, parameters FROM usage WHERE operation = 'question'".into(),
                 parameters: std::collections::BTreeMap::default(),
                 limits: mash_app::core::insights::Limits::default(),
                 chart: None,
-            }),
+            })),
         )
         .await
         .unwrap();
