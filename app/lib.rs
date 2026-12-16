@@ -9,6 +9,8 @@ pub use mash_storage::silver_query;
 pub use mash_sync::history::HistoryStore;
 pub use mash_sync::history::analytics;
 pub use mash_sync::history::schema_version as postgres_schema_version;
+/// The history database's statement statistics, for the operator.
+pub use mash_sync::history::top_statements;
 /// The service's usage log of history reads (the local one is [`usage`]).
 pub use mash_sync::history::usage as service_usage;
 /// What the service keeps of annotation runs and reads for them.

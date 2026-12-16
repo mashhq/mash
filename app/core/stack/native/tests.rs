@@ -318,7 +318,7 @@ async fn the_database_is_created_once_with_its_credentials_kept_off_command_line
     assert_eq!(
         calls[1],
         format!(
-            "postgres -D {} -c port=5999 -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c shared_buffers=256MB",
+            "postgres -D {} -c port=5999 -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c shared_buffers=256MB -c shared_preload_libraries=pg_stat_statements,pg_prewarm -c pg_stat_statements.track=top -c pg_stat_statements.track_utility=off",
             staging.display()
         )
     );

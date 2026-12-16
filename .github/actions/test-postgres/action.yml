@@ -16,6 +16,8 @@ runs:
           --volume "$GITHUB_WORKSPACE:/workspace:ro" \
           postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa \
           postgres -c shared_buffers=128MB \
+            -c shared_preload_libraries=pg_stat_statements -c pg_stat_statements.track=top \
+            -c pg_stat_statements.track_utility=off \
             -c log_min_duration_statement=3000 -c log_lock_waits=on -c deadlock_timeout=1s \
             -c session_preload_libraries=auto_explain -c auto_explain.log_min_duration=3000 \
             -c auto_explain.log_nested_statements=on

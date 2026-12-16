@@ -16,7 +16,11 @@ services:
       POSTGRES_USER: mash
       POSTGRES_PASSWORD: ${MASH_POSTGRES_PASSWORD:?Set MASH_POSTGRES_PASSWORD in .env}
       MASH_ANALYTICS_POSTGRES_PASSWORD: ${MASH_ANALYTICS_POSTGRES_PASSWORD:?Set MASH_ANALYTICS_POSTGRES_PASSWORD in .env}
-    command: [postgres, -c, shared_buffers=256MB]
+    # Statement statistics for diagnosis (`mash-server --top-statements`):
+    # top-level statements only, without utility commands. Their text is
+    # history; `forget` and clearing usage reset them. And the shared
+    # buffers' contents restored after a start (pg_prewarm's autoprewarm).
+    command: [postgres, -c, shared_buffers=256MB, -c, 'shared_preload_libraries=pg_stat_statements,pg_prewarm', -c, pg_stat_statements.track=top, -c, pg_stat_statements.track_utility=off]
     volumes:
       # The image keeps its data in a directory named for its major version
       # (/var/lib/postgresql/19/docker) and declares this path as its volume.

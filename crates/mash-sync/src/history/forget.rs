@@ -24,6 +24,8 @@ impl HistoryStore {
             super::bulk_limits(&mut transaction).await?;
             if let Some(result) = forget(&mut transaction, identity, id, &locked).await? {
                 transaction.commit().await.map_err(database)?;
+                // Statement statistics can name what was forgotten.
+                self.reset_statements().await?;
                 return Ok(result);
             }
             transaction.rollback().await.map_err(database)?;

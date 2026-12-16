@@ -210,6 +210,22 @@ text, search vectors, or anything sent anywhere else.
 - **Turn it off or change how long it keeps:** in the service's configuration,
   `[usage]` takes `record = false` and `retention_days = 1` to `3650`.
 
+### The history database's statement statistics
+
+The service's PostgreSQL keeps statistics on the statements it runs
+(`pg_stat_statements`), to find what makes the service slow: for each kind of
+statement, how often it ran and how long it took, with its text. PostgreSQL
+replaces the values in that text with `$1`, `$2` and so on, and Mash passes
+history as parameters, never in its own SQL; an analytical query written by
+hand keeps its column and table names, though, so the text counts as history.
+
+- **Who can read it:** only the operator of the service, with
+  `mash-server --top-statements`, which reads it with the service's own
+  database credential. No route serves it, and the restricted login that runs
+  [read-only SQL](insights.md) cannot reach it.
+- **Forgetting:** `mash forget`, forgetting a memory, removing a machine and
+  `mash usage clear` reset all of it.
+
 ## Try a small local setup
 
 [Try a sample chat search](https://getmash.io/demo/#/search?q=invoice+exports+queue)
@@ -271,7 +287,8 @@ every month's kept facts, on the service and on a computer with its own
 Insights runtime, every event in the service's
 [log of history reads](#the-services-log-of-history-reads) that named the chat,
 and every call in this computer's [usage log](#the-usage-log) that named it, and the
-summary and chapter names Mashy wrote for it. A persistent deletion record
+summary and chapter names Mashy wrote for it. It also resets the service's
+[statement statistics](#the-history-databases-statement-statistics). A persistent deletion record
 prevents subsequent indexing from restoring that chat. Check the command's result
 for any pending search cleanup.
 

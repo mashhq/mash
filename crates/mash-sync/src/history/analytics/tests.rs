@@ -18,7 +18,7 @@ pub(super) fn query(sql: &str) -> Query {
     }
 }
 
-pub(super) async fn fixture() -> (HistoryStore, Identity) {
+pub(in crate::history) async fn fixture() -> (HistoryStore, Identity) {
     let store = HistoryStore::open_with_analytics(
         &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
         &std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap(),

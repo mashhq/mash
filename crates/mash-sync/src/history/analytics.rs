@@ -51,7 +51,7 @@ mod source_tests;
 mod source_types;
 pub mod sql;
 #[cfg(test)]
-mod tests;
+pub(in crate::history) mod tests;
 #[cfg(test)]
 mod turn_scope_tests;
 mod types;

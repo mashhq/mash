@@ -34,6 +34,12 @@ database volumes. PostgreSQL stores canonical history and receipts.
 settings require explicit activation. `[views.query.vector_search]` and
 per-group overrides control retrieval from existing dense views.
 `qdrant_memory` selects supported memory placement.
+`[diagnostics] explain_analytics_over_ms` (off unless set, 100 to 120000)
+has PostgreSQL log the plan of each slower analytical query: the server sets
+`session_preload_libraries=auto_explain` and the module's settings on the
+`mash_analytics_reader` role in its own database at startup, and removes them
+when the setting goes; see "Statement statistics and plans" in
+`postgres-service.md`.
 
 ## Models and query policy
 

@@ -115,6 +115,25 @@ else
   echo "query failed (exit $?): $(tr '\n' ' ' < "$work/query.err" | cut -c1-400)"
 fi
 
+echo "== statement statistics, read with the server's credential; clearing usage resets them"
+top_statements() {
+  env -i HOME="$home" PATH=/usr/bin:/bin \
+    MASH_DATABASE_URL="postgresql://mash:$(setting MASH_POSTGRES_PASSWORD)@127.0.0.1:$(setting MASH_POSTGRES_PORT)/mash" \
+    "$(dirname "$mash_binary")/mash-server" --server-config "$native/server.toml" --top-statements 50 \
+    > "$work/statements.json" || fail "mash-server --top-statements"
+}
+reset_at() {
+  python3 -c 'import json, sys; r = json.load(open(sys.argv[1])); assert r["kept"] and r["since"], r.get("next"); print(r["since"])' "$work/statements.json"
+}
+top_statements
+python3 -c 'import json, sys; assert json.load(open(sys.argv[1]))["statements"]' "$work/statements.json" \
+  || fail "the statement statistics list nothing"
+statistics_reset=$(reset_at) || fail "statement statistics are not kept"
+mash usage clear --yes > /dev/null 2>&1 || fail "mash usage clear"
+top_statements
+[ "$(reset_at)" != "$statistics_reset" ] || fail "clearing usage did not reset the statement statistics"
+echo "  kept since $statistics_reset; reset by mash usage clear at $(reset_at)"
+
 # Resident memory of the owner and of each program with its helper processes.
 memory() {
   owner=$(state 's["pid"]')

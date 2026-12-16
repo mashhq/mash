@@ -51,6 +51,10 @@ impl HistoryStore {
             super::suggestions::attach(&mut transaction, identity, [&mut result]).await?;
         }
         transaction.commit().await.map_err(database)?;
+        if matches!(request.change, records::Change::Forget { .. }) {
+            // Statement statistics can name what was forgotten.
+            self.reset_statements().await?;
+        }
         Ok(result)
     }
 }

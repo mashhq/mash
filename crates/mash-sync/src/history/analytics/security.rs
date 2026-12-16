@@ -16,6 +16,8 @@ SELECT current_user='mash_analytics_reader' AND session_user=current_user
    AND NOT EXISTS(SELECT 1 FROM pg_catalog.pg_auth_members WHERE member=r.oid)
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash','USAGE')
    AND NOT pg_catalog.has_schema_privilege(current_user,'mash_analytics_v1','CREATE')
+   AND (pg_catalog.to_regnamespace('mash_diagnostics') IS NULL
+        OR NOT pg_catalog.has_schema_privilege(current_user,'mash_diagnostics','USAGE'))
 FROM pg_catalog.pg_roles r WHERE rolname=current_user";
 
 const AUTHORIZE: &str = "
@@ -83,7 +85,18 @@ async fn clear(owner: &PgPool, request: &str) -> Result<(), AppError> {
 
 impl HistoryStore {
     pub async fn open_with_analytics(url: &str, reader_url: &str) -> Result<Self, AppError> {
+        Self::open_for_service(url, reader_url, None).await
+    }
+
+    /// `open_with_analytics`, with the reader's statements slower than
+    /// `explain_over_ms` explained in PostgreSQL's log (`[diagnostics]`).
+    pub async fn open_for_service(
+        url: &str,
+        reader_url: &str,
+        explain_over_ms: Option<u32>,
+    ) -> Result<Self, AppError> {
         let mut history = Self::open(url).await?;
+        crate::history::statements::explain_analytics(&history.pool, explain_over_ms).await?;
         let options = connection_options(reader_url)?.application_name("mash-analytics");
         if options.get_username() != "mash_analytics_reader" {
             return Err(AppError::configuration(

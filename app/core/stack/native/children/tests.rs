@@ -209,12 +209,17 @@ fn qdrant_and_postgresql_get_what_their_containers_get() {
             .map(|pair| pair[1].clone())
             .collect()
     };
-    let compose = stated(
-        command
-            .split(',')
-            .map(|part| part.trim().to_owned())
-            .collect(),
-    );
+    // A flow sequence's items, split at commas outside single quotes.
+    let mut items = vec![String::new()];
+    let mut quoted = false;
+    for character in command.chars() {
+        match character {
+            '\'' => quoted = !quoted,
+            ',' if !quoted => items.push(String::new()),
+            _ => items.last_mut().unwrap().push(character),
+        }
+    }
+    let compose = stated(items.iter().map(|item| item.trim().to_owned()).collect());
     let native = stated(
         launches()[&Child::Postgres]
             .arguments

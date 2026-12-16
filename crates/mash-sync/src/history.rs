@@ -37,6 +37,8 @@ mod references;
 mod rows;
 mod search;
 mod starting;
+mod statements;
+pub use statements::{Statement, TopStatements, top_statements};
 mod tool_activity;
 mod topics;
 pub use topics::{

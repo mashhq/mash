@@ -147,7 +147,8 @@ class ComposeContract(unittest.TestCase):
         )
         self.assertEqual(Path(bootstrap["source"]), ROOT / "postgres-init.sh")
         self.assertTrue(bootstrap["read_only"])
-        # PostgreSQL is the stock image, pinned by digest, with no extension.
+        # PostgreSQL is the stock image, pinned by digest, preloading only
+        # two of its contrib modules: statement statistics and autoprewarm.
         pinned = (
             "postgres:19.0-alpine@sha256:"
             "5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa"
@@ -155,7 +156,13 @@ class ComposeContract(unittest.TestCase):
         text = (ROOT / "compose.yaml").read_text()
         self.assertIn(f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", text)
         self.assertNotIn("timescaledb:", text)
-        self.assertNotIn("shared_preload_libraries", text)
+        command = services["postgres"]["command"]
+        preloads = [part for part in command if part.startswith("shared_preload_libraries=")]
+        self.assertEqual(
+            preloads, ["shared_preload_libraries=pg_stat_statements,pg_prewarm"]
+        )
+        self.assertIn("pg_stat_statements.track=top", command)
+        self.assertIn("pg_stat_statements.track_utility=off", command)
         self.assertFalse((ROOT / "postgres.Dockerfile").exists())
         self.assertEqual(services["qdrant"]["image"], "qdrant/qdrant:v1.20.0")
         self.assertEqual(

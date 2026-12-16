@@ -214,7 +214,8 @@ A release can also pin a newer PostgreSQL major version, whose data
 directory the earlier one cannot share:
 [PostgreSQL major upgrades](#postgresql-major-upgrades).
 
-The service needs PostgreSQL 19 and no extension. The Compose stack pins a
+The service needs PostgreSQL 19 and none but its contrib modules, which every
+official build ships. The Compose stack pins a
 tested PostgreSQL image by digest. Mash 0.4 used TimescaleDB as well, and
 0.5 does not read a database that 0.4 created:
 [Upgrade from Mash 0.4](#upgrade-from-mash-04). Follow the
@@ -665,7 +666,10 @@ it stops at startup saying the history database was created by Mash 0.4 or
 earlier, and that it upgrades databases in place only from Mash 0.5 on. Create a new, empty database on
 PostgreSQL 19 and point the server at it. It needs no extension, only the
 [analytics reader login](../deployment/compose/README.md#build-from-source)
-that the stack's `postgres-init.sh` creates. Then index again, or import a
+that the stack's `postgres-init.sh` creates. Start it with
+`shared_preload_libraries=pg_stat_statements,pg_prewarm`, as the stack does,
+to keep [statement statistics](troubleshooting.md#the-service-is-slow) and
+restore its buffers after a start; without them it works the same. Then index again, or import a
 backup first, as above. Drop the old database when you no longer need it.
 
 <span id="replace-an-index-that-cannot-be-upgraded"></span>

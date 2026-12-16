@@ -235,7 +235,7 @@ impl Database<'_> {
 }
 
 /// How the pinned `PostgreSQL` is started: on loopback only, with no Unix
-/// socket, on the service's own port.
+/// socket, on the service's own port, keeping statement statistics.
 pub(super) fn server_arguments(data: &Path, port: u16) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = vec!["-D".into(), data.into()];
     for setting in [
@@ -243,6 +243,12 @@ pub(super) fn server_arguments(data: &Path, port: u16) -> Vec<OsString> {
         "listen_addresses=127.0.0.1".to_owned(),
         "unix_socket_directories=".to_owned(),
         "shared_buffers=256MB".to_owned(),
+        // As the container's PostgreSQL: statement statistics for diagnosis,
+        // top-level statements only and without utility commands; and the
+        // shared buffers' contents restored after a start (autoprewarm).
+        "shared_preload_libraries=pg_stat_statements,pg_prewarm".to_owned(),
+        "pg_stat_statements.track=top".to_owned(),
+        "pg_stat_statements.track_utility=off".to_owned(),
     ] {
         arguments.push("-c".into());
         arguments.push(setting.into());

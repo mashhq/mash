@@ -303,6 +303,7 @@ impl HistoryStore {
             .rows_affected();
         super::projects::lookup::refresh(&mut transaction, group).await?;
         transaction.commit().await.map_err(database)?;
+        self.reset_statements().await?;
         Ok(removed)
     }
 }

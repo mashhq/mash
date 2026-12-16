@@ -34,7 +34,7 @@ struct Arguments {
     #[arg(
         long,
         value_name = "ADDRESS",
-        conflicts_with_all = ["server_config", "api_url", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"]
+        conflicts_with_all = ["server_config", "api_url", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory", "top_statements"]
     )]
     reranking_worker: Option<std::net::SocketAddr>,
     /// Semantic model asset directory; models are never downloaded here.
@@ -88,6 +88,17 @@ struct Arguments {
         conflicts_with_all = ["add_node", "retire_node", "replay_views", "activate_views", "activate_query", "activate_memory"]
     )]
     revoke_admin: Option<String>,
+    /// Print the history database's statements that took it the most time,
+    /// with PostgreSQL's normalized text, which is history, then exit
+    /// without serving. Never migrates; runs beside a serving server.
+    #[arg(
+        long,
+        value_name = "COUNT",
+        num_args = 0..=1,
+        default_missing_value = "20",
+        conflicts_with_all = ["add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"]
+    )]
+    top_statements: Option<i64>,
 }
 
 #[derive(Serialize)]
@@ -149,6 +160,10 @@ where
     let server_config = args
         .server_config
         .ok_or_else(|| AppError::usage("--server-config is required"))?;
+    if let Some(count) = args.top_statements {
+        runtime.block_on(server::top_statements(&server_config, count))?;
+        return Ok(None);
+    }
     if let Some(node) = &args.retire_node {
         runtime.block_on(server::retire(&server_config, node))?;
         return Ok(None);

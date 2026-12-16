@@ -9,12 +9,14 @@ use std::path::Path;
 
 mod annotation;
 mod assistant;
+mod diagnostics;
 mod insights;
 mod usage;
 pub use annotation::{
     Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, DEFAULT_REASONING_TOKENS, GroupAnnotation,
 };
 pub use assistant::{Assistant, GroupAssistant};
+pub use diagnostics::Diagnostics;
 pub use usage::Usage;
 
 #[derive(Deserialize)]
@@ -124,6 +126,8 @@ pub struct Configuration {
     pub redaction: Redaction,
     #[serde(default)]
     pub usage: Usage,
+    #[serde(default)]
+    pub diagnostics: Diagnostics,
     /// The model service chats are annotated with, for the groups that opted in.
     #[serde(default)]
     pub annotation: Option<Annotation>,
@@ -266,6 +270,7 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     env_name(&config.analytics_database_url_env)?;
     insights::validate(config)?;
     config.usage.validate()?;
+    config.diagnostics.validate()?;
     if let Some(annotation) = &config.annotation {
         annotation.validate()?;
     }

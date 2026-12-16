@@ -47,7 +47,8 @@ impl HistoryStore {
         .await
         .map_err(database)?;
         super::projects::prune(&mut transaction, &identity.group_id).await?;
-        transaction.commit().await.map_err(database)
+        transaction.commit().await.map_err(database)?;
+        self.reset_statements().await
     }
 
     pub async fn check_in(&self, identity: &Identity) -> Result<(), AppError> {

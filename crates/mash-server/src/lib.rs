@@ -308,6 +308,8 @@ mod mutations;
 mod search;
 
 pub use machines::{add_admin, add_node, retire, revoke_admin};
+mod diagnostics;
+pub use diagnostics::top_statements;
 
 mod serve;
 pub use serve::{Activation, run};

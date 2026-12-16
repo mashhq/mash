@@ -662,6 +662,104 @@ with full message text. PostgreSQL 19 defaults to `lz4` for large values,
 which made the database 3% larger. Private evidence is under
 `plain-pg-vs-timescale-20261208/pg19`.
 
+### 2026-12-16: Statement statistics and plans
+
+The history database may use the contrib modules PostgreSQL's official builds
+ship (AGENTS.md); both the native builds and the `postgres:19.0-alpine` image
+carry the same set. Mash uses three, set alike on the native command line
+(`app/core/stack/native/database.rs`) and in `deployment/compose/compose.yaml`,
+which `native::children` tests compare:
+
+- **`pg_stat_statements`**, preloaded with `track=top` and
+  `track_utility=off`. Schema 55 creates it in `mash_diagnostics`, a schema
+  with no `PUBLIC` access, when the owner is a superuser (the stack's is);
+  otherwise the schema stays empty and nothing changes. The analytical reader
+  has no `USAGE` on that schema and is a member of no role (so never of
+  `pg_read_all_stats`); `RESTRICTED_LOGIN` refuses a reader that has either.
+  Statement text is normalized (constants become `$n`) and Mash binds every
+  history value, but a hand-written analytical query keeps its names and
+  comments, so the text is history: a chat or memory forget, a machine's
+  removal and a usage clear reset it after they commit
+  (`history/statements.rs`), and only `mash-server --top-statements`, with the
+  owner's credential, reads it. No route serves it.
+- **`auto_explain`**, only when `[diagnostics] explain_analytics_over_ms` is
+  set: at startup the server sets `session_preload_libraries=auto_explain`,
+  that threshold, `log_analyze=off` and `log_parameter_max_length=0` on
+  `mash_analytics_reader` in its own database (a non-superuser cannot `LOAD`
+  it), and removes them when the setting is gone. Plans go to PostgreSQL's
+  log, which `forget` does not reach; the documentation says so.
+- **`pg_prewarm`**, preloaded for its autoprewarm worker, which records the
+  shared buffers' blocks every 300 s and at shutdown and reads them back after
+  a start. It needs no extension object.
+
+Measured on a disposable copy of a real history (1.11 M messages, 1,812
+chats, 553 k tool calls; schema 53) on PostgreSQL 19.0, on a host that other
+work kept at a load average of 4 to 29 on 16 cores:
+
+**`pg_stat_statements` under load.** Container of 2 GiB and two CPUs, shared
+buffers 256 MB. Two readers each ran the 13 dashboard questions over 7 days,
+30 days and all history twice through the restricted reader, as
+`execution.rs` does, while a writer replaced a recent chat every 0.5 s in one
+machine-locked transaction (60 chats of 7 to 1,409 messages, every row
+deleted and written again, so answers stayed fixed: no reader result ever
+differed). Seven runs per arm, alternated, each on a freshly started server
+after a readers-only warm-up:
+
+| | off | on |
+| --- | --- | --- |
+| queries/min, each run | 83, 97, 77, 37, 29, 49, 144 | 60, 57, 86, 64, 77, 67, 93 |
+| queries/min, median | 77.2 | 67.4 |
+| writer p95 ms, median of runs | 2,782 | 3,001 |
+| writer median ms, median of runs | 304 | 221 |
+| per-question engine time, on/off (geometric mean of 39 cells' medians) | | 0.94 under load, 1.07 readers alone |
+
+Runs of one arm differed by up to five times, so the arms' difference (-13%
+throughput, +8% writer p95, per question -6% to +7%) is within run-to-run
+spread. The worst case for a per-statement cost, `pgbench` with two clients
+alternating between two identical containers ten times, gave on/off 0.93
+(select-only, about 45,000 statements/s) and 1.09 (simple update), each
+median of ten pairs. Kept on by default.
+
+**`pg_prewarm` (autoprewarm) on the native build.** A native PostgreSQL 19
+cluster (builtin `C.UTF-8`) with the same history: warm the 13 questions over
+7 days, stop, drop the data files from the operating system's cache
+(`posix_fadvise DONTNEED`), start, ask them again. Three rounds per arm,
+alternated:
+
+| | without | with autoprewarm |
+| --- | --- | --- |
+| first question, ms | 835, 972, 894 | 509, 540, 543 |
+| all 13, ms | 5,282, 5,861, 5,535 | 3,413, 3,572, 3,357 |
+| restoring 256 MB of buffers | | 790 ms in the background |
+
+With the files still cached (a restart without a reboot) both took about
+3.0 s for the 13. So after a reboot, or a login that starts the service, the
+first page answers as it does warm. Adopted.
+
+**Not adopted, with the numbers:**
+
+- `pg_plan_advice` / `pg_stash_advice`: the slow short-range plan recorded
+  on 2026-12-09 did not reproduce with today's SQL. The 13 questions over the
+  four busiest hours of the last 60 days took 73 to 431 ms (median of two),
+  and one day 75 to 911 ms; the slowest day cell took 457 ms when timed
+  again, its neighbouring days 428 to 452 ms and the seven days around it
+  496 ms. There is no plan to pin, and the module cannot steer the
+  aggregation and `UNION ALL` that dominate `scope.sql`.
+- `pg_trgm`: the substring tests the builder's `contains` filter and the
+  graph's find compile to (`position(... IN lower(...))`) cost nothing
+  measurable over the scans they sit on: chat titles 57 to 138 ms against
+  63 to 83 ms with no test; messages by title 399 to 462 ms warm; tool names
+  439 to 527 ms against 374 to 412 ms for the whole scan; graph find 129 to
+  150 ms against 168 to 176 ms without the label test. Under the scoped
+  security-barrier views no index on the base tables could serve them
+  either. Since no module that depends on collation was added, nothing
+  differs between the native builtin `C.UTF-8` and the image's libc
+  `en_US.utf8`.
+- `btree_gin` / `btree_gist`: no index needs them.
+
+Evidence (counts and timings only) is under `pg-contrib/load` in
+`mash-artifacts`.
+
 ### Completed pg_duckdb feasibility checkpoint
 
 The December 5 fixture used PostgreSQL 18 and `pg_duckdb` 1.2.2, pinned to the

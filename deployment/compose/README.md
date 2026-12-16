@@ -16,7 +16,10 @@ the service on a server, to build it from source, or to operate it by hand.
 
 PostgreSQL is the public `postgres:19.0-alpine` image and Qdrant the public
 `qdrant/qdrant` image, both unmodified; `compose.yaml` pins PostgreSQL by
-digest. Mash needs no PostgreSQL extension. The two Mash images, `mash-server`
+digest. Mash needs no PostgreSQL extension beyond two of the image's own
+contrib modules, preloaded on its command line: `pg_stat_statements` for
+[diagnosis](../../docs/troubleshooting.md#the-service-is-slow) and
+`pg_prewarm` to restore the shared buffers after a start. The two Mash images, `mash-server`
 and `mash-insights`, are published for Linux x86-64 and ARM64. To run
 PostgreSQL from another registry, set `MASH_POSTGRES_IMAGE` in `.env` to an
 image of the same PostgreSQL 19 release built on Alpine Linux.

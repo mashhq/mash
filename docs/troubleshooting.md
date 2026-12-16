@@ -154,6 +154,41 @@ without containers, which of its programs keeps exiting.
 | Themes, clusters, the project timeline or chart export say the server has no Mash Insights runtime | Run `mash insights install` on the computer that runs the service. [Where Insights runs](insights.md#where-insights-runs) |
 | The start says the Insights runtime could not be rebuilt | The service runs without it. Read the reason it gives, then run `mash insights install`. |
 
+## The service is slow
+
+The service's PostgreSQL keeps statistics on the statements it runs. On the
+computer that runs the service, list those that took it the most time since
+they were last reset (a `forget`, a usage clear or a restart that lost them):
+
+```sh
+# Native service on this computer
+set -a; . ~/.mash/service/.env; set +a
+MASH_DATABASE_URL="postgresql://mash:$MASH_POSTGRES_PASSWORD@127.0.0.1:$MASH_POSTGRES_PORT/mash" \
+  mash-server --server-config ~/.mash/service/native/server.toml --top-statements
+# Compose service, from its directory
+docker compose exec mash mash-server --server-config /var/lib/mash/server.toml --top-statements
+```
+
+It prints each statement's calls, total and mean time, rows and blocks read,
+with PostgreSQL's text, whose values are replaced by `$1`, `$2` and so on.
+Treat the output as private history all the same: it can name tables and
+columns of a query someone wrote. It does not migrate or change anything, and
+runs beside the serving service. Pass a number for more than 20, up to 50.
+
+To see why an analytical query is slow, set a threshold in the service's
+configuration (off by default, 100 to 120000 milliseconds) and restart it:
+
+```toml
+[diagnostics]
+explain_analytics_over_ms = 10000
+```
+
+PostgreSQL then logs the plan of each analytical query that takes longer, in
+its own log: `~/.mash/service/native/logs` for the native service, `docker
+compose logs postgres` for containers. The plan carries the query's text but
+not its parameters, and no per-step timing. Remove the setting when you are
+done and delete what it logged: a forget does not reach that log.
+
 ## Nothing is indexed yet
 
 Run setup. On a computer with no service configured it starts the
