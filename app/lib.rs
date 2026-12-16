@@ -43,9 +43,9 @@ pub use mash_storage::projects;
 pub use mash_storage::records;
 pub mod remote;
 pub mod runtime;
-pub(crate) mod service;
 #[cfg(test)]
 use mash_model::test_support;
+use mash_stack::service;
 pub use mash_storage::storage;
 /// The shared index; its tests that search through the core live here.
 pub mod shared {

@@ -1,7 +1,7 @@
 //! The owner process's entry: `mash __service-owner DIRECTORY`.
 use super::layout::Layout;
 use crate::AppError;
-use crate::core::stack::Host;
+use crate::Host;
 use std::path::Path;
 
 /// Runs the owner when the process arguments ask for one. `None` means the
@@ -31,7 +31,7 @@ pub fn entry(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<i32> 
 /// The owner's whole life: read the settings, run the programs, and stop
 /// them when this process is told to stop.
 async fn own(directory: &Path) -> Result<(), AppError> {
-    let settings = std::fs::read_to_string(directory.join(crate::core::stack::SETTINGS)).map_err(|error| {
+    let settings = std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(|error| {
         AppError::configuration(format!(
             "The service's settings in {} could not be read ({error}). Run `mash services start`.",
             directory.display()

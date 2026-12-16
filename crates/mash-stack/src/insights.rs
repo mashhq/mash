@@ -33,22 +33,22 @@ pub enum Outcome {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "InsightsRuntime")]
 pub struct Response {
-    pub(crate) outcome: Outcome,
+    pub outcome: Outcome,
     /// The Mash release the runtime belongs to.
-    pub(crate) version: String,
+    pub version: String,
     /// Where the runtime is; absent when none is installed here, and for a
     /// service in containers, whose runtime is a container.
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) directory: Option<PathBuf>,
+    pub directory: Option<PathBuf>,
     /// The environment with its packages, the Python it runs on and `uv`,
     /// on disk; after an uninstall, what was freed. In containers the
     /// environment is the runtime's image, and the other two are 0.
-    pub(crate) environment_bytes: u64,
-    pub(crate) python_bytes: u64,
-    pub(crate) uv_bytes: u64,
+    pub environment_bytes: u64,
+    pub python_bytes: u64,
+    pub uv_bytes: u64,
     /// Whether the running service was restarted to pick the change up.
-    pub(crate) restarted: bool,
-    pub(crate) elapsed_ms: u64,
+    pub restarted: bool,
+    pub elapsed_ms: u64,
 }
 
 impl Response {

@@ -3,12 +3,12 @@
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone)]
-pub(in crate::core::stack) struct Layout {
+pub(crate) struct Layout {
     pub(super) root: PathBuf,
 }
 
 impl Layout {
-    pub(in crate::core::stack) fn new(service: &Path) -> Self {
+    pub(crate) fn new(service: &Path) -> Self {
         Self {
             root: service.join("native"),
         }
@@ -16,7 +16,7 @@ impl Layout {
 
     /// Mash's models directory beside the service's: `~/.mash/models` for
     /// the service in `~/.mash/service`.
-    pub(in crate::core::stack) fn models(&self) -> PathBuf {
+    pub(crate) fn models(&self) -> PathBuf {
         self.root
             .parent()
             .and_then(Path::parent)
@@ -24,12 +24,12 @@ impl Layout {
     }
 
     /// The pinned programs, one directory for each name and version.
-    pub(in crate::core::stack) fn programs(&self) -> PathBuf {
+    pub(crate) fn programs(&self) -> PathBuf {
         self.root.join("programs")
     }
 
     /// The history, the search index and the server's own state.
-    pub(in crate::core::stack) fn data(&self) -> PathBuf {
+    pub(crate) fn data(&self) -> PathBuf {
         self.root.join("data")
     }
 
@@ -56,7 +56,7 @@ impl Layout {
         self.root.join("insights")
     }
 
-    pub(in crate::core::stack) fn logs(&self) -> PathBuf {
+    pub(crate) fn logs(&self) -> PathBuf {
         self.root.join("logs")
     }
 

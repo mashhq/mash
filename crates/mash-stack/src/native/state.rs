@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 /// in the reverse order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::core::stack) enum Child {
+pub(crate) enum Child {
     Postgres,
     Qdrant,
     /// The Mash Insights runtime, once `mash insights install` installed it.
@@ -45,7 +45,7 @@ impl Child {
 
 /// The loopback ports the programs listen on.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct Ports {
+pub(crate) struct Ports {
     pub(super) server: u16,
     pub(super) postgres: u16,
     pub(super) qdrant: u16,
@@ -57,7 +57,7 @@ pub(in crate::core::stack) struct Ports {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::core::stack) enum Phase {
+pub(crate) enum Phase {
     /// Not started yet: the programs before it come first.
     Waiting,
     Running,
@@ -69,7 +69,7 @@ pub(in crate::core::stack) enum Phase {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct ChildState {
+pub(crate) struct ChildState {
     pub(super) child: Child,
     pub(super) phase: Phase,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -82,7 +82,7 @@ pub(in crate::core::stack) struct ChildState {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct State {
+pub(crate) struct State {
     /// The Mash release the owner belongs to.
     pub(super) version: String,
     /// The owner's own process.
@@ -111,7 +111,7 @@ impl State {
         }
     }
 
-    pub(in crate::core::stack) fn read(layout: &Layout) -> Option<Self> {
+    pub(crate) fn read(layout: &Layout) -> Option<Self> {
         serde_json::from_slice(&std::fs::read(layout.state()).ok()?).ok()
     }
 
@@ -128,7 +128,7 @@ impl State {
     }
 
     /// The first program the owner gave up on, and why.
-    pub(in crate::core::stack) fn failure(&self) -> Option<(Child, String)> {
+    pub(crate) fn failure(&self) -> Option<(Child, String)> {
         self.children
             .iter()
             .find(|state| state.phase == Phase::Failed)

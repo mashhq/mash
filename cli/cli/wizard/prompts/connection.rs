@@ -20,7 +20,7 @@ pub(in crate::cli::wizard) fn insights() -> bool {
 }
 
 pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
-    let local = crate::core::stack::Host::system()
+    let local = crate::core::host()
         .ok()
         .and_then(|host| crate::core::stack::local_connection(&host));
     if let Some(local) = local {

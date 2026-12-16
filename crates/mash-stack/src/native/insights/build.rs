@@ -6,7 +6,7 @@ use super::super::layout::Layout;
 use super::super::release::{Program, UV_VERSION};
 use super::{LOG, MANIFEST, Manifest, environment, others, readiness, source};
 use crate::AppError;
-use crate::core::stack::Host;
+use crate::{Host, InsightsAnswers};
 use std::path::PathBuf;
 
 /// Why the last rebuild at a start failed; there only after one did.
@@ -85,8 +85,12 @@ pub(super) async fn environment(
 
 /// Check that what was built answers a small analysis, and record it as
 /// installed. One that does not is removed.
-pub(super) async fn record(layout: &Layout, target: &Target) -> Result<(), AppError> {
-    if let Err(failed) = readiness::check(&target.environment).await {
+pub(super) async fn record(
+    layout: &Layout,
+    target: &Target,
+    insights: InsightsAnswers,
+) -> Result<(), AppError> {
+    if let Err(failed) = readiness::check(&target.environment, insights).await {
         let _ = std::fs::remove_dir_all(&target.environment);
         let _ = std::fs::remove_dir_all(&target.source);
         return Err(AppError::shared(format!(
@@ -123,7 +127,7 @@ pub(super) fn remove_earlier(layout: &Layout, target: &Target) {
 
 /// Whether a runtime is installed that an earlier Mash release, or another
 /// build of this one with a different package, built.
-pub(in crate::core::stack::native) fn outdated(layout: &Layout) -> bool {
+pub(in crate::native) fn outdated(layout: &Layout) -> bool {
     super::installed(layout).is_some_and(|installed| {
         installed.version != env!("CARGO_PKG_VERSION")
             || installed.package != super::source::digest()
@@ -135,7 +139,7 @@ pub(in crate::core::stack::native) fn outdated(layout: &Layout) -> bool {
 /// service. `progress` is told what is being downloaded. When it fails the
 /// earlier runtime is no longer recorded, so the service starts without
 /// one, and why is kept for `mash doctor`.
-pub(in crate::core::stack::native) async fn rebuild(
+pub(in crate::native) async fn rebuild(
     host: &Host,
     layout: &Layout,
     progress: &mut (dyn FnMut(String) + Send),
@@ -156,7 +160,7 @@ pub(in crate::core::stack::native) async fn rebuild(
         }
         let target = Target::new(layout);
         environment(layout, &uv, &target).await?;
-        record(layout, &target).await?;
+        record(layout, &target, host.insights).await?;
         remove_earlier(layout, &target);
         Ok(())
     }

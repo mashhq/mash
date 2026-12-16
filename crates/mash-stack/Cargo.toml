@@ -1,0 +1,56 @@
+[package]
+name = "mash-stack"
+version.workspace = true
+edition = "2024"
+description = "The Mash service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register"
+license = "MIT OR Apache-2.0"
+publish = false
+
+[features]
+# The fixture host the tests of mash-app use.
+test-support = []
+
+[dependencies]
+mash-model = { path = "../mash-model" }
+mash-search = { path = "../mash-search" }
+mash-protocol = { path = "../mash-protocol" }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
+toml = "1.1"
+reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+getrandom = "0.4"
+tempfile = "3.27.0"
+blake3 = "1.8.5"
+jiff = { version = "1.0.1", default-features = false, features = ["std"] }
+sha2 = "0.11"
+hex = "0.4"
+# `mash services start` unpacks pinned, checksum-verified release archives
+# for a service run without containers.
+flate2 = "1.1"
+tar = { version = "0.4.46", default-features = false }
+serde = { version = "1.0.228", features = ["derive"] }
+serde_json = { version = "1.0.149", features = ["raw_value"] }
+schemars = "1.2"
+clap = { version = "4.6.1", features = ["derive"] }
+directories = "6.0.0"
+
+[dev-dependencies]
+# The real upgrade test opens the upgraded database with the service's store.
+mash-history = { path = "../mash-history" }
+tokio = { version = "1", features = ["test-util"] }
+axum = { version = "0.8", features = ["ws"] }
+
+[lints.rust]
+unsafe_code = "forbid"
+warnings = "deny"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(tokio_unstable)'] }
+
+[lints.clippy]
+all = "warn"
+pedantic = "warn"
+# Items here are public only so the other workspace crates can use them. These
+# lints document a published API; they did not apply to the same items while
+# they were crate-private in `mash`, and still do not.
+missing_errors_doc = { level = "allow", priority = 1 }
+missing_panics_doc = { level = "allow", priority = 1 }
+must_use_candidate = { level = "allow", priority = 1 }
+return_self_not_must_use = { level = "allow", priority = 1 }

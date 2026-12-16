@@ -4,8 +4,8 @@ use super::super::install::PYTHON;
 use super::super::layout::Layout;
 use super::{MANIFEST, apply, manifest, others, settings, size};
 use crate::AppError;
-use crate::core::stack::Host;
-use crate::core::stack::insights::{Outcome, Response};
+use crate::Host;
+use crate::insights::{Outcome, Response};
 use std::path::PathBuf;
 use std::time::Instant;
 
@@ -24,7 +24,7 @@ fn installed_paths(layout: &Layout) -> Vec<PathBuf> {
 
 /// Remove the runtime's files without touching a running service: for
 /// `mash uninstall`, which has stopped it.
-pub(in crate::core::stack) fn remove_files(layout: &Layout) {
+pub(crate) fn remove_files(layout: &Layout) {
     let _ = std::fs::remove_dir_all(layout.insights());
     for path in installed_paths(layout) {
         let _ = std::fs::remove_dir_all(path);
@@ -32,7 +32,7 @@ pub(in crate::core::stack) fn remove_files(layout: &Layout) {
 }
 
 /// Remove the runtime and have a running service go on without it.
-pub(in crate::core::stack) async fn uninstall(host: &Host) -> Result<Response, AppError> {
+pub(crate) async fn uninstall(host: &Host) -> Result<Response, AppError> {
     const AGAIN: &str = "mash insights uninstall";
     let began = Instant::now();
     let layout = Layout::new(&host.directory);
@@ -74,6 +74,6 @@ pub(in crate::core::stack) async fn uninstall(host: &Host) -> Result<Response, A
     .await?;
     drop(lock);
     response.outcome = Outcome::Removed;
-    response.elapsed_ms = crate::progress::milliseconds(began);
+    response.elapsed_ms = mash_model::progress::milliseconds(began);
     Ok(response)
 }

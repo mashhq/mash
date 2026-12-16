@@ -22,6 +22,8 @@ mash-protocol = { path = "../crates/mash-protocol" }
 mash-storage = { path = "../crates/mash-storage" }
 # The model client Mashy and annotation share (`model`).
 mash-llm = { path = "../crates/mash-llm" }
+# The service on this computer (`core::stack`).
+mash-stack = { path = "../crates/mash-stack" }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
 toml = "1.1"
@@ -37,17 +39,11 @@ jiff = { version = "1.0.1", default-features = false, features = ["std"] }
 clap = { version = "4.6.1", features = ["derive"] }
 directories = "6.0.0"
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
-sha2 = "0.11"
 hex = "0.4"
 base64 = "0.22.1"
 prost = "0.14.4"
-# `mash services start` unpacks pinned, checksum-verified release archives
-# for a service run without containers.
-flate2 = "1.1"
-tar = { version = "0.4.46", default-features = false }
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
-serde_path_to_error = "0.1"
 schemars = "1.2"
 qrcode = { version = "0.14", default-features = false }
 
@@ -57,7 +53,7 @@ mash-server = { path = "../crates/mash-server", features = ["test-support"] }
 tokio = { version = "1", features = ["test-util"] }
 insta = { version = "1.49.0", features = ["json"] }
 mash-protocol = { path = "../crates/mash-protocol", features = ["test-support"] }
-mash-history = { path = "../crates/mash-history", features = ["test-support"] }
+mash-stack = { path = "../crates/mash-stack", features = ["test-support"] }
 mash-search = { path = "../crates/mash-search", features = ["test-support"] }
 mash-storage = { path = "../crates/mash-storage", features = ["test-support"] }
 mash-model = { path = "../crates/mash-model", features = ["test-support"] }

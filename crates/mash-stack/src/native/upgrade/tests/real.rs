@@ -12,7 +12,7 @@ use super::super::super::layout::Layout;
 use super::super::super::release::{Asset, Program};
 use super::super::record::{self, Step, Upgrade};
 use super::super::{Hooks, Job};
-use crate::core::stack::selection::Platform;
+use crate::selection::Platform;
 use std::path::{Path, PathBuf};
 
 const EARLIER: &str = "18.7.0";

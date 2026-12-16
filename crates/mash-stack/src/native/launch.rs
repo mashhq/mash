@@ -5,7 +5,7 @@
 use super::layout::Layout;
 use super::state::State;
 use crate::AppError;
-use crate::core::stack::Host;
+use crate::Host;
 use crate::platform::daemon::{self, Signal};
 use crate::service::{self, Step, Supervisor, UserService};
 use std::ffi::OsString;
@@ -191,7 +191,7 @@ async fn answers(supervisor: Supervisor) -> bool {
 /// lingering is off for them: systemd then stops the user's services at
 /// logout and starts them only at the next login. `None` where that does
 /// not apply or could not be asked. Mash never changes the setting.
-pub(in crate::core::stack) async fn lingering_note(host: &Host) -> Option<String> {
+pub(crate) async fn lingering_note(host: &Host) -> Option<String> {
     let service = user_service(host)?;
     if service.supervisor != Supervisor::SystemdUser || !service.definition.exists() {
         return None;
@@ -205,8 +205,8 @@ pub(in crate::core::stack) async fn lingering_note(host: &Host) -> Option<String
 }
 
 /// The note [`lingering_note`] gives, and the command that changes it.
-pub(in crate::core::stack) const LINGERING: &str = "The Mash service runs while you are signed in to this computer: it stops when your last session ends and starts at your next login, not when the computer starts. To keep it running, turn on lingering for your user.";
-pub(in crate::core::stack) const ENABLE_LINGERING: &str = "loginctl enable-linger";
+pub(crate) const LINGERING: &str = "The Mash service runs while you are signed in to this computer: it stops when your last session ends and starts at your next login, not when the computer starts. To keep it running, turn on lingering for your user.";
+pub(crate) const ENABLE_LINGERING: &str = "loginctl enable-linger";
 
 /// Whether `loginctl show-user --property=Linger` said lingering is off.
 pub(super) fn lingering_off(answer: &str) -> bool {
@@ -215,7 +215,7 @@ pub(super) fn lingering_off(answer: &str) -> bool {
 
 /// Whether an owner runs the service now: it holds the lock for as long as
 /// it lives.
-pub(in crate::core::stack) fn running(layout: &Layout) -> bool {
+pub(crate) fn running(layout: &Layout) -> bool {
     std::fs::File::open(layout.lock())
         .is_ok_and(|file| matches!(mash_model::file_lock::held(&file), Ok(true)))
 }

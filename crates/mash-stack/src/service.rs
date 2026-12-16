@@ -5,24 +5,24 @@
 //! command lines are plain data, so tests check them without a manager.
 use std::path::PathBuf;
 
-pub(crate) use crate::views::qdrant::service::{ServiceState, Supervisor};
+pub use crate::views::qdrant::service::{ServiceState, Supervisor};
 
 /// One service, as its manager knows it.
 #[derive(Debug, Clone)]
-pub(crate) struct UserService {
-    pub(crate) supervisor: Supervisor,
+pub struct UserService {
+    pub supervisor: Supervisor,
     /// The systemd unit (with `.service`), launchd label or task name.
-    pub(crate) name: String,
+    pub name: String,
     /// The unit file, property list or task XML that callers write.
-    pub(crate) definition: PathBuf,
+    pub definition: PathBuf,
     /// PowerShell run after a scheduled task is told to stop: ending a task
     /// ends its console host, not always the program beneath it.
-    pub(crate) windows_cleanup: Option<String>,
+    pub windows_cleanup: Option<String>,
 }
 
 /// The steps a manager can be asked to take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Step {
+pub enum Step {
     /// Ask for the state; parsed by [`parse_state`].
     Query,
     /// Stop the running service but keep it registered.
@@ -35,15 +35,15 @@ pub(crate) enum Step {
 
 /// A manager command line and whether its failure matters.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Invocation {
-    pub(crate) program: String,
-    pub(crate) args: Vec<String>,
+pub struct Invocation {
+    pub program: String,
+    pub args: Vec<String>,
     /// Stopping or removing something already absent is not a failure.
-    pub(crate) tolerate_failure: bool,
+    pub tolerate_failure: bool,
 }
 
 impl Invocation {
-    pub(crate) fn display(&self) -> String {
+    pub fn display(&self) -> String {
         std::iter::once(self.program.as_str())
             .chain(self.args.iter().map(String::as_str))
             .collect::<Vec<_>>()
@@ -53,7 +53,7 @@ impl Invocation {
 
 /// Why a step did not complete. Callers word it for their own command.
 #[derive(Debug)]
-pub(crate) enum Failure {
+pub enum Failure {
     /// The program could not be started: no such manager here.
     Unavailable { program: String, reason: String },
     TimedOut {
@@ -68,7 +68,7 @@ pub(crate) enum Failure {
 
 impl Failure {
     /// A plain description, for callers without wording of their own.
-    pub(crate) fn describe(&self) -> String {
+    pub fn describe(&self) -> String {
         match self {
             Self::Unavailable { program, reason } => {
                 format!("`{program}` could not be run ({reason})")
@@ -86,9 +86,9 @@ impl Failure {
 }
 
 /// Bounds each manager command; none should take this long.
-pub(crate) const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
+pub const COMMAND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(90);
 
-pub(crate) fn invocation(program: &str, args: &[&str]) -> Invocation {
+pub fn invocation(program: &str, args: &[&str]) -> Invocation {
     Invocation {
         program: program.to_owned(),
         args: args.iter().map(|&arg| arg.to_owned()).collect(),
@@ -101,7 +101,7 @@ fn tolerant(mut invocation: Invocation) -> Invocation {
     invocation
 }
 
-pub(crate) fn powershell(script: &str) -> Invocation {
+pub fn powershell(script: &str) -> Invocation {
     invocation(
         "powershell.exe",
         &[
@@ -115,12 +115,12 @@ pub(crate) fn powershell(script: &str) -> Invocation {
 }
 
 /// A PowerShell single-quoted literal.
-pub(crate) fn literal(value: &str) -> String {
+pub fn literal(value: &str) -> String {
     format!("'{}'", value.replace('\'', "''"))
 }
 
 /// The command lines for `step`. `domain` is launchd's `gui/UID`.
-pub(crate) fn commands(service: &UserService, step: Step, domain: &str) -> Vec<Invocation> {
+pub fn commands(service: &UserService, step: Step, domain: &str) -> Vec<Invocation> {
     let name = service.name.as_str();
     let definition = service.definition.display().to_string();
     match service.supervisor {
@@ -199,7 +199,7 @@ pub(crate) fn commands(service: &UserService, step: Step, domain: &str) -> Vec<I
 }
 
 /// The service state from the query's exit status and standard output.
-pub(crate) fn parse_state(supervisor: Supervisor, succeeded: bool, output: &str) -> ServiceState {
+pub fn parse_state(supervisor: Supervisor, succeeded: bool, output: &str) -> ServiceState {
     match supervisor {
         Supervisor::SystemdUser => {
             if !succeeded {
@@ -249,7 +249,7 @@ pub(crate) fn parse_state(supervisor: Supervisor, succeeded: bool, output: &str)
 }
 
 /// Ask the manager for the service's state; `Unknown` when it cannot answer.
-pub(crate) async fn state(service: &UserService) -> Result<ServiceState, Failure> {
+pub async fn state(service: &UserService) -> Result<ServiceState, Failure> {
     let domain = launchd_domain(service.supervisor).await?;
     let [query] = <[Invocation; 1]>::try_from(commands(service, Step::Query, &domain))
         .unwrap_or_else(|_| unreachable!("every manager has one query command"));
@@ -260,7 +260,7 @@ pub(crate) async fn state(service: &UserService) -> Result<ServiceState, Failure
 }
 
 /// Take `step`, stopping at the first command whose failure matters.
-pub(crate) async fn perform(service: &UserService, step: Step) -> Result<(), Failure> {
+pub async fn perform(service: &UserService, step: Step) -> Result<(), Failure> {
     let domain = launchd_domain(service.supervisor).await?;
     for command in commands(service, step, &domain) {
         let (succeeded, output) = run(&command).await?;
@@ -276,7 +276,7 @@ pub(crate) async fn perform(service: &UserService, step: Step) -> Result<(), Fai
 
 /// Stop the service, unregister it and delete its definition file. A
 /// service that is already gone is the wanted outcome.
-pub(crate) async fn remove(service: &UserService) -> Result<(), Failure> {
+pub async fn remove(service: &UserService) -> Result<(), Failure> {
     perform(service, Step::Remove).await?;
     match std::fs::remove_file(&service.definition) {
         Ok(()) => {}
@@ -330,7 +330,7 @@ async fn launchd_domain(supervisor: Supervisor) -> Result<String, Failure> {
 /// Run a helper to completion with no input, killed if it outlives
 /// `limit`: one that stops to ask something would otherwise hang Mash.
 /// `Err` only when it could not be started or timed out.
-pub(crate) async fn output(
+pub async fn output(
     program: impl AsRef<std::ffi::OsStr>,
     args: &[impl AsRef<std::ffi::OsStr>],
     limit: std::time::Duration,
@@ -346,7 +346,7 @@ pub(crate) async fn output(
 
 /// [`output`], with `path` as the helper's PATH, started in `directory`
 /// when one is given.
-pub(crate) async fn output_with_path(
+pub async fn output_with_path(
     program: impl AsRef<std::ffi::OsStr>,
     args: &[impl AsRef<std::ffi::OsStr>],
     limit: std::time::Duration,
@@ -386,7 +386,7 @@ async fn finish(
 
 /// Run one manager command and return whether it succeeded, with its
 /// combined output.
-pub(crate) async fn run(command: &Invocation) -> Result<(bool, String), Failure> {
+pub async fn run(command: &Invocation) -> Result<(bool, String), Failure> {
     let output = output(&command.program, &command.args, COMMAND_TIMEOUT).await?;
     let mut text = String::from_utf8_lossy(&output.stdout).into_owned();
     text.push_str(&String::from_utf8_lossy(&output.stderr));

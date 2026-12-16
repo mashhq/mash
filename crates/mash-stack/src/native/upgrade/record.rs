@@ -15,7 +15,7 @@ const LIMIT: usize = 64 * 1024;
 /// start, and [`Step::Switching`] is the point of no return.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub(in crate::core::stack) enum Step {
+pub(crate) enum Step {
     /// The backup is being written; a file at its place may be partial.
     BackingUp,
     /// The backup is written and opens; the earlier database is unchanged.
@@ -39,12 +39,12 @@ pub(in crate::core::stack) enum Step {
 
 /// What the history database holds, compared before and after.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct Contents {
+pub(crate) struct Contents {
     /// The newest migration applied, 0 before the server first ran.
-    pub(in crate::core::stack) schema: i64,
-    pub(in crate::core::stack) chats: i64,
-    pub(in crate::core::stack) messages: i64,
-    pub(in crate::core::stack) records: i64,
+    pub(crate) schema: i64,
+    pub(crate) chats: i64,
+    pub(crate) messages: i64,
+    pub(crate) records: i64,
 }
 
 impl Contents {
@@ -60,41 +60,41 @@ impl Contents {
 
 /// An upgrade under way, as `upgrade.json` beside the service's state.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct Upgrade {
+pub(crate) struct Upgrade {
     /// The build that created the earlier database, such as `19.0.0`.
-    pub(in crate::core::stack) from: String,
+    pub(crate) from: String,
     /// The build it is upgraded to.
-    pub(in crate::core::stack) to: String,
+    pub(crate) to: String,
     /// When it began, in UTC, as `20261210T120000Z`: it names the backup's
     /// directory and the kept database.
-    pub(in crate::core::stack) began: String,
-    pub(in crate::core::stack) step: Step,
+    pub(crate) began: String,
+    pub(crate) step: Step,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(in crate::core::stack) before: Option<Contents>,
+    pub(crate) before: Option<Contents>,
     /// `pg_database_size` of the earlier database.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(in crate::core::stack) database_bytes: Option<u64>,
+    pub(crate) database_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(in crate::core::stack) backup_bytes: Option<u64>,
+    pub(crate) backup_bytes: Option<u64>,
     /// The `pg_upgrade` process while it links.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub(in crate::core::stack) process: Option<u32>,
+    pub(crate) process: Option<u32>,
 }
 
 /// What a finished upgrade did, kept as `receipt.json` beside its backup.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub(in crate::core::stack) struct Receipt {
-    pub(in crate::core::stack) from: String,
-    pub(in crate::core::stack) to: String,
-    pub(in crate::core::stack) began: String,
-    pub(in crate::core::stack) finished: String,
-    pub(in crate::core::stack) backup: PathBuf,
-    pub(in crate::core::stack) backup_bytes: u64,
+pub(crate) struct Receipt {
+    pub(crate) from: String,
+    pub(crate) to: String,
+    pub(crate) began: String,
+    pub(crate) finished: String,
+    pub(crate) backup: PathBuf,
+    pub(crate) backup_bytes: u64,
     /// The earlier data directory, which must never be started again.
-    pub(in crate::core::stack) kept: PathBuf,
-    pub(in crate::core::stack) contents: Contents,
+    pub(crate) kept: PathBuf,
+    pub(crate) contents: Contents,
     /// The Mash server answered on the upgraded database.
-    pub(in crate::core::stack) server_answered: bool,
+    pub(crate) server_answered: bool,
 }
 
 /// Now in UTC, as [`Upgrade::began`] writes it.
@@ -168,11 +168,7 @@ impl Upgrade {
     }
 
     /// Write the receipt and end the upgrade.
-    pub(in crate::core::stack) fn finish(
-        &self,
-        layout: &Layout,
-        answered: bool,
-    ) -> Result<Receipt, AppError> {
+    pub(crate) fn finish(&self, layout: &Layout, answered: bool) -> Result<Receipt, AppError> {
         let receipt = Receipt {
             from: self.from.clone(),
             to: self.to.clone(),
@@ -196,7 +192,7 @@ impl Upgrade {
 }
 
 /// Whether an upgrade is under way here.
-pub(in crate::core::stack) fn pending(layout: &Layout) -> bool {
+pub(crate) fn pending(layout: &Layout) -> bool {
     state_file(layout).exists()
 }
 

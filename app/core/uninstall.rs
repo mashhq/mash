@@ -223,7 +223,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
         .unwrap_or(0);
 
     let mut services = Vec::new();
-    if let Ok(host) = super::stack::Host::system()
+    if let Ok(host) = crate::core::host()
         && super::stack::installed(&host)
     {
         services.push(Service {
@@ -261,7 +261,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
     });
     kept.push(Kept {
         path: None,
-        reason: super::stack::Host::system().map_or_else(
+        reason: crate::core::host().map_or_else(
             |_| "The Mash service's history.".to_owned(),
             |host| super::stack::history_kept(&host),
         ),

@@ -186,7 +186,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     let mut findings = Vec::new();
     match inspection::status(configuration, None, None).await {
         Ok(status) => {
-            let host = super::stack::Host::system().ok();
+            let host = crate::core::host().ok();
             let local = host.as_ref().and_then(super::stack::local_connection);
             let mut service = connection(
                 status.server.as_ref(),

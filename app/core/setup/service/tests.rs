@@ -36,7 +36,7 @@ fn init_starts_a_service_only_to_index_with_nothing_else_named() {
 #[cfg(unix)]
 mod starting {
     use super::*;
-    use crate::core::stack::tests::Fixture;
+    use crate::core::stack::test_support::Fixture;
 
     fn ran_up(fixture: &Fixture) -> bool {
         fixture.calls().iter().any(|call| call.contains(" up "))

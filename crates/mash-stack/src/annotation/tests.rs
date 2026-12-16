@@ -5,8 +5,8 @@
 //! it is left once the node has no assistant.
 use super::super::files::{SETTINGS, prepare, setting};
 use super::super::runtime::Runtime;
-use super::super::tests::Fixture;
 use super::{CONTAINER_KEY, CONTAINER_REVISION, NodeAssistant};
+use crate::test_support::Fixture;
 
 /// A node that lets the service annotate. Its key's variable is one every
 /// test process has, so Mash's configuration finds a key without one being

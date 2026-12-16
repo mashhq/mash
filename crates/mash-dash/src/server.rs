@@ -35,7 +35,7 @@ pub(super) async fn connection(
 /// The service `mash services start` set up on this computer, when it has:
 /// what setup connects a configuration that names no service to.
 pub(super) fn started_here() -> Option<mash_app::config::SharedConfig> {
-    core::stack::Host::system()
+    mash_app::core::host()
         .ok()
         .and_then(|host| core::stack::local_connection(&host))
 }

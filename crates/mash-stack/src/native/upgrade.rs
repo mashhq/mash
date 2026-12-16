@@ -26,7 +26,7 @@ mod steps;
 mod tests;
 
 use record::Contents;
-pub(in crate::core::stack) use record::{Receipt, Step, Upgrade, pending};
+pub(crate) use record::{Receipt, Step, Upgrade, pending};
 
 /// What the upgrade's tools say.
 const LOG: &str = "upgrade";

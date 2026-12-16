@@ -71,7 +71,7 @@ fn substituted(value: &str) -> String {
     while let Some(start) = text.find("${") {
         let end = start + text[start..].find('}').expect("closed ${");
         let name = text[start + 2..end].split(':').next().unwrap().to_owned();
-        let given = crate::core::stack::files::setting(SETTINGS, &name)
+        let given = crate::files::setting(SETTINGS, &name)
             .unwrap_or_else(|| panic!("the test settings hold no {name}"));
         text.replace_range(start..=end, given);
     }

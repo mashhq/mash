@@ -9,7 +9,7 @@ use super::release::{Asset, Program};
 use super::search::Search;
 use super::state::{Child, Phase, Ports, State};
 use super::*;
-use crate::core::stack::Platform;
+use crate::Platform;
 use crate::platform::daemon::Signal;
 use crate::service::Supervisor;
 use sha2::Digest as _;
@@ -872,6 +872,7 @@ pub(super) fn host(directory: &Path) -> Host {
         owner_program: "/opt/mash/mash".into(),
         server_program: "/opt/mash/mash-server".into(),
         annotation: || None,
+        insights: crate::test_support::ANSWERS,
     }
 }
 
@@ -966,22 +967,18 @@ async fn stopping_tells_the_owner_and_removal_keeps_the_history() {
     let host = host(&root.path().join("service"));
     let layout = Layout::new(&host.directory);
     layout.create().unwrap();
-    std::fs::write(
-        host.directory.join(crate::core::stack::SETTINGS),
-        SETTINGS_TEXT,
-    )
-    .unwrap();
+    std::fs::write(host.directory.join(crate::SETTINGS), SETTINGS_TEXT).unwrap();
     std::fs::create_dir_all(layout.postgres()).unwrap();
     std::fs::write(layout.postgres().join("PG_VERSION"), "19\n").unwrap();
     std::fs::create_dir_all(layout.programs().join("qdrant-1.20.0")).unwrap();
     // Nothing runs: stopping is done at once and changes nothing.
     stop(&host).await.unwrap();
-    assert!(crate::core::stack::history_kept(&host).contains("native/data"));
+    assert!(crate::history_kept(&host).contains("native/data"));
     assert_eq!(diagnosis(&host), None);
     remove(&host).await.unwrap();
     assert!(!layout.programs().exists());
     assert!(layout.postgres().join("PG_VERSION").exists());
-    assert!(host.directory.join(crate::core::stack::SETTINGS).exists());
+    assert!(host.directory.join(crate::SETTINGS).exists());
     // Removing again finds nothing to do.
     remove(&host).await.unwrap();
 }

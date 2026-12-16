@@ -5,7 +5,7 @@ use super::super::selection::Platform;
 /// A program Mash downloads for the service. The Mash server is not one: it
 /// is the `mash-server` beside this `mash`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(in crate::core::stack) enum Program {
+pub(crate) enum Program {
     Postgres,
     Qdrant,
     /// Astral's `uv`, which `mash insights install` builds the Insights

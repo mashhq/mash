@@ -9,10 +9,10 @@ use super::layout::Layout;
 use super::release::Program;
 use super::state::{Child, State};
 use crate::AppError;
-use crate::core::stack::files::{INSIGHTS_PORT, SETTINGS, VERSION_FILE, setting};
-use crate::core::stack::insights::{Outcome, Response};
-use crate::core::stack::progress::Display;
-use crate::core::stack::{Host, Platform};
+use crate::files::{INSIGHTS_PORT, SETTINGS, VERSION_FILE, setting};
+use crate::insights::{Outcome, Response};
+use crate::progress::Display;
+use crate::{Host, Platform};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -27,7 +27,7 @@ mod tests;
 
 pub(super) use build::{outdated, rebuild};
 pub(super) use removal::remove_files;
-pub(in crate::core::stack) use removal::uninstall;
+pub(crate) use removal::uninstall;
 
 const STEPS: u8 = 5;
 /// The record of what is installed, written last and removed first.
@@ -192,10 +192,10 @@ async fn apply(host: &Host, layout: &Layout, again: &str, rebuilt: bool) -> Resu
     }
     // The settings of a service set up before the runtime could be
     // installed get the runtime's port and token here.
-    let prepared = crate::core::stack::files::prepare(
+    let prepared = crate::files::prepare(
         host,
         env!("CARGO_PKG_VERSION"),
-        Some(crate::core::stack::Runtime::Native),
+        Some(crate::Runtime::Native),
     )
     .await?;
     super::restart(host, layout, &prepared.settings, again).await?;
@@ -213,7 +213,7 @@ async fn apply(host: &Host, layout: &Layout, again: &str, rebuilt: bool) -> Resu
     clippy::too_many_lines,
     reason = "the install's numbered steps, in the order a person sees them"
 )]
-pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, AppError> {
+pub(crate) async fn install(host: &Host) -> Result<Response, AppError> {
     use std::io::IsTerminal as _;
     const AGAIN: &str = "mash insights install";
     let began = Instant::now();
@@ -224,8 +224,8 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     settings(host, AGAIN)?;
     eprintln!(
         "Installing the Mash Insights runtime {version} for the Mash service on this computer. A first install downloads Python and the analysis libraries, {}; they take {} on disk.",
-        crate::core::stack::sizes::INSIGHTS_DOWNLOAD,
-        crate::core::stack::sizes::INSIGHTS_DISK
+        crate::sizes::INSIGHTS_DOWNLOAD,
+        crate::sizes::INSIGHTS_DISK
     );
     let mut display =
         Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), STEPS);
@@ -277,7 +277,8 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
         None => Outcome::Installed,
         Some(previous) if previous.version != version => Outcome::Upgraded,
         Some(previous)
-            if previous == target.manifest && readiness::check(&environment).await.is_ok() =>
+            if previous == target.manifest
+                && readiness::check(&environment, host.insights).await.is_ok() =>
         {
             Outcome::Current
         }
@@ -305,7 +306,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
     }
     display.doing(4, "Checking that the runtime runs");
     if outcome != Outcome::Current {
-        build::record(&layout, &target).await?;
+        build::record(&layout, &target, host.insights).await?;
     }
     display.did(4, "The runtime runs", began.elapsed());
 
@@ -332,7 +333,7 @@ pub(in crate::core::stack) async fn install(host: &Host) -> Result<Response, App
         uv_bytes: size(&uv.directory(&programs)),
         directory: Some(environment),
         restarted,
-        elapsed_ms: crate::progress::milliseconds(began),
+        elapsed_ms: mash_model::progress::milliseconds(began),
     })
 }
 

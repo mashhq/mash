@@ -29,7 +29,13 @@ pub mod search;
 mod service_tests;
 mod session_evidence;
 pub mod setup;
-pub mod stack;
+pub use mash_stack as stack;
+
+/// The service on this computer, its Insights runtime checked with the
+/// types Mash reads that runtime's answers with.
+pub fn host() -> Result<stack::Host, AppError> {
+    stack::Host::system(insights::ANSWERS)
+}
 mod traced;
 pub mod uninstall;
 
@@ -157,25 +163,25 @@ async fn execute_operation(
     // first, before `init` has brought an earlier configuration up to date.
     match &request.operation {
         Operation::ServiceStart { runtime } => {
-            return stack::start_with(&stack::Host::system()?, *runtime)
+            return stack::start_with(&crate::core::host()?, *runtime)
                 .boxed()
                 .await
                 .map(Response::ServiceStart);
         }
         Operation::InsightsInstall => {
-            return stack::insights::install(&stack::Host::system()?)
+            return stack::insights::install(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::Insights);
         }
         Operation::InsightsUninstall => {
-            return stack::insights::uninstall(&stack::Host::system()?)
+            return stack::insights::uninstall(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::Insights);
         }
         Operation::ServiceStop => {
-            return stack::stop(&stack::Host::system()?)
+            return stack::stop(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::ServiceStop);

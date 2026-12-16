@@ -14,7 +14,16 @@
 //! instead (`native`): the same server, `PostgreSQL` and Qdrant as ordinary
 //! processes of this user. A service keeps the runtime it was set up with
 //! (`selection`).
-use crate::AppError;
+//!
+//! An internal crate: its public items are what the rest of the workspace may
+//! use, not a supported API.
+#[cfg(any(unix, test))]
+use mash_model::ErrorKind;
+use mash_model::{Action, AppError, platform, redaction};
+#[cfg(unix)]
+use mash_protocol::{analytics, shared};
+use mash_search::{blocking, config, views};
+
 use serde::Serialize;
 use std::{ffi::OsString, path::PathBuf};
 
@@ -27,9 +36,12 @@ pub mod native;
 mod progress;
 mod runtime;
 mod selection;
+pub mod service;
 pub mod sizes;
+#[cfg(any(test, feature = "test-support"))]
+pub mod test_support;
 #[cfg(test)]
-pub(in crate::core) mod tests;
+mod tests;
 pub use annotation::NodeAssistant;
 #[cfg(all(test, unix))]
 use containers::NEW_DATABASE;
@@ -41,14 +53,14 @@ use files::VERSION_FILE;
 use files::prepare;
 use files::{SETTINGS, setting};
 pub use runtime::Choice;
-pub(crate) use runtime::Runtime;
+pub use runtime::Runtime;
 pub use selection::Platform;
 use selection::Selected;
 
 /// The machine the starter `server.toml` authorizes, and where its token goes.
 const GROUP: &str = "personal";
 const NODE: &str = "desktop";
-pub(crate) const TOKEN: &str = "MASH_NODE_TOKEN";
+pub const TOKEN: &str = "MASH_NODE_TOKEN";
 
 /// Where the service's files live and where a container runtime is looked for.
 pub struct Host {
@@ -78,6 +90,22 @@ pub struct Host {
     /// request to and, with `annotate = true`, annotates with; read when the
     /// service's files are written.
     pub annotation: fn() -> Option<NodeAssistant>,
+    /// How an installed Insights runtime's answers are read when it is
+    /// checked.
+    pub insights: InsightsAnswers,
+}
+
+/// How the readiness check of an Insights runtime reads the answers to its
+/// requests: with the types Mash reads every answer of the runtime with,
+/// which are the application's (`mash_app::core::insights`).
+#[derive(Clone, Copy)]
+pub struct InsightsAnswers {
+    /// One request of the check as Mash sends it, and what it is called in a
+    /// failure; or why it is not a request Mash sends.
+    pub request: fn(&serde_json::Value) -> Result<(&'static str, serde_json::Value), String>,
+    /// Whether `result` answers the request `options` about the history
+    /// `revision`; or why not.
+    pub answers: fn(&serde_json::Value, serde_json::Value, &str) -> Result<(), String>,
 }
 
 const PORT: u16 = 8787;
@@ -92,7 +120,7 @@ fn free_port() -> u16 {
 }
 
 impl Host {
-    pub fn system() -> Result<Self, AppError> {
+    pub fn system(insights: InsightsAnswers) -> Result<Self, AppError> {
         let home = crate::platform::mash_home()
             .ok_or_else(|| AppError::configuration("cannot find the home directory"))?;
         let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
@@ -105,15 +133,20 @@ impl Host {
             preferred: set(selection::RUNTIME),
             supervisor: set("MASH_SERVICE_SUPERVISOR").is_none_or(|value| value != "none"),
             service_name: set("MASH_SERVICE_NAME"),
-            owner_program: crate::runtime::stable_executable().unwrap_or_else(|_| "mash".into()),
+            owner_program: crate::platform::launcher::stable_executable(
+                env!("CARGO_PKG_VERSION"),
+                mash_model::build::revision(),
+            )
+            .unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
             annotation: NodeAssistant::configured,
+            insights,
         })
     }
 
     /// The `mash-server` beside the running program: releases ship the two
     /// together.
-    pub(crate) fn server_program() -> Option<PathBuf> {
+    pub fn server_program() -> Option<PathBuf> {
         let name = format!("mash-server{}", std::env::consts::EXE_SUFFIX);
         Some(std::env::current_exe().ok()?.parent()?.join(name))
     }
@@ -121,7 +154,7 @@ impl Host {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum StartOutcome {
+pub enum StartOutcome {
     /// Credentials were generated and the service started for the first time.
     Installed,
     /// The service moved to this release's images; credentials and data kept.
@@ -132,28 +165,28 @@ pub(crate) enum StartOutcome {
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct StartResponse {
-    pub(crate) outcome: StartOutcome,
+    pub outcome: StartOutcome,
     /// The release whose images the service runs.
-    pub(crate) version: String,
-    pub(crate) runtime: Runtime,
+    pub version: String,
+    pub runtime: Runtime,
     /// Where the service answers, and the machine it knows this computer as.
-    pub(crate) url: String,
-    pub(crate) group_id: String,
-    pub(crate) node_id: String,
+    pub url: String,
+    pub group_id: String,
+    pub node_id: String,
     /// The variable name this machine's token is saved under.
-    pub(crate) token_env: String,
+    pub token_env: String,
     /// The service's files and credentials. The history of a service in
     /// containers is in the container runtime's volumes, not here; that of
     /// one without is under `native/data` here.
-    pub(crate) directory: PathBuf,
+    pub directory: PathBuf,
     /// How long the start took, downloads included.
-    pub(crate) elapsed_ms: u64,
-    pub(crate) recommended_action: crate::Action,
+    pub elapsed_ms: u64,
+    pub recommended_action: crate::Action,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum StopOutcome {
+pub enum StopOutcome {
     Stopped,
     /// `mash services start` has not set a service up on this computer.
     NotInstalled,
@@ -161,9 +194,9 @@ pub(crate) enum StopOutcome {
 
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct StopResponse {
-    pub(crate) outcome: StopOutcome,
+    pub outcome: StopOutcome,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub(crate) directory: Option<PathBuf>,
+    pub directory: Option<PathBuf>,
 }
 
 /// The connection to a service `mash services start` set up here, for `mash init` to
@@ -215,7 +248,7 @@ pub async fn start_with(host: &Host, choice: Choice) -> Result<StartResponse, Ap
 
 /// [`start`] for a command that starts the service on the way: `again` is
 /// what to run once the cause of a failure is put right.
-pub(crate) async fn start_from(host: &Host, again: &str) -> Result<StartResponse, AppError> {
+pub async fn start_from(host: &Host, again: &str) -> Result<StartResponse, AppError> {
     begin(host, Choice::Auto, again).await
 }
 
@@ -262,7 +295,7 @@ async fn begin(host: &Host, choice: Choice, again: &str) -> Result<StartResponse
         node_id: NODE.to_owned(),
         token_env: TOKEN.to_owned(),
         directory: host.directory.clone(),
-        elapsed_ms: crate::progress::milliseconds(began),
+        elapsed_ms: mash_model::progress::milliseconds(began),
         recommended_action: crate::Action::Init,
     })
 }

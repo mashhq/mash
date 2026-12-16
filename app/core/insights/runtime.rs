@@ -48,7 +48,7 @@ fn here(mut error: AppError, server: &str) -> AppError {
     if error.error.message != crate::shared::client::analytics::NO_RUNTIME {
         return error;
     }
-    let local = stack::Host::system()
+    let local = crate::core::host()
         .ok()
         .filter(|host| stack::local_connection(host).is_some_and(|local| local.api_url == server));
     if let Some(said) = local.as_ref().and_then(stack::insights::missing) {

@@ -1,12 +1,13 @@
 //! Whether a built runtime works: one real round trip of the process
 //! protocol over made-up history (`readiness/check.json`, never the user's), a
 //! preview and a small theme fit, each answer read with the types Mash reads
-//! the runtime's answers with. A runtime that starts and then answers in a
-//! shape Mash cannot read fails here, not at the first analysis.
+//! the runtime's answers with (the host's [`InsightsAnswers`]). A runtime
+//! that starts and then answers in a shape Mash cannot read fails here, not
+//! at the first analysis.
 use super::super::children::PYTHON_VARIABLES;
 use super::super::database::without_variables;
 use super::environment::{executable, tail};
-use crate::core::insights::analysis::{self, Action};
+use crate::InsightsAnswers;
 use serde::Deserialize;
 use std::path::Path;
 use std::process::Stdio;
@@ -24,7 +25,7 @@ const SAID: usize = 400;
 #[serde(deny_unknown_fields)]
 struct Fixture {
     dataset: crate::analytics::Dataset,
-    requests: Vec<analysis::Options>,
+    requests: Vec<serde_json::Value>,
 }
 
 #[derive(Deserialize)]
@@ -44,8 +45,8 @@ struct Refusal {
 
 /// Check the runtime in `environment` within [`CHECK`]; an error says which
 /// request failed and how.
-pub(super) async fn check(environment: &Path) -> Result<(), String> {
-    tokio::time::timeout(CHECK, answers(&executable(environment)))
+pub(super) async fn check(environment: &Path, insights: InsightsAnswers) -> Result<(), String> {
+    tokio::time::timeout(CHECK, answers(&executable(environment), insights))
         .await
         .unwrap_or_else(|_| {
             Err(format!(
@@ -55,17 +56,12 @@ pub(super) async fn check(environment: &Path) -> Result<(), String> {
         })
 }
 
-async fn answers(program: &Path) -> Result<(), String> {
+async fn answers(program: &Path, insights: InsightsAnswers) -> Result<(), String> {
     let fixture: Fixture = serde_json::from_str(FIXTURE)
         .map_err(|error| format!("its check could not be read ({error})"))?;
-    for options in &fixture.requests {
-        let what = match options.action {
-            Action::Preview => "a preview",
-            Action::Prepare => "a preparation",
-            Action::Topics => "a theme fit",
-            Action::Clusters => "a clustering",
-            Action::Reflection => "a reflection",
-        };
+    for written in &fixture.requests {
+        let (what, options) = (insights.request)(written)
+            .map_err(|error| format!("its check could not be read ({error})"))?;
         let request = serde_json::to_vec(&serde_json::json!({
             "operation": "analysis",
             "dataset": fixture.dataset,
@@ -76,8 +72,13 @@ async fn answers(program: &Path) -> Result<(), String> {
         let output = exchange(program, &request)
             .await
             .map_err(|failed| format!("{what} failed: {failed}"))?;
-        read(&output, options.action, &fixture.dataset.source_revision)
-            .map_err(|failed| format!("{what} failed: {failed}"))?;
+        read(
+            &output,
+            &options,
+            &fixture.dataset.source_revision,
+            insights,
+        )
+        .map_err(|failed| format!("{what} failed: {failed}"))?;
     }
     Ok(())
 }
@@ -108,8 +109,13 @@ async fn exchange(program: &Path, request: &[u8]) -> Result<Vec<u8>, String> {
     Err(format!("the runtime exited with {}: {said}", output.status))
 }
 
-/// Read one answer with Mash's own types and check it answers `action`.
-fn read(output: &[u8], action: Action, revision: &str) -> Result<(), String> {
+/// Read one answer with Mash's own types and check it answers `options`.
+fn read(
+    output: &[u8],
+    options: &serde_json::Value,
+    revision: &str,
+    insights: InsightsAnswers,
+) -> Result<(), String> {
     let answer: Answer = serde_json::from_slice(output)
         .map_err(|error| format!("its answer is not the protocol's ({error})"))?;
     let result = match answer {
@@ -125,20 +131,5 @@ fn read(output: &[u8], action: Action, revision: &str) -> Result<(), String> {
         } => return Err(format!("{}: {}", refusal.code, refusal.message)),
         _ => return Err("its answer is not the protocol's".to_owned()),
     };
-    let result: analysis::Result = serde_json::from_value(result)
-        .map_err(|error| format!("Mash cannot read its answer ({error})"))?;
-    let answered = match &result {
-        analysis::Result::Preview {
-            source_revision, ..
-        } => action == Action::Preview && source_revision == revision,
-        analysis::Result::Topics { provenance, .. } => {
-            action == Action::Topics && provenance.source_revision == revision
-        }
-        _ => false,
-    };
-    if answered {
-        Ok(())
-    } else {
-        Err("it answered a different request".to_owned())
-    }
+    (insights.answers)(options, result, revision)
 }

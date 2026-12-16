@@ -6,9 +6,9 @@ use super::super::search::Search;
 use super::super::state::{Child, Phase, State};
 use super::super::tests::{QUICK, SETTINGS_TEXT, Service, host, lines, run, script, until};
 use super::*;
-use crate::core::stack::files::prepare;
-use crate::core::stack::insights as commands;
-use crate::core::stack::{Runtime, tests::Fixture};
+use crate::files::prepare;
+use crate::insights as commands;
+use crate::{Runtime, test_support::Fixture};
 use std::collections::BTreeSet;
 
 const VERSION: &str = env!("CARGO_PKG_VERSION");
@@ -37,7 +37,7 @@ fn tree(directory: &Path, root: &Path, found: &mut BTreeSet<String>) {
 /// from every runtime `mash insights install` builds.
 #[test]
 fn the_embedded_package_is_the_one_in_the_repository() {
-    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../insights");
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../insights");
     let mut expected = BTreeSet::from(["pyproject.toml".to_owned(), "uv.lock".to_owned()]);
     tree(&root.join("src"), &root, &mut expected);
     let listed: BTreeSet<String> = source::FILES
@@ -343,28 +343,10 @@ async fn refused(change: impl FnOnce(&Path)) -> String {
 }
 
 /// Starting is not enough: the runtime answers a preview and a small theme
-/// fit, and Mash reads both with the types it reads every answer with.
+/// fit, and Mash reads both with the types it reads every answer with (whose
+/// own tests, in `mash-app`, read these answers).
 #[tokio::test]
 async fn a_runtime_whose_answers_mash_cannot_read_is_not_installed() {
-    // A field Mash's types require is missing from the theme fit.
-    let message = refused(|answers| {
-        let path = answers.join("topics.json");
-        let text = std::fs::read_to_string(&path).unwrap();
-        let mut answer: serde_json::Value = serde_json::from_str(&text).unwrap();
-        answer["result"]
-            .as_object_mut()
-            .unwrap()
-            .remove("provenance");
-        std::fs::write(&path, answer.to_string()).unwrap();
-    })
-    .await;
-    assert!(
-        message.contains(
-            "a theme fit failed: Mash cannot read its answer (missing field `provenance`)"
-        ),
-        "{message}"
-    );
-
     // The runtime refuses what Mash sends it.
     let message = refused(|answers| {
         std::fs::write(
@@ -444,7 +426,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
     // A service in containers turns its runtime's container on and off
     // (`stack::insights::tests`), and installs nothing here.
     let containers = Fixture::new(&["docker"], "none");
-    crate::core::stack::start(&containers.host).await.unwrap();
+    crate::start(&containers.host).await.unwrap();
     for response in [
         commands::install(&containers.host).await.unwrap(),
         commands::uninstall(&containers.host).await.unwrap(),
@@ -474,7 +456,7 @@ async fn install_is_refused_where_it_cannot_work_and_changes_nothing_in_containe
     }
     // An Intel Mac is told the same with a container service set up.
     let mut intel = Fixture::new(&["docker"], "none");
-    crate::core::stack::start(&intel.host).await.unwrap();
+    crate::start(&intel.host).await.unwrap();
     intel.host.platform = Platform::MacosX86_64;
     let message = commands::install(&intel.host)
         .await

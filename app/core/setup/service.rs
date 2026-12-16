@@ -64,7 +64,7 @@ impl ServiceOutcome {
 
 /// The service `mash services start` set up on this computer, when it has.
 pub(super) fn local_service() -> Option<SharedConfig> {
-    Host::system()
+    crate::core::host()
         .ok()
         .and_then(|host| stack::local_connection(&host))
 }
@@ -73,7 +73,7 @@ pub(super) fn local_service() -> Option<SharedConfig> {
 /// answers alone, and otherwise set it up or start it as `mash services
 /// start` does. With no container runtime this fails before writing anything.
 pub async fn ensure_local_service() -> Result<ServiceOutcome, AppError> {
-    ensure(&Host::system()?, |server| async move {
+    ensure(&crate::core::host()?, |server| async move {
         matches!(
             tokio::time::timeout(ANSWER, crate::shared::freshness(&server)).await,
             Ok(Ok(_))

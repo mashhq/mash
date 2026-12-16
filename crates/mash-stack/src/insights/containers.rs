@@ -134,7 +134,7 @@ pub(super) async fn install(host: &Host) -> Result<Response, AppError> {
         outcome,
         environment_bytes,
         restarted,
-        elapsed_ms: crate::progress::milliseconds(began),
+        elapsed_ms: mash_model::progress::milliseconds(began),
         ..Response::included()
     })
 }
@@ -206,7 +206,7 @@ pub(super) async fn uninstall(host: &Host) -> Result<Response, AppError> {
         outcome: Outcome::Removed,
         environment_bytes,
         restarted: service_runs,
-        elapsed_ms: crate::progress::milliseconds(began),
+        elapsed_ms: mash_model::progress::milliseconds(began),
         ..Response::included()
     })
 }

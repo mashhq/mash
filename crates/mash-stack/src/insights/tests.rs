@@ -2,9 +2,9 @@
 //! kept by a start once it is on, and kept on for a service that ran it
 //! before it could be turned off.
 use super::{Outcome, install, missing, uninstall};
-use crate::core::stack::files::{SETTINGS, VERSION_FILE, setting};
-use crate::core::stack::tests::Fixture;
-use crate::core::stack::{remove, start, stop};
+use crate::files::{SETTINGS, VERSION_FILE, setting};
+use crate::test_support::Fixture;
+use crate::{remove, start, stop};
 
 fn settings(fixture: &Fixture) -> String {
     std::fs::read_to_string(fixture.host.directory.join(SETTINGS)).unwrap()

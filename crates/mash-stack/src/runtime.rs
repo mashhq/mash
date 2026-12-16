@@ -23,7 +23,7 @@ const PROBE: Duration = Duration::from_secs(20);
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
-pub(crate) enum Runtime {
+pub enum Runtime {
     Docker,
     Podman,
     /// Ordinary processes of this user, with no container runtime.

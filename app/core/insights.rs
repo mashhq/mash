@@ -21,6 +21,7 @@ mod document_sections_tests;
 pub mod documents;
 pub mod embeddings;
 pub mod forget;
+mod readiness;
 pub mod reflection;
 #[cfg(test)]
 #[path = "insights/reflection_tests.rs"]
@@ -38,6 +39,7 @@ mod topic_quality_tests;
 mod types;
 use crate::shared::client::analytics as client;
 use crate::{AppError, config::ResolvedConfig};
+pub use readiness::ANSWERS;
 use std::path::Path;
 pub use types::*;
 /// Insights work, which can take minutes in the runtime: at most two at once.
