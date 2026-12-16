@@ -10,6 +10,7 @@ pub mod archive;
 mod body;
 pub mod caller;
 mod contexts;
+pub mod graph;
 pub mod ingestion;
 pub mod projects;
 mod query_error;

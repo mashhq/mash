@@ -328,6 +328,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/graph/find": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Nodes whose label contains a text, those under the most chats first, masked. */
+        get: operations["getApiGraphFind"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/graph/neighbourhood": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One node's links and neighbours, a capped number per kind of link, masked, with what was left out and how many chats the derived links cover. */
+        get: operations["getApiGraphNeighbourhood"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -4175,6 +4209,184 @@ export interface components {
          * @enum {string}
          */
         Goal: "build_feature" | "fix_bug" | "refactor" | "investigate" | "review" | "test" | "document" | "deploy_release" | "configure_tooling" | "research" | "plan_design" | "analyze_data" | "other";
+        /** @description One link, as stored: from and to keep its direction. */
+        GraphEdge: {
+            /**
+             * @description A choice's kind, a reference's strongest relation (made, edited, read,
+             *     mentioned), a topic phrase.
+             */
+            detail?: string | null;
+            evidence?: components["schemas"]["GraphEvidence"] | null;
+            from: components["schemas"]["GraphNodeRef"];
+            relation: components["schemas"]["GraphRelation"];
+            to: components["schemas"]["GraphNodeRef"];
+        };
+        /** @description The chat and message a link rests on. */
+        GraphEvidence: {
+            chat_id: string;
+            message_id?: string | null;
+            node: string;
+        };
+        GraphFindParams: {
+            /** @default null */
+            agent: string | null;
+            /**
+             * Format: int64
+             * @default null
+             */
+            end: number | null;
+            /**
+             * @description Kinds of node to show, separated by commas; all when absent.
+             * @default null
+             */
+            kinds: string | null;
+            /**
+             * Format: uint32
+             * @default null
+             */
+            limit: number | null;
+            /**
+             * @description A machine's node ID.
+             * @default null
+             */
+            machine: string | null;
+            /**
+             * @description A chat's recorded project, as the chat list's project filter names it.
+             * @default null
+             */
+            project: string | null;
+            /**
+             * Format: int64
+             * @description Inclusive and exclusive UTC epoch milliseconds of the chats read.
+             * @default null
+             */
+            start: number | null;
+            text: string;
+        };
+        /** @description Nodes found, those under the most chats first. */
+        GraphFound: {
+            nodes: components["schemas"]["GraphNode"][];
+        };
+        /** @description Links of one kind and direction that the answer left out. */
+        GraphMore: {
+            /** @description The kind of node at the other end. */
+            kind: components["schemas"]["GraphNodeKind"];
+            /** @description Whether the focus is the link's from end. */
+            outward: boolean;
+            relation: components["schemas"]["GraphRelation"];
+            /** Format: uint32 */
+            shown: number;
+            /** Format: uint64 */
+            total: number;
+        };
+        /** @description One node's links and its neighbours. */
+        GraphNeighbourhood: {
+            /** @description How many selected chats have the derived fields links come from. */
+            coverage: components["schemas"]["FieldCoverage"][];
+            edges: components["schemas"]["GraphEdge"][];
+            /** @description The focus as the selection holds it; absent when it holds none of it. */
+            focus?: components["schemas"]["GraphNode"] | null;
+            /** @description Kinds of link with more neighbours than were shown. */
+            more: components["schemas"]["GraphMore"][];
+            nodes: components["schemas"]["GraphNode"][];
+        };
+        GraphNeighbourhoodParams: {
+            /** @default null */
+            agent: string | null;
+            /**
+             * Format: int64
+             * @default null
+             */
+            end: number | null;
+            key: string;
+            kind: components["schemas"]["GraphNodeKind"];
+            /**
+             * @description Kinds of node to show, separated by commas; all when absent.
+             * @default null
+             */
+            kinds: string | null;
+            /**
+             * Format: uint32
+             * @description Neighbours per kind of link and direction (default 12, at most 50).
+             * @default null
+             */
+            limit: number | null;
+            /**
+             * @description A machine's node ID.
+             * @default null
+             */
+            machine: string | null;
+            /**
+             * @description A chat's recorded project, as the chat list's project filter names it.
+             * @default null
+             */
+            project: string | null;
+            /** @default  */
+            scope: string;
+            /**
+             * Format: int64
+             * @description Inclusive and exclusive UTC epoch milliseconds of the chats read.
+             * @default null
+             */
+            start: number | null;
+        };
+        /** @description A node as drawn. */
+        GraphNode: {
+            /**
+             * Format: int64
+             * @description When a chat started, a memory was saved, a node was last touched
+             *     (milliseconds since the epoch).
+             */
+            at?: number | null;
+            /**
+             * Format: uint64
+             * @description Selected chats under a project, topic, subject or reference.
+             */
+            chats?: number | null;
+            /**
+             * @description A line more: a chat's agent, a chapter's chat title, a topic's
+             *     description, a subject's spellings, a repository, a memory's kind and
+             *     state.
+             */
+            detail?: string | null;
+            /**
+             * Format: uint64
+             * @description A chat's or chapter's friction moments.
+             */
+            friction?: number | null;
+            key: string;
+            kind: components["schemas"]["GraphNodeKind"];
+            /**
+             * @description A project's name, a chat's title, a chapter's first summary sentence,
+             *     a topic's or subject's name, a reference's key, a memory's body;
+             *     absent when the selection holds no more of it than the link.
+             */
+            label?: string | null;
+            /**
+             * Format: uint32
+             * @description A topic's level, 0 for a base topic.
+             */
+            level?: number | null;
+            /** @default  */
+            scope: string;
+        };
+        /**
+         * @description What a node is.
+         * @enum {string}
+         */
+        GraphNodeKind: "project" | "chat" | "chapter" | "topic" | "subject" | "pull_request" | "issue" | "commit" | "file" | "memory";
+        /**
+         * @description One node: scope is the machine for chats, chapters and memories, the
+         *     repository for commits and files, and empty for the rest.
+         */
+        GraphNodeRef: {
+            key: string;
+            kind: components["schemas"]["GraphNodeKind"];
+            /** @default  */
+            scope: string;
+        };
+        /** @description What links two nodes. */
+        GraphRelation: ("supersedes" | "supports" | "contradicts") | "in_project" | "chapter_of" | "choice" | "references" | "in_topic" | "within" | "cites";
         GroupCount: number | components["schemas"]["Automatic"];
         Guidance: {
             content: string;
@@ -9312,6 +9524,93 @@ export interface operations {
                 };
                 content: {
                     "text/event-stream": components["schemas"]["Change"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiGraphFind: {
+        parameters: {
+            query: {
+                agent?: string;
+                end?: number;
+                /** @description Kinds of node to show, separated by commas; all when absent. */
+                kinds?: string;
+                limit?: number;
+                /** @description A machine's node ID. */
+                machine?: string;
+                /** @description A chat's recorded project, as the chat list's project filter names it. */
+                project?: string;
+                /** @description Inclusive and exclusive UTC epoch milliseconds of the chats read. */
+                start?: number;
+                text: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Nodes found, those under the most chats first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphFound"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    getApiGraphNeighbourhood: {
+        parameters: {
+            query: {
+                agent?: string;
+                end?: number;
+                key: string;
+                kind: components["schemas"]["GraphNodeKind"];
+                /** @description Kinds of node to show, separated by commas; all when absent. */
+                kinds?: string;
+                /** @description Neighbours per kind of link and direction (default 12, at most 50). */
+                limit?: number;
+                /** @description A machine's node ID. */
+                machine?: string;
+                /** @description A chat's recorded project, as the chat list's project filter names it. */
+                project?: string;
+                scope?: string;
+                /** @description Inclusive and exclusive UTC epoch milliseconds of the chats read. */
+                start?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One node's links and its neighbours. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphNeighbourhood"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

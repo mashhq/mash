@@ -1,6 +1,7 @@
 //! History and read-only console routes backed by the application client.
 use super::{
-    Dash, Operation, Request, attachment, contract, core, json_result, open_in, references, search,
+    Dash, Operation, Request, attachment, contract, core, graph, json_result, open_in, references,
+    search,
 };
 use axum::{
     extract::State,
@@ -13,92 +14,88 @@ use std::sync::Arc;
 pub(super) fn routes(router: aide::axum::ApiRouter<Arc<Dash>>) -> aide::axum::ApiRouter<Arc<Dash>> {
     use aide::axum::routing::get_with;
     use contract::reads;
-    references::routes(open_in::routes(search::routes(attachment::routes(router))))
-        .api_route(
-            "/api/health",
-            get_with(
-                health,
-                reads::<Health>("/api/health", "The build this dashboard is running."),
+    graph::routes(references::routes(open_in::routes(search::routes(
+        attachment::routes(router),
+    ))))
+    .api_route(
+        "/api/health",
+        get_with(
+            health,
+            reads::<Health>("/api/health", "The build this dashboard is running."),
+        ),
+    )
+    .api_route(
+        "/api/status",
+        get_with(
+            status,
+            reads::<core::StatusResponse>(
+                "/api/status",
+                "Server readiness, pending uploads and resolved configuration.",
             ),
-        )
-        .api_route(
-            "/api/status",
-            get_with(
-                status,
-                reads::<core::StatusResponse>(
-                    "/api/status",
-                    "Server readiness, pending uploads and resolved configuration.",
-                ),
+        ),
+    )
+    .api_route(
+        "/api/chats",
+        get_with(
+            list_chats,
+            reads::<core::DashboardCatalog>("/api/chats", "Every chat's metadata, newest first."),
+        ),
+    )
+    .api_route(
+        "/api/view",
+        get_with(
+            view,
+            reads::<core::ViewResponse>("/api/view", "The messages around one message."),
+        ),
+    )
+    .api_route(
+        "/api/chat",
+        get_with(
+            chat,
+            reads::<core::ViewResponse>("/api/chat", "One page of a chat's messages."),
+        ),
+    )
+    .api_route(
+        "/api/chapters",
+        get_with(
+            chapters,
+            reads::<mash_app::shared::protocol::chapters::ChatChapters>(
+                "/api/chapters",
+                "The places one chat moved on.",
             ),
-        )
-        .api_route(
-            "/api/chats",
-            get_with(
-                list_chats,
-                reads::<core::DashboardCatalog>(
-                    "/api/chats",
-                    "Every chat's metadata, newest first.",
-                ),
+        ),
+    )
+    .api_route(
+        "/api/records",
+        get_with(
+            list_records,
+            reads::<crate::records::Page>("/api/records", "Saved memories, newest first."),
+        ),
+    )
+    .api_route(
+        "/api/record",
+        get_with(
+            record,
+            reads::<crate::records::Record>("/api/record", "One memory with its history."),
+        ),
+    )
+    .api_route(
+        "/api/console/tools",
+        get_with(
+            console_tools,
+            reads::<crate::mcp::console::Catalogue>(
+                "/api/console/tools",
+                "The tools the MCP server offers, as an agent sees them.",
             ),
-        )
-        .api_route(
-            "/api/view",
-            get_with(
-                view,
-                reads::<core::ViewResponse>("/api/view", "The messages around one message."),
-            ),
-        )
-        .api_route(
-            "/api/chat",
-            get_with(
-                chat,
-                reads::<core::ViewResponse>("/api/chat", "One page of a chat's messages."),
-            ),
-        )
-        .api_route(
-            "/api/chapters",
-            get_with(
-                chapters,
-                reads::<mash_app::shared::protocol::chapters::ChatChapters>(
-                    "/api/chapters",
-                    "The places one chat moved on.",
-                ),
-            ),
-        )
-        .api_route(
-            "/api/records",
-            get_with(
-                list_records,
-                reads::<crate::records::Page>("/api/records", "Saved memories, newest first."),
-            ),
-        )
-        .api_route(
-            "/api/record",
-            get_with(
-                record,
-                reads::<crate::records::Record>("/api/record", "One memory with its history."),
-            ),
-        )
-        .api_route(
-            "/api/console/tools",
-            get_with(
-                console_tools,
-                reads::<crate::mcp::console::Catalogue>(
-                    "/api/console/tools",
-                    "The tools the MCP server offers, as an agent sees them.",
-                ),
-            ),
-        )
-        .api_route(
-            "/api/console/call",
-            get_with(
-                console_call,
-                reads::<crate::mcp::console::Answer>(
-                    "/api/console/call",
-                    "Run one read-only tool.",
-                ),
-            ),
-        )
+        ),
+    )
+    .api_route(
+        "/api/console/call",
+        get_with(
+            console_call,
+            reads::<crate::mcp::console::Answer>("/api/console/call", "Run one read-only tool."),
+        ),
+    )
 }
 
 #[derive(serde::Serialize, schemars::JsonSchema)]

@@ -36,6 +36,8 @@ pub enum Endpoint {
     AnnotationBackgroundEstimate,
     AnnotationBackgroundChange,
     Topics,
+    GraphNeighbourhood,
+    GraphFind,
     References,
     View,
     Contexts,
@@ -110,6 +112,8 @@ impl Endpoint {
             Self::AnnotationBackgroundEstimate => "annotations/background/estimate",
             Self::AnnotationBackgroundChange => "annotations/background/change",
             Self::Topics => "topics",
+            Self::GraphNeighbourhood => "graph/neighbourhood",
+            Self::GraphFind => "graph/find",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -192,6 +196,8 @@ impl Endpoint {
                 | Self::AnnotationBackground
                 | Self::AnnotationBackgroundChange
                 | Self::Topics
+                | Self::GraphNeighbourhood
+                | Self::GraphFind
                 | Self::RecordExtract
                 | Self::ProjectChange
                 | Self::RecordMove

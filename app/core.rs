@@ -9,6 +9,7 @@ pub mod archive;
 mod chats;
 pub mod coverage;
 pub mod doctor;
+pub mod graph;
 pub mod icons;
 mod indexing;
 pub mod insights;
@@ -388,6 +389,9 @@ async fn dispatch(
         Operation::Annotations(request) => annotations::execute(configuration, request)
             .await
             .map(Response::Annotations),
+        Operation::Graph(request) => graph::execute(configuration, request)
+            .await
+            .map(Response::Graph),
         Operation::Status { coverage, project } => {
             inspection::status(configuration, coverage, project.as_deref())
                 .await

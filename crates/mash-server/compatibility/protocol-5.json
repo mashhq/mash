@@ -5711,6 +5711,424 @@
         ],
         "type": "string"
       },
+      "GraphEdge": {
+        "description": "One link, as stored: from and to keep its direction.",
+        "properties": {
+          "detail": {
+            "description": "A choice's kind, a reference's strongest relation (made, edited, read,\nmentioned), a topic phrase.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/GraphNodeRef"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/GraphRelation"
+          },
+          "to": {
+            "$ref": "#/components/schemas/GraphNodeRef"
+          }
+        },
+        "required": [
+          "relation",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "GraphEvidence": {
+        "description": "The chat and message a link rests on.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "GraphFindRequest": {
+        "additionalProperties": false,
+        "description": "Ask for nodes whose label contains a text.",
+        "properties": {
+          "kinds": {
+            "description": "Only these kinds; all when absent.",
+            "items": {
+              "$ref": "#/components/schemas/GraphNodeKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "At most this many (default 20, at most 50).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "GraphFound": {
+        "description": "Nodes found, those under the most chats first.",
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes"
+        ],
+        "type": "object"
+      },
+      "GraphMore": {
+        "description": "Links of one kind and direction that the answer left out.",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GraphNodeKind"
+              }
+            ],
+            "description": "The kind of node at the other end."
+          },
+          "outward": {
+            "description": "Whether the focus is the link's from end.",
+            "type": "boolean"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/GraphRelation"
+          },
+          "shown": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "relation",
+          "kind",
+          "outward",
+          "shown",
+          "total"
+        ],
+        "type": "object"
+      },
+      "GraphNeighbourhood": {
+        "description": "One node's links and its neighbours.",
+        "properties": {
+          "coverage": {
+            "description": "How many selected chats have the derived fields links come from.",
+            "items": {
+              "$ref": "#/components/schemas/FieldCoverage"
+            },
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            },
+            "type": "array"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphNode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The focus as the selection holds it; absent when it holds none of it."
+          },
+          "more": {
+            "description": "Kinds of link with more neighbours than were shown.",
+            "items": {
+              "$ref": "#/components/schemas/GraphMore"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "more",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "GraphNeighbourhoodRequest": {
+        "additionalProperties": false,
+        "description": "Ask for one node's links.",
+        "properties": {
+          "focus": {
+            "$ref": "#/components/schemas/GraphNodeRef"
+          },
+          "kinds": {
+            "description": "Only these kinds of neighbour; all when absent.",
+            "items": {
+              "$ref": "#/components/schemas/GraphNodeKind"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "limit": {
+            "description": "Neighbours per kind of link and direction (default 12, at most 50).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The chats a period, projects or agents select, as analytics take it."
+          }
+        },
+        "required": [
+          "focus"
+        ],
+        "type": "object"
+      },
+      "GraphNode": {
+        "description": "A node as drawn.",
+        "properties": {
+          "at": {
+            "description": "When a chat started, a memory was saved, a node was last touched\n(milliseconds since the epoch).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "chats": {
+            "description": "Selected chats under a project, topic, subject or reference.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "description": "A line more: a chat's agent, a chapter's chat title, a topic's\ndescription, a subject's spellings, a repository, a memory's kind and\nstate.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "friction": {
+            "description": "A chat's or chapter's friction moments.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "label": {
+            "description": "A project's name, a chat's title, a chapter's first summary sentence,\na topic's or subject's name, a reference's key, a memory's body;\nabsent when the selection holds no more of it than the link.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "A topic's level, 0 for a base topic.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "GraphNodeKind": {
+        "description": "What a node is.",
+        "enum": [
+          "project",
+          "chat",
+          "chapter",
+          "topic",
+          "subject",
+          "pull_request",
+          "issue",
+          "commit",
+          "file",
+          "memory"
+        ],
+        "type": "string"
+      },
+      "GraphNodeRef": {
+        "additionalProperties": false,
+        "description": "One node: scope is the machine for chats, chapters and memories, the\nrepository for commits and files, and empty for the rest.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "scope": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "GraphRelation": {
+        "description": "What links two nodes.",
+        "oneOf": [
+          {
+            "enum": [
+              "supersedes",
+              "supports",
+              "contradicts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "in_project",
+            "description": "A chat to its project.",
+            "type": "string"
+          },
+          {
+            "const": "chapter_of",
+            "description": "A chapter to its chat.",
+            "type": "string"
+          },
+          {
+            "const": "choice",
+            "description": "A chat or chapter to the subject of a choice it made.",
+            "type": "string"
+          },
+          {
+            "const": "references",
+            "description": "A chat to a pull request, issue, commit or file it named.",
+            "type": "string"
+          },
+          {
+            "const": "in_topic",
+            "description": "A chat to the base topic of one of its topic phrases.",
+            "type": "string"
+          },
+          {
+            "const": "within",
+            "description": "A topic to its parent.",
+            "type": "string"
+          },
+          {
+            "const": "cites",
+            "description": "A memory to a chat its current revision cites.",
+            "type": "string"
+          }
+        ]
+      },
       "GroupBy": {
         "enum": [
           "provider",
@@ -13522,6 +13940,120 @@
               }
             },
             "description": ""
+          }
+        }
+      }
+    },
+    "/v1/graph/find": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphFindRequest"
+              }
+            }
+          },
+          "description": "Ask for nodes whose label contains a text.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphFound"
+                }
+              }
+            },
+            "description": "Nodes found, those under the most chats first."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/graph/neighbourhood": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GraphNeighbourhoodRequest"
+              }
+            }
+          },
+          "description": "Ask for one node's links.",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphNeighbourhood"
+                }
+              }
+            },
+            "description": "One node's links and its neighbours."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

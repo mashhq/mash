@@ -8852,6 +8852,468 @@
         ],
         "type": "string"
       },
+      "GraphEdge": {
+        "description": "One link, as stored: from and to keep its direction.",
+        "properties": {
+          "detail": {
+            "description": "A choice's kind, a reference's strongest relation (made, edited, read,\nmentioned), a topic phrase.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "evidence": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphEvidence"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "from": {
+            "$ref": "#/components/schemas/GraphNodeRef"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/GraphRelation"
+          },
+          "to": {
+            "$ref": "#/components/schemas/GraphNodeRef"
+          }
+        },
+        "required": [
+          "relation",
+          "from",
+          "to"
+        ],
+        "type": "object"
+      },
+      "GraphEvidence": {
+        "description": "The chat and message a link rests on.",
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "GraphFindParams": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "kinds": {
+            "default": null,
+            "description": "Kinds of node to show, separated by commas; all when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": null,
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "machine": {
+            "default": null,
+            "description": "A machine's node ID.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "A chat's recorded project, as the chat list's project filter names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "start": {
+            "default": null,
+            "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "type": "object"
+      },
+      "GraphFound": {
+        "description": "Nodes found, those under the most chats first.",
+        "properties": {
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes"
+        ],
+        "type": "object"
+      },
+      "GraphMore": {
+        "description": "Links of one kind and direction that the answer left out.",
+        "properties": {
+          "kind": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/GraphNodeKind"
+              }
+            ],
+            "description": "The kind of node at the other end."
+          },
+          "outward": {
+            "description": "Whether the focus is the link's from end.",
+            "type": "boolean"
+          },
+          "relation": {
+            "$ref": "#/components/schemas/GraphRelation"
+          },
+          "shown": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "total": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "relation",
+          "kind",
+          "outward",
+          "shown",
+          "total"
+        ],
+        "type": "object"
+      },
+      "GraphNeighbourhood": {
+        "description": "One node's links and its neighbours.",
+        "properties": {
+          "coverage": {
+            "description": "How many selected chats have the derived fields links come from.",
+            "items": {
+              "$ref": "#/components/schemas/FieldCoverage"
+            },
+            "type": "array"
+          },
+          "edges": {
+            "items": {
+              "$ref": "#/components/schemas/GraphEdge"
+            },
+            "type": "array"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/GraphNode"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The focus as the selection holds it; absent when it holds none of it."
+          },
+          "more": {
+            "description": "Kinds of link with more neighbours than were shown.",
+            "items": {
+              "$ref": "#/components/schemas/GraphMore"
+            },
+            "type": "array"
+          },
+          "nodes": {
+            "items": {
+              "$ref": "#/components/schemas/GraphNode"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "nodes",
+          "edges",
+          "more",
+          "coverage"
+        ],
+        "type": "object"
+      },
+      "GraphNeighbourhoodParams": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "end": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "kinds": {
+            "default": null,
+            "description": "Kinds of node to show, separated by commas; all when absent.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "limit": {
+            "default": null,
+            "description": "Neighbours per kind of link and direction (default 12, at most 50).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "machine": {
+            "default": null,
+            "description": "A machine's node ID.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "project": {
+            "default": null,
+            "description": "A chat's recorded project, as the chat list's project filter names it.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "default": "",
+            "type": "string"
+          },
+          "start": {
+            "default": null,
+            "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "GraphNode": {
+        "description": "A node as drawn.",
+        "properties": {
+          "at": {
+            "description": "When a chat started, a memory was saved, a node was last touched\n(milliseconds since the epoch).",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "chats": {
+            "description": "Selected chats under a project, topic, subject or reference.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "detail": {
+            "description": "A line more: a chat's agent, a chapter's chat title, a topic's\ndescription, a subject's spellings, a repository, a memory's kind and\nstate.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "friction": {
+            "description": "A chat's or chapter's friction moments.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "label": {
+            "description": "A project's name, a chat's title, a chapter's first summary sentence,\na topic's or subject's name, a reference's key, a memory's body;\nabsent when the selection holds no more of it than the link.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "level": {
+            "description": "A topic's level, 0 for a base topic.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scope": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "GraphNodeKind": {
+        "description": "What a node is.",
+        "enum": [
+          "project",
+          "chat",
+          "chapter",
+          "topic",
+          "subject",
+          "pull_request",
+          "issue",
+          "commit",
+          "file",
+          "memory"
+        ],
+        "type": "string"
+      },
+      "GraphNodeRef": {
+        "additionalProperties": false,
+        "description": "One node: scope is the machine for chats, chapters and memories, the\nrepository for commits and files, and empty for the rest.",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/GraphNodeKind"
+          },
+          "scope": {
+            "default": "",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "key"
+        ],
+        "type": "object"
+      },
+      "GraphRelation": {
+        "description": "What links two nodes.",
+        "oneOf": [
+          {
+            "enum": [
+              "supersedes",
+              "supports",
+              "contradicts"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "in_project",
+            "description": "A chat to its project.",
+            "type": "string"
+          },
+          {
+            "const": "chapter_of",
+            "description": "A chapter to its chat.",
+            "type": "string"
+          },
+          {
+            "const": "choice",
+            "description": "A chat or chapter to the subject of a choice it made.",
+            "type": "string"
+          },
+          {
+            "const": "references",
+            "description": "A chat to a pull request, issue, commit or file it named.",
+            "type": "string"
+          },
+          {
+            "const": "in_topic",
+            "description": "A chat to the base topic of one of its topic phrases.",
+            "type": "string"
+          },
+          {
+            "const": "within",
+            "description": "A topic to its parent.",
+            "type": "string"
+          },
+          {
+            "const": "cites",
+            "description": "A memory to a chat its current revision cites.",
+            "type": "string"
+          }
+        ]
+      },
       "GroupCount": {
         "anyOf": [
           {
@@ -22921,6 +23383,254 @@
           }
         },
         "summary": "A text/event-stream of `change` events, each naming the chats that changed."
+      }
+    },
+    "/api/graph/find": {
+      "get": {
+        "operationId": "getApiGraphFind",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "default": null,
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "default": null,
+              "format": "int64",
+              "type": "integer"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Kinds of node to show, separated by commas; all when absent.",
+            "in": "query",
+            "name": "kinds",
+            "schema": {
+              "default": null,
+              "description": "Kinds of node to show, separated by commas; all when absent.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": null,
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "style": "form"
+          },
+          {
+            "description": "A machine's node ID.",
+            "in": "query",
+            "name": "machine",
+            "schema": {
+              "default": null,
+              "description": "A machine's node ID.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "A chat's recorded project, as the chat list's project filter names it.",
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "default": null,
+              "description": "A chat's recorded project, as the chat list's project filter names it.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "default": null,
+              "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "text",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphFound"
+                }
+              }
+            },
+            "description": "Nodes found, those under the most chats first."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Nodes whose label contains a text, those under the most chats first, masked."
+      }
+    },
+    "/api/graph/neighbourhood": {
+      "get": {
+        "operationId": "getApiGraphNeighbourhood",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "agent",
+            "schema": {
+              "default": null,
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "end",
+            "schema": {
+              "default": null,
+              "format": "int64",
+              "type": "integer"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/GraphNodeKind"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Kinds of node to show, separated by commas; all when absent.",
+            "in": "query",
+            "name": "kinds",
+            "schema": {
+              "default": null,
+              "description": "Kinds of node to show, separated by commas; all when absent.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Neighbours per kind of link and direction (default 12, at most 50).",
+            "in": "query",
+            "name": "limit",
+            "schema": {
+              "default": null,
+              "description": "Neighbours per kind of link and direction (default 12, at most 50).",
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "style": "form"
+          },
+          {
+            "description": "A machine's node ID.",
+            "in": "query",
+            "name": "machine",
+            "schema": {
+              "default": null,
+              "description": "A machine's node ID.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "A chat's recorded project, as the chat list's project filter names it.",
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "default": null,
+              "description": "A chat's recorded project, as the chat list's project filter names it.",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "in": "query",
+            "name": "scope",
+            "schema": {
+              "default": "",
+              "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+            "in": "query",
+            "name": "start",
+            "schema": {
+              "default": null,
+              "description": "Inclusive and exclusive UTC epoch milliseconds of the chats read.",
+              "format": "int64",
+              "type": "integer"
+            },
+            "style": "form"
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraphNeighbourhood"
+                }
+              }
+            },
+            "description": "One node's links and its neighbours."
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "One node's links and neighbours, a capped number per kind of link, masked, with what was left out and how many chats the derived links cover."
       }
     },
     "/api/health": {

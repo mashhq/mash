@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 mod annotate;
 mod ask;
+mod graph;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -39,7 +40,7 @@ pub(super) struct View {
 impl Mash {
     /// The tools that analyse history: queries, analyses and questions.
     pub(super) fn analytics_tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        Self::analytics_router() + Self::ask_router()
+        Self::analytics_router() + Self::ask_router() + Self::graph_router()
     }
 }
 

@@ -29,6 +29,7 @@ impl Operation {
             Self::Chapters { .. } => "chapters",
             Self::KeepChapterNames(_) => "chapter_names",
             Self::Annotations(_) => "annotations",
+            Self::Graph(_) => "graph",
             Self::Questions(_) => "question",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
@@ -111,6 +112,7 @@ impl Operation {
             | Self::Doctor
             | Self::Installation { .. }
             | Self::Analytics(_)
+            | Self::Graph(_)
             | Self::Query { .. }
             | Self::ListAttachments { .. }
             | Self::GetAttachment { .. }

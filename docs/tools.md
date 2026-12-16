@@ -287,6 +287,23 @@ history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-explore_links">
+<summary><span class="badge">READ</span><code>explore_links</code><span class="about">Read the links Mash already stores around one thing, the graph the dashboard's explorer draws: chats in projects, a chat's chapters, the subjects of its choices, the PRs, issues, commits and files it referenced (made, edited, read or mentioned), its topics and their parents, the chats a memory cites and links between memories. find gives nodes whose label contains a text; node (kind, scope, key as find returns them) gives its neighbours, a capped number per kind of link and direction, latest first, with how many more there are (more), each link's evidence message (open it with view) and how many selected chats the derived links cover.</span></summary>
+<ul>
+<li>Expand further by calling again with a neighbour.</li>
+<li>For counts across the whole history, query the graph_edges and graph_nodes views with query_analytics instead.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>find</code><small>text</small></span><span class="about">Text a node's label contains (a project, chat title, topic, subject, file path, PR, commit or memory); give this or <code>node</code>.</span></div>
+<div class="param"><span class="name"><code>kinds</code><small>list of one of <code>project</code>, <code>chat</code>, <code>chapter</code>, <code>topic</code>, <code>subject</code>, <code>pull_request</code>, <code>issue</code>, <code>commit</code>, <code>file</code>, <code>memory</code></small></span><span class="about">Only these kinds of node.</span></div>
+<div class="param"><span class="name"><code>limit</code><small>whole number</small></span><span class="about">Neighbours per kind of link and direction (default 12, at most 50), or nodes found (default 20, at most 50).</span></div>
+<div class="param"><span class="name"><code>node</code><small>object</small></span><span class="about">The node to read the links of; give this or <code>find</code>.</span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Authorized machines; all when absent.</span></div>
+<div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">The chats links are read from: a period, projects, agents, as <code>query_analytics</code> takes them.</span></div>
+</div>
+</details>
+
 ## Save and recall records
 
 <details class="mash-tool write" id="tool-record">

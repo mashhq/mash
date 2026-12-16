@@ -28,6 +28,7 @@ mod assets;
 mod assistant;
 mod attachment;
 mod contract;
+mod graph;
 mod hardening;
 mod history;
 mod insights;

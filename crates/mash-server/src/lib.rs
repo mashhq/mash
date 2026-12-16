@@ -24,6 +24,7 @@ mod compatibility;
 mod contexts;
 mod coverage;
 mod events;
+mod graph;
 mod group_status;
 mod ingestion;
 mod insights;

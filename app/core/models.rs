@@ -120,6 +120,8 @@ pub enum Operation {
     KeepChapterNames(crate::shared::protocol::chapters::ChapterNames),
     /// Annotation through the service: estimate, run, progress, a chat's.
     Annotations(super::annotations::Request),
+    /// The graph explorer's reads: a node's links, or nodes by label.
+    Graph(super::graph::Request),
     Status {
         coverage: Option<super::coverage::Scope>,
         /// The directory whose project's memory is reported; none reads no
@@ -223,6 +225,7 @@ pub enum Response {
     Chapters(crate::shared::protocol::chapters::ChatChapters),
     Questions(Box<super::questions::actions::Outcome>),
     Annotations(super::annotations::Response),
+    Graph(super::graph::Response),
     Status(Box<StatusResponse>),
     Installation(super::installation::Report),
     Doctor(super::doctor::Response),

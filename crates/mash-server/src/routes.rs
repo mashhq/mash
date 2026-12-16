@@ -86,6 +86,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .merge(super::chapters::routes().merge(super::references::routes()))
         .merge(super::annotations::routes())
         .merge(super::topics::routes())
+        .merge(super::graph::routes())
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))

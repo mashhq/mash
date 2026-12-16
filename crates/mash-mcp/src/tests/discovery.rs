@@ -137,6 +137,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "describe_analytics",
             "describe_analytics_builder",
             "doctor",
+            "explore_links",
             "export_silver",
             "extract_records",
             "find_record_matches",
