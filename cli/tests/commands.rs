@@ -339,7 +339,8 @@ fn maintained_repository_is_independent_and_minimal() {
         "app/Cargo.toml",
         "crates/mash-search/Cargo.toml",
         "crates/mash-storage/Cargo.toml",
-        "crates/mash-sync/Cargo.toml",
+        "crates/mash-protocol/Cargo.toml",
+        "crates/mash-history/Cargo.toml",
     ] {
         let manifest = std::fs::read_to_string(root.join(manifest)).expect("Cargo manifest");
         for removed in ["franken", "asupersync", "toon", "msgpack"] {

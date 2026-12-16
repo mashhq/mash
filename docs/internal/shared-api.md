@@ -41,7 +41,7 @@ protocol 0, a Mash from before protocol versions.
   they guard the service's PostgreSQL and do not involve clients.
 - **Outside the window.** The service refuses the request before any route
   reads it, with a `schema-incompatible` error. The client checks every
-  answer's headers (`crates/mash-sync/src/shared/client/window.rs`) and builds
+  answer's headers (`crates/mash-protocol/src/shared/client/window.rs`) and builds
   the guidance itself: both releases, both protocols, and whether to upgrade
   the service or this machine. Clients from before protocol versions show
   their own words for an incompatible schema. An answer without the headers,
@@ -321,7 +321,7 @@ service, the key's environment variable (or the copy in `~/.mash/node.env`),
 the model and, per group, `max_chats_per_run` (default 200, at most 1000) and
 an optional `monthly_token_limit`; a group it does not name cannot annotate.
 The service on this computer writes the table from the node's `[assistant]`
-when it sets `annotate = true` (`app/core/stack/annotation.rs`): natively with
+when it sets `annotate = true` (`crates/mash-stack/src/annotation.rs`): natively with
 the node's own key variable, written each time the owner starts, which
 `services start` restarts when the table it wants differs from the one
 written; in containers into the stack's `server.toml` with `token_env =
@@ -444,7 +444,7 @@ without text and with the machine that sent it, whose removal removes its
 rows. Where no `usage.cost` was reported, cached prompt tokens are priced
 at the listing's `input_cache_read` when it gives one; the analytical reader is granted
 none of it. The service on a person's own computer is configured from the
-node's `[assistant]` (`app/core/stack/annotation.rs`).
+node's `[assistant]` (`crates/mash-stack/src/annotation.rs`).
 
 ### Topics
 
@@ -565,7 +565,7 @@ search (`/v1/search/typing`) and the dashboard's whole catalogue
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody
 asked for.
 Handlers are in `crates/mash-server/src/usage.rs` and `reads.rs`; storage is
-`crates/mash-sync/src/history/usage.rs`, schema 27 and schema 37's nullable
+`crates/mash-history/src/history/usage.rs`, schema 27 and schema 37's nullable
 `call_id` addition.
 
 - **Caller.** The machine comes from the credential and its release from

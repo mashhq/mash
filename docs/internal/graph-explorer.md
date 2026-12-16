@@ -68,7 +68,7 @@ What the established tools do, and what Mash takes from each:
 Storage was decided before the study: no graph database and no PostgreSQL
 extension (Apache AGE is out: extensions are forbidden, and it has no build
 for the PostgreSQL Mash runs). The graph is two logical analytics views,
-`graph_edges` and `graph_nodes` (`crates/mash-sync/src/history/analytics/scope.sql`),
+`graph_edges` and `graph_nodes` (`crates/mash-history/src/history/analytics/scope.sql`),
 defined over the scoped views agents already read: chats, references,
 chapter_notes, annotation_facts, topic_phrases, topics, subject_mentions,
 subjects, evidence, memory_records and memory_links. They are not tables:

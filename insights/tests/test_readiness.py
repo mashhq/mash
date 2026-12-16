@@ -13,7 +13,7 @@ from mash.insights.__main__ import respond
 
 FIXTURE = (
     Path(__file__).resolve().parents[2]
-    / "app/core/stack/native/insights/readiness/check.json"
+    / "crates/mash-stack/src/native/insights/readiness/check.json"
 )
 
 

@@ -295,8 +295,8 @@ them only where the group has no row of its own. Format 1 still imports. Import 
 and remaps ownership to a fresh destination machine in one transaction.
 Its operation receipt supports recovering a repeated request's outcome.
 
-The exact format lives in `shared/protocol/archive.rs` and
-`history/archive/format.rs` under `crates/mash-sync/src/`.
+The exact format lives in `crates/mash-protocol/src/shared/protocol/archive.rs`
+and `crates/mash-history/src/history/archive/format.rs`.
 Legacy SQLite archive formats require a separately verified conversion.
 The [migration policy](database-migrations.md) defines PostgreSQL startup
 migrations and independent Qdrant preservation.

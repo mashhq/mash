@@ -607,7 +607,7 @@ What changed:
 - The server creates its schema in one step, a single migration at schema 23,
   on stock PostgreSQL. A database whose migration ledger records any earlier
   schema is refused before anything is applied and left unchanged
-  (`crates/mash-sync/src/history/earlier.rs`). The per-step migrations of
+  (`crates/mash-history/src/history/earlier.rs`). The per-step migrations of
   releases through 0.4.2 are no longer in the build.
 - `mash.message_analytics`, the one former hypertable, is one ordinary
   PostgreSQL table. The server no longer requires, checks for or uses TimescaleDB, and
@@ -619,7 +619,7 @@ What changed:
   volumes are not mounted, read or deleted; the `mash` and `insights` volumes
   and `.env` (credentials, port, machine token) are kept.
 - The first `mash services start` after a release through 0.4
-  (`app/core/stack.rs`, `stack/files.rs`) and `install.sh` start the service
+  (`crates/mash-stack/src/lib.rs`, `stack/files.rs`) and `install.sh` start the service
   with an empty history and say so once. Each machine restores its history
   with `mash index` from the agents' own files. Saved memory, forgotten-chat
   decisions and chats whose source files are gone cross only through a
@@ -636,7 +636,7 @@ Compose stack and the `theseus-rs/postgresql-binaries` 19.0.0 builds in the
 native runtime. 0.5 starts every installation on a new, empty database, so
 this was the last release in which the major version could change at no
 cost; there is no in-place major upgrade. The schema in
-`crates/mash-sync/migrations/23_history.sql` applies unchanged. The image
+`crates/mash-history/migrations/23_history.sql` applies unchanged. The image
 keeps its data in `/var/lib/postgresql/19/docker` and declares
 `/var/lib/postgresql` as its volume, so the `history` volume is mounted
 there. The Windows CI job still tests against the runner's PostgreSQL 17,
@@ -667,7 +667,7 @@ which made the database 3% larger. Private evidence is under
 The history database may use the contrib modules PostgreSQL's official builds
 ship (AGENTS.md); both the native builds and the `postgres:19.0-alpine` image
 carry the same set. Mash uses three, set alike on the native command line
-(`app/core/stack/native/database.rs`) and in `deployment/compose/compose.yaml`,
+(`crates/mash-stack/src/native/database.rs`) and in `deployment/compose/compose.yaml`,
 which `native::children` tests compare:
 
 - **`pg_stat_statements`**, preloaded with `track=top` and
@@ -840,7 +840,7 @@ views say the same inline. `memory_records` keeps its columns and appends
 so saved reports over these views are invalidated as by any record change.
 `get_record` and `list_records` answer the same counts per record, group-wide,
 as `reads` when the request sets `reads`
-(`crates/mash-sync/src/history/records/reads.rs`): one grouped query through
+(`crates/mash-history/src/history/records/reads.rs`): one grouped query through
 the `usage_events_results` index, leaving the dashboard's own reads out of
 `asked`.
 

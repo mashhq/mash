@@ -233,7 +233,7 @@ jobs:
           -E 'test(native_postgres_) or test(qdrant_partial_index_result)'
       - name: Verify PostgreSQL storage, archives and analytical authorization
         run: >-
-          cargo nextest run -p mash-sync --lib --profile ci --run-ignored only
+          cargo nextest run -p mash-history --lib --profile ci --run-ignored only
           --no-tests fail -j 1 -E 'test(postgres_)'
       - name: Show slow statements, their plans and lock waits after a failure
         if: failure() && runner.os == 'Linux'

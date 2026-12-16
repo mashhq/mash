@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Check that `mash` embeds exactly the Insights package in `insights/`.
 
-`app/core/stack/native/insights/source.rs` lists every file of the package by
+`crates/mash-stack/src/native/insights/source.rs` lists every file of the package by
 hand: its project file, its lock and each file under `insights/src` except
 bytecode caches. The Rust test `the_embedded_package_is_the_one_in_the_repository`
 compares the list with the tree; this does the same comparison by reading the
@@ -16,7 +16,7 @@ import re
 import sys
 from pathlib import Path
 
-SOURCE = Path("app/core/stack/native/insights/source.rs")
+SOURCE = Path("crates/mash-stack/src/native/insights/source.rs")
 PACKAGE = Path("insights")
 # The include path is relative to source.rs, five directories below the root.
 INCLUDE_PREFIX = "../../../../../insights/"

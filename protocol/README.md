@@ -110,8 +110,9 @@ A green suite establishes properties of these bounded abstractions only.
 
 ## Durable source ingestion
 
-Source paths beginning `history/`, `delivery` or `shared/` are relative to
-`crates/mash-sync/src/`. Paths beginning `views/` are relative to
+Source paths beginning `history/` or `store/` are relative to
+`crates/mash-history/src/`, those beginning `delivery` or `shared/` to
+`crates/mash-protocol/src/`, and those beginning `views/` to
 `crates/mash-search/src/`. Other paths include their repository location.
 
 ### Source ingestion
@@ -135,13 +136,13 @@ a job's commands in one transaction before any is sent. `Queue::acknowledge`
 with a job's last command, advances its source checkpoint in one
 transaction, which is the model's one `Acknowledge` action; earlier releases
 wrote the checkpoint and removed the command file as two steps. `Apply` maps to the transaction in
-`crates/mash-sync/src/history/ingestion.rs`. It locks the machine row through
+`crates/mash-history/src/history/ingestion.rs`. It locks the machine row through
 `HistoryStore::write`, applies the command, and commits its digest-bound receipt
 and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
 
-Schema 23 (`crates/mash-sync/migrations/23_history.sql`, the build's first
+Schema 23 (`crates/mash-history/migrations/23_history.sql`, the build's first
 migration) creates the message metadata projection, the table
 `mash.message_analytics`, as one ordinary PostgreSQL table. Schema 24 adds each
 message's origin to `mash.messages` and to the projection; the message writer
@@ -380,7 +381,7 @@ Schema 42 only extends the chat-provider constraint and replaces the writer
 guard in the existing transactional migration; it adds no persistence step.
 
 An index pass parses several sources at once
-(`crates/mash-sync/src/delivery/scan.rs`, `[index] parallel_reads`). Each
+(`crates/mash-protocol/src/delivery/scan.rs`, `[index] parallel_reads`). Each
 cache still has one writer: a pass parses a source at most once at a time
 (`scan/order.rs` names each source once, and a delta's whole resend parses
 after the first parse ended), and every parse holds a share of the upload
@@ -494,7 +495,7 @@ the transaction boundary.
 `SourceViewReadiness` checks source eligibility at both certification and
 readiness boundaries. `SourceChange` maps to the PostgreSQL head update in
 `history/ingestion/head.rs`. `Prepare` captures the revision and source
-certificate in `shared/server/store/sync.rs::certify_inner`; `Stamp` represents
+certificate in `store/sync.rs::certify_inner`; `Stamp` represents
 its separately awaited Qdrant metadata write. `Current` maps to
 `Store::views_current` and `Store::readiness`. Both require the current source
 certificate to permit views. Complete and incomplete current-version sources
@@ -577,14 +578,14 @@ schema reporting adds observational data only and does not change the existing
 `ServiceViews` bounds one owning API process, its per-machine mutex, two messages,
 two canonical revisions and two settings identities. `CommitSilver` maps to the
 PostgreSQL commit in `history/ingestion.rs`. The process-level machine lock in
-`shared/server/store/ingestion.rs::ingest` spans that commit and derived search
+`store/ingestion.rs::ingest` spans that commit and derived search
 refresh. A request retry reads its immutable receipt and can repair unfinished
 search work from canonical history.
 
 `Invalidate`, `Clear`, `WritePoint` and `Certify` are separately awaited Qdrant
-operations. Their implementation is `shared/server/store/replay.rs::replay`,
-`shared/server/store/ingestion.rs::refresh_search`, and
-`shared/server/store/sync.rs::certify_inner`. Replay writes empty certification
+operations. Their implementation is `store/replay.rs::replay`,
+`store/ingestion.rs::refresh_search`, and
+`store/sync.rs::certify_inner`. Replay writes empty certification
 before removing documents. Refresh invalidates certification, removes chats and
 messages absent from canonical history, writes changed projections, and certifies
 only after the writer finishes. Point writes use the bounded generated gRPC
@@ -598,7 +599,7 @@ restores deletion before invalidation and must violate `NeverFalselyCurrent`.
 refresh and must violate the same invariant. Payload identity is checked
 separately by `SourceIngestionChangedRetry` before a canonical commit.
 
-Actual PostgreSQL/Qdrant regressions under `app/views/qdrant/tests/` cover
+Actual PostgreSQL/Qdrant regressions under `crates/mash-history/src/qdrant/tests/` cover
 interrupted replay, retry after committed history, forgetting, recipe fencing
 and canonical retention. The service process suite additionally restarts and
 kills owned database containers, restores quiescent database backups and replays
@@ -610,7 +611,7 @@ Settings change at a quiescent owner restart. Arbitrarily delayed writes from an
 earlier process, power loss, independently restored inconsistent Qdrant collections
 and multiple active service owners are outside its scope. Vector presence and
 lexical-only readiness have separate actual-backend regressions in
-`app/views/qdrant/tests/certification.rs`.
+`crates/mash-history/src/qdrant/tests/certification.rs`.
 
 ### Certification input and coverage merging
 
@@ -618,7 +619,7 @@ lexical-only readiness have separate actual-backend regressions in
 metadata to reach the views write lock in either order. `Commit` represents the
 PostgreSQL commit. `CertifyStart` captures a revision. `CertifyFinish` represents
 the decision and awaited metadata write under `Store::views_write_guard` in
-`shared/server/store/sync.rs::certify_inner`. The current revision can advance
+`store/sync.rs::certify_inner`. The current revision can advance
 before that lock is obtained. A certificate retains its own input revision and
 preserves a newer stored input marker. `CommitCertifyBug` stamps the latest head
 onto older content and must violate `NoStaleContent`.

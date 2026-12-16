@@ -1,7 +1,7 @@
 # PostgreSQL migrations
 
 The Mash service owns one canonical PostgreSQL schema. Embedded SQLx migrations
-live in `crates/mash-sync/migrations/`. `HistoryStore::open` applies them
+live in `crates/mash-history/migrations/`. `HistoryStore::open` applies them
 during explicit service startup. Health checks and ordinary reads inspect
 readiness without running migrations.
 

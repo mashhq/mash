@@ -52,7 +52,9 @@ A separate `mash_analytics_reader` login and pool enforce the analytical
 privilege boundary. Protected backend context selects the authorized group,
 machines and scope. Security-barrier views expose masked logical data.
 Arbitrary SQL cannot grant itself access by changing session variables.
-Implementation lives in `crates/mash-sync/src/history/analytics/`.
+The query language clients share (builder, SQL checker, datasets) lives in
+`crates/mash-protocol/src/analytics/`, and its execution in
+`crates/mash-history/src/history/analytics/`.
 
 The Python package in `insights/` calls this service contract. It handles
 bounded numerical datasets and topic analysis, and checks each chart hint
@@ -92,13 +94,19 @@ and durable-write ordering are explicit boundaries. See the
 - `crates/mash-silver/` owns canonical history models, concrete provider
   readers, source discovery, normalization and bounded ingestion commands.
 - `app/core/indexing.rs` selects providers and delegates scans to
-  `crates/mash-sync/src/delivery/scan.rs`.
-- `crates/mash-sync/src/delivery/` owns pending uploads and acknowledged
+  `crates/mash-protocol/src/delivery/scan.rs`.
+- `crates/mash-protocol/src/delivery/` owns pending uploads and acknowledged
   source checkpoints.
-- `crates/mash-sync/src/history/` owns canonical PostgreSQL transactions,
+- `crates/mash-history/src/history/` owns canonical PostgreSQL transactions,
   source contributions, reads, memory, archives and analytics.
-- `crates/mash-sync/src/shared/client/` owns authenticated service calls.
-  `shared/server/store/` composes canonical history and search refresh.
+- `crates/mash-protocol/src/shared/client/` owns authenticated service calls.
+  `crates/mash-history/src/store/` composes canonical history and search
+  refresh. Only the service (`mash-server`) depends on `mash-history`; every
+  client reaches history through `mash-protocol`.
+- `crates/mash-stack/` owns the service on this computer: the native service
+  owner, the Compose launcher and Insights installation.
+- `crates/mash-llm/` owns the model client the service's gateway, annotation
+  and the dashboard's assistant share.
 - `crates/mash-storage/` retains common history, memory and retrieval data
   models used across those layers.
 - `crates/mash-search/src/views/qdrant/` owns typed REST reads/setup, bounded
@@ -107,8 +115,8 @@ and durable-write ordering are explicit boundaries. See the
   reuses compatible vectors and performs bounded document writes. Its caller
   owns canonical snapshots and final certification.
 - `app/core/indexing/tests/` exercises native ingestion through real service
-  fixtures. `app/views/qdrant/tests/` covers canonical-to-search recovery.
-  PostgreSQL transaction tests live beside `mash-sync` history code.
+  fixtures. `crates/mash-history/src/qdrant/tests/` covers canonical-to-search recovery.
+  PostgreSQL transaction tests live beside the history code in `mash-history`.
 - `cli/tests/` covers process-level CLI contracts and
   `crates/mash-server/tests/` covers real HTTP service boundaries.
 

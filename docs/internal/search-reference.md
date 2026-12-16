@@ -225,14 +225,14 @@ after every canonical write; message vectors live in Qdrant and arrive after
 that commit, when the views are materialized. A derivation stored beside the
 turns would be stale until the vectors arrive and would need its own
 migration and invalidation. Instead `Store::chapters`
-(`crates/mash-sync/src/shared/server/store/chapters.rs`) reads the chat's
+(`crates/mash-history/src/store/chapters.rs`) reads the chat's
 fingerprint and messages from one read-only snapshot
 (`history/chapters.rs`), checks that the node's views were built with this
 group's build and model generation and that the chat's projection evidence
 names exactly that fingerprint and is complete, and then reads the stored
 `vector` payloads of the chat's dialogue messages by point ID
 (`views/qdrant/stored_vectors.rs`), keeping only vectors of the current
-generation. The pure rules are in `crates/mash-sync/src/chapters/`.
+generation. The pure rules are in `crates/mash-history/src/chapters/`.
 
 **Cache.** Results stay in process memory for 256 chats, keyed by group,
 machine and chat and stamped with the chat's fingerprint (which changes with

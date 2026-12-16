@@ -475,5 +475,5 @@ when it is out of date and rewrites it with `MASH_WRITE_CONTRACT=1`. The
 Python workers' tests check their limits, route and statuses against it.
 
 Several types share a short name, such as `Request` and `Scope`, and the MCP
-tools publish them under those names. `app/openapi.rs` gives each a distinct
+tools publish them under those names. `crates/mash-protocol/src/openapi.rs` gives each a distinct
 name inside the generated documents without renaming the types.

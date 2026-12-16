@@ -428,9 +428,12 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-silver` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
 | `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-silver` |
 | `mash-search` | Configuration, the embedding and reranking models, service Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
-| `mash-sync` | Service clients, durable native delivery, canonical PostgreSQL history, archives, analytics and search synchronization. | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
-| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-sync` |
-| `mash-server` | The authenticated HTTP service, typed routes, authorization, native ingestion and service setup. Its store is in `mash-sync` (`shared::server`) | `mash-app`, `mash-model` |
+| `mash-protocol` | What clients and the service share: the service API's wire types, the authenticated service client, durable native delivery (the upload queue), shared retrieval, the analytics query language (builder and SQL checker), the server's configuration and the Insights runtime's answers. No SQLx | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
+| `mash-history` | The service's canonical PostgreSQL history: schema and migrations, the store that commits it and synchronizes the search views (`store`), chapters, archives and analytical execution. Only the service depends on it | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol` |
+| `mash-llm` | The model client: bounded, single-attempt requests to the configured model service, the service's gateway and spend accounting | `mash-model`, `mash-search`, `mash-protocol` |
+| `mash-stack` | The service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
+| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-stack` |
+| `mash-server` | The authenticated HTTP service, typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
 | `mash-cli` (`cli/`) | Both command lines: argument parsing and output | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-model` |
@@ -452,10 +455,14 @@ and the like still resolve, through imports in `app/lib.rs`, and
 
 A test belongs to the highest crate it touches. Adapter tests that index
 through the service stay in `mash-app` under `app/core/indexing/tests/` and use
-public operations. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
+public operations; they are why `mash-app` lists `mash-server` as a development
+dependency, beside it rather than below it. The native stack's real upgrade
+test opens the upgraded database with the history store, so `mash-stack` lists
+`mash-history` the same way. Neither reaches the programs: no client crate
+builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
-`mash-silver`, `mash-app`), which the crates above enable as a development
-dependency; an item gated that way is `pub`, since the library is also built
+`mash-silver`, `mash-protocol`, `mash-history`, `mash-stack`, `mash-app`), which
+the crates above enable as a development dependency; an item gated that way is `pub`, since the library is also built
 with the feature on. The CLI lives in `mash`, above
 the library, so that crates such as the dashboard can later sit between them;
 an item the executables need from `mash-app` is `pub` there, and nothing else is. For an isolated query edit cycle,
@@ -886,7 +893,7 @@ with a cold cache) to a change of the MCP surface:
 | `dashboard/src/` | `src/theme/theme.test.ts` | Name a role token; remove unused ones |
 | `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
 | `dashboard/src/`, `dashboard/e2e/` | `tools/test_affected_tests.py` | Map a new spec in `e2e/affected.json`; keep a page from importing another page's code |
-| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `app/core/stack/native/insights/source.rs` |
+| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `crates/mash-stack/src/native/insights/source.rs` |
 | `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it (`just generate-skills`); the plugins' version is the release's to raise |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
@@ -1264,18 +1271,21 @@ have not been. Neither shortens a build of everything:
   from a console and `mash-cli` handing it the MCP one, with the catalogue's
   tool type still coming from `rmcp` so that `dashboard/openapi.json` does not
   change.
-- `mash-server` on `mash-app`. The server's own code needs the shared store
-  (`mash-sync`) and five things of `mash-app`: `remote` and the `service`
-  module under it, `openapi::{settle, sorted}`, `write_json` and
-  `build_revision`; its tests index through the core. With those below
-  `mash-app`, a change to `mash-app` would leave the server alone, a quarter
-  of what such a change compiles. They have no common home yet: `remote` also
-  needs `core::Paths` and `core::setup::which`, and a crate holding all five
-  would be one of leftovers.
+- `mash-app` on `mash-server`, for its tests that index through a real
+  service (`app/core/indexing/tests/`, `app/observability/tests.rs`). The
+  server no longer depends on `mash-app`, so this is not a cycle, and a change
+  to `mash-app` compiles none of the server; a change to `mash-history` relinks
+  `mash-app`'s tests. Moving those tests above both crates would end that.
 
 The chain from `mash-model` up to `mash-app` is in use at every step:
-`mash-sync` names `mash-search`'s views, models, configuration and tracing in
-some sixty files, and `mash-app` all of them.
+`mash-protocol` and `mash-history` name `mash-search`'s views, models,
+configuration and tracing in some sixty files, and `mash-app` all of them.
+`mash-history` needs `mash-search` for its store, which publishes and
+certifies the search views (`store/sync.rs`, `ingestion.rs`, `replay.rs`,
+`retire.rs`); the history code itself uses only `blocking` and the search
+document type. Moving the store into `mash-server` would split each
+canonical commit from its view certification across two crates, an ordering
+the protocol models (`protocol/README.md`) treat as one.
 
 The jobs spend about a minute and
 a half outside the build step whatever is cached: starting the container or
@@ -1651,8 +1661,8 @@ no fix exists or the affected code is not reachable from Mash.
 ## PostgreSQL history queries
 
 Canonical history uses SQLx with bound parameters and typed Rust rows in
-`crates/mash-sync/src/history`. SQLx applies the embedded migrations in
-`crates/mash-sync/migrations` during server initialization. Exercise query and migration
+`crates/mash-history/src/history`. SQLx applies the embedded migrations in
+`crates/mash-history/migrations` during server initialization. Exercise query and migration
 changes against disposable PostgreSQL through the focused history tests.
 The service architecture and analytical authorization contract are described in
 [PostgreSQL service](postgres-service.md).

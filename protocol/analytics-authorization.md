@@ -15,9 +15,9 @@ be delayed indefinitely, and process interruption can omit it entirely.
 ## Source mapping
 
 The implementation lives in
-`crates/mash-sync/src/history/analytics/security.rs`. The protected context and
+`crates/mash-history/src/history/analytics/security.rs`. The protected context and
 scoped views are installed by schema 23
-(`crates/mash-sync/migrations/23_history.sql`, the build's only migration):
+(`crates/mash-history/migrations/23_history.sql`, the build's only migration):
 the table `mash.analytics_context`, the function
 `mash_analytics_v1.authorized_scope()` and the `mash_analytics_v1` views. The
 authorization function is `STABLE`, so it is evaluated once within each SQL
@@ -66,7 +66,7 @@ scope after expiry. Deleting the owner context does not revoke a context
 already visible in the reader's repeatable-read snapshot.
 
 Structured builder requests compile in
-`crates/mash-sync/src/history/analytics/builder_execution.rs` before entering
+`crates/mash-history/src/history/analytics/builder_execution.rs` before entering
 the same analytical executor. Their outer request deadline includes compilation
 admission. Expiry after a reader session begins uses the existing `Cancel`
 action. Expiry during compilation creates no reader authorization context. The

@@ -12,7 +12,7 @@ database, and this note records them in the present tense of those releases.
 The numbered migration files it names (`18_message_analytics.sql` through
 `22_tool_endpoint_times.sql`) were theirs and are no longer in the tree.
 The current build performs none of them: it creates its schema in one step, a
-single migration at schema 23 (`crates/mash-sync/migrations/23_history.sql`),
+single migration at schema 23 (`crates/mash-history/migrations/23_history.sql`),
 on a database with no earlier schema, and
 refuses a database whose ledger records an earlier one untouched
 (`history/earlier.rs`), so no writer of an earlier schema can hold a
@@ -73,7 +73,7 @@ they ran.
 
 ## Source mapping
 
-Paths beginning `history` are relative to `crates/mash-sync/src/`.
+Paths beginning `history` are relative to `crates/mash-history/src/`.
 
 | Model boundary | Implementation |
 | --- | --- |

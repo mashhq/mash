@@ -1,7 +1,7 @@
 # Actual PostgreSQL/Qdrant coverage, certification, tombstones and memory evidence.
-examine_globs = ["crates/mash-sync/src/shared/server/store/sync.rs", "crates/mash-sync/src/shared/server/store/readiness.rs", "crates/mash-search/src/views/qdrant/views.rs", "crates/mash-search/src/views/qdrant/evidence.rs", "crates/mash-sync/src/history/ingestion/head.rs", "crates/mash-sync/src/history/ingestion/sources.rs", "crates/mash-sync/src/history/forget.rs", "crates/mash-sync/src/history/records/evidence.rs"]
+examine_globs = ["crates/mash-history/src/store/sync.rs", "crates/mash-history/src/store/readiness.rs", "crates/mash-search/src/views/qdrant/views.rs", "crates/mash-search/src/views/qdrant/evidence.rs", "crates/mash-history/src/history/ingestion/head.rs", "crates/mash-history/src/history/ingestion/sources.rs", "crates/mash-history/src/history/forget.rs", "crates/mash-history/src/history/records/evidence.rs"]
 examine_re = ["Store::certify", "Store::views_current", "Store::readiness", "NodeViews::current", "NodeViews::words_current", "NodeViews::compatible", "NodeViews::searchable", "Projections::merge_matching", "Projections::retain_matching", "Projections::complete", '(replace |in )(coverage|discarded|discard_attempts|collect_attachments|requires_endorsement|agent_authored|keeps_author|verify)( ->|$)']
-test_package = ["mash-search", "mash-sync"]
+test_package = ["mash-search", "mash-history"]
 test_tool = "nextest"
 cap_lints = true
 additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-silver.codegen-backend="cranelift"']

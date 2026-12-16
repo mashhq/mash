@@ -171,14 +171,14 @@ expect 1 'a browser spec missing from the mapping' 'pre-push FAILED +browser spe
 reset_work
 
 # The Insights package list is compared with insights/src without building Rust.
-mkdir -p "$work/insights/src/mash" "$work/app/core/stack/native/insights"
+mkdir -p "$work/insights/src/mash" "$work/crates/mash-stack/src/native/insights"
 cp "$repository/tools/check_insights_package.py" "$work/tools/"
 : > "$work/insights/pyproject.toml"
 : > "$work/insights/uv.lock"
 : > "$work/insights/src/mash/listed.py"
 listed() { printf '    ("%s", include_str!("../../../../../insights/%s")),\n' "$1" "$1"; }
 { echo 'pub(super) const FILES: &[(&str, &str)] = &['; listed pyproject.toml; listed uv.lock; listed src/mash/listed.py; echo '];'; } \
-    > "$work/app/core/stack/native/insights/source.rs"
+    > "$work/crates/mash-stack/src/native/insights/source.rs"
 commit insights
 git -C "$work" push -q --no-verify origin main
 : > "$work/insights/src/mash/forgotten.py"

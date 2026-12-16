@@ -233,9 +233,9 @@ if any '^dashboard/(src|e2e)/|^tools/(test_)?affected_tests\.py$' && [[ -f $tree
     fi
 fi
 
-if any '^insights/(src/|pyproject\.toml$|uv\.lock$)|^app/core/stack/native/insights/source\.rs$|^tools/check_insights_package\.py$'; then
+if any '^insights/(src/|pyproject\.toml$|uv\.lock$)|^crates/mash-stack/src/native/insights/source\.rs$|^tools/check_insights_package\.py$'; then
     if command -v python3 >/dev/null; then
-        check 'insights package list' 'list the file in app/core/stack/native/insights/source.rs' \
+        check 'insights package list' 'list the file in crates/mash-stack/src/native/insights/source.rs' \
             in_dir . python3 -B tools/check_insights_package.py
     else
         skip 'insights package list: python3 is not installed'

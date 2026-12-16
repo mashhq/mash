@@ -40,7 +40,7 @@ CLAIMS: tuple[tuple[str, frozenset[str]], ...] = (
     ("site/public/setup.md", RUST | DOCS),
     ("site/package.json", RUST | DOCS),
     ("dashboard/openapi.json", frozenset({"rust", "dashboard", "docs"})),
-    # The Insights Memory tab's queries: a PostgreSQL test in mash-sync runs
+    # The Insights Memory tab's queries: a PostgreSQL test in mash-history runs
     # each of them against the memory views.
     ("dashboard/src/lib/memory/*.sql", frozenset({"rust", "dashboard", "docs"})),
     # The mapping from dashboard source to browser specs is checked by a tools

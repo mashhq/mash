@@ -43,14 +43,14 @@ while IFS= read -r file; do
 	crates/mash-dash/* | dashboard/*) add+=(area:dashboard) ;;
 	crates/mash-search/* | crates/mash-query/*) add+=(area:search) ;;
 	crates/mash-silver/*) add+=(area:history) ;;
-	crates/mash-storage/* | crates/mash-sync/*) add+=(area:storage) ;;
+	crates/mash-storage/* | crates/mash-protocol/* | crates/mash-history/*) add+=(area:storage) ;;
 	crates/mash-server/* | crates/mash-fleet/* | deployment/*) add+=(area:server) ;;
 	crates/mash-mcp/* | plugins/*) add+=(area:agents) ;;
 	install.sh | install.ps1 | packaging/* | bucket/* | .github/workflows/release*) add+=(area:install) ;;
-	cli/* | app/*) add+=(area:cli) ;;
+	cli/* | app/* | crates/mash-stack/* | crates/mash-llm/*) add+=(area:cli) ;;
 	esac
 	case $file in
-	crates/mash-sync/migrations/*.sql) add+=(touches:schema) ;;
+	crates/mash-history/migrations/*.sql) add+=(touches:schema) ;;
 	dashboard/openapi.json | docs/internal/shared-server-openapi.json | \
 		plugins/mash/skills/history/contract.json | deployment/*/openapi.json)
 		add+=(touches:contract)

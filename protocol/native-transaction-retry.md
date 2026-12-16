@@ -16,7 +16,8 @@ one of those application decisions.
 
 ## Source mapping
 
-Paths beginning `history` or `shared` are relative to `crates/mash-sync/src/`.
+Paths beginning `history` or `store` are relative to `crates/mash-history/src/`,
+and those beginning `shared` to `crates/mash-protocol/src/`.
 
 | Model boundary | Implementation |
 | --- | --- |
@@ -53,7 +54,7 @@ I/O and the finite timer eventually complete. It does not establish progress
 under an arbitrary number of contending writers.
 
 The shared store's node lock surrounds `history.ingest` and subsequent search
-refresh in `shared/server/store/ingestion.rs`. Qdrant writes and event delivery
+refresh in `store/ingestion.rs`. Qdrant writes and event delivery
 occur outside the retry loop. The model ends at the canonical receipt boundary.
 Search certification retains its separate protocol models.
 
