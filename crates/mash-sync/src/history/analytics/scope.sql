@@ -120,9 +120,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
-           OR EXISTS (SELECT 1 FROM mash_query_selected_messages m
-                      WHERE (m.group_id,m.node_id,m.id)=(e.group_id,e.node_id,e.message_id)
-                        AND m.chat_id=e.chat_id))
+           OR EXISTS (SELECT 1 FROM mash_query_data_messages m
+                      WHERE (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)))
 ), mash_query_data_memories AS NOT MATERIALIZED (
     SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.agent,r.machine,r.state,r.review
     FROM mash_analytics_v1.memories r JOIN mash_query_nodes n USING(group_id,node_id)
