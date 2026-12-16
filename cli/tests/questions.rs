@@ -3,7 +3,16 @@
 //! plans through the service's validated SQL path and builder, the Insights
 //! runtime groups what they found, an agent gets the evidence, the model
 //! writes a cited answer, reading chats waits for an approved estimate, and
-//! each question lands in the service's usage log.
+//! each question lands in the service's usage log. The Insights runtime runs
+//! through a shell script, so the test runs where there is one.
+#![cfg_attr(
+    not(unix),
+    expect(
+        dead_code,
+        reason = "the ladder's test runs the runtime through a shell script"
+    )
+)]
+#[cfg(unix)]
 use super::support::{HANG_GUARD, mash_command, mash_process};
 use mash_app::analytics::QueryScope;
 use mash_app::core::questions::{self, Asked, Plan, Reader, Request, answer::StepState};
@@ -89,6 +98,7 @@ fn plan(json: Value) -> Plan {
 }
 
 /// The repository's Insights runtime, run through `uv` as a local runtime.
+#[cfg(unix)]
 fn runtime(directory: &std::path::Path) -> std::path::PathBuf {
     use std::os::unix::fs::PermissionsExt;
     let project = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("insights");
@@ -105,6 +115,7 @@ fn runtime(directory: &std::path::Path) -> std::path::PathBuf {
     path
 }
 
+#[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL and Qdrant, and uv"]
 #[expect(
