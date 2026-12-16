@@ -52,6 +52,7 @@ async function serve(page: Page) {
           { id: "5e6f7a8b9c0d1e2f", title: "PostgreSQL", chats: 2, mentions: 2, variants: ["pg"] },
         ],
       };
+    else if (path === "/api/insights/questions/saved") json = { questions: [] };
     else if (path === "/api/insights/documents") {
       if (body.action === "save") {
         expect(body.expected_revision).toBe(saved.revision);

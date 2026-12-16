@@ -1,10 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
+  budgetLine,
   insertChart,
   insertQuestion,
   monthDefinition,
   moveSection,
-  questionEstimateLine,
 } from "./reportDocuments";
 import type { Wire } from "./routes";
 
@@ -86,21 +86,24 @@ describe("own questions", () => {
     expect(added && "plan" in added).toBe(false);
   });
 
-  it("says what reading chats would send and cost", () => {
-    const estimate = {
-      chats: 1,
-      characters: 9000,
-      input_tokens: 8250,
-      output_tokens: 6000,
-      cost_usd: 0.004,
+  it("says what reading chats would test, read and cost at most", () => {
+    const budget = {
+      candidates: 230,
+      candidate_chats: 61,
+      seeds: ["notes", "search"],
+      chapters: 24,
+      likely_tokens: 84_000,
+      max_tokens: 340_000,
+      likely_cost_usd: 0.004,
+      max_cost_usd: 0.12,
       token: "t",
     };
-    expect(questionEstimateLine(estimate)).toBe(
-      `Reading 1 chat with your model would send about ${(14_250).toLocaleString()} tokens, under one cent.`,
+    expect(budgetLine(budget)).toBe(
+      "A model would test 230 candidate chapters in 61 chats (from notes, search) and read up to 24 chapters: likely under one cent, at most about US$0.12.",
     );
-    expect(questionEstimateLine({ ...estimate, chats: 6, cost_usd: 0.031 })).toContain(
-      "6 chats with your model would send about",
+    expect(budgetLine({ ...budget, likely_cost_usd: null, max_cost_usd: null })).toContain(
+      `at most ${(340_000).toLocaleString()}`,
     );
-    expect(questionEstimateLine({ ...estimate, cost_usd: null })).not.toContain("US$");
+    expect(budgetLine({ ...budget, chapters: 0 })).not.toContain("read up to");
   });
 });

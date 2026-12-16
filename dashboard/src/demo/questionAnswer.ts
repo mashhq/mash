@@ -1,7 +1,8 @@
-// Made-up answers to a report's own question, in the demo's world: one shaped
-// like the real ladder's (notes looked up, grouped, read by a model), and one
-// waiting for approval to read chats. Nothing here reads history.
-import type { QuestionAnswer, QuestionEstimate } from "../lib/reportDocuments";
+// Made-up answers to a report's own question, in the demo's world, shaped
+// like the real ladder's: notes counted and grouped, claims extracted and
+// combined; a variant waiting for a budget, a saved question run again,
+// and an unanswerable one. Nothing here reads history.
+import type { QuestionAnswer, QuestionPlan } from "../lib/reportDocuments";
 import type { Wire } from "../lib/routes";
 
 const scope: Wire["QueryScope"] = {
@@ -37,18 +38,35 @@ function step(
   };
 }
 
-const item = (handle: string, chat: string, text: string, quote: string): Wire["QuestionItem"] => ({
+const item = (handle: string, chat: string, kind: string, text: string): Wire["QuestionItem"] => ({
   handle,
-  kind: "friction",
+  kind,
   text,
-  quote,
+  quote: text.toLowerCase(),
   source_id: "demo-laptop",
   node: "laptop",
   chat_id: chat,
   message_id: `${chat}-m4`,
 });
 
-const plan: Wire["QuestionPlan"] = {
+const slots: Wire["QuestionSlots"] = {
+  since: null,
+  until: null,
+  projects: [],
+  agents: [],
+  machines: [],
+};
+
+export const demoPlan: QuestionPlan = {
+  interpretation:
+    "Friction moments noted in this period's chats, grouped into the kinds that recur",
+  outcome: "answer",
+  slots,
+  saved: null,
+  not_modelled: [],
+  subqueries: [],
+  reason: null,
+  nearest: [],
   steps: [
     {
       id: "friction",
@@ -57,101 +75,176 @@ const plan: Wire["QuestionPlan"] = {
       method: { kind: "facts", facet: "friction", value: null, words: [], chats_from: null },
     },
     {
-      id: "themes",
-      need: "the kinds of snag that recur",
+      id: "kinds",
+      need: "the kinds of snag",
       proxy: null,
-      method: { kind: "group", of: "friction" },
+      method: { kind: "group_and_name", of: "friction" },
     },
     {
-      id: "reading",
-      need: "what the snags have in common",
+      id: "claims",
+      need: "what the snags were",
       proxy: null,
-      method: { kind: "read", of: ["friction", "themes"] },
+      method: { kind: "extract", of: ["friction", "kinds"], focus: "what held the work up" },
+    },
+  ],
+  alternatives: [
+    {
+      interpretation: "Read the chats themselves for where work stalled, within a budget",
+      slots,
+      steps: [
+        {
+          id: "found",
+          need: "stalls in the chats",
+          proxy: null,
+          method: {
+            kind: "read_search",
+            words: ["stuck", "failed"],
+            facets: ["friction"],
+            chats_from: null,
+            focus: "where the work stalled",
+            sample: false,
+          },
+        },
+      ],
     },
   ],
 };
 
-/** The demo's answer to `question`; with `waiting`, the estimate to approve. */
-export function demoQuestionAnswer(question: string, waiting = false): QuestionAnswer {
-  const found = [
-    item(
-      "e1",
-      "parser-rewrite",
-      "CI failed twice on a stale lockfile",
-      "the lockfile is stale again",
-    ),
-    item("e2", "invoice-run", "Tests stalled on a flaky date fixture", "that date test is flaky"),
-    item("e3", "release-notes", "The lockfile drifted before the release", "lockfile drifted"),
+export type DemoVariant = "answered" | "waiting" | "saved" | "unanswerable";
+
+function header(variant: DemoVariant): Wire["QuestionHeader"] {
+  const waiting = variant === "waiting";
+  const pieces: Wire["QuestionPiece"][] = [
+    { rung: 1, label: "From notes a model wrote earlier of 3 chats", chats: 3, proxy: false },
+    { rung: 2, label: "Clustered from 2 chats", chats: 2, proxy: false },
+    waiting
+      ? { rung: 4, label: "Reading chats waits for your approval", chats: 0, proxy: false }
+      : { rung: 3, label: "A model's reading of 3 notes", chats: 0, proxy: false },
   ];
-  const pending: QuestionEstimate | null = waiting
-    ? {
-        chats: 6,
-        characters: 61_200,
-        input_tokens: 21_300,
-        output_tokens: 6000,
-        cost_usd: 0.03,
-        token: "demo-approval",
-      }
-    : null;
+  if (variant === "saved")
+    pieces.unshift({
+      rung: 0,
+      label: "Saved method (2026-12-02), run now",
+      chats: 0,
+      proxy: false,
+    });
+  return {
+    interpretation: demoPlan.interpretation,
+    state: waiting ? "waiting" : "answered",
+    pieces,
+    coverage: "Notes cover 4 of 9 chats (1 stale); shares describe the annotated chats only",
+    cost: waiting ? null : "3 model requests, 4,580 tokens, under one cent",
+    saved:
+      variant === "saved"
+        ? {
+            id: "a".repeat(32),
+            phrasing: "Where did I get stuck this month?",
+            saved_at: "2026-12-02T09:00:00Z",
+          }
+        : null,
+    not_modelled: [],
+  };
+}
+
+function unanswerable(question: string): QuestionAnswer {
   return {
     question,
-    plan,
+    header: {
+      ...header("answered"),
+      state: "unanswerable",
+      interpretation: "A comparison of you with other people",
+      pieces: [],
+      coverage: null,
+      cost: "1 model request, 900 tokens, under one cent",
+    },
+    plan: {
+      ...demoPlan,
+      outcome: "unanswerable",
+      steps: [],
+      alternatives: [],
+      reason: "Mash records only your own chats, and never scores or compares people.",
+      nearest: ["Where did I get stuck this month?", "What tech stacks do I lean towards?"],
+    },
     scope,
-    how: [
-      { rung: 1, label: "From notes a model wrote earlier of 3 chats", chats: 3, proxy: false },
-      { rung: 2, label: "Clustered from 2 chats", chats: 2, proxy: false },
-      waiting
-        ? {
-            rung: 4,
-            label: "Reading chats with a model waits for your approval",
-            chats: 6,
-            proxy: false,
-          }
-        : { rung: 3, label: "A model's reading of 3 notes", chats: 0, proxy: false },
-    ],
+    parts: [],
+    steps: [],
+    coverage: [],
+    unrecorded: [],
+    offer_save: false,
+    spend: {
+      input_tokens: 800,
+      output_tokens: 100,
+      cost_usd: 0.001,
+      requests: 1,
+      plan_corrected: false,
+    },
+    elapsed_ms: 900,
+  };
+}
+
+/** The demo's answer to `question`, in one of its variants. */
+export function demoQuestionAnswer(
+  question: string,
+  variant: DemoVariant = "answered",
+): QuestionAnswer {
+  if (variant === "unanswerable") return unanswerable(question);
+  const found = [
+    item("e1", "parser-rewrite", "friction", "CI failed twice on a stale lockfile"),
+    item("e2", "invoice-run", "friction", "Tests stalled on a flaky date fixture"),
+    item("e3", "release-notes", "friction", "The lockfile drifted before the release"),
+  ];
+  const claim: Wire["QuestionItem"] = {
+    ...item(
+      "e4",
+      "parser-rewrite",
+      "claim",
+      "The lockfile went stale before CI runs and before a release",
+    ),
+    cites: ["e1", "e3"],
+  };
+  const waiting = variant === "waiting";
+  const cite = (entry: Wire["QuestionItem"]): Wire["QuestionCitation"] => ({
+    source_id: entry.source_id,
+    node: entry.node ?? null,
+    chat_id: entry.chat_id ?? null,
+    message_id: entry.message_id ?? null,
+    quote: entry.quote ?? null,
+  });
+  return {
+    question,
+    header: header(variant),
+    plan: demoPlan,
+    scope,
     parts: waiting
       ? []
       : [
           {
             text: "Most stalls came from dependencies drifting: the lockfile went stale before CI runs and again before a release.",
-            citations: found
-              .filter((entry) => entry.handle !== "e2")
-              .map((entry) => ({
-                source_id: entry.source_id,
-                node: entry.node ?? null,
-                chat_id: entry.chat_id ?? null,
-                message_id: entry.message_id ?? null,
-                quote: entry.quote ?? null,
-              })),
+            citations: [
+              cite(found[0] as Wire["QuestionItem"]),
+              cite(found[2] as Wire["QuestionItem"]),
+            ],
             figures: ["f1"],
             rung: 3,
           },
           {
             text: "A flaky date fixture held up the tests once.",
-            citations: [
-              {
-                source_id: "demo-laptop",
-                node: "laptop",
-                chat_id: "invoice-run",
-                message_id: "invoice-run-m4",
-                quote: "that date test is flaky",
-              },
-            ],
+            citations: [cite(found[1] as Wire["QuestionItem"])],
             figures: [],
             rung: 1,
           },
         ],
     steps: [
       step("friction", "facts", 1, { items: found, chats: 3 }),
-      step("themes", "group", 2, {
-        items: found.filter((entry) => entry.handle !== "e2"),
+      step("kinds", "group_and_name", 2, {
+        items: [found[0], found[2]] as Wire["QuestionItem"][],
         figures: [
           { handle: "f1", label: "chats in group lockfile, stale", value: 2, unit: "chats" },
         ],
         groups: [{ label: "lockfile, stale", items: ["e1", "e3"], chats: 2, figure: "f1" }],
         chats: 2,
       }),
-      step("reading", "read", 3, waiting ? { state: "waiting" } : {}),
+      step("claims", "extract", 3, waiting ? { state: "waiting" } : { items: [claim], chats: 1 }),
     ],
     coverage: [
       { field: "annotations", chats: 9, current: 3, stale: 1, missing: 5, excluded: 0, failed: 0 },
@@ -159,9 +252,30 @@ export function demoQuestionAnswer(question: string, waiting = false): QuestionA
     unrecorded: waiting
       ? []
       : ["What happened outside the agents' chats, such as reviews in person."],
-    pending,
-    spend: { input_tokens: 4200, output_tokens: 380, cost_usd: 0.01, requests: 2 },
+    pending: waiting
+      ? {
+          candidates: 230,
+          candidate_chats: 61,
+          seeds: ["notes", "search", "topics"],
+          chapters: 24,
+          likely_tokens: 84_000,
+          max_tokens: 340_000,
+          likely_cost_usd: 0.03,
+          max_cost_usd: 0.12,
+          token: "demo-approval",
+        }
+      : null,
+    annotate: waiting
+      ? null
+      : { chats: [{ node: "laptop", chat_id: "invoice-run" }], cost_usd: 0.02, tokens: 12_000 },
+    offer_save: variant === "answered",
+    spend: {
+      input_tokens: 4200,
+      output_tokens: 380,
+      cost_usd: 0.004,
+      requests: 3,
+      plan_corrected: false,
+    },
     elapsed_ms: 2400,
-    reused: false,
   };
 }

@@ -180,7 +180,7 @@ describe("saved demo reports", () => {
 });
 
 describe("a demo report's own question", () => {
-  it("reads none, answers on consent, keeps the plan and reads the answer back", () => {
+  it("answers on consent, keeps the plan once, and re-asks by another reading", () => {
     const report = save({
       ...base,
       sections: [
@@ -196,26 +196,41 @@ describe("a demo report's own question", () => {
     });
     const page = read(report);
     const scope_key = object(page.prepared).scope_key;
-    const ask = (revision: unknown, run: boolean, consent = run) =>
+    const ask = (revision: unknown, extra: Record<string, unknown> = {}) =>
       call("documents/question", {
         id: report.id,
         expected_revision: revision,
         expected_scope_key: scope_key,
         section_id: "q1",
-        run,
-        consent,
+        consent: true,
         approved: null,
+        alternative: null,
+        ...extra,
       });
-    expect(object(ask(report.revision, false).body).state).toBe("none");
-    expect(ask(report.revision, true, false).status).toBe(400);
-    const answered = object(ask(report.revision, true).body);
-    expect(answered.state).toBe("current");
-    expect(answered.revision).toBe(Number(report.revision) + 1);
-    expect(list(object(answered.answer).parts).length).toBeGreaterThan(0);
-    const kept = object(ask(answered.revision, false).body);
-    expect(kept.state).toBe("current");
-    const definition = object(read({ id: report.id, revision: answered.revision }).prepared);
+    expect(ask(report.revision, { consent: false }).status).toBe(400);
+    expect(ask(report.revision, { alternative: 0 }).status).toBe(400);
+    const first = object(ask(report.revision).body);
+    expect(first.revision).toBe(Number(report.revision) + 1);
+    expect(list(object(first.answer).parts).length).toBeGreaterThan(0);
+    const again = object(ask(first.revision).body);
+    expect(again.revision).toBe(first.revision);
+    expect(object(object(again.answer).header).saved).toBeTruthy();
+    const other = object(object(ask(first.revision, { alternative: 0 }).body).answer);
+    expect(object(other.pending).token).toBe("demo-approval");
+    const definition = object(read({ id: report.id, revision: first.revision }).prepared);
     const sections = list(object(object(definition.report).definition).sections).map(object);
     expect(sections.find((section) => section.id === "q1")?.plan).toBeTruthy();
+  });
+
+  it("saves, lists and deletes questions, as methods", () => {
+    const plan = { interpretation: "Friction, grouped", steps: [] };
+    const kept = object(call("questions/save", { question: "Where did I get stuck?", plan }).body);
+    expect(list(object(call("questions/saved", { action: "list" }).body).questions)).toHaveLength(
+      1,
+    );
+    call("questions/saved", { action: "delete", id: kept.id });
+    expect(list(object(call("questions/saved", { action: "list" }).body).questions)).toHaveLength(
+      0,
+    );
   });
 });

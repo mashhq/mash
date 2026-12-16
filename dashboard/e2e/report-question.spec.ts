@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { demoQuestionAnswer } from "../src/demo/questionAnswer";
+import { demoPlan, demoQuestionAnswer } from "../src/demo/questionAnswer";
 import { reflectionContext } from "../src/demo/reflection";
 import { status } from "../src/demo/system";
 import type { SavedDocument } from "../src/lib/reportDocuments";
@@ -25,8 +25,7 @@ async function serve(page: Page) {
     },
   };
   const context = reflectionContext(period);
-  const asked: Record<string, unknown>[] = [];
-  let answered = false;
+  const calls: { path: string; body: Record<string, unknown> }[] = [];
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().method() === "POST" ? route.request().postDataJSON() : {};
@@ -50,34 +49,45 @@ async function serve(page: Page) {
         data: { context, memory_fingerprint: null, sections: [] },
       };
     } else if (path === "/api/insights/documents/question") {
-      asked.push(body);
+      calls.push({ path, body });
       expect(body.expected_scope_key).toBe("fixture-scope");
-      if (!body.run) {
-        json = answered
-          ? { state: "current", answer: demoQuestionAnswer(question), revision: saved.revision }
-          : { state: "none", revision: saved.revision };
-      } else if (body.approved === "demo-approval") {
-        answered = true;
-        json = { state: "current", answer: demoQuestionAnswer(question), revision: saved.revision };
+      expect(body.consent).toBe(true);
+      if (body.alternative === 0 && body.approved !== "demo-approval") {
+        json = { answer: demoQuestionAnswer(question, "waiting"), revision: saved.revision };
       } else {
-        // The first answer keeps its plan in the report and waits for approval.
-        saved = { ...saved, revision: saved.revision + 1 };
-        json = {
-          state: "current",
-          answer: demoQuestionAnswer(question, true),
-          revision: saved.revision,
-        };
+        // The first answer keeps its plan in the report.
+        if (!body.approved && body.alternative == null)
+          saved = {
+            ...saved,
+            revision: saved.revision + 1,
+            definition: {
+              ...saved.definition,
+              sections: saved.definition.sections.map((item) =>
+                item.type === "question"
+                  ? { ...item, plan: demoPlan, planned_at: period.end }
+                  : item,
+              ),
+            },
+          };
+        json = { answer: demoQuestionAnswer(question), revision: saved.revision };
       }
+    } else if (path.startsWith("/api/insights/questions/")) {
+      calls.push({ path, body });
+      json = path.endsWith("/save")
+        ? { id: "c".repeat(32), phrasings: [question] }
+        : path.endsWith("/saved")
+          ? { questions: [] }
+          : {};
     }
     await route.fulfill({ json });
   });
-  return asked;
+  return calls;
 }
 
-test("a report answers the person's own question, and reads chats only once they approve", async ({
+test("a report answers the person's own question, re-asks by another reading, and reads chats only once they approve", async ({
   page,
 }, testInfo) => {
-  const asked = await serve(page);
+  const calls = await serve(page);
   await page.goto("/#/insights?tab=reports");
   await expect(page.getByRole("heading", { name: "Stuck review", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Edit report", exact: true }).click();
@@ -85,24 +95,33 @@ test("a report answers the person's own question, and reads chats only once they
   await page.getByRole("button", { name: "Add question", exact: true }).click();
   await page.getByRole("button", { name: "Save and read", exact: true }).click();
   const section = page.getByRole("region", { name: question });
-  await expect(section.getByText(/^Not answered yet/)).toBeVisible();
-  // Opening the report only reads: nothing is answered until the press.
-  expect(asked.every((body) => body.run === false)).toBe(true);
+  await expect(section.getByText(/^Answers come from stored notes and counts first/)).toBeVisible();
+  // Opening the report asks nothing.
+  expect(calls.filter((call) => call.path.endsWith("/documents/question"))).toEqual([]);
   await section.getByRole("button", { name: "Answer", exact: true }).click();
-  await expect(
-    section.getByText(/^Reading 6 chats with your model would send about/),
-  ).toBeVisible();
-  const run = asked.find((body) => body.run === true);
-  expect(run).toMatchObject({ consent: true, approved: null, section_id: expect.any(String) });
-  await section.getByRole("button", { name: "Read 6 chats", exact: true }).click();
   await expect(section.getByText(/^Most stalls came from dependencies drifting/)).toBeVisible();
-  expect(asked.filter((body) => body.run === true).at(-1)?.approved).toBe("demo-approval");
+  await expect(section.getByText(/^Read as: Friction moments noted/)).toBeVisible();
   await expect(section.getByText("Clustered from 2 chats")).toBeVisible();
-  await expect(section.getByText("Covers 3 of 9 chats")).toBeVisible();
+  await expect(section.getByText(/^Notes cover 4 of 9 chats/)).toBeVisible();
   await expect(section.getByRole("link", { name: "1" }).first()).toHaveAttribute(
     "href",
     /#\/chat\/parser-rewrite\?node=laptop&message=parser-rewrite-m4/,
   );
+  // Another reading reads chats: it waits for the person's approval of a budget.
+  await section.getByRole("button", { name: /^Read the chats themselves/ }).click();
+  await expect(
+    section.getByText(/^A model would test 230 candidate chapters in 61 chats/),
+  ).toBeVisible();
+  expect(calls.at(-1)?.body).toMatchObject({ alternative: 0, approved: null });
+  await section.getByRole("button", { name: "Approve and read", exact: true }).click();
+  await expect(section.getByText(/^Most stalls came from dependencies drifting/)).toBeVisible();
+  expect(calls.at(-1)?.body).toMatchObject({ approved: "demo-approval" });
+  // Saving keeps the method; "wrong" is noted for testing only.
+  await section.getByRole("button", { name: "Save this question", exact: true }).click();
+  await expect(section.getByRole("button", { name: "Saved", exact: true })).toBeDisabled();
+  expect(calls.some((call) => call.path === "/api/insights/questions/save")).toBe(true);
+  await section.getByRole("button", { name: "This answer is wrong", exact: true }).click();
+  await expect(section.getByText(/^Noted as wrong/)).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("report-question-phone.png"), fullPage: true });

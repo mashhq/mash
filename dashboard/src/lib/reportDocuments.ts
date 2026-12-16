@@ -74,7 +74,7 @@ export function isWritten(kind: SectionKind): kind is WrittenKind {
 
 type DocumentPath = Extract<
   WritePath,
-  `/api/insights/documents${string}` | "/api/insights/reports"
+  `/api/insights/documents${string}` | `/api/insights/questions/${string}` | "/api/insights/reports"
 >;
 
 async function request<P extends DocumentPath>(
@@ -212,7 +212,9 @@ export function moveSection(
 export type QuestionSection = Extract<ReportSection, { type: "question" }>;
 export type ReportQuestion = Wire["ReportQuestionAnswer"];
 export type QuestionAnswer = Wire["QuestionAnswer"];
-export type QuestionEstimate = Wire["QuestionEstimate"];
+export type QuestionBudget = Wire["QuestionBudget"];
+export type QuestionPlan = Wire["QuestionPlan"];
+export type SavedQuestion = Wire["SavedQuestion"];
 
 /** A new question section; its plan is written the first time it is answered. */
 export function insertQuestion(definition: ReportDefinition, question: string): ReportDefinition {
@@ -231,49 +233,69 @@ export function insertQuestion(definition: ReportDefinition, question: string): 
   };
 }
 
-function asked(page: ReportPage, sectionId: string, run: boolean, approved: string | null) {
-  return {
-    id: page.prepared.report.id,
-    expected_revision: page.prepared.report.revision,
-    expected_scope_key: page.prepared.scope_key,
-    section_id: sectionId,
-    run,
-    consent: run,
-    approved,
-  };
-}
-
-/** The kept answer of a question section; reads, calls no model. */
-export function questionAnswer(
-  page: ReportPage,
-  sectionId: string,
-  signal: AbortSignal,
-): Promise<ReportQuestion> {
-  return request("/api/insights/documents/question", asked(page, sectionId, false, null), signal);
-}
-
-/** Only on the person's press: plans once, runs the steps and has the model
- * read them, which can take minutes. A lost answer is kept; reading finds it. */
+/** Only on the person's press: plans once, runs the cheapest steps and has
+ * the model read them, which can take minutes. `approved` is a budget's
+ * token; `alternative` re-asks by the kept plan's other reading. */
 export async function answerQuestion(
   page: ReportPage,
   sectionId: string,
-  approved: string | null = null,
+  options: { approved?: string; alternative?: number } = {},
 ): Promise<ReportQuestion> {
   return (await insightRequest(
     "documents/question",
     new AbortController().signal,
-    asked(page, sectionId, true, approved),
+    {
+      id: page.prepared.report.id,
+      expected_revision: page.prepared.report.revision,
+      expected_scope_key: page.prepared.scope_key,
+      section_id: sectionId,
+      consent: true,
+      approved: options.approved ?? null,
+      alternative: options.alternative ?? null,
+    },
     "POST",
     360_000,
   )) as ReportQuestion;
 }
 
+/** Save the question's method, never its answer. */
+export function saveQuestion(question: string, plan: QuestionPlan): Promise<SavedQuestion> {
+  return request("/api/insights/questions/save", { question, plan }, new AbortController().signal);
+}
+
+/** The saved questions; with `remove`, after deleting that one. */
+export function savedQuestions(signal: AbortSignal, remove?: string) {
+  return request(
+    "/api/insights/questions/saved",
+    remove ? { action: "delete", id: remove } : { action: "list" },
+    signal,
+  );
+}
+
+/** The person says the answer was wrong; kept for the evaluation only. */
+export function answerWasWrong(question: string, plan: QuestionPlan, note: string | null) {
+  return request(
+    "/api/insights/questions/wrong",
+    { question, plan, note },
+    new AbortController().signal,
+  );
+}
+
+function money(value: number | null | undefined): string | null {
+  if (value == null) return null;
+  return value < 0.01 ? "under one cent" : `about US$${value.toFixed(2)}`;
+}
+
 /** What reading chats would take, in a line. */
-export function questionEstimateLine(estimate: QuestionEstimate): string {
-  const chats = `${estimate.chats.toLocaleString()} chat${estimate.chats === 1 ? "" : "s"}`;
-  const tokens = `about ${(estimate.input_tokens + estimate.output_tokens).toLocaleString()} tokens`;
-  const dollars = estimate.cost_usd;
-  const cost =
-    dollars == null ? "" : dollars < 0.01 ? ", under one cent" : `, about US$${dollars.toFixed(2)}`;
-  return `Reading ${chats} with your model would send ${tokens}${cost}.`;
+export function budgetLine(budget: QuestionBudget): string {
+  const count = (value: number, noun: string) =>
+    `${value.toLocaleString()} ${noun}${value === 1 ? "" : "s"}`;
+  const likely = money(budget.likely_cost_usd);
+  const most = money(budget.max_cost_usd);
+  const spend =
+    likely && most
+      ? `likely ${likely}, at most ${most}`
+      : `likely ${budget.likely_tokens.toLocaleString()} tokens, at most ${budget.max_tokens.toLocaleString()}`;
+  const reading = budget.chapters > 0 ? ` and read up to ${count(budget.chapters, "chapter")}` : "";
+  return `A model would test ${count(budget.candidates, "candidate chapter")} in ${count(budget.candidate_chats, "chat")} (from ${budget.seeds.join(", ")})${reading}: ${spend}.`;
 }

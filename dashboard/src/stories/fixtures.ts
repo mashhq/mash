@@ -3,7 +3,7 @@
 // chats; what the demo lacks is made up here, in the demo's own world.
 import { respond } from "../demo/backend";
 import { insightFixture } from "../demo/insights";
-import { demoQuestionAnswer } from "../demo/questionAnswer";
+import { type DemoVariant, demoQuestionAnswer } from "../demo/questionAnswer";
 import { themeFixture } from "../demo/themes";
 import { traceDemo } from "../demo/trace";
 import { usageDemo, usageFixture } from "../demo/usage";
@@ -417,16 +417,21 @@ export {
   storyRun,
 } from "./annotations";
 
-/** A made-up answer to a report's own question. */
+/** A made-up answer to a report's own question, in one of its states. */
 export function storyQuestionAnswer(
-  options: { readonly waiting?: boolean; readonly proxy?: boolean } = {},
+  options: { readonly variant?: DemoVariant; readonly proxy?: boolean } = {},
 ): QuestionAnswer {
-  const answer = demoQuestionAnswer("Where did I get stuck this month?", options.waiting);
+  const answer = demoQuestionAnswer("Where did I get stuck this month?", options.variant);
   if (!options.proxy) return answer;
   return {
     ...answer,
     question: "How much agent time went to tests last week?",
-    how: [{ rung: 1, label: "Counted from history", chats: 0, proxy: true }],
+    header: {
+      ...answer.header,
+      interpretation: "Time tool calls spent running test programs last week",
+      pieces: [{ rung: 1, label: "Counted from history", chats: 0, proxy: true }],
+      coverage: null,
+    },
     parts: [
       {
         text: "Test commands ran for 41.5 minutes across 37 runs.",
@@ -436,5 +441,6 @@ export function storyQuestionAnswer(
       },
     ],
     unrecorded: [],
+    annotate: null,
   };
 }

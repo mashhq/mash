@@ -12,7 +12,7 @@ import { chats, localMachine } from "./history";
 import { memoryInsightDemo } from "./memoryInsights";
 import { demoActivity, demoHourChats } from "./reflection";
 import { chartEvidence, numericalChart, pinnedDefinition } from "./reportCharts";
-import { documentDemo } from "./reportDocuments";
+import { documentDemo, questionDemo } from "./reportDocuments";
 import { excerptActivity } from "./reportEvidence";
 import { monthReportDemo } from "./reportMonths";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
@@ -202,6 +202,8 @@ export function insightDemo(
     const request = object(body);
     const month = monthReportDemo(path, request, now);
     if (month) return month;
+    const asked = questionDemo(path, request);
+    if (asked) return asked;
     const document = documentDemo(
       path,
       request,

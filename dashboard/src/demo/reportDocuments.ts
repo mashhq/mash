@@ -11,7 +11,6 @@ import { builtinChart } from "./reportMonths";
 import { reportPage } from "./reportPage";
 
 const saved = new Map<string, SavedDocument>();
-const answered = new Map<string, Wire["QuestionAnswer"]>();
 let serial = 1;
 
 function documentPage(report: SavedDocument, now: number): ReportPage {
@@ -125,29 +124,26 @@ export function documentDemo(
   return builtinChart(page, request, now, example);
 }
 
-/** A question section: its kept answer, or a new one that keeps the plan. */
+/** A question section answered: waiting for a budget the first time it
+ * reads chats, keeping its plan in the report the first time it runs. */
 function question(
   report: SavedDocument,
   section: Wire["ReportSection"],
   request: Record<string, unknown>,
 ) {
   if (section.type !== "question") throw new Error("Choose an enabled question section.");
-  const key = `${report.id}:${section.id}:${section.question}`;
-  if (request.run !== true) {
-    const held = answered.get(key);
-    return {
-      status: 200,
-      body: held
-        ? { state: "current", answer: held, revision: report.revision }
-        : { state: "none", revision: report.revision },
-    };
-  }
   if (request.consent !== true)
     throw new Error("Confirm sending this question to your configured model service.");
-  const answer = demoQuestionAnswer(section.question);
-  answered.set(key, answer);
-  if (section.plan)
-    return { status: 200, body: { state: "current", answer, revision: report.revision } };
+  if (request.alternative != null && !section.plan)
+    throw new Error("Answer the question before choosing another reading.");
+  const variant =
+    request.alternative != null && request.approved !== "demo-approval"
+      ? "waiting"
+      : section.plan
+        ? "saved"
+        : "answered";
+  const answer = demoQuestionAnswer(section.question, variant);
+  if (section.plan) return { status: 200, body: { answer, revision: report.revision } };
   const next: SavedDocument = {
     ...report,
     revision: report.revision + 1,
@@ -155,10 +151,41 @@ function question(
     definition: {
       ...report.definition,
       sections: report.definition.sections.map((item) =>
-        item.id === section.id && item.type === "question" ? { ...item, plan: answer.plan } : item,
+        item.id === section.id && item.type === "question"
+          ? { ...item, plan: answer.plan, planned_at: new Date().toISOString() }
+          : item,
       ),
     },
   };
   saved.set(next.id, next);
-  return { status: 200, body: { state: "current", answer, revision: next.revision } };
+  return { status: 200, body: { answer, revision: next.revision } };
+}
+
+const savedQuestions = new Map<string, Wire["SavedQuestion"]>();
+
+/** Saved questions, for the demo page's lifetime. */
+export function questionDemo(path: string, request: Record<string, unknown>) {
+  if (path === "/api/insights/questions/wrong") return { status: 200, body: {} };
+  if (path === "/api/insights/questions/save") {
+    const plan = request.plan as Wire["QuestionPlan"];
+    const id = String(savedQuestions.size + 1).padStart(32, "0");
+    const held: Wire["SavedQuestion"] = {
+      format_version: 1,
+      id,
+      phrasings: [String(request.question)],
+      phrasing_digests: ["0".repeat(64)],
+      interpretation: plan.interpretation,
+      steps: plan.steps,
+      shape: "0".repeat(64),
+      saved_at: new Date().toISOString(),
+      saved_by: "person",
+    };
+    savedQuestions.set(id, held);
+    return { status: 200, body: held };
+  }
+  if (path === "/api/insights/questions/saved") {
+    if (request.action === "delete") savedQuestions.delete(String(request.id));
+    return { status: 200, body: { questions: [...savedQuestions.values()] } };
+  }
+  return null;
 }

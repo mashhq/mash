@@ -17,6 +17,7 @@ import {
   sectionNames,
 } from "../lib/reportDocuments";
 import QueryError from "./QueryError.svelte";
+import SavedQuestions from "./SavedQuestions.svelte";
 
 let {
   definition,
@@ -71,8 +72,9 @@ let question = $state("");
   <form class="question-picker" onsubmit={(event) => { event.preventDefault(); if (question.trim()) { onchange(insertQuestion(definition, question)); question = ""; } }}>
     <label>Your own question<input maxlength="500" placeholder="Where did I get stuck this month?" bind:value={question} /></label>
     <button class="btn" type="submit" disabled={!question.trim() || definition.sections.length >= 40}>Add question</button>
-    <p>Answered within the report’s scope and period: from stored notes and counts first, and a model reads chats only after you approve its estimate.</p>
+    <p>Answered within the report’s scope and period: from stored notes and counts first, and a model reads chats only after you approve a budget.</p>
   </form>
+  <SavedQuestions onadd={(asked) => onchange(insertQuestion(definition, asked))} />
   <div class="chart-picker">
     <Select.Root type="single" bind:value={chosen}>
       <Select.Trigger aria-label="Saved chart to insert">{selected?.definition.name ?? "Choose a saved chart"}</Select.Trigger>
