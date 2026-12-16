@@ -193,7 +193,7 @@ impl Spent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::Accounting;
+    use crate::Accounting;
 
     fn used(input: u64, output: u64, charged: Option<f64>) -> Used {
         cached(input, 0, output, charged)

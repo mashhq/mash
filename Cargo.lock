@@ -2315,6 +2315,7 @@ dependencies = [
  "insta",
  "jiff 1.0.1",
  "mash-history",
+ "mash-llm",
  "mash-model",
  "mash-protocol",
  "mash-search",
@@ -2326,8 +2327,6 @@ dependencies = [
  "prost",
  "qrcode",
  "reqwest",
- "rig-core",
- "rig-http",
  "rmcp",
  "rusqlite",
  "schemars 1.2.2",
@@ -2434,6 +2433,25 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "mash-llm"
+version = "0.4.2"
+dependencies = [
+ "axum",
+ "futures-util",
+ "mash-model",
+ "mash-protocol",
+ "mash-search",
+ "reqwest",
+ "rig-core",
+ "rig-http",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "tokio",
 ]
 
 [[package]]

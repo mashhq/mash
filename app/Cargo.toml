@@ -21,13 +21,12 @@ mash-search = { path = "../crates/mash-search" }
 mash-protocol = { path = "../crates/mash-protocol" }
 mash-history = { path = "../crates/mash-history" }
 mash-storage = { path = "../crates/mash-storage" }
+# The model client Mashy and annotation share (`model`).
+mash-llm = { path = "../crates/mash-llm" }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
 toml = "1.1"
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
-# The model client Mashy and annotation share (`model`).
-rig-core = { version = "=0.47.2", default-features = false }
-rig-http = "=0.47.2"
 getrandom = "0.4"
 tracing = "0.1"
 futures-util = "0.3"

@@ -36,8 +36,8 @@ pre-release-replacements = [
 version = "0.4.2"
 
 [workspace]
-members = ["app", "cli", "crates/mash-query", "crates/mash-fleet", "crates/mash-model", "crates/mash-silver", "crates/mash-storage", "crates/mash-search", "crates/mash-protocol", "crates/mash-history", "crates/mash-dash", "crates/mash-mcp", "crates/mash-server"]
-default-members = [".", "app", "cli", "crates/mash-query", "crates/mash-fleet", "crates/mash-model", "crates/mash-silver", "crates/mash-storage", "crates/mash-search", "crates/mash-protocol", "crates/mash-history", "crates/mash-dash", "crates/mash-mcp", "crates/mash-server"]
+members = ["app", "cli", "crates/mash-query", "crates/mash-fleet", "crates/mash-model", "crates/mash-silver", "crates/mash-storage", "crates/mash-search", "crates/mash-protocol", "crates/mash-history", "crates/mash-llm", "crates/mash-dash", "crates/mash-mcp", "crates/mash-server"]
+default-members = [".", "app", "cli", "crates/mash-query", "crates/mash-fleet", "crates/mash-model", "crates/mash-silver", "crates/mash-storage", "crates/mash-search", "crates/mash-protocol", "crates/mash-history", "crates/mash-llm", "crates/mash-dash", "crates/mash-mcp", "crates/mash-server"]
 resolver = "3"
 
 # This package is only the two programs: `build.rs` stamps the commit into

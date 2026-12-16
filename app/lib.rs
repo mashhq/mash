@@ -55,11 +55,12 @@ pub mod views {
 }
 
 // Application composition and infrastructure supporting both layers.
+pub use mash_model::output::{BROKEN_PIPE, write_json};
 use mash_model::{Action, AppError, ErrorKind};
 pub use mash_model::{attachments, database_error, platform, progress, redaction, scratch};
 pub use mash_search::{blocking, config};
 pub mod core;
-pub mod model;
+pub use mash_llm as model;
 /// Tracing and retrieval measurements; the tests that index through the core live here.
 pub mod observability {
     pub use mash_search::observability::*;
@@ -86,10 +87,6 @@ pub mod shared {
 pub mod usage;
 pub mod watch;
 
-use std::io::{self, Write};
-
-use serde::Serialize;
-
 /// The commit the running program was built from, or `unknown` before
 /// [`set_build_revision`] has been called, as in this crate's own tests.
 pub fn build_revision() -> &'static str {
@@ -101,28 +98,4 @@ pub fn build_revision() -> &'static str {
 /// `mash_model::build`, which says why it is not compiled in.
 pub fn set_build_revision(revision: &'static str) {
     mash_model::build::set_revision(revision);
-}
-
-/// Internal code for a closed output stream; never reported as an exit status.
-pub const BROKEN_PIPE: i32 = -1;
-
-pub fn write_json<T: Serialize>(writer: &mut dyn Write, value: &T) -> Result<(), AppError> {
-    let closed = |mut error: AppError, kind: Option<io::ErrorKind>| {
-        if kind == Some(io::ErrorKind::BrokenPipe) {
-            error.code = BROKEN_PIPE;
-        }
-        error
-    };
-    serde_json::to_writer(&mut *writer, value).map_err(|error| {
-        closed(
-            AppError::internal(format!("failed to serialize response: {error}")),
-            error.io_error_kind(),
-        )
-    })?;
-    writeln!(writer).map_err(|error| {
-        closed(
-            AppError::internal(format!("failed to write response: {error}")),
-            Some(error.kind()),
-        )
-    })
 }

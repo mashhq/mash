@@ -15,6 +15,7 @@ pub mod file_lock;
 pub mod lines;
 pub mod message_context;
 pub mod message_origin;
+pub mod output;
 pub mod platform;
 pub mod program;
 pub mod progress;

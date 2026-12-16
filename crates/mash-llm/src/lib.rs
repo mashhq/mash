@@ -7,6 +7,13 @@
 //! retried, and gets no tool that writes, runs commands, reads files or
 //! reaches the network; what comes back is untrusted text that the caller
 //! validates.
+//!
+//! An internal crate: its public items are what the rest of the workspace may
+//! use, not a supported API.
+use mash_model::AppError;
+use mash_protocol::shared;
+use mash_search::config;
+
 mod checked;
 mod client;
 mod completion;

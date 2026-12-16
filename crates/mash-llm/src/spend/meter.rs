@@ -183,7 +183,7 @@ impl Drop for Ticket<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{Accounting, Used};
+    use crate::{Accounting, Used};
 
     fn charged(input: u64, output: u64, usd: f64) -> Spent {
         Spent::of(&Used {
