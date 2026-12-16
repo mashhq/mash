@@ -9037,7 +9037,7 @@
         "description": "One node's links and its neighbours.",
         "properties": {
           "coverage": {
-            "description": "How many selected chats have the derived fields links come from.",
+            "description": "How many selected chats have the derived fields links come from,\nwhen asked for.",
             "items": {
               "$ref": "#/components/schemas/FieldCoverage"
             },
@@ -9091,6 +9091,11 @@
               "string",
               "null"
             ]
+          },
+          "coverage": {
+            "default": false,
+            "description": "Also count the chats the derived links cover: once per start.",
+            "type": "boolean"
           },
           "end": {
             "default": null,
@@ -23509,6 +23514,17 @@
             "schema": {
               "default": null,
               "type": "string"
+            },
+            "style": "form"
+          },
+          {
+            "description": "Also count the chats the derived links cover: once per start.",
+            "in": "query",
+            "name": "coverage",
+            "schema": {
+              "default": false,
+              "description": "Also count the chats the derived links cover: once per start.",
+              "type": "boolean"
             },
             "style": "form"
           },

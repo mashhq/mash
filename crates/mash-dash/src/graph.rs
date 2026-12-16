@@ -144,6 +144,9 @@ struct NeighbourhoodParams {
     /// Kinds of node to show, separated by commas; all when absent.
     #[serde(default)]
     kinds: Option<String>,
+    /// Also count the chats the derived links cover: once per start.
+    #[serde(default)]
+    coverage: bool,
 }
 
 async fn neighbourhood(
@@ -162,6 +165,7 @@ async fn neighbourhood(
             scope: filters.scope()?,
             limit: params.limit,
             kinds: filters.kinds()?,
+            coverage: params.coverage,
         }))
     };
     answer(&state, request()).await

@@ -1,18 +1,19 @@
 //! The graph explorer's reads: one node's links and nodes found by label,
-//! read through the analytics reader from the `graph_edges` and
-//! `graph_nodes` views, so the group, the machines, the selection and
-//! forgetting apply as they do to any analytical query. Bounded: a capped
-//! number of neighbours per kind of link and direction, never the whole
-//! graph.
+//! read through the analytics reader with the node's key bound in each
+//! relation it reads (`analytics::graph`), so the group, the machines, the
+//! selection and forgetting apply as they do to any analytical query, and a
+//! node's links cost what that node holds, not what the history holds.
+//! Bounded: a capped number of neighbours per kind of link and direction,
+//! never the whole graph.
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::analytics::{self, FieldCoverage, Scalar};
+use mash_app::analytics::{self, Scalar, graph::Read};
 use mash_app::shared::protocol::graph::{
     Edge, Evidence, Find, Found, MAX_FOUND, More, Neighbourhood, Node, NodeKind, NodeRef, Relation,
     Request,
 };
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 pub(super) fn routes() -> aide::axum::ApiRouter<App> {
     use aide::axum::routing::post;
@@ -21,40 +22,41 @@ pub(super) fn routes() -> aide::axum::ApiRouter<App> {
         .api_route("/v1/graph/find", post(find))
 }
 
+/// Run one read. A node's links are asked for again and again, so they do
+/// not count derived coverage; that is read once, when asked.
 async fn run(
     app: &App,
     identity: &Identity,
     nodes: Option<&Vec<String>>,
     scope: Option<&analytics::QueryScope>,
-    sql: String,
-    parameters: BTreeMap<String, Scalar>,
+    read: Read,
 ) -> Result<analytics::ResultSet, AppError> {
     app.store
         .history()
-        .analyze(
+        .analyze_uncovered(
             identity,
             &crate::analytics::nodes(app, identity),
-            &analytics::Query {
-                nodes: nodes.cloned(),
-                selection: scope.cloned(),
-                sql,
-                parameters,
-                limits: analytics::Limits {
-                    max_rows: 2000,
-                    max_bytes: 4 * 1024 * 1024,
-                    timeout_ms: 30_000,
-                },
-            },
+            &query(nodes, scope, read),
         )
         .await
 }
 
-fn focus_parameters(focus: &NodeRef) -> BTreeMap<String, Scalar> {
-    BTreeMap::from([
-        ("kind".into(), Scalar::Text(focus.kind.as_str().into())),
-        ("scope".into(), Scalar::Text(focus.scope.clone())),
-        ("key".into(), Scalar::Text(focus.key.clone())),
-    ])
+fn query(
+    nodes: Option<&Vec<String>>,
+    scope: Option<&analytics::QueryScope>,
+    read: Read,
+) -> analytics::Query {
+    analytics::Query {
+        nodes: nodes.cloned(),
+        selection: scope.cloned(),
+        sql: read.sql,
+        parameters: read.parameters,
+        limits: analytics::Limits {
+            max_rows: 2000,
+            max_bytes: 4 * 1024 * 1024,
+            timeout_ms: 30_000,
+        },
+    }
 }
 
 async fn neighbourhood(
@@ -67,34 +69,60 @@ async fn neighbourhood(
     {
         return Err(AppError::usage("a graph node needs a key of at most 4096 bytes").into());
     }
-    let mut parameters = focus_parameters(&input.focus);
-    parameters.insert("limit".into(), Scalar::Integer(i64::from(input.limit())));
+    let (nodes, scope) = (input.nodes.as_ref(), input.scope.as_ref());
     let links = run(
         &app,
         &identity,
-        input.nodes.as_ref(),
-        input.scope.as_ref(),
-        analytics::graph::NEIGHBOURHOOD.into(),
-        parameters,
-    )
-    .await?;
-    let focus = run(
-        &app,
-        &identity,
-        input.nodes.as_ref(),
-        input.scope.as_ref(),
-        analytics::graph::FOCUS.into(),
-        focus_parameters(&input.focus),
+        nodes,
+        scope,
+        analytics::graph::links(&input.focus, input.limit()),
     )
     .await?;
     let mut answer = assemble(&input, &links.rows);
-    answer.focus = focus.rows.first().and_then(|row| node(row));
-    answer.coverage = links.provenance.coverage;
+    let mut named: Vec<NodeRef> = answer.nodes.iter().map(|node| node.id.clone()).collect();
+    named.push(input.focus.clone());
+    let labelled = match analytics::graph::labels(&named) {
+        Some(read) => run(&app, &identity, nodes, scope, read).await?.rows,
+        None => Vec::new(),
+    };
+    let labels: BTreeMap<NodeRef, Node> = labelled
+        .iter()
+        .filter_map(|row| node(row))
+        .map(|node| (node.id.clone(), node))
+        .collect();
+    for shown in &mut answer.nodes {
+        if let Some(found) = labels.get(&shown.id) {
+            shown.clone_from(found);
+        }
+    }
+    answer.focus = labels.get(&input.focus).cloned();
+    if input.coverage {
+        // The derived fields links come from, counted the way any query
+        // reading `graph_edges` counts them; the statement reads no row.
+        answer.coverage = app
+            .store
+            .history()
+            .analyze(
+                &identity,
+                &crate::analytics::nodes(&app, &identity),
+                &query(
+                    nodes,
+                    scope,
+                    Read {
+                        sql: "SELECT relation FROM graph_edges LIMIT 0".into(),
+                        parameters: BTreeMap::new(),
+                    },
+                ),
+            )
+            .await?
+            .provenance
+            .coverage;
+    }
     Ok(Json(answer))
 }
 
-/// The neighbourhood the rows of `analytics::graph::NEIGHBOURHOOD` describe, keeping only
-/// the kinds asked for.
+/// The neighbourhood the rows of `analytics::graph::links` describe, keeping
+/// only the kinds asked for; nodes carry their identity until labelled.
 fn assemble(input: &Request, rows: &[Vec<Scalar>]) -> Neighbourhood {
     let wanted = |kind: NodeKind| {
         input
@@ -116,13 +144,8 @@ fn assemble(input: &Request, rows: &[Vec<Scalar>]) -> Neighbourhood {
             evidence_node,
             chat,
             message,
+            _at,
             total,
-            label,
-            node_detail,
-            level,
-            chats,
-            friction,
-            at,
         ] = row.as_slice()
         else {
             continue;
@@ -148,12 +171,12 @@ fn assemble(input: &Request, rows: &[Vec<Scalar>]) -> Neighbourhood {
         group.1 = number(total).unwrap_or(0);
         nodes.entry(other.clone()).or_insert_with(|| Node {
             id: other.clone(),
-            label: text(label),
-            detail: text(node_detail),
-            level: number(level).and_then(|level| u32::try_from(level).ok()),
-            chats: number(chats),
-            friction: number(friction),
-            at: integer(at),
+            label: None,
+            detail: None,
+            level: None,
+            chats: None,
+            friction: None,
+            at: None,
         });
         let (from, to) = if outward {
             (input.focus.clone(), other)
@@ -191,7 +214,7 @@ fn assemble(input: &Request, rows: &[Vec<Scalar>]) -> Neighbourhood {
         nodes: nodes.into_values().collect(),
         edges,
         more,
-        coverage: Vec::<FieldCoverage>::new(),
+        coverage: Vec::new(),
     }
 }
 
@@ -205,29 +228,20 @@ async fn find(
     if text.is_empty() || text.len() > 200 {
         return Err(AppError::usage("find takes a text of 1 to 200 bytes").into());
     }
-    let kinds = input.kinds.as_ref().map_or_else(
-        || NodeKind::ALL.into_iter().collect(),
-        |kinds| kinds.iter().copied().collect::<BTreeSet<_>>(),
-    );
-    if kinds.is_empty() {
-        return Ok(Json(Found { nodes: Vec::new() }));
-    }
-    let mut parameters = BTreeMap::from([("text".into(), Scalar::Text(text.to_lowercase()))]);
-    let mut names = Vec::new();
-    for (index, kind) in kinds.iter().enumerate() {
-        let name = format!("kind{index}");
-        names.push(format!("${name}"));
-        parameters.insert(name, Scalar::Text(kind.as_str().into()));
-    }
+    let kinds = input
+        .kinds
+        .clone()
+        .unwrap_or_else(|| NodeKind::ALL.to_vec());
     let limit = input.limit.unwrap_or(20).clamp(1, MAX_FOUND);
-    let sql = analytics::graph::find(&names, limit);
+    let Some(read) = analytics::graph::find(text, &kinds, limit) else {
+        return Ok(Json(Found { nodes: Vec::new() }));
+    };
     let found = run(
         &app,
         &identity,
         input.nodes.as_ref(),
         input.scope.as_ref(),
-        sql,
-        parameters,
+        read,
     )
     .await?;
     Ok(Json(Found {
@@ -235,7 +249,7 @@ async fn find(
     }))
 }
 
-/// A node from a row of `graph_nodes` columns.
+/// A node from a row in the columns of `analytics::graph::labels`.
 fn node(row: &[Scalar]) -> Option<Node> {
     let [kind, scope, key, label, detail, level, chats, friction, at] = row else {
         return None;

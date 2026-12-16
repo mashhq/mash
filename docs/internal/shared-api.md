@@ -483,10 +483,11 @@ builder's `chat_subjects` grain (`subject_chats`) and selections by
 counterparts.
 
 `POST /v1/graph/neighbourhood` and `POST /v1/graph/find` (protocol 5) read
-the `graph_edges` and `graph_nodes` logical views through the analytics
-reader: one node's links, capped per kind of link and direction with the
-totals beyond, the coverage of the derived fields links come from, and
-nodes whose label contains a text. The dashboard relays them as
+through the analytics reader with the node's key bound in each relation
+they read (the links `graph_edges` describes): one node's links, capped per
+kind of link and direction with the totals beyond, their labels, the
+coverage of the derived fields links come from when the request sets
+`coverage`, and nodes whose label contains a text. The dashboard relays them as
 `/api/graph/neighbourhood` and `/api/graph/find`, masking labels and keys;
 the MCP `explore_links` tool reads them. See
 [graph explorer](graph-explorer.md).

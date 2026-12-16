@@ -15,6 +15,7 @@ fn focus() -> Request {
         scope: None,
         limit: Some(1),
         kinds: None,
+        coverage: false,
     }
 }
 
@@ -30,13 +31,8 @@ fn row(relation: &str, outward: bool, kind: &str, key: &str, total: i64) -> Vec<
         t("laptop"),
         t("c1"),
         t("m1"),
+        Scalar::Null,
         Scalar::Integer(total),
-        t("Label"),
-        Scalar::Null,
-        Scalar::Null,
-        Scalar::Integer(3),
-        Scalar::Null,
-        Scalar::Integer(1_700_000_000_000),
     ]
 }
 
@@ -68,13 +64,8 @@ fn links_keep_their_direction_evidence_and_what_was_left_out() {
             total: 4,
         }]
     );
-    let project_node = answer
-        .nodes
-        .iter()
-        .find(|node| node.id.kind == NodeKind::Project)
-        .unwrap();
-    assert_eq!(project_node.chats, Some(3));
-    assert_eq!(project_node.at, Some(1_700_000_000_000));
+    // Nodes carry their identity alone until their labels are read.
+    assert!(answer.nodes.iter().all(|node| node.label.is_none()));
 }
 
 #[test]

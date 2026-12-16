@@ -190,6 +190,8 @@ export async function neighbourhood(
   filters: Filters,
   limit: number,
   signal: AbortSignal,
+  /** Also count the chats annotation covers: asked once per starting point. */
+  coverage = false,
   now = Date.now(),
 ): Promise<Neighbourhood> {
   const params = new URLSearchParams({
@@ -198,6 +200,7 @@ export async function neighbourhood(
     key: focus.key,
     limit: String(limit),
     ...filterParams(filters, now),
+    ...(coverage ? { coverage: "true" } : {}),
   });
   return parseNeighbourhood(await read("/api/graph/neighbourhood", params, signal, 45_000));
 }

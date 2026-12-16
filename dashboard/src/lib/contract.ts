@@ -4281,7 +4281,10 @@ export interface components {
         };
         /** @description One node's links and its neighbours. */
         GraphNeighbourhood: {
-            /** @description How many selected chats have the derived fields links come from. */
+            /**
+             * @description How many selected chats have the derived fields links come from,
+             *     when asked for.
+             */
             coverage: components["schemas"]["FieldCoverage"][];
             edges: components["schemas"]["GraphEdge"][];
             /** @description The focus as the selection holds it; absent when it holds none of it. */
@@ -4293,6 +4296,11 @@ export interface components {
         GraphNeighbourhoodParams: {
             /** @default null */
             agent: string | null;
+            /**
+             * @description Also count the chats the derived links cover: once per start.
+             * @default false
+             */
+            coverage: boolean;
             /**
              * Format: int64
              * @default null
@@ -9583,6 +9591,8 @@ export interface operations {
         parameters: {
             query: {
                 agent?: string;
+                /** @description Also count the chats the derived links cover: once per start. */
+                coverage?: boolean;
                 end?: number;
                 key: string;
                 kind: components["schemas"]["GraphNodeKind"];

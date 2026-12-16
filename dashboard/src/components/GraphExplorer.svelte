@@ -67,8 +67,8 @@ async function expand(focus: NodeRef, limit: number, fresh: boolean): Promise<vo
   try {
     const found = await client.fetchQuery({
       ...stableRead,
-      queryKey: ["graph", "neighbourhood", focus, applied, limit],
-      queryFn: ({ signal }) => neighbourhood(focus, applied, limit, signal),
+      queryKey: ["graph", "neighbourhood", focus, applied, limit, fresh],
+      queryFn: ({ signal }) => neighbourhood(focus, applied, limit, signal, fresh),
     });
     const before = fresh ? nothingShown : shown;
     const merged = merge(before, focus, found);

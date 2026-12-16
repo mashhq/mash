@@ -5878,7 +5878,7 @@
         "description": "One node's links and its neighbours.",
         "properties": {
           "coverage": {
-            "description": "How many selected chats have the derived fields links come from.",
+            "description": "How many selected chats have the derived fields links come from,\nwhen asked for.",
             "items": {
               "$ref": "#/components/schemas/FieldCoverage"
             },
@@ -5927,6 +5927,10 @@
         "additionalProperties": false,
         "description": "Ask for one node's links.",
         "properties": {
+          "coverage": {
+            "description": "Also count how many selected chats have the derived fields links\ncome from, which costs more than the links: ask once per start.",
+            "type": "boolean"
+          },
           "focus": {
             "$ref": "#/components/schemas/GraphNodeRef"
           },

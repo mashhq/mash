@@ -44,6 +44,7 @@ impl ExploreLinks {
                 scope: self.scope,
                 limit: self.limit,
                 kinds: self.kinds,
+                coverage: true,
             })),
             (None, Some(text)) => Ok(Request::Find(Find {
                 text,

@@ -87,13 +87,49 @@ chapter's friction count is part of the node.
 
 `POST /v1/graph/neighbourhood` (protocol 5) answers one node's links through
 the analytics reader (`mash_analytics_reader`, read-only, bounded time, rows
-and bytes): at most `limit` neighbours per kind of link and direction (12 by
-default, 50 at most), the totals beyond that, the coverage of the derived
-fields its links come from, and labels. `POST /v1/graph/find` answers nodes
-whose label contains a text. Both are reads. The dashboard relays them as
-`/api/graph/neighbourhood` and `/api/graph/find`, masking labels and details
-under the machine's output policy; agents read them through the
-`explore_links` MCP tool. Whole-graph algorithms, if they are ever needed,
+and bytes). It does not read the two views: for each kind of node the
+service builds one statement (`analytics/graph/links.rs`) whose branches
+read the relation that holds that link with the node's key bound in it (a
+chat's references by its chat, a file's by its kind and key, a subject's
+mentions by its id), so PostgreSQL reads that node's rows by their index
+rather than the whole history; then at most `limit` neighbours per kind of
+link and direction (12 by default, 50 at most) and the totals beyond. A
+second statement reads the labels of just the nodes reached
+(`analytics/graph/labels.rs`). These reads skip derived coverage, which
+costs more than the links; the request asks for it (`coverage`) once per
+starting point. `POST /v1/graph/find` matches the text inside each relation
+before anything is grouped (`analytics/graph/find.rs`). Both are reads. The
+dashboard relays them as `/api/graph/neighbourhood` and `/api/graph/find`,
+masking labels and keys; agents read them through the `explore_links` MCP
+tool.
+
+### Performance
+
+The first version answered from the two views and took 39 seconds for one
+chat's links on a history of 1,706 chats and 1.1 million messages. Two
+causes, both seen in plans on a disposable database of similar volume:
+
+- The scoped `references` relation checked that each reference's message
+  was selected by joining every selected message. The authorized message
+  view is a security barrier, so PostgreSQL could not bind the message's key
+  inside it and scanned every message of the machine once per reference (40
+  million rows for 732 references). With no selection every message is
+  selected, so the check is skipped; with one, it is a condition of the row,
+  which binds the key and probes one message.
+- Labels and times joined every reference to `chats` in a nested loop. The
+  views no longer join chats for references; the service joins chats only
+  after grouping one node's references.
+
+`history::topics::tests::graph_volume` writes 1,800 chats and 108,000
+messages with over 50,000 references and times every read at its best of
+three, with and without a period: before, a chat's labels took 18 s and a
+find 16 s; after, each read takes 0.2–0.5 s on a busy machine (the test
+fails above 2 s), and a whole-history count over `graph_edges` 0.65 s. It
+writes for minutes, so it runs only with `MASH_TEST_GRAPH_VOLUME=1` beside
+the disposable database variables; run it before changing these reads or
+the scoped `references`.
+
+Whole-graph algorithms, if they are ever needed,
 would run in the Insights runtime over an edge list read from `graph_edges`.
 Revisit if PostgreSQL ships SQL/PGQ property graph queries.
 

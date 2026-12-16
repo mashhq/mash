@@ -89,7 +89,9 @@ export function merge(shown: Shown, around: NodeRef, found: Neighbourhood): Show
   for (const edge of found.edges) edges.set(edge.id, edge);
   const expanded = new Map(shown.expanded);
   expanded.set(center, found.more);
-  return { nodes, edges, places, expanded, coverage: found.coverage };
+  // Coverage is read once per starting point; later expansions keep it.
+  const coverage = found.coverage.length ? found.coverage : shown.coverage;
+  return { nodes, edges, places, expanded, coverage };
 }
 
 function placeholder(identity: NodeRef): GraphNode {
