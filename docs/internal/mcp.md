@@ -2,8 +2,11 @@
 
 [Documentation](../README.md) · [Project home](../../README.md)
 
-Run `mash mcp` as a stdio MCP server. It accepts `--config` and
-`--models-dir` at startup and exposes `search`, `list_chats`, `view`, `status`, `doctor`, `index`, `forget`,
+Run `mash mcp` as a stdio MCP server. It is a front that keeps the session
+across upgrades and runs the installed `mash` as its back end; see
+[the front](mcp-front.md). It accepts `--config`, `--models-dir` and `--lean`
+at startup, adds `mash_call` (call any tool by name, for clients that keep
+their first tool list), and exposes `search`, `list_chats`, `view`, `status`, `doctor`, `index`, `forget`,
 `models_install`, `list_attachments`, `get_attachment`, `export_history`, and `import_history`. The server uses the same operations and typed JSON errors
 as the CLI; tool failures set MCP `isError`.
 

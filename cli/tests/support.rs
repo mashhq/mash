@@ -14,9 +14,11 @@ pub(super) fn mash_executable() -> &'static Path {
 /// usage log beside its configuration, and a command that names none would
 /// record in the developer's own `~/.mash/usage.sqlite3`. A test of the log
 /// itself removes `MASH_USAGE` and gives the program a home of its own.
+/// `MASH_BIN` is removed so that `mash mcp` runs this build as its back end,
+/// not a copy the developer's environment names.
 pub(super) fn mash_command() -> Command {
     let mut command = Command::new(mash_executable());
-    command.env("MASH_USAGE", "0");
+    command.env("MASH_USAGE", "0").env_remove("MASH_BIN");
     command
 }
 
@@ -24,7 +26,7 @@ pub(super) fn mash_command() -> Command {
 /// the child process.
 pub(super) fn mash_process() -> std::process::Command {
     let mut command = std::process::Command::new(mash_executable());
-    command.env("MASH_USAGE", "0");
+    command.env("MASH_USAGE", "0").env_remove("MASH_BIN");
     command
 }
 

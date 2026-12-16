@@ -35,8 +35,11 @@ half the room in the model's context. Nothing that saves memories, indexes or
 maintains Mash is offered.
 
 Restart the client, then ask it to use Mash to find an earlier conversation.
-It should call Mash's `search` tool and answer from your history. Restart the
-client again after each Mash upgrade so that it starts the new executable.
+It should call Mash's `search` tool and answer from your history. After a Mash
+upgrade there is nothing to restart: a running session uses the new `mash` from
+its next call, and a new build that fails to start is reported by name. Agents
+that do not refresh their tool list mid-session, such as Codex by default, reach
+tools added by the upgrade through `mash_call`.
 
 ## What your agent can do
 

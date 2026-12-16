@@ -48,7 +48,8 @@ be repaired from PostgreSQL with service replay.
 3. Preserve service configuration, credentials and its state volume.
 4. Replace the Compose service binary with the matching release and run
    `docker compose up -d --build --wait`.
-5. Check service logs and readiness, then update clients and reconnect MCPs.
+5. Check service logs and readiness, then update clients. Running MCP sessions
+   switch to the updated `mash` on their next call.
 6. Resume indexing and verify receipts and search freshness.
 
 PostgreSQL major-version upgrades require PostgreSQL's own data migration or

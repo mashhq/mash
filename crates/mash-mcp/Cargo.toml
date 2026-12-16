@@ -29,6 +29,14 @@ shlex = "2.0.1"
 tempfile = "3.27.0"
 rusqlite = { version = "0.41.0", features = ["bundled", "modern_sqlite", "blob", "functions", "hooks"] }
 base64 = "0.22.1"
+libtest-mimic = "0.8.2"
+
+# The test executable is also the fake back end and the front it tests, so it
+# has its own main.
+[[test]]
+name = "front"
+path = "tests/front/main.rs"
+harness = false
 
 [lints.rust]
 unsafe_code = "forbid"

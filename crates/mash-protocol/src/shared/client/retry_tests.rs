@@ -95,7 +95,12 @@ async fn incompatible_service_schema_is_terminal_and_omits_remote_details() {
             assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
         } else {
             assert_eq!(error.error.kind, crate::ErrorKind::SchemaIncompatible);
-            assert!(error.error.message.contains("reconnect Mash MCP"));
+            assert!(
+                error
+                    .error
+                    .message
+                    .contains("Mash MCP sessions use the upgraded Mash")
+            );
             assert!(error.error.database.is_none());
         }
         server.abort();

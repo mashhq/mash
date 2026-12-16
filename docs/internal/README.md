@@ -10,6 +10,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [Indexing and models](indexing.md)
 - [Search behavior and tuning](search-reference.md)
 - [Agent integration](agent-integration-reference.md) and [MCP](mcp.md)
+- [The `mash mcp` front and its contract with back ends](mcp-front.md)
 - [Synchronization](synchronization-reference.md) and [service API](shared-api.md)
 - [Configuration details](configuration.md) and [redaction](privacy.md)
 - [Upgrade operations](upgrades.md)

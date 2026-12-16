@@ -3,7 +3,7 @@ use super::*;
 #[tokio::test]
 async fn schema_mismatch_guidance_reaches_mcp_even_with_freshness_warnings_disabled() {
     let directory = tempfile::tempdir().unwrap();
-    let guidance = "Mash and the service use incompatible schemas. Upgrade Mash and the service, then reconnect Mash MCP.";
+    let guidance = "Mash and the service use incompatible schemas. Upgrade Mash and the service, then retry; running Mash MCP sessions use the upgraded Mash from their next call.";
     let router = axum::Router::new().route(
         "/v1/search",
         axum::routing::post(move || async move {

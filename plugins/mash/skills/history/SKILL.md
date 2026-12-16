@@ -13,7 +13,7 @@ installed skill may describe another release; live help is authoritative.
 <!-- Generated from Rust MCP definitions; do not edit. -->
 
 ```json mcp:help
-{"expected_contract":"75ba8379459ba92cc5af376956c4b73de9eb001eb3b816aada53a04fd960e175","tool":"search","topic":"discovery"}
+{"expected_contract":"6c1ffcdad4310a68dfb633ee0888aa62fd15bb06825d146fc595e6d25708f8c0","tool":"search","topic":"discovery"}
 ```
 
 
@@ -87,8 +87,10 @@ Reading records never confirms them. Automatic session/file recall stays read-on
 Normal turn capture starts no separate agent or background inference service
 and never downloads models. Explicit setup backfill uses its selected agent CLI.
 
-Restart Mash MCP after installing a new binary. Help/status report the running
-build and contract. If the skill fingerprint differs, follow live help and reload
+Mash MCP follows upgrades: after a new binary is installed, the next call runs
+it. Call a tool that help names but your tool list lacks through `mash_call`
+(`{"tool": NAME, "arguments": {...}}`). Help/status report the running build and
+contract. If the skill fingerprint differs, follow live help and reload
 the installed skill. Never replay a mutation whose outcome is unknown.
 
 The plugin's UserPromptSubmit hook may add a short Mash note when a prompt looks

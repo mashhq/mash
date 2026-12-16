@@ -1,0 +1,38 @@
+{
+  "about": "What a running `mash mcp` front needs from every newer back end it may start. The front holds the agent's session for days; the installed mash it starts can be any later release. crates/mash-mcp/src/front/tests.rs checks the front against this file and cli/tests/front_contract.rs checks the mash executable. Ordinary tools are not part of it: they may change and be renamed freely. See docs/internal/mcp-front.md before changing either side.",
+  "launch": {
+    "program": "MASH_BIN when it names a program, else the program the agent started",
+    "argument": "__mcp-back-end",
+    "options": ["--lean", "--config", "--models-dir"]
+  },
+  "handshake": {
+    "transport": "standard input and output, one JSON-RPC 2.0 message per line; standard output carries nothing else",
+    "first": "initialize, with the client's own parameters",
+    "answer_within_seconds": 20,
+    "then": "notifications/initialized"
+  },
+  "passthrough": {
+    "front_answers": ["initialize", "ping"],
+    "front_sends": ["notifications/initialized", "notifications/tools/list_changed"],
+    "renumbered": ["request ids in both directions", "notifications/cancelled requestId"],
+    "everything_else": "forwarded unchanged"
+  },
+  "tools": [
+    {
+      "name": "mash_call",
+      "title": "Call a Mash tool",
+      "description": "Call a Mash tool by name, including one added or changed since this session listed its tools. Call help through it for the current tools and their parameters.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "tool": { "type": "string", "description": "The tool's name, as help lists it." },
+          "arguments": { "type": "object", "description": "The tool's arguments; omit when it takes none." }
+        },
+        "required": ["tool"],
+        "additionalProperties": false
+      },
+      "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false }
+    }
+  ],
+  "back_end_tools": ["help"]
+}

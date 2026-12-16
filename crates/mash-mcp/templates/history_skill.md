@@ -82,8 +82,10 @@ Reading records never confirms them. Automatic session/file recall stays read-on
 Normal turn capture starts no separate agent or background inference service
 and never downloads models. Explicit setup backfill uses its selected agent CLI.
 
-Restart Mash MCP after installing a new binary. Help/status report the running
-build and contract. If the skill fingerprint differs, follow live help and reload
+Mash MCP follows upgrades: after a new binary is installed, the next call runs
+it. Call a tool that help names but your tool list lacks through `mash_call`
+(`{"tool": NAME, "arguments": {...}}`). Help/status report the running build and
+contract. If the skill fingerprint differs, follow live help and reload
 the installed skill. Never replay a mutation whose outcome is unknown.
 
 The plugin's UserPromptSubmit hook may add a short Mash note when a prompt looks

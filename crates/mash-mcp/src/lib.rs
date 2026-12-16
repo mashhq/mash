@@ -33,9 +33,8 @@ pub mod guidance;
 mod listing;
 mod notify;
 use listing::ListRecords;
-// Renders docs/tools.md; only its currency test runs it.
 mod record;
-#[cfg(test)]
+#[cfg(test)] // Renders docs/tools.md; only its currency test runs it.
 mod reference;
 mod schema;
 mod usage;
@@ -638,6 +637,7 @@ impl rmcp::ServerHandler for Mash {
     }
 }
 
+pub mod front;
 mod stdio;
 pub use stdio::run;
 

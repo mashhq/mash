@@ -277,7 +277,17 @@ this to another agent.
   runtime the page shows its facts and the install step. Never score, rank or
   compare people.
 - CLI and MCP call the typed application core, which accesses the authenticated
-  service. MCP runs in one process; reconnect after upgrades.
+  service. `mash mcp` is a thin front that holds the agent's stdio session
+  and forwards MCP to the installed `mash` in the internal `__mcp-back-end`
+  mode, which serves the tools in one process. When the installed program
+  changes, the front lets running calls finish, starts the new build, sends
+  `tools/list_changed`, and keeps the session; a build that fails to start
+  is reported, never silently replaced by the old one. The front reads no
+  configuration and knows no tool but `mash_call`, its frozen way to reach
+  tools a client's cached list lacks. Only the front's contract with back
+  ends (`crates/mash-mcp/front.json`) is frozen: grow it, never rename,
+  remove or retype it; ordinary tools change freely. See
+  `docs/internal/mcp-front.md`.
 - Support opt-in debounced synchronization only with `index --watch` in a
   separate process, plus the plugin's throttled one-shot SessionStart catch-up
   (a detached incremental `mash index`, opt-out with `MASH_AUTO_INDEX=off`). MCP reads the refreshed index and permits explicit indexing;

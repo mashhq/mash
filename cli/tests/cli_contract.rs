@@ -14,6 +14,7 @@ mod chats;
 mod commands;
 mod configuration;
 mod export;
+mod front_contract;
 mod index_destinations;
 mod indexing;
 mod init;

@@ -119,6 +119,8 @@ where
     let warm_up = {
         use crate::semantic::remote_reranker::{Occasion, warm_up_task};
         let occasion = match &cli.command {
+            // A front reads no configuration: its back end warms up.
+            Command::Mcp { .. } if !crate::mcp::front::is_back_end() => None,
             Command::Mcp { .. } | Command::Dash { command: None, .. } => {
                 Some(Occasion::LongRunning)
             }

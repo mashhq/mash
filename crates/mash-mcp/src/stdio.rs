@@ -1,17 +1,22 @@
-//! The MCP server on standard input and output, as an agent starts it.
+//! The MCP server on standard input and output: `mash mcp` as a front for
+//! the installed program, which serves the tools as its back end.
 use super::{AppError, Mash, OFFERED, Offered, Paths};
 use futures_util::{FutureExt, future::BoxFuture};
 use rmcp::ServiceExt;
 use std::sync::Arc;
 
-/// Serves the tools to the agent on standard input and output until it
-/// disconnects.
+/// Serves the tools on standard input and output until the front, or an
+/// agent that started the back end itself, disconnects. Started as
+/// `mash mcp`, fronts for the installed program instead ([`crate::front`]).
 ///
 /// The future is boxed here so that it is compiled in this crate, once. An
 /// `async fn` is compiled where it is first polled, which for this one is the
 /// executables' package: that package is rebuilt for every commit and would
 /// compile the whole server again each time.
 pub fn run(paths: Paths, offered: Offered) -> BoxFuture<'static, Result<(), AppError>> {
+    if !crate::front::is_back_end() {
+        return crate::front::run(&paths, offered);
+    }
     serve(paths, offered).boxed()
 }
 

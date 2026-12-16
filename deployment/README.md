@@ -351,8 +351,8 @@ Model downloads remain explicit.
 The fleet probe verifies build and MCP contract identity, the service connection,
 the client's completed upload queue and current search views. It runs bounded
 word-search checks and semantic checks when the service's configured view
-recipe enables them. Restart existing MCP connections after upgrading and
-reload updated plugin instructions. Keep probe reports and exports private.
+recipe enables them. Running MCP sessions switch to the upgraded build on
+their next call; reload updated plugin instructions. Keep probe reports and exports private.
 
 For data from an older SQLite installation, follow the explicit legacy import
 procedure in [the upgrade guide](../docs/upgrades.md). Retain the original

@@ -5,7 +5,7 @@ use rmcp::schemars;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-const WORKFLOW: &str = "Use live help for current parameters and examples. Discover named chats with list_chats, subjects with search; read evidence with view by copying lookup.view. Omit unused optional filters. Check status for readiness; search does not index. Restart Mash MCP after installing a new binary; use live help instead of guessing aliases from cached instructions.";
+const WORKFLOW: &str = "Use live help for current parameters and examples. Discover named chats with list_chats, subjects with search; read evidence with view by copying lookup.view. Omit unused optional filters. Check status for readiness; search does not index. Mash MCP follows upgrades: after a new build is installed, the next call runs it and the tool list may change; call a tool your list lacks through mash_call. Use live help instead of guessing aliases from cached instructions.";
 
 #[derive(Deserialize, Serialize, rmcp::schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -42,7 +42,7 @@ impl Topic {
                 "Use status to inspect service readiness, search readiness and each machine's upload freshness. Search never repairs missing indexes or downloads models. Partial results and unknown coverage cannot prove absence. Keep the person's machine filters."
             }
             Self::Sessions => {
-                "Mash MCP runs in one process. Restart it after installing a new binary or changing startup settings. Help/status report the running build and contract. Use live help when contract_matches is false, and reload the installed history skill. MCP does not watch history: run `mash index --watch` separately for automatic freshness, or call index explicitly. Superseded runtimes refuse new writes; already admitted work may finish."
+                "Mash MCP keeps its session across upgrades: it runs the installed mash, and when that changes it lets running calls finish, starts the new build and tells the client its tools changed. A client that keeps its first tool list reaches new tools through mash_call. Restart it only after changing its startup settings. A new build that fails to start is reported, and the build already running answers meanwhile with a note. Help/status report the running build and contract. Use live help when contract_matches is false, and reload the installed history skill. MCP does not watch history: run `mash index --watch` separately for automatic freshness, or call index explicitly. Superseded runtimes refuse new writes; already admitted work may finish."
             }
         }
     }

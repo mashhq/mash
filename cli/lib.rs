@@ -57,8 +57,9 @@ pub fn main_entry(revision: &'static str) -> i32 {
     }
     let mut stdout = io::stdout();
     let terminal = stdout.is_terminal();
+    let arguments = std::env::args_os().collect::<Vec<_>>();
     execute(
-        std::env::args_os(),
+        mcp::front::back_end_arguments(arguments.clone()).unwrap_or(arguments),
         &mut stdout,
         &mut io::stderr(),
         terminal,

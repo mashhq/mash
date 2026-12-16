@@ -80,7 +80,7 @@ fn guidance(error: &AppError) -> Option<AppError> {
         return Some(AppError::new(
             5,
             ErrorKind::SchemaIncompatible,
-            "Mash and the service use incompatible schemas. Upgrade Mash and the service, then reconnect Mash MCP.",
+            "Mash and the service use incompatible schemas. Upgrade Mash and the service, then retry; running Mash MCP sessions use the upgraded Mash from their next call.",
             false,
         ));
     }
