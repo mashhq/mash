@@ -146,7 +146,7 @@ function period(next: ReportDefinition["period"]) {
       {#if definition.scope.subjects?.length}<small>{definition.scope.subjects.map((id) => subjectLabels.get(id) ?? "A subject no longer merged").join(", ")}</small><button type="button" class="btn" onclick={() => scope({ subjects: null })}>Use all subjects</button>{/if}
     </div>
   {/if}
-  <p>Filters combine: a chat must match every selected category; under topics or subjects, a chat with any of them. Selecting an exporter limits the report to that custom agent.</p>
+  <p>Filters combine: a chat must match every selected category{topicLabels.size || subjectLabels.size ? "; under topics or subjects, a chat with any of them" : ""}. Selecting an exporter limits the report to that custom agent.</p>
   <label class="choice"><Checkbox checked={definition.scope.exclude_subagents} onCheckedChange={(exclude_subagents) => scope({ exclude_subagents })} /><span>Exclude subagents</span></label>
 </section>
 
