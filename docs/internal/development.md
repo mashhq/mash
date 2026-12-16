@@ -521,14 +521,39 @@ the crate named (warm caches, November 2026) take:
 | `mash-mcp` | 11 s | 4 s |
 | `mash-server` | 12 s | 6 s |
 | `mash-app` | 21 s | 11 s |
-| `mash-sync` | 11 s | 8 s |
+| `mash-sync` (now `mash-protocol` and `mash-history`) | 11 s | 8 s |
 | `mash-search` | 15 s | 8 s |
 | `mash-storage` | 16 s | 3 s |
 | `mash-silver` | 21 s | 5 s |
 | `mash-model` | 15 s | 1 s |
 
 Before the split every one of these was the single-crate loop in the table
-above. In the lower crates the test build is now a few seconds and the rest is
+above.
+
+Splitting `mash-sync` into `mash-protocol` and `mash-history`, taking
+`mash-stack` and `mash-llm` out of `mash-app`, and building `mash-server`
+without `mash-app` (December 2026) changed these, measured back to back on
+the commits before and after, one sample each on a loaded Xenia (load
+average 8 to 15), wall-clock seconds including `agent-test`; logs and the
+script are in `mash-artifacts/crate-split/`:
+
+| Step, after touching a file in | Before | After |
+| --- | --- | --- |
+| `just dev-build`, clean | 270 | 222 |
+| `just dev-build`: history store / protocol / `mash-app` / `mash-dash` / `mash-server` | 37 / 22 / 17 / 8 / 10 | 12 / 24 / 18 / 8 / 9 |
+| `just iterate` (`mash-app`), clean | 292 | 231 |
+| `just iterate` (`mash-app`): history store / protocol / `mash-app` / `mash-dash` / `mash-server` | 39 / 86 / 43 / 11 / 76 | 56 / 28 / 19 / 9 / 24 |
+| `just iterate --package all`: history store / protocol / `mash-app` / `mash-dash` / `mash-server` | 74 / 92 / 39 / 12 / 26 | 158 / 74 / 31 / 17 / 38 |
+| Optimized `mash`, clean | 372 | 394 |
+| Optimized `mash`, bytes | 121,753,088 | 121,795,456 |
+| Debug `mash`, bytes | 600,984,056 | 506,008,672 |
+
+Repeated twice more, the history-store rows were the same before and after
+(35 to 41 s for `mash-app`, 87 to 110 s for `all`): `mash-app`'s tests still
+link `mash-server` (see below), so an edit to the store relinks them. A change
+to `mash-server` no longer recompiles `mash-app` at all, and the optimized
+`mash` is the same size, since the linker already dropped what it did not
+call. In the lower crates the test build is now a few seconds and the rest is
 Clippy rechecking every crate above the edit. `--package all` builds every
 crate's unit tests and costs about a minute.
 
