@@ -6,43 +6,8 @@
 //! because its copies are kept beside its configuration.
 use super::{runtime, types::ProcessRequest};
 use crate::{AppError, config::ResolvedConfig};
-
-/// Long enough for a runtime to start a worker and remove a thousand files.
-pub const TIMEOUT_MS: u32 = 15_000;
-
-#[derive(serde::Deserialize)]
-struct Forgotten {
-    removed: u64,
-}
-
-/// What was forgotten, by its ID alone.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Forgot<'a> {
-    Chat(&'a str),
-    Record(&'a str),
-}
-
-fn request(forgot: Forgot<'_>) -> ProcessRequest {
-    let (chat_ids, record_ids) = match forgot {
-        Forgot::Chat(id) => (vec![id.to_owned()], Vec::new()),
-        Forgot::Record(id) => (Vec::new(), vec![id.to_owned()]),
-    };
-    ProcessRequest::ReflectionForget {
-        chat_ids,
-        record_ids,
-    }
-}
-
-/// The encoded request, for a runtime reached without this crate's bridge.
-pub fn encoded(forgot: Forgot<'_>) -> Result<Vec<u8>, AppError> {
-    serde_json::to_vec(&request(forgot))
-        .map_err(|_| AppError::internal("the reflection forget request could not be encoded"))
-}
-
-/// How many copies the runtime's encoded answer says it removed.
-pub fn removed(answer: &[u8]) -> Result<u64, AppError> {
-    runtime::decode::<Forgotten>(answer).map(|forgotten| forgotten.removed)
-}
+pub use mash_protocol::insights::forget::{Forgot, TIMEOUT_MS, encoded, removed};
+use mash_protocol::insights::forget::{Forgotten, request};
 
 /// Remove the local runtime's copies; none to remove without one. The
 /// server's runtime is the server's to ask, so this never reaches it.
@@ -50,9 +15,13 @@ pub async fn local(configuration: &ResolvedConfig, forgot: Forgot<'_>) -> Result
     if configuration.analytics.executable.is_none() {
         return Ok(0);
     }
-    runtime::invoke::<Forgotten>(configuration, request(forgot), TIMEOUT_MS)
-        .await
-        .map(|forgotten| forgotten.removed)
+    runtime::invoke::<Forgotten>(
+        configuration,
+        ProcessRequest::ReflectionForget(request(forgot)),
+        TIMEOUT_MS,
+    )
+    .await
+    .map(|forgotten| forgotten.removed)
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ use super::build::identity::{Ids, seed, stable};
 use super::build::{Built, Halt, NEIGHBOURHOOD, Phrase};
 use super::cluster;
 use super::merging::{Merged, ToMerge};
-use mash_app::topic_history::{TopicRow, chat_key};
+use mash_history::history::{TopicRow, chat_key};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::future::Future;
 

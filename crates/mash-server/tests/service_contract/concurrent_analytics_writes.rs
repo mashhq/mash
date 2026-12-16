@@ -1,10 +1,6 @@
 //! Concrete mutation sequence and its independently specified visible states.
 use super::{Expected, FIRST, Interval, Service, State, checkpoint};
 use crate::contracts::{Command, ingestion, protocol};
-use mash_app::records::{
-    self, Body, Change, Citation, Details, DuplicatePolicy, EvidenceUse,
-    Expected as ExpectedRecord, Get, Mutation, NoteState, Review, Scope,
-};
 use mash_model::{
     message_context::MessageContext,
     provider::Provider,
@@ -15,6 +11,10 @@ use mash_silver::{
     NormalizedMessage,
     enrichment::{Boundary, TimestampOrigin},
     ingestion::{Receipt, Upload},
+};
+use mash_storage::records::{
+    self, Body, Change, Citation, Details, DuplicatePolicy, EvidenceUse,
+    Expected as ExpectedRecord, Get, Mutation, NoteState, Review, Scope,
 };
 use tokio::{
     sync::{mpsc, watch},

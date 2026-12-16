@@ -4,9 +4,9 @@ use super::embed;
 use super::recipe::needs_rebuild;
 use super::{build, merging, naming};
 use crate::{App, AppError};
-use mash_app::model::spend::{count, input_tokens, overhead};
-use mash_app::shared::protocol::topics::{Estimate, Status};
-use mash_app::topic_history::TopicKind;
+use mash_history::history::TopicKind;
+use mash_llm::spend::{count, input_tokens, overhead};
+use mash_protocol::shared::protocol::topics::{Estimate, Status};
 
 /// Topic phrases an annotated chat names on average, halved.
 const PHRASES_PER_CHAT: u64 = 7;
@@ -35,7 +35,7 @@ pub(crate) async fn status(
         .phrases
         .iter()
         .filter(|phrase| phrase.topic_id.is_some() && phrase.recipe == recipe)
-        .map(mash_app::topic_history::StoredPhrase::key)
+        .map(mash_history::history::StoredPhrase::key)
         .collect();
     let phrases = wanted.len();
     let unplaced = wanted.iter().filter(|key| !placed.contains(*key)).count();

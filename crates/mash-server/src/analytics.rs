@@ -4,8 +4,8 @@ use axum::{
     Json,
     extract::{Extension, State, rejection::JsonRejection},
 };
-use mash_app::analytics;
-use mash_app::service_usage::Operation;
+use mash_history::history::analytics;
+use mash_history::history::usage::Operation;
 
 pub(super) fn nodes(app: &App, identity: &Identity) -> Vec<String> {
     app.nodes
@@ -170,7 +170,7 @@ pub(super) async fn builder_inspect(
 ) -> Result<Json<analytics::builder::Inspection>, ApiError> {
     let input = builder_request(input)?;
     Ok(Json(
-        mash_app::blocking(move || analytics::builder::compile(&input)).await?,
+        mash_search::blocking(move || analytics::builder::compile(&input)).await?,
     ))
 }
 

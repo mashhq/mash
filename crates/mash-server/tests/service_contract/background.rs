@@ -8,13 +8,13 @@
 //! model waits for a new approval.
 use super::annotations::fake;
 use super::*;
-use mash_app::shared::protocol::annotations::background::{
-    Change, Estimate, Exclusion, ExclusionKind, PausedBy, Request, State, Status,
-};
-use mash_app::shared::protocol::annotations::{ChatAnnotation, ChatRequest};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
+use mash_protocol::shared::protocol::annotations::background::{
+    Change, Estimate, Exclusion, ExclusionKind, PausedBy, Request, State, Status,
+};
+use mash_protocol::shared::protocol::annotations::{ChatAnnotation, ChatRequest};
 use mash_silver::{
     NormalizedMessage,
     enrichment::{Evidence, Origin, SourceField, Timestamps},
@@ -350,7 +350,7 @@ async fn http_background_annotation_waits_for_approval_and_annotates_quiet_chats
     assert_eq!(run.done, 1);
     assert_eq!(
         notes(&service, "quiet").await.annotation.unwrap().state,
-        mash_app::shared::protocol::annotations::State::Current
+        mash_protocol::shared::protocol::annotations::State::Current
     );
     for left_out in ["busy", "private", "claude"] {
         assert!(
@@ -534,7 +534,7 @@ async fn http_background_annotation_yields_to_pause_forget_restart_and_a_new_mod
     let read = notes(&service, &interrupted).await.annotation.unwrap();
     assert_eq!(
         read.state,
-        mash_app::shared::protocol::annotations::State::Failed
+        mash_protocol::shared::protocol::annotations::State::Failed
     );
     assert!(read.reason.unwrap().contains("not sent again"));
     // A new model is a new version: nothing is sent until it is approved.

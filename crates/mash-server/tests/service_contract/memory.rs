@@ -1,6 +1,6 @@
 use super::*;
-use mash_app::records::citation::{Problem, Refusal};
-use mash_app::records::{
+use mash_storage::records::citation::{Problem, Refusal};
+use mash_storage::records::{
     self, Body, Change, Citation, Details, DuplicatePolicy, EvidenceUse, Expected, Get, Mutation,
     NoteState, Review, Scope,
 };

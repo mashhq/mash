@@ -8,8 +8,8 @@
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::analytics::{self, Scalar, graph::Read};
-use mash_app::shared::protocol::graph::{
+use mash_history::history::analytics::{self, Scalar, graph::Read};
+use mash_protocol::shared::protocol::graph::{
     Edge, Evidence, Find, Found, MAX_FOUND, More, Neighbourhood, Node, NodeKind, NodeRef, Relation,
     Request,
 };

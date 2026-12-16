@@ -126,7 +126,7 @@ where
     {
         return Ok(Some(Information::Version {
             version: env!("CARGO_PKG_VERSION"),
-            postgres_schema: mash_app::postgres_schema_version(),
+            postgres_schema: mash_app::POSTGRES_SCHEMA,
         }));
     }
     let args = match Arguments::try_parse_from(args) {

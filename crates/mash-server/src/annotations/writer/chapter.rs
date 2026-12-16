@@ -3,9 +3,9 @@
 //! moments and the person's choices each cite a line of the chapter with
 //! words copied from it; a choice cites the person's own line.
 use super::{To, Written, exchange, plain, quote, stray, unfinished};
-use mash_app::model::Failed;
-use mash_app::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
 use mash_history::store::{PreparedChapter, check_note};
+use mash_llm::Failed;
+use mash_protocol::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -68,7 +68,7 @@ struct DraftChoice {
 
 /// The reply's schema, as the service is asked to follow it.
 pub(crate) fn schema() -> schemars::Schema {
-    mash_app::model::schema::strict_for::<Draft>()
+    mash_llm::schema::strict_for::<Draft>()
 }
 
 /// The input the model is given, and each line's reference: its message
@@ -203,7 +203,7 @@ fn check(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mash_app::shared::protocol::annotations::{Line, Section};
+    use mash_protocol::shared::protocol::annotations::{Line, Section};
 
     fn prepared() -> PreparedChapter {
         let line = |id: &str, by, text: &str| Line {

@@ -9,9 +9,9 @@
 //! never named.
 use axum::Json;
 use axum::extract::{Extension, State};
-use mash_app::shared::server::report::{GroupStatus, MachineState, MachineStatus};
-use mash_app::shared::server::{Identity, configuration, enrollment, status};
 use mash_model::AppError;
+use mash_protocol::shared::server::report::{GroupStatus, MachineState, MachineStatus};
+use mash_protocol::shared::server::{Identity, configuration, enrollment, status};
 
 use super::{ApiError, App};
 
@@ -96,7 +96,7 @@ pub(crate) async fn read(
         }
     }
     Ok(Json(GroupStatus {
-        build: mash_app::build_revision().to_owned(),
+        build: mash_model::build::revision().to_owned(),
         started_at: app.live.as_ref().map_or(0, |live| live.started_at),
         now,
         restart_needed: !app.store.serves(&id.group_id),

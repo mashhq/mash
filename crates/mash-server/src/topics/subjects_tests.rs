@@ -3,7 +3,7 @@
 //! than one spelling, groups named alike merged, and a rebuild over the same
 //! mentions keeping every id and name.
 use super::*;
-use mash_app::topic_history::PhraseKey;
+use mash_history::history::PhraseKey;
 use std::cell::Cell;
 
 /// The planted thing a spelling names: the part before its first space.

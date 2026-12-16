@@ -5,12 +5,12 @@
 //! request whose worst case would pass its limit and counts one cut short.
 use super::writer::{self, To};
 use axum::{Json, Router, routing::post};
-use mash_app::config::{Reasoning, ReasoningEffort};
-use mash_app::model::Failure;
-use mash_app::model::spend::{Limit, Meter};
-use mash_app::model::{Endpoint, pricing::Pricing};
-use mash_app::shared::protocol::annotations::{ItemKind, Line, Section, Speaker};
 use mash_history::store::PreparedChapter;
+use mash_llm::Failure;
+use mash_llm::spend::{Limit, Meter};
+use mash_llm::{Endpoint, pricing::Pricing};
+use mash_protocol::shared::protocol::annotations::{ItemKind, Line, Section, Speaker};
+use mash_search::config::{Reasoning, ReasoningEffort};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -248,7 +248,7 @@ async fn a_meter_refuses_a_request_past_its_limit_and_counts_one_cut_short() {
         .err()
         .unwrap();
     assert_eq!(failed.failure, Failure::Length);
-    assert_eq!(failed.error.error.message, mash_app::model::REASONED_OUT);
+    assert_eq!(failed.error.error.message, mash_llm::REASONED_OUT);
 }
 
 #[tokio::test]

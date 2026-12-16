@@ -19,9 +19,9 @@ use axum::extract::{Extension, Request, State};
 use axum::http::StatusCode;
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use mash_app::shared::server::report::{Done, JoinAnswer, KeyName, MachineRequest, Overview};
-use mash_app::shared::server::{admin, configuration, enrollment};
 use mash_model::AppError;
+use mash_protocol::shared::server::report::{Done, JoinAnswer, KeyName, MachineRequest, Overview};
+use mash_protocol::shared::server::{admin, configuration, enrollment};
 
 use super::group_status;
 use super::{ApiError, App, json};
@@ -96,7 +96,7 @@ pub(crate) async fn gate(app: App, mut request: Request, next: Next) -> Response
         .headers()
         .get("x-mash-from")
         .and_then(|value| value.to_str().ok())
-        .filter(|value| mash_app::config::validate_identifier(value, "machine").is_ok())
+        .filter(|value| mash_search::config::validate_identifier(value, "machine").is_ok())
         .map(str::to_owned);
     request.extensions_mut().insert(Admin { key: name, from });
     next.run(request).await
@@ -109,9 +109,9 @@ pub(crate) async fn overview(
     let (machines, now) = group_status::machines(&app, |_| true).await?;
     let live = app.live.as_ref().ok_or_else(not_live)?;
     let path = live.configuration.clone();
-    let added = mash_app::blocking(move || enrollment::read(&path)).await?;
+    let added = mash_search::blocking(move || enrollment::read(&path)).await?;
     Ok(Json(Overview {
-        build: mash_app::build_revision().to_owned(),
+        build: mash_model::build::revision().to_owned(),
         started_at: live.started_at,
         now,
         machines,
@@ -137,7 +137,7 @@ fn not_live() -> ApiError {
 /// The group a request names, or the server's only one.
 async fn group_of(app: &App, request: &MachineRequest) -> Result<String, ApiError> {
     if let Some(group) = &request.group_id {
-        mash_app::config::validate_identifier(group, "group_id")?;
+        mash_search::config::validate_identifier(group, "group_id")?;
         return Ok(group.clone());
     }
     let live = app.live.as_ref().ok_or_else(not_live)?;
@@ -163,7 +163,7 @@ async fn change<T: Send + 'static>(
     node: &str,
     apply: impl FnOnce(&std::path::Path, &mut enrollment::Added) -> Result<T, AppError> + Send + 'static,
 ) -> Result<T, ApiError> {
-    mash_app::config::validate_identifier(node, "node_id")?;
+    mash_search::config::validate_identifier(node, "node_id")?;
     let live = app.live.as_ref().ok_or_else(not_live)?;
     let path = live.configuration.clone();
     let record = admin::Action {
@@ -173,7 +173,7 @@ async fn change<T: Send + 'static>(
         action: action.to_owned(),
         target: format!("{group}/{node}"),
     };
-    let result = mash_app::blocking(move || {
+    let result = mash_search::blocking(move || {
         let applied = enrollment::update(&path, |added| apply(&path, added))?;
         enrollment::update(&path, |added| {
             admin::record(added, record);

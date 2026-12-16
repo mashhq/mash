@@ -6,12 +6,10 @@ use axum::{
     Json,
     extract::{Extension, Request, State, rejection::JsonRejection},
 };
-use mash_app::core::insights::forget::Forgot;
-use mash_app::service_usage::Operation;
-use mash_app::{
-    records,
-    shared::{activity::Kind, client::records::Capture},
-};
+use mash_history::history::usage::Operation;
+use mash_protocol::insights::forget::Forgot;
+use mash_protocol::shared::{activity::Kind, client::records::Capture};
+use mash_storage::records;
 
 pub(super) async fn mutate(
     State(app): State<App>,

@@ -2,8 +2,8 @@
 //! the notes to messages, the outcome to the ending line it names, nothing
 //! new is added, and topics are short noun phrases naming a subject.
 use super::*;
-use mash_app::shared::protocol::annotations::{ChoiceKind, Dialogue, NoteItem, Speaker};
-use mash_app::shared::server::store::{check_chain, check_summary};
+use mash_history::store::{check_chain, check_summary};
+use mash_protocol::shared::protocol::annotations::{ChoiceKind, Dialogue, NoteItem, Speaker};
 
 /// The chat's last lines: the person's last request and the agent's report.
 fn last() -> Vec<Line> {

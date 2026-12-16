@@ -1,5 +1,5 @@
 use super::*;
-use mash_app::analytics::{self, Limits, Query, ResultSet, Scalar};
+use mash_history::history::analytics::{self, Limits, Query, ResultSet, Scalar};
 use std::collections::BTreeMap;
 
 fn query() -> Query {

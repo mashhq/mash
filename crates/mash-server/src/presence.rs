@@ -12,8 +12,8 @@
 //! so the map holds at most one entry per machine the server accepts.
 use axum::Json;
 use axum::extract::{Extension, State};
-use mash_app::shared::server::report::{CheckIn, HEARTBEAT_SECONDS, Heartbeat, Os};
-use mash_app::shared::server::{Identity, enrollment};
+use mash_protocol::shared::server::report::{CheckIn, HEARTBEAT_SECONDS, Heartbeat, Os};
+use mash_protocol::shared::server::{Identity, enrollment};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, PoisonError};
 

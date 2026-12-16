@@ -5,9 +5,9 @@ use axum::{
     extract::{Extension, Request, State},
 };
 use futures_util::FutureExt;
-use mash_app::shared::activity::{Kind, Phase, Unit};
-use mash_app::silver::ingestion::{MAX_COMMAND_BYTES, Receipt, Upload};
 use mash_model::AppError;
+use mash_protocol::shared::activity::{Kind, Phase, Unit};
+use mash_silver::ingestion::{MAX_COMMAND_BYTES, Receipt, Upload};
 
 pub(super) async fn receive(
     State(app): State<App>,
@@ -36,7 +36,7 @@ pub(super) async fn receive(
         .map_err(|_| {
             AppError::usage("ingestion request exceeds its body limit or could not be read")
         })?;
-        let upload: Upload = mash_app::blocking(move || {
+        let upload: Upload = mash_search::blocking(move || {
             let upload: Upload = serde_json::from_slice(&body)
                 .map_err(|_| AppError::usage("invalid canonical ingestion request"))?;
             upload.validate()?;

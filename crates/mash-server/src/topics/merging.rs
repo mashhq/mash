@@ -5,7 +5,7 @@
 //! is merged for being related. Through the annotator's exchange: a reply
 //! constrained by a schema, checked, corrected once, never retried.
 use crate::annotations::writer::{To, Written, exchange};
-use mash_app::model::Failed;
+use mash_llm::Failed;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -45,7 +45,7 @@ struct DraftGroup {
 }
 
 pub(crate) fn schema() -> schemars::Schema {
-    mash_app::model::schema::strict_for::<MergeDraft>()
+    mash_llm::schema::strict_for::<MergeDraft>()
 }
 
 /// A digest of what subjects are asked: kept with them, whose change

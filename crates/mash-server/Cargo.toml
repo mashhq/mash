@@ -7,14 +7,16 @@ license = "MIT OR Apache-2.0"
 publish = false
 
 [features]
-test-support = ["mash-app/test-support", "mash-model/test-support", "dep:mash-silver"]
+test-support = ["mash-history/test-support", "mash-model/test-support"]
 
 [dependencies]
-mash-app = { path = "../../app" }
 mash-model = { path = "../mash-model" }
+mash-silver = { path = "../mash-silver" }
+mash-storage = { path = "../mash-storage" }
+mash-search = { path = "../mash-search" }
 mash-protocol = { path = "../mash-protocol" }
 mash-history = { path = "../mash-history" }
-mash-silver = { path = "../mash-silver", optional = true }
+mash-llm = { path = "../mash-llm" }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
 axum = { version = "0.8", features = ["ws"] }
 blake3 = "1.8.5"
@@ -36,7 +38,10 @@ hex = "0.4"
 assert_cmd = "2.2.2"
 base64 = "0.22.1"
 tokio-tungstenite = { version = "0.30", default-features = false, features = ["connect", "handshake", "rustls-tls-webpki-roots"] }
-mash-app = { path = "../../app", features = ["test-support"] }
+mash-history = { path = "../mash-history", features = ["test-support"] }
+mash-protocol = { path = "../mash-protocol", features = ["test-support"] }
+mash-search = { path = "../mash-search", features = ["test-support"] }
+mash-storage = { path = "../mash-storage", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 prost = "0.14.4"

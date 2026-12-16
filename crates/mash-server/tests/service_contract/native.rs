@@ -149,9 +149,9 @@ pub(super) async fn seed_chat(
 
 fn search(query: &str) -> protocol::Search {
     protocol::Search {
-        intent: mash_app::views::exact::Intent::ExactMention,
-        match_mode: mash_app::views::matching::Mode::Strict,
-        unit: mash_app::search_results::SearchUnit::Messages,
+        intent: mash_search::views::exact::Intent::ExactMention,
+        match_mode: mash_search::views::matching::Mode::Strict,
+        unit: mash_storage::search_results::SearchUnit::Messages,
         query: query.into(),
         vector_policy: None,
         vector: Vec::new(),
@@ -171,7 +171,7 @@ async fn http_every_provider_preserves_identity_dialogue_and_tool_context() {
     for provider in Provider::ALL {
         seed(&service, *provider, &mut sequence).await;
     }
-    let own: Vec<mash_app::chat_catalog::Chat> = service
+    let own: Vec<mash_storage::chat_catalog::Chat> = service
         .get("catalog", FIRST)
         .await
         .error_for_status()
@@ -180,7 +180,7 @@ async fn http_every_provider_preserves_identity_dialogue_and_tool_context() {
         .await
         .unwrap();
     assert_eq!(own.len(), Provider::ALL.len());
-    let outsider: Vec<mash_app::chat_catalog::Chat> = service
+    let outsider: Vec<mash_storage::chat_catalog::Chat> = service
         .get("catalog", OTHER)
         .await
         .error_for_status()
@@ -194,7 +194,7 @@ async fn http_every_provider_preserves_identity_dialogue_and_tool_context() {
             let mut query = search("providerneedle");
             query.provider = direct.then_some(*provider);
             query.filter =
-                (!direct).then(|| mash_app::search_filter::Filter::Provider(vec![*provider]));
+                (!direct).then(|| mash_storage::search_filter::Filter::Provider(vec![*provider]));
             let found: protocol::Candidates = service.json("search", SECOND, &query).await;
             assert_eq!(found.lexical.len(), 2, "{provider}");
             assert!(found.semantic.is_empty());
@@ -212,7 +212,7 @@ async fn http_every_provider_preserves_identity_dialogue_and_tool_context() {
                     node_id: "first".into(),
                     id: format!("{provider}-tool"),
                     context: 0,
-                    content: mash_app::storage::MessageContent::Canonical,
+                    content: mash_storage::storage::MessageContent::Canonical,
                 },
             )
             .await;

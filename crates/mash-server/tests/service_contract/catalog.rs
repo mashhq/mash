@@ -1,11 +1,11 @@
 //! Catalogue semantics survive service-owned history and provider contributions.
 use super::*;
-use mash_app::chat_catalog::{Direction, Page, Request, Sort};
 use mash_model::provider::Provider;
 use mash_silver::{
     enrichment::{Evidence, Origin, SourceField, TimestampField, TimestampOrigin, Timestamps},
     ingestion::Chat,
 };
+use mash_storage::chat_catalog::{Direction, Page, Request, Sort};
 
 fn timestamp(provider: Provider, created: bool) -> TimestampOrigin {
     let field = match (provider, created) {

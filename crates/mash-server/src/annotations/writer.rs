@@ -10,8 +10,8 @@
 //! lets claims rest on any note item. Version 4 judges the outcome from the
 //! chat's ending, citing the line that shows it, one event a note sentence;
 //! version 5 asks the summary to cite sentences alone.
-use mash_app::model::spend::Meter;
-use mash_app::model::{self, Endpoint, Failed, Limits};
+use mash_llm::spend::Meter;
+use mash_llm::{self as model, Endpoint, Failed, Limits};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
@@ -70,7 +70,7 @@ impl<T> Written<T> {
     }
 }
 
-pub(crate) use mash_app::model::spend::Spent;
+pub(crate) use mash_llm::spend::Spent;
 
 /// Where a pass's requests go and what they may spend: the service, the
 /// meter of the work they belong to, the ceiling on any one reply and the

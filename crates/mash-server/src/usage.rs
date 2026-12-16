@@ -1,7 +1,7 @@
 //! The usage log at the service's door: each history read the service
 //! answers (search, view, a page of a chat, a chat list, a memory list,
 //! lookup or recall) is recorded once, by its route, as one event of
-//! `mash_app::service_usage`.
+//! `mash_history::history::usage`.
 //!
 //! Who asked comes from the credential (the machine) and from optional
 //! headers (`mash_model::caller`); a client that sends none is recorded
@@ -15,9 +15,9 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use axum::Json;
 use axum::extract::{Extension, FromRequestParts, State};
 use axum::http::request::Parts;
-use mash_app::service_usage::{Event, Operation, Outcome, Reference};
-use mash_app::shared::server::configuration::Usage;
+use mash_history::history::usage::{Event, Operation, Outcome, Reference};
 use mash_model::{caller, redaction};
+use mash_protocol::shared::server::configuration::Usage;
 
 use super::{ApiError, App, Identity};
 
@@ -41,7 +41,7 @@ pub(crate) struct Recorder {
 impl Recorder {
     /// Start the writer, unless `settings` turn recording off, and the
     /// retention task, which runs either way so old events still go.
-    pub(crate) fn start(history: mash_app::HistoryStore, settings: Usage) -> Self {
+    pub(crate) fn start(history: mash_history::history::HistoryStore, settings: Usage) -> Self {
         let pruning = history.clone();
         tokio::spawn(async move {
             tokio::time::sleep(PRUNE_FIRST).await;
@@ -89,7 +89,7 @@ impl Recorder {
 }
 
 /// Delete everything older than the retention, a bounded batch at a time.
-async fn prune(history: &mash_app::HistoryStore, retention_ms: i64) {
+async fn prune(history: &mash_history::history::HistoryStore, retention_ms: i64) {
     let cutoff = now_ms().saturating_sub(retention_ms);
     loop {
         match history.prune_usage(cutoff, PRUNE_BATCH).await {
@@ -227,7 +227,7 @@ impl Asking {
                 Vec::new(),
             ),
         };
-        results.truncate(mash_app::service_usage::MAX_REFERENCES);
+        results.truncate(mash_history::history::usage::MAX_REFERENCES);
         read.named.append(&mut results);
         masked(&mut read.parameters);
         app.usage.submit(Event {
@@ -264,7 +264,8 @@ impl Asking {
         outcome: Outcome,
         result_count: Option<u64>,
     ) {
-        read.named.truncate(mash_app::service_usage::MAX_REFERENCES);
+        read.named
+            .truncate(mash_history::history::usage::MAX_REFERENCES);
         masked(&mut read.parameters);
         app.usage.submit(Event {
             group_id: identity.group_id.clone(),

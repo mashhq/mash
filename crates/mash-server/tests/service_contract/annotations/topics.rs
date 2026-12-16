@@ -7,8 +7,8 @@
 //! names it again and nothing else. The chats' choice subjects, spelled
 //! differently, are merged into subjects the same way.
 use super::*;
-use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
-use mash_app::shared::protocol::topics::{Request, Topics};
+use mash_history::history::analytics::{Limits, Query, ResultSet, Scalar};
+use mash_protocol::shared::protocol::topics::{Request, Topics};
 use std::collections::BTreeMap;
 
 async fn topics(service: &Service) -> Topics {
@@ -144,11 +144,11 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
 
     // Forgetting a chat whose phrases the name was shown clears it; a run
     // with nothing to annotate names the topic again.
-    let forgotten: mash_app::shared::protocol::ForgetResult = service
+    let forgotten: mash_protocol::shared::protocol::ForgetResult = service
         .json(
             "forget",
             FIRST,
-            &mash_app::shared::protocol::Forget {
+            &mash_protocol::shared::protocol::Forget {
                 id: "alpha".into(),
                 node_id: None,
             },

@@ -7,10 +7,10 @@
 //! reasoning, which the service's configuration sets: a client's
 //! `reasoning_effort` or `OpenRouter` `reasoning` is replaced by what the
 //! configuration names, in the field the upstream takes, or removed.
-use mash_app::config::ReasoningEffort;
-use mash_app::shared::protocol::assistant::{Dialect, offered};
-use mash_app::shared::server::configuration::Assistant;
 use mash_model::AppError;
+use mash_protocol::shared::protocol::assistant::{Dialect, offered};
+use mash_protocol::shared::server::configuration::Assistant;
+use mash_search::config::ReasoningEffort;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 

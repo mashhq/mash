@@ -7,9 +7,11 @@ use axum::Json;
 use axum::extract::State;
 use axum::extract::rejection::JsonRejection;
 use axum::http::StatusCode;
-use mash_app::shared::join::{CheckAnswer, CheckRequest, Published, RedeemAnswer, RedeemRequest};
-use mash_app::shared::server::{configuration, enrollment};
 use mash_model::AppError;
+use mash_protocol::shared::join::{
+    CheckAnswer, CheckRequest, Published, RedeemAnswer, RedeemRequest,
+};
+use mash_protocol::shared::server::{configuration, enrollment};
 
 use super::{ApiError, App, json};
 
@@ -115,7 +117,7 @@ pub(crate) async fn redeem(
             AppError::shared("the server must restart before machines can join this group"),
         ));
     }
-    let outcome = mash_app::blocking(move || {
+    let outcome = mash_search::blocking(move || {
         enrollment::update(&path, |added| {
             Ok(enrollment::redeem(added, &secret, &token_hash, now))
         })

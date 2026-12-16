@@ -2,13 +2,13 @@
 #![recursion_limit = "256"]
 
 // Silver canonical history and the vocabulary used by native adapters.
-pub mod openapi;
 pub use mash_history::history::HistoryStore;
 pub use mash_history::history::analytics;
-pub use mash_history::history::schema_version as postgres_schema_version;
 /// The service's usage log of history reads (the local one is [`usage`]).
 pub use mash_history::history::usage as service_usage;
 pub use mash_model::{message_context, provider, role, tools};
+pub use mash_protocol::POSTGRES_SCHEMA;
+pub use mash_protocol::openapi;
 pub use mash_silver as silver;
 pub use mash_storage::silver_query;
 /// The history database's statement statistics, for the operator.

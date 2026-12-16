@@ -45,7 +45,7 @@ const RECORD_ICONS: u32 = 2;
 /// it. A request that named no client is served as this build's own.
 pub(crate) fn fit_records<'a>(
     client: Option<&Client>,
-    bodies: impl IntoIterator<Item = &'a mut mash_app::records::Body>,
+    bodies: impl IntoIterator<Item = &'a mut mash_storage::records::Body>,
 ) {
     if client.is_some_and(|client| client.protocol < RECORD_ICONS) {
         for body in bodies {
@@ -62,7 +62,7 @@ const CHAT_PROJECTS: u32 = 2;
 /// a client too old to read them.
 pub(crate) fn fit_chats<'a>(
     client: Option<&Client>,
-    chats: impl IntoIterator<Item = &'a mut mash_app::chat_catalog::Chat>,
+    chats: impl IntoIterator<Item = &'a mut mash_storage::chat_catalog::Chat>,
 ) {
     for chat in chats {
         if client.is_some_and(|client| client.protocol < 5) {
@@ -76,7 +76,10 @@ pub(crate) fn fit_chats<'a>(
     }
 }
 
-pub(crate) fn fit_messages(client: Option<&Client>, messages: &mut [mash_app::storage::Message]) {
+pub(crate) fn fit_messages(
+    client: Option<&Client>,
+    messages: &mut [mash_storage::storage::Message],
+) {
     if client.is_some_and(|client| client.protocol < 5) {
         for message in messages {
             message.source = None;
@@ -86,7 +89,7 @@ pub(crate) fn fit_messages(client: Option<&Client>, messages: &mut [mash_app::st
 
 pub(crate) fn fit_candidates(
     client: Option<&Client>,
-    candidates: &mut mash_app::shared::protocol::Candidates,
+    candidates: &mut mash_protocol::shared::protocol::Candidates,
 ) {
     if client.is_some_and(|client| client.protocol < 5) {
         for hit in candidates
@@ -137,7 +140,7 @@ pub(crate) async fn negotiate(mut request: Request, next: Next) -> Response {
 /// Analytical chat rows also deny unknown fields in protocol 1.
 pub(crate) fn fit_analytics_chats(
     client: Option<&Client>,
-    chats: &mut [mash_app::analytics::Chat],
+    chats: &mut [mash_history::history::analytics::Chat],
 ) {
     if client.is_some_and(|client| client.protocol < CHAT_PROJECTS) {
         for chat in chats {
@@ -149,7 +152,10 @@ pub(crate) fn fit_analytics_chats(
 
 /// A result's coverage of derived fields is new in protocol 5; older
 /// clients deny the unknown field.
-pub(crate) fn fit_result(client: Option<&Client>, result: &mut mash_app::analytics::ResultSet) {
+pub(crate) fn fit_result(
+    client: Option<&Client>,
+    result: &mut mash_history::history::analytics::ResultSet,
+) {
     if client.is_some_and(|client| client.protocol < 5) {
         result.provenance.coverage.clear();
     }
@@ -170,7 +176,7 @@ mod tests {
                 "executed_at":"", "scope":null, "excluded_undated_messages":0,
                 "coverage":[{"field":"sessions", "chats":2, "current":1, "missing":1}]}});
         for (protocol, kept) in [(4, false), (5, true)] {
-            let mut result: mash_app::analytics::ResultSet =
+            let mut result: mash_history::history::analytics::ResultSet =
                 serde_json::from_value(value.clone()).unwrap();
             let client = Client {
                 protocol,
@@ -186,7 +192,7 @@ mod tests {
     fn older_clients_do_not_receive_message_source_fields() {
         let value = serde_json::json!({"id":"m", "ordinal":0, "role":"user", "content":"hello",
             "created_at":null, "source":{"source_message_id":"M1"}});
-        let message: mash_app::storage::Message = serde_json::from_value(value).unwrap();
+        let message: mash_storage::storage::Message = serde_json::from_value(value).unwrap();
         let old = Client {
             protocol: 4,
             version: None,
@@ -204,13 +210,13 @@ mod tests {
     #[test]
     fn chat_references_are_only_sent_to_clients_that_read_them() {
         use mash_model::references::{Kind, Reference, Relation};
-        let chat = mash_app::chat_catalog::Chat {
+        let chat = mash_storage::chat_catalog::Chat {
             chat_id: "chat".into(),
             first_message_id: None,
             subagents: 0,
             provider: mash_model::provider::Provider::Codex,
             node_id: "node".into(),
-            metadata: mash_app::search_results::ChatMetadata::default(),
+            metadata: mash_storage::search_results::ChatMetadata::default(),
             references: vec![Reference {
                 message_id: "message".into(),
                 kind: Kind::Commit,
@@ -236,13 +242,14 @@ mod tests {
 
     #[test]
     fn analytical_project_fields_are_only_sent_to_clients_that_read_them() {
-        let chat: mash_app::analytics::Chat = serde_json::from_value(serde_json::json!({
-            "source_id": "node", "id": "chat", "agent": "codex", "title": null,
-            "project": "/src/project", "repository": "owner/project",
-            "project_key": "github.com/owner/project", "project_name": "Project",
-            "started_at": null, "updated_at": null
-        }))
-        .unwrap();
+        let chat: mash_history::history::analytics::Chat =
+            serde_json::from_value(serde_json::json!({
+                "source_id": "node", "id": "chat", "agent": "codex", "title": null,
+                "project": "/src/project", "repository": "owner/project",
+                "project_key": "github.com/owner/project", "project_name": "Project",
+                "started_at": null, "updated_at": null
+            }))
+            .unwrap();
         for protocol in [1, 2] {
             let mut rows = [chat.clone()];
             super::fit_analytics_chats(
@@ -262,7 +269,7 @@ mod tests {
 
     #[test]
     fn a_records_icon_is_left_out_for_clients_that_would_refuse_it() {
-        let body = || -> mash_app::records::Body {
+        let body = || -> mash_storage::records::Body {
             serde_json::from_value(serde_json::json!({
                 "statement": "Deploy from main", "review": "established",
                 "details": {"kind": "note", "state": "active"}, "effective_at": null,
@@ -290,7 +297,7 @@ mod tests {
         };
         super::fit_records(Some(&client), &mut old);
         assert_eq!(
-            mash_app::records::Body {
+            mash_storage::records::Body {
                 icon: body().icon,
                 ..old[0].clone()
             },

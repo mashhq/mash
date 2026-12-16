@@ -1,6 +1,6 @@
 //! Administration and live credential changes through the production process.
 use super::fixture::{FIRST, OTHER};
-use mash_app::shared::server::{admin, enrollment};
+use mash_protocol::shared::server::{admin, enrollment};
 use reqwest::StatusCode;
 use serde_json::{Value, json};
 
@@ -373,8 +373,8 @@ async fn a_removed_machine_is_told_and_a_redeemed_string_cannot_be_replayed() {
             json!({"group_id": service.group, "node_id": "desk"}),
         )
         .await;
-    let join = mash_app::shared::join::Join::decode(added["join"].as_str().unwrap()).unwrap();
-    let mash_app::shared::join::Credential::Secret(secret) = join.credential else {
+    let join = mash_protocol::shared::join::Join::decode(added["join"].as_str().unwrap()).unwrap();
+    let mash_protocol::shared::join::Credential::Secret(secret) = join.credential else {
         panic!("a current string carries a secret");
     };
     let token = enrollment::secret().unwrap();

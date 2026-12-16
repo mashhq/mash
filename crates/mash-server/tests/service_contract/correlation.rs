@@ -1,5 +1,5 @@
 use super::*;
-use mash_app::observability::http::{HEADER, TraceId};
+use mash_search::observability::http::{HEADER, TraceId};
 use serde::Deserialize;
 use std::collections::HashSet;
 use tracing::instrument::WithSubscriber;
@@ -27,7 +27,7 @@ struct TraceSpan {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata() {
-    let (bytes, dispatcher) = mash_app::observability::test_support::capture();
+    let (bytes, dispatcher) = mash_search::observability::test_support::capture();
     let service = Service::traced();
     let url = format!("{}/v1/missing?query-canary", service.url());
     let client = reqwest::Client::builder()
@@ -35,9 +35,9 @@ async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata()
         .build()
         .unwrap();
     let call = |token| {
-        mash_app::shared::client::response::<serde_json::Value>(
+        mash_protocol::shared::client::response::<serde_json::Value>(
             client.get(&url).bearer_auth(token),
-            mash_app::shared::client::Endpoint::Freshness,
+            mash_protocol::shared::client::Endpoint::Freshness,
         )
         .with_subscriber(dispatcher.clone())
     };
@@ -47,9 +47,9 @@ async fn concurrent_http_calls_correlate_failures_and_bound_untrusted_metadata()
 
     // Disabled client tracing sends no ID: the tracing server creates its own.
     assert!(
-        mash_app::shared::client::response::<serde_json::Value>(
+        mash_protocol::shared::client::response::<serde_json::Value>(
             client.get(&url).bearer_auth(FIRST),
-            mash_app::shared::client::Endpoint::Freshness,
+            mash_protocol::shared::client::Endpoint::Freshness,
         )
         .with_subscriber(tracing::subscriber::NoSubscriber::default())
         .await

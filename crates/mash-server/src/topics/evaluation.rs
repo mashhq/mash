@@ -17,8 +17,8 @@ use super::embed::Embedder;
 use super::merging::{Merged, ToMerge};
 use super::naming::{self, Group, Name, ToGroup, ToName};
 use crate::annotations::writer::To;
-use mash_app::model::Endpoint;
-use mash_app::topic_history::PhraseKey;
+use mash_history::history::PhraseKey;
+use mash_llm::Endpoint;
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -89,7 +89,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         serde_json::from_str(&std::fs::read_to_string(dir.join("phrases.json")).unwrap()).unwrap();
     let embedder = Embedder::of(
         Some(std::path::Path::new(&models)),
-        &mash_app::config::Embeddings::default(),
+        &mash_search::config::Embeddings::default(),
     )
     .unwrap();
     let (mut kept, mut held) = (Vec::new(), Vec::new());
@@ -128,11 +128,12 @@ async fn planted_topics_are_recovered_with_the_search_model() {
             base_url: &service.base_url,
             token: &service.token,
             model: &service.model,
-            reasoning: mash_app::config::Reasoning::default(),
+            reasoning: mash_search::config::Reasoning::default(),
         },
         meter: None,
         max_reply_tokens: 8_000,
-        reasoning_headroom: mash_app::shared::server::configuration::DEFAULT_REASONING_HEADROOM,
+        reasoning_headroom:
+            mash_protocol::shared::server::configuration::DEFAULT_REASONING_HEADROOM,
     });
     let steps = Steps {
         embed: |texts: Vec<String>| embedder.embed(texts),
@@ -196,7 +197,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         .await
         .unwrap();
     let elapsed = started.elapsed().as_millis();
-    let by_id: HashMap<&str, &mash_app::topic_history::TopicRow> =
+    let by_id: HashMap<&str, &mash_history::history::TopicRow> =
         built.topics.iter().map(|t| (t.id.as_str(), t)).collect();
     let rows: Vec<Value> = built
         .placements
@@ -218,7 +219,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         .embed(held.iter().map(|k| k.phrase.clone()).collect())
         .await
         .unwrap();
-    let bases: Vec<&mash_app::topic_history::TopicRow> =
+    let bases: Vec<&mash_history::history::TopicRow> =
         built.topics.iter().filter(|t| t.level == 0).collect();
     let held_rows: Vec<Value> = held
         .iter()

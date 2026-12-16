@@ -2,7 +2,7 @@
 //! dialogue, with the person's last requests among them, each long line
 //! kept at its start and its end, where an agent's report says what was
 //! done. The outcome is judged from these and cites the one that shows it.
-use mash_app::shared::protocol::annotations::{Line, Speaker};
+use mash_protocol::shared::protocol::annotations::{Line, Speaker};
 
 /// Lines of the ending at most, the person's requests included.
 pub(crate) const LINES: usize = 10;

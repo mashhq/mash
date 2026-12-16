@@ -6,7 +6,7 @@ use super::window::{Client, fit_records};
 use super::{ApiError, App, Identity, json, protocol};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::service_usage::{Operation, Reference};
+use mash_history::history::usage::{Operation, Reference};
 use mash_model::AppError;
 
 pub(super) async fn list_records(

@@ -154,7 +154,7 @@ async fn http_subagent_markers_filter_search_and_source_replacement() {
     let people = chats(&service, true, true).await;
     assert_eq!(people.as_array().unwrap().len(), 2);
     assert!(chat(&people, "child").get("subagent").is_none());
-    let parent: mash_app::chat_catalog::Chat =
+    let parent: mash_storage::chat_catalog::Chat =
         serde_json::from_value(chat(&people, "parent").clone()).unwrap();
     assert_eq!(parent.subagents, 0);
     service.cleanup().await;

@@ -5,7 +5,7 @@ use super::super::cluster;
 use super::super::naming::{Group, Name, ToGroup};
 use super::identity::{Ids, seed, stable};
 use super::{Halt, MERGE, NEIGHBOURHOOD, Node, Steps};
-use mash_app::topic_history::TopicRow;
+use mash_history::history::TopicRow;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 

@@ -27,9 +27,9 @@
 //! at a time.
 use super::{Active, Service, plan::Planned, writer};
 use crate::{App, Identity};
-use mash_app::model::Endpoint;
-use mash_app::model::spend::Meter;
-use mash_app::shared::protocol::annotations::{ChatRef, Run, RunState};
+use mash_llm::Endpoint;
+use mash_llm::spend::Meter;
+use mash_protocol::shared::protocol::annotations::{ChatRef, Run, RunState};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -283,7 +283,7 @@ async fn one(shared: &Shared, chat: &ChatRef) {
         Done::Kept(state) => {
             shared.failures.store(0, Ordering::SeqCst);
             shared.record(|run| match state {
-                mash_app::shared::protocol::annotations::State::Excluded => run.excluded += 1,
+                mash_protocol::shared::protocol::annotations::State::Excluded => run.excluded += 1,
                 _ => run.done += 1,
             });
         }

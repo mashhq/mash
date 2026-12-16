@@ -7,9 +7,9 @@
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::analytics::{self, Scalar};
-use mash_app::shared::protocol::topics::{Request, Subject, Topic, Topics};
-use mash_app::topic_history::TopicKind;
+use mash_history::history::TopicKind;
+use mash_history::history::analytics::{self, Scalar};
+use mash_protocol::shared::protocol::topics::{Request, Subject, Topic, Topics};
 use std::collections::BTreeMap;
 
 pub(crate) mod build;

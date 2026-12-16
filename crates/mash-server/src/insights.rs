@@ -9,9 +9,9 @@ use axum::{
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
     response::{IntoResponse, Response},
 };
-use mash_app::core::insights::forget::Forgot;
-use mash_app::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
 use mash_model::AppError;
+use mash_protocol::insights::forget::Forgot;
+use mash_protocol::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
 use std::time::Duration;
 
 /// The largest request a runtime accepts, as for a local runtime's input.
@@ -100,7 +100,7 @@ impl Runtime {
     /// A forgotten memory record is treated the same way: the copies are the
     /// months written with it, and every kept copy of a month's facts.
     pub(super) async fn forget_reflections(&self, group: &str, forgot: Forgot<'_>) -> Option<u64> {
-        use mash_app::core::insights::forget;
+        use mash_protocol::insights::forget;
         let body = forget::encoded(forgot).ok()?;
         let answer = tokio::time::timeout(
             Duration::from_millis(u64::from(forget::TIMEOUT_MS)),
@@ -295,7 +295,7 @@ mod tests {
             assert_eq!(seen[0].0, blake3::hash(b"personal").to_hex().as_str());
             assert_eq!(
                 seen[0].2.as_bytes(),
-                mash_app::core::insights::forget::encoded(Forgot::Chat("chat-1")).unwrap()
+                mash_protocol::insights::forget::encoded(Forgot::Chat("chat-1")).unwrap()
             );
         }
         // A forgotten memory record is named the same way.

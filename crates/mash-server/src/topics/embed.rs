@@ -3,8 +3,8 @@
 //! its configured remote worker. Nothing is downloaded; without either,
 //! topics are not grouped and the service says why.
 use super::build::Halt;
-use mash_app::config::Embeddings;
-use mash_app::semantic::{LoadedIndexer, Models};
+use mash_search::config::Embeddings;
+use mash_search::semantic::{LoadedIndexer, Models};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -52,7 +52,7 @@ impl Embedder {
     pub(crate) fn recipe() -> String {
         format!(
             "{}:topic-phrase:v1",
-            mash_app::semantic::SHARED_EMBEDDING_GENERATION
+            mash_search::semantic::SHARED_EMBEDDING_GENERATION
         )
     }
 
@@ -68,8 +68,8 @@ impl Embedder {
                     loaded,
                 } => {
                     let mut pool = loaded.lock().await;
-                    let mut build = mash_app::views::shared::Build::default();
-                    mash_app::views::shared::embed_texts(
+                    let mut build = mash_search::views::shared::Build::default();
+                    mash_search::views::shared::embed_texts(
                         models,
                         &mut pool,
                         &refs,
@@ -85,7 +85,7 @@ impl Embedder {
                     })?
                 }
                 Self::Remote(execution) => {
-                    let client = mash_app::semantic::remote::Client::new(execution)
+                    let client = mash_search::semantic::remote::Client::new(execution)
                         .map_err(|error| Halt(error.error.message))?;
                     client
                         .embed(&refs)

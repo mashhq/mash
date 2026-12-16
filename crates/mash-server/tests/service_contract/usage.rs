@@ -7,7 +7,7 @@
 //! An analytics request is recorded by what it read and its window, never
 //! its text; it names no chat, so a forget keeps it.
 use super::*;
-use mash_app::analytics::{Limits, Query, ResultSet, Scalar};
+use mash_history::history::analytics::{Limits, Query, ResultSet, Scalar};
 use mash_model::caller::{
     CALL_HEADER, CLIENT_HEADER, CLIENT_VERSION_HEADER, KIND_HEADER, SESSION_HEADER,
 };
@@ -44,7 +44,7 @@ async fn events(service: &Service, expected: usize) -> Vec<Vec<Scalar>> {
 /// The three reads, as the log records them: the older client's search
 /// without a caller, the named chat page, and the unreadable caller's list.
 fn recorded() -> Vec<Vec<Scalar>> {
-    let version = text(mash_app::shared::client::window::VERSION);
+    let version = text(mash_protocol::shared::client::window::VERSION);
     vec![
         vec![
             text("search"),
@@ -207,7 +207,7 @@ async fn http_usage_log_records_every_client_and_forgets_with_the_chat() {
 #[tokio::test]
 #[ignore = "requires current server binary and disposable PostgreSQL/Qdrant"]
 async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
-    use mash_app::records::{self, Scope, recall};
+    use mash_storage::records::{self, Scope, recall};
     let service = Service::start();
     ingestion::seed(&service).await;
     // The first machine saves a personal record; the second recalls it.
@@ -296,8 +296,11 @@ async fn http_usage_log_names_the_machine_that_saved_a_recalled_record() {
 }
 
 /// Listing the index is recorded in the usage log but reads no record.
-async fn index_listing_is_no_read(service: &Service, request: mash_app::records::recall::Request) {
-    use mash_app::records::recall;
+async fn index_listing_is_no_read(
+    service: &Service,
+    request: mash_storage::records::recall::Request,
+) {
+    use mash_storage::records::recall;
     // Listing the index, as `mash status` does, is recorded but asks for no
     // record: it adds no read to the signal and is not a miss.
     let index = recall::Request {

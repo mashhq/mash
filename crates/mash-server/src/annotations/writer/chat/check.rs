@@ -3,12 +3,12 @@
 //! sentences, specific topics, and every chapter named once.
 use super::{ChatWritten, Draft, DraftOutcome, MIN_TOPICS, Noted, SUGGESTED, listed};
 use crate::annotations::writer::{ending, plain, quote, stray, unfinished};
-use mash_app::shared::protocol::annotations::{
+use mash_history::store::{check_chain, check_summary, summary_text};
+use mash_protocol::shared::protocol::annotations::{
     ChapterNote, Claim, Dialogue, Fact, ItemKind, Line, MAX_CHOICES, MAX_FRICTION, MAX_TOPICS,
     Speaker, SummarySentence,
 };
-use mash_app::shared::protocol::chapters::check_names;
-use mash_app::shared::server::store::{check_chain, check_summary, summary_text};
+use mash_protocol::shared::protocol::chapters::check_names;
 use std::collections::{HashMap, HashSet};
 /// The reply as facts (goal, outcome, friction, choices, topics) with the
 /// summary and titles; or every problem with it, one a line.

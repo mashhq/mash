@@ -6,8 +6,8 @@
 //! friction moments and choices are chosen from the notes' own, so a
 //! duplicate may be dropped but nothing new added.
 use super::{To, Written, ending, exchange};
-use mash_app::model::Failed;
-use mash_app::shared::protocol::annotations::{
+use mash_llm::Failed;
+use mash_protocol::shared::protocol::annotations::{
     ChapterNote, Fact, Goal, ItemKind, Line, NoteItem, Outcome, SummarySentence,
 };
 use schemars::JsonSchema;
@@ -124,7 +124,7 @@ struct DraftTopic {
 
 /// The reply's schema, as the service is asked to follow it.
 pub(crate) fn schema() -> schemars::Schema {
-    mash_app::model::schema::strict_for::<Draft>()
+    mash_llm::schema::strict_for::<Draft>()
 }
 
 /// What passed: the chat's facts, its summary's sentences with the note

@@ -2,9 +2,9 @@
 //! and retire what one published. Each exits without serving.
 use std::path::Path;
 
-use mash_app::shared::server::{configuration, enrollment};
 use mash_history::store;
 use mash_model::AppError;
+use mash_protocol::shared::server::{configuration, enrollment};
 
 /// Delete everything one configured node published, then exit without
 /// serving. The node's machine can publish afresh afterwards, from any local
@@ -80,7 +80,7 @@ pub(crate) async fn mint(path: &Path, node: &str, api_url: &str) -> Result<Strin
 /// a running server accepts it within a second.
 pub fn add_admin(path: &Path, name: &str) -> Result<(), AppError> {
     let key = enrollment::update(path, |added| {
-        mash_app::shared::server::admin::create(added, name, enrollment::now())
+        mash_protocol::shared::server::admin::create(added, name, enrollment::now())
     })?;
     crate::write_json(
         &mut std::io::stdout(),
@@ -95,7 +95,7 @@ pub fn add_admin(path: &Path, name: &str) -> Result<(), AppError> {
 /// Stop accepting an admin key.
 pub fn revoke_admin(path: &Path, name: &str) -> Result<(), AppError> {
     enrollment::update(path, |added| {
-        mash_app::shared::server::admin::revoke(added, name)
+        mash_protocol::shared::server::admin::revoke(added, name)
     })?;
     crate::write_json(
         &mut std::io::stdout(),

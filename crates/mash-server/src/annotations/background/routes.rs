@@ -7,8 +7,8 @@ use crate::annotations::{plan, writer};
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::shared::protocol::annotations::Selection;
-use mash_app::shared::protocol::annotations::background::{
+use mash_protocol::shared::protocol::annotations::Selection;
+use mash_protocol::shared::protocol::annotations::background::{
     Change, Estimate, Exclusion, ExclusionKind, PausedBy, Request, State as Stand, Status,
 };
 use std::sync::atomic::Ordering;
@@ -107,8 +107,8 @@ pub(crate) async fn status_of(app: &App, identity: &Identity) -> Result<Status, 
 /// What a version and its limits are approved under: a change of either
 /// needs a new approval.
 fn token(
-    config: &mash_app::shared::server::configuration::Annotation,
-    background: mash_app::config::Background,
+    config: &mash_protocol::shared::server::configuration::Annotation,
+    background: mash_search::config::Background,
 ) -> String {
     blake3::hash(
         format!(

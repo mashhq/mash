@@ -1,8 +1,8 @@
 //! Branch ancestry and bounded canonical/projection reads use the same service.
 use super::*;
-use mash_app::storage::MessageContent;
 use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
 use mash_silver::NormalizedMessage;
+use mash_storage::storage::MessageContent;
 
 fn row(
     ordinal: i64,

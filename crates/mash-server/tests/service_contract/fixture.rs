@@ -1,4 +1,4 @@
-use mash_app::shared::protocol::HistoryWindow;
+use mash_protocol::shared::protocol::HistoryWindow;
 use mash_silver::ingestion::{Receipt, Upload};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
@@ -256,7 +256,7 @@ impl Service {
         self.json(
             "chat",
             token,
-            &mash_app::shared::protocol::ChatPage {
+            &mash_protocol::shared::protocol::ChatPage {
                 node_id: "first".into(),
                 chat_id: "conversation".into(),
                 offset,
@@ -300,6 +300,6 @@ impl Drop for Service {
 /// before protocol versions.
 pub(super) fn client_headers() -> reqwest::header::HeaderMap {
     let mut headers = reqwest::header::HeaderMap::new();
-    mash_app::shared::client::window::insert(&mut headers);
+    mash_protocol::shared::client::window::insert(&mut headers);
     headers
 }

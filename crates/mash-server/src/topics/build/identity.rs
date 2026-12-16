@@ -1,7 +1,7 @@
 //! Which topics of a rebuild keep an earlier topic's id, new ids for the
 //! rest, and the levels written out as rows.
 use super::Node;
-use mash_app::topic_history::TopicRow;
+use mash_history::history::TopicRow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The id of each new topic: an earlier topic's when the new one holds at

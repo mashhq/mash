@@ -44,7 +44,7 @@ pub(super) fn version_info(arguments: &[OsString]) -> Option<Response> {
         .then_some(Response::Version {
             version: env!("CARGO_PKG_VERSION"),
             build: mash_app::build_revision(),
-            postgres_schema: mash_app::postgres_schema_version(),
+            postgres_schema: mash_app::POSTGRES_SCHEMA,
             record_citations: ["message_id", "session_id"],
             session_citations: ["claude-code", "codex", "copilot"],
         })

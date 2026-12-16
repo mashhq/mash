@@ -218,7 +218,7 @@ async fn http_history_windows_group_scope_and_forget() {
                 node_id: "first".into(),
                 id: "answer".into(),
                 context: 0,
-                content: mash_app::storage::MessageContent::Canonical,
+                content: mash_storage::storage::MessageContent::Canonical,
             },
         )
         .await;

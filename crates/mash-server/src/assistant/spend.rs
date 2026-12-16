@@ -7,9 +7,9 @@
 //! hold released; a reply that reports nothing is counted as its input.
 use super::{Gateway, Service};
 use crate::{App, AppError, Identity};
-use mash_app::model::spend::{self, Spent};
-use mash_app::model::{Reported, Used, pricing::Pricing};
-use mash_app::model_history::{ModelRequest, RunTotals};
+use mash_history::history::{ModelRequest, RunTotals};
+use mash_llm::spend::{self, Spent};
+use mash_llm::{Reported, Used, pricing::Pricing};
 
 /// Tokens a request in flight holds back from its group's limits.
 pub(super) struct Hold {
@@ -108,8 +108,7 @@ impl Ledger {
         });
         let pricing = if spent.uncharged_requests > 0 {
             let config = &self.service.config;
-            mash_app::model::pricing::cached(&config.base_url, &self.service.token, &self.model)
-                .await
+            mash_llm::pricing::cached(&config.base_url, &self.service.token, &self.model).await
         } else {
             None
         };

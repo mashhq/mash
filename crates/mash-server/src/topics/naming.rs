@@ -9,7 +9,7 @@
 //! afterwards. Each request goes through the annotator's exchange: a reply
 //! constrained by a schema, checked, corrected once, never retried.
 use crate::annotations::writer::{To, Written, exchange};
-use mash_app::model::Failed;
+use mash_llm::Failed;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -85,11 +85,11 @@ struct DraftGroup {
 }
 
 pub(crate) fn naming_schema() -> schemars::Schema {
-    mash_app::model::schema::strict_for::<NamingDraft>()
+    mash_llm::schema::strict_for::<NamingDraft>()
 }
 
 pub(crate) fn grouping_schema() -> schemars::Schema {
-    mash_app::model::schema::strict_for::<GroupingDraft>()
+    mash_llm::schema::strict_for::<GroupingDraft>()
 }
 
 /// A digest of what topics are asked: kept with the hierarchy, whose

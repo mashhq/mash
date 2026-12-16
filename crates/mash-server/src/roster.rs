@@ -16,8 +16,8 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
-use mash_app::shared::server::{Identity, configuration, enrollment, status};
 use mash_model::AppError;
+use mash_protocol::shared::server::{Identity, configuration, enrollment, status};
 
 use super::App;
 
@@ -142,7 +142,7 @@ impl Live {
 pub(crate) async fn refresh(app: &App, live: &Live, force: bool) -> Result<(), AppError> {
     let mut applied = live.applied.lock().await;
     let path = live.configuration.clone();
-    let text = mash_app::blocking(move || Ok(status::nodes_text(&path))).await?;
+    let text = mash_search::blocking(move || Ok(status::nodes_text(&path))).await?;
     if !force && applied.as_deref() == Some(text.as_str()) {
         return Ok(());
     }
@@ -164,7 +164,7 @@ pub(crate) async fn refresh(app: &App, live: &Live, force: bool) -> Result<(), A
         .iter()
         .filter_map(|revoked| blake3::Hash::from_hex(&revoked.hash).ok())
         .collect();
-    let admins = mash_app::shared::server::admin::hashes(configuration::added(&config))
+    let admins = mash_protocol::shared::server::admin::hashes(configuration::added(&config))
         .into_iter()
         .collect();
     app.nodes.set(Roster {
@@ -191,7 +191,7 @@ async fn delete(app: &App, live: &Live, group_id: &str, node_id: &str) -> Result
     app.store.retire(&identity).await?;
     let path = live.configuration.clone();
     let (group, node) = (group_id.to_owned(), node_id.to_owned());
-    mash_app::blocking(move || {
+    mash_search::blocking(move || {
         enrollment::update(&path, |added| {
             enrollment::forget(added, &group, &node);
             Ok(())
@@ -258,7 +258,7 @@ async fn write_status(
         problem,
     };
     let path = live.configuration.clone();
-    mash_app::blocking(move || status::write(&path, &report)).await
+    mash_search::blocking(move || status::write(&path, &report)).await
 }
 
 /// Follow the file for as long as the server runs: apply changes within a
@@ -283,7 +283,7 @@ pub(crate) fn spawn_watch(app: App, live: Arc<Live>) -> tokio::task::JoinHandle<
                     ..status::read(&live.configuration).unwrap_or_default()
                 };
                 let path = live.configuration.clone();
-                let _ = mash_app::blocking(move || status::write(&path, &report)).await;
+                let _ = mash_search::blocking(move || status::write(&path, &report)).await;
             }
         }
     })

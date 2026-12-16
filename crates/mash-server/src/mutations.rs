@@ -5,13 +5,13 @@ use axum::{
     extract::{Extension, Request, State},
 };
 use futures_util::FutureExt;
-use mash_app::core::insights::forget::Forgot;
-use mash_app::shared::{
+use mash_history::store::Store;
+use mash_model::AppError;
+use mash_protocol::insights::forget::Forgot;
+use mash_protocol::shared::{
     activity::{Kind, Phase, Unit},
     protocol,
 };
-use mash_history::store::Store;
-use mash_model::AppError;
 use serde::de::DeserializeOwned;
 use std::future::Future;
 
@@ -43,7 +43,7 @@ where
         .await
         .map_err(|_| AppError::usage("mutation upload timed out"))?
         .map_err(|_| AppError::usage("mutation request exceeds 4 MiB or could not be read"))?;
-        let input = mash_app::blocking(move || {
+        let input = mash_search::blocking(move || {
             serde_json::from_slice::<Input>(&body)
                 .map_err(|_| AppError::usage("invalid canonical mutation request"))
         })

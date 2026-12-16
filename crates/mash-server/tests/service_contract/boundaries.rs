@@ -48,7 +48,7 @@ fn post(service: &RouterService, route: &str) -> reqwest::RequestBuilder {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL/Qdrant"]
 async fn http_memory_preserves_nul_text_in_scope_body_evidence_and_receipts() {
-    use mash_app::records;
+    use mash_storage::records;
     let directory = tempfile::tempdir().unwrap();
     let service = RouterService::start(directory.path()).await;
     let quote = "Please preserve café\0東京 exactly.";

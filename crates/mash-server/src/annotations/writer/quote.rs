@@ -4,8 +4,8 @@
 //! the quote's letters and digits occur in that order in the line, the quote
 //! kept is the line's own span holding them, so every later check finds it
 //! verbatim; a quote whose words differ is left as it was, to be refused.
-use mash_app::records::citation;
-use mash_app::shared::protocol::annotations::QUOTE;
+use mash_protocol::shared::protocol::annotations::QUOTE;
+use mash_storage::records::citation;
 
 /// The span of `line` that `quote` copies, at most [`QUOTE`]'s longest; or
 /// `None` when its words are not the line's.

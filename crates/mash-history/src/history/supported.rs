@@ -70,6 +70,14 @@ mod tests {
     }
 
     #[test]
+    fn clients_report_the_newest_embedded_migration() {
+        assert_eq!(
+            super::super::schema_version(),
+            mash_protocol::POSTGRES_SCHEMA
+        );
+    }
+
+    #[test]
     fn refusals_name_the_versions_the_required_stop_and_what_to_run() {
         let message = earlier(22);
         for expected in [

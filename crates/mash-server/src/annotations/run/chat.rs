@@ -5,10 +5,12 @@
 //! a note. A request that failed is never sent again.
 use super::Shared;
 use super::writer::{self, chapter, chat::ChatWritten, ending};
-use mash_app::model::{Failed, Failure};
-use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, Line, State};
-use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
 use mash_history::store::{FoundChat, KeepAnnotation, KeepNote, current_notes, summary_text};
+use mash_llm::{Failed, Failure};
+use mash_protocol::shared::protocol::annotations::{
+    Annotator, ChapterNote, ChatRef, Fact, Line, State,
+};
+use mash_protocol::shared::protocol::chapters::{ChapterName, ChapterNames};
 
 /// What one chat came to.
 pub(crate) enum Done {
@@ -253,9 +255,9 @@ async fn keep_note(
     shared: &Shared,
     found: &FoundChat,
     chat: &ChatRef,
-    chapter: &mash_app::shared::protocol::chapters::Chapter,
+    chapter: &mash_protocol::shared::protocol::chapters::Chapter,
     prepared: &mash_history::store::PreparedChapter,
-    outcome: Result<&[mash_app::shared::protocol::annotations::NoteItem], &str>,
+    outcome: Result<&[mash_protocol::shared::protocol::annotations::NoteItem], &str>,
     tokens: (Option<u64>, Option<u64>),
 ) -> Result<bool, crate::AppError> {
     shared

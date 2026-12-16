@@ -19,8 +19,8 @@ use super::recipe::{self, needs_rebuild, same_recipe};
 use super::subjects::{self, spelling};
 use crate::annotations::run::Shared;
 use futures_util::StreamExt as _;
-use mash_app::model::Failed;
-use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, StoredTopics, TopicKind};
+use mash_history::history::{HierarchyRow, NewPhrase, PhraseKey, StoredTopics, TopicKind};
+use mash_llm::Failed;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
 
@@ -45,7 +45,7 @@ pub(crate) async fn update(shared: &Shared, rebuild: bool) -> Outcome {
     }
     Outcome {
         message: (!said.is_empty())
-            .then(|| mash_app::shared::protocol::annotations::clip(&said.join(" "), 900)),
+            .then(|| mash_protocol::shared::protocol::annotations::clip(&said.join(" "), 900)),
     }
 }
 
@@ -77,13 +77,13 @@ async fn refresh(shared: &Shared, rebuild: bool, kind: TopicKind) -> Result<Opti
         .phrases
         .iter()
         .filter(|phrase| phrase.recipe == recipe)
-        .map(mash_app::topic_history::StoredPhrase::key)
+        .map(mash_history::history::StoredPhrase::key)
         .collect();
     let wanted_set: HashSet<&PhraseKey> = wanted.iter().collect();
     let remove: Vec<PhraseKey> = stored
         .phrases
         .iter()
-        .map(mash_app::topic_history::StoredPhrase::key)
+        .map(mash_history::history::StoredPhrase::key)
         .filter(|key| !wanted_set.contains(key))
         .collect();
     let add: Vec<&PhraseKey> = wanted.iter().filter(|key| !kept.contains(*key)).collect();

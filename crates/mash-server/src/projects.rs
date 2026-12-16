@@ -6,7 +6,8 @@ use axum::{
     Json,
     extract::{Extension, Request, State, rejection::JsonRejection},
 };
-use mash_app::{projects, shared::activity::Kind};
+use mash_protocol::shared::activity::Kind;
+use mash_storage::projects;
 
 /// The routes for projects and for moving records between them.
 pub(super) fn routes() -> aide::axum::ApiRouter<App> {
@@ -15,7 +16,7 @@ pub(super) fn routes() -> aide::axum::ApiRouter<App> {
         .api_route(
             "/v1/records/move",
             post_with(relocate, |operation| {
-                operation.input::<Json<mash_app::records::moving::Request>>()
+                operation.input::<Json<mash_storage::records::moving::Request>>()
             }),
         )
         .api_route("/v1/projects", post(list))
@@ -73,13 +74,13 @@ async fn relocate(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
     request: Request,
-) -> Result<Json<mash_app::records::moving::Response>, ApiError> {
+) -> Result<Json<mash_storage::records::moving::Response>, ApiError> {
     mutations::run(
         app,
         identity,
         request,
         Kind::Memory,
-        |store, identity, input: mash_app::records::moving::Request| async move {
+        |store, identity, input: mash_storage::records::moving::Request| async move {
             store.move_records(&identity, input).await
         },
     )

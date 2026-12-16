@@ -16,7 +16,8 @@ use axum::Router;
 pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
     use aide::axum::routing::{get, post, post_with};
     use axum::Json;
-    use mash_app::{records, shared::protocol};
+    use mash_protocol::shared::protocol;
+    use mash_storage::records;
     let mut document = aide::openapi::OpenApi {
         info: aide::openapi::Info {
             title: "mash-server".into(),
@@ -65,13 +66,13 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route(
             "/v1/usage/question",
             post_with(super::questions::log, |operation| {
-                operation.input::<Json<mash_app::shared::protocol::questions::QuestionLog>>()
+                operation.input::<Json<mash_protocol::shared::protocol::questions::QuestionLog>>()
             }),
         )
         .api_route(
             "/v1/usage/question/feedback",
             post_with(super::questions::feedback, |operation| {
-                operation.input::<Json<mash_app::shared::protocol::questions::Feedback>>()
+                operation.input::<Json<mash_protocol::shared::protocol::questions::Feedback>>()
             }),
         )
         .api_route(
@@ -114,13 +115,13 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route(
             "/v1/analytics/builder/inspect",
             post_with(super::analytics::builder_inspect, |operation| {
-                operation.input::<Json<mash_app::analytics::builder::Request>>()
+                operation.input::<Json<mash_history::history::analytics::builder::Request>>()
             }),
         )
         .api_route(
             "/v1/analytics/builder/query",
             post_with(super::analytics::builder_query, |operation| {
-                operation.input::<Json<mash_app::analytics::builder::Request>>()
+                operation.input::<Json<mash_history::history::analytics::builder::Request>>()
             }),
         )
         .api_route("/v1/fingerprints", get(fingerprints))

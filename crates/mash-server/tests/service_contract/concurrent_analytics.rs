@@ -5,7 +5,7 @@
 //! changes no protocol semantics. Client request intervals establish overlap,
 //! while PostgreSQL execution overlap remains unobserved by this fixture.
 use super::{FIRST, SECOND, Service};
-use mash_app::analytics::{self, Limits, Query, ResultSet, Scalar};
+use mash_history::history::analytics::{self, Limits, Query, ResultSet, Scalar};
 use std::{collections::BTreeMap, time::Duration};
 use tokio::{
     sync::{mpsc, watch},

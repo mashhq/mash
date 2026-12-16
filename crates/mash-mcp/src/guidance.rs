@@ -108,7 +108,7 @@ fn contract() -> Result<Value, serde_json::Error> {
         tools,
         examples()?,
         WORKFLOW,
-        mash_app::postgres_schema_version(),
+        mash_app::POSTGRES_SCHEMA,
         crate::views::qdrant::SCHEMA_VERSION,
         include_str!("../templates/history_skill.md"),
         [
@@ -157,7 +157,7 @@ fn runtime(expected: Option<&str>) -> Result<Runtime, serde_json::Error> {
     };
     Ok(Runtime {
         build_revision: crate::build_revision(),
-        silver_schema: mash_app::postgres_schema_version(),
+        silver_schema: mash_app::POSTGRES_SCHEMA,
         views_schema: crate::views::qdrant::SCHEMA_VERSION,
         contract_fingerprint,
         contract_matches,

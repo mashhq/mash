@@ -6,12 +6,12 @@
 //! limit with chats in flight held back, and a restart in the middle of a
 //! run whose written chapter notes the next run keeps.
 use super::*;
-use mash_app::shared::protocol::annotations::{
-    ChatAnnotation, ChatRef, ChatRequest, Estimate, RunRequest, RunState, RunStatus, Selection,
-    Start,
-};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
+};
+use mash_protocol::shared::protocol::annotations::{
+    ChatAnnotation, ChatRef, ChatRequest, Estimate, RunRequest, RunState, RunStatus, Selection,
+    Start,
 };
 use mash_silver::{
     NormalizedMessage,
@@ -144,7 +144,7 @@ async fn start(service: &Service, chats: &[(&str, &str)]) -> (Estimate, RunStatu
             &Start {
                 selection,
                 token: estimate.token.clone(),
-                requested_by: mash_app::shared::protocol::annotations::Requester::Person,
+                requested_by: mash_protocol::shared::protocol::annotations::Requester::Person,
             },
         )
         .await;
@@ -216,11 +216,11 @@ async fn http_annotation_runs_both_passes_over_found_chapters_and_goes_on_past_a
     assert!(annotation.facts.iter().all(|fact| !fact.sources.is_empty()));
     assert_eq!(read.chapters.len(), 2);
     // Titles and the summary come from the same pass, for the chat's chapters.
-    let chapters: mash_app::shared::protocol::chapters::ChatChapters = service
+    let chapters: mash_protocol::shared::protocol::chapters::ChatChapters = service
         .json(
             "chapters",
             FIRST,
-            &mash_app::shared::protocol::chapters::Chapters {
+            &mash_protocol::shared::protocol::chapters::Chapters {
                 node_id: "first".into(),
                 chat_id: "one".into(),
             },
@@ -242,7 +242,7 @@ async fn http_annotation_runs_both_passes_over_found_chapters_and_goes_on_past_a
     }));
     assert_eq!(
         notes(&service, "broken").await.annotation.unwrap().state,
-        mash_app::shared::protocol::annotations::State::Failed
+        mash_protocol::shared::protocol::annotations::State::Failed
     );
     // Again: everything kept is current, and only the failed chat is offered.
     let again: Estimate = service
@@ -309,7 +309,7 @@ async fn http_annotation_cancels_with_requests_in_flight_and_holds_back_the_mont
         .json(
             "annotations/runs/cancel",
             FIRST,
-            &mash_app::shared::protocol::annotations::Cancel { id },
+            &mash_protocol::shared::protocol::annotations::Cancel { id },
         )
         .await;
     let sent = model.counts.requests.load(Ordering::SeqCst);
@@ -354,7 +354,7 @@ async fn http_annotation_cancels_with_requests_in_flight_and_holds_back_the_mont
             &Start {
                 selection,
                 token: estimate.token,
-                requested_by: mash_app::shared::protocol::annotations::Requester::Person,
+                requested_by: mash_protocol::shared::protocol::annotations::Requester::Person,
             },
         )
         .await;

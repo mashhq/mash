@@ -7,7 +7,7 @@ use axum::http::HeaderMap;
 use super::usage::{Asking, Read};
 use super::window::{Client, fit_chats};
 use super::{ApiError, App, Identity, json, protocol, store};
-use mash_app::service_usage::{Operation, Reference};
+use mash_history::history::usage::{Operation, Reference};
 
 /// Whether the client reads subagent markers in catalogue rows. Older clients
 /// reject a row with fields they do not know, so they get rows without them.

@@ -12,7 +12,7 @@ use axum::{
     response::IntoResponse,
     routing::{get, post},
 };
-use mash_app::shared::protocol::assistant::{AssistantStatus, Dialect};
+use mash_protocol::shared::protocol::assistant::{AssistantStatus, Dialect};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
@@ -198,14 +198,14 @@ struct Answer {
 #[ignore = "requires mash-server, disposable PostgreSQL and Qdrant"]
 async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning() {
     use futures_util::StreamExt as _;
-    use mash_app::config::{Reasoning, ReasoningEffort};
-    use mash_app::model::{Definition, Endpoint, Limits, Message, Tool};
+    use mash_llm::{Definition, Endpoint, Limits, Message, Tool};
+    use mash_search::config::{Reasoning, ReasoningEffort};
     let seen = Seen::default();
     let (base, task) = upstream(seen.clone()).await;
     let service = Service::with_table(&format!(
         "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\n"
     ));
-    let gateway = mash_app::model::gateway::base_url(service.url(), Dialect::Openai);
+    let gateway = mash_llm::gateway::base_url(service.url(), Dialect::Openai);
     // A question's request: a schema, the client's own effort, sent once
     // and corrected once, as the reply is not the schema's.
     let endpoint = Endpoint {
@@ -223,12 +223,12 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
         max_request: 64 * 1024,
         max_response: 64 * 1024,
     };
-    let written = mash_app::model::exchange(
+    let written = mash_llm::exchange(
         &endpoint,
         limits,
         (
             "Answer from the fixture.",
-            mash_app::model::schema::strict_for::<Answer>(),
+            mash_llm::schema::strict_for::<Answer>(),
         ),
         "Which port does the fixture use?".to_owned(),
         |answer: Answer| Ok::<_, String>(answer.port),
@@ -238,7 +238,7 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
     .unwrap();
     assert_eq!(written.requests, 2, "asked, then corrected once");
     // A Mashy turn, streamed with a lookup offered.
-    let assistant = mash_app::config::Assistant {
+    let assistant = mash_search::config::Assistant {
         base_url: gateway.clone(),
         token_env: "MASH_NODE_TOKEN".into(),
         model: "fixture/model".into(),
@@ -259,7 +259,7 @@ async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning(
             parameters: json!({"type": "object"}),
         },
     }];
-    let mut stream = mash_app::model::stream(
+    let mut stream = mash_llm::stream(
         &assistant,
         FIRST,
         &[Message::text(

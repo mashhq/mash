@@ -1,9 +1,9 @@
 //! What a run may spend: its token and dollar limits, and the estimate the
 //! person approved with the group's margin, as the limits of the run's
 //! meter, and what to say when one of them stops it.
-use mash_app::model::pricing::Pricing;
-pub(crate) use mash_app::model::spend::Approved;
-use mash_app::model::spend::{Limit, Meter, Refusal};
+use mash_llm::pricing::Pricing;
+pub(crate) use mash_llm::spend::Approved;
+use mash_llm::spend::{Limit, Meter, Refusal};
 
 /// What a run may spend: tokens up to `limit` beyond `used`, and what to
 /// say once that is reached.
@@ -126,7 +126,7 @@ impl Budget {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use mash_app::model::spend::Worst;
+    use mash_llm::spend::Worst;
 
     const PRICE: Pricing = Pricing {
         prompt: 0.000_01,

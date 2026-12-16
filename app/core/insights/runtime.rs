@@ -1,7 +1,7 @@
 //! One request to the Mash Insights runtime: a local executable when one is
 //! configured, otherwise the runtime the Mash server keeps beside itself. Both
 //! take the same encoded request and give the same encoded answer.
-use super::types::{ProcessRequest, ProcessResponse};
+use super::types::ProcessRequest;
 use crate::{AppError, config::ResolvedConfig};
 use std::{path::Path, time::Duration};
 
@@ -37,35 +37,7 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
             .map_err(|error| here(error, &server.api_url))?
     };
     let limit = Duration::from_millis(u64::from(timeout_ms));
-    crate::blocking(move || answer(&output, Some(limit))).await
-}
-
-/// The result in one encoded answer, or the runtime's own error.
-pub(super) fn decode<T: serde::de::DeserializeOwned>(output: &[u8]) -> Result<T, AppError> {
-    answer(output, None)
-}
-
-/// The runtime stops work at the deadline it was given, `limit`, and says so
-/// with the code `deadline`: that is the request's own time limit.
-fn answer<T: serde::de::DeserializeOwned>(
-    output: &[u8],
-    limit: Option<Duration>,
-) -> Result<T, AppError> {
-    let response: ProcessResponse<T> = serde_json::from_slice(output)
-        .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
-    match response {
-        ProcessResponse::Success { ok: true, result } => Ok(result),
-        ProcessResponse::Failure { ok: false, error } => match limit {
-            Some(limit) if error.code == "deadline" => Err(AppError::query_timeout(limit)),
-            _ => Err(AppError::usage(format!(
-                "Mash Insights {}: {}",
-                error.code, error.message
-            ))),
-        },
-        _ => Err(AppError::usage(
-            "Mash Insights returned an invalid success marker",
-        )),
-    }
+    crate::blocking(move || mash_protocol::insights::answer(&output, Some(limit))).await
 }
 
 /// A server without a runtime is the service on this computer more often

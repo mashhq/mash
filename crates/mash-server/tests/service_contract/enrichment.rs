@@ -97,9 +97,13 @@ fn message() -> NormalizedMessage {
     }
 }
 
-async fn metadata(service: &Service) -> mash_app::chat_catalog::Chat {
-    let page: mash_app::chat_catalog::Page = service
-        .json("chats", FIRST, &mash_app::chat_catalog::Request::default())
+async fn metadata(service: &Service) -> mash_storage::chat_catalog::Chat {
+    let page: mash_storage::chat_catalog::Page = service
+        .json(
+            "chats",
+            FIRST,
+            &mash_storage::chat_catalog::Request::default(),
+        )
         .await;
     assert_eq!(page.chats.len(), 1);
     page.chats.into_iter().next().unwrap()

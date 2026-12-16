@@ -8,8 +8,8 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use futures_util::{FutureExt, StreamExt, stream};
-use mash_app::shared::{activity, protocol::archive};
 use mash_model::AppError;
+use mash_protocol::shared::{activity, protocol::archive};
 use std::{io, sync::Arc, time::Duration};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -27,7 +27,7 @@ pub(super) async fn export(
         .clone()
         .try_acquire_owned()
         .map_err(|_| AppError::shared("archive export capacity is busy"))?;
-    let directory = mash_app::blocking(workspace).await?;
+    let directory = mash_search::blocking(workspace).await?;
     let path = directory.path().join("history.jsonl");
     let manifest = tokio::time::timeout_at(deadline, app.store.export_archive(&identity, &path))
         .await
@@ -104,7 +104,7 @@ pub(super) async fn import(
     let receipt = admission::run(permit, async move {
         let _session = app.live.as_ref().map(|live| live.open(&identity));
         tokio::time::timeout(DEADLINE, async {
-            let directory = mash_app::blocking(workspace).await?;
+            let directory = mash_search::blocking(workspace).await?;
             let path = directory.path().join("history.jsonl");
             receive(request.into_body(), &path, &input.digest).await?;
             if !app.nodes.authorized(&identity) {

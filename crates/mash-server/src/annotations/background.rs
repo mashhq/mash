@@ -24,10 +24,10 @@
 use super::run::{self, Budget, Stopped};
 use super::{plan, starting, writer};
 use crate::{App, AppError, Identity};
-use mash_app::annotation_history::{Decided, Wanted};
-use mash_app::shared::protocol::annotations::background::{PausedBy, Spend};
-use mash_app::shared::protocol::annotations::{Requester, Selection, Start};
-use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
+use mash_history::history::{Decided, Wanted};
+use mash_protocol::shared::protocol::annotations::background::{PausedBy, Spend};
+use mash_protocol::shared::protocol::annotations::{Requester, Selection, Start};
+use mash_protocol::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::time::Duration;
 
 mod routes;
@@ -113,7 +113,7 @@ pub(super) fn configured(
 ) -> Option<(
     super::Service,
     GroupAnnotation,
-    mash_app::config::Background,
+    mash_search::config::Background,
 )> {
     let (service, limits) = app.annotations.service(group).ok()?;
     let background = limits.background?;
@@ -160,11 +160,11 @@ pub(super) async fn room(
     app: &App,
     group: &str,
     limits: &GroupAnnotation,
-    background: mash_app::config::Background,
+    background: mash_search::config::Background,
     service: &super::Service,
 ) -> Result<Room, AppError> {
-    let input = mash_app::model::spend::input_tokens(mash_app::model::spend::count(
-        mash_app::shared::protocol::annotations::CHAPTER_BUDGET,
+    let input = mash_llm::spend::input_tokens(mash_llm::spend::count(
+        mash_protocol::shared::protocol::annotations::CHAPTER_BUDGET,
     ));
     let reply = writer::chat::REPLY_ROOM
         + 4 * writer::chat::ROOM_PER_CHAPTER
@@ -174,7 +174,7 @@ pub(super) async fn room(
     let history = app.store.history();
     let (day, month) = history.background_spend(group).await?;
     let all = history.annotation_spend(group).await?;
-    let spend = |totals: mash_app::annotation_history::RunTotals, limit, cost_limit_usd| Spend {
+    let spend = |totals: mash_history::history::RunTotals, limit, cost_limit_usd| Spend {
         input_tokens: totals.input_tokens,
         output_tokens: totals.output_tokens,
         cost_usd: totals.cost_usd,
@@ -281,7 +281,7 @@ pub(super) fn wanted<'a>(
     nodes: &'a [String],
     group: &'a str,
     config: &'a Annotation,
-    background: mash_app::config::Background,
+    background: mash_search::config::Background,
 ) -> Wanted<'a> {
     Wanted {
         group,

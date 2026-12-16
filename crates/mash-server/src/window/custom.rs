@@ -15,11 +15,14 @@ pub(crate) fn native_providers() -> Vec<Provider> {
 }
 
 /// Apply before retrieval and paging, so old clients still get full native pages.
-pub(crate) fn fit_search(client: Option<&Client>, input: &mut mash_app::shared::protocol::Search) {
+pub(crate) fn fit_search(
+    client: Option<&Client>,
+    input: &mut mash_protocol::shared::protocol::Search,
+) {
     if !reads_custom(client) {
-        let native = mash_app::search_filter::Filter::Provider(native_providers());
+        let native = mash_storage::search_filter::Filter::Provider(native_providers());
         input.filter = Some(match input.filter.take() {
-            Some(filter) => mash_app::search_filter::Filter::All(vec![native, filter]),
+            Some(filter) => mash_storage::search_filter::Filter::All(vec![native, filter]),
             None => native,
         });
     }
@@ -42,12 +45,12 @@ pub(crate) fn require_custom(client: Option<&Client>, custom: bool) -> Result<()
 
 pub(crate) fn fit_builder_catalog(
     client: Option<&Client>,
-    catalog: &mut mash_app::analytics::builder::Catalog,
+    catalog: &mut mash_history::history::analytics::builder::Catalog,
 ) {
     // Protocols before 5 cannot decode the annotation and topic grains, nor
     // a selection by topics.
     if client.is_some_and(|client| client.protocol < 5) {
-        use mash_app::analytics::builder::Grain;
+        use mash_history::history::analytics::builder::Grain;
         let old = |grain: &Grain| {
             !matches!(
                 grain,
@@ -114,12 +117,12 @@ mod tests {
             protocol: 3,
             version: None,
         };
-        let mut catalog = mash_app::analytics::builder::catalog();
+        let mut catalog = mash_history::history::analytics::builder::catalog();
         let mut example = catalog.examples[0].clone();
-        example.request.selection = Some(mash_app::analytics::QueryScope {
+        example.request.selection = Some(mash_history::history::analytics::QueryScope {
             exporters: Some(vec!["reference".into()]),
             agents: Some(vec![Provider::Custom]),
-            ..mash_app::analytics::QueryScope::default()
+            ..mash_history::history::analytics::QueryScope::default()
         });
         catalog.examples.push(example);
         // The examples counting chats by topic and subject are for protocol 5 too.
@@ -130,8 +133,8 @@ mod tests {
                 matches!(
                     example.request.grain,
                     Some(
-                        mash_app::analytics::builder::Grain::ChatTopics
-                            | mash_app::analytics::builder::Grain::ChatSubjects
+                        mash_history::history::analytics::builder::Grain::ChatTopics
+                            | mash_history::history::analytics::builder::Grain::ChatSubjects
                     )
                 )
             })

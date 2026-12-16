@@ -393,25 +393,5 @@ pub(super) enum ProcessRequest {
     QuestionMethods {
         request: crate::core::questions::saved::Action,
     },
-    ReflectionForget {
-        /// Each only when it names something: a runtime from before records
-        /// were named refuses the field it does not know.
-        #[serde(skip_serializing_if = "Vec::is_empty")]
-        chat_ids: Vec<String>,
-        #[serde(skip_serializing_if = "Vec::is_empty")]
-        record_ids: Vec<String>,
-    },
-}
-
-#[derive(Deserialize)]
-#[serde(untagged)]
-pub(super) enum ProcessResponse<T> {
-    Success { ok: bool, result: T },
-    Failure { ok: bool, error: ProcessError },
-}
-
-#[derive(Deserialize)]
-pub(super) struct ProcessError {
-    pub code: String,
-    pub message: String,
+    ReflectionForget(mash_protocol::insights::forget::Request),
 }

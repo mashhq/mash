@@ -9,8 +9,8 @@ use axum::{
     Json,
     extract::{Extension, State, rejection::JsonRejection},
 };
-use mash_app::service_usage::{Operation, Outcome, Reference};
-use mash_app::shared::protocol::questions::{Feedback, Outcome as Answered, QuestionLog};
+use mash_history::history::usage::{Operation, Outcome, Reference};
+use mash_protocol::shared::protocol::questions::{Feedback, Outcome as Answered, QuestionLog};
 
 /// What the log took.
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]

@@ -13,7 +13,7 @@ use axum::extract::{Extension, Path, Request, State};
 use axum::http::{StatusCode, header::CONTENT_TYPE};
 use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
-use mash_app::model::{Reported, reported};
+use mash_llm::{Reported, reported};
 use std::time::Duration;
 
 /// Bytes of a request body.
@@ -125,12 +125,8 @@ pub(crate) async fn completions(
     let spent = app.store.history().model_spend(&identity.group_id).await?;
     let pricing = match service.limits.monthly_cost_limit_usd {
         Some(_) => {
-            mash_app::model::pricing::cached(
-                &service.config.base_url,
-                &service.token,
-                &completion.model,
-            )
-            .await
+            mash_llm::pricing::cached(&service.config.base_url, &service.token, &completion.model)
+                .await
         }
         None => None,
     };
@@ -142,7 +138,7 @@ pub(crate) async fn completions(
     let forwarded = serde_json::to_vec(&completion)
         .map_err(|_| AppError::internal("encode the assistant request"))?;
     let ledger = Ledger {
-        input: mash_app::model::spend::input_tokens(mash_app::model::spend::count(body.len())),
+        input: mash_llm::spend::input_tokens(mash_llm::spend::count(body.len())),
         model: completion.model,
         app,
         identity,
@@ -159,7 +155,7 @@ async fn send(
     timeout: Duration,
     streams: bool,
 ) -> Result<Response, ApiError> {
-    let client = mash_app::model::CLIENT
+    let client = mash_llm::CLIENT
         .as_ref()
         .map_err(|_| AppError::internal("the model client is unavailable"))?;
     let config = &ledger.service.config;

@@ -45,15 +45,15 @@ pub mod window;
 use routes::document;
 use routes::router;
 
-#[cfg(test)]
-use mash_app::openapi;
-use mash_app::shared::server::{Identity, configuration};
-use mash_app::shared::{self, protocol};
-use mash_app::{
-    blocking, chat_catalog, config, observability, records, silver_query, storage, write_json,
-};
 use mash_history::store;
+use mash_model::output::write_json;
 use mash_model::{AppError, progress, redaction};
+#[cfg(test)]
+use mash_protocol::openapi;
+use mash_protocol::shared::server::{Identity, configuration};
+use mash_protocol::shared::{self, protocol};
+use mash_search::{blocking, config, observability};
+use mash_storage::{chat_catalog, records, silver_query, storage};
 use store::Store;
 
 use mash_model::ErrorKind;

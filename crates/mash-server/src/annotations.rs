@@ -7,11 +7,11 @@
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::shared::protocol::annotations::{
+use mash_protocol::shared::protocol::annotations::{
     Calibration, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend,
     Run, RunRequest, RunStatus, Selection,
 };
-use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
+use mash_protocol::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -23,7 +23,7 @@ mod starting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod writer;
-use mash_app::model::pricing::{self, Pricing};
+use mash_llm::pricing::{self, Pricing};
 
 /// The annotation service, its key, and the runs in progress by group.
 #[derive(Clone, Default)]
@@ -92,9 +92,9 @@ impl Service {
     /// What requests ask of the model's reasoning: the configured effort or
     /// budget, or nothing for a model listed as taking no reasoning, which
     /// a service holding requests to every parameter would refuse.
-    pub(crate) fn reasoning(&self) -> mash_app::config::Reasoning {
+    pub(crate) fn reasoning(&self) -> mash_search::config::Reasoning {
         if self.reasons == Some(false) {
-            mash_app::config::Reasoning::default()
+            mash_search::config::Reasoning::default()
         } else {
             self.config.reasoning()
         }

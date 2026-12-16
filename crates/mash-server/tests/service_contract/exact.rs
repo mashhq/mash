@@ -1,17 +1,15 @@
 //! Literal verification applies filters and visibility before bounded result limits.
 use super::*;
-use mash_app::{
-    search_filter::{Filter, Selection},
-    views::exact::Intent,
-};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
+use mash_search::views::exact::Intent;
 use mash_silver::{
     NormalizedMessage,
     enrichment::{Evidence, Origin, SourceField, Timestamps},
     ingestion::Chat,
 };
+use mash_storage::search_filter::{Filter, Selection};
 
 fn row(id: &str, ordinal: i64, content: &str, created_at: Option<i64>) -> NormalizedMessage {
     NormalizedMessage {
@@ -68,8 +66,8 @@ async fn seed(service: &Service, messages: Vec<NormalizedMessage>) {
 fn query(text: &str, filter: Filter) -> protocol::Search {
     protocol::Search {
         intent: Intent::ExactMention,
-        match_mode: mash_app::views::matching::Mode::Strict,
-        unit: mash_app::search_results::SearchUnit::Messages,
+        match_mode: mash_search::views::matching::Mode::Strict,
+        unit: mash_storage::search_results::SearchUnit::Messages,
         query: text.into(),
         generation: String::new(),
         vector: Vec::new(),

@@ -261,7 +261,8 @@ impl Service {
         assert_eq!(remaining.messages, 0);
         let url = std::env::var("MASH_TEST_QDRANT_URL").unwrap();
         for metadata in [true, false] {
-            let collection = mash_app::views::qdrant::collection(&self.identity.group_id, metadata);
+            let collection =
+                mash_search::views::qdrant::collection(&self.identity.group_id, metadata);
             let response = reqwest::Client::new()
                 .delete(format!("{url}/collections/{collection}"))
                 .send()

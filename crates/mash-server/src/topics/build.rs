@@ -13,7 +13,7 @@ use super::cluster::{self, Groups};
 use super::naming::{Group, Name, ToGroup, ToName};
 use identity::{Ids, rows, seed, stable};
 use levels::level;
-use mash_app::topic_history::{PhraseKey, TopicRow, chat_key};
+use mash_history::history::{PhraseKey, TopicRow, chat_key};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
 

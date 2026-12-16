@@ -5,11 +5,11 @@ use super::{Active, Service, finished, plan, run, writer};
 use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
-use mash_app::shared::protocol::annotations::{
+use mash_protocol::shared::protocol::annotations::{
     Annotator, ChatRef, ChatRequest, Estimate, Requester, Run, RunState, RunStatus, Selection,
     Start,
 };
-use mash_app::shared::protocol::chapters::{Chapters, ChatChapters};
+use mash_protocol::shared::protocol::chapters::{Chapters, ChatChapters};
 use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 
@@ -80,7 +80,7 @@ fn budget(service: &Service, identity: &Identity, planned: &plan::Planned) -> ru
         run::Approved::of(
             estimate.input_tokens + estimate.output_tokens,
             estimate.cost_usd,
-            group.map_or(mash_app::model::spend::DEFAULT_MARGIN_PERCENT, |group| {
+            group.map_or(mash_llm::spend::DEFAULT_MARGIN_PERCENT, |group| {
                 group.estimate_margin_percent
             }),
         ),
@@ -120,7 +120,7 @@ pub(super) async fn begin(
     let recorded = app
         .store
         .history()
-        .start_annotation_run(mash_app::annotation_history::RunRow {
+        .start_annotation_run(mash_history::history::RunRow {
             group_id: &identity.group_id,
             node_id: &identity.node_id,
             requested_by: input.requested_by,

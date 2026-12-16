@@ -4,8 +4,8 @@ use axum::{
     Json,
     extract::{Extension, State, rejection::JsonRejection},
 };
-use mash_app::service_usage::{Operation, Reference, Via};
-use mash_app::shared::{self, protocol};
+use mash_history::history::usage::{Operation, Reference, Via};
+use mash_protocol::shared::{self, protocol};
 
 pub(super) async fn search(
     State(app): State<App>,

@@ -4,7 +4,7 @@
 //! price, in dollars, with what was written kept and the rest offered in a
 //! new estimate.
 use super::{fake, finished, seed, selection, start, table};
-use mash_app::shared::protocol::annotations::{Estimate, RunState};
+use mash_protocol::shared::protocol::annotations::{Estimate, RunState};
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 

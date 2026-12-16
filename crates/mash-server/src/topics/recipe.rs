@@ -5,7 +5,7 @@
 use super::build;
 use super::embed::Embedder;
 use super::{merging, naming, subjects};
-use mash_app::topic_history::{HierarchyRow, StoredTopics, TopicKind};
+use mash_history::history::{HierarchyRow, StoredTopics, TopicKind};
 
 /// Bumped whenever how topics or subjects are built changes: every group's
 /// are built again.

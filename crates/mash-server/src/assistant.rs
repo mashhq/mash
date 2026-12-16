@@ -15,8 +15,8 @@ use axum::Json;
 use axum::extract::{Extension, Path, State};
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
-use mash_app::shared::protocol::assistant::{AssistantSpend, AssistantStatus, Dialect};
-use mash_app::shared::server::configuration::{Assistant, GroupAssistant};
+use mash_protocol::shared::protocol::assistant::{AssistantSpend, AssistantStatus, Dialect};
+use mash_protocol::shared::server::configuration::{Assistant, GroupAssistant};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -187,7 +187,7 @@ pub(crate) async fn models(
 ) -> Result<Response, ApiError> {
     let service = app.assistant.service(&identity.group_id)?;
     dialect(&service, &route)?;
-    let client = mash_app::model::CLIENT
+    let client = mash_llm::CLIENT
         .as_ref()
         .map_err(|_| AppError::internal("the model client is unavailable"))?;
     let url = format!("{}/models", service.config.base_url.trim_end_matches('/'));
