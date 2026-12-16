@@ -324,8 +324,8 @@ chat, each citing the message it rests on:
 
 | Note | What it says |
 | --- | --- |
-| Goal | One of build a feature, fix a bug, refactor, investigate, review, test, document, deploy or release, set up tooling, research, plan or design, analyse data, other; and one sentence |
-| Outcome | Done, partly done, abandoned, blocked or unclear; and one sentence |
+| Goal | One of build a feature, fix a bug, refactor, investigate, review, test, document, deploy or release, set up tooling, research, plan or design, analyse data, other, for the chat's main thread (a chat a program ran, such as a scheduled digest or a worker, is other); and one sentence |
+| Outcome | Done, partly done, abandoned, blocked or unclear, judged against what you asked for and citing the message that shows the result: work only announced is not done, and a chat that stops mid-task is unclear; and one sentence |
 | Snags | Up to three moments the work got stuck or went wrong |
 | Choices | Up to six design, technology or process choices you made or confirmed in your own message, each naming its subject |
 
@@ -336,9 +336,9 @@ within the chapter's own budget with your lines first, so a long chat is
 covered whole. A chapter's note is kept: when a chat grows, only its last
 chapter is noted again. Then the chat's goal, outcome, two to five short
 topic phrases (such as "delta ingestion protocol"), its summary and chapter
-titles are written from those notes alone; each claim, and each sentence of
-the summary, cites the note sentences it rests on, and through them the
-messages. The chat's snags and
+titles are written from those notes alone; each claim cites the note items
+it rests on, and each sentence of the summary the note sentences, and
+through them the messages. The chat's snags and
 choices are its chapters' own, with repeats left out.
 
 Press **Annotate** in a report, for the chats in its period and scope, or
@@ -402,6 +402,7 @@ Annotation runs in the Mash service, which needs a model service for it:
   base_url = "https://openrouter.ai/api/v1"
   token_env = "MASH_ANNOTATION_KEY"
   model = "openai/gpt-5-mini"
+  max_reply_tokens = 16000       # reply room per request, reasoning included, the default
 
   [annotation.groups.personal]
   max_chats_per_run = 200        # the default

@@ -76,8 +76,9 @@ pub fn check_note(items: &[NoteItem], dialogue: &Dialogue<'_>) -> Vec<String> {
 /// Every problem with a chat's facts written over `notes`: each claim names
 /// the items it rests on and takes its message and quote from the first; a
 /// friction moment or choice is one chapter item as it was written; goal,
-/// outcome and topics rest on summary sentences, a goal first on one citing
-/// the person or a prompt; one goal and one outcome.
+/// outcome and topics rest on any chapter items (an outcome may show in a
+/// snag, a topic in a choice), a goal first on one citing the person or a
+/// prompt; one goal and one outcome.
 pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
     let items: HashMap<String, &NoteItem> = notes
         .iter()
@@ -116,11 +117,13 @@ pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
             ));
         }
         let wanted = match &fact.claim {
-            Claim::Friction => "friction",
-            Claim::Choice { .. } => "choice",
-            Claim::Goal { .. } | Claim::Outcome { .. } | Claim::Topic { .. } => "sentence",
+            Claim::Friction => Some("friction"),
+            Claim::Choice { .. } => Some("choice"),
+            Claim::Goal { .. } | Claim::Outcome { .. } | Claim::Topic { .. } => None,
         };
-        if cited.iter().any(|item| item.kind.as_str() != wanted) {
+        if let Some(wanted) = wanted
+            && cited.iter().any(|item| item.kind.as_str() != wanted)
+        {
             problems.push(format!("{field}: rest only on {wanted} items."));
         }
         if matches!(fact.claim, Claim::Friction | Claim::Choice { .. })
@@ -145,7 +148,7 @@ pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
         }
         if matches!(fact.claim, Claim::Goal { .. }) && head.by == Speaker::Agent {
             problems.push(format!(
-                "{field}: a goal rests first on a sentence citing what the person or a prompt said."
+                "{field}: a goal rests first on an item citing what the person or a prompt said."
             ));
         }
         if matches!(fact.claim, Claim::Goal { .. } | Claim::Outcome { .. }) {

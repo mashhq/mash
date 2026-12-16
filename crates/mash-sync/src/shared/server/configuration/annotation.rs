@@ -54,8 +54,10 @@ const fn default_concurrency() -> u32 {
 /// Chats a run may send at once, whatever a group's configuration says.
 pub const MAX_CONCURRENCY: u32 = 16;
 
+/// Room for a reasoning model's thinking as well as the reply: a few
+/// requests in a hundred took more than 8,000. Only what is used is charged.
 const fn default_reply_tokens() -> u32 {
-    8_000
+    16_000
 }
 
 const fn default_run() -> u32 {

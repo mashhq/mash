@@ -1,21 +1,24 @@
-//! The annotator `chat_facets`, version 2, in two passes: a note for each
+//! The annotator `chat_facets`, version 3, in two passes: a note for each
 //! chapter from its own masked lines (`chapter`), then the chat's goal,
 //! outcome, topics, summary and chapter titles from those notes alone
 //! (`chat`). Each pass sends one request with a reply constrained by a
 //! generated JSON Schema, checks it, and allows one correction naming the
 //! fields that failed; nothing is retried, and what still fails is recorded
 //! as failed with why. Version 1 read excerpts of the whole chat in one
-//! request; its annotations stay readable, superseded.
+//! request; its annotations stay readable, superseded. Version 3 judges an
+//! outcome against what was asked, files chats a program ran as other and
+//! lets claims rest on any note item.
 use mash_app::model::{self, Endpoint, Failed, Limits, Message};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
 pub(crate) mod chapter;
 pub(crate) mod chat;
+mod quote;
 
 /// Bumped whenever the instructions, the reply's schemas or what is read of
 /// a chat changes: a new version is annotated anew, never in place.
-pub(crate) const VERSION: u32 = 2;
+pub(crate) const VERSION: u32 = 3;
 /// Bytes of one request, the conversation and schema included.
 const MAX_REQUEST: usize = 256 * 1024;
 /// Bytes of one response, with the reasoning some services return beside it.
@@ -101,9 +104,36 @@ pub(crate) async fn exchange<D: DeserializeOwned, T>(
     Ok(written)
 }
 
-/// The reply as the schema's type, or what is wrong with it.
+/// Text as one plain line: each run of whitespace, line breaks included,
+/// one space, and none around it. What a reply writes is kept this way.
+pub(crate) fn plain(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// What is wrong with a statement that stops short of a sentence's end, as
+/// one cut off mid-sentence does. The schemas set no longest length, which
+/// would have a service cut a reply off there; the checks name it instead.
+pub(crate) fn unfinished(field: &str, statement: &str) -> Option<String> {
+    let end = statement.trim_end_matches([')', '"', '\'', '\u{201d}', '\u{2019}']);
+    (!end.ends_with(['.', '!', '?']))
+        .then(|| format!("{field}.statement: write a whole sentence, ending with a full stop."))
+}
+
+/// The reply as the schema's type, or what is wrong with it. A raw control
+/// character, which JSON allows in no string, is read as a space: between
+/// values it is whitespace either way, and every text is one line.
 fn read<D: DeserializeOwned>(reply: &str) -> Result<D, String> {
-    let mut deserializer = serde_json::Deserializer::from_str(reply.trim());
+    let spaced: String = reply
+        .chars()
+        .map(|character| {
+            if character.is_control() {
+                ' '
+            } else {
+                character
+            }
+        })
+        .collect();
+    let mut deserializer = serde_json::Deserializer::from_str(spaced.trim());
     let draft: D = serde_path_to_error::deserialize(&mut deserializer)
         .map_err(|error| format!("reply: {error}; return one JSON object matching the schema."))?;
     deserializer
@@ -116,5 +146,29 @@ fn sum(first: Option<u64>, second: Option<u64>) -> Option<u64> {
     match (first, second) {
         (Some(a), Some(b)) => Some(a.saturating_add(b)),
         (one, other) => one.or(other),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(serde::Deserialize)]
+    struct Line {
+        statement: String,
+    }
+
+    #[test]
+    fn a_reply_with_a_raw_line_break_in_a_string_is_read_as_one_line() {
+        let line: Line = read("{\"statement\": \"The build\npassed.\"}\n").unwrap();
+        assert_eq!(plain(&line.statement), "The build passed.");
+        assert_eq!(plain("  two\t words \n"), "two words");
+        assert!(read::<Line>("{\"statement\": 1}").is_err());
+        assert_eq!(unfinished("summary[0]", "The build passed."), None);
+        assert_eq!(
+            unfinished("summary[0]", "The person said \"ship it.\""),
+            None
+        );
+        assert!(unfinished("summary[0]", "The build passed and the").is_some());
     }
 }

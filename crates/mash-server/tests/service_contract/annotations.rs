@@ -204,7 +204,7 @@ async fn http_annotation_runs_both_passes_over_found_chapters_and_goes_on_past_a
     assert_eq!(run.chapters_done, 4);
     let read = notes(&service, "one").await;
     let annotation = read.annotation.unwrap();
-    assert_eq!(annotation.annotator_version, 2);
+    assert_eq!(annotation.annotator_version, 3);
     let topics = annotation
         .facts
         .iter()

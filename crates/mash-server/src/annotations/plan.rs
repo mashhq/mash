@@ -13,8 +13,9 @@ use std::collections::HashMap;
 
 /// Characters a token stands for in the estimate.
 const CHARACTERS_PER_TOKEN: u64 = 4;
-/// Characters one chapter's note takes in the chat pass's input.
-const NOTE_CHARACTERS: u64 = 700;
+/// Characters one chapter's note takes in the chat pass's input, its items
+/// with their quotes, and its share of a correction, which sends it again.
+const NOTE_CHARACTERS: u64 = 2_000;
 /// Chats whose chapters are found at once while estimating.
 const FINDING: usize = 8;
 
