@@ -15,7 +15,8 @@ use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 
 /// Replies the made-up service gives, in turn; `None` fails with 402, and
-/// the text `LENGTH` is a reply cut off at its length that charged $0.05.
+/// the text `LENGTH` is a reply cut off at its length that charged $0.05,
+/// and `REASONED` one cut off before it wrote anything, all reasoning.
 struct Fake {
     base: String,
     asked: Arc<Mutex<Vec<Value>>>,
@@ -50,6 +51,18 @@ async fn fake(replies: Vec<Option<Value>>) -> Fake {
                                 "message": {"role": "assistant", "content": "{\"summary\""}}],
                             "usage": {"prompt_tokens": 1000, "completion_tokens": 3500,
                                 "total_tokens": 4500, "cost": 0.05}
+                        })),
+                    ),
+                    Some(reply) if reply == json!("REASONED") => (
+                        axum::http::StatusCode::OK,
+                        Json(json!({
+                            "id": "fixture", "object": "chat.completion", "created": 0,
+                            "model": "fixture/model",
+                            "choices": [{"index": 0, "finish_reason": "length",
+                                "message": {"role": "assistant", "content": ""}}],
+                            "usage": {"prompt_tokens": 1000, "completion_tokens": 9500,
+                                "total_tokens": 10500, "cost": 0.01,
+                                "completion_tokens_details": {"reasoning_tokens": 9500}}
                         })),
                     ),
                     Some(reply) => (
@@ -160,7 +173,7 @@ fn metered<'a>(base: &'a str, meter: Option<&'a Meter>) -> To<'a> {
         },
         meter,
         max_reply_tokens: 16_000,
-        reasoning_tokens: 2_000,
+        reasoning_headroom: 8_000,
     }
 }
 
@@ -186,9 +199,9 @@ async fn a_chapter_note_cites_the_lines_it_names_with_who_wrote_them() {
     assert_eq!(input["lines"][0]["by"], "person");
     assert_eq!(input["omitted"], 2);
     assert!(asked[0].to_string().contains("json_schema"));
-    // The reply's room and the reasoning limit; the configured effort, in
-    // the field a service other than OpenRouter takes.
-    assert_eq!(asked[0]["max_tokens"], writer::chapter::REPLY_ROOM + 2_000);
+    // The reply's room and the reasoning headroom; the configured effort,
+    // in the field a service other than OpenRouter takes.
+    assert_eq!(asked[0]["max_tokens"], writer::chapter::REPLY_ROOM + 8_000);
     assert_eq!(asked[0]["reasoning_effort"], "low");
     assert!(asked[0].get("reasoning").is_none());
 }
@@ -200,7 +213,7 @@ async fn a_meter_refuses_a_request_past_its_limit_and_counts_one_cut_short() {
         completion: 0.000_01,
         cached_read: None,
     };
-    // Its worst case, 3,500 reply tokens at $10/M, passes $0.03.
+    // Its worst case, 9,500 reply tokens at $10/M, passes $0.03.
     let service = fake(vec![Some(good())]).await;
     let meter = Meter::new(Some(price), vec![Limit::Dollars(0.03)]);
     let failed = writer::chapter::note(&metered(&service.base, Some(&meter)), &prepared())
@@ -211,10 +224,10 @@ async fn a_meter_refuses_a_request_past_its_limit_and_counts_one_cut_short() {
     assert!(!failed.failure.stops_work());
     assert!(service.asked.lock().unwrap().is_empty(), "nothing was sent");
     assert!(meter.refused().is_some());
-    // Within $0.10 it is sent; cut off at its length, it is charged, and
+    // Within $0.20 it is sent; cut off at its length, it is charged, and
     // the charge is counted.
     let service = fake(vec![Some(json!("LENGTH"))]).await;
-    let meter = Meter::new(Some(price), vec![Limit::Dollars(0.10)]);
+    let meter = Meter::new(Some(price), vec![Limit::Dollars(0.20)]);
     let failed = writer::chapter::note(&metered(&service.base, Some(&meter)), &prepared())
         .await
         .err()
@@ -223,6 +236,19 @@ async fn a_meter_refuses_a_request_past_its_limit_and_counts_one_cut_short() {
     assert_eq!(meter.spent().output_tokens, 3_500);
     assert_eq!(meter.cost(), (Some(0.05), false));
     assert!(meter.refused().is_none());
+    assert!(
+        failed.error.error.message.contains("ran out of room"),
+        "{}",
+        failed.error.error.message
+    );
+    // Cut off while it still reasoned, it says so.
+    let service = fake(vec![Some(json!("REASONED"))]).await;
+    let failed = writer::chapter::note(&endpoint(&service.base), &prepared())
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(failed.failure, Failure::Length);
+    assert_eq!(failed.error.error.message, mash_app::model::REASONED_OUT);
 }
 
 #[tokio::test]

@@ -68,13 +68,24 @@ impl Service {
         self
     }
 
-    /// Reasoning tokens a request may take, which its reply allowance and
-    /// every estimate count on: none for a model listed as taking none.
-    pub(crate) fn reasoning_tokens(&self) -> u32 {
+    /// Reasoning tokens an estimate counts on per request: none for a model
+    /// listed as taking none, or with reasoning off.
+    pub(crate) fn expected_reasoning(&self) -> u32 {
         if self.reasons == Some(false) {
             0
         } else {
-            self.config.reasoning_limit()
+            self.config.expected_reasoning()
+        }
+    }
+
+    /// Tokens each request's reply allowance holds for reasoning, which is
+    /// what a request can cost beyond its reply's room: none for a model
+    /// listed as taking none.
+    pub(crate) fn reasoning_headroom(&self) -> u32 {
+        if self.reasons == Some(false) {
+            0
+        } else {
+            self.config.reasoning_headroom()
         }
     }
 

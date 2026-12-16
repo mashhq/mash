@@ -515,7 +515,9 @@ Annotation runs in the Mash service, which needs a model service for it:
   token_env = "MASH_ANNOTATION_KEY"
   model = "openai/gpt-5-mini"
   max_reply_tokens = 16000       # the most any request's reply may take, reasoning included, the default
-  max_reasoning_tokens = 2000    # reasoning per request, the default; or reasoning_effort = "low"
+  reasoning_effort = "none"      # reasoning off, the default; or "low", "medium", "high",
+                                 # or max_reasoning_tokens = 2000 instead
+  # reasoning_headroom_tokens = 8000  # room for reasoning beside each reply; 8000 when reasoning, else 0
 
   [annotation.groups.personal]
   max_chats_per_run = 200        # the default
@@ -536,24 +538,31 @@ prices and reads **about**, as an estimate: it leaves out cached-prompt
 discounts and the price differences of the provider a gateway routed to. A
 run, a month or a day that mixes both reads as an estimate.
 
-A reasoning model bills its reasoning as output, often most of it: a run
-measured at effort `low` reasoned about 1,800 tokens a request, 83% of its
-output, with a tail past 8,000, so it spent about twice its estimate. Each
-request may therefore reason at most `max_reasoning_tokens` (2,000 unless
-the `[annotation]` table says otherwise, 1,024 to 32,000): its reply
-allowance is its reply's own room plus that, under `max_reply_tokens`, and
-it can cost no more. 2,000 holds the average request and cuts the tail; a
-chapter's note can take at most about 3,500 output tokens. OpenRouter is
-sent it as `reasoning: {"max_tokens": 2000}`, or `reasoning: {"effort":
-...}` when `reasoning_effort` is set instead (set one, not both); a model
-its listing names without the `reasoning` parameter is sent neither and
-counted without reasoning. Other OpenAI-compatible services take only
-`reasoning_effort`, so the budget bounds their reply allowance but is not
-sent. A reply that runs out of room fails that chat, with the reason, and
-its charge is still counted.
+A reasoning model bills its reasoning as output, often most of it, so
+annotation asks for none unless the `[annotation]` table says otherwise:
+OpenRouter is sent `reasoning: {"effort": "none"}`. On the planted check
+(40 invented chats with known answers), reasoning off annotated 36 of 40
+for $0.066 and recovered each chat's outcome, friction and topic as well as
+effort `low`, which reasoned 82% of its output and spent about five times as
+much a chat. `reasoning_effort` (`"low"`, `"medium"` or `"high"`) or a budget
+in `max_reasoning_tokens` turns it on; OpenRouter is sent it as `reasoning:
+{"effort": ...}` or `reasoning: {"max_tokens": N}` (set one, not both), other
+OpenAI-compatible services take only `reasoning_effort`, and a model its
+listing names without the `reasoning` parameter is sent neither.
+
+Providers do not hold a model to a reasoning budget: a run asking for 2,000
+reasoning tokens saw requests reason through 3,500 and lose their reply.
+So while the model reasons, each request's reply allowance is its reply's
+own room plus `reasoning_headroom_tokens` (8,000 unless set, 1,024 to
+32,000, under `max_reply_tokens`), and that is what a run holds for the
+request before it sends it: the run's dollar and token limits, not the
+budget, bound what it spends. A reply cut off before it wrote anything
+fails its chat with "The model spent its whole reply allowance reasoning";
+one cut off later, with "ran out of room". Either way its charge is counted.
 
 Estimates count each request at its reply's usual length plus the
-reasoning limit, or at what the model's ten most recent runs measured per
+reasoning it usually takes (none with reasoning off, the budget, or about
+2,000 tokens at effort `low`), or at what the model's ten most recent runs measured per
 request, reasoning included, where that is more (the status names it as
 the calibration); each run records its requests and the reasoning tokens
 the service reported.

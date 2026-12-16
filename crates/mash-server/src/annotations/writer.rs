@@ -1,4 +1,4 @@
-//! The annotator `chat_facets`, version 4, in two passes: a note for each
+//! The annotator `chat_facets`, version 5, in two passes: a note for each
 //! chapter from its own masked lines (`chapter`), then the chat's goal,
 //! outcome, topics, summary and chapter titles from those notes and the
 //! chat's last lines (`chat`, `ending`). Each pass sends one request with a reply constrained by a
@@ -8,7 +8,8 @@
 //! request; its annotations stay readable, superseded. Version 3 judges an
 //! outcome against what was asked, files chats a program ran as other and
 //! lets claims rest on any note item. Version 4 judges the outcome from the
-//! chat's ending, citing the line that shows it, one event a note sentence.
+//! chat's ending, citing the line that shows it, one event a note sentence;
+//! version 5 asks the summary to cite sentences alone.
 use mash_app::model::spend::Meter;
 use mash_app::model::{self, Endpoint, Failed, Limits};
 use serde::de::DeserializeOwned;
@@ -21,7 +22,7 @@ mod quote;
 
 /// Bumped whenever the instructions, the reply's schemas or what is read of
 /// a chat changes: a new version is annotated anew, never in place.
-pub(crate) const VERSION: u32 = 4;
+pub(crate) const VERSION: u32 = 5;
 /// Bytes of one request, the conversation and schema included.
 const MAX_REQUEST: usize = 256 * 1024;
 /// Bytes of one response, with the reasoning some services return beside it.
@@ -73,19 +74,21 @@ pub(crate) use mash_app::model::spend::Spent;
 
 /// Where a pass's requests go and what they may spend: the service, the
 /// meter of the work they belong to, the ceiling on any one reply and the
-/// reasoning tokens each may take.
+/// headroom each holds for reasoning beside its reply.
 pub(crate) struct To<'a> {
     pub(crate) endpoint: Endpoint<'a>,
     pub(crate) meter: Option<&'a Meter>,
     pub(crate) max_reply_tokens: u32,
-    pub(crate) reasoning_tokens: u32,
+    pub(crate) reasoning_headroom: u32,
 }
 
 impl To<'_> {
-    /// A request's reply allowance: its reply's `room` and the reasoning it
-    /// may take, under the ceiling. What it can cost is held from this.
+    /// A request's reply allowance: its reply's `room` and the reasoning
+    /// headroom, under the ceiling. Providers let a model reason past its
+    /// budget, so the headroom, not the budget, keeps the reply's room;
+    /// what a request can cost is held from this.
     pub(crate) fn allowance(&self, room: u64) -> u32 {
-        u32::try_from(room.saturating_add(u64::from(self.reasoning_tokens)))
+        u32::try_from(room.saturating_add(u64::from(self.reasoning_headroom)))
             .unwrap_or(u32::MAX)
             .min(self.max_reply_tokens)
     }

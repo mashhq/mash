@@ -111,10 +111,7 @@ pub(super) fn check(
         if list.len() > most {
             problems.push(format!("{field}: give at most {most}."));
         }
-        for (index, id) in resolve(ids, &mut problems, field, list)
-            .into_iter()
-            .enumerate()
-        {
+        for id in resolve(ids, &mut problems, field, list) {
             // An id given twice is kept once.
             if !chosen.insert(id.clone()) {
                 continue;
@@ -128,17 +125,9 @@ pub(super) fn check(
                     kind: *choice,
                     subject: subject.clone(),
                 },
-                ItemKind::Sentence => {
-                    let what = if field == "friction" {
-                        "cN.fM"
-                    } else {
-                        "cN.kM"
-                    };
-                    problems.push(format!(
-                        "{field}[{index}]: that is a sentence; give a {field} item's id, such as {what}, or leave it out."
-                    ));
-                    continue;
-                }
+                // A summary sentence named as friction or a choice is left
+                // out: the chat's friction and choices are the notes' own.
+                ItemKind::Sentence => continue,
             };
             facts.push(Fact {
                 claim,
@@ -181,14 +170,24 @@ pub(super) fn check(
         .summary
         .into_iter()
         .enumerate()
-        .map(|(index, sentence)| SummarySentence {
-            sources: resolve(
+        .map(|(index, sentence)| {
+            let mut sources = resolve(
                 ids,
                 &mut problems,
                 &format!("summary[{index}].cites"),
                 &sentence.cites,
-            ),
-            statement: plain(&sentence.statement),
+            );
+            // A friction or choice item cited beside a sentence is left
+            // out: the summary rests on the notes' sentences.
+            let sentence_kind =
+                |id: &String| matches!(items.get(id), Some((ItemKind::Sentence, ..)));
+            if sources.iter().any(sentence_kind) {
+                sources.retain(sentence_kind);
+            }
+            SummarySentence {
+                sources,
+                statement: plain(&sentence.statement),
+            }
         })
         .collect();
     problems.extend(check_summary(&summary, &stored));

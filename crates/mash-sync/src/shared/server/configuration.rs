@@ -13,7 +13,8 @@ mod diagnostics;
 mod insights;
 mod usage;
 pub use annotation::{
-    Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, DEFAULT_REASONING_TOKENS, GroupAnnotation,
+    Annotation, DEFAULT_EFFORT, DEFAULT_ESTIMATE_MARGIN_PERCENT, DEFAULT_REASONING_HEADROOM,
+    GroupAnnotation,
 };
 pub use assistant::{Assistant, GroupAssistant};
 pub use diagnostics::Diagnostics;

@@ -244,7 +244,7 @@ model and each group that may annotate. The container reads the key from
 base_url = "https://openrouter.ai/api/v1"
 token_env = "MASH_ANNOTATION_KEY"
 model = "provider/model-name"
-max_reasoning_tokens = 2000    # reasoning per request, the default; or reasoning_effort = "low"
+reasoning_effort = "none"      # reasoning off, the default; or "low", or max_reasoning_tokens = 2000
 
 [annotation.groups.personal]
 monthly_token_limit = 5000000  # optional

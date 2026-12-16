@@ -95,6 +95,15 @@ mod tests {
             json!({"reasoning_effort": "low"})
         );
         assert!(Reasoning::default().fields(true).is_empty());
+        // Reasoning off is OpenRouter's effort "none".
+        let off = Reasoning {
+            effort: Some(ReasoningEffort::None),
+            max_tokens: None,
+        };
+        assert_eq!(
+            Value::Object(off.fields(true)),
+            json!({"reasoning": {"effort": "none"}})
+        );
         assert!(Reasoning::configured(Some(ReasoningEffort::Low), Some(2_000), "t").is_err());
         assert!(Reasoning::configured(None, Some(100), "t").is_err());
         assert!(Reasoning::configured(None, Some(64_000), "t").is_err());

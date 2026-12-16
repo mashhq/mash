@@ -99,9 +99,10 @@ async fn selected(
 }
 
 /// Work out what a run over `selection` would do. Each request is counted
-/// on its reply's usual length and the reasoning it may take, or on what
-/// earlier requests to the model measured where that is more: its reply
-/// allowance bounds it, so it cannot run far past that.
+/// on its reply's usual length and the reasoning it usually takes (none
+/// with reasoning off), or on what earlier requests to the model measured
+/// where that is more; what a request can take past that is held before it
+/// is sent, within the run's margin.
 pub(crate) async fn plan(
     app: &App,
     identity: &Identity,
@@ -111,7 +112,7 @@ pub(crate) async fn plan(
     rebuild_topics: bool,
 ) -> Result<Planned, AppError> {
     let config: &Annotation = &service.config;
-    let reasoning = u64::from(service.reasoning_tokens());
+    let reasoning = u64::from(service.expected_reasoning());
     let chats = selected(app, identity, selection).await?;
     let rows = app
         .store

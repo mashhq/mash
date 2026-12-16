@@ -5,6 +5,10 @@ use crate::{AppError, config::Reasoning};
 use rig_core::completion::{AssistantContent, CompletionRequest, FinishReason};
 use std::time::Duration;
 
+/// Why a request failed whose reply was cut off before any of it was
+/// written: the model spent its whole allowance reasoning.
+pub const REASONED_OUT: &str = "The model spent its whole reply allowance reasoning and wrote no reply. Nothing was kept, and it was not retried; raise reasoning_headroom_tokens or lower the reasoning effort.";
+
 /// The service and model a request goes to, and the key it is sent with.
 pub struct Endpoint<'a> {
     pub base_url: &'a str,
@@ -163,11 +167,17 @@ async fn structured_inner(
         .and_then(|kept| *kept)
         .unwrap_or_default();
     if response.finish_reason() == Some(FinishReason::Length) {
+        // A reply with no text was cut off while the model still reasoned.
+        let reasoning = AssistantContent::concat_text(&response.choice)
+            .trim()
+            .is_empty();
         return Err((
             Failure::Length,
-            AppError::configuration(
-                "The model ran out of room before finishing its reply. Nothing was kept, and it was not retried.",
-            ),
+            AppError::configuration(if reasoning {
+                REASONED_OUT
+            } else {
+                "The model ran out of room before finishing its reply. Nothing was kept, and it was not retried."
+            }),
             Some(Box::new(Used {
                 input_tokens: response.usage.input_tokens,
                 output_tokens: response.usage.output_tokens,

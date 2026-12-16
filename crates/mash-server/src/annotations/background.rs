@@ -168,7 +168,7 @@ pub(super) async fn room(
     ));
     let reply = writer::chat::REPLY_ROOM
         + 4 * writer::chat::ROOM_PER_CHAPTER
-        + u64::from(service.reasoning_tokens());
+        + u64::from(service.reasoning_headroom());
     let least = input + reply;
     let least_usd = service.pricing.map(|price| price.cost(input, reply));
     let history = app.store.history();

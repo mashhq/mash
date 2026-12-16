@@ -242,10 +242,9 @@ streaming.
 - `max_reasoning_tokens` (optional, 1,024 to 32,000) is a budget of
   reasoning tokens per request instead of an effort: set one or the other,
   not both. OpenRouter is sent it as `reasoning: {"max_tokens": N}`; other
-  services take no budget, so it is not sent to them. For annotation it
-  also bounds each request's reply allowance (its reply's room plus this)
-  and so what a request can cost; annotation counts on 2,000 when neither
-  is set ([what annotation costs](insights.md#what-annotation-costs)).
+  services take no budget, so it is not sent to them. Providers may reason
+  past it. Annotation reasons not at all unless one of the two is set
+  ([what annotation costs](insights.md#what-annotation-costs)).
 - `reflection_max_tokens` (optional) sets the reply allowance for report writing,
   including reasoning. It defaults to `24000` and accepts `1` through `100000`.
   The first automatic writing of **Your month** divides this allowance among

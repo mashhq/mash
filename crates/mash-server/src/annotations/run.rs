@@ -90,7 +90,7 @@ impl Shared {
             },
             meter: Some(&self.meter),
             max_reply_tokens: config.max_reply_tokens,
-            reasoning_tokens: self.service.reasoning_tokens(),
+            reasoning_headroom: self.service.reasoning_headroom(),
         }
     }
 

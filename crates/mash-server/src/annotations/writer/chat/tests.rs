@@ -188,6 +188,11 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         "{uncited}"
     );
     assert!(uncited.contains("summary[1].cites: c7.s1"), "{uncited}");
+    // Beside a sentence, a friction item is left out of the sources.
+    let mut mixed = draft(&["c1.s1", "c1.s2"], &topics);
+    mixed.summary[1].cites = vec!["c1.f1".to_owned(), "c2.s1".to_owned()];
+    let mixed = check(mixed, &ids, &noted, &last).unwrap();
+    assert_eq!(mixed.summary[1].sources, ["p5#0"]);
 }
 
 #[test]
@@ -235,9 +240,9 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
         0
     );
 
-    // A sentence cut off, a sentence id given as friction, an outcome
+    // A sentence cut off and an outcome
     // cited at the request, words not in the ending's line and an id left
-    // in a statement are named.
+    // in a statement are named; a sentence id given as friction is left out.
     let mut cut = draft(&["c1.s2"], &topics);
     cut.outcome.statement = "The quieter sidebar shipped with icons and the".into();
     cut.friction = vec!["c1.s1".into()];
@@ -256,10 +261,7 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
         problems.contains("outcome.statement: write a whole sentence"),
         "{problems}"
     );
-    assert!(
-        problems.contains("friction[0]: that is a sentence"),
-        "{problems}"
-    );
+    assert!(!problems.contains("friction[0]"), "{problems}");
     let mut unquoted = draft(&["c1.s2"], &topics);
     unquoted.outcome.quote = "the sidebar was abandoned".into();
     let unquoted_problems = check(unquoted, &ids, &noted, &last).unwrap_err();

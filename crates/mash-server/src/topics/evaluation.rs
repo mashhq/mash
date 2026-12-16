@@ -132,7 +132,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
         },
         meter: None,
         max_reply_tokens: 8_000,
-        reasoning_tokens: mash_app::shared::server::configuration::DEFAULT_REASONING_TOKENS,
+        reasoning_headroom: mash_app::shared::server::configuration::DEFAULT_REASONING_HEADROOM,
     });
     let steps = Steps {
         embed: |texts: Vec<String>| embedder.embed(texts),
