@@ -12,6 +12,8 @@ mod grpc;
 pub(super) use availability::unavailable_message;
 mod inventory;
 mod optimization;
+mod params;
+pub(super) use params::Params;
 mod planner;
 #[cfg(test)]
 mod schema_tests;
@@ -211,11 +213,6 @@ pub(super) struct QueryRequest {
     pub params: Params,
     pub limit: usize,
     pub with_payload: bool,
-}
-#[derive(Serialize)]
-pub(super) struct Params {
-    pub exact: bool,
-    pub hnsw_ef: usize,
 }
 #[derive(Deserialize)]
 struct QueryResult<P> {

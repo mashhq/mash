@@ -54,10 +54,7 @@ impl Client {
                 must: vec![super::matches("node_id", nodes.to_vec())],
                 ..super::Filter::default()
             },
-            params: super::Params {
-                exact: true,
-                hnsw_ef: 200,
-            },
+            params: super::Params::exact(),
             limit: 1,
             with_payload: false,
         };
@@ -65,8 +62,7 @@ impl Client {
             .await
             .map_err(|_| probe_failed())?;
         if let VectorIndex::Hnsw { ef_runtime } = policy {
-            request.params.exact = false;
-            request.params.hnsw_ef = ef_runtime;
+            request.params = super::Params::hnsw(ef_runtime, None);
             request.limit = 200;
             self.query::<Option<serde::de::IgnoredAny>>(name, &request)
                 .await

@@ -214,6 +214,35 @@ For a single related-discussion search, use `--vector-search exact`, or
 Omitted settings inherit the persisted group default. These overrides affect
 retrieval from compatible dense views and leave stored vectors unchanged.
 
+An HNSW search whose filter keeps named chats (`--chat`, or a `chat` term
+anywhere but under `not`) also asks Qdrant for ACORN, at its default
+`max_selectivity` of 0.4; every other filter searches the plain filterable
+graph. Qdrant adds graph edges per payload value but never for a set of chat
+IDs, so a few chats' messages can sit where a filtered search does not reach.
+Measured on a copy of a real 128k-message index with 200 real queries
+(mash-urwd, December 2026), recall@10 against `exact` search, and median
+latency in Qdrant:
+
+| Filter (share of messages kept) | HNSW ef 200 | With ACORN |
+| --- | --- | --- |
+| None, or the main machine (100%, 99.5%) | 0.988–0.989, 5–7 ms | unchanged (above 0.4) |
+| A second machine (0.5%) | 0.967, 2 ms | 0.969, 17 ms |
+| One project (30%, 4%, 2%, 0.1%) | 0.988, 1.0, 0.997, 1.0; 1–7 ms | 0.994, 1.0, 1.0, 1.0; 6–44 ms |
+| 7 or 30 days (3.5%, 20%) | 1.0, 0.998; 3–7 ms | 1.0, 0.998; 26–33 ms |
+| Machine + project (4%), machine + 7 days, project + 30 days (6%) | 0.997–1.0, 2–4 ms | 1.0, 26–37 ms |
+| Role `user` (16%) | 0.992, 3 ms | 0.994, 26 ms |
+| One chat (median 6 messages; large chats 561) | 0.999, 0.996; 0.4–3 ms | 1.0, 0.996; 0.4–24 ms |
+| Five chats (0.2%) | 0.82, 1.6 ms | 0.995, 8 ms |
+| Fifty chats (3%) | 0.970–0.975, 6–13 ms | 0.995–0.998, 35–45 ms |
+
+For the other filters ACORN gains under a point at five to ten times the
+latency, so it stays off for them. `exact` scored every filter at recall 1.0,
+and in 0.3–1.6 ms for filters keeping under 5% of messages, because Qdrant then
+scores only the points the payload index returns; the collection's 10 KiB
+`full_scan_threshold` keeps Qdrant's planner from taking that path by itself
+(mash-lx9m weighs choosing it for narrow filters). Scripts and the
+full table are in `mash-artifacts/research/qdrant-acorn/`.
+
 ## Chapters
 
 A long chat's chapters are the places it moved on (mashhq/mash#328). The

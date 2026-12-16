@@ -375,10 +375,7 @@ fn word_queries_rank_by_text_and_require_each_word_or_an_alternative() {
         },
         using: "unit.text".into(),
         filter,
-        params: Params {
-            exact: true,
-            hnsw_ef: 200,
-        },
+        params: Params::exact(),
         limit: 50,
         with_payload: true,
     };

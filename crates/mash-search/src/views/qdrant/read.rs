@@ -229,10 +229,7 @@ impl Store {
                 },
                 using: TEXT.into(),
                 filter: scoped,
-                params: api::Params {
-                    exact: true,
-                    hnsw_ef: 200,
-                },
+                params: api::Params::exact(),
                 limit: budget.candidates,
                 with_payload: true,
             }
@@ -353,15 +350,17 @@ impl Store {
             });
         }
         let filter = search_filter(&input, &active)?;
-        let (exact, ef) = match vector_policy {
-            VectorIndex::Exact {} => (true, 200),
-            VectorIndex::Hnsw { ef_runtime } => (false, ef_runtime),
+        let params = match vector_policy {
+            VectorIndex::Exact {} => api::Params::exact(),
+            VectorIndex::Hnsw { ef_runtime } => {
+                api::Params::hnsw(ef_runtime, input.filter.as_ref())
+            }
         };
         let semantic_query = api::QueryRequest {
             query: api::QueryVector::Dense(std::mem::take(&mut input.vector)),
             using: self.dense_name(identity).into(),
             filter: filter.clone(),
-            params: api::Params { exact, hnsw_ef: ef },
+            params,
             limit: input.unit.candidate_limit(),
             with_payload: true,
         };
