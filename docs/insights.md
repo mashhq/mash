@@ -68,9 +68,11 @@ Mash then answers by the cheapest method that can, step by step:
 2. counts and lookups over your history, including the
    [notes](#annotate-chats) a model already wrote of your chats (goals,
    outcomes, where work got stuck, your design, technology and process
-   choices, topics) and their chapters. Questions about your tendencies
-   start by counting: how many chats chose each technology or hit each kind
-   of snag;
+   choices, topics) and their chapters, and the topics and subjects grouped
+   from them. Questions about your tendencies start by counting: how many
+   chats chose each technology or hit each kind of snag, with the spellings
+   of one technology ("pg", "Postgres") counted as one subject, and how many
+   chats fall under each topic;
 3. grouping similar notes and finding the steps that recur in order, with no
    model;
 4. a model extracting cited claims from what those steps found, the largest
@@ -79,7 +81,8 @@ Mash then answers by the cheapest method that can, step by step:
    reads every chapter of up to 12 chats: those an earlier step found, or
    else the ones search ranks first for your question. When the answer may
    lie further afield, the plan can instead search more widely: Mash picks
-   candidate chapters by search, by your notes and by topic, has a quick
+   candidate chapters by search, by your notes and by topic (moving on to
+   the topics beside and above those when they hold nothing), has a quick
    check test them (over their notes, or your own lines where a chat has
    none) and reads the ones that pass. The budget shows how many chats or
    candidates, how many chapters it may read, and a likely and a largest

@@ -55,7 +55,8 @@ pub enum Method {
         #[serde(default)]
         chats_from: Option<String>,
     },
-    /// Rung 1: topics and how many chats each covers.
+    /// Rung 1: the topic hierarchy's topics the words match, at every
+    /// level, and how many chats each covers.
     Topics { words: Vec<String> },
     /// Rung 1: references (files, issues, pull requests, commits, URLs)
     /// counted by key, largest first.

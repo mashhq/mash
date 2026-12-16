@@ -75,7 +75,7 @@ pub(super) const STEPS: &[(&str, &str)] = &[
     ),
     (
         "tally",
-        "rung 1: stored claims counted by subject (a technology, a design rule, a goal category), with cited examples of the largest groups; start here for tendencies",
+        "rung 1: stored claims counted by subject (a technology, a design rule, a goal category; a choice under its merged canonical subject, a topic phrase under its topic), with cited examples of the largest groups; start here for tendencies",
     ),
     (
         "notes",
@@ -84,7 +84,7 @@ pub(super) const STEPS: &[(&str, &str)] = &[
     ("summaries", "rung 1: whole-chat summaries"),
     (
         "topics",
-        "rung 1: topic phrases and how many chats each covers",
+        "rung 1: the topics of the history's topic hierarchy the words match (by name, description or phrase; with no words, the top topics), at every level, and how many chats each covers, with cited topic phrases",
     ),
     (
         "references",
