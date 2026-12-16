@@ -14,9 +14,9 @@
 //! `MASH_TEST_API_TOKEN` to any value. The service listens on port 38711.
 use axum::{Router, routing::post};
 use mash_model::{AppError, provider::Provider};
+use mash_protocol::delivery::scan;
 use mash_search::config::SharedConfig;
 use mash_silver::ingestion::{Command, Outcome, Receipt, Upload};
-use mash_sync::delivery::scan;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 

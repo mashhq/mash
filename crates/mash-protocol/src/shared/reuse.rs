@@ -6,13 +6,13 @@ use std::io::Write;
 
 /// One thread's ordered canonical dependency stream. No vectors, model identity,
 /// checkpoint stamps or retrieval policy enter this digest.
-pub(crate) struct Fingerprint {
+pub struct Fingerprint {
     digest: blake3::Hasher,
     chat_id: String,
     ordinal: Option<i64>,
 }
 
-struct Digest<'a>(&'a mut blake3::Hasher);
+pub struct Digest<'a>(&'a mut blake3::Hasher);
 impl Write for Digest<'_> {
     fn write(&mut self, bytes: &[u8]) -> std::io::Result<usize> {
         self.0.update(bytes);
@@ -24,7 +24,7 @@ impl Write for Digest<'_> {
 }
 
 impl Fingerprint {
-    pub(crate) fn new(chat: &ChatRecord) -> Result<Self, AppError> {
+    pub fn new(chat: &ChatRecord) -> Result<Self, AppError> {
         let mut digest = blake3::Hasher::new();
         digest.update(b"mash-shared-thread-dependencies-v1\0");
         serde_json::to_writer(Digest(&mut digest), chat)
@@ -37,7 +37,7 @@ impl Fingerprint {
         })
     }
 
-    pub(crate) fn push(&mut self, message: &MessageRecord) -> Result<(), AppError> {
+    pub fn push(&mut self, message: &MessageRecord) -> Result<(), AppError> {
         if message.chat_id != self.chat_id
             || message.ordinal < 0
             || self
@@ -53,13 +53,13 @@ impl Fingerprint {
         Ok(())
     }
 
-    pub(crate) fn finish(self) -> String {
+    pub fn finish(self) -> String {
         self.digest.finalize().to_hex().to_string()
     }
 }
 
 #[derive(Serialize)]
-pub(in crate::shared) struct MessageRef<'a> {
+pub struct MessageRef<'a> {
     #[serde(skip_serializing_if = "<[crate::attachments::Metadata]>::is_empty")]
     attachments: &'a [crate::attachments::Metadata],
     id: &'a str,

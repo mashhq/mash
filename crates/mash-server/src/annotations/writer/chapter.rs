@@ -5,7 +5,7 @@
 use super::{To, Written, exchange, plain, quote, stray, unfinished};
 use mash_app::model::Failed;
 use mash_app::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
-use mash_app::shared::server::store::{PreparedChapter, check_note};
+use mash_history::store::{PreparedChapter, check_note};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::HashMap;

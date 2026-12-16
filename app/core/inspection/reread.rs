@@ -45,7 +45,7 @@ pub(in crate::core) fn advice(
     here: Option<&str>,
     limited: bool,
     history: &crate::shared::Freshness,
-    uploads: Option<&mash_sync::delivery::Status>,
+    uploads: Option<&mash_protocol::delivery::Status>,
 ) -> Vec<Reread> {
     let mut advice: Vec<Reread> = history
         .nodes
@@ -127,8 +127,8 @@ mod tests {
         .unwrap()
     }
 
-    fn uploads(reread_sources: u64) -> mash_sync::delivery::Status {
-        mash_sync::delivery::Status {
+    fn uploads(reread_sources: u64) -> mash_protocol::delivery::Status {
+        mash_protocol::delivery::Status {
             pending_commands: 0,
             pending_sources: 0,
             acknowledged: 1,

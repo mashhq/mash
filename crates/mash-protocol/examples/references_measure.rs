@@ -1,8 +1,8 @@
 //! Read-only reference coverage measurement through the ordinary service client.
 //! Prints counts only. No raw history, identifiers, paths or titles leave memory.
 use mash_model::{AppError, references};
-use mash_sync::{
-    history::analytics,
+use mash_protocol::{
+    analytics,
     shared::{client, protocol::ChatPage},
 };
 use std::collections::{BTreeMap, BTreeSet};

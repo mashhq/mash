@@ -2,9 +2,10 @@
 //! uploaded, rows and WAL written and time taken per pass. Runs against a
 //! disposable PostgreSQL named by `MASH_TEST_POSTGRES_URL` with generated
 //! history only (GitHub #351). `MASH_MEASURE_MESSAGES` sets the chat's size.
+use mash_history::history::HistoryStore;
 use mash_model::AppError;
+use mash_protocol::shared::server::Identity;
 use mash_silver::ingestion::{Command, Upload};
-use mash_sync::{history::HistoryStore, shared::server::Identity};
 use serde_json::{Value, json};
 use std::time::Instant;
 

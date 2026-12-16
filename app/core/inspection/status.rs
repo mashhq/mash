@@ -49,13 +49,16 @@ pub(in crate::core) async fn status(
         .join("ingestion");
     let queue_path = queue.clone();
     let report_path = queue.clone();
-    let (exporters, exporter_error) =
-        match crate::blocking(move || mash_sync::delivery::inbox::inspect(&report_path)).await {
-            Ok(reports) => (reports, None),
-            Err(error) => (Vec::new(), Some(error.error.message)),
-        };
+    let (exporters, exporter_error) = match crate::blocking(move || {
+        mash_protocol::delivery::inbox::inspect(&report_path)
+    })
+    .await
+    {
+        Ok(reports) => (reports, None),
+        Err(error) => (Vec::new(), Some(error.error.message)),
+    };
     let (uploads, upload_error) =
-        match crate::blocking(move || mash_sync::delivery::inspect(&queue_path)).await {
+        match crate::blocking(move || mash_protocol::delivery::inspect(&queue_path)).await {
             Ok(status) => (status, None),
             Err(error) => (None, Some(error.error.message)),
         };

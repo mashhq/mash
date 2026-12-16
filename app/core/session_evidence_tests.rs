@@ -179,7 +179,7 @@ async fn a_session_citation_waits_for_the_watcher_that_owns_the_upload_queue() {
     let (server, address, sent) = service(1).await;
     let root = tempfile::tempdir().unwrap();
     let queue =
-        mash_sync::delivery::Queue::open(&root.path().join("ingestion"), "watcher").unwrap();
+        mash_protocol::delivery::Queue::open(&root.path().join("ingestion"), "watcher").unwrap();
     // The queue's owner is a watcher, which leads with this lock.
     let mut lock = std::fs::canonicalize(root.path().join("ingestion"))
         .unwrap()

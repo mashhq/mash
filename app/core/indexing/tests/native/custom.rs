@@ -148,7 +148,7 @@ async fn native_postgres_custom_sdk_snapshots_preserve_namespaces_coverage_tools
         fixture.snapshot().await,
         serde_json::to_string(&rows).unwrap()
     );
-    let reports = mash_sync::delivery::inbox::inspect(&dir.path().join("ingestion")).unwrap();
+    let reports = mash_protocol::delivery::inbox::inspect(&dir.path().join("ingestion")).unwrap();
     assert_eq!(
         reports
             .iter()

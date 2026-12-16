@@ -39,7 +39,7 @@ pub struct NodeStatus {
     pub group_id: String,
     pub node_id: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub published: Option<super::store::Published>,
+    pub published: Option<super::report::Published>,
     /// A first publish still arriving: chats received of those announced.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receiving: Option<Receiving>,

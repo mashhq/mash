@@ -1,6 +1,6 @@
 //! Bounded service transport for canonical analysis and direct SQL results.
 use super::{Endpoint, SharedConfig, request};
-use crate::{AppError, history::analytics};
+use crate::{AppError, analytics};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 

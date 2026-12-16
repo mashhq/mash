@@ -14,7 +14,7 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    pub(super) fn new(silver: State) -> Self {
+    pub fn new(silver: State) -> Self {
         Self {
             schema_version: 1,
             interpretation_version: crate::silver::certificate::SHARED_INTERPRETATION,

@@ -47,11 +47,12 @@ use routes::router;
 
 #[cfg(test)]
 use mash_app::openapi;
-use mash_app::shared::server::{Identity, configuration, store};
+use mash_app::shared::server::{Identity, configuration};
 use mash_app::shared::{self, protocol};
 use mash_app::{
     blocking, chat_catalog, config, observability, records, silver_query, storage, write_json,
 };
+use mash_history::store;
 use mash_model::{AppError, progress, redaction};
 use store::Store;
 

@@ -1,8 +1,8 @@
 //! PostgreSQL owns history. Qdrant holds its replayable search index.
-use super::Identity;
 use crate::AppError;
 use crate::history::HistoryStore;
 use crate::history::{self, Head};
+use crate::shared::server::Identity;
 use crate::shared::{Freshness, NodeFreshness, protocol};
 use crate::storage::Counts;
 use crate::views::qdrant::{self as qdrant_index, NodeViews};
@@ -36,7 +36,7 @@ pub use retire::Retired;
 pub use {replay::ReplayFault, retire::RetireFault};
 mod membership;
 mod ownership;
-pub use membership::Published;
+pub use crate::shared::server::report::Published;
 mod ingestion;
 mod initialize;
 pub use initialize::initialize;
@@ -74,7 +74,7 @@ pub struct Store {
     /// Whether HTTP read responses mask recognizable credentials.
     responses: crate::redaction::Policy,
     /// Where committed publications are announced to listening dashboards.
-    events: Arc<super::events::Hub>,
+    events: Arc<crate::shared::server::events::Hub>,
     /// Chapters already found, by chat revision and search vectors.
     chapters: Arc<chapters::Cache>,
     #[cfg(any(test, feature = "test-support"))]
@@ -159,7 +159,7 @@ impl Store {
         self
     }
 
-    pub fn events(&self) -> &super::events::Hub {
+    pub fn events(&self) -> &crate::shared::server::events::Hub {
         &self.events
     }
 

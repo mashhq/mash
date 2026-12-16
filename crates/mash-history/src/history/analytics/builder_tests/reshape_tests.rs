@@ -25,7 +25,10 @@ const IDLE_30: i64 = 1_800_000;
 const QUERY_TIME_30: f64 = 30.000_000_1;
 
 fn recipes() -> BTreeMap<String, Request> {
-    serde_json::from_str(include_str!("recipes.json")).unwrap()
+    serde_json::from_str(include_str!(
+        "../../../../../mash-protocol/src/analytics/builder/recipes.json"
+    ))
+    .unwrap()
 }
 
 /// The session relations as they were built, with the request's own values in

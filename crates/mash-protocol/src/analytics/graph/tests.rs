@@ -1,7 +1,7 @@
 //! Every read the service builds is one the analytics checker accepts, with
 //! every value bound and used.
 use super::*;
-use crate::history::analytics::sql;
+use crate::analytics::sql;
 
 fn checked(read: &Read) {
     let names: Vec<String> = read.parameters.keys().cloned().collect();

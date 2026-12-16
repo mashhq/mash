@@ -3,7 +3,7 @@
 //! the person confirmed, with the model service its own configuration names
 //! for the group; they are a derived cache, never exported, deleted when the
 //! chat is forgotten and stale once the chat changes.
-use crate::history::analytics::QueryScope;
+use crate::analytics::QueryScope;
 use serde::{Deserialize, Serialize};
 
 pub mod background;

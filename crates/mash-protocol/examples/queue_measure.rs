@@ -9,8 +9,8 @@
 //! `queue_measure DIR TARGET source COUNT FILE`: COUNT whole uploads of the
 //! Claude Code session in FILE, each leaving a checkpoint and a base.
 use mash_model::{AppError, provider::Provider};
+use mash_protocol::delivery::{Queue, capture};
 use mash_silver::ingestion::{Command, Observation, Outcome, Receipt, Source, Stamp};
-use mash_sync::delivery::{Queue, capture};
 
 fn main() {
     if let Err(error) = run() {

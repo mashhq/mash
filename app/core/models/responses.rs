@@ -3,7 +3,7 @@ use super::{ConfigurationStatus, Deserialize, PathBuf, Response, Serialize, sema
 #[derive(Debug, Serialize)]
 pub struct IndexResponse {
     #[serde(flatten)]
-    pub(in crate::core) summary: mash_sync::delivery::scan::Summary,
+    pub(in crate::core) summary: mash_protocol::delivery::scan::Summary,
     pub(in crate::core) total_milliseconds: u64,
 }
 
@@ -117,7 +117,7 @@ pub struct StatusResponse {
     pub(in crate::core) ready: bool,
     pub(in crate::core) server: Option<crate::config::ServerConnection>,
     pub(in crate::core) history: Option<shared::Freshness>,
-    pub(in crate::core) uploads: Option<mash_sync::delivery::Status>,
+    pub(in crate::core) uploads: Option<mash_protocol::delivery::Status>,
     pub(in crate::core) upload_error: Option<String>,
     pub(in crate::core) coverage: Option<crate::core::coverage::Report>,
     pub(in crate::core) watcher: Option<crate::watch::Service>,

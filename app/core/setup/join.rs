@@ -63,8 +63,9 @@ async fn check_join(
         .parent()
         .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
         .join("ingestion");
-    let target = mash_sync::delivery::target(server);
-    let local = crate::blocking(move || mash_sync::delivery::instance(&directory, &target)).await?;
+    let target = mash_protocol::delivery::target(server);
+    let local =
+        crate::blocking(move || mash_protocol::delivery::instance(&directory, &target)).await?;
     match join::conflicting_owner(join, answer.published.as_ref(), local.as_deref()) {
         Some(error) => Err(error),
         None => Ok(()),

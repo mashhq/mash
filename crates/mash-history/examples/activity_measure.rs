@@ -3,8 +3,8 @@
 //! metadata only. `migrate URL` brings an empty database to this build's
 //! schema; `measure URL READER_URL` prints medians as JSON. Counts and times
 //! only: no identifiers, titles or text leave memory.
-use mash_sync::history::{HistoryStore, analytics};
-use mash_sync::shared::server::Identity;
+use mash_history::history::{HistoryStore, analytics};
+use mash_protocol::shared::server::Identity;
 use std::time::Instant;
 
 const END_MS: i64 = 1_796_601_600_000; // 2026-12-07T00:00Z, as the research

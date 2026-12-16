@@ -12,13 +12,14 @@ path = "lib.rs"
 [features]
 console = ["mash-search/console"]
 # Fixtures and hooks the tests of other workspace crates need.
-test-support = ["mash-sync/test-support"]
+test-support = ["mash-protocol/test-support", "mash-history/test-support"]
 
 [dependencies]
 mash-model = { path = "../crates/mash-model" }
 mash-silver = { path = "../crates/mash-silver" }
 mash-search = { path = "../crates/mash-search" }
-mash-sync = { path = "../crates/mash-sync" }
+mash-protocol = { path = "../crates/mash-protocol" }
+mash-history = { path = "../crates/mash-history" }
 mash-storage = { path = "../crates/mash-storage" }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
@@ -57,7 +58,8 @@ mash-server = { path = "../crates/mash-server", features = ["test-support"] }
 # Paused time, so timeout tests advance the clock instead of sleeping.
 tokio = { version = "1", features = ["test-util"] }
 insta = { version = "1.49.0", features = ["json"] }
-mash-sync = { path = "../crates/mash-sync", features = ["test-support"] }
+mash-protocol = { path = "../crates/mash-protocol", features = ["test-support"] }
+mash-history = { path = "../crates/mash-history", features = ["test-support"] }
 mash-search = { path = "../crates/mash-search", features = ["test-support"] }
 mash-storage = { path = "../crates/mash-storage", features = ["test-support"] }
 mash-model = { path = "../crates/mash-model", features = ["test-support"] }

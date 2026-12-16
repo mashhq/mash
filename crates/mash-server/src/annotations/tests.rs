@@ -10,7 +10,7 @@ use mash_app::model::Failure;
 use mash_app::model::spend::{Limit, Meter};
 use mash_app::model::{Endpoint, pricing::Pricing};
 use mash_app::shared::protocol::annotations::{ItemKind, Line, Section, Speaker};
-use mash_app::shared::server::store::PreparedChapter;
+use mash_history::store::PreparedChapter;
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
 

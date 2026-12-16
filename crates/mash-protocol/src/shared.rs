@@ -14,18 +14,18 @@ pub mod attachments;
 pub mod client;
 pub mod exact;
 pub mod join;
-mod lexical_manifest;
+pub mod lexical_manifest;
 pub mod manage;
 mod output;
 pub mod protocol;
 use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
-pub(crate) mod reuse;
+pub mod reuse;
 pub mod server;
 use crate::silver::revision as silver_revision;
 mod words;
 pub use mash_storage::shared::validation;
-mod views_manifest;
+pub mod views_manifest;
 
 pub use client::events;
 pub use client::freshness;
@@ -81,7 +81,7 @@ pub struct Freshness {
     /// Most recent progressive baseline for the node, if one was started.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub baseline: Option<BaselineCoverage>,
-    group_id: String,
+    pub group_id: String,
     /// Configured group members with no retained publication. None means the
     /// responding service did not supply its configured membership scope.
     #[serde(default, skip_serializing_if = "Option::is_none")]

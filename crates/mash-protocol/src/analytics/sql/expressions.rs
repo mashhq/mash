@@ -202,7 +202,7 @@ fn offered(function: &sqlparser::ast::Function) -> Result<bool, AppError> {
 /// ones it does, and the nearest by name.
 fn unknown_function(name: &str) -> AppError {
     let shown: String = name.chars().take(64).collect();
-    let closest = crate::history::analytics::failure::closest(name, FUNCTIONS.iter().copied())
+    let closest = super::closest(name, FUNCTIONS.iter().copied())
         .map_or_default(|function| format!(" Did you mean {function}?"));
     AppError::usage(format!(
         "function {shown}() is not available in analytics.{closest} Available functions: {}",

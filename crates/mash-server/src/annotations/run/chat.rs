@@ -8,9 +8,7 @@ use super::writer::{self, chapter, chat::ChatWritten, ending};
 use mash_app::model::{Failed, Failure};
 use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, Line, State};
 use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
-use mash_app::shared::server::store::{
-    FoundChat, KeepAnnotation, KeepNote, current_notes, summary_text,
-};
+use mash_history::store::{FoundChat, KeepAnnotation, KeepNote, current_notes, summary_text};
 
 /// What one chat came to.
 pub(crate) enum Done {
@@ -256,7 +254,7 @@ async fn keep_note(
     found: &FoundChat,
     chat: &ChatRef,
     chapter: &mash_app::shared::protocol::chapters::Chapter,
-    prepared: &mash_app::shared::server::store::PreparedChapter,
+    prepared: &mash_history::store::PreparedChapter,
     outcome: Result<&[mash_app::shared::protocol::annotations::NoteItem], &str>,
     tokens: (Option<u64>, Option<u64>),
 ) -> Result<bool, crate::AppError> {

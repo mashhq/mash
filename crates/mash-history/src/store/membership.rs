@@ -2,16 +2,7 @@
 //! admitting a machine added while it runs, and what one machine published.
 use super::Store;
 use crate::AppError;
-use crate::shared::server::Identity;
-
-/// What one machine has published to this server.
-#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
-pub struct Published {
-    pub instance: String,
-    pub chats: u64,
-    pub messages: u64,
-    pub last_synced_at: Option<String>,
-}
+use crate::shared::server::{Identity, report::Published};
 
 impl Store {
     /// Configured nodes of one group, in identity order.

@@ -93,11 +93,11 @@ async fn deliver(
         .join("ingestion");
     let started = std::time::Instant::now();
     let _progress = crate::progress::Session;
-    let summary = mash_sync::delivery::scan::run(
+    let summary = mash_protocol::delivery::scan::run(
         server,
         &directory,
         options,
-        mash_sync::delivery::scan::Policy {
+        mash_protocol::delivery::scan::Policy {
             attachments: configuration.attachments.clone(),
             redaction: configuration.redaction.publication(),
             reread,

@@ -2,7 +2,7 @@
 //! name, in levels from base topics of similar phrases up to a few broad
 //! ones, each named by the annotation service. Built by annotation runs; a
 //! derived cache, never exported.
-use crate::history::analytics::QueryScope;
+use crate::analytics::QueryScope;
 use serde::{Deserialize, Serialize};
 
 /// What a run would do of topics, inside its estimate.

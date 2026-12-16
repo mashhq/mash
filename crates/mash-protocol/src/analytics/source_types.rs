@@ -46,7 +46,7 @@ pub struct Table {
 }
 
 impl Dataset {
-    pub(super) fn empty(revision: Revision) -> Self {
+    pub fn empty(revision: Revision) -> Self {
         Self {
             format_version: 1,
             source_revision: revision.source_revision,

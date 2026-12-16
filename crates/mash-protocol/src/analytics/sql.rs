@@ -17,6 +17,44 @@ use std::{
 };
 
 mod expressions;
+/// The nearest of `candidates` to `name` by edit distance, when it is near
+/// enough to be a likely misspelling.
+pub fn closest<'a>(name: &str, candidates: impl Iterator<Item = &'a str>) -> Option<&'a str> {
+    let name = name.to_ascii_lowercase();
+    let allowed = (name.chars().count() / 3).max(1);
+    candidates
+        .map(|candidate| (distance(&name, candidate), candidate))
+        .filter(|(distance, _)| *distance <= allowed && *distance > 0)
+        .min_by_key(|(distance, _)| *distance)
+        .map(|(_, candidate)| candidate)
+}
+
+/// Edit distance counting a swap of neighbouring characters as one edit.
+fn distance(left: &str, right: &str) -> usize {
+    let left: Vec<char> = left.chars().collect();
+    let right: Vec<char> = right.chars().collect();
+    let mut rows = vec![(0..=right.len()).collect::<Vec<usize>>()];
+    for row in 1..=left.len() {
+        let mut current = vec![row];
+        for column in 1..=right.len() {
+            let mut best = (rows[row - 1][column - 1]
+                + usize::from(left[row - 1] != right[column - 1]))
+            .min(rows[row - 1][column] + 1)
+            .min(current[column - 1] + 1);
+            if row > 1
+                && column > 1
+                && left[row - 1] == right[column - 2]
+                && left[row - 2] == right[column - 1]
+            {
+                best = best.min(rows[row - 2][column - 2] + 1);
+            }
+            current.push(best);
+        }
+        rows.push(current);
+    }
+    rows[left.len()][right.len()]
+}
+
 #[cfg(test)]
 mod tests;
 
@@ -138,7 +176,7 @@ fn syntax(message: &str) -> String {
 /// What a query naming no known table is told: the views it can read.
 fn unknown_table(name: &str) -> AppError {
     let shown: String = name.chars().take(64).collect();
-    let closest = super::failure::closest(name, TABLES.iter().copied())
+    let closest = closest(name, TABLES.iter().copied())
         .map_or_default(|table| format!(" Did you mean {table}?"));
     AppError::usage(format!(
         "unknown table {shown}.{closest} Analytics reads these views, and the query's own WITH names: {}",

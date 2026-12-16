@@ -17,7 +17,7 @@ pub struct Manifest {
 }
 
 impl Manifest {
-    pub(super) fn new(build: Build, model_generation: String, silver: State) -> Self {
+    pub fn new(build: Build, model_generation: String, silver: State) -> Self {
         Self {
             schema_version: 1,
             interpretation_version: crate::silver::certificate::SHARED_INTERPRETATION,

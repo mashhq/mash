@@ -1,0 +1,27 @@
+//! Root of the `mash-protocol` crate: what Mash's clients and its service
+//! share. It holds the service API's wire types, the authenticated service
+//! client, the node's bounded upload queue and its delivery, shared
+//! retrieval over the search index, and the analytics query language (the
+//! query builder and the SQL checker). The PostgreSQL store that answers the
+//! API is `mash-history`, which only the service depends on.
+//!
+//! An internal crate: its public items are what the rest of the workspace may
+//! use, not a supported API.
+// Typed async search futures include transport tracing and concurrent retrieval.
+#![recursion_limit = "256"]
+
+#[cfg(test)]
+use mash_model::test_support;
+use mash_model::{
+    AppError, ErrorKind, attachments, message_context, platform, progress, provider, redaction,
+    role, tools,
+};
+use mash_search::{blocking, config, observability, search_ranking, semantic, views};
+use mash_storage::{
+    chat_catalog, projects, records, search_filter, search_query, search_results, silver,
+    silver_query, storage,
+};
+
+pub mod analytics;
+pub mod delivery;
+pub mod shared;

@@ -3,29 +3,29 @@
 
 // Silver canonical history and the vocabulary used by native adapters.
 pub mod openapi;
+pub use mash_history::history::HistoryStore;
+pub use mash_history::history::analytics;
+pub use mash_history::history::schema_version as postgres_schema_version;
+/// The service's usage log of history reads (the local one is [`usage`]).
+pub use mash_history::history::usage as service_usage;
 pub use mash_model::{message_context, provider, role, tools};
 pub use mash_silver as silver;
 pub use mash_storage::silver_query;
-pub use mash_sync::history::HistoryStore;
-pub use mash_sync::history::analytics;
-pub use mash_sync::history::schema_version as postgres_schema_version;
 /// The history database's statement statistics, for the operator.
-pub use mash_sync::history::top_statements;
-/// The service's usage log of history reads (the local one is [`usage`]).
-pub use mash_sync::history::usage as service_usage;
+pub use mash_history::history::top_statements;
 /// What the service keeps of annotation runs and reads for them.
 pub mod topic_history {
-    pub use mash_sync::history::{
+    pub use mash_history::history::{
         HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicName,
         TopicRow, chat_key,
     };
 }
 pub mod annotation_history {
-    pub use mash_sync::history::{Decided, PlanRow, RunRow, RunTotals, Wanted};
+    pub use mash_history::history::{Decided, PlanRow, RunRow, RunTotals, Wanted};
 }
 /// What the service's model gateway records of each request it forwards.
 pub mod model_history {
-    pub use mash_sync::history::{ModelRequest, RunTotals};
+    pub use mash_history::history::{ModelRequest, RunTotals};
 }
 
 // View materialization, retrieval models, policies and query-oriented views.
@@ -78,7 +78,7 @@ use mash_model::test_support;
 pub use mash_storage::storage;
 /// The shared index; its tests that search through the core live here.
 pub mod shared {
-    pub use mash_sync::shared::*;
+    pub use mash_protocol::shared::*;
     #[cfg(test)]
     mod diagnostics_core_tests;
 }

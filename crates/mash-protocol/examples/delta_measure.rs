@@ -6,8 +6,8 @@
 //!
 //! `delta_measure claude|codex PATH RECORDS_TO_DROP`
 use mash_model::AppError;
+use mash_protocol::delivery::{Queue, capture};
 use mash_silver::ingestion::{Command, Outcome, Receipt, Stamp};
-use mash_sync::delivery::{Queue, capture};
 use std::io::{BufRead, Write};
 
 fn main() {

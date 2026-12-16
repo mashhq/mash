@@ -20,7 +20,7 @@ pub struct Query {
 }
 
 impl Query {
-    pub(super) fn validate(&self) -> Result<(), AppError> {
+    pub fn validate(&self) -> Result<(), AppError> {
         let broken = if self.sql.trim().is_empty() {
             Some("the query is empty; provide one SELECT query")
         } else if self.sql.len() > 100_000 {

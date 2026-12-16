@@ -39,14 +39,14 @@ impl Fixture {
         }
     }
 
-    async fn index(&self) -> Result<mash_sync::delivery::scan::Summary, crate::AppError> {
+    async fn index(&self) -> Result<mash_protocol::delivery::scan::Summary, crate::AppError> {
         self.index_with(IndexRequest::default()).await
     }
 
     async fn index_with(
         &self,
         request: IndexRequest,
-    ) -> Result<mash_sync::delivery::scan::Summary, crate::AppError> {
+    ) -> Result<mash_protocol::delivery::scan::Summary, crate::AppError> {
         let Response::Index(response) = crate::core::execute(Request {
             paths: self.paths.clone(),
             operation: Operation::Index(request),
@@ -117,7 +117,9 @@ impl Fixture {
             .parent()
             .unwrap()
             .join("ingestion");
-        let status = mash_sync::delivery::inspect(&directory).unwrap().unwrap();
+        let status = mash_protocol::delivery::inspect(&directory)
+            .unwrap()
+            .unwrap();
         assert_eq!(status.pending_commands, 0);
         assert_eq!(status.pending_sources, 0);
         self.service.cleanup().await;

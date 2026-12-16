@@ -8,7 +8,10 @@
 //! data error never repeats a value, which could come from any row the
 //! database read. A failure the wrapper caused, and every other failure, keeps
 //! the generic database error and its retry classification.
-use super::{schema, sql::CheckedQuery};
+use super::{
+    schema,
+    sql::{CheckedQuery, closest},
+};
 use crate::{AppError, history::database};
 use sqlx::postgres::{PgDatabaseError, PgErrorPosition};
 use std::{fmt::Write, time::Duration};
@@ -170,7 +173,7 @@ fn mistake(postgres: &PgDatabaseError, spot: &Spot, sent: &Sent<'_>) -> String {
 fn columns(reference: &str, sent: &Sent<'_>) -> String {
     let name = reference.rsplit('.').next().unwrap_or(reference);
     let name = name.trim_matches('"').to_ascii_lowercase();
-    let catalogue = schema::schema();
+    let catalogue = schema();
     let read: Vec<_> = catalogue
         .tables
         .iter()
@@ -211,47 +214,6 @@ fn columns(reference: &str, sent: &Sent<'_>) -> String {
         let _ = write!(advice, "{} has columns: {}", table.name, names.join(", "));
     }
     advice
-}
-
-/// The nearest of `candidates` to `name` by edit distance, when it is near
-/// enough to be a likely misspelling.
-pub(super) fn closest<'a>(
-    name: &str,
-    candidates: impl Iterator<Item = &'a str>,
-) -> Option<&'a str> {
-    let name = name.to_ascii_lowercase();
-    let allowed = (name.chars().count() / 3).max(1);
-    candidates
-        .map(|candidate| (distance(&name, candidate), candidate))
-        .filter(|(distance, _)| *distance <= allowed && *distance > 0)
-        .min_by_key(|(distance, _)| *distance)
-        .map(|(_, candidate)| candidate)
-}
-
-/// Edit distance counting a swap of neighbouring characters as one edit.
-fn distance(left: &str, right: &str) -> usize {
-    let left: Vec<char> = left.chars().collect();
-    let right: Vec<char> = right.chars().collect();
-    let mut rows = vec![(0..=right.len()).collect::<Vec<usize>>()];
-    for row in 1..=left.len() {
-        let mut current = vec![row];
-        for column in 1..=right.len() {
-            let mut best = (rows[row - 1][column - 1]
-                + usize::from(left[row - 1] != right[column - 1]))
-            .min(rows[row - 1][column] + 1)
-            .min(current[column - 1] + 1);
-            if row > 1
-                && column > 1
-                && left[row - 1] == right[column - 2]
-                && left[row - 2] == right[column - 1]
-            {
-                best = best.min(rows[row - 2][column - 2] + 1);
-            }
-            current.push(best);
-        }
-        rows.push(current);
-    }
-    rows[left.len()][right.len()]
 }
 
 /// The reference at `index` in the checked query and where it is in the

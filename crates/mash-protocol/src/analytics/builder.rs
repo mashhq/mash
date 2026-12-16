@@ -4,8 +4,6 @@ mod annotation_fields;
 mod arithmetic;
 mod catalog;
 mod compiler;
-#[cfg(test)]
-mod concurrency_tests;
 mod dimensions;
 #[cfg(test)]
 mod edge_tests;
@@ -14,19 +12,9 @@ mod examples;
 mod fields;
 mod filters;
 mod measures;
-#[cfg(test)]
-mod origin_tests;
-#[cfg(test)]
-mod postgres_tests;
-#[cfg(test)]
-mod reshape_tests;
-#[cfg(test)]
-mod session_tests;
 mod sessions;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tool_tests;
 mod topic_fields;
 mod types;
 mod validate;
@@ -44,7 +32,7 @@ pub fn compile(request: &Request) -> Result<Inspection, AppError> {
 
 /// The query that reads one row past the request's own `limit`, so execution
 /// can tell a result that ends there from one that was cut.
-pub(super) struct Probe {
+pub struct Probe {
     pub query: Query,
     pub limit: usize,
 }
@@ -52,7 +40,7 @@ pub(super) struct Probe {
 /// The request as written and, when its `limit` can be probed, the query to
 /// run in its place. There is none when the row cap is below the limit or
 /// evidence replaces it.
-pub(super) fn compile_probing(request: &Request) -> Result<(Inspection, Option<Probe>), AppError> {
+pub fn compile_probing(request: &Request) -> Result<(Inspection, Option<Probe>), AppError> {
     let inspection = compile(request)?;
     let limit = request
         .limit
@@ -68,7 +56,7 @@ pub(super) fn compile_probing(request: &Request) -> Result<(Inspection, Option<P
 }
 
 /// Advice for a result whose `limit` left rows out.
-pub(super) fn limit_reached(limit: usize) -> Advice {
+pub fn limit_reached(limit: usize) -> Advice {
     Advice {
         code: "limit_reached".into(),
         message: format!(

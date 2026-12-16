@@ -106,11 +106,11 @@ impl Service {
         database::script(&tools, &layout.root, port, SCHEMA, &environment)
             .await
             .unwrap();
-        let store = mash_sync::history::HistoryStore::open(&url(port))
+        let store = mash_history::history::HistoryStore::open(&url(port))
             .await
             .unwrap();
         drop(store);
-        let writer = mash_sync::history::schema_version();
+        let writer = mash_history::history::schema_version();
         let rows = format!(
             "SELECT set_config('mash.writer_schema', '{writer}', false);
              INSERT INTO mash.machines (group_id, node_id, instance, record_owner) VALUES ('g', 'n', 'i', 'o');
@@ -171,7 +171,7 @@ impl Service {
             .serve(&self.layout.postgres(), self.port)
             .await
             .unwrap();
-        let store = mash_sync::history::HistoryStore::open(&url(self.port))
+        let store = mash_history::history::HistoryStore::open(&url(self.port))
             .await
             .unwrap();
         store.ping().await.unwrap();
@@ -182,7 +182,7 @@ impl Service {
         assert_eq!((receipt.contents.chats, receipt.contents.messages), (2, 3));
         assert_eq!(
             receipt.contents.schema,
-            mash_sync::history::schema_version()
+            mash_history::history::schema_version()
         );
         assert!(receipt.backup.is_file());
         assert!(receipt.backup_bytes > 0);

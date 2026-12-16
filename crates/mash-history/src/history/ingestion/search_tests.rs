@@ -1,9 +1,7 @@
 use super::{HistoryStore, tests::*};
 use crate::{
-    shared::{
-        protocol,
-        server::{Identity, store::Store},
-    },
+    shared::{protocol, server::Identity},
+    store::Store,
     views::{
         config::{Build, Representations},
         qdrant,

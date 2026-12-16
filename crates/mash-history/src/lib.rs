@@ -1,25 +1,29 @@
-//! Root of the `mash-sync` crate: the shared index. It holds the node-side
-//! client, sync and publication, shared retrieval, and the server's silver
-//! store and view synchronization.
+//! Root of the `mash-history` crate: the Mash service's canonical history in
+//! PostgreSQL. It holds the schema and its migrations, the store that commits
+//! silver and synchronizes the search views, chapters, and the execution of
+//! analytical queries. Only the service depends on it; clients reach history
+//! through `mash-protocol`.
 //!
 //! An internal crate: its public items are what the rest of the workspace may
 //! use, not a supported API.
 // Typed async search futures include transport tracing and concurrent retrieval.
 #![recursion_limit = "256"]
 
-#[cfg(test)]
-use mash_model::test_support;
 use mash_model::{
-    AppError, ErrorKind, attachments, message_context, platform, progress, provider, redaction,
-    role, tools,
+    AppError, ErrorKind, attachments, message_context, provider, redaction, role, tools,
 };
-use mash_search::{blocking, config, observability, search_ranking, semantic, views};
+#[cfg(test)]
+use mash_protocol::delivery;
+use mash_protocol::shared;
+#[cfg(test)]
+use mash_search::semantic;
+use mash_search::{blocking, config, views};
+#[cfg(test)]
+use mash_storage::search_filter;
 use mash_storage::{
-    chat_catalog, projects, records, search_filter, search_query, search_results, silver,
-    silver_query, storage,
+    chat_catalog, projects, records, search_results, silver, silver_query, storage,
 };
 
 pub mod chapters;
-pub mod delivery;
 pub mod history;
-pub mod shared;
+pub mod store;

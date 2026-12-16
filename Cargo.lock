@@ -2314,12 +2314,13 @@ dependencies = [
  "hex",
  "insta",
  "jiff 1.0.1",
+ "mash-history",
  "mash-model",
+ "mash-protocol",
  "mash-search",
  "mash-server",
  "mash-silver",
  "mash-storage",
- "mash-sync",
  "notify",
  "proptest",
  "prost",
@@ -2410,6 +2411,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "mash-history"
+version = "0.4.2"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "futures-util",
+ "getrandom 0.4.3",
+ "jiff 1.0.1",
+ "mash-model",
+ "mash-protocol",
+ "mash-search",
+ "mash-silver",
+ "mash-storage",
+ "proptest",
+ "reqwest",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "sqlparser",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "tracing",
+]
+
+[[package]]
 name = "mash-mcp"
 version = "0.4.2"
 dependencies = [
@@ -2456,6 +2483,36 @@ dependencies = [
  "testcontainers",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "mash-protocol"
+version = "0.4.2"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "blake3",
+ "futures-util",
+ "getrandom 0.4.3",
+ "jiff 1.0.1",
+ "mash-model",
+ "mash-search",
+ "mash-silver",
+ "mash-storage",
+ "proptest",
+ "reqwest",
+ "rusqlite",
+ "schemars 1.2.2",
+ "sea-query",
+ "serde",
+ "serde_json",
+ "sqlparser",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+ "toml",
+ "tower-http",
+ "tracing",
 ]
 
 [[package]]
@@ -2519,7 +2576,9 @@ dependencies = [
  "hex",
  "jiff 1.0.1",
  "mash-app",
+ "mash-history",
  "mash-model",
+ "mash-protocol",
  "mash-silver",
  "prost",
  "reqwest",
@@ -2574,38 +2633,6 @@ dependencies = [
  "schemars 1.2.2",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "mash-sync"
-version = "0.4.2"
-dependencies = [
- "axum",
- "base64 0.22.1",
- "blake3",
- "futures-util",
- "getrandom 0.4.3",
- "jiff 1.0.1",
- "mash-model",
- "mash-search",
- "mash-silver",
- "mash-storage",
- "proptest",
- "reqwest",
- "rusqlite",
- "schemars 1.2.2",
- "sea-query",
- "serde",
- "serde_json",
- "sqlparser",
- "sqlx",
- "tempfile",
- "tokio",
- "tokio-util",
- "toml",
- "tower-http",
- "tracing",
- "zstd",
 ]
 
 [[package]]

@@ -260,7 +260,7 @@ struct Status<'a> {
     ready: bool,
     server: &'a Option<crate::config::ServerConnection>,
     history: Option<crate::shared::FreshnessSummary<'a>>,
-    uploads: &'a Option<mash_sync::delivery::Status>,
+    uploads: &'a Option<mash_protocol::delivery::Status>,
     upload_error: Option<&'a str>,
     coverage: Option<&'a super::coverage::Report>,
     watcher: Option<&'a crate::watch::Service>,

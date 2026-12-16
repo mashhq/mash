@@ -51,7 +51,7 @@ pub struct TurnRef {
 }
 
 impl Selection {
-    pub(super) fn scope(&self) -> QueryScope {
+    pub fn scope(&self) -> QueryScope {
         QueryScope {
             chats: self.chats.clone(),
             turns: self.turns.clone(),

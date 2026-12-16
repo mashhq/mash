@@ -38,7 +38,7 @@ pub struct MachineStatus {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fingerprint: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub published: Option<super::store::Published>,
+    pub published: Option<Published>,
     /// A first publish still arriving.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub receiving: Option<super::status::Receiving>,
@@ -166,4 +166,13 @@ pub struct JoinAnswer {
 #[derive(Debug, Clone, Serialize, Deserialize, schemars::JsonSchema)]
 pub struct Done {
     pub done: bool,
+}
+
+/// What one machine has published to this server.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
+pub struct Published {
+    pub instance: String,
+    pub chats: u64,
+    pub messages: u64,
+    pub last_synced_at: Option<String>,
 }

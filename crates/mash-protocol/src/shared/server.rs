@@ -1,12 +1,12 @@
-//! The shared server's storage: its node configuration, the store that
-//! commits silver and synchronizes views, and the hub that announces what a
-//! publication changed. The HTTP service over them is the `mash-server` crate.
+//! What the shared server and its clients both read: its node
+//! configuration, enrollment, reports and the hub that announces what a
+//! publication changed. The store that commits silver and synchronizes views
+//! is `mash_history::store`; the HTTP service over them is `mash-server`.
 pub mod admin;
 pub mod configuration;
 pub mod enrollment;
 pub mod events;
 pub mod report;
 pub mod status;
-pub mod store;
 
 pub use crate::views::scope::Scope as Identity;

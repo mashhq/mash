@@ -425,7 +425,7 @@ async fn chapters(
         .chapter_notes(&found.scope, &chat.chat_id, writer::VERSION, &config.model)
         .await
         .ok()?;
-    let current = mash_app::shared::server::store::current_notes(&found.chapters, stored);
+    let current = mash_history::store::current_notes(&found.chapters, stored);
     let total: u64 = found.chapters.iter().map(|chapter| chapter.messages).sum();
     let mut size = Chapters {
         write: 0,

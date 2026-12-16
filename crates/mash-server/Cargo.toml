@@ -12,6 +12,8 @@ test-support = ["mash-app/test-support", "mash-model/test-support", "dep:mash-si
 [dependencies]
 mash-app = { path = "../../app" }
 mash-model = { path = "../mash-model" }
+mash-protocol = { path = "../mash-protocol" }
+mash-history = { path = "../mash-history" }
 mash-silver = { path = "../mash-silver", optional = true }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
 axum = { version = "0.8", features = ["ws"] }

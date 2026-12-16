@@ -109,18 +109,18 @@ pub struct Configuration {
     data_dir: Option<std::path::PathBuf>,
     version: u32,
     #[serde(default)]
-    pub(super) views: View,
+    pub views: View,
     #[serde(default)]
-    pub(super) embeddings: crate::config::Embeddings,
+    pub embeddings: crate::config::Embeddings,
     #[serde(default = "default_listen")]
     pub listen: SocketAddr,
     pub qdrant_url_env: Option<String>,
     pub qdrant_grpc_url_env: Option<String>,
-    pub(super) qdrant_api_key_env: Option<String>,
+    pub qdrant_api_key_env: Option<String>,
     #[serde(default = "default_upload_mib")]
     max_upload_mib: u64,
     #[serde(default)]
-    pub(super) qdrant_memory: qdrant_index::MemoryTier,
+    pub qdrant_memory: qdrant_index::MemoryTier,
     #[serde(default = "default_uploads")]
     pub max_concurrent_uploads: usize,
     #[serde(default)]
@@ -154,17 +154,17 @@ impl Default for Redaction {
 }
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(super) struct View {
-    pub(super) build: crate::views::config::Build,
-    pub(super) query: Query,
+pub struct View {
+    pub build: crate::views::config::Build,
+    pub query: Query,
 }
 /// Retrieval policy for shared candidates, independent of collection construction.
 #[derive(Default, Deserialize)]
 #[serde(default, deny_unknown_fields)]
-pub(super) struct Query {
-    pub(super) vector_search: qdrant_index::VectorIndex,
+pub struct Query {
+    pub vector_search: qdrant_index::VectorIndex,
     /// Complete query defaults for named groups; other groups inherit `vector_search`.
-    pub(super) groups: HashMap<String, qdrant_index::VectorIndex>,
+    pub groups: HashMap<String, qdrant_index::VectorIndex>,
 }
 fn default_upload_mib() -> u64 {
     64
@@ -206,7 +206,7 @@ impl Configuration {
         })
     }
 
-    pub(super) fn max_upload_bytes(&self) -> Result<u64, AppError> {
+    pub fn max_upload_bytes(&self) -> Result<u64, AppError> {
         self.max_upload_mib
             .checked_mul(1024 * 1024)
             .ok_or_else(|| AppError::configuration("max_upload_mib exceeds platform capacity"))
@@ -215,7 +215,7 @@ impl Configuration {
 
 /// The Qdrant endpoint a required setting names: the setting must be present,
 /// name a valid variable, and that variable must be set.
-pub(super) fn required_endpoint(
+pub fn required_endpoint(
     name: Option<&String>,
     setting: &str,
     protocol: &str,
@@ -227,7 +227,7 @@ pub(super) fn required_endpoint(
     })
 }
 
-pub(super) fn env_name(name: &str) -> Result<(), AppError> {
+pub fn env_name(name: &str) -> Result<(), AppError> {
     if name.is_empty()
         || !name
             .bytes()

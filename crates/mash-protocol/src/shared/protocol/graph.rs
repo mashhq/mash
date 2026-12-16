@@ -2,7 +2,7 @@
 //! their label, over the links Mash already stores (`graph_edges` and
 //! `graph_nodes`, logical analytics views over the scoped history). Bounded:
 //! never the whole graph.
-use crate::history::analytics::{FieldCoverage, QueryScope};
+use crate::analytics::{FieldCoverage, QueryScope};
 use serde::{Deserialize, Serialize};
 
 /// Neighbours shown per kind of link and direction by default, and at most.

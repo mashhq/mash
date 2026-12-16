@@ -100,10 +100,10 @@ impl Fixture {
     }
 
     /// A whole pass, once a save's pass still going on has let go of the queue.
-    async fn index_after_save(&self) -> mash_sync::delivery::scan::Summary {
+    async fn index_after_save(&self) -> mash_protocol::delivery::scan::Summary {
         for _ in 0..600 {
             match self.index().await {
-                Err(error) if mash_sync::delivery::queue_owned(&error) => {
+                Err(error) if mash_protocol::delivery::queue_owned(&error) => {
                     tokio::time::sleep(Duration::from_millis(100)).await;
                 }
                 done => return done.unwrap(),

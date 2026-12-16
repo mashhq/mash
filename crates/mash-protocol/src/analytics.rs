@@ -1,63 +1,20 @@
-//! Service-side analytical SQL over scoped canonical logical views.
+//! The analytics query language clients and the service share: logical
+//! datasets and selections, the query builder that compiles a request to
+//! SQL, the checker every analytical SQL statement passes, and the queries a
+//! reflection runs. The service runs them over scoped canonical logical views
+//! (`mash-history`).
 pub mod builder;
-#[cfg(test)]
-mod builder_budget_tests;
-mod builder_execution;
-#[cfg(test)]
-mod codex_tool_name_tests;
-#[cfg(test)]
-mod continuity_tests;
+mod builder_response;
 mod dataset;
 pub mod declarative;
-mod derived_coverage;
-#[cfg(test)]
-mod derived_duration_tests;
-#[cfg(test)]
-mod errors_tests;
-mod execution;
-mod failure;
 pub mod graph;
 pub mod logged;
-#[cfg(test)]
-mod memory_tests;
-#[cfg(test)]
-pub(super) mod message_analytics_tests;
-#[cfg(test)]
-mod node_tests;
-mod output;
-mod parameters;
-#[cfg(test)]
-mod payload_lookup_tests;
-#[cfg(test)]
-mod payload_tests;
-#[cfg(test)]
-mod plan_cache_tests;
-#[cfg(test)]
-mod planning_tests;
-mod provenance;
-#[cfg(test)]
-mod reads_tests;
-#[cfg(test)]
-mod reflection_fingerprint_tests;
 mod schema;
-mod security;
-#[cfg(test)]
-mod security_tests;
 mod selection;
-pub use security::AnalyticsSession;
-mod source;
-#[cfg(test)]
-mod source_tests;
 mod source_types;
 pub mod sql;
-#[cfg(test)]
-pub(in crate::history) mod tests;
-#[cfg(test)]
-mod turn_scope_tests;
 mod types;
-#[cfg(test)]
-mod usage_tests;
-pub use builder_execution::{BuilderResponse, BuilderTiming, bound_result_rows, encoded_size};
+pub use builder_response::{BuilderResponse, BuilderTiming, bound_result_rows, encoded_size};
 pub use dataset::*;
 pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
 pub use schema::schema;
@@ -88,6 +45,3 @@ pub const REFLECTION_MEMORY_LINKS: &str = include_str!("analytics/reflection_mem
 /// back as it reaches; the hook's showings and the dashboard's reads are not
 /// asked reads.
 pub const REFLECTION_MEMORY_READS: &str = include_str!("analytics/reflection_memory_reads.sql");
-
-const SCOPE: &str = include_str!("analytics/scope.sql");
-const TOOLS: &str = include_str!("analytics/tools.sql");

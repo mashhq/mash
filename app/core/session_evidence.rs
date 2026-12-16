@@ -79,7 +79,7 @@ pub(super) async fn mutate_within(
         .collect();
     match index(configuration, sessions, deadline, bound.interval).await {
         Indexing::Ended(Ok(_)) => send().await,
-        Indexing::Ended(Err(error)) if mash_sync::delivery::queue_owned(&error) => {
+        Indexing::Ended(Err(error)) if mash_protocol::delivery::queue_owned(&error) => {
             ask_watcher(configuration).await;
             wait_for_owner(refusal, deadline, bound, send).await
         }

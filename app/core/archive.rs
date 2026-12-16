@@ -63,11 +63,11 @@ pub(super) async fn import(
         .parent()
         .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
         .join("ingestion");
-    let target = mash_sync::delivery::target(server);
+    let target = mash_protocol::delivery::target(server);
     // Keep writer admission until the service returns its durable receipt.
     // Indexing cannot begin between the pristine check and the import commit.
     let _queue = crate::blocking(move || {
-        let queue = mash_sync::delivery::Queue::open(&queue_directory, &target)?;
+        let queue = mash_protocol::delivery::Queue::open(&queue_directory, &target)?;
         queue.require_pristine()?;
         Ok(queue)
     })

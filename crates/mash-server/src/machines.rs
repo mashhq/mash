@@ -2,7 +2,8 @@
 //! and retire what one published. Each exits without serving.
 use std::path::Path;
 
-use mash_app::shared::server::{configuration, enrollment, store};
+use mash_app::shared::server::{configuration, enrollment};
+use mash_history::store;
 use mash_model::AppError;
 
 /// Delete everything one configured node published, then exit without

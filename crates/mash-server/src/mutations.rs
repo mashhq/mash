@@ -9,8 +9,8 @@ use mash_app::core::insights::forget::Forgot;
 use mash_app::shared::{
     activity::{Kind, Phase, Unit},
     protocol,
-    server::store::Store,
 };
+use mash_history::store::Store;
 use mash_model::AppError;
 use serde::de::DeserializeOwned;
 use std::future::Future;
