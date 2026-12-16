@@ -36,7 +36,7 @@ where
     let mut proposed: Vec<(Name, Vec<usize>)> = Vec::new();
     for members in &neighbourhoods.members {
         if let [only] = members.as_slice() {
-            // A topic alone in its neighbourhood stands for itself.
+            // A topic alone in its neighbourhood is carried up as it is.
             if let Some(name) = &below[*only].name {
                 proposed.push((name.clone(), vec![*only]));
                 continue;
@@ -80,10 +80,55 @@ where
         }
     }
     let proposed = merge(proposed, steps).await?;
-    // Match against the earlier topics one level up, by their members.
+    let mut matched = identities(below, &proposed, previous, ids, depth).into_iter();
+    Ok(proposed
+        .into_iter()
+        .filter_map(|(name, children)| {
+            // A broader topic of one member is that member carried up: it
+            // keeps no name of its own, and its member's row names the
+            // topic above as its parent.
+            if let [only] = children.as_slice() {
+                return Some(Node {
+                    children: vec![*only],
+                    carried: true,
+                    ..below[*only].clone()
+                });
+            }
+            Some(Node {
+                centroid: cluster::mean(children.iter().map(|c| below[*c].centroid.as_slice()))
+                    .unwrap_or_else(|| below[children[0]].centroid.clone()),
+                named_from: children
+                    .iter()
+                    .flat_map(|c| below[*c].named_from.iter().cloned())
+                    .collect(),
+                name: Some(name),
+                children,
+                id: matched.next()?,
+                carried: false,
+            })
+        })
+        .collect())
+}
+
+/// The ids of the broader topics of more than one member, in order:
+/// matched against the earlier topics at this level by their members, where
+/// a member carried up in a level's place had its parent further up.
+fn identities(
+    below: &[Node],
+    proposed: &[(Name, Vec<usize>)],
+    previous: &[TopicRow],
+    ids: &mut Ids,
+    depth: usize,
+) -> Vec<String> {
+    let level_of: HashMap<&str, i16> = previous.iter().map(|t| (t.id.as_str(), t.level)).collect();
     let earlier_parent: HashMap<&str, &str> = previous
         .iter()
         .filter_map(|t| Some((t.id.as_str(), t.parent_id.as_deref()?)))
+        .filter(|(_, parent)| {
+            level_of
+                .get(parent)
+                .is_some_and(|level| usize::try_from(*level).ok() == Some(depth))
+        })
         .collect();
     let mut held: HashMap<&str, usize> = HashMap::new();
     for node in below {
@@ -91,7 +136,11 @@ where
             *held.entry(parent).or_default() += 1;
         }
     }
-    let members_before: Vec<Vec<Option<&str>>> = proposed
+    let grouped: Vec<&(Name, Vec<usize>)> = proposed
+        .iter()
+        .filter(|(_, children)| children.len() > 1)
+        .collect();
+    let members_before: Vec<Vec<Option<&str>>> = grouped
         .iter()
         .map(|(_, children)| {
             children
@@ -100,22 +149,7 @@ where
                 .collect()
         })
         .collect();
-    let matched = stable(&members_before, &held, ids, depth);
-    Ok(proposed
-        .into_iter()
-        .zip(matched)
-        .map(|((name, children), id)| Node {
-            centroid: cluster::mean(children.iter().map(|c| below[*c].centroid.as_slice()))
-                .unwrap_or_else(|| below[children[0]].centroid.clone()),
-            named_from: children
-                .iter()
-                .flat_map(|c| below[*c].named_from.iter().cloned())
-                .collect(),
-            name: Some(name),
-            children,
-            id,
-        })
-        .collect())
+    stable(&members_before, &held, ids, depth)
 }
 
 /// Each topic's vector for grouping: its name and description embedded, or
@@ -204,7 +238,7 @@ where
 }
 
 /// The root of `at` in a union-find forest, flattening the path to it.
-fn find(root: &mut [usize], mut at: usize) -> usize {
+pub(super) fn find(root: &mut [usize], mut at: usize) -> usize {
     while root[at] != at {
         root[at] = root[root[at]];
         at = root[at];

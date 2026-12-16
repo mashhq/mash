@@ -23,7 +23,11 @@ class TopicPlantedTest(unittest.TestCase):
                 subtopic, area = self.truth[phrase]
                 labels = {"subtopic": subtopic, "area": area, "one": "one"}
                 phrases.append(
-                    {"phrase": phrase, "path": {"0": labels[base], "1": labels[top]}}
+                    {
+                        "chat_id": chat["chat_id"],
+                        "phrase": phrase,
+                        "path": {"0": labels[base], "1": labels[top]},
+                    }
                 )
         held = [
             {"phrase": phrase, "joined": self.truth[phrase][0]}
@@ -57,6 +61,17 @@ class TopicPlantedTest(unittest.TestCase):
         self.assertEqual(perfect["levels"]["0"]["subtopics"]["recall"], 1.0)
         self.assertEqual(perfect["levels"]["1"]["areas"]["purity"], 1.0)
         self.assertEqual(perfect["joining"]["all"]["joined_to_own_subtopic"], 1.0)
+        self.assertEqual(perfect["left_out"], 0)
+        # A phrase left in no topic counts against its subtopic's recall.
+        assigned = self.assigned("subtopic", "area")
+        rows = assigned["phrases"]
+        assert isinstance(rows, list)
+        dropped = rows.pop()
+        partial = topic_planted.score(self.planted, assigned)
+        self.assertEqual(partial["left_out"], 1)
+        self.assertEqual(partial["levels"]["0"]["subtopics"]["purity"], 1.0)
+        self.assertLess(partial["levels"]["0"]["subtopics"]["recall"], 1.0)
+        self.assertTrue(dropped["phrase"])
         lumped = topic_planted.score(self.planted, self.assigned("one", "one"))
         self.assertEqual(lumped["levels"]["0"]["subtopics"]["recall"], 1.0)
         self.assertLess(lumped["levels"]["0"]["subtopics"]["purity"], 0.2)

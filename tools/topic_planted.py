@@ -12,7 +12,8 @@ known areas, grouped by the real pipeline, and recovery measured per level.
             `topics::evaluation`), and write DIR/topic-report.json: per
             level, purity (the share of phrases in a topic whose most common
             planted label is theirs) and recall (per planted label, the share
-            of its phrases in the one topic holding most of them), against
+            of its phrases in the one topic holding most of them, a phrase
+            the build left in no topic counted as missed), against
             subtopics and areas; and for the held-out chats, how many of their
             phrases joined a topic without a rebuild and how many of those
             joined one of their own subtopic, for all of them and for the
@@ -125,20 +126,25 @@ def labels(planted: Sequence[dict[str, object]]) -> dict[str, tuple[str, str]]:
     return by_phrase
 
 
-def purity_recall(pairs: Sequence[tuple[str, str]]) -> dict[str, float | int]:
+def purity_recall(
+    pairs: Sequence[tuple[str, str]], left_out: Sequence[str] = ()
+) -> dict[str, float | int]:
     """For (topic, label) pairs: purity, recall and how many topics and
-    labels there were."""
+    labels there were. `left_out` names the label of each phrase in no
+    topic, which counts against its label's recall."""
     by_topic: dict[str, Counter[str]] = defaultdict(Counter)
     by_label: dict[str, Counter[str]] = defaultdict(Counter)
     for topic, label in pairs:
         by_topic[topic][label] += 1
         by_label[label][topic] += 1
+    missed = Counter(left_out)
     total = len(pairs)
     if total == 0:
         return {"topics": 0, "labels": 0, "purity": 0.0, "recall": 0.0}
     purity = sum(max(counts.values()) for counts in by_topic.values()) / total
     recall = sum(
-        max(counts.values()) / sum(counts.values()) for counts in by_label.values()
+        max(counts.values()) / (sum(counts.values()) + missed[label])
+        for label, counts in by_label.items()
     ) / len(by_label)
     return {
         "topics": len(by_topic),
@@ -155,7 +161,19 @@ def score(
     truth = labels(planted)
     rows = list(assigned["phrases"])  # type: ignore[call-overload]
     levels = sorted({int(level) for row in rows for level in row["path"]})
-    report: dict[str, object] = {"phrases": len(rows), "levels": {}}
+    placed = {(str(row["chat_id"]), str(row["phrase"])) for row in rows}
+    left_out = [
+        truth[str(phrase)]
+        for chat in planted
+        if not chat.get("held_out")
+        for phrase in chat["phrases"]  # type: ignore[attr-defined]
+        if (str(chat["chat_id"]), str(phrase)) not in placed
+    ]
+    report: dict[str, object] = {
+        "phrases": len(rows),
+        "left_out": len(left_out),
+        "levels": {},
+    }
     for level in levels:
         pairs_sub, pairs_area = [], []
         for row in rows:
@@ -166,8 +184,8 @@ def score(
             pairs_sub.append((topic, subtopic))
             pairs_area.append((topic, area))
         report["levels"][str(level)] = {  # type: ignore[index]
-            "subtopics": purity_recall(pairs_sub),
-            "areas": purity_recall(pairs_area),
+            "subtopics": purity_recall(pairs_sub, [sub for sub, _ in left_out]),
+            "areas": purity_recall(pairs_area, [area for _, area in left_out]),
         }
     held = list(assigned.get("held_out", []))  # type: ignore[call-overload]
     majority: dict[str, Counter[str]] = defaultdict(Counter)

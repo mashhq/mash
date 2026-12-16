@@ -112,9 +112,13 @@ async fn refresh(shared: &Shared, rebuild: bool, kind: TopicKind) -> Result<Opti
     let unplaced = stored
         .phrases
         .iter()
-        .filter(|p| p.topic_id.is_none())
+        .filter(|p| p.topic_id.is_none() && !recipe::left_out(&stored, p))
         .count();
-    let placed = stored.phrases.len() - unplaced;
+    let placed = stored
+        .phrases
+        .iter()
+        .filter(|p| p.topic_id.is_some())
+        .count();
     if !rebuild || !needs_rebuild(&stored, &model, kind, unplaced, placed) {
         return Ok(None);
     }

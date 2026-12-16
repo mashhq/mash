@@ -1,17 +1,20 @@
 //! What builds a group's topics or subjects, kept with them: Mash's way of
 //! building them (`VERSION` and the parameters), the embedding recipe, the
 //! prompts and the model. A change to any of them builds them again; so
-//! does drift: a name lost to a forgotten chat, or enough unplaced phrases.
+//! does drift: a name lost to a forgotten chat, or enough phrases waiting
+//! for a topic. A phrase the last build left in no topic is not waiting.
 use super::build;
 use super::embed::Embedder;
 use super::{merging, naming, subjects};
-use mash_history::history::{HierarchyRow, StoredTopics, TopicKind};
+use mash_history::history::{HierarchyRow, StoredPhrase, StoredTopics, TopicKind};
 
 /// Bumped whenever how topics or subjects are built changes: every group's
-/// are built again.
-pub(crate) const VERSION: i32 = 1;
+/// are built again. Version 2 joins base groups of one subject, leaves
+/// phrases no subject fits in no topic, and carries a lone member up in
+/// place of a broader topic.
+pub(crate) const VERSION: i32 = 2;
 /// A new topic phrase joins the nearest base topic at least this similar.
-pub(crate) const JOIN: f32 = 0.55;
+pub(crate) const JOIN: f32 = 0.52;
 /// Unplaced phrases that start a rebuild at least.
 pub(crate) const MIN_UNPLACED: usize = 12;
 
@@ -19,8 +22,10 @@ pub(crate) const MIN_UNPLACED: usize = 12;
 pub(crate) fn parameters(kind: TopicKind) -> String {
     let text = match kind {
         TopicKind::Topic => format!(
-            "topic\0{VERSION}\0{}\0{}\0{}\0{}\0{JOIN}\0{MIN_UNPLACED}\0{}\0{}\0{}",
+            "topic\0{VERSION}\0{}\0{}\0{}\0{}\0{}\0{}\0{JOIN}\0{MIN_UNPLACED}\0{}\0{}\0{}",
             build::BASE_SIZE,
+            build::COHESION,
+            build::OUTLIER,
             build::TOP,
             build::NEIGHBOURHOOD,
             build::MERGE,
@@ -54,7 +59,18 @@ pub(crate) fn same_recipe(hierarchy: &HierarchyRow, model: &str, kind: TopicKind
         && hierarchy.recipe == Embedder::recipe()
 }
 
-/// Whether they need building again.
+/// Whether a stored phrase is one the last build left in no topic, as no
+/// subject fit it: it was there when they were built, and is not waiting.
+pub(crate) fn left_out(stored: &StoredTopics, phrase: &StoredPhrase) -> bool {
+    phrase.topic_id.is_none()
+        && stored
+            .hierarchy
+            .as_ref()
+            .is_some_and(|hierarchy| phrase.added_at <= hierarchy.built_at)
+}
+
+/// Whether they need building again: `unplaced` counts the phrases waiting
+/// for a topic, not those the last build left out.
 pub(crate) fn needs_rebuild(
     stored: &StoredTopics,
     model: &str,

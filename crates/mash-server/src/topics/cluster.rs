@@ -151,6 +151,124 @@ pub(crate) fn kmeans(points: &[&[f32]], k: usize, previous: &[Vec<f32>], seed: u
     Groups { centres, members }
 }
 
+/// Join groups whose centres are at least `cohesion` alike, the most alike
+/// first, a joined group's centre the mean of all its points, then settle
+/// the points again from the joined centres. k-means starts from more
+/// groups than a history has subjects; this leaves one group a subject.
+pub(crate) fn cohere(points: &[&[f32]], groups: Groups, cohesion: f32, seed: u64) -> Groups {
+    let count = groups.members.len();
+    if count < 2 {
+        return groups;
+    }
+    // Each group's sum of points, and the dot products between sums, kept
+    // as groups join: the centres' similarity is their sums' cosine.
+    let sums: Vec<Vec<f32>> = groups
+        .members
+        .iter()
+        .map(|members| {
+            let mut sum = vec![0.0f32; points[members[0]].len()];
+            for member in members {
+                for (total, value) in sum.iter_mut().zip(points[*member]) {
+                    *total += value;
+                }
+            }
+            sum
+        })
+        .collect();
+    let mut products: Vec<Vec<f32>> = sums
+        .iter()
+        .map(|a| sums.iter().map(|b| dot(a, b)).collect())
+        .collect();
+    let mut members: Vec<Option<Vec<usize>>> = groups.members.into_iter().map(Some).collect();
+    let cosine = |products: &[Vec<f32>], a: usize, b: usize| {
+        products[a][b] / (products[a][a] * products[b][b]).sqrt().max(f32::EPSILON)
+    };
+    loop {
+        let live: Vec<usize> = (0..count).filter(|at| members[*at].is_some()).collect();
+        let best = live
+            .iter()
+            .enumerate()
+            .flat_map(|(place, a)| live[place + 1..].iter().map(move |b| (*a, *b)))
+            .map(|(a, b)| (cosine(&products, a, b), a, b))
+            .filter(|(similarity, ..)| *similarity >= cohesion)
+            .max_by(|x, y| x.0.total_cmp(&y.0).then(y.1.cmp(&x.1)).then(y.2.cmp(&x.2)));
+        let Some((_, a, b)) = best else { break };
+        let joined = members[b].take().unwrap_or_default();
+        if let Some(kept) = members[a].as_mut() {
+            kept.extend(joined);
+        }
+        // The joined sum is a's plus b's: its products are theirs added.
+        let own = products[a][a] + 2.0 * products[a][b] + products[b][b];
+        for other in 0..count {
+            let product = products[b][other];
+            products[a][other] += product;
+        }
+        for other in 0..count {
+            products[other][a] = products[a][other];
+        }
+        products[a][a] = own;
+    }
+    let centres: Vec<Vec<f32>> = members
+        .iter()
+        .flatten()
+        .filter_map(|members| mean(members.iter().map(|member| points[*member])))
+        .collect();
+    if centres.len() == count {
+        return Groups {
+            members: members.into_iter().flatten().collect(),
+            centres,
+        };
+    }
+    kmeans(points, centres.len(), &centres, seed)
+}
+
+/// Leave out of `groups` each point less alike than `least` to the rest of
+/// its group, and every group whose points come from fewer than two
+/// `sources` (the chats that name them): a subject one chat alone names,
+/// or a point no subject fits, is in no topic rather than in a topic made
+/// up around it. The groups kept, and the points left out.
+pub(crate) fn trimmed(
+    points: &[&[f32]],
+    groups: Groups,
+    least: f32,
+    sources: &[&str],
+) -> (Groups, Vec<usize>) {
+    let mut left_out = Vec::new();
+    let mut kept = Groups {
+        centres: Vec::new(),
+        members: Vec::new(),
+    };
+    for members in groups.members {
+        let mut sum = vec![0.0f32; points[members[0]].len()];
+        for member in &members {
+            for (total, value) in sum.iter_mut().zip(points[*member]) {
+                *total += value;
+            }
+        }
+        // A point against the mean of the others: one alone has none.
+        let (fits, outliers): (Vec<usize>, Vec<usize>) = members.iter().partition(|member| {
+            let mut rest: Vec<f32> = sum
+                .iter()
+                .zip(points[**member])
+                .map(|(total, value)| total - value)
+                .collect();
+            normalize(&mut rest) && dot(points[**member], &rest) >= least
+        });
+        left_out.extend(outliers);
+        let named_by: std::collections::HashSet<&str> =
+            fits.iter().map(|member| sources[*member]).collect();
+        match mean(fits.iter().map(|member| points[*member])) {
+            Some(centre) if named_by.len() >= 2 => {
+                kept.centres.push(centre);
+                kept.members.push(fits);
+            }
+            _ => left_out.extend(fits),
+        }
+    }
+    left_out.sort_unstable();
+    (kept, left_out)
+}
+
 /// One minus the best similarity to any centre: 1 with none yet.
 fn distance(point: &[f32], centres: &[Vec<f32>]) -> f32 {
     centres
@@ -249,6 +367,41 @@ mod tests {
         // Started from the centres it ended with, it ends in the same place.
         let resumed = kmeans(&refs, 3, &groups.centres, 99);
         assert_eq!(resumed.members, groups.members);
+    }
+
+    #[test]
+    fn groups_of_one_subject_join_and_points_no_subject_fits_are_left_out() {
+        let mut points: Vec<Vec<f32>> = Vec::new();
+        for i in 0..12 {
+            #[expect(clippy::cast_precision_loss, reason = "a small test offset")]
+            let jitter = (i % 4) as f32 * 0.05;
+            points.push(unit(&[1.0, jitter, 0.0, 0.0]));
+            points.push(unit(&[jitter, 1.0, 0.0, 0.0]));
+        }
+        // Two points of their own: one alone, one beside a one-chat pair.
+        points.push(unit(&[0.0, 0.0, 1.0, 0.0]));
+        points.push(unit(&[0.0, 0.0, 0.0, 1.0]));
+        points.push(unit(&[0.0, 0.1, 0.0, 1.0]));
+        let refs: Vec<&[f32]> = points.iter().map(Vec::as_slice).collect();
+        // k-means over too many groups splits each subject; they join again.
+        let groups = cohere(&refs, kmeans(&refs, 8, &[], 3), 0.9, 3);
+        let sizes: Vec<usize> = groups.members.iter().map(Vec::len).collect();
+        assert!(sizes.contains(&12), "{sizes:?}");
+        assert!(groups.members.len() <= 5, "{sizes:?}");
+        let chats: Vec<String> = (0..refs.len())
+            .map(|i| {
+                if i >= 25 {
+                    "pair".to_owned()
+                } else {
+                    format!("chat-{i}")
+                }
+            })
+            .collect();
+        let sources: Vec<&str> = chats.iter().map(String::as_str).collect();
+        let (kept, left_out) = trimmed(&refs, groups, 0.5, &sources);
+        assert_eq!(kept.members.len(), 2, "{:?}", kept.members);
+        assert_eq!(left_out, [24, 25, 26]);
+        assert!(kept.members.iter().all(|members| members.len() == 12));
     }
 
     #[test]

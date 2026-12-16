@@ -81,23 +81,37 @@ pub(crate) fn seed(text: &str) -> u64 {
     u64::from_le_bytes(bytes)
 }
 
-/// The levels as rows, each topic with its parent.
+/// The levels as rows, each topic with its parent: the first topic above it
+/// that is not a member carried up, which has its own row below.
 pub(super) fn rows(levels: &[Vec<Node>], now: i64) -> Vec<TopicRow> {
-    let mut parents: HashMap<(usize, usize), String> = HashMap::new();
+    let mut up: HashMap<(usize, usize), usize> = HashMap::new();
     for (depth, level) in levels.iter().enumerate().skip(1) {
-        for node in level {
+        for (index, node) in level.iter().enumerate() {
             for child in &node.children {
-                parents.insert((depth - 1, *child), node.id.clone());
+                up.insert((depth - 1, *child), index);
             }
         }
     }
+    let parent = |mut depth: usize, mut index: usize| -> Option<String> {
+        loop {
+            index = *up.get(&(depth, index))?;
+            depth += 1;
+            let node = &levels[depth][index];
+            if !node.carried {
+                return Some(node.id.clone());
+            }
+        }
+    };
     let mut rows = Vec::new();
     for (depth, level) in levels.iter().enumerate() {
         for (index, node) in level.iter().enumerate() {
+            if node.carried {
+                continue;
+            }
             rows.push(TopicRow {
                 id: node.id.clone(),
                 level: i16::try_from(depth).unwrap_or(i16::MAX),
-                parent_id: parents.get(&(depth, index)).cloned(),
+                parent_id: parent(depth, index),
                 title: node.name.as_ref().map(|name| name.title.clone()),
                 description: node.name.as_ref().map(|name| name.description.clone()),
                 centroid: node.centroid.clone(),

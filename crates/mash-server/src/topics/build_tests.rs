@@ -68,6 +68,11 @@ async fn run(fake: &Fake, phrases: &[Phrase], previous: &[TopicRow]) -> Built {
                     let mut vector = vec![0.0; 64];
                     vector[area] = 1.0;
                     vector[60] = 0.1;
+                    // A subtopic's name is its own: siblings are not alike.
+                    if let Some(at) = text.find("subtopic") {
+                        let subtopic: usize = text[at + 8..at + 9].parse().unwrap_or(0);
+                        vector[8 + area * 6 + subtopic] = 1.0;
+                    }
                     cluster::normalize(&mut vector);
                     vector
                 })
@@ -207,4 +212,53 @@ fn levels_follow_the_number_of_base_topics() {
     assert_eq!(targets(8), Vec::<usize>::new());
     assert_eq!(targets(30), [TOP]);
     assert_eq!(targets(1000), [100, TOP]);
+}
+
+#[tokio::test]
+async fn a_lone_member_is_carried_up_and_a_phrase_no_subject_fits_is_left_out() {
+    let mut phrases = planted(3, 4, 12);
+    // A fourth area of one subtopic: its broader topic would hold it alone.
+    phrases.extend(
+        planted(4, 1, 12)
+            .into_iter()
+            .filter(|phrase| phrase.key.phrase.starts_with("area3")),
+    );
+    // A phrase of its own, named by one chat.
+    let mut odd = vec![0.0; 64];
+    odd[63] = 1.0;
+    phrases.push(Phrase {
+        key: PhraseKey {
+            node_id: "node".into(),
+            chat_id: "chat-odd".into(),
+            phrase: "area9 subtopic9 phrase0".into(),
+        },
+        vector: odd,
+        previous: None,
+    });
+    let fake = Fake::new();
+    let built = run(&fake, &phrases, &[]).await;
+    assert!(
+        built
+            .placements
+            .iter()
+            .all(|(key, ..)| key.chat_id != "chat-odd"),
+        "the odd phrase is in no topic"
+    );
+    assert_eq!(built.placements.len(), phrases.len() - 1);
+    let lone = built
+        .topics
+        .iter()
+        .find(|t| t.title.as_deref() == Some("area3 subtopic0"))
+        .unwrap();
+    assert_eq!(lone.level, 0);
+    assert_eq!(lone.parent_id, None, "carried up, it is a topic of its own");
+    assert!(
+        built
+            .topics
+            .iter()
+            .all(|t| t.title.as_deref() != Some("area3 work")),
+        "no broader topic keeps a copy of its one member"
+    );
+    let top = built.topics.iter().filter(|t| t.level == 1).count();
+    assert_eq!(top, 3);
 }

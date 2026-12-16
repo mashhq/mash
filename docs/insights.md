@@ -437,9 +437,12 @@ topic phrases (such as "delta ingestion protocol"), its summary and chapter
 titles are written from those notes and the chat's last ten messages (its
 ending, with your last requests, each long message cut to its start and
 end); each claim cites the note items it rests on, the outcome the ending's
-message that shows it, and each sentence of the summary the note sentences,
-and through them the messages. The chat's snags and
-choices are its chapters' own, with repeats left out.
+message that shows it beside the items that show where the work stood, a
+topic phrase the item whose words show it, and each sentence of the summary
+the note items that show what it says (a snag or choice it mentions among
+them), and through them the messages. The chat's snags and choices are its
+chapters' own, with repeats left out; a choice is one you made in your own
+message, never an agent's proposal you only approved as a whole.
 
 Press **Annotate** in a report, for the chats in its period and scope, or
 beside one chat. Mash first shows what it would send: how many chats and
@@ -651,13 +654,21 @@ of the topics nearest it, so names tell neighbours apart), then groups the
 names into one or two broader levels, each also named. A history with a
 handful of topics has one level; a few dozen, two; more, three.
 
+Base topics start as small groups of similar phrases; groups whose centres
+are alike join, so one subject is one topic, and a phrase unlike the rest of
+its group, or a group only one chat names, is left in no topic rather than
+given a topic made up around it. Base topics named alike join too. A broader
+topic of a single member is not kept: that member stands at the level above
+in its own name, so no name appears twice on one path.
+
 Topics are built at the end of an annotation run, with the same model
 service, and the run's estimate says what that adds: **Then groups your
 chats' topic phrases into named topics** with the most it would cost, or
 **New topic phrases join the topics there are, without a request**. A new
 phrase close to an existing base topic joins it without a request. The
-topics are grouped again, with requests, only when enough phrases wait to be
-placed (a tenth of those grouped), when a topic lost its name, or when the
+topics are grouped again, with requests, only when enough new phrases wait to
+be placed (a tenth of those grouped; phrases the last grouping left in no
+topic do not count), when a topic lost its name, or when the
 search model, the annotation model or Mash's way of grouping changed; when
 nothing else is left to annotate, the button reads **Group topics**. A
 regrouped topic keeps its identity, and a base topic its name, while it keeps
@@ -681,8 +692,9 @@ the estimate says so and phrases wait.
 In SQL, `topics` has one row per topic with `level` (0 for base topics),
 `parent_id`, `title`, `description`, `top` for the broadest, and the
 selected `chats` and `phrases` under it; `chat_topics` has each chat's topics
-at every level; `topic_phrases` has each phrase with its base topic. For
-chats by broad topic:
+at every level (a topic carried up has no row at the level it skipped, so
+count broad topics with `top`, not a `level`); `topic_phrases` has each
+phrase with its base topic, or none. For chats by broad topic:
 
 ```sql
 SELECT title, count(*) AS chats

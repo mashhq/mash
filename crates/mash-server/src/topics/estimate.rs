@@ -37,10 +37,20 @@ pub(crate) async fn status(
         .filter(|phrase| phrase.topic_id.is_some() && phrase.recipe == recipe)
         .map(mash_history::history::StoredPhrase::key)
         .collect();
+    // Phrases the last build left in no topic wait for nothing.
+    let left_out: std::collections::HashSet<_> = stored
+        .phrases
+        .iter()
+        .filter(|phrase| phrase.recipe == recipe && super::recipe::left_out(&stored, phrase))
+        .map(mash_history::history::StoredPhrase::key)
+        .collect();
     let phrases = wanted.len();
-    let unplaced = wanted.iter().filter(|key| !placed.contains(*key)).count();
+    let unplaced = wanted
+        .iter()
+        .filter(|key| !placed.contains(*key) && !left_out.contains(*key))
+        .count();
     let rebuild = match model {
-        Some(model) => needs_rebuild(&stored, model, kind, unplaced, phrases - unplaced),
+        Some(model) => needs_rebuild(&stored, model, kind, unplaced, placed.len()),
         None => false,
     };
     Ok(Status {

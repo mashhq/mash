@@ -1,8 +1,11 @@
 //! Building a group's topic hierarchy from its phrases, Clio's way: base
-//! topics by k-means over the phrases' vectors, each named from phrases
-//! inside it and near it; then, level by level, the topics below embedded
-//! by their names, split into neighbourhoods by k-means, and each
-//! neighbourhood grouped into broader named topics.
+//! topics by k-means over the phrases' vectors, groups of one subject
+//! joined and phrases no subject fits left out, each named from phrases
+//! inside it and near it, and siblings named alike joined; then, level by
+//! level, the topics below embedded by their names, split into
+//! neighbourhoods by k-means, and each neighbourhood grouped into broader
+//! named topics. A broader topic of one member is not kept: its member
+//! goes up in its place, so no name stands twice on one path.
 //!
 //! What a rebuild keeps: a new topic that holds at least half of an earlier
 //! topic's members, and is at least half made of them, takes that topic's
@@ -17,8 +20,13 @@ use mash_history::history::{PhraseKey, TopicRow, chat_key};
 use std::collections::{BTreeSet, HashMap, HashSet};
 use std::future::Future;
 
-/// Phrases a base topic holds on average.
+/// Phrases a base topic holds on average when k-means starts, before
+/// groups of one subject join.
 pub(crate) const BASE_SIZE: usize = 12;
+/// Base groups whose centres are at least this alike join: one subject.
+pub(crate) const COHESION: f32 = 0.5;
+/// A phrase less alike than this to the rest of its group is in no topic.
+pub(crate) const OUTLIER: f32 = 0.4;
 /// About how many broadest topics a hierarchy ends with.
 pub(crate) const TOP: usize = 10;
 /// Topics a neighbourhood holds on average, as in Clio.
@@ -81,6 +89,9 @@ pub(super) struct Node {
     pub(super) centroid: Vec<f32>,
     pub(super) named_from: BTreeSet<String>,
     pub(super) children: Vec<usize>,
+    /// The one member below carried up in this level's place, with its id
+    /// and name: no row is written for it.
+    pub(super) carried: bool,
 }
 
 /// Build the hierarchy.
@@ -121,6 +132,13 @@ where
     let seeds: Vec<Vec<f32>> = seeds.iter().map(|t| t.centroid.clone()).collect();
     let k = phrases.len().div_ceil(BASE_SIZE);
     let groups = cluster::kmeans(&points, k, &seeds, seed(group_id));
+    let groups = cluster::cohere(&points, groups, COHESION, seed(group_id));
+    let chats: Vec<String> = phrases
+        .iter()
+        .map(|phrase| chat_key(&phrase.key.node_id, &phrase.key.chat_id))
+        .collect();
+    let sources: Vec<&str> = chats.iter().map(String::as_str).collect();
+    let (groups, _) = cluster::trimmed(&points, groups, OUTLIER, &sources);
     let members_before: Vec<Vec<Option<&str>>> = groups
         .members
         .iter()
@@ -151,9 +169,11 @@ where
             centroid: groups.centres[index].clone(),
             named_from,
             children: members.clone(),
+            carried: false,
         });
     }
     name_base(&mut base, phrases, &groups, steps).await?;
+    let base = siblings::deduplicated(base, phrases, steps).await?;
     let mut placements = Vec::with_capacity(phrases.len());
     for node in &base {
         for member in &node.children {
@@ -271,6 +291,7 @@ fn distinct(
 
 pub(crate) mod identity;
 mod levels;
+mod siblings;
 
 #[cfg(test)]
 #[path = "build_tests.rs"]

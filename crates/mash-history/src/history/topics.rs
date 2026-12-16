@@ -55,6 +55,8 @@ pub struct StoredPhrase {
     pub recipe: String,
     pub vector: Vec<f32>,
     pub topic_id: Option<String>,
+    /// When it was added, in milliseconds since the epoch.
+    pub added_at: i64,
 }
 
 impl StoredPhrase {
@@ -281,7 +283,7 @@ impl HistoryStore {
         .map_err(database)?;
         let phrases = sqlx::query_as(
             "SELECT node_id,chat_id,phrase,recipe,
-                    CASE WHEN $2 THEN vector ELSE '{}'::real[] END AS vector,topic_id
+                    CASE WHEN $2 THEN vector ELSE '{}'::real[] END AS vector,topic_id,added_at
              FROM mash.topic_phrases WHERE group_id=$1 AND kind=$3
              ORDER BY node_id,chat_id,phrase",
         )

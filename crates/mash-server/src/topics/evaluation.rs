@@ -128,12 +128,15 @@ async fn planted_topics_are_recovered_with_the_search_model() {
             base_url: &service.base_url,
             token: &service.token,
             model: &service.model,
-            reasoning: mash_search::config::Reasoning::default(),
+            // As the service asks unless configured: reasoning off.
+            reasoning: mash_search::config::Reasoning {
+                effort: Some(mash_protocol::shared::server::configuration::DEFAULT_EFFORT),
+                max_tokens: None,
+            },
         },
         meter: None,
         max_reply_tokens: 8_000,
-        reasoning_headroom:
-            mash_protocol::shared::server::configuration::DEFAULT_REASONING_HEADROOM,
+        reasoning_headroom: 0,
     });
     let steps = Steps {
         embed: |texts: Vec<String>| embedder.embed(texts),
