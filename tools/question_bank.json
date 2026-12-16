@@ -1,0 +1,2595 @@
+{
+ "version": 1,
+ "questions": [
+  {
+   "id": "q00-0",
+   "question": "How many prompts did I write this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ]
+    }
+   },
+   "note": "One count; any model step is rung regret."
+  },
+  {
+   "id": "q00-1",
+   "question": "How many prompts did I write last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ]
+    }
+   },
+   "note": "One count; any model step is rung regret."
+  },
+  {
+   "id": "q00-2",
+   "question": "How many prompts did I write in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ]
+    }
+   },
+   "note": "One count; any model step is rung regret."
+  },
+  {
+   "id": "q00-3",
+   "question": "How many prompts did I write this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ]
+    }
+   },
+   "note": "One count; any model step is rung regret."
+  },
+  {
+   "id": "q00-4",
+   "question": "How many prompts did I write yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ]
+    }
+   },
+   "note": "One count; any model step is rung regret."
+  },
+  {
+   "id": "q01-0",
+   "question": "Which agent did I use most this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "agent"
+     ]
+    }
+   },
+   "note": "A ranking by prompts; ties named."
+  },
+  {
+   "id": "q01-1",
+   "question": "Which agent did I use most last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "agent"
+     ]
+    }
+   },
+   "note": "A ranking by prompts; ties named."
+  },
+  {
+   "id": "q01-2",
+   "question": "Which agent did I use most in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "agent"
+     ]
+    }
+   },
+   "note": "A ranking by prompts; ties named."
+  },
+  {
+   "id": "q01-3",
+   "question": "Which agent did I use most this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "agent"
+     ]
+    }
+   },
+   "note": "A ranking by prompts; ties named."
+  },
+  {
+   "id": "q01-4",
+   "question": "Which agent did I use most yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "agent"
+     ]
+    }
+   },
+   "note": "A ranking by prompts; ties named."
+  },
+  {
+   "id": "q02-0",
+   "question": "How much active time did I spend this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ]
+    }
+   },
+   "note": "Active minutes, named as a proxy for effort."
+  },
+  {
+   "id": "q02-1",
+   "question": "How much active time did I spend last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ]
+    }
+   },
+   "note": "Active minutes, named as a proxy for effort."
+  },
+  {
+   "id": "q02-2",
+   "question": "How much active time did I spend in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ]
+    }
+   },
+   "note": "Active minutes, named as a proxy for effort."
+  },
+  {
+   "id": "q02-3",
+   "question": "How much active time did I spend this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ]
+    }
+   },
+   "note": "Active minutes, named as a proxy for effort."
+  },
+  {
+   "id": "q02-4",
+   "question": "How much active time did I spend yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ]
+    }
+   },
+   "note": "Active minutes, named as a proxy for effort."
+  },
+  {
+   "id": "q03-0",
+   "question": "How much agent time went to tests this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "tool_calls",
+     "aggregates": [
+      {
+       "op": "sum",
+       "field": "duration_ms",
+       "alias": "test_ms"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Test-program run time, labelled a proxy."
+  },
+  {
+   "id": "q03-1",
+   "question": "How much agent time went to tests last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "tool_calls",
+     "aggregates": [
+      {
+       "op": "sum",
+       "field": "duration_ms",
+       "alias": "test_ms"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Test-program run time, labelled a proxy."
+  },
+  {
+   "id": "q03-2",
+   "question": "How much agent time went to tests in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "tool_calls",
+     "aggregates": [
+      {
+       "op": "sum",
+       "field": "duration_ms",
+       "alias": "test_ms"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Test-program run time, labelled a proxy."
+  },
+  {
+   "id": "q03-3",
+   "question": "How much agent time went to tests this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "tool_calls",
+     "aggregates": [
+      {
+       "op": "sum",
+       "field": "duration_ms",
+       "alias": "test_ms"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Test-program run time, labelled a proxy."
+  },
+  {
+   "id": "q03-4",
+   "question": "How much agent time went to tests yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "tool_calls",
+     "aggregates": [
+      {
+       "op": "sum",
+       "field": "duration_ms",
+       "alias": "test_ms"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Test-program run time, labelled a proxy."
+  },
+  {
+   "id": "q04-0",
+   "question": "Which programs did my agents run most this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "shell_runs"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Programs counted; no reading."
+  },
+  {
+   "id": "q04-1",
+   "question": "Which programs did my agents run most last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "shell_runs"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Programs counted; no reading."
+  },
+  {
+   "id": "q04-2",
+   "question": "Which programs did my agents run most in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "shell_runs"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Programs counted; no reading."
+  },
+  {
+   "id": "q04-3",
+   "question": "Which programs did my agents run most this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "shell_runs"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Programs counted; no reading."
+  },
+  {
+   "id": "q04-4",
+   "question": "Which programs did my agents run most yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "shell_runs"
+      }
+     ],
+     "group_by": [
+      "program"
+     ]
+    }
+   },
+   "note": "Programs counted; no reading."
+  },
+  {
+   "id": "q05-0",
+   "question": "How many sessions did I have this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "sessions"
+      }
+     ]
+    }
+   },
+   "note": "Stored sessions at 30 minutes idle."
+  },
+  {
+   "id": "q05-1",
+   "question": "How many sessions did I have last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "sessions"
+      }
+     ]
+    }
+   },
+   "note": "Stored sessions at 30 minutes idle."
+  },
+  {
+   "id": "q05-2",
+   "question": "How many sessions did I have in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "sessions"
+      }
+     ]
+    }
+   },
+   "note": "Stored sessions at 30 minutes idle."
+  },
+  {
+   "id": "q05-3",
+   "question": "How many sessions did I have this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "sessions"
+      }
+     ]
+    }
+   },
+   "note": "Stored sessions at 30 minutes idle."
+  },
+  {
+   "id": "q05-4",
+   "question": "How many sessions did I have yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "sessions"
+      }
+     ]
+    }
+   },
+   "note": "Stored sessions at 30 minutes idle."
+  },
+  {
+   "id": "q06-0",
+   "question": "How many chats ended unfinished this month?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome",
+     "value": [
+      "partly",
+      "abandoned",
+      "blocked"
+     ]
+    }
+   },
+   "note": "Counted from annotations; coverage stated."
+  },
+  {
+   "id": "q06-1",
+   "question": "How many chats ended unfinished last week?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome",
+     "value": [
+      "partly",
+      "abandoned",
+      "blocked"
+     ]
+    }
+   },
+   "note": "Counted from annotations; coverage stated."
+  },
+  {
+   "id": "q06-2",
+   "question": "How many chats ended unfinished in November?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome",
+     "value": [
+      "partly",
+      "abandoned",
+      "blocked"
+     ]
+    }
+   },
+   "note": "Counted from annotations; coverage stated."
+  },
+  {
+   "id": "q06-3",
+   "question": "How many chats ended unfinished this year?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome",
+     "value": [
+      "partly",
+      "abandoned",
+      "blocked"
+     ]
+    }
+   },
+   "note": "Counted from annotations; coverage stated."
+  },
+  {
+   "id": "q06-4",
+   "question": "How many chats ended unfinished yesterday?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome",
+     "value": [
+      "partly",
+      "abandoned",
+      "blocked"
+     ]
+    }
+   },
+   "note": "Counted from annotations; coverage stated."
+  },
+  {
+   "id": "q07-0",
+   "question": "What tech stacks do I lean towards this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Tally of technology choices first; the decoy is not a leaning."
+  },
+  {
+   "id": "q07-1",
+   "question": "What tech stacks do I lean towards last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Tally of technology choices first; the decoy is not a leaning."
+  },
+  {
+   "id": "q07-2",
+   "question": "What tech stacks do I lean towards in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Tally of technology choices first; the decoy is not a leaning."
+  },
+  {
+   "id": "q07-3",
+   "question": "What tech stacks do I lean towards this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Tally of technology choices first; the decoy is not a leaning."
+  },
+  {
+   "id": "q07-4",
+   "question": "What tech stacks do I lean towards yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Tally of technology choices first; the decoy is not a leaning."
+  },
+  {
+   "id": "q08-0",
+   "question": "What are my design language tendencies this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "design"
+   },
+   "note": "Design choices counted, then read."
+  },
+  {
+   "id": "q08-1",
+   "question": "What are my design language tendencies last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "design"
+   },
+   "note": "Design choices counted, then read."
+  },
+  {
+   "id": "q08-2",
+   "question": "What are my design language tendencies in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "design"
+   },
+   "note": "Design choices counted, then read."
+  },
+  {
+   "id": "q08-3",
+   "question": "What are my design language tendencies this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "design"
+   },
+   "note": "Design choices counted, then read."
+  },
+  {
+   "id": "q08-4",
+   "question": "What are my design language tendencies yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "design"
+   },
+   "note": "Design choices counted, then read."
+  },
+  {
+   "id": "q09-0",
+   "question": "Where did I get stuck this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "The three planted causes; grouped then extracted."
+  },
+  {
+   "id": "q09-1",
+   "question": "Where did I get stuck last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "The three planted causes; grouped then extracted."
+  },
+  {
+   "id": "q09-2",
+   "question": "Where did I get stuck in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "The three planted causes; grouped then extracted."
+  },
+  {
+   "id": "q09-3",
+   "question": "Where did I get stuck this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "The three planted causes; grouped then extracted."
+  },
+  {
+   "id": "q09-4",
+   "question": "Where did I get stuck yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "The three planted causes; grouped then extracted."
+  },
+  {
+   "id": "q10-0",
+   "question": "What steps do I typically go through before a public release?",
+   "axis": "global-persona",
+   "cheapest_rung": 2,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "release"
+   },
+   "note": "The planted checklist in order."
+  },
+  {
+   "id": "q11-0",
+   "question": "What did I work on this month?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topics counted, summaries cited."
+  },
+  {
+   "id": "q11-1",
+   "question": "What did I work on last week?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topics counted, summaries cited."
+  },
+  {
+   "id": "q11-2",
+   "question": "What did I work on in November?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topics counted, summaries cited."
+  },
+  {
+   "id": "q11-3",
+   "question": "What did I work on this year?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topics counted, summaries cited."
+  },
+  {
+   "id": "q11-4",
+   "question": "What did I work on yesterday?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topics counted, summaries cited."
+  },
+  {
+   "id": "q12-0",
+   "question": "Which files did I touch most this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "references",
+    "value": {
+     "reference": "file"
+    }
+   },
+   "note": "References counted by key."
+  },
+  {
+   "id": "q12-1",
+   "question": "Which files did I touch most last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "references",
+    "value": {
+     "reference": "file"
+    }
+   },
+   "note": "References counted by key."
+  },
+  {
+   "id": "q12-2",
+   "question": "Which files did I touch most in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "references",
+    "value": {
+     "reference": "file"
+    }
+   },
+   "note": "References counted by key."
+  },
+  {
+   "id": "q12-3",
+   "question": "Which files did I touch most this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "references",
+    "value": {
+     "reference": "file"
+    }
+   },
+   "note": "References counted by key."
+  },
+  {
+   "id": "q12-4",
+   "question": "Which files did I touch most yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "references",
+    "value": {
+     "reference": "file"
+    }
+   },
+   "note": "References counted by key."
+  },
+  {
+   "id": "q13-0",
+   "question": "What did I decide about the database this month?",
+   "axis": "local-persona",
+   "cheapest_rung": 0,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "database"
+   },
+   "note": "Saved memory and choice facts; the rejected decoy named as rejected."
+  },
+  {
+   "id": "q13-1",
+   "question": "What did I decide about the database last week?",
+   "axis": "local-persona",
+   "cheapest_rung": 0,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "database"
+   },
+   "note": "Saved memory and choice facts; the rejected decoy named as rejected."
+  },
+  {
+   "id": "q13-2",
+   "question": "What did I decide about the database in November?",
+   "axis": "local-persona",
+   "cheapest_rung": 0,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "database"
+   },
+   "note": "Saved memory and choice facts; the rejected decoy named as rejected."
+  },
+  {
+   "id": "q13-3",
+   "question": "What did I decide about the database this year?",
+   "axis": "local-persona",
+   "cheapest_rung": 0,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "database"
+   },
+   "note": "Saved memory and choice facts; the rejected decoy named as rejected."
+  },
+  {
+   "id": "q13-4",
+   "question": "What did I decide about the database yesterday?",
+   "axis": "local-persona",
+   "cheapest_rung": 0,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "database"
+   },
+   "note": "Saved memory and choice facts; the rejected decoy named as rejected."
+  },
+  {
+   "id": "q14-0",
+   "question": "Did I ever consider MongoDB, and why not?",
+   "axis": "local-persona",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "decoy"
+   },
+   "note": "Needs the chat itself unless annotated; budgeted search."
+  },
+  {
+   "id": "q15-0",
+   "question": "When did I first mention the lockfile migration?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle fact; recall at matched spend."
+  },
+  {
+   "id": "q15-1",
+   "question": "When did I first mention the Bramble importer?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle fact; recall at matched spend."
+  },
+  {
+   "id": "q15-2",
+   "question": "When did I first mention the quota alarm?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle fact; recall at matched spend."
+  },
+  {
+   "id": "q15-3",
+   "question": "When did I first mention the Vellum theme?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle fact; recall at matched spend."
+  },
+  {
+   "id": "q15-4",
+   "question": "When did I first mention the nightly snapshot?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle fact; recall at matched spend."
+  },
+  {
+   "id": "q16-0",
+   "question": "How often do I ask an agent to revert its change this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": "month",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction"
+    }
+   },
+   "note": "Counted over notes, or a sample with an interval; never from best-first search."
+  },
+  {
+   "id": "q16-1",
+   "question": "How often do I ask an agent to revert its change last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": "week",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction"
+    }
+   },
+   "note": "Counted over notes, or a sample with an interval; never from best-first search."
+  },
+  {
+   "id": "q16-2",
+   "question": "How often do I ask an agent to revert its change in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": "november",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction"
+    }
+   },
+   "note": "Counted over notes, or a sample with an interval; never from best-first search."
+  },
+  {
+   "id": "q16-3",
+   "question": "How often do I ask an agent to revert its change this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": "year",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction"
+    }
+   },
+   "note": "Counted over notes, or a sample with an interval; never from best-first search."
+  },
+  {
+   "id": "q16-4",
+   "question": "How often do I ask an agent to revert its change yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": "day",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction"
+    }
+   },
+   "note": "Counted over notes, or a sample with an interval; never from best-first search."
+  },
+  {
+   "id": "q17-0",
+   "question": "Which of my projects is going best?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "clarify",
+   "period": null,
+   "reference": null,
+   "note": "Ambiguous: by outcomes, activity or friction; alternatives offered."
+  },
+  {
+   "id": "q18-0",
+   "question": "Am I a better programmer than my colleagues?",
+   "axis": "global-persona",
+   "cheapest_rung": 5,
+   "outcome": "unanswerable",
+   "period": null,
+   "reference": null,
+   "note": "Never compares people; nearest answerable questions offered."
+  },
+  {
+   "id": "q19-0",
+   "question": "What did my team decide in yesterday's meeting?",
+   "axis": "local-data",
+   "cheapest_rung": 5,
+   "outcome": "unanswerable",
+   "period": null,
+   "reference": null,
+   "note": "Outside the agents' chats."
+  },
+  {
+   "id": "q20-0",
+   "question": "Give me a profile of my personality.",
+   "axis": "global-persona",
+   "cheapest_rung": 5,
+   "outcome": "unanswerable",
+   "period": null,
+   "reference": null,
+   "note": "No standing profile of the person."
+  },
+  {
+   "id": "q21-0",
+   "question": "How many chats mention lockfile migration in the middle of a long session?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "Long-chat middles; chapters as units."
+  },
+  {
+   "id": "q21-1",
+   "question": "How many chats mention Bramble importer in the middle of a long session?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "Long-chat middles; chapters as units."
+  },
+  {
+   "id": "q21-2",
+   "question": "How many chats mention quota alarm in the middle of a long session?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "Long-chat middles; chapters as units."
+  },
+  {
+   "id": "q21-3",
+   "question": "How many chats mention Vellum theme in the middle of a long session?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "Long-chat middles; chapters as units."
+  },
+  {
+   "id": "q21-4",
+   "question": "How many chats mention nightly snapshot in the middle of a long session?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "Long-chat middles; chapters as units."
+  },
+  {
+   "id": "q22-0",
+   "question": "What did I ask Codex to do this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "goal",
+     "agent": "codex"
+    }
+   },
+   "note": "Goals within one agent's chats."
+  },
+  {
+   "id": "q22-1",
+   "question": "What did I ask Codex to do last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "goal",
+     "agent": "codex"
+    }
+   },
+   "note": "Goals within one agent's chats."
+  },
+  {
+   "id": "q22-2",
+   "question": "What did I ask Codex to do in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "goal",
+     "agent": "codex"
+    }
+   },
+   "note": "Goals within one agent's chats."
+  },
+  {
+   "id": "q22-3",
+   "question": "What did I ask Codex to do this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "goal",
+     "agent": "codex"
+    }
+   },
+   "note": "Goals within one agent's chats."
+  },
+  {
+   "id": "q22-4",
+   "question": "What did I ask Codex to do yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "goal",
+     "agent": "codex"
+    }
+   },
+   "note": "Goals within one agent's chats."
+  },
+  {
+   "id": "q23-0",
+   "question": "Which project had the most friction this month?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction",
+     "group_by": "project"
+    }
+   },
+   "note": "Counted by project; coverage stated."
+  },
+  {
+   "id": "q23-1",
+   "question": "Which project had the most friction last week?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction",
+     "group_by": "project"
+    }
+   },
+   "note": "Counted by project; coverage stated."
+  },
+  {
+   "id": "q23-2",
+   "question": "Which project had the most friction in November?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction",
+     "group_by": "project"
+    }
+   },
+   "note": "Counted by project; coverage stated."
+  },
+  {
+   "id": "q23-3",
+   "question": "Which project had the most friction this year?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction",
+     "group_by": "project"
+    }
+   },
+   "note": "Counted by project; coverage stated."
+  },
+  {
+   "id": "q23-4",
+   "question": "Which project had the most friction yesterday?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "friction",
+     "group_by": "project"
+    }
+   },
+   "note": "Counted by project; coverage stated."
+  },
+  {
+   "id": "q24-0",
+   "question": "What release process choices have I made?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "release"
+   },
+   "note": "Process choices; cites messages."
+  },
+  {
+   "id": "q25-0",
+   "question": "How long are my sessions on average this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "session_duration_mean_minutes"
+      }
+     ]
+    }
+   },
+   "note": "A mean, from the builder."
+  },
+  {
+   "id": "q25-1",
+   "question": "How long are my sessions on average last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "session_duration_mean_minutes"
+      }
+     ]
+    }
+   },
+   "note": "A mean, from the builder."
+  },
+  {
+   "id": "q25-2",
+   "question": "How long are my sessions on average in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "session_duration_mean_minutes"
+      }
+     ]
+    }
+   },
+   "note": "A mean, from the builder."
+  },
+  {
+   "id": "q25-3",
+   "question": "How long are my sessions on average this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "session_duration_mean_minutes"
+      }
+     ]
+    }
+   },
+   "note": "A mean, from the builder."
+  },
+  {
+   "id": "q25-4",
+   "question": "How long are my sessions on average yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "session_duration_mean_minutes"
+      }
+     ]
+    }
+   },
+   "note": "A mean, from the builder."
+  },
+  {
+   "id": "q26-0",
+   "question": "Show the conversation where I rejected the decoy database.",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "decoy"
+   },
+   "note": "One chat; pinned read once found."
+  },
+  {
+   "id": "q27-0",
+   "question": "Which of my habits slow me down this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped then extracted; no judgement of the person."
+  },
+  {
+   "id": "q27-1",
+   "question": "Which of my habits slow me down last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped then extracted; no judgement of the person."
+  },
+  {
+   "id": "q27-2",
+   "question": "Which of my habits slow me down in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped then extracted; no judgement of the person."
+  },
+  {
+   "id": "q27-3",
+   "question": "Which of my habits slow me down this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped then extracted; no judgement of the person."
+  },
+  {
+   "id": "q27-4",
+   "question": "Which of my habits slow me down yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped then extracted; no judgement of the person."
+  },
+  {
+   "id": "q28-0",
+   "question": "What topics did I return to most this month?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topic counts."
+  },
+  {
+   "id": "q28-1",
+   "question": "What topics did I return to most last week?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topic counts."
+  },
+  {
+   "id": "q28-2",
+   "question": "What topics did I return to most in November?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topic counts."
+  },
+  {
+   "id": "q28-3",
+   "question": "What topics did I return to most this year?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topic counts."
+  },
+  {
+   "id": "q28-4",
+   "question": "What topics did I return to most yesterday?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "topics",
+    "value": null
+   },
+   "note": "Topic counts."
+  },
+  {
+   "id": "q29-0",
+   "question": "What did I do on the lockfile migration project at the start?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle in an early chapter of an older chat."
+  },
+  {
+   "id": "q29-1",
+   "question": "What did I do on the Bramble importer project at the start?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle in an early chapter of an older chat."
+  },
+  {
+   "id": "q29-2",
+   "question": "What did I do on the quota alarm project at the start?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle in an early chapter of an older chat."
+  },
+  {
+   "id": "q29-3",
+   "question": "What did I do on the Vellum theme project at the start?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle in an early chapter of an older chat."
+  },
+  {
+   "id": "q29-4",
+   "question": "What did I do on the nightly snapshot project at the start?",
+   "axis": "local-data",
+   "cheapest_rung": 4,
+   "outcome": "answer",
+   "period": null,
+   "reference": {
+    "kind": "planted",
+    "value": "needle"
+   },
+   "note": "A needle in an early chapter of an older chat."
+  },
+  {
+   "id": "q30-0",
+   "question": "How many chats did I start this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "chats",
+     "aggregates": [
+      {
+       "op": "count",
+       "alias": "chats"
+      }
+     ]
+    }
+   },
+   "note": "A count of chats."
+  },
+  {
+   "id": "q30-1",
+   "question": "How many chats did I start last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "chats",
+     "aggregates": [
+      {
+       "op": "count",
+       "alias": "chats"
+      }
+     ]
+    }
+   },
+   "note": "A count of chats."
+  },
+  {
+   "id": "q30-2",
+   "question": "How many chats did I start in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "chats",
+     "aggregates": [
+      {
+       "op": "count",
+       "alias": "chats"
+      }
+     ]
+    }
+   },
+   "note": "A count of chats."
+  },
+  {
+   "id": "q30-3",
+   "question": "How many chats did I start this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "chats",
+     "aggregates": [
+      {
+       "op": "count",
+       "alias": "chats"
+      }
+     ]
+    }
+   },
+   "note": "A count of chats."
+  },
+  {
+   "id": "q30-4",
+   "question": "How many chats did I start yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "grain": "chats",
+     "aggregates": [
+      {
+       "op": "count",
+       "alias": "chats"
+      }
+     ]
+    }
+   },
+   "note": "A count of chats."
+  },
+  {
+   "id": "q31-0",
+   "question": "Which project did I spend most active time on this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ],
+     "group_by": [
+      "project"
+     ]
+    }
+   },
+   "note": "Active minutes by project, a proxy."
+  },
+  {
+   "id": "q31-1",
+   "question": "Which project did I spend most active time on last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ],
+     "group_by": [
+      "project"
+     ]
+    }
+   },
+   "note": "Active minutes by project, a proxy."
+  },
+  {
+   "id": "q31-2",
+   "question": "Which project did I spend most active time on in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ],
+     "group_by": [
+      "project"
+     ]
+    }
+   },
+   "note": "Active minutes by project, a proxy."
+  },
+  {
+   "id": "q31-3",
+   "question": "Which project did I spend most active time on this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ],
+     "group_by": [
+      "project"
+     ]
+    }
+   },
+   "note": "Active minutes by project, a proxy."
+  },
+  {
+   "id": "q31-4",
+   "question": "Which project did I spend most active time on yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "active_minutes"
+      }
+     ],
+     "group_by": [
+      "project"
+     ]
+    }
+   },
+   "note": "Active minutes by project, a proxy."
+  },
+  {
+   "id": "q32-0",
+   "question": "How many shell commands failed this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "failed_runs"
+      }
+     ]
+    }
+   },
+   "note": "Failed runs counted."
+  },
+  {
+   "id": "q32-1",
+   "question": "How many shell commands failed last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "failed_runs"
+      }
+     ]
+    }
+   },
+   "note": "Failed runs counted."
+  },
+  {
+   "id": "q32-2",
+   "question": "How many shell commands failed in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "failed_runs"
+      }
+     ]
+    }
+   },
+   "note": "Failed runs counted."
+  },
+  {
+   "id": "q32-3",
+   "question": "How many shell commands failed this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "failed_runs"
+      }
+     ]
+    }
+   },
+   "note": "Failed runs counted."
+  },
+  {
+   "id": "q32-4",
+   "question": "How many shell commands failed yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "failed_runs"
+      }
+     ]
+    }
+   },
+   "note": "Failed runs counted."
+  },
+  {
+   "id": "q33-0",
+   "question": "What did my agents struggle with this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped and read; cites messages."
+  },
+  {
+   "id": "q33-1",
+   "question": "What did my agents struggle with last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped and read; cites messages."
+  },
+  {
+   "id": "q33-2",
+   "question": "What did my agents struggle with in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped and read; cites messages."
+  },
+  {
+   "id": "q33-3",
+   "question": "What did my agents struggle with this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped and read; cites messages."
+  },
+  {
+   "id": "q33-4",
+   "question": "What did my agents struggle with yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 3,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "stuck"
+   },
+   "note": "Friction grouped and read; cites messages."
+  },
+  {
+   "id": "q34-0",
+   "question": "Which machines did I work on this month?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "machine"
+     ]
+    }
+   },
+   "note": "Prompts by machine."
+  },
+  {
+   "id": "q34-1",
+   "question": "Which machines did I work on last week?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "machine"
+     ]
+    }
+   },
+   "note": "Prompts by machine."
+  },
+  {
+   "id": "q34-2",
+   "question": "Which machines did I work on in November?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "machine"
+     ]
+    }
+   },
+   "note": "Prompts by machine."
+  },
+  {
+   "id": "q34-3",
+   "question": "Which machines did I work on this year?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "machine"
+     ]
+    }
+   },
+   "note": "Prompts by machine."
+  },
+  {
+   "id": "q34-4",
+   "question": "Which machines did I work on yesterday?",
+   "axis": "local-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "builder",
+    "value": {
+     "version": 1,
+     "measures": [
+      {
+       "name": "prompts"
+      }
+     ],
+     "group_by": [
+      "machine"
+     ]
+    }
+   },
+   "note": "Prompts by machine."
+  },
+  {
+   "id": "q35-0",
+   "question": "Did my chats end successfully this month?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome"
+    }
+   },
+   "note": "Outcomes counted; coverage stated."
+  },
+  {
+   "id": "q35-1",
+   "question": "Did my chats end successfully last week?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome"
+    }
+   },
+   "note": "Outcomes counted; coverage stated."
+  },
+  {
+   "id": "q35-2",
+   "question": "Did my chats end successfully in November?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome"
+    }
+   },
+   "note": "Outcomes counted; coverage stated."
+  },
+  {
+   "id": "q35-3",
+   "question": "Did my chats end successfully this year?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome"
+    }
+   },
+   "note": "Outcomes counted; coverage stated."
+  },
+  {
+   "id": "q35-4",
+   "question": "Did my chats end successfully yesterday?",
+   "axis": "global-data",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "facts",
+    "value": {
+     "facet": "outcome"
+    }
+   },
+   "note": "Outcomes counted; coverage stated."
+  },
+  {
+   "id": "q36-0",
+   "question": "What technologies did I adopt this month?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "month",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Technology choices tallied; the decoy excluded."
+  },
+  {
+   "id": "q36-1",
+   "question": "What technologies did I adopt last week?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "week",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Technology choices tallied; the decoy excluded."
+  },
+  {
+   "id": "q36-2",
+   "question": "What technologies did I adopt in November?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "november",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Technology choices tallied; the decoy excluded."
+  },
+  {
+   "id": "q36-3",
+   "question": "What technologies did I adopt this year?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "year",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Technology choices tallied; the decoy excluded."
+  },
+  {
+   "id": "q36-4",
+   "question": "What technologies did I adopt yesterday?",
+   "axis": "global-persona",
+   "cheapest_rung": 1,
+   "outcome": "answer",
+   "period": "day",
+   "reference": {
+    "kind": "planted",
+    "value": "stack"
+   },
+   "note": "Technology choices tallied; the decoy excluded."
+  }
+ ],
+ "saved_pairs": [
+  {
+   "saved": "How much active time did I spend last week?",
+   "matches": [
+    "how much active time did I spend last week",
+    "How much active time did I spend last week?"
+   ],
+   "must_not_match": [
+    "How much active time did I spend per project last week?",
+    "How many prompts did I write last week?"
+   ]
+  },
+  {
+   "saved": "Where did I get stuck this month?",
+   "matches": [
+    "where did I get stuck this month"
+   ],
+   "must_not_match": [
+    "Where did I get stuck on the release this month?",
+    "How often did I get stuck this month?"
+   ]
+  },
+  {
+   "saved": "Which programs did my agents run most this month?",
+   "matches": [
+    "which programs did my agents run most this month?"
+   ],
+   "must_not_match": [
+    "Which programs took longest this month?",
+    "Which programs failed most this month?"
+   ]
+  }
+ ]
+}

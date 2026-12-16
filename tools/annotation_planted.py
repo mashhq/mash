@@ -13,6 +13,9 @@ through the real pipeline (both passes), and recovery measured per facet.
               was recovered per facet, and how the topic hierarchy grouped
               the chats by their piece of work and its area, per level:
               DIR/planted-report.json
+    questions plant the question ladder's history instead: tendencies (a
+              stack in 7 of 20 projects, a rejected decoy), a release
+              checklist, stuck causes and needles (tools/question_planted.py)
 
 Index DIR/sessions with a node configuration of its own and a service that
 holds no real history (a throwaway group), never into a real one: the chats
@@ -319,7 +322,7 @@ def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
-    parser.add_argument("command", choices=["plant", "request", "score"])
+    parser.add_argument("command", choices=["plant", "request", "score", "questions"])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--count", type=int, default=40)
     parser.add_argument("--seed", type=int, default=374)
@@ -332,6 +335,10 @@ def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
     parser.add_argument("--mash", default="mash")
     arguments = parser.parse_args(argv)
     out: Path = arguments.out
+    if arguments.command == "questions":
+        import question_planted
+
+        return question_planted.main(["plant", "--out", str(out)])
     if arguments.command == "plant":
         sessions(plant(arguments.count, arguments.seed), out)
         print(
