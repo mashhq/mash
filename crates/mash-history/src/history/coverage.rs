@@ -77,7 +77,7 @@ impl HistoryStore {
                 };
                 Ok(coverage::Member {
                     node_id: row.node_id,
-                    source_silver: row.head.0.source_silver,
+                    source_coverage: row.head.0.source_coverage,
                     retained: crate::storage::coverage::Retained {
                         chats: count(row.chats)?,
                         messages: count(row.messages)?,

@@ -163,11 +163,11 @@ class RealMash(unittest.TestCase):
         subprocess.run(["git", "init", "-q", str(repo)], check=True)
         git_remote = ["git", "-C", str(repo), "remote", "add", "origin", ORIGIN]
         subprocess.run(git_remote, check=True)
-        target = repo / "app" / "storage" / "silver.sql"
+        target = repo / "app" / "storage" / "history.sql"
         target.write_text("-- schema\n" * 400)
         texts = [
             ("user", "Please fix the index schema today."),
-            ("assistant", "I changed [silver.sql](app/storage/silver.sql:12)."),
+            ("assistant", "I changed [history.sql](app/storage/history.sql:12)."),
             ("user", "Unrelated chatter about lunch."),
         ]
         sessions = root / "claude" / "project"
@@ -227,8 +227,8 @@ class RealMash(unittest.TestCase):
             context = json.loads(result.stdout)["hookSpecificOutput"]
             self.assertEqual(context["hookEventName"], "PreToolUse")
             text = context["additionalContext"]
-            self.assertIn("mention app/storage/silver.sql", text)
-            self.assertIn("I changed [silver.sql](app/storage/silver.sql:12).", text)
+            self.assertIn("mention app/storage/history.sql", text)
+            self.assertIn("I changed [history.sql](app/storage/history.sql:12).", text)
             self.assertNotIn("lunch", text)
 
 

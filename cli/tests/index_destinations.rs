@@ -34,10 +34,10 @@ async fn check_copies(fixture: &Fixture, messages: u64) {
     let status = fixture.json(&["status"]);
     let node = &status["history"]["nodes"][0];
     assert_eq!(node["messages"], messages);
-    assert_eq!(node["source_silver"]["completeness"], "complete");
-    assert_eq!(node["source_silver"]["rejected_sources"], 0);
+    assert_eq!(node["source_coverage"]["completeness"], "complete");
+    assert_eq!(node["source_coverage"]["rejected_sources"], 0);
     assert_eq!(
-        node["source_silver"]["interpretation_version"],
+        node["source_coverage"]["interpretation_version"],
         mash_ingest::certificate::SHARED_INTERPRETATION
     );
     let history = fixture

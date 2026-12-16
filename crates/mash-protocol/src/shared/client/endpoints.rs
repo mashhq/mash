@@ -205,7 +205,7 @@ impl Endpoint {
         } else if matches!(self, Self::Search | Self::SearchTyping | Self::Freshness) {
             // Exact vector retrieval over a full node can take nearly two
             // seconds before network transit and typed response decoding.
-            // Freshness counts each node's silver through its indexes.
+            // Freshness counts each node's canonical history through its indexes.
             Duration::from_secs(5)
         } else {
             Duration::from_secs(2)

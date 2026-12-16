@@ -1,7 +1,7 @@
 //! Tells listening dashboards which chats a node's publication changed, as
 //! Server-Sent Events.
 //!
-//! Every publication commits silver through one place, which announces the
+//! Every publication commits canonical history through one place, which announces the
 //! chats it supplied or removed. A listener hears the announcements for its
 //! own group and rereads what it shows through the ordinary routes: an event
 //! carries node and chat IDs, never text. Nothing is stored. A listener that

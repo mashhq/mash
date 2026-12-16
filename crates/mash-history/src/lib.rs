@@ -1,6 +1,6 @@
 //! Root of the `mash-history` crate: the Mash service's canonical history in
 //! PostgreSQL. It holds the schema and its migrations, the store that commits
-//! silver and synchronizes the search views, chapters, and the execution of
+//! canonical history and synchronizes the search views, chapters, and the execution of
 //! analytical queries. Only the service depends on it; clients reach history
 //! through `mash-protocol`.
 //!
@@ -21,7 +21,7 @@ use mash_search::{blocking, config, views};
 #[cfg(test)]
 use mash_storage::search_filter;
 use mash_storage::{
-    chat_catalog, ingest, projects, records, search_results, silver_query, storage,
+    chat_catalog, history_query, ingest, projects, records, search_results, storage,
 };
 
 pub mod chapters;

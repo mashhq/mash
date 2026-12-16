@@ -143,7 +143,7 @@ impl StoredDocument {
             && unit.sequence == Some(message.ordinal)
             && unit.generation.as_deref() == dense.as_ref().map(|_| scope.generation.as_str())
             && self.embedding_fingerprint == dense
-            // A document from before chat facts moved to silver is rewritten
+            // A document from before chat facts moved to canonical history is rewritten
             // once, without them.
             && unit.title.is_none()
             && unit.enrichment.is_none()

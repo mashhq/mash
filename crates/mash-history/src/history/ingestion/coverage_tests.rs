@@ -45,7 +45,7 @@ impl Fixture {
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap();
         assert_eq!(certificate.completeness, completeness);
         assert_eq!(certificate.rejected_sources, rejected);

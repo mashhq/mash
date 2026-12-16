@@ -4,7 +4,7 @@
 
 Run `mash mcp` as a stdio MCP server. It accepts `--config` and
 `--models-dir` at startup and exposes `search`, `list_chats`, `view`, `status`, `doctor`, `index`, `forget`,
-`models_install`, `list_attachments`, `get_attachment`, `export_silver`, and `import_silver`. The server uses the same operations and typed JSON errors
+`models_install`, `list_attachments`, `get_attachment`, `export_history`, and `import_history`. The server uses the same operations and typed JSON errors
 as the CLI; tool failures set MCP `isError`.
 
 All MCP tools present readable text alongside the
@@ -27,9 +27,9 @@ and status manifests/configuration. `view` always returns complete message
 text and accepts no detail selector. Extended text adds the full JSON response
 after its readable summary. CLI output stays extended JSON.
 
-`export_silver({"directory":"/path/to/new-export"})` saves this machine's
+`export_history({"directory":"/path/to/new-export"})` saves this machine's
 canonical service history and retained attachments with a typed manifest and
-checksums. `import_silver({"directory":"/path/to/new-export"})` imports through
+checksums. `import_history({"directory":"/path/to/new-export"})` imports through
 the current configuration into a freshly registered machine with unused client
 delivery state. See [portable backups](upgrades.md#make-a-portable-backup).
 

@@ -91,7 +91,17 @@ protocol 0, a Mash from before protocol versions.
   source and scan to its own agent's interpretation version rather than one
   for all agents; every agent was at 9, the single version earlier clients
   send, so their uploads are taken as before. A machine's freshness adds the
-  optional `reread.agents`, which earlier clients ignore.
+  optional `reread.agents`, which earlier clients ignore. Protocol 5 also
+  stopped calling canonical history "silver": freshness and coverage name a
+  machine's `history_state` (was `silver_revision`) and `source_coverage`
+  (was `source_silver`), a lexical or views manifest's `history` (was
+  `silver`), and the activity phases `applying_history`,
+  `finalizing_history` and `committing_history` (were `*_silver`). Clients
+  before protocol 5, and the readiness probe called without a header, are
+  answered with the earlier names (`window::Named`,
+  `RENAMED_FOR_NEWER_CLIENTS`); drop that when protocol 4 leaves the window.
+  The service's stored machine heads and views records keep their original
+  keys, so existing history and search stay valid.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
@@ -825,7 +835,7 @@ dense index. Defaults are persisted per group. Use `mash-server --server-config
 server.toml --activate-query` to intentionally change existing defaults; conflicting
 startup settings otherwise fail. Running API processes read the selected policy
 on subsequent hybrid searches. This does not rebuild vectors, change views build
-identity, or modify silver. The previous
+identity, or modify canonical history. The previous
 top-level `qdrant_vector_index` table is rejected; move it to the table above.
 Groups inherit the server default unless named in `views.query.groups.GROUP`.
 Status exposes the selected policy in `group_views.vector_search`. Node-side
@@ -914,7 +924,7 @@ Quantization is disabled. Foreign vector fields, incompatible vector settings,
 or payload index types are rejected without deleting data. Dimension-specific
 fields are prepared without changing the original vector space.
 
-Each node's views record names the silver revision it was certified against.
+Each node's views record names the history revision it was certified against.
 A canonical update clears the certificate, replaces changed documents in place, deletes
 removed chats, and then recertifies; a crash between those steps leaves views
 stale rather than wrong-and-current. Activation replaces the group configuration

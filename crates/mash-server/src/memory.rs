@@ -30,7 +30,7 @@ pub(super) async fn mutate(
         },
     )
     .await?;
-    // The record is gone from silver: now the Insights copies written with
+    // The record is gone from canonical history: now the Insights copies written with
     // it, as after a chat is forgotten.
     if forgot && let Some(runtime) = runtime {
         runtime

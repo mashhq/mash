@@ -22,7 +22,7 @@ fn digest(chat: &ChatRecord, messages: &[MessageRecord]) -> Result<String, AppEr
 }
 
 #[test]
-fn dependency_digest_ignores_views_but_covers_all_silver_and_has_stable_order() {
+fn dependency_digest_ignores_views_but_covers_all_history_and_has_stable_order() {
     let (chat, mut messages) = thread();
     let before = digest(&chat, &messages).unwrap();
     messages[0].vector = Some(vec![0.0, -127.0]);

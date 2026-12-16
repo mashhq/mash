@@ -13,8 +13,8 @@ use std::sync::{
 
 fn freshness() -> shared::Freshness {
     serde_json::from_value(json!({"group_id":"group", "nodes":[
-        {"node_id":"good", "instance":"good", "revision":1, "chats":1, "messages":1, "source_silver":{"revision":1,"interpretation_version":4,"completeness":"complete","rejected_sources":0}},
-        {"node_id":"bad", "instance":"bad", "revision":1, "chats":1, "messages":1, "source_silver":{"revision":1,"interpretation_version":4,"completeness":"incomplete","rejected_sources":1}}
+        {"node_id":"good", "instance":"good", "revision":1, "chats":1, "messages":1, "source_coverage":{"revision":1,"interpretation_version":4,"completeness":"complete","rejected_sources":0}},
+        {"node_id":"bad", "instance":"bad", "revision":1, "chats":1, "messages":1, "source_coverage":{"revision":1,"interpretation_version":4,"completeness":"incomplete","rejected_sources":1}}
     ]})).unwrap()
 }
 

@@ -46,8 +46,8 @@ pub struct Details {
 /// The local index as the call found it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct IndexState {
-    /// Silver's revision, which every committed change advances.
-    pub silver_revision: i64,
+    /// The history revision, which every committed change advances.
+    pub history_revision: i64,
     pub chats: i64,
 }
 

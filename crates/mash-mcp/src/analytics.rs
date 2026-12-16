@@ -14,9 +14,9 @@ mod graph;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-pub(super) struct QuerySilver {
+pub(super) struct QueryHistory {
     /// Declarative query over one machine's canonical history.
-    pub(super) request: Option<crate::silver_query::Request>,
+    pub(super) request: Option<crate::history_query::Request>,
     /// PostgreSQL SELECT over the documented Insights views.
     pub(super) sql: Option<String>,
     /// Authorized machine. Typed requests default to this machine, SQL to all machines.
@@ -50,7 +50,7 @@ impl Mash {
         annotations(read_only_hint = true, destructive_hint = false),
         description = "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine."
     )]
-    async fn query_silver(&self, Parameters(input): Parameters<QuerySilver>) -> CallToolResult {
+    async fn query_history(&self, Parameters(input): Parameters<QueryHistory>) -> CallToolResult {
         match (input.request, input.sql) {
             (Some(request), None) => {
                 self.execute(Operation::Query {
@@ -83,7 +83,7 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history."
+        description = "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical history."
     )]
     async fn describe_analytics(&self) -> CallToolResult {
         self.execute(Operation::Analytics(core::insights::Request::Schema))

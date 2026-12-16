@@ -61,7 +61,7 @@ pub(super) enum Limitation {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Member {
     pub(crate) node_id: String,
-    pub(crate) source_silver: Option<crate::ingest::certificate::Certificate>,
+    pub(crate) source_coverage: Option<crate::ingest::certificate::Certificate>,
     /// Scoped canonical row counts; null when this source does not report them.
     pub(crate) retained: Option<Retained>,
     /// Local scan evidence only; null when the publisher does not report it.
@@ -98,7 +98,7 @@ pub(super) async fn server(
         .into_iter()
         .map(|row| Member {
             node_id: row.node_id,
-            source_silver: row.source_silver,
+            source_coverage: row.source_coverage,
             retained: Some(row.retained),
             providers: None,
         })

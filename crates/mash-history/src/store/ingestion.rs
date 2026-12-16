@@ -24,7 +24,7 @@ impl Store {
             || self
                 .head(identity)
                 .await?
-                .and_then(|head| head.source_silver)
+                .and_then(|head| head.source_coverage)
                 .is_some_and(|source| source.permits_views());
         if initialized && !self.views_current(identity).await? {
             self.refresh_search(identity).await?;
@@ -43,7 +43,7 @@ impl Store {
             .compatible_views(identity)
             .await?
             .unwrap_or_else(|| NodeViews::empty(&self.views, identity));
-        views.silver = None;
+        views.history = None;
         views.certified = false;
         {
             let _write = self.views_write_guard(identity).await?;

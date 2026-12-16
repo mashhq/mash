@@ -41,7 +41,7 @@ pub(in crate::history) async fn commit(
     let state = mash_ingest::revision::State::next(
         previous
             .as_ref()
-            .and_then(|head| head.silver_revision.as_ref()),
+            .and_then(|head| head.history_state.as_ref()),
         fingerprint,
     )?;
     let source = coverage(
@@ -56,8 +56,8 @@ pub(in crate::history) async fn commit(
         instance,
         revision,
         version: crate::history::token()?,
-        silver_revision: Some(state),
-        source_silver: Some(source),
+        history_state: Some(state),
+        source_coverage: Some(source),
         last_synced_at: Some(now.clone()),
         last_updated_at: if changed {
             Some(now)

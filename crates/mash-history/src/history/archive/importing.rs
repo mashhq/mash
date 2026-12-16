@@ -79,7 +79,7 @@ impl HistoryStore {
                 .map_err(database)?;
         // The imported observation remains truthful even for older captures
         // whose exact interpretation or completeness cannot be reconstructed.
-        head.source_silver = header.coverage.map(|mut coverage| {
+        head.source_coverage = header.coverage.map(|mut coverage| {
             coverage.revision = 1;
             coverage
         });

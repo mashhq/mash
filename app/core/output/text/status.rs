@@ -16,8 +16,8 @@ pub(super) fn coverage(
             Some(rows) => json(out, "    Retained rows (message bounds in Unix ms)", rows)?,
             None => line(out, "    Scoped retained rows: unknown/unreported"),
         }
-        if let Some(certificate) = &member.source_silver {
-            json(out, "    Source silver", certificate)?;
+        if let Some(certificate) = &member.source_coverage {
+            json(out, "    Source coverage", certificate)?;
         }
         match &member.providers {
             Some(scans) => {
@@ -112,8 +112,8 @@ pub(super) fn freshness(
         if let Some(artifacts) = node.artifacts {
             json(out, "    Artifacts", artifacts)?;
         }
-        if let Some(silver) = node.source_silver {
-            json(out, "    Source silver", silver)?;
+        if let Some(coverage) = node.source_coverage {
+            json(out, "    Source coverage", coverage)?;
         }
     }
     Ok(())

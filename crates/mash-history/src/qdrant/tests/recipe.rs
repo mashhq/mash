@@ -30,7 +30,7 @@ async fn qdrant_forget_advances_canonical_certificate_and_removes_search_hits() 
     let before = fixture.server.freshness(&fixture.identity).await.unwrap();
     assert!(
         before.nodes[0]
-            .source_silver
+            .source_coverage
             .as_ref()
             .unwrap()
             .is_complete()
@@ -41,12 +41,9 @@ async fn qdrant_forget_advances_canonical_certificate_and_removes_search_hits() 
         .await
         .unwrap();
     let after = fixture.server.freshness(&fixture.identity).await.unwrap();
-    assert_ne!(
-        before.nodes[0].silver_revision,
-        after.nodes[0].silver_revision
-    );
+    assert_ne!(before.nodes[0].history_state, after.nodes[0].history_state);
     assert_eq!(after.nodes[0].revision, 2);
-    assert_eq!(after.nodes[0].source_silver.as_ref().unwrap().revision, 2);
+    assert_eq!(after.nodes[0].source_coverage.as_ref().unwrap().revision, 2);
     assert!(fixture.search().await.documents.is_empty());
     assert_eq!(
         fixture
@@ -158,8 +155,8 @@ async fn qdrant_dimension_switch_preserves_history_and_requires_server_replay() 
         );
         let after = switched.state(&next).await.unwrap();
         assert_eq!(after.revision, original.revision);
-        assert_eq!(after.silver_revision, original.silver_revision);
-        assert_eq!(after.source_silver, original.source_silver);
+        assert_eq!(after.history_state, original.history_state);
+        assert_eq!(after.source_coverage, original.source_coverage);
         assert_eq!(fixture.retained().await, retained);
         fixture
             .store
@@ -238,7 +235,7 @@ async fn qdrant_artifact_switch_rebuilds_server_vectors_without_changing_history
         let freshness = server.freshness(&fixture.identity).await.unwrap();
         assert_eq!(freshness.group_views.as_ref().unwrap().build, recipe);
         assert!(freshness.nodes[0].views_current);
-        assert_eq!(freshness.nodes[0].source_silver, original.source_silver);
+        assert_eq!(freshness.nodes[0].source_coverage, original.source_coverage);
         assert_eq!(
             freshness.nodes[0].artifacts,
             Some(Artifacts {
@@ -319,7 +316,7 @@ async fn qdrant_recipe_switch_fences_old_writers_and_rebuilds_all_retained_chats
         .await
         .unwrap();
     let after = server.state(&fixture.identity).await.unwrap();
-    assert_eq!(after.silver_revision, before.silver_revision);
+    assert_eq!(after.history_state, before.history_state);
     assert_eq!(fixture.retained().await, retained);
     assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
     assert_eq!(

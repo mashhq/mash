@@ -1,4 +1,4 @@
-"""Deterministic analytics over Mash silver datasets."""
+"""Deterministic analytics over Mash history datasets."""
 
 from .analysis.controls import (
     AnalysisCategory,

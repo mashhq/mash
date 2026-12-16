@@ -288,7 +288,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
         "chats",
         "messages",
         "artifacts",
-        "source_silver",
+        "source_coverage",
     ] {
         assert_eq!(
             status["history"]["nodes"][0][field],

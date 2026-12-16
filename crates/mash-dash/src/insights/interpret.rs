@@ -19,7 +19,7 @@ use types::{Kind, Request, Response, Source};
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     router.api_route("/api/insights/interpret", post_with(handle, crate::contract::changes::<Response>(
-        "/api/insights/interpret", "Interpret selected silver dialogue or draft analytical SQL with explicit model consent.",
+        "/api/insights/interpret", "Interpret selected canonical dialogue or draft analytical SQL with explicit model consent.",
     )))
 }
 

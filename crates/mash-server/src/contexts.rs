@@ -73,7 +73,7 @@ pub(super) async fn read(
             }
         })
         .buffer_unordered(8);
-    // Dropping the response stream cancels its pending silver reads; there
+    // Dropping the response stream cancels its pending history reads; there
     // are no detached tasks and at most eight active context reads.
     Ok((
         [(header::CONTENT_TYPE, "application/x-ndjson")],

@@ -1,4 +1,4 @@
-"""The analytical contract is independent of silver's physical tables."""
+"""The analytical contract is independent of history's physical tables."""
 
 from .models import (
     Chat,

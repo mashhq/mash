@@ -53,7 +53,7 @@ fn version() -> Result<String, AppError> {
 
 impl Store {
     /// Exact retrieval uses the persisted recipe, without activating requested
-    /// dense-only changes. Its node must still certify the current silver.
+    /// dense-only changes. Its node must still certify the current history.
     pub async fn with_lexical_build(mut self, identity: &Scope) -> Result<Self, AppError> {
         let configuration = self.group_configuration(identity).await?.ok_or_else(|| {
             AppError::search_not_ready("Qdrant views configuration is missing; rebuild views")
@@ -213,7 +213,9 @@ impl Store {
 
     pub async fn active_configuration(&self, identity: &Scope) -> Result<Configuration, AppError> {
         let current = self.group_configuration(identity).await?.ok_or_else(|| {
-            super::conflict("Qdrant views configuration is missing; rebuild views from silver")
+            super::conflict(
+                "Qdrant views configuration is missing; rebuild views from canonical history",
+            )
         })?;
         if !current.matches(self, identity) {
             return Err(super::conflict(

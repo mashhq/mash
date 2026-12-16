@@ -1,7 +1,7 @@
 use super::{Limits, Query, Scalar};
 use crate::{
     AppError,
-    silver_query::{GroupBy, Order, Request, Target},
+    history_query::{GroupBy, Order, Request, Target},
 };
 use std::{collections::BTreeMap, time::Duration};
 

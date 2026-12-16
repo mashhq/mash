@@ -1,4 +1,4 @@
-//! Silver's provider-independent chat model and the native history adapters
+//! The provider-independent chat model and the native history adapters
 //! that produce it: discovery, parsing and reconciliation inputs. The Mash
 //! service owns canonical persistence. Native database readers stay read-only.
 //!
@@ -136,7 +136,7 @@ pub struct NormalizedMessage {
     pub context: crate::message_context::MessageContext,
     pub role: crate::role::Role,
     pub content: String,
-    /// Silver's interpreted visible dialogue. `None` uses canonical text;
+    /// The interpreted visible dialogue. `None` uses canonical text;
     /// an empty override is context-only. Native hidden turns, tool blocks and
     /// injected context are interpreted here, independently of retrieval policy.
     pub dialogue_text: Option<String>,
@@ -189,7 +189,7 @@ pub struct ParsedFile {
     pub first_record_issue: Option<diagnostics::RecordIssue>,
 }
 
-/// Parse one provider source as it is now, without writing silver.
+/// Parse one provider source as it is now, without writing canonical history.
 /// `None` means the snapshot ended in an incomplete record.
 pub fn read_transcript(
     provider: Provider,

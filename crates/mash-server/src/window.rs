@@ -20,9 +20,11 @@ use mash_model::service_protocol::{
     service_refusal,
 };
 mod custom;
+mod names;
 pub(crate) use custom::{
     fit_builder_catalog, fit_search, native_providers, reads_custom, require_custom,
 };
+pub(crate) use names::Named;
 
 /// This service's release, as its answers name it.
 const VERSION: &str = env!("CARGO_PKG_VERSION");

@@ -76,7 +76,7 @@ pub struct MessageRef<'a> {
 }
 
 impl<'a> From<&'a MessageRecord> for MessageRef<'a> {
-    /// Canonical fields only; vectors and model identity are never silver.
+    /// Canonical fields only; vectors and model identity are never canonical history.
     fn from(record: &'a MessageRecord) -> Self {
         Self {
             attachments: &record.attachments,

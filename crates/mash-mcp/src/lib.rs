@@ -4,8 +4,8 @@
 use mash_app::core::output::Detail;
 use mash_app::core::{self, IndexRequest, Operation, Paths, Request};
 use mash_app::{
-    blocking, build_revision, chat_catalog, records, runtime, search_filter, search_results,
-    silver_query, views,
+    blocking, build_revision, chat_catalog, history_query, records, runtime, search_filter,
+    search_results, views,
 };
 #[cfg(test)]
 use mash_app::{config, shared, storage};
@@ -97,15 +97,15 @@ use analytics::View;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct ExportSilver {
-    /// New local directory; must not already exist. Contains sensitive silver history.
+struct Export {
+    /// New local directory; must not already exist. Contains sensitive canonical history.
     directory: String,
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
-struct ImportSilver {
-    /// Local export directory created by `export_silver`.
+struct Import {
+    /// Local export directory created by `export_history`.
     directory: String,
 }
 
@@ -586,8 +586,8 @@ impl Mash {
         annotations(read_only_hint = false, destructive_hint = false),
         description = "Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence. The archive contains sensitive canonical history."
     )]
-    async fn export_silver(&self, Parameters(request): Parameters<ExportSilver>) -> CallToolResult {
-        self.execute(Operation::ExportSilver {
+    async fn export_history(&self, Parameters(request): Parameters<Export>) -> CallToolResult {
+        self.execute(Operation::ExportHistory {
             directory: request.directory.into(),
         })
         .await
@@ -597,8 +597,8 @@ impl Mash {
         annotations(read_only_hint = false, destructive_hint = false),
         description = "Verify and import a canonical archive into the configured Mash service. Requires a newly configured machine with an unused upload queue. Preserves chat, message and memory identities and rebuilds search data. Retrying the same archive resolves the original operation receipt."
     )]
-    async fn import_silver(&self, Parameters(request): Parameters<ImportSilver>) -> CallToolResult {
-        self.execute(Operation::ImportSilver {
+    async fn import_history(&self, Parameters(request): Parameters<Import>) -> CallToolResult {
+        self.execute(Operation::ImportHistory {
             directory: request.directory.into(),
         })
         .await

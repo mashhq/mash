@@ -155,7 +155,7 @@ async fn lexical(fixture: &Fixture, server: &Server, text: &str) -> usize {
 }
 
 #[tokio::test]
-async fn qdrant_exact_search_follows_silver_and_survives_recipe_changes() {
+async fn qdrant_exact_search_follows_history_and_survives_recipe_changes() {
     let fixture = Fixture::new(VectorIndex::default()).await;
     assert!(
         fixture

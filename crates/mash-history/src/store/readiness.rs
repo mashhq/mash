@@ -19,22 +19,22 @@ pub(super) struct Readiness {
 }
 
 impl Store {
-    /// `views` as stored for `node`, against the silver revision `head` names.
+    /// `views` as stored for `node`, against the history revision `head` names.
     pub(super) fn readiness(
         &self,
         node: &Identity,
         views: Option<&NodeViews>,
         head: &Head,
     ) -> Readiness {
-        let silver = head.silver_revision.as_ref();
+        let state = head.history_state.as_ref();
         let eligible = head
-            .source_silver
+            .source_coverage
             .as_ref()
             .is_some_and(mash_ingest::certificate::Certificate::permits_views);
         let lexical_current = eligible
-            && views.is_some_and(|views| silver.is_some() && views.silver.as_ref() == silver);
+            && views.is_some_and(|views| state.is_some() && views.history.as_ref() == state);
         let views_current =
-            eligible && views.is_some_and(|views| views.current(&self.views, node, silver));
+            eligible && views.is_some_and(|views| views.current(&self.views, node, state));
         let dense = if self.views.build().dense_enabled() {
             State::publication(views.is_some(), views_current)
         } else {

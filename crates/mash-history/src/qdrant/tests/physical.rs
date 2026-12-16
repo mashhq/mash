@@ -175,7 +175,7 @@ async fn qdrant_hnsw_planner_activation_preserves_publications_and_canonical_his
             .unwrap(),
     )
     .unwrap();
-    let silver = fixture.retained().await;
+    let retained = fixture.retained().await;
     reqwest::Client::new()
         .patch(format!(
             "{}/collections/{}",
@@ -218,7 +218,7 @@ async fn qdrant_hnsw_planner_activation_preserves_publications_and_canonical_his
         .unwrap(),
         before,
     );
-    assert_eq!(fixture.retained().await, silver,);
+    assert_eq!(fixture.retained().await, retained);
     assert_eq!(fixture.search().await.semantic.len(), 2);
     fixture.cleanup().await;
 }

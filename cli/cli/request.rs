@@ -256,8 +256,8 @@ impl Cli {
                     )))
                 }
             }
-            Command::Export { directory } => Operation::ExportSilver { directory },
-            Command::Import { directory } => Operation::ImportSilver { directory },
+            Command::Export { directory } => Operation::ExportHistory { directory },
+            Command::Import { directory } => Operation::ImportHistory { directory },
             Command::Models {
                 command: ModelsCommand::Install,
             } => Operation::ModelsInstall,

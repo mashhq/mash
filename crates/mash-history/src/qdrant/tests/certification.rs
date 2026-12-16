@@ -72,8 +72,8 @@ async fn qdrant_certification_requires_inference_for_every_eligible_native_unit(
             .state(&fixture.identity)
             .await
             .unwrap()
-            .silver_revision,
-        before.silver_revision
+            .history_state,
+        before.history_state
     );
     fixture.cleanup().await;
 }

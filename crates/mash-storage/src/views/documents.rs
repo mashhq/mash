@@ -84,7 +84,7 @@ pub struct MessageRecord {
 }
 
 /// Search dependencies only. Canonical content, attachments and tool activity
-/// stay in silver and in the publication protocol, never in replay scratch data.
+/// stay in canonical history and in the publication protocol, never in replay scratch data.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
 pub struct SearchMessage {
@@ -179,7 +179,7 @@ impl ChatRecord {
                 )
             {
                 return Err(crate::AppError::usage(
-                    "unsupported or invalid silver enrichment evidence",
+                    "unsupported or invalid canonical enrichment evidence",
                 ));
             }
             for origin in [&evidence.title, &evidence.project, &evidence.repository] {

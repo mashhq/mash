@@ -584,7 +584,7 @@ async fn first_of_day(state: &Dash, reader: &Reader, chat: &str, day: &str) -> R
     let since = reader.day(day)? * 1000;
     let found = console(
         state,
-        "query_silver",
+        "query_history",
         json!({"request": {
             "target": "messages",
             "filter": {"chat": chat, "since": since},

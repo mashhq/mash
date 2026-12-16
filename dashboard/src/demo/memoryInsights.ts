@@ -83,7 +83,7 @@ function result(
     warnings: [],
     visualization: null,
     provenance: {
-      source_revision: "demo-silver-1",
+      source_revision: "demo-history-1",
       sources: [],
       sql,
       parameters: {},

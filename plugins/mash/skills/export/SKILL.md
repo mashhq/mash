@@ -62,6 +62,6 @@ said in it. Mash masks recognisable credentials when reading, but that is
 best effort: tell the person to look it over before sharing, and do not
 commit the file or send it anywhere yourself.
 
-This is not a backup. `mash export` and the `export_silver` tool write the
+This is not a backup. `mash export` and the `export_history` tool write the
 whole index for moving or restoring it; use them only when the person asks
 for a backup.

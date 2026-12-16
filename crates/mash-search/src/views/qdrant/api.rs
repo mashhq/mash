@@ -669,7 +669,7 @@ impl Client {
         tracing::Span::current().record("status", response.status().as_u16());
         if response.status() == StatusCode::NOT_FOUND {
             return Err(AppError::search_not_ready(
-                "Qdrant views are missing; rebuild views from silver before searching",
+                "Qdrant views are missing; rebuild views from canonical history before searching",
             ));
         }
         if !response.status().is_success() {

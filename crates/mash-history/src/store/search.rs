@@ -1,5 +1,5 @@
 //! Group search: which nodes a query may read, and hydrating their hits from
-//! silver. A node whose dense views are not yet certified, such as one in the
+//! canonical history. A node whose dense views are not yet certified, such as one in the
 //! middle of its first publication, fails a related-discussion search only
 //! when the query could read its documents.
 use super::match_chapters::Placed;
@@ -142,7 +142,7 @@ impl Store {
         Ok(input)
     }
 
-    /// Derived turns and chat facts live only in silver and never trigger
+    /// Derived turns and chat facts live only in canonical history and never trigger
     /// point rewrites. A hit's chapter comes only from chapters already held
     /// for its chat (`match_chapters`); search never finds them.
     async fn hydrate(

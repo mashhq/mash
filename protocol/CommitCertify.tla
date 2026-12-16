@@ -12,12 +12,12 @@ EXTENDS Naturals, FiniteSets, TLC
 
 CONSTANTS Revisions, Guard, StampFromInput
 
-VARIABLES silver, pending, content, input, stamp
+VARIABLES history, pending, content, input, stamp
 
-vars == <<silver, pending, content, input, stamp>>
+vars == <<history, pending, content, input, stamp>>
 
 TypeOK ==
-  /\ silver \in Revisions \union {0}
+  /\ history \in Revisions \union {0}
   /\ pending \in SUBSET Revisions
   /\ content \in SUBSET Revisions
   /\ input \in Revisions \union {0}
@@ -26,7 +26,7 @@ TypeOK ==
 ChatOf(r) == IF r = 0 THEN {} ELSE {r}
 
 Init ==
-  /\ silver = 0
+  /\ history = 0
   /\ pending = {}
   /\ content = {}
   /\ input = 0
@@ -34,16 +34,16 @@ Init ==
 
 Commit(r) ==
   /\ r \in Revisions
-  /\ r > silver
-  /\ silver' = r
+  /\ r > history
+  /\ history' = r
   /\ UNCHANGED <<pending, content, input, stamp>>
 
 CertifyStart(r) ==
   /\ r \in Revisions
-  /\ r <= silver
+  /\ r <= history
   /\ r \notin pending
   /\ pending' = pending \union {r}
-  /\ UNCHANGED <<silver, content, input, stamp>>
+  /\ UNCHANGED <<history, content, input, stamp>>
 
 CertifyFinish(r) ==
   /\ r \in pending
@@ -52,8 +52,8 @@ CertifyFinish(r) ==
      THEN UNCHANGED <<content, input, stamp>>
      ELSE /\ content' = ChatOf(r)
           /\ input' = r
-          /\ stamp' = IF StampFromInput THEN r ELSE silver
-  /\ UNCHANGED silver
+          /\ stamp' = IF StampFromInput THEN r ELSE history
+  /\ UNCHANGED history
 
 Next ==
   \/ \E r \in Revisions : Commit(r) \/ CertifyStart(r) \/ CertifyFinish(r)
@@ -61,6 +61,6 @@ Next ==
 
 \* Views must never claim the current head while holding another revision's chats.
 NoStaleContent ==
-  stamp = silver => content = ChatOf(silver)
+  stamp = history => content = ChatOf(history)
 
 ====

@@ -300,12 +300,12 @@ async fn dispatch(
         query @ (Operation::Analytics(_) | Operation::Query { .. }) => {
             query::run(query, configuration, models).await
         }
-        Operation::ExportSilver { directory } => archive::export(configuration, directory)
+        Operation::ExportHistory { directory } => archive::export(configuration, directory)
             .await
-            .map(Response::ExportSilver),
-        Operation::ImportSilver { directory } => archive::import(configuration, directory)
+            .map(Response::ExportHistory),
+        Operation::ImportHistory { directory } => archive::import(configuration, directory)
             .await
-            .map(Response::ImportSilver),
+            .map(Response::ImportHistory),
         Operation::ListAttachments { message_id, shared } => {
             inspection::list_attachments(configuration, message_id, shared)
                 .await

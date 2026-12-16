@@ -16,7 +16,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "view",
             "list_attachments",
             "get_attachment",
-            "query_silver",
+            "query_history",
         ],
     ),
     (
@@ -56,8 +56,8 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "index",
             "models_install",
             "forget",
-            "export_silver",
-            "import_silver",
+            "export_history",
+            "import_history",
         ],
     ),
 ];

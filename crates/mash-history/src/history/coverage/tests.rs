@@ -85,7 +85,7 @@ async fn postgres_coverage_preserves_scoped_counts_bounds_empty_chats_and_group_
         ),
         (Some(1000), Some(9000))
     );
-    assert!(all[0].source_silver.is_some());
+    assert!(all[0].source_coverage.is_some());
     request.provider = vec![Provider::Codex];
     request.node = vec!["second".into()];
     let scoped = store.coverage(&first, &request).await.unwrap();

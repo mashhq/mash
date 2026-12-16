@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1000" height="560" viewBox="0 0 1000 560" role="img" aria-labelledby="title description">
   <title id="title">Mash system map</title>
-  <desc id="description">People and agents reach the mash executable through the dashboard, the CLI and the stdio MCP server. All three, and the optional watcher, send typed requests to one application core. The core reads agent histories without writing to them, commits silver SQLite, builds Qdrant views from silver, searches them, and uses local models for embedding and reranking. Optionally it publishes to and searches a mash-server you run, which keeps per-machine silver SQLite and its own Qdrant views. Optional services are a remote GPU embedding worker and the OpenAI-compatible model the dashboard assistant asks.</desc>
+  <desc id="description">People and agents reach the mash executable through the dashboard, the CLI and the stdio MCP server. All three, and the optional watcher, send typed requests to one application core. The core reads agent histories without writing to them, commits canonical history SQLite, builds Qdrant views from canonical history, searches them, and uses local models for embedding and reranking. Optionally it publishes to and searches a mash-server you run, which keeps per-machine canonical history SQLite and its own Qdrant views. Optional services are a remote GPU embedding worker and the OpenAI-compatible model the dashboard assistant asks.</desc>
   <style>
     svg { --background: #f5f3ee; --panel: #ffffff; --group: #ebe8e1; --optional: #eef3fc; --text: #1a1915; --quiet: #5f5b52; --line: #6f6a60; --accent: #2a62b8; --rule: rgba(20, 19, 15, 0.16); }
     @media (prefers-color-scheme: dark) {
@@ -72,7 +72,7 @@
   <rect class="group outline" x="562" y="120" width="176" height="300" rx="10"/>
   <text x="574" y="141">Local index</text>
   <rect class="panel outline" x="574" y="152" width="152" height="56" rx="8"/>
-  <text x="650" y="175" text-anchor="middle">Silver SQLite</text>
+  <text x="650" y="175" text-anchor="middle">History SQLite</text>
   <text class="detail" x="650" y="195" text-anchor="middle">the chats themselves</text>
   <rect class="panel outline" x="574" y="236" width="152" height="56" rx="8"/>
   <text x="650" y="259" text-anchor="middle">Qdrant views</text>
@@ -88,7 +88,7 @@
   <text x="879" y="74" text-anchor="middle">mash-server</text>
   <text class="detail" x="879" y="93" text-anchor="middle">authenticated HTTP</text>
   <rect class="panel outline" x="790" y="124" width="178" height="56" rx="8"/>
-  <text x="879" y="147" text-anchor="middle">Silver SQLite</text>
+  <text x="879" y="147" text-anchor="middle">History SQLite</text>
   <text class="detail" x="879" y="167" text-anchor="middle">one per machine</text>
   <rect class="panel outline" x="790" y="196" width="178" height="56" rx="8"/>
   <text x="879" y="219" text-anchor="middle">Qdrant views</text>

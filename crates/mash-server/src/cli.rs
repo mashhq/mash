@@ -98,7 +98,7 @@ struct Arguments {
     /// Explicitly apply configured durable/cached/cold Qdrant placement.
     #[arg(long)]
     activate_memory: bool,
-    /// Rebuild all shared views from shared silver before serving.
+    /// Rebuild all shared views from shared history before serving.
     #[arg(long)]
     replay_views: bool,
     /// Delete a machine's stored history, then exit without serving.

@@ -138,7 +138,7 @@ pub(super) fn instructions() -> String {
 #[derive(Serialize)]
 struct Runtime {
     build_revision: &'static str,
-    silver_schema: i64,
+    history_schema: i64,
     views_schema: u32,
     contract_fingerprint: String,
     contract_matches: Option<bool>,
@@ -157,7 +157,7 @@ fn runtime(expected: Option<&str>) -> Result<Runtime, serde_json::Error> {
     };
     Ok(Runtime {
         build_revision: crate::build_revision(),
-        silver_schema: mash_app::POSTGRES_SCHEMA,
+        history_schema: mash_app::POSTGRES_SCHEMA,
         views_schema: crate::views::qdrant::SCHEMA_VERSION,
         contract_fingerprint,
         contract_matches,

@@ -265,8 +265,8 @@ pub fn render(
         Response::ServiceStop(value) => json(&mut out, "Service", value)?,
         Response::Insights(value) => operations::insights_runtime(&mut out, value),
         Response::Uninstall(value) => json(&mut out, "Uninstall", value)?,
-        Response::ExportSilver(value) => operations::exported(&mut out, value)?,
-        Response::ImportSilver(value) => operations::imported(&mut out, value)?,
+        Response::ExportHistory(value) => operations::exported(&mut out, value)?,
+        Response::ImportHistory(value) => operations::imported(&mut out, value)?,
         Response::ListAttachments(value) => operations::attachments(&mut out, value)?,
         Response::GetAttachment(value) => operations::attachments(
             &mut out,
@@ -364,7 +364,7 @@ mod tests {
             unavailable_nodes: vec!["unavailable".into()],
             members: vec![crate::core::coverage::Member {
                 node_id: "peer".into(),
-                source_silver: None,
+                source_coverage: None,
                 retained: None,
                 providers: None,
             }],

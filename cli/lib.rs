@@ -221,8 +221,8 @@ fn readable(value: &core::Response) -> Option<String> {
             | R::Index(_)
             | R::Forget(_)
             | R::ModelsInstall(_)
-            | R::ExportSilver(_)
-            | R::ImportSilver(_)
+            | R::ExportHistory(_)
+            | R::ImportHistory(_)
             | R::ListAttachments(_)
             | R::Records(_)
     );

@@ -289,7 +289,7 @@ describe("the demo answers in the shapes mash dash sends", () => {
 
   it("offers the service query and archive tool schemas in the demo console", () => {
     const catalogue = parseConsole(body("/api/console/tools"));
-    const query = catalogue.tools.find((tool) => tool.name === "query_silver");
+    const query = catalogue.tools.find((tool) => tool.name === "query_history");
     expect(query?.about).toContain("PostgreSQL SELECT");
     expect(query?.params.map((parameter) => parameter.name)).toEqual([
       "limit",
@@ -297,7 +297,7 @@ describe("the demo answers in the shapes mash dash sends", () => {
       "request",
       "sql",
     ]);
-    const archive = catalogue.tools.find((tool) => tool.name === "import_silver");
+    const archive = catalogue.tools.find((tool) => tool.name === "import_history");
     expect(archive?.about).toContain("machine");
     expect(archive?.readOnly).toBe(false);
   });

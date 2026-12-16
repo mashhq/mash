@@ -27,7 +27,7 @@ async fn verify(service: &Service) -> (Value, Value) {
     assert_eq!(freshness["nodes"][0]["lexical_current"], true);
     (
         serde_json::to_value(window).unwrap(),
-        freshness["nodes"][0]["silver_revision"].clone(),
+        freshness["nodes"][0]["history_state"].clone(),
     )
 }
 

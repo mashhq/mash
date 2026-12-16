@@ -51,6 +51,10 @@ check_api_http() {
     [[ "$status" == 401 ]]
 }
 
+# The probe is called without a protocol header, so a service answers with
+# the names canonical history had before protocol 5; read either.
 publication_identity() {
-    jq -S '{nodes: [.nodes[] | {node_id, revision, last_synced_at, last_updated_at, silver_revision, source_silver}] | sort_by(.node_id)}' "$1"
+    jq -S '{nodes: [.nodes[] | {node_id, revision, last_synced_at, last_updated_at,
+        history_state: (.history_state // .silver_revision),
+        source_coverage: (.source_coverage // .source_silver)}] | sort_by(.node_id)}' "$1"
 }

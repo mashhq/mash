@@ -20,9 +20,9 @@ pub enum Phase {
     Receiving,
     WaitingForNode,
     CheckingViews,
-    ApplyingSilver,
-    FinalizingSilver,
-    CommittingSilver,
+    ApplyingHistory,
+    FinalizingHistory,
+    CommittingHistory,
     WritingViews,
     CertifyingViews,
     OptimizingViews,
@@ -194,7 +194,7 @@ mod tests {
         let requester = registry.start("one", "node-a", Kind::Publication);
         let worker = requester.clone();
         let other = registry.start("two", "private-node", Kind::Publication);
-        requester.phase(Phase::ApplyingSilver, Unit::Records);
+        requester.phase(Phase::ApplyingHistory, Unit::Records);
         worker.advance(128);
         drop(requester);
         let report = registry.snapshot("one", 2, 0);

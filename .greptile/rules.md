@@ -31,7 +31,7 @@ losing, leaking or misreporting that history costs more than a missing feature.
   migration with explicit supported starting versions and tests for an
   interrupted upgrade and for rejecting a newer schema.
 - A SQLite change must not invalidate Qdrant data that is still valid.
-- Silver is committed before views are synchronised, and views are never
+- History is committed before views are synchronised, and views are never
   reported as current unless certified.
 - No automatic retry of a Qdrant mutation, a remote inference request or any
   other request whose outcome is ambiguous.

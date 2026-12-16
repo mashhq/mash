@@ -482,7 +482,7 @@ fn what_the_core_noted_is_stored_with_the_call_and_its_results() {
         operation: Some("search"),
         core_ms: Some(12),
         index: Some(IndexState {
-            silver_revision: 41,
+            history_revision: 41,
             chats: 3,
         }),
         // A chat listed twice keeps its best-ranked scores; one the answer
@@ -497,7 +497,7 @@ fn what_the_core_noted_is_stored_with_the_call_and_its_results() {
     let stored: (String, String, String, i64, i64, i64) = connection
         .query_row(
             "SELECT node, caller_session, platform,
-                    json_extract(details, '$.index.silver_revision'),
+                    json_extract(details, '$.index.history_revision'),
                     json_extract(details, '$.core_ms'),
                     json_type(details, '$.ranked') IS NULL
              FROM calls",

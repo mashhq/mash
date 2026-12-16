@@ -491,7 +491,7 @@ automatic re-spend. The dashboard only offers the controls (an estimate,
 start, progress, cancel) and relays them with its machine credential. Mashy
 is chat, not an agent: the model may
 write text or ask for a lookup from a fixed read-only list enforced in code
-(`search`, `list_chats`, `view`, `list_records`, typed `query_silver`
+(`search`, `list_chats`, `view`, `list_records`, typed `query_history`
 requests that count messages by chat over a period, never its SQL form,
 reading a chat's dialogue, `status`, which reports Mash's own readiness and
 never repairs it, `docs`, which reads the user guides built into the
@@ -683,7 +683,7 @@ Install just with `bash tools/install-just.sh`; see "Task runner" in
 
 Use the bounded TLA+ models in `protocol/` when changing concurrency, retry or
 acknowledgement semantics, crash recovery, publication revision guards,
-tombstones, or ordering between silver commits and views/certification writes.
+tombstones, or ordering between history commits and views/certification writes.
 Add a small model when a new protocol introduces consequential interleavings
 that ordinary examples cannot cover. Parsers, presentation, ranking quality,
 and routine sequential transformations generally belong in ordinary tests.

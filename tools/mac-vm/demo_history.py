@@ -14,7 +14,7 @@ format, so Mash finds it by ordinary discovery:
   antigravity  ~/.gemini/antigravity/conversations/<id>.db
 
 The formats follow the native fixtures under fixtures/ and the parser tests in
-app/silver. Only Python's standard library is used, so the script runs inside a
+app/history. Only Python's standard library is used, so the script runs inside a
 fresh guest.
 """
 

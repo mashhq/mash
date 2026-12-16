@@ -287,7 +287,7 @@ function result(
     ],
     visualization: null,
     provenance: {
-      source_revision: "demo-silver-1",
+      source_revision: "demo-history-1",
       sources,
       sql: "/* Illustrative fixture. Run this builder request in Mash to inspect generated SQL. */",
       parameters: {},

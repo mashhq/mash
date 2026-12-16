@@ -788,7 +788,7 @@ kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 | SQL in **Explore** and `mash query` | Works | Works |
 | Measures and the query builder | Works | Works |
 | Usage charts in the dashboard and the trace view | Works | Works |
-| Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_silver`) | Rows work; a requested chart says the server has no runtime | Works |
+| Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_history`) | Rows work; a requested chart says the server has no runtime | Works |
 | **Your month** and `analyze_history` reflections | Says to install the runtime | Works |
 | Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
 | The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |

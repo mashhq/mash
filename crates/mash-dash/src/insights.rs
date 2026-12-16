@@ -41,7 +41,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             analysis,
             changes::<insights::analysis::Result>(
                 "/api/insights/analysis",
-                "Discover themes and related chats from canonical silver dialogue.",
+                "Discover themes and related chats from canonical dialogue.",
             ),
         ),
     )
@@ -82,7 +82,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 query,
                 changes::<insights::ResultSet>(
                     "/api/insights/query",
-                    "Run bounded read-only SQL over canonical silver.",
+                    "Run bounded read-only SQL over canonical history.",
                 ),
             ),
         )

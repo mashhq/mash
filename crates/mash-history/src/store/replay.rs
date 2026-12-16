@@ -158,7 +158,7 @@ impl Store {
                 let work = bulk.finish(writer).await?;
                 replayed.timings.finish_ms = millis(phase);
                 replayed.timings.embedding_ms = work.embedding_milliseconds;
-                // Every chat was rebuilt from the silver read above, so these
+                // Every chat was rebuilt from the canonical history read above, so these
                 // views reflect the head the lock protects.
                 node.input = Some(self.head_revision(identity).await?);
                 let phase = Instant::now();

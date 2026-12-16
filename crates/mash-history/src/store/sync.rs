@@ -12,17 +12,17 @@ impl Store {
         let head = self.head(identity).await?;
         if !head
             .as_ref()
-            .and_then(|head| head.source_silver.as_ref())
+            .and_then(|head| head.source_coverage.as_ref())
             .is_some_and(mash_ingest::certificate::Certificate::permits_views)
         {
             return Ok(false);
         }
-        let silver = head.as_ref().and_then(|head| head.silver_revision.as_ref());
+        let state = head.as_ref().and_then(|head| head.history_state.as_ref());
         Ok(self
             .views
             .node_views(identity)
             .await?
-            .is_some_and(|views| views.current(&self.views, identity, silver)))
+            .is_some_and(|views| views.current(&self.views, identity, state)))
     }
 
     /// Current accepted source revision for this node; 0 before its first
@@ -36,7 +36,7 @@ impl Store {
         self.history.check_in(identity).await
     }
 
-    /// Record views as current only when every silver chat has complete documents.
+    /// Record views as current only when every canonical chat has complete documents.
     pub async fn certify(
         &self,
         identity: &Identity,
@@ -70,7 +70,7 @@ impl Store {
         views
             .input
             .ok_or_else(|| AppError::internal("certification requires an input revision"))?;
-        // Decide under the write lock, against the stored views and silver as
+        // Decide under the write lock, against the stored views and canonical history as
         // they are now: concurrent certifications (parallel baseline lanes)
         // each build only their own chats and may finish in any order.
         let write = self.views_write_guard(identity).await?;
@@ -116,16 +116,16 @@ impl Store {
         let current = head.as_ref().is_some_and(|head| {
             Some(head.revision) == views.input
                 && head
-                    .source_silver
+                    .source_coverage
                     .as_ref()
                     .is_some_and(mash_ingest::certificate::Certificate::permits_views)
         });
         views.certified = synced && current && views.projections.complete();
-        // Claim a silver revision only when these views cover every chat of
+        // Claim a history revision only when these views cover every chat of
         // it (`synced`) and were built from it (`current`); either alone lets
         // a partial rebuild, such as one after a recipe change, pass as current.
-        views.silver = (synced && current)
-            .then(|| head.and_then(|head| head.silver_revision))
+        views.history = (synced && current)
+            .then(|| head.and_then(|head| head.history_state))
             .flatten();
         self.views.put_node_views(identity, &views).await?;
         drop(write);

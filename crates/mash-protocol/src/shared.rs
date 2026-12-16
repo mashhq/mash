@@ -22,7 +22,7 @@ use crate::views::qdrant::Settings as GroupView;
 pub mod retrieval;
 pub mod reuse;
 pub mod server;
-use crate::ingest::revision as silver_revision;
+use crate::ingest::revision;
 mod words;
 pub use mash_storage::shared::validation;
 pub mod views_manifest;
@@ -120,10 +120,10 @@ pub struct NodeFreshness {
     #[serde(default)]
     pub views_current: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub silver_revision: Option<silver_revision::State>,
+    pub history_state: Option<revision::State>,
     /// Retained source-node certificate, not the server-owned canonical revision.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_silver: Option<crate::ingest::certificate::Certificate>,
+    pub source_coverage: Option<crate::ingest::certificate::Certificate>,
     /// Absent when every source was read by this release's rules, or when
     /// the service is older and does not say.
     #[serde(default, skip_serializing_if = "Option::is_none")]

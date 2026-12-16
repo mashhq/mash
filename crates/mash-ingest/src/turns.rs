@@ -1,7 +1,7 @@
 //! User/assistant turns derived from a chat's canonical messages.
 //!
 //! A turn groups consecutive prompts with the answers that follow them. It is
-//! derived from silver alone, so every silver store computes the same turns.
+//! derived from canonical history alone, so every history store computes the same turns.
 //! Ported from the message-clustering research extractor (`turns.py`):
 //! identities and revisions match it byte for byte.
 use crate::role::Role;
@@ -86,7 +86,7 @@ pub fn extract(chat_id: &str, sources: &[Source<'_>]) -> Vec<Turn> {
         .map(|source| source.ordinal)
         .collect();
     // Linear records follow the previous record; explicit roots stay roots.
-    // Silver keeps parents earlier, so an unknown one can only be missing:
+    // History keeps parents earlier, so an unknown one can only be missing:
     // treat it as a root rather than guess.
     let mut collapsed = HashMap::new();
     let mut previous = -1;

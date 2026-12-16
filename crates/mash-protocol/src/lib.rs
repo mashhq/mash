@@ -18,8 +18,8 @@ use mash_model::{
 };
 use mash_search::{blocking, config, observability, search_ranking, semantic, views};
 use mash_storage::{
-    chat_catalog, ingest, projects, records, search_filter, search_query, search_results,
-    silver_query, storage,
+    chat_catalog, history_query, ingest, projects, records, search_filter, search_query,
+    search_results, storage,
 };
 
 /// The history database schema this release's service installs: its newest

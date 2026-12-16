@@ -27,7 +27,7 @@ clients. A loopback installation works without external networking after its
 dependencies and any selected models are installed.
 
 This is the implementation specification for the user-approved replacement of
-local silver, local gold and SQLite canonical storage. Delivery is tracked in
+local history, local gold and SQLite canonical storage. Delivery is tracked in
 Beads epic `mash-4cph`. Normal entry points use the service implementation,
 with functional, operational and performance evidence recorded below.
 

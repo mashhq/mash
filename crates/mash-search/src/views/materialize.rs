@@ -1,5 +1,5 @@
-//! Silver projection and embedding shared by direct and server workflows.
-//! Callers own silver snapshots, mutation admission and final certification.
+//! History projection and embedding shared by direct and server workflows.
+//! Callers own history snapshots, mutation admission and final certification.
 use super::documents::{ChatRecord, EmbeddingInput, SearchMessage};
 use super::qdrant::{Documents, Store};
 use super::scope::Scope;
@@ -161,7 +161,7 @@ impl<'a> Writer<'a> {
         self
     }
 
-    /// Input is canonical silver in chat order. Hidden rows still define
+    /// Input is canonical history in chat order. Hidden rows still define
     /// inference batch boundaries, which can affect quantized model output.
     /// Production materializes chat windows; focused tests use this helper.
     #[cfg(any(test, feature = "test-support"))]

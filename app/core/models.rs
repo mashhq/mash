@@ -143,7 +143,7 @@ pub enum Operation {
     Questions(Box<super::questions::actions::Action>),
     /// A declarative history query, scoped to one authorized machine.
     Query {
-        request: crate::silver_query::Request,
+        request: crate::history_query::Request,
         node: Option<String>,
     },
     ModelsInstall,
@@ -161,10 +161,10 @@ pub enum Operation {
     ServiceStop,
     /// Remove what Mash created on this machine, or report that plan.
     Uninstall(super::uninstall::Request),
-    ExportSilver {
+    ExportHistory {
         directory: PathBuf,
     },
-    ImportSilver {
+    ImportHistory {
         directory: PathBuf,
     },
     ListAttachments {
@@ -235,8 +235,8 @@ pub enum Response {
     ServiceStop(super::host::StopResponse),
     Insights(super::host::insights::Response),
     Uninstall(super::uninstall::Response),
-    ExportSilver(super::archive::Exported),
-    ImportSilver(super::archive::Imported),
+    ExportHistory(super::archive::Exported),
+    ImportHistory(super::archive::Imported),
     ListAttachments(crate::attachments::Listing),
     GetAttachment(crate::attachments::Retrieved),
 }

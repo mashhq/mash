@@ -5,7 +5,7 @@ impl Store {
     pub async fn query(
         &self,
         identity: &Identity,
-        request: crate::silver_query::Request,
+        request: crate::history_query::Request,
         timeout: std::time::Duration,
     ) -> Result<serde_json::Value, AppError> {
         let query = analytics::declarative::compile(&request, timeout)?;

@@ -1,4 +1,4 @@
-"""Resolve every analytical selection against one validated silver dataset."""
+"""Resolve every analytical selection against one validated history dataset."""
 
 import hashlib
 from zoneinfo import ZoneInfo

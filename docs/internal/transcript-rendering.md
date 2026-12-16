@@ -1,7 +1,7 @@
 # Transcript rendering model
 
 Status: the event model below is proposed, not implemented. Today `/api/chat`
-returns silver messages and the dashboard infers a presentation from `role`,
+returns canonical messages and the dashboard infers a presentation from `role`,
 `tools`, a `[Thinking]` prefix on assistant messages, and `dialogue`.
 
 `dialogue` is stated on a viewed message when its `content` holds more than
@@ -17,7 +17,7 @@ does not need to know how a particular agent stored its history.
 ## Goals
 
 - Draw every provider's chat from one typed event list.
-- Derive events when a chat is read. Silver stays canonical and unchanged: no
+- Derive events when a chat is read. History stays canonical and unchanged: no
   schema migration, reindex or view rebuild.
 - Never lose content. Anything unrecognized renders as plain text or a generic
   row, and "Not recorded" means the provider did not keep that field.
@@ -26,13 +26,13 @@ does not need to know how a particular agent stored its history.
 Non-goals: changing search or embedding text, merging chats across providers,
 and editing history.
 
-## What silver holds
+## What canonical history holds
 
 Common shape: `messages(role, content, metadata, attachments, context_parent)`.
 `metadata` is `crate::tools::Activity`: `tool_calls[{name?, call_id?, input?}]`
 and `tool_results[{call_id?, is_error?}]`. Result output stays in `content`.
 
-Evidence for Claude Code and Codex comes from local silver on Xenia on
+Evidence for Claude Code and Codex comes from local history on Xenia on
 2026-11-09 (697 and 431 chats on the shared index). The other providers had no
 local data, so their rows come from importer source and need real samples before
 implementation.
@@ -56,7 +56,7 @@ One sampled message body reached 1.7 MB.
 
 Claude Code `user` rows also carry injected content that the person did not type,
 including `<system-reminder>`, `<task-notification>`, `<local-command-caveat>`,
-`<artifact-view-context>` and `<command-name>`. Silver keeps it in `content` and
+`<artifact-view-context>` and `<command-name>`. History keeps it in `content` and
 out of the dialogue; records flagged `isMeta` or `isCompactSummary`, and task
 notifications, are context as a whole. A slash command's dialogue is the command
 as typed.
@@ -212,7 +212,7 @@ The rendering targets are the Terminal mockup boards.
 
 ## Open questions
 
-- Does Codex record reasoning anywhere in silver? It was absent from the sampled
+- Does Codex record reasoning anywhere in canonical history? It was absent from the sampled
   chat, which is not enough to rule it out.
 - Which subagent records can be linked to a child chat? Claude Code's
   `toolUseId` and Cursor's `toolCallId` link a spawning call exactly (see

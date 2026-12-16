@@ -56,7 +56,7 @@ impl Certificate {
         self.completeness == Completeness::Complete
     }
 
-    /// A finished scan can certify views of retained silver even when a source
+    /// A finished scan can certify views of retained history even when a source
     /// was rejected. This says nothing about coverage of the provider history.
     /// A machine's certificate carries the shared part: its sources' own
     /// versions are checked when its coverage is reported.

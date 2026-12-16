@@ -1,5 +1,5 @@
 //! Lexical artifact identity is independent of dense models and recipes.
-use super::silver_revision::State;
+use super::revision::State;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
@@ -7,28 +7,28 @@ use serde::{Deserialize, Serialize};
 pub struct Manifest {
     schema_version: u32,
     /// The interpretation part every agent shares; a change to one agent's
-    /// reading reaches views as a change of the silver state.
+    /// reading reaches views as a change of the history state.
     interpretation_version: u32,
     representation_version: u32,
-    silver: State,
+    history: State,
 }
 
 impl Manifest {
-    pub fn new(silver: State) -> Self {
+    pub fn new(history: State) -> Self {
         Self {
             schema_version: 1,
             interpretation_version: crate::ingest::certificate::SHARED_INTERPRETATION,
             representation_version: 1,
-            silver,
+            history,
         }
     }
 
-    pub fn matches(&self, silver: Option<&State>) -> bool {
+    pub fn matches(&self, history: Option<&State>) -> bool {
         self.schema_version == 1
             && self.representation_version == 1
             && self.interpretation_version == crate::ingest::certificate::SHARED_INTERPRETATION
-            && self.silver.validate().is_ok()
-            && silver == Some(&self.silver)
+            && self.history.validate().is_ok()
+            && history == Some(&self.history)
     }
 }
 
@@ -36,12 +36,12 @@ impl Manifest {
 mod tests {
     use super::*;
     #[test]
-    fn lexical_identity_rejects_stale_silver_and_unknown_versions() {
-        let silver = State::next(None, "a".repeat(64)).unwrap();
-        let manifest = Manifest::new(silver.clone());
-        assert!(manifest.matches(Some(&silver)));
+    fn lexical_identity_rejects_stale_history_and_unknown_versions() {
+        let history = State::next(None, "a".repeat(64)).unwrap();
+        let manifest = Manifest::new(history.clone());
+        assert!(manifest.matches(Some(&history)));
         assert!(!manifest.matches(None));
-        let changed = State::next(Some(&silver), "b".repeat(64)).unwrap();
+        let changed = State::next(Some(&history), "b".repeat(64)).unwrap();
         assert!(!manifest.matches(Some(&changed)));
         for field in 0..3 {
             let mut unknown = manifest.clone();
@@ -50,7 +50,7 @@ mod tests {
                 1 => unknown.interpretation_version += 1,
                 _ => unknown.representation_version += 1,
             }
-            assert!(!unknown.matches(Some(&silver)));
+            assert!(!unknown.matches(Some(&history)));
         }
         assert_eq!(
             serde_json::from_str::<Manifest>(&serde_json::to_string(&manifest).unwrap()).unwrap(),

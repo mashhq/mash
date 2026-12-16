@@ -48,7 +48,7 @@ pub(super) async fn receive(
                 "machine authorization changed before ingestion",
             ));
         }
-        progress.phase(Phase::ApplyingSilver, Unit::Records);
+        progress.phase(Phase::ApplyingHistory, Unit::Records);
         app.store.ingest(&identity, &upload).boxed().await
     })
     .await?;

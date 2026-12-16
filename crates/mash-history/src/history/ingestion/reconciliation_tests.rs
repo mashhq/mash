@@ -283,7 +283,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap()
             .rejected_sources,
         1
@@ -313,7 +313,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap()
             .rejected_sources,
         0

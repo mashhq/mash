@@ -179,7 +179,7 @@ async fn status_before_first_index_is_not_ready_and_completed_empty_index_is_rea
     assert_eq!(status["ready"], true, "{status}");
     assert_eq!(status["history"]["nodes"][0]["messages"], 0);
     assert_eq!(
-        status["history"]["nodes"][0]["source_silver"]["completeness"],
+        status["history"]["nodes"][0]["source_coverage"]["completeness"],
         "complete"
     );
     assert!(!fixture.path().join("absent-models").exists());

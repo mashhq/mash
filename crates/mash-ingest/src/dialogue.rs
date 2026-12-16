@@ -1,4 +1,4 @@
-//! Silver interpretation of visible dialogue; canonical records retain all context.
+//! Canonical interpretation of visible dialogue; canonical records retain all context.
 use crate::role::Role;
 use std::borrow::Cow;
 

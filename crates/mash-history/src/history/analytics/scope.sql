@@ -269,6 +269,7 @@ WITH mash_query_nodes AS MATERIALIZED (
       AND ($2->'selection'->>'end' IS NULL
            OR r.started_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
 ), mash_query_data_sources AS NOT MATERIALIZED (
+    -- A head keeps its stored key names; see history::head::Head.
     SELECT instance AS id,node_id AS node,revision,record_revision::text,1::bigint AS schema_version,
            CASE head->'source_silver'->>'completeness'
              WHEN 'complete' THEN 'complete'

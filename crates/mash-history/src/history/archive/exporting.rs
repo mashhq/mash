@@ -57,7 +57,7 @@ async fn export(
             revision,
             record_owner: owner,
             record_revision,
-            coverage: head.and_then(|head| head.0.source_silver),
+            coverage: head.and_then(|head| head.0.source_coverage),
         }))
         .await?;
     rows(&mut transaction, identity, &mut writer, "SELECT jsonb_build_object('type','attachment','digest',digest,'data',replace(encode(content,'base64'),E'\\n','')) FROM mash.attachments WHERE group_id=$1 AND node_id=$2 ORDER BY digest").await?;

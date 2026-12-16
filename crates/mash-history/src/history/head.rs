@@ -1,14 +1,19 @@
 use crate::{AppError, shared::server::Identity};
 use serde::{Deserialize, Serialize};
 
-/// Committed canonical history state for one machine.
+/// Committed canonical history state for one machine, stored as the
+/// machine's `head` document. The two keys keep the names history stored
+/// under before Mash stopped calling it "silver", so existing heads, the
+/// analytical scope that reads them and reflection fingerprints stay valid.
 #[derive(Clone, Debug, Deserialize, Serialize)]
 pub struct Head {
     pub instance: String,
     pub revision: i64,
     pub version: String,
-    pub silver_revision: Option<mash_ingest::revision::State>,
-    pub source_silver: Option<mash_ingest::certificate::Certificate>,
+    #[serde(rename = "silver_revision")]
+    pub history_state: Option<mash_ingest::revision::State>,
+    #[serde(rename = "source_silver")]
+    pub source_coverage: Option<mash_ingest::certificate::Certificate>,
     pub last_synced_at: Option<String>,
     pub last_updated_at: Option<String>,
 }

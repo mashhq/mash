@@ -138,7 +138,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "describe_analytics_builder",
             "doctor",
             "explore_links",
-            "export_silver",
+            "export_history",
             "extract_records",
             "find_record_matches",
             "forget",
@@ -147,7 +147,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "get_record",
             "get_record_capture",
             "help",
-            "import_silver",
+            "import_history",
             "index",
             "inspect_analytics_query",
             "list_attachments",
@@ -157,7 +157,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "projects",
             "query_analytics",
             "query_analytics_builder",
-            "query_silver",
+            "query_history",
             "recall_records",
             "record",
             "search",
@@ -167,8 +167,8 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
     );
     let query = tools
         .iter()
-        .find(|tool| tool.name == "query_silver")
-        .expect("query_silver");
+        .find(|tool| tool.name == "query_history")
+        .expect("query_history");
     let properties = &query.input_schema["properties"];
     assert!(
         properties.get("request").is_some(),

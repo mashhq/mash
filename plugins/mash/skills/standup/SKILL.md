@@ -26,7 +26,7 @@ attribution. Keep the requested period explicit in the report.
    bounds. Include all authorized machines unless the person requested a
    narrower selection. Convert the period's start and end from the person's
    local time to Unix seconds, and note that returned
-   times may be in milliseconds. `query_silver` can count messages by chat over the
+   times may be in milliseconds. `query_history` can count messages by chat over the
    period to show where the time went.
 3. For each chat that mattered, read enough with `view` to say what was
    done: the requests and the final replies. Skip chats with a message or

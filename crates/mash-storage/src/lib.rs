@@ -10,12 +10,12 @@ use mash_model::{
 pub use mash_ingest as ingest;
 
 pub mod chat_catalog;
+pub mod history_query;
 pub mod projects;
 pub mod records;
 pub mod search_filter;
 pub mod search_query;
 pub mod search_results;
-pub mod silver_query;
 pub mod storage;
 pub mod subagents;
 

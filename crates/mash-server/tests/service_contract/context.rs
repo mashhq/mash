@@ -294,10 +294,13 @@ async fn http_invalid_source_ancestry_preserves_committed_history_and_revision()
         let current: serde_json::Value =
             service.get("freshness", FIRST).await.json().await.unwrap();
         assert_eq!(
-            current["nodes"][0]["silver_revision"],
-            before["nodes"][0]["silver_revision"]
+            current["nodes"][0]["history_state"],
+            before["nodes"][0]["history_state"]
         );
-        assert_eq!(current["nodes"][0]["source_silver"]["rejected_sources"], 1);
+        assert_eq!(
+            current["nodes"][0]["source_coverage"]["rejected_sources"],
+            1
+        );
         let retained = service.chat(FIRST, 0, 100).await;
         assert_eq!(
             serde_json::to_value(&retained).unwrap(),

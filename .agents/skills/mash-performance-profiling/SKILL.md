@@ -23,7 +23,7 @@ load. A long phase is evidence of elapsed time, not proof of disk saturation.
   under one server; per-node locks and a global whole-mutation limit are separate
   constraints. They still share disk and Qdrant resources.
 - Check whether the run is a delta, a full snapshot, a same-revision retry, or
-  replay from committed silver. Record preparation, upload and server work
+  replay from committed history. Record preparation, upload and server work
   separately; a retry can repeat work before it even reaches admission.
 
 ## Select the smallest useful instrument
@@ -69,7 +69,7 @@ than presenting only successful-request latency.
 Assign independent node identities to concurrent publishers. Serialize increasing
 revisions within each node, and distinguish publication from duplicate validation.
 Use deterministic synthetic vectors to isolate storage from inference; identify
-that limitation. Check final silver revisions/counts, current views, released slots
+that limitation. Check final history revisions/counts, current views, released slots
 and representative searches. HTTP 200 alone does not prove the intended state.
 Do not silently retry ambiguous mutation failures. If a harness retries explicit
 pre-admission rejection, disclose that behavior and verify production clients do
@@ -143,7 +143,7 @@ cancellation without releasing permits still owned by detached work.
   drains. Recheck the current policy: optimization, write durability, certification
   and search latency are distinct. One publisher can wait on work from another.
   Test cold and concurrent-write search latency before changing that policy.
-- Preserve silver commit-before-views, canonical retry validation, revision/build
+- Preserve history commit-before-views, canonical retry validation, revision/build
   freshness and recoverability. Do not skip validation just because revisions match.
   Review the relevant `protocol/` model, mappings and assumptions for semantic
   changes, and run the required protocol and boundary tests from `AGENTS.md`.

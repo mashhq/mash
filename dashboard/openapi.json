@@ -10532,8 +10532,11 @@
       "Manifest": {
         "additionalProperties": false,
         "properties": {
+          "history": {
+            "$ref": "#/components/schemas/IdentityState"
+          },
           "interpretation_version": {
-            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the history state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -10547,16 +10550,13 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/IdentityState"
           }
         },
         "required": [
           "schema_version",
           "interpretation_version",
           "representation_version",
-          "silver"
+          "history"
         ],
         "type": "object"
       },
@@ -10729,7 +10729,7 @@
             ],
             "description": "Scoped canonical row counts; null when this source does not report them."
           },
-          "source_silver": {
+          "source_coverage": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Certificate"
@@ -11138,6 +11138,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "history_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "instance": {
             "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
@@ -11190,17 +11200,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "silver_revision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IdentityState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "source_silver": {
+          "source_coverage": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Certificate"
@@ -11734,9 +11734,9 @@
           "receiving",
           "waiting_for_node",
           "checking_views",
-          "applying_silver",
-          "finalizing_silver",
-          "committing_silver",
+          "applying_history",
+          "finalizing_history",
+          "committing_history",
           "writing_views",
           "certifying_views",
           "optimizing_views",
@@ -16411,7 +16411,7 @@
       },
       "RedactionSettings": {
         "additionalProperties": false,
-        "description": "Where a node masks recognizable credentials, configured under `[redaction]`.\nEach destination defaults on; credentials in canonical silver are never\nmasked (`<private>` spans never reach it: see [`private_text`]).",
+        "description": "Where a node masks recognizable credentials, configured under `[redaction]`.\nEach destination defaults on; credentials in canonical history are never\nmasked (`<private>` spans never reach it: see [`private_text`]).",
         "properties": {
           "output": {
             "default": true,
@@ -20234,8 +20234,11 @@
           "build": {
             "$ref": "#/components/schemas/Build"
           },
+          "history": {
+            "$ref": "#/components/schemas/IdentityState"
+          },
           "interpretation_version": {
-            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the history state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -20247,9 +20250,6 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/IdentityState"
           }
         },
         "required": [
@@ -20257,7 +20257,7 @@
           "interpretation_version",
           "build",
           "model_generation",
-          "silver"
+          "history"
         ],
         "type": "object"
       },
@@ -23653,7 +23653,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Discover themes and related chats from canonical silver dialogue."
+        "summary": "Discover themes and related chats from canonical dialogue."
       }
     },
     "/api/insights/builder/catalog": {
@@ -24525,7 +24525,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Interpret selected silver dialogue or draft analytical SQL with explicit model consent."
+        "summary": "Interpret selected canonical dialogue or draft analytical SQL with explicit model consent."
       }
     },
     "/api/insights/query": {
@@ -24593,7 +24593,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Run bounded read-only SQL over canonical silver."
+        "summary": "Run bounded read-only SQL over canonical history."
       }
     },
     "/api/insights/questions/save": {

@@ -1,4 +1,4 @@
-//! Built-in views: rebuildable retrieval artifacts over canonical silver history.
+//! Built-in views: rebuildable retrieval artifacts over canonical history.
 pub mod bulk;
 pub mod config;
 pub mod diagnostics;
@@ -15,8 +15,6 @@ pub mod exact {
         crate::semantic::fuse(hits, vec![], unit, super::config::Fusion::default())
     }
 }
-pub mod lexical_manifest;
-pub mod manifest;
 pub use mash_storage::views::matching;
 pub mod materialize;
 pub mod qdrant;

@@ -178,7 +178,7 @@ export function insightFixture(
     ],
     visualization: null,
     provenance: {
-      source_revision: "demo-silver-1",
+      source_revision: "demo-history-1",
       sources: [
         ...new Set((catalogue === chats ? chats : selected).map((chat) => chat.machine)),
       ].map((node) => ({

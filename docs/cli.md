@@ -103,7 +103,7 @@ to a call is absent.
 | Field | Holds |
 | --- | --- |
 | `operation`, `core_ms` | The operation that served the call, and the time inside Mash without parsing the request and printing the answer. |
-| `index.silver_revision`, `index.chats` | Canonical history facts available when the call ran. |
+| `index.history_revision`, `index.chats` | Canonical history facts available when the call ran. |
 | `settings` | Resolved inference and retrieval settings reported by that build. |
 | `search.mode` | The service retrieval mode used to answer the query. |
 | `search.intent`, `search.unit`, `search.limit`, `search.offset` | The search as Mash resolved it, with the defaults it filled in. |

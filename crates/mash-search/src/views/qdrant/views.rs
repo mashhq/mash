@@ -1,5 +1,5 @@
 //! Per-node views state and in-place document synchronization. No staging versions:
-//! silver in SQLite is authoritative and any lost or partial views are replayed.
+//! canonical history in PostgreSQL is authoritative and any lost or partial views are replayed.
 use super::{
     AppError, Document, PointKind, Scope, SearchUnit, Store, api, collection, document_id, failure,
     point_id, tokens,
@@ -10,8 +10,8 @@ use serde::{Deserialize, Serialize};
 mod reuse;
 pub use reuse::Expected;
 
-/// What one node's views currently reflects. `silver` is set only after every
-/// chat of that silver revision has documents built with this recipe; a local
+/// What one node's views currently reflects. `history` is set only after every
+/// chat of that history revision has documents built with this recipe; a local
 /// pass whose inference failed sets it with some documents lacking vectors,
 /// which `certified` and each chat's evidence then record.
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
@@ -21,12 +21,15 @@ pub struct NodeViews {
     pub node_id: String,
     pub build: crate::views::config::Build,
     pub generation: String,
-    pub silver: Option<State>,
+    /// Stored in Qdrant under the key it was first written with, so views
+    /// written before Mash stopped calling history "silver" stay current.
+    #[serde(rename = "silver")]
+    pub history: Option<State>,
     /// The last completed synchronization covered every chat with complete
     /// documents. Searches keep serving it while a later synchronization runs.
     #[serde(default)]
     pub certified: bool,
-    /// Silver revision these chats were built from. Certification only claims a
+    /// History revision these chats were built from. Certification only claims a
     /// head equal to it, so views never report the current head while serving a
     /// different revision's content.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -41,7 +44,7 @@ impl NodeViews {
             node_id: identity.node_id.clone(),
             build: store.build.clone(),
             generation: identity.generation.clone(),
-            silver: None,
+            history: None,
             certified: false,
             input: None,
             projections: super::Projections::default(),
@@ -53,15 +56,15 @@ impl NodeViews {
         self.build == store.build && self.generation == identity.generation
     }
 
-    /// Every chat of exactly this silver revision has its documents, so word
+    /// Every chat of exactly this history revision has its documents, so word
     /// search is current. A failed inference can leave some without vectors.
-    pub fn words_current(&self, store: &Store, identity: &Scope, silver: Option<&State>) -> bool {
-        self.compatible(store, identity) && silver.is_some() && self.silver.as_ref() == silver
+    pub fn words_current(&self, store: &Store, identity: &Scope, history: Option<&State>) -> bool {
+        self.compatible(store, identity) && history.is_some() && self.history.as_ref() == history
     }
 
-    /// Complete for exactly this silver revision, vectors included.
-    pub fn current(&self, store: &Store, identity: &Scope, silver: Option<&State>) -> bool {
-        self.words_current(store, identity, silver) && self.projections.complete()
+    /// Complete for exactly this history revision, vectors included.
+    pub fn current(&self, store: &Store, identity: &Scope, history: Option<&State>) -> bool {
+        self.words_current(store, identity, history) && self.projections.complete()
     }
 
     /// Dense retrieval may use this node's documents.
@@ -336,7 +339,7 @@ impl Documents {
         if message.chat_id != chat.id {
             return Err(failure());
         }
-        // Canonical context remains in silver. An empty projection contributes
+        // Canonical context remains in canonical history. An empty projection contributes
         // neither lexical nor dense evidence and needs no search document.
         // Coordinators reconcile the nonempty IDs to remove formerly visible rows.
         if message.projection.is_empty() {

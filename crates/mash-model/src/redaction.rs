@@ -4,7 +4,7 @@ pub use detection::{private, projection, text};
 use serde::{Deserialize, Serialize};
 
 /// Where a node masks recognizable credentials, configured under `[redaction]`.
-/// Each destination defaults on; credentials in canonical silver are never
+/// Each destination defaults on; credentials in canonical history are never
 /// masked (`<private>` spans never reach it: see [`private_text`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(default, deny_unknown_fields)]
@@ -107,8 +107,8 @@ impl Settings {
     }
 }
 
-/// Masks `<private>` spans before silver stores a value, so no index, view,
-/// export or publication derived from silver holds them.
+/// Masks `<private>` spans before canonical history stores a value, so no index, view,
+/// export or publication derived from canonical history holds them.
 pub fn private_text(value: &mut String) {
     if let std::borrow::Cow::Owned(masked) = private(value) {
         *value = masked;

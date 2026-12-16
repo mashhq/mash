@@ -477,7 +477,7 @@
           "format": "int64"
         },
         "dialogue_text": {
-          "description": "Silver's interpreted visible dialogue. `None` uses canonical text;\nan empty override is context-only. Native hidden turns, tool blocks and\ninjected context are interpreted here, independently of retrieval policy.",
+          "description": "The interpreted visible dialogue. `None` uses canonical text;\nan empty override is context-only. Native hidden turns, tool blocks and\ninjected context are interpreted here, independently of retrieval policy.",
           "type": [
             "string",
             "null"

@@ -1,13 +1,13 @@
 // Typed async search futures include transport tracing and concurrent retrieval.
 #![recursion_limit = "256"]
 
-// Silver canonical history and the vocabulary used by native adapters.
+// Canonical history and the vocabulary used by native adapters.
 pub use mash_ingest as ingest;
 pub use mash_model::{message_context, provider, role, tools};
 pub use mash_protocol::POSTGRES_SCHEMA;
 pub use mash_protocol::analytics;
 pub use mash_protocol::openapi;
-pub use mash_storage::silver_query;
+pub use mash_storage::history_query;
 
 // View materialization, retrieval models, policies and query-oriented views.
 /// The models and embeddings.

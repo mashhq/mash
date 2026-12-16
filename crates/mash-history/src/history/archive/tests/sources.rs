@@ -60,7 +60,7 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap()
             .completeness,
         Completeness::Unverified
@@ -98,7 +98,7 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap()
             .completeness,
         Completeness::Unverified
@@ -260,7 +260,7 @@ async fn postgres_archive_source_contributions_attachments_and_coverage_round_tr
         .await
         .unwrap()
         .unwrap()
-        .source_silver
+        .source_coverage
         .unwrap();
     assert_eq!(
         coverage.completeness,
@@ -389,7 +389,7 @@ async fn postgres_archive_carries_the_scan_that_decides_coverage() {
                 .await
                 .unwrap()
                 .unwrap()
-                .source_silver
+                .source_coverage
                 .unwrap()
                 .completeness
         }

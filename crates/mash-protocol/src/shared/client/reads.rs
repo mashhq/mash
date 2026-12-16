@@ -106,14 +106,14 @@ pub async fn view(
 struct QueryBody<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     node: Option<&'a str>,
-    request: &'a crate::silver_query::Request,
+    request: &'a crate::history_query::Request,
 }
 
 /// Run a typed, read-only query against canonical history in the service.
 pub async fn query(
     config: &SharedConfig,
     node: Option<&str>,
-    request: &crate::silver_query::Request,
+    request: &crate::history_query::Request,
 ) -> Result<serde_json::Value, AppError> {
     let token = config.required_token()?;
     query_with_token(config, &token, node, request).await
@@ -123,7 +123,7 @@ pub async fn query_with_token(
     config: &SharedConfig,
     token: &str,
     node: Option<&str>,
-    request: &crate::silver_query::Request,
+    request: &crate::history_query::Request,
 ) -> Result<serde_json::Value, AppError> {
     let builder = request_with_token(config, reqwest::Method::POST, Endpoint::Query, token)?
         .json(&QueryBody { node, request });

@@ -8,7 +8,7 @@ mod tests;
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct ProjectionEvidence {
-    /// Fingerprint of every silver field on which this scope depends.
+    /// Fingerprint of every canonical field on which this scope depends.
     pub fingerprint: String,
     pub embeddings: u64,
     /// Every dense-eligible unit in this scope has its required vector.

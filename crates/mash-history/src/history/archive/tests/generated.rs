@@ -24,13 +24,13 @@ proptest! {
             crate::history::tests::message_analytics::assert_projection(&store, &target).await;
             let restored=store.chat_messages(&target,"chat").await.unwrap();
             prop_assert_eq!(restored.iter().map(|message|message.content.clone()).collect::<Vec<_>>(),texts);
-            prop_assert!(store.head(&target).await.unwrap().unwrap().source_silver.is_none());
+            prop_assert!(store.head(&target).await.unwrap().unwrap().source_coverage.is_none());
             // A complete scan of another provider supplies no evidence about
             // the unknown historical Codex capture retained by this archive.
             for (index,command) in [Command::StartScan { scan:"unrelated".into(),provider:crate::provider::Provider::ClaudeCode,interpretation_version:mash_ingest::certificate::interpretation_version(crate::provider::Provider::ClaudeCode),authoritative:true,cutoff_modified_ns:None,selection:mash_ingest::ingestion::Selection::Everything },Command::FinishScan { scan:"unrelated".into(),complete:true }].into_iter().enumerate() {
                 store.ingest(&target,&Upload::new("new-installation".into(),index as u64+1,command).unwrap()).await.unwrap();
             }
-            prop_assert_eq!(store.head(&target).await.unwrap().unwrap().source_silver.unwrap().completeness,mash_ingest::certificate::Completeness::Incomplete);
+            prop_assert_eq!(store.head(&target).await.unwrap().unwrap().source_coverage.unwrap().completeness,mash_ingest::certificate::Completeness::Incomplete);
             clean(&store,&target).await;
             Ok(())
         })?;

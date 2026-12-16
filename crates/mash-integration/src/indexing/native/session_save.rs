@@ -238,7 +238,7 @@ async fn native_postgres_a_save_reads_only_its_session_of_a_shared_store() {
             .await
             .unwrap()
             .unwrap()
-            .source_silver
+            .source_coverage
             .unwrap()
             .completeness
     };

@@ -1,5 +1,5 @@
-//! View build evidence reported for one node's current silver revision.
-use super::silver_revision::State;
+//! View build evidence reported for one node's current history revision.
+use super::revision::State;
 use crate::views::config::Build;
 use serde::{Deserialize, Serialize};
 
@@ -9,21 +9,21 @@ use serde::{Deserialize, Serialize};
 pub struct Manifest {
     pub(super) schema_version: u32,
     /// The interpretation part every agent shares; a change to one agent's
-    /// reading reaches views as a change of the silver state.
+    /// reading reaches views as a change of the history state.
     pub(super) interpretation_version: u32,
     pub build: Build,
     pub(super) model_generation: String,
-    pub silver: State,
+    pub history: State,
 }
 
 impl Manifest {
-    pub fn new(build: Build, model_generation: String, silver: State) -> Self {
+    pub fn new(build: Build, model_generation: String, history: State) -> Self {
         Self {
             schema_version: 1,
             interpretation_version: crate::ingest::certificate::SHARED_INTERPRETATION,
             build,
             model_generation,
-            silver,
+            history,
         }
     }
 }

@@ -145,7 +145,7 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
     assert_eq!(messages[0].content, "content prompt");
     let restored = store.head(&target).await.unwrap().unwrap();
     assert_eq!(
-        restored.source_silver.unwrap().completeness,
+        restored.source_coverage.unwrap().completeness,
         mash_ingest::certificate::Completeness::Pending
     );
     let old = store.mutate_record(&source, &mutation).await.unwrap();

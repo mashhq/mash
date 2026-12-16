@@ -44,7 +44,7 @@ async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
     })
     .await;
     let directory = source.path().join("archive");
-    let exported = archive(&source_client, "export_silver", &directory).await;
+    let exported = archive(&source_client, "export_history", &directory).await;
     assert_ne!(exported.is_error, Some(true), "{exported:?}");
     assert!(
         exported.content[0]
@@ -57,18 +57,18 @@ async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
     assert_eq!(exported["manifest"]["chats"], 1);
     assert_eq!(exported["manifest"]["messages"], 4);
     assert_eq!(
-        archive(&source_client, "export_silver", &directory)
+        archive(&source_client, "export_history", &directory)
             .await
             .is_error,
         Some(true)
     );
     assert_eq!(
-        archive(&source_client, "import_silver", &directory)
+        archive(&source_client, "import_history", &directory)
             .await
             .is_error,
         Some(true)
     );
-    let imported = archive(&target_client, "import_silver", &directory).await;
+    let imported = archive(&target_client, "import_history", &directory).await;
     assert_ne!(imported.is_error, Some(true), "{imported:?}");
     assert!(
         imported.content[0]
@@ -80,7 +80,7 @@ async fn sdk_archive_roundtrip_is_model_free_and_preserves_service_history() {
     let imported = imported.structured_content.unwrap();
     assert_eq!(imported["receipt"]["chats"], 1);
     assert_eq!(imported["receipt"]["messages"], 4);
-    let replayed = archive(&target_client, "import_silver", &directory).await;
+    let replayed = archive(&target_client, "import_history", &directory).await;
     assert_ne!(replayed.is_error, Some(true), "{replayed:?}");
     assert_eq!(
         replayed.structured_content.unwrap()["receipt"],

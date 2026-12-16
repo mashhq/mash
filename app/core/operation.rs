@@ -40,8 +40,8 @@ impl Operation {
             Self::InsightsInstall => "insights_install",
             Self::InsightsUninstall => "insights_uninstall",
             Self::Uninstall(_) => "uninstall",
-            Self::ExportSilver { .. } => "export_silver",
-            Self::ImportSilver { .. } => "import_silver",
+            Self::ExportHistory { .. } => "export_history",
+            Self::ImportHistory { .. } => "import_history",
             Self::ListAttachments { .. } => "list_attachments",
             Self::GetAttachment { .. } | Self::ChatAttachment(_) => "get_attachment",
         }
@@ -86,8 +86,8 @@ impl Operation {
             | Self::ServiceStop
             | Self::InsightsInstall
             | Self::InsightsUninstall
-            | Self::ExportSilver { .. }
-            | Self::ImportSilver { .. }
+            | Self::ExportHistory { .. }
+            | Self::ImportHistory { .. }
             | Self::Init(_)
             | Self::Uninstall(_) => true,
             Self::Records(_)

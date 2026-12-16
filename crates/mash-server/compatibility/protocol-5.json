@@ -6283,7 +6283,7 @@
           "retained": {
             "$ref": "#/components/schemas/Retained"
           },
-          "source_silver": {
+          "source_coverage": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Certificate"
@@ -6976,8 +6976,11 @@
       "Manifest": {
         "additionalProperties": false,
         "properties": {
+          "history": {
+            "$ref": "#/components/schemas/IdentityState"
+          },
           "interpretation_version": {
-            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the history state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -6991,16 +6994,13 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/IdentityState"
           }
         },
         "required": [
           "schema_version",
           "interpretation_version",
           "representation_version",
-          "silver"
+          "history"
         ],
         "type": "object"
       },
@@ -7506,6 +7506,16 @@
             "format": "int64",
             "type": "integer"
           },
+          "history_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/IdentityState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "instance": {
             "description": "The durable upload identity that owns this machine's history.",
             "type": "string"
@@ -7558,17 +7568,7 @@
             "format": "int64",
             "type": "integer"
           },
-          "silver_revision": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/IdentityState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "source_silver": {
+          "source_coverage": {
             "anyOf": [
               {
                 "$ref": "#/components/schemas/Certificate"
@@ -7816,9 +7816,9 @@
           "receiving",
           "waiting_for_node",
           "checking_views",
-          "applying_silver",
-          "finalizing_silver",
-          "committing_silver",
+          "applying_history",
+          "finalizing_history",
+          "committing_history",
           "writing_views",
           "certifying_views",
           "optimizing_views",
@@ -11306,8 +11306,11 @@
           "build": {
             "$ref": "#/components/schemas/Build"
           },
+          "history": {
+            "$ref": "#/components/schemas/IdentityState"
+          },
           "interpretation_version": {
-            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the silver state.",
+            "description": "The interpretation part every agent shares; a change to one agent's\nreading reaches views as a change of the history state.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -11319,9 +11322,6 @@
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
-          },
-          "silver": {
-            "$ref": "#/components/schemas/IdentityState"
           }
         },
         "required": [
@@ -11329,7 +11329,7 @@
           "interpretation_version",
           "build",
           "model_generation",
-          "silver"
+          "history"
         ],
         "type": "object"
       },

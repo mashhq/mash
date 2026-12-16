@@ -1,4 +1,4 @@
-//! Structured tool activity of a native entry, stored as its silver `metadata`.
+//! Structured tool activity of a native entry, stored as its canonical `metadata`.
 //! Names and call identities are typed; tool inputs stay opaque provider JSON,
 //! kept verbatim.
 use serde::{Deserialize, Serialize};
@@ -95,7 +95,7 @@ impl Activity {
         self.tool_results.extend(other.tool_results);
     }
 
-    /// The silver `metadata` encoding: `None` when the entry has no activity.
+    /// The canonical `metadata` encoding: `None` when the entry has no activity.
     pub fn encode(&self) -> Result<Option<String>, AppError> {
         if self.is_empty() {
             return Ok(None);

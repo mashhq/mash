@@ -112,7 +112,7 @@ pub(super) async fn import(
                     "machine authorization changed before archive import",
                 ));
             }
-            progress.phase(activity::Phase::ApplyingSilver, activity::Unit::Records);
+            progress.phase(activity::Phase::ApplyingHistory, activity::Unit::Records);
             app.store
                 .import_archive(&identity, &input, &path)
                 .boxed()

@@ -81,7 +81,7 @@ pub struct Store {
     replay_fault: Option<ReplayFault>,
     #[cfg(any(test, feature = "test-support"))]
     retire_fault: Option<RetireFault>,
-    /// Test hook: fail views certification after a committed silver write.
+    /// Test hook: fail views certification after a committed history write.
     #[cfg(any(test, feature = "test-support"))]
     views_interruption: bool,
     /// Test hook: fail after documents were written but before they are
@@ -292,8 +292,8 @@ impl Store {
                 .as_ref()
                 .map_or_else(String::new, |h| h.version.clone()),
             views_build: self.views.build().clone(),
-            silver_revision: head.as_ref().and_then(|h| h.silver_revision.clone()),
-            source_silver: head.as_ref().and_then(|h| h.source_silver.clone()),
+            history_state: head.as_ref().and_then(|h| h.history_state.clone()),
+            source_coverage: head.as_ref().and_then(|h| h.source_coverage.clone()),
             instance: head.as_ref().map(|h| h.instance.clone()),
             revision: head.as_ref().map_or(0, |h| h.revision),
             tombstones,
@@ -311,7 +311,7 @@ impl Store {
             };
             let mut counts = self.history.counts(&node).await?;
             let views = self.views.node_views(&node).await?;
-            let silver = head.silver_revision.as_ref();
+            let state = head.history_state.as_ref();
             let readiness::Readiness {
                 lexical_current,
                 views_current,
@@ -325,23 +325,23 @@ impl Store {
             nodes.push(NodeFreshness {
                 artifacts: Some(artifacts),
                 lexical_manifest: lexical_current
-                    .then(|| silver.cloned())
+                    .then(|| state.cloned())
                     .flatten()
                     .map(crate::shared::lexical_manifest::Manifest::new),
                 lexical_current,
                 views_manifest: views_current
-                    .then(|| silver.cloned())
+                    .then(|| state.cloned())
                     .flatten()
-                    .map(|silver| {
+                    .map(|state| {
                         crate::shared::views_manifest::Manifest::new(
                             build.clone(),
                             node.generation.clone(),
-                            silver,
+                            state,
                         )
                     }),
                 views_current,
-                silver_revision: head.silver_revision.clone(),
-                source_silver: head.source_silver.clone(),
+                history_state: head.history_state.clone(),
+                source_coverage: head.source_coverage.clone(),
                 reread: self.history.reread(&node).await?,
                 node_id,
                 instance: self

@@ -495,7 +495,7 @@ up to N messages along the first saved continuation from the match. It never
 adds sibling replies because their file ordinals happen to be nearby. Contextual
 reranking follows the same rule for local and shared search. Linear histories
 keep their existing ordinal neighbourhoods. Cross-release schema changes use
-silver export/import and a search-views rebuild. Update the service before
+history export/import and a search-views rebuild. Update the service before
 publishing Copilot, Cursor or Antigravity histories from upgraded nodes.
 
 Codex paginated history is read from an explicitly configured

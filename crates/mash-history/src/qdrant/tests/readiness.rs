@@ -251,7 +251,7 @@ async fn qdrant_search_of_one_node_ignores_another_node_with_uncertified_views()
     ingest(&server, &fixture.identity, fixture.uploads(1, "retained"))
         .await
         .unwrap();
-    // Silver commits and documents are written; certification never runs.
+    // History commits and documents are written; certification never runs.
     let interrupted = server.clone().with_views_partial_interruption();
     ingest(&interrupted, &other, fixture.uploads(1, "unfinished"))
         .await

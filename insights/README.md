@@ -179,7 +179,7 @@ Use them directly for machine filters and grouping. `source_id` continues to
 qualify chat, message and turn identities, and `sources` supplies revision and
 coverage details.
 
-The logical contract is independent of silver's physical schema. Additive
+The logical contract is independent of history's physical schema. Additive
 columns can appear in version 1. Removing columns or changing their meaning or
 type requires a new contract version.
 
@@ -521,7 +521,7 @@ counts and source coverage. Analysis provenance records the operation directly.
 Saved definitions can use `analysis=insights.AnalysisOptions(action="topics", ...)`
 in place of `sql`. `refresh_report` runs either
 kind through the SDK. Rolling periods resolve when refreshed. Saved files contain
-definitions only, and refresh recomputes from current silver. A caller-owned
+definitions only, and refresh recomputes from current history. A caller-owned
 dataset, CSV file or exported chart remains a copy after source history is
 forgotten.
 

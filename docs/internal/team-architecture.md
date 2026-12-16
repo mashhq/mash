@@ -151,11 +151,11 @@ exact. The choice is stored as the person's project rules and a start date.
 
 ### Storage
 
-- Each node's shared silver on the server gains the owning person.
+- Each node's shared history on the server gains the owning person.
 - The server gains tables for people, project rules, per-chat overrides and
-  held findings. These are not part of the silver schema that local and shared
+  held findings. These are not part of the history schema that local and shared
   databases have in common.
-- Local silver does not change.
+- Local canonical history does not change.
 
 ### Dashboard
 
@@ -176,7 +176,7 @@ exact. The choice is stored as the person's project rules and a start date.
 - "shared publishes exactly the local index" stays.
 - Dashboard mutation rules gain an allowlisted class for visibility.
 - The project's single-user stance ("one-user project") is replaced.
-- Unchanged: Rusqlite only, common Qdrant engine, silver before views, no
+- Unchanged: Rusqlite only, common Qdrant engine, canonical history before views, no
   provider traits, no SSH fan-out, read-only access to upstream agent files.
 
 ## Phases

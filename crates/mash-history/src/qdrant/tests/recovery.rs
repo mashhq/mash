@@ -1,4 +1,4 @@
-//! Shared views are derived: losing it never loses history, and silver rebuilds it.
+//! Shared views are derived: losing it never loses history, and canonical history rebuilds it.
 use super::*;
 
 /// Delete this group's Qdrant collections, as if the views backend were lost.
@@ -32,17 +32,17 @@ async fn qdrant_lost_views_is_reported_and_an_ingestion_retry_rebuilds_it() {
     )
     .await
     .unwrap();
-    let silver = fixture.retained().await;
+    let retained = fixture.retained().await;
     let state = fixture.server.state(&fixture.identity).await.unwrap();
     lose_views(&fixture).await;
     let server = reconnect(&fixture).await;
-    // Silver, revisions and metadata survive; views are reported missing.
-    assert_eq!(fixture.retained().await, silver);
+    // History, revisions and metadata survive; views are reported missing.
+    assert_eq!(fixture.retained().await, retained);
     assert_eq!(server.state(&fixture.identity).await.unwrap().revision, 1);
     let freshness = server.freshness(&fixture.identity).await.unwrap();
     assert!(!freshness.nodes[0].lexical_current);
     assert!(!freshness.nodes[0].views_current);
-    assert_eq!(freshness.nodes[0].silver_revision, state.silver_revision);
+    assert_eq!(freshness.nodes[0].history_state, state.history_state);
     let threads = server
         .list_chats(&fixture.identity, crate::chat_catalog::Request::default())
         .await
@@ -60,7 +60,7 @@ async fn qdrant_lost_views_is_reported_and_an_ingestion_retry_rebuilds_it() {
     ingest(&server, &fixture.identity, fixture.uploads(1, "durable"))
         .await
         .unwrap();
-    assert_eq!(fixture.retained().await, silver);
+    assert_eq!(fixture.retained().await, retained);
     assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
     assert_eq!(
         server
@@ -149,7 +149,7 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
         )
         .await
         .unwrap();
-        let silver = fixture.retained().await;
+        let retained = fixture.retained().await;
         let head = fixture.server.state(&fixture.identity).await.unwrap();
         assert!(
             fixture
@@ -176,8 +176,8 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
         let freshness = reopened.freshness(&fixture.identity).await.unwrap();
         assert!(!freshness.nodes[0].views_current);
         assert!(!freshness.nodes[0].lexical_current);
-        assert_eq!(freshness.nodes[0].silver_revision, head.silver_revision);
-        assert_eq!(fixture.retained().await, silver);
+        assert_eq!(freshness.nodes[0].history_state, head.history_state);
+        assert_eq!(fixture.retained().await, retained);
         assert!(
             reopened
                 .search(&fixture.identity, fixture.query())
@@ -190,7 +190,7 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
             .await
             .unwrap();
         assert!(reopened.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
-        assert_eq!(fixture.retained().await, silver);
+        assert_eq!(fixture.retained().await, retained);
         let results = reopened
             .search(&fixture.identity, fixture.query())
             .await
@@ -202,7 +202,7 @@ async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repa
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
+async fn qdrant_replay_reconstructs_all_views_from_shared_history() {
     let fixture = Fixture::new(VectorIndex::default()).await;
     ingest(
         &fixture.server,
@@ -211,7 +211,7 @@ async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
     )
     .await
     .unwrap();
-    let silver = fixture.retained().await;
+    let retained = fixture.retained().await;
     lose_views(&fixture).await;
     let server = reconnect(&fixture).await;
     let models = crate::semantic::test_embeddings::Fixture::new(4);
@@ -222,7 +222,7 @@ async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
     assert_eq!(replayed.chats, 1);
     assert_eq!(replayed.messages, 2);
     assert_eq!(replayed.embeddings, 2);
-    assert_eq!(fixture.retained().await, silver);
+    assert_eq!(fixture.retained().await, retained);
     let freshness = server.freshness(&fixture.identity).await.unwrap();
     assert!(freshness.nodes[0].lexical_current);
     assert!(freshness.nodes[0].views_current);

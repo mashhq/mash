@@ -47,7 +47,7 @@ pub struct Activation {
 }
 
 /// Serves the shared index until the process is told to stop. `models` is
-/// used to replay views from silver before serving.
+/// used to replay views from canonical history before serving.
 ///
 /// The future is boxed here so that it is compiled in this crate, once. An
 /// `async fn` is compiled where it is first polled, which for this one is the

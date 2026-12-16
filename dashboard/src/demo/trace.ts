@@ -133,7 +133,7 @@ export function traceDemo(request: Record<string, unknown>, now: number): Insigh
     warnings: ["Illustrative sample history. Tool runtimes are made up for this demo."],
     visualization: null,
     provenance: {
-      source_revision: "demo-silver-1",
+      source_revision: "demo-history-1",
       sources: chat
         ? [
             {

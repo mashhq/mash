@@ -1,7 +1,7 @@
 //! A subagent chat as lists and search results describe it.
 //!
-//! Silver keeps what the agent recorded (`chat_subagents`); readers add the
-//! parent's title when the parent is indexed in the same silver. Nodes publish
+//! History keeps what the agent recorded (`chat_subagents`); readers add the
+//! parent's title when the parent is indexed in the same history. Nodes publish
 //! their rows, so the shared index marks other machines' subagents too; a
 //! chat published by a release older than that, or to an older server, is
 //! unmarked there until it is published again.

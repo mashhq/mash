@@ -55,7 +55,7 @@ use mash_protocol::openapi;
 use mash_protocol::shared::server::{Identity, configuration};
 use mash_protocol::shared::{self, protocol};
 use mash_search::{blocking, config, observability};
-use mash_storage::{chat_catalog, records, silver_query, storage};
+use mash_storage::{chat_catalog, history_query, records, storage};
 use store::Store;
 
 use mash_model::ErrorKind;
@@ -234,7 +234,7 @@ struct SharedQuery {
     /// Member of the caller's group; defaults to the caller's own node.
     #[serde(default)]
     node: Option<String>,
-    request: crate::silver_query::Request,
+    request: crate::history_query::Request,
 }
 
 /// Typed, read-only query over one machine's history. Scope is derived from
@@ -272,7 +272,8 @@ async fn query(
 async fn freshness(
     State(app): State<App>,
     Extension(id): Extension<Identity>,
-) -> Result<Json<shared::Freshness>, ApiError> {
+    client: Option<Extension<window::Client>>,
+) -> Result<Json<window::Named<shared::Freshness>>, ApiError> {
     let mut freshness = app.store.freshness(&id).await?;
     freshness.activity = Some(app.activity.snapshot(
         &id.group_id,
@@ -284,7 +285,7 @@ async fn freshness(
         &id.group_id,
         &freshness,
     ));
-    Ok(Json(freshness))
+    Ok(Json(window::Named::new(client.as_deref(), freshness)))
 }
 
 fn unpublished_nodes(

@@ -122,7 +122,7 @@ pub struct SearchUnit {
     /// Message position in its chat.
     pub sequence: i64,
     /// Chat facts that documents once copied from their chat. Search reads
-    /// them from silver now and nothing writes them; a document written
+    /// them from canonical history now and nothing writes them; a document written
     /// before that still carries them until its chat next changes.
     #[serde(default, skip_serializing)]
     pub title: Option<String>,
@@ -184,7 +184,7 @@ fn document_hit(
         chapter: None,
         copies: vec![],
         created_at: d.created_at,
-        // The chat's title, times and enrichment come from silver; see
+        // The chat's title, times and enrichment come from canonical history; see
         // `storage::chat_facts`.
         metadata: crate::search_results::ChatMetadata {
             project: d.project,

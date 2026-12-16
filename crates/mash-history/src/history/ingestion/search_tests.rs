@@ -343,7 +343,7 @@ async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness
     let freshness = store.freshness(&identity).await.unwrap();
     assert_eq!(
         freshness.nodes[0]
-            .source_silver
+            .source_coverage
             .as_ref()
             .unwrap()
             .completeness,
@@ -366,7 +366,7 @@ async fn postgres_empty_scan_and_retained_source_versions_control_view_readiness
             .await
             .unwrap()
             .unwrap()
-            .silver
+            .history
             .is_none()
     );
     assert_eq!(history.counts(&identity).await.unwrap().messages, 1);

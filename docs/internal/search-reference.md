@@ -171,7 +171,7 @@ index rebuild. Exact-mention search is independent of fusion settings.
 Set `[views.query] ranking = "fusion"` to keep fused hybrid ordering and skip
 contextual reranking and its context fetches. The default is
 `"contextual-rerank"`. This query policy uses the same typed CLI/MCP core for all machine selections.
-It changes no stored vectors or silver. Dense query embeddings still require
+It changes no stored vectors or canonical history. Dense query embeddings still require
 the installed local embedding model. Fusion skips loading the reranker;
 local installation inventory validation remains required. Status reports `query_models` as
 `"available"` or `"unavailable"` for current TOML query defaults,
@@ -191,7 +191,7 @@ For resolved policy and retrieval outcomes, use CLI `search --diagnostics` or
 MCP `search` with `"diagnostics":true`. The optional report includes selected
 artifacts, completed retrieval sources, fallback, result count and core time.
 It does not run indexing or change search results.
-See [silver enrichment and views configuration](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/silver-gold-configuration.md)
+See [canonical enrichment and views configuration](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/silver-gold-configuration.md)
 for the layer contract and current configuration scope.
 
 ## Qdrant views groups and their owners

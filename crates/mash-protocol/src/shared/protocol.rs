@@ -25,7 +25,7 @@ pub const SUBAGENT_MARKERS_HEADER: &str = "x-mash-subagent-markers";
 pub struct NodeChange {
     /// The node whose history changed.
     pub node: String,
-    /// That node's silver revision after the change.
+    /// That node's history revision after the change.
     pub revision: i64,
     /// Chats added, changed or removed. Empty when `all` is set.
     pub chats: Vec<String>,
@@ -46,9 +46,9 @@ pub struct NodeState {
     #[serde(default)]
     pub views_build: crate::views::config::Build,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub silver_revision: Option<super::silver_revision::State>,
+    pub history_state: Option<super::revision::State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_silver: Option<crate::ingest::certificate::Certificate>,
+    pub source_coverage: Option<crate::ingest::certificate::Certificate>,
     pub instance: Option<String>,
     pub revision: i64,
     pub tombstones: Vec<Tombstone>,

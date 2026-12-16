@@ -1,4 +1,4 @@
-//! View query models: selection and boolean predicates over silver metadata.
+//! View query models: selection and boolean predicates over canonical metadata.
 use crate::provider::Provider;
 use rmcp::schemars;
 use serde::{Deserialize, Serialize};

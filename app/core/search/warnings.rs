@@ -34,7 +34,7 @@ fn warning(node: &shared::NodeFreshness) -> Option<String> {
         "Run `mash index` on {} to check its histories.",
         node.node_id
     );
-    match node.source_silver.as_ref() {
+    match node.source_coverage.as_ref() {
         Some(certificate) if certificate.rejected_sources > 0 => Some(format!(
             "{} has {} rejected sources. Results cover its retained history. {repair}",
             node.node_id, certificate.rejected_sources,

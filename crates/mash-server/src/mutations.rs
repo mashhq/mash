@@ -53,7 +53,7 @@ where
                 "machine authorization changed before mutation",
             ));
         }
-        progress.phase(Phase::ApplyingSilver, Unit::Records);
+        progress.phase(Phase::ApplyingHistory, Unit::Records);
         apply(app.store, identity, input).boxed().await
     })
     .await
@@ -77,7 +77,7 @@ pub(super) async fn forget(
             },
         )
         .await?;
-    // Silver has committed: now the Insights copies that may hold the chat.
+    // History has committed: now the Insights copies that may hold the chat.
     if result.forgotten
         && let Some(runtime) = runtime
     {

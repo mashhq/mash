@@ -1,4 +1,4 @@
-//! Chat catalogues across a group's node silvers: every published chat with
+//! Chat catalogues across a group's nodes' histories: every published chat with
 //! the subagent marker its node published, each parent's subagent count, and
 //! the project it belongs to; and one chat's typed references.
 use super::{Identity, Store};

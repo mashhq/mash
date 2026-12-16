@@ -37,7 +37,7 @@ export interface Console {
 const groups: readonly (readonly [string, readonly string[]])[] = [
   [
     "History",
-    ["search", "list_chats", "view", "list_attachments", "get_attachment", "query_silver"],
+    ["search", "list_chats", "view", "list_attachments", "get_attachment", "query_history"],
   ],
   [
     "Memory",

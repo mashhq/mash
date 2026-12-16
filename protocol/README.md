@@ -576,7 +576,7 @@ schema reporting adds observational data only and does not change the existing
 ### Search materialization and replay
 
 `ServiceViews` bounds one owning API process, its per-machine mutex, two messages,
-two canonical revisions and two settings identities. `CommitSilver` maps to the
+two canonical revisions and two settings identities. `CommitHistory` maps to the
 PostgreSQL commit in `history/ingestion.rs`. The process-level machine lock in
 `store/ingestion.rs::ingest` spans that commit and derived search
 refresh. A request retry reads its immutable receipt and can repair unfinished

@@ -155,7 +155,7 @@ def refresh_analysis(
 ) -> SavedReport:
     if request.dataset is None:
         raise AnalyticsError(
-            "dataset_required", "Refreshing an analysis requires current silver."
+            "dataset_required", "Refreshing an analysis requires current history."
         )
     options = request.resolved_analysis or resolve_analysis(report.definition)
     assert options is not None
@@ -163,7 +163,7 @@ def refresh_analysis(
         store.check_revision(report, request.resolved_revision)
         expected = report.definition.analysis
         assert expected is not None
-        # The host may bind rolling calendar dates once before reading silver.
+        # The host may bind rolling calendar dates once before reading history.
         candidate = options.model_copy(deep=True)
         if report.definition.period is not None:
             candidate.selection.start = expected.selection.start

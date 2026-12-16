@@ -9,7 +9,7 @@ fn output(fixture: &Fixture) -> std::process::Output {
 }
 
 fn certificate(status: &Value) -> &Value {
-    &status["history"]["nodes"][0]["source_silver"]
+    &status["history"]["nodes"][0]["source_coverage"]
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

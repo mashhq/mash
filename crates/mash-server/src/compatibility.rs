@@ -43,6 +43,22 @@ const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
     "POST /v1/analytics/builder/query 200.result.provenance.coverage: added where older clients refuse unknown fields",
 ];
 
+/// Problems the service avoids by answering older clients with earlier
+/// names: canonical history was called "silver" before protocol 5, and
+/// `window::Named` answers clients before it with those names.
+const RENAMED_FOR_NEWER_CLIENTS: &[&str] = &[
+    "POST /v1/coverage 200[items].source_silver: removed",
+    "GET /v1/freshness 200.activity<anyOf 0>.active[items].phase: values changed from {\"\\\"applying_silver\\\"\", \"\\\"attachment\\\"\", \"\\\"certifying_views\\\"\", \"\\\"checking_search\\\"\", \"\\\"checking_views\\\"\", \"\\\"committing_silver\\\"\", \"\\\"finalizing_silver\\\"\", \"\\\"optimizing_views\\\"\", \"\\\"receiving\\\"\", \"\\\"waiting_for_capacity\\\"\", \"\\\"waiting_for_node\\\"\", \"\\\"writing_views\\\"\"} to {\"\\\"applying_history\\\"\", \"\\\"attachment\\\"\", \"\\\"certifying_views\\\"\", \"\\\"checking_search\\\"\", \"\\\"checking_views\\\"\", \"\\\"committing_history\\\"\", \"\\\"finalizing_history\\\"\", \"\\\"optimizing_views\\\"\", \"\\\"receiving\\\"\", \"\\\"waiting_for_capacity\\\"\", \"\\\"waiting_for_node\\\"\", \"\\\"writing_views\\\"\"}",
+    "GET /v1/freshness 200.nodes[items].lexical_manifest<anyOf 0>.silver: removed",
+    "GET /v1/freshness 200.nodes[items].lexical_manifest<anyOf 0>.silver: is no longer always sent",
+    "GET /v1/freshness 200.nodes[items].lexical_manifest<anyOf 0>.history: added where older clients refuse unknown fields",
+    "GET /v1/freshness 200.nodes[items].silver_revision: removed",
+    "GET /v1/freshness 200.nodes[items].source_silver: removed",
+    "GET /v1/freshness 200.nodes[items].views_manifest<anyOf 0>.silver: removed",
+    "GET /v1/freshness 200.nodes[items].views_manifest<anyOf 0>.silver: is no longer always sent",
+    "GET /v1/freshness 200.nodes[items].views_manifest<anyOf 0>.history: added where older clients refuse unknown fields",
+];
+
 #[derive(Clone, Copy, PartialEq, Eq, Hash)]
 enum Side {
     /// What a client sends: the service must still accept all of it.
@@ -406,7 +422,11 @@ mod tests {
             let old: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
             let problems: Vec<String> = breaks(&old, &current)
                 .into_iter()
-                .filter(|problem| !super::SENT_ONLY_TO_NEWER_CLIENTS.contains(&problem.as_str()))
+                .filter(|problem| {
+                    let renamed = protocol < 5
+                        && super::RENAMED_FOR_NEWER_CLIENTS.contains(&problem.as_str());
+                    !renamed && !super::SENT_ONLY_TO_NEWER_CLIENTS.contains(&problem.as_str())
+                })
                 .collect();
             assert_eq!(
                 problems,

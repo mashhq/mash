@@ -488,7 +488,7 @@
     },
     {
       "name": "describe_analytics",
-      "description": "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical silver history.",
+      "description": "Describe Mash Insights analytical views and their columns. Use these documented views for read-only analytical SQL over canonical history.",
       "inputSchema": {
         "properties": {},
         "type": "object"
@@ -511,12 +511,12 @@
       }
     },
     {
-      "name": "export_silver",
+      "name": "export_history",
       "description": "Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence. The archive contains sensitive canonical history.",
       "inputSchema": {
         "properties": {
           "directory": {
-            "description": "New local directory; must not already exist. Contains sensitive silver history.",
+            "description": "New local directory; must not already exist. Contains sensitive canonical history.",
             "type": "string"
           }
         },
@@ -1022,12 +1022,12 @@
       }
     },
     {
-      "name": "import_silver",
+      "name": "import_history",
       "description": "Verify and import a canonical archive into the configured Mash service. Requires a newly configured machine with an unused upload queue. Preserves chat, message and memory identities and rebuilds search data. Retrying the same archive resolves the original operation receipt.",
       "inputSchema": {
         "properties": {
           "directory": {
-            "description": "Local export directory created by `export_silver`.",
+            "description": "Local export directory created by `export_history`.",
             "type": "string"
           }
         },
@@ -1582,7 +1582,7 @@
       }
     },
     {
-      "name": "query_silver",
+      "name": "query_history",
       "description": "Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views. Filters include agent, chat, role and time. Give exactly one of request or sql. Use node to select one authorized machine.",
       "inputSchema": {
         "properties": {

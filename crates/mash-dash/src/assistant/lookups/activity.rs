@@ -54,7 +54,7 @@ pub(super) async fn run(
     };
     let counted = console(
         state,
-        "query_silver",
+        "query_history",
         json!({"request": {
             "target": "messages",
             "filter": {"since": after * 1000, "until": before * 1000},

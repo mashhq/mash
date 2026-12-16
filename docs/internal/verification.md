@@ -210,7 +210,7 @@ agents' own folders. Give a new fixture a configuration and a home of its own.
 `qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repairs`
 uses disposable Qdrant and per-store test hooks after invalidation and document
 deletion. A fresh service handle must report stale views, refuse dense search,
-preserve silver, and repair through replay. It is included in the existing CI
+preserve canonical history, and repair through replay. It is included in the existing CI
 Qdrant test selection. It does not terminate a process or simulate power loss;
 the separate persisted-restart contract covers process termination.
 
@@ -345,7 +345,7 @@ and verdicts (`tools/test_annotation_eval.py`); nothing calls a model.
 
 [cargo-mutants](https://mutants.rs/) changes expressions or function bodies in
 an isolated copy and asks whether selected tests reject the changed behavior.
-The default scope is silver revision validation and provider
+The default scope is history revision validation and provider
 timestamp-provenance validation, with their corresponding tests
 in `.cargo/mutants.toml`. The enrichment selection is limited to
 `Timestamps::is_current_for`; Codex paginated-history tests cover native metadata

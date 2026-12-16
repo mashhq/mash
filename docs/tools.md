@@ -125,8 +125,8 @@ history.
 </div>
 </details>
 
-<details class="mash-tool read" id="tool-query_silver">
-<summary><span class="badge">READ</span><code>query_silver</code><span class="about">Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views.</span></summary>
+<details class="mash-tool read" id="tool-query_history">
+<summary><span class="badge">READ</span><code>query_history</code><span class="about">Count or list canonical history with a typed request targeting messages, chats or turns, or run PostgreSQL SELECT over the documented Insights views.</span></summary>
 <ul>
 <li>Filters include agent, chat, role and time.</li>
 <li>Give exactly one of request or sql.</li>
@@ -222,7 +222,7 @@ history.
 <details class="mash-tool read" id="tool-describe_analytics">
 <summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mash Insights analytical views and their columns.</span></summary>
 <ul>
-<li>Use these documented views for read-only analytical SQL over canonical silver history.</li>
+<li>Use these documented views for read-only analytical SQL over canonical history.</li>
 </ul>
 <p class="none">Takes no parameters.</p>
 </details>
@@ -604,19 +604,19 @@ history.
 </div>
 </details>
 
-<details class="mash-tool write" id="tool-export_silver">
-<summary><span class="badge">WRITE</span><code>export_silver</code><span class="about">Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence.</span></summary>
+<details class="mash-tool write" id="tool-export_history">
+<summary><span class="badge">WRITE</span><code>export_history</code><span class="about">Export this machine's canonical history from the configured Mash service to a new private directory, including attachments, memories and deletion evidence.</span></summary>
 <ul>
 <li>The archive contains sensitive canonical history.</li>
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>directory</code><small>text</small><b>required</b></span><span class="about">New local directory; must not already exist. Contains sensitive silver history.</span></div>
+<div class="param"><span class="name"><code>directory</code><small>text</small><b>required</b></span><span class="about">New local directory; must not already exist. Contains sensitive canonical history.</span></div>
 </div>
 </details>
 
-<details class="mash-tool write" id="tool-import_silver">
-<summary><span class="badge">WRITE</span><code>import_silver</code><span class="about">Verify and import a canonical archive into the configured Mash service.</span></summary>
+<details class="mash-tool write" id="tool-import_history">
+<summary><span class="badge">WRITE</span><code>import_history</code><span class="about">Verify and import a canonical archive into the configured Mash service.</span></summary>
 <ul>
 <li>Requires a newly configured machine with an unused upload queue.</li>
 <li>Preserves chat, message and memory identities and rebuilds search data.</li>
@@ -624,6 +624,6 @@ history.
 </ul>
 <h4>Parameters</h4>
 <div class="params">
-<div class="param"><span class="name"><code>directory</code><small>text</small><b>required</b></span><span class="about">Local export directory created by <code>export_silver</code>.</span></div>
+<div class="param"><span class="name"><code>directory</code><small>text</small><b>required</b></span><span class="about">Local export directory created by <code>export_history</code>.</span></div>
 </div>
 </details>

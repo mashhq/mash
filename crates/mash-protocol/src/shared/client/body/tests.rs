@@ -37,8 +37,8 @@ fn state(records: usize) -> NodeState {
     NodeState {
         publication_version: "fixture-head-version".into(),
         views_build: crate::views::config::Build::default(),
-        silver_revision: None,
-        source_silver: None,
+        history_state: None,
+        source_coverage: None,
         instance: Some("unicode-instance-🧪".into()),
         revision: i64::MAX,
         tombstones: (0..records)

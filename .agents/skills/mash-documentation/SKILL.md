@@ -77,7 +77,7 @@ when moving it, and preserve concurrent edits to that material.
 ## Write for the reader
 
 Lead with the task and the command or outcome the reader needs. Introduce
-SQLite, Qdrant, silver, views, transport protocols, and internal module names
+SQLite, Qdrant, canonical history, views, transport protocols, and internal module names
 only where they help the reader set up or use Mash. Keep developer information
 out of public guides. Keep
 compiler workarounds, parser limits, benchmark results, and generated-code

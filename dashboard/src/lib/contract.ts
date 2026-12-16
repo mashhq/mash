@@ -371,7 +371,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Discover themes and related chats from canonical silver dialogue. */
+        /** Discover themes and related chats from canonical dialogue. */
         post: operations["postApiInsightsAnalysis"];
         delete?: never;
         options?: never;
@@ -609,7 +609,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Interpret selected silver dialogue or draft analytical SQL with explicit model consent. */
+        /** Interpret selected canonical dialogue or draft analytical SQL with explicit model consent. */
         post: operations["postApiInsightsInterpret"];
         delete?: never;
         options?: never;
@@ -626,7 +626,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Run bounded read-only SQL over canonical silver. */
+        /** Run bounded read-only SQL over canonical history. */
         post: operations["postApiInsightsQuery"];
         delete?: never;
         options?: never;
@@ -4749,17 +4749,17 @@ export interface components {
             machines: components["schemas"]["Machine"][];
         };
         Manifest: {
+            history: components["schemas"]["IdentityState"];
             /**
              * Format: uint32
              * @description The interpretation part every agent shares; a change to one agent's
-             *     reading reaches views as a change of the silver state.
+             *     reading reaches views as a change of the history state.
              */
             interpretation_version: number;
             /** Format: uint32 */
             representation_version: number;
             /** Format: uint32 */
             schema_version: number;
-            silver: components["schemas"]["IdentityState"];
         };
         /**
          * @description Where a match sits among its chat's chapters: the places the chat moved
@@ -4824,7 +4824,7 @@ export interface components {
             providers?: components["schemas"]["Scan"][] | null;
             /** @description Scoped canonical row counts; null when this source does not report them. */
             retained?: components["schemas"]["Retained"] | null;
-            source_silver?: components["schemas"]["Certificate"] | null;
+            source_coverage?: components["schemas"]["Certificate"] | null;
         };
         Member2: {
             cluster_id?: string | null;
@@ -4943,6 +4943,7 @@ export interface components {
             artifacts?: components["schemas"]["Artifacts"] | null;
             /** Format: int64 */
             chats: number;
+            history_state?: components["schemas"]["IdentityState"] | null;
             /** @description The durable upload identity that owns this machine's history. */
             instance: string;
             last_synced_at?: string | null;
@@ -4960,9 +4961,8 @@ export interface components {
             reread?: components["schemas"]["Reread"] | null;
             /** Format: int64 */
             revision: number;
-            silver_revision?: components["schemas"]["IdentityState"] | null;
             /** @description Retained source-node certificate, not the server-owned canonical revision. */
-            source_silver?: components["schemas"]["Certificate"] | null;
+            source_coverage?: components["schemas"]["Certificate"] | null;
             /** @default false */
             views_current: boolean;
             views_manifest?: components["schemas"]["SharedViewsManifest"] | null;
@@ -5141,7 +5141,7 @@ export interface components {
             time_zone: string;
         };
         /** @enum {string} */
-        Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_silver" | "finalizing_silver" | "committing_silver" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
+        Phase: "waiting_for_capacity" | "receiving" | "waiting_for_node" | "checking_views" | "applying_history" | "finalizing_history" | "committing_history" | "writing_views" | "certifying_views" | "optimizing_views" | "checking_search" | "attachment";
         PhaseActivity: {
             end: string;
             period: string;
@@ -6798,7 +6798,7 @@ export interface components {
         };
         /**
          * @description Where a node masks recognizable credentials, configured under `[redaction]`.
-         *     Each destination defaults on; credentials in canonical silver are never
+         *     Each destination defaults on; credentials in canonical history are never
          *     masked (`<private>` spans never reach it: see [`private_text`]).
          */
         RedactionSettings: {
@@ -7969,16 +7969,16 @@ export interface components {
         };
         SharedViewsManifest: {
             build: components["schemas"]["Build"];
+            history: components["schemas"]["IdentityState"];
             /**
              * Format: uint32
              * @description The interpretation part every agent shares; a change to one agent's
-             *     reading reaches views as a change of the silver state.
+             *     reading reaches views as a change of the history state.
              */
             interpretation_version: number;
             model_generation: string;
             /** Format: uint32 */
             schema_version: number;
-            silver: components["schemas"]["IdentityState"];
         };
         SignalCount: {
             /** Format: uint64 */

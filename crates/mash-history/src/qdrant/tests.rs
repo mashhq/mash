@@ -88,7 +88,7 @@ impl Fixture {
         }
     }
 
-    /// A service process over the same silver with a separately configured views handle.
+    /// A service process over the same history with a separately configured views handle.
     fn serve(&self, views: Store) -> Server {
         Server::new(
             self.history.clone(),

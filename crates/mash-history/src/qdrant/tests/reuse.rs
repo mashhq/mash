@@ -82,7 +82,7 @@ async fn qdrant_materializer_prefetch_preserves_inference_batches_and_retry() {
 }
 
 #[tokio::test]
-async fn qdrant_empty_projection_publication_preserves_silver_and_removes_search_point() {
+async fn qdrant_empty_projection_publication_preserves_history_and_removes_search_point() {
     let fixture = Fixture::new(VectorIndex::default()).await;
     for (step, visible) in [false, true, false, true].into_iter().enumerate() {
         let mut messages = fixture.messages("retained");
@@ -155,7 +155,7 @@ async fn qdrant_materializer_reuses_chat_vectors_after_metadata_edits_without_a_
         .await
         .unwrap();
     assert_eq!(stored.len(), 1);
-    // The chat's title and times live in silver, not on its documents.
+    // The chat's title and times live in canonical history, not on its documents.
     assert!(stored.iter().all(|p| p.payload.unit.title.is_none()));
     assert!(
         stored
