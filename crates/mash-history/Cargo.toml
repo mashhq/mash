@@ -38,6 +38,8 @@ mash-model = { path = "../mash-model", features = ["test-support"] }
 mash-silver = { path = "../mash-silver", features = ["test-support"] }
 mash-protocol = { path = "../mash-protocol", features = ["test-support"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
+axum = { version = "0.8", features = ["ws"] }
+hex = "0.4"
 
 [lints.rust]
 unsafe_code = "forbid"

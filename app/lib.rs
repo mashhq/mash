@@ -2,31 +2,12 @@
 #![recursion_limit = "256"]
 
 // Silver canonical history and the vocabulary used by native adapters.
-pub use mash_history::history::HistoryStore;
-pub use mash_history::history::analytics;
-/// The service's usage log of history reads (the local one is [`usage`]).
-pub use mash_history::history::usage as service_usage;
 pub use mash_model::{message_context, provider, role, tools};
 pub use mash_protocol::POSTGRES_SCHEMA;
+pub use mash_protocol::analytics;
 pub use mash_protocol::openapi;
 pub use mash_silver as silver;
 pub use mash_storage::silver_query;
-/// The history database's statement statistics, for the operator.
-pub use mash_history::history::top_statements;
-/// What the service keeps of annotation runs and reads for them.
-pub mod topic_history {
-    pub use mash_history::history::{
-        HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicName,
-        TopicRow, chat_key,
-    };
-}
-pub mod annotation_history {
-    pub use mash_history::history::{Decided, PlanRow, RunRow, RunTotals, Wanted};
-}
-/// What the service's model gateway records of each request it forwards.
-pub mod model_history {
-    pub use mash_history::history::{ModelRequest, RunTotals};
-}
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;
@@ -40,19 +21,8 @@ pub mod semantic {
     #[cfg(any(test, feature = "test-support"))]
     pub mod evaluation;
 }
-/// Local and shared views; the Qdrant tests that run against the shared
-/// server's store live here.
-pub mod views {
-    pub use mash_search::views::*;
-    #[cfg(test)]
-    pub mod qdrant {
-        use crate::AppError;
-        use crate::views::scope::Scope;
-        pub use mash_search::views::qdrant::*;
-        use serde::{Deserialize, Serialize};
-        mod tests;
-    }
-}
+/// Local and shared views.
+pub use mash_search::views;
 
 // Application composition and infrastructure supporting both layers.
 pub use mash_model::output::{BROKEN_PIPE, write_json};

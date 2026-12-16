@@ -12,14 +12,13 @@ path = "lib.rs"
 [features]
 console = ["mash-search/console"]
 # Fixtures and hooks the tests of other workspace crates need.
-test-support = ["mash-protocol/test-support", "mash-history/test-support"]
+test-support = ["mash-protocol/test-support"]
 
 [dependencies]
 mash-model = { path = "../crates/mash-model" }
 mash-silver = { path = "../crates/mash-silver" }
 mash-search = { path = "../crates/mash-search" }
 mash-protocol = { path = "../crates/mash-protocol" }
-mash-history = { path = "../crates/mash-history" }
 mash-storage = { path = "../crates/mash-storage" }
 # The model client Mashy and annotation share (`model`).
 mash-llm = { path = "../crates/mash-llm" }

@@ -2280,6 +2280,7 @@ dependencies = [
  "mash-app",
  "mash-cli",
  "mash-dash",
+ "mash-history",
  "mash-model",
  "mash-server",
  "mash-silver",
@@ -2413,10 +2414,12 @@ dependencies = [
 name = "mash-history"
 version = "0.4.2"
 dependencies = [
+ "axum",
  "base64 0.22.1",
  "blake3",
  "futures-util",
  "getrandom 0.4.3",
+ "hex",
  "jiff 1.0.1",
  "mash-model",
  "mash-protocol",

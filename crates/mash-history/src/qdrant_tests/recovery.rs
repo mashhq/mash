@@ -137,7 +137,7 @@ async fn qdrant_ingestion_commits_history_before_views_and_retry_repairs() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn qdrant_replay_interruption_never_leaves_current_metadata_and_retry_repairs() {
-    use mash_history::store::ReplayFault;
+    use crate::store::ReplayFault;
 
     let fixture = Fixture::new(VectorIndex::default()).await;
     let models = crate::semantic::test_embeddings::Fixture::new(4);
@@ -250,7 +250,7 @@ async fn qdrant_replay_reconstructs_all_views_from_shared_silver() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn qdrant_retire_removes_history_and_accepts_a_new_installation() {
-    use mash_history::store::RetireFault;
+    use crate::store::RetireFault;
 
     for fault in [RetireFault::AfterDocuments, RetireFault::AfterInvalidation] {
         let fixture = Fixture::new(VectorIndex::default()).await;

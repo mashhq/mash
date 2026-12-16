@@ -423,7 +423,7 @@ async fn asked(configuration: &mash_app::config::ResolvedConfig, base: &str, nod
 /// Topics placed in a hierarchy: the chat's two phrases in two base topics
 /// under one broad topic, as a rebuild would leave them.
 async fn plant_topics(service: &mash_server::test_support::Service) {
-    use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, TopicKind, TopicRow};
+    use mash_history::history::{HierarchyRow, NewPhrase, PhraseKey, TopicKind, TopicRow};
     let (group, node) = (&service.identity.group_id, &service.identity.node_id);
     let history = service.store.history();
     let key = |phrase: &str| PhraseKey {

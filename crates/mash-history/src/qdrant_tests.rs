@@ -1,8 +1,11 @@
-use super::*;
+use crate::AppError;
+use crate::history::HistoryStore;
 use crate::shared::protocol::{self, ChatRecord, MessageRecord};
-use mash_history::history::HistoryStore;
-use mash_history::store::Store as Server;
+use crate::store::Store as Server;
+use crate::views::qdrant::*;
+use crate::views::scope::Scope;
 use mash_silver::ingestion::{Command, Upload};
+use serde::{Deserialize, Serialize};
 mod annotation_chapters;
 mod certification;
 mod chapters;
