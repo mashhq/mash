@@ -12,8 +12,8 @@ pub(in crate::cli::wizard) fn insights() -> bool {
         .with_default(false)
         .with_help_message(&format!(
             "Themes, clusters, the project timeline and chart export need it; everything else works without it. It downloads {} and takes {} on disk. `mash insights install` installs it later.",
-            crate::core::stack::sizes::INSIGHTS_DOWNLOAD,
-            crate::core::stack::sizes::INSIGHTS_DISK
+            crate::core::host::sizes::INSIGHTS_DOWNLOAD,
+            crate::core::host::sizes::INSIGHTS_DISK
         ))
         .prompt()
         .unwrap_or(false)
@@ -22,7 +22,7 @@ pub(in crate::cli::wizard) fn insights() -> bool {
 pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
     let local = crate::core::host()
         .ok()
-        .and_then(|host| crate::core::stack::local_connection(&host));
+        .and_then(|host| crate::core::host::local_connection(&host));
     if let Some(local) = local {
         eprintln!(
             "Using the Mash service set up on this computer ({}).",
@@ -36,7 +36,7 @@ pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
     )
     .prompt()?
     {
-        Choice::StartHere => Ok((crate::core::stack::default_connection(), true)),
+        Choice::StartHere => Ok((crate::core::host::default_connection(), true)),
         Choice::Elsewhere => Ok((service(None)?, false)),
         _ => Err(Failure::Cancelled),
     }

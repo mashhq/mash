@@ -7,7 +7,7 @@ use std::time::Duration;
 use super::{CONNECT_NOW, InitRequest, LocalService, Paths};
 use crate::AppError;
 use crate::config::SharedConfig;
-use crate::core::stack::{self, Host, StartOutcome};
+use crate::core::host::{self, Host, StartOutcome};
 
 /// How long a service on this computer has to say it is running.
 const ANSWER: Duration = Duration::from_secs(8);
@@ -66,7 +66,7 @@ impl ServiceOutcome {
 pub(super) fn local_service() -> Option<SharedConfig> {
     crate::core::host()
         .ok()
-        .and_then(|host| stack::local_connection(&host))
+        .and_then(|host| host::local_connection(&host))
 }
 
 /// Make sure the Mash service on this computer is running: leave one that
@@ -89,7 +89,7 @@ async fn ensure<Answer>(
 where
     Answer: Future<Output = bool>,
 {
-    if let Some(local) = stack::local_connection(host) {
+    if let Some(local) = host::local_connection(host) {
         let url = local.api_url.clone();
         if answers(local).await {
             return Ok(ServiceOutcome {
@@ -99,7 +99,7 @@ where
             });
         }
     }
-    let started = stack::start_from(host, "mash init").await?;
+    let started = host::start_from(host, "mash init").await?;
     Ok(ServiceOutcome {
         outcome: match started.outcome {
             StartOutcome::Installed => ServiceState::Installed,

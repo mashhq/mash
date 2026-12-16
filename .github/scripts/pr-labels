@@ -47,7 +47,7 @@ while IFS= read -r file; do
 	crates/mash-server/* | crates/mash-fleet/* | deployment/*) add+=(area:server) ;;
 	crates/mash-mcp/* | plugins/*) add+=(area:agents) ;;
 	install.sh | install.ps1 | packaging/* | bucket/* | .github/workflows/release*) add+=(area:install) ;;
-	cli/* | app/* | crates/mash-stack/* | crates/mash-llm/* | crates/mash-integration/*) add+=(area:cli) ;;
+	cli/* | app/* | crates/mash-host/* | crates/mash-llm/* | crates/mash-integration/*) add+=(area:cli) ;;
 	esac
 	case $file in
 	crates/mash-history/migrations/*.sql) add+=(touches:schema) ;;

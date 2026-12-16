@@ -1,5 +1,5 @@
 [package]
-name = "mash-stack"
+name = "mash-host"
 version.workspace = true
 edition = "2024"
 description = "The Mash service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register"

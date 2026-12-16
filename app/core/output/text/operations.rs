@@ -117,7 +117,7 @@ pub(super) fn index(out: &mut String, value: &IndexResponse) -> Result<(), serde
     Ok(())
 }
 
-pub(super) fn service_started(out: &mut String, value: &crate::core::stack::StartResponse) {
+pub(super) fn service_started(out: &mut String, value: &crate::core::host::StartResponse) {
     line(
         out,
         &format!(
@@ -145,8 +145,8 @@ pub(super) fn service_started(out: &mut String, value: &crate::core::stack::Star
     line(out, "Next: mash init");
 }
 
-pub(super) fn insights_runtime(out: &mut String, value: &crate::core::stack::insights::Response) {
-    use crate::core::stack::insights::Outcome;
+pub(super) fn insights_runtime(out: &mut String, value: &crate::core::host::insights::Response) {
+    use crate::core::host::insights::Outcome;
     let megabytes = (value.environment_bytes + value.python_bytes + value.uv_bytes) / 1_000_000;
     line(
         out,

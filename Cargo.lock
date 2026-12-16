@@ -2314,12 +2314,12 @@ dependencies = [
  "hex",
  "insta",
  "jiff 1.0.1",
+ "mash-host",
  "mash-llm",
  "mash-model",
  "mash-protocol",
  "mash-search",
  "mash-silver",
- "mash-stack",
  "mash-storage",
  "notify",
  "proptest",
@@ -2430,6 +2430,33 @@ dependencies = [
  "tempfile",
  "tokio",
  "tracing",
+]
+
+[[package]]
+name = "mash-host"
+version = "0.4.2"
+dependencies = [
+ "axum",
+ "blake3",
+ "clap",
+ "directories",
+ "flate2",
+ "getrandom 0.4.3",
+ "hex",
+ "jiff 1.0.1",
+ "mash-history",
+ "mash-model",
+ "mash-protocol",
+ "mash-search",
+ "reqwest",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tar",
+ "tempfile",
+ "tokio",
+ "toml",
 ]
 
 [[package]]
@@ -2654,33 +2681,6 @@ dependencies = [
  "tempfile",
  "tracing",
  "walkdir",
-]
-
-[[package]]
-name = "mash-stack"
-version = "0.4.2"
-dependencies = [
- "axum",
- "blake3",
- "clap",
- "directories",
- "flate2",
- "getrandom 0.4.3",
- "hex",
- "jiff 1.0.1",
- "mash-history",
- "mash-model",
- "mash-protocol",
- "mash-search",
- "reqwest",
- "schemars 1.2.2",
- "serde",
- "serde_json",
- "sha2",
- "tar",
- "tempfile",
- "tokio",
- "toml",
 ]
 
 [[package]]

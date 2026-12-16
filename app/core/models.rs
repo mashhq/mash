@@ -150,7 +150,7 @@ pub enum Operation {
     /// Set up, upgrade and start the Mash service on this computer, with
     /// the runtime it was set up with unless one is named.
     ServiceStart {
-        runtime: super::stack::Choice,
+        runtime: super::host::Choice,
     },
     /// Install the Mash Insights runtime into that service, or repair or
     /// upgrade it.
@@ -231,9 +231,9 @@ pub enum Response {
     Query(serde_json::Value),
     Analytics(super::insights::Response),
     ModelsInstall(ModelsInstallResponse),
-    ServiceStart(super::stack::StartResponse),
-    ServiceStop(super::stack::StopResponse),
-    Insights(super::stack::insights::Response),
+    ServiceStart(super::host::StartResponse),
+    ServiceStop(super::host::StopResponse),
+    Insights(super::host::insights::Response),
     Uninstall(super::uninstall::Response),
     ExportSilver(super::archive::Exported),
     ImportSilver(super::archive::Imported),

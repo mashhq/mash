@@ -528,10 +528,10 @@ mod tests {
     }
 
     /// Help is written out in full, so it is held to the measured figures
-    /// the messages state (`core::stack::sizes`).
+    /// the messages state (`core::host::sizes`).
     #[test]
     fn help_states_the_measured_download_and_disk_sizes() {
-        use crate::core::stack::sizes;
+        use crate::core::host::sizes;
         let help = |path: &[&str]| {
             let mut command = Cli::command();
             let mut found = &mut command;

@@ -44,14 +44,14 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
 /// than not, and then one command installs it: say that instead of what to
 /// do on whichever computer runs the server.
 fn here(mut error: AppError, server: &str) -> AppError {
-    use crate::core::stack;
+    use crate::core::host;
     if error.error.message != crate::shared::client::analytics::NO_RUNTIME {
         return error;
     }
     let local = crate::core::host()
         .ok()
-        .filter(|host| stack::local_connection(host).is_some_and(|local| local.api_url == server));
-    if let Some(said) = local.as_ref().and_then(stack::insights::missing) {
+        .filter(|host| host::local_connection(host).is_some_and(|local| local.api_url == server));
+    if let Some(said) = local.as_ref().and_then(host::insights::missing) {
         error.error.message = said;
     }
     error

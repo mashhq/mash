@@ -224,13 +224,13 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
 
     let mut services = Vec::new();
     if let Ok(host) = crate::core::host()
-        && super::stack::installed(&host)
+        && super::host::installed(&host)
     {
         services.push(Service {
             kind: ServiceKind::MashService,
             name: "mash".to_owned(),
             outcome: if request.apply {
-                outcome(super::stack::remove(&host).await)
+                outcome(super::host::remove(&host).await)
             } else {
                 Outcome::Planned
             },
@@ -263,7 +263,7 @@ pub(super) async fn run(paths: Paths, request: Request) -> Result<Response, AppE
         path: None,
         reason: crate::core::host().map_or_else(
             |_| "The Mash service's history.".to_owned(),
-            |host| super::stack::history_kept(&host),
+            |host| super::host::history_kept(&host),
         ),
     });
     if let Some(shared) = shared {

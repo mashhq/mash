@@ -22,8 +22,8 @@ mash-protocol = { path = "../crates/mash-protocol" }
 mash-storage = { path = "../crates/mash-storage" }
 # The model client Mashy and annotation share (`model`).
 mash-llm = { path = "../crates/mash-llm" }
-# The service on this computer (`core::stack`).
-mash-stack = { path = "../crates/mash-stack" }
+# The service on this computer (`core::host`).
+mash-host = { path = "../crates/mash-host" }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
 toml = "1.1"
@@ -52,7 +52,7 @@ qrcode = { version = "0.14", default-features = false }
 tokio = { version = "1", features = ["test-util"] }
 insta = { version = "1.49.0", features = ["json"] }
 mash-protocol = { path = "../crates/mash-protocol", features = ["test-support"] }
-mash-stack = { path = "../crates/mash-stack", features = ["test-support"] }
+mash-host = { path = "../crates/mash-host", features = ["test-support"] }
 mash-search = { path = "../crates/mash-search", features = ["test-support"] }
 mash-storage = { path = "../crates/mash-storage", features = ["test-support"] }
 mash-model = { path = "../crates/mash-model", features = ["test-support"] }

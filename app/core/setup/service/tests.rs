@@ -36,7 +36,7 @@ fn init_starts_a_service_only_to_index_with_nothing_else_named() {
 #[cfg(unix)]
 mod starting {
     use super::*;
-    use crate::core::stack::test_support::Fixture;
+    use crate::core::host::test_support::Fixture;
 
     fn ran_up(fixture: &Fixture) -> bool {
         fixture.calls().iter().any(|call| call.contains(" up "))
@@ -64,7 +64,7 @@ mod starting {
     #[tokio::test]
     async fn init_starts_a_stopped_service_and_leaves_a_running_one_alone() {
         let fixture = Fixture::new(&["docker"], "none");
-        crate::core::stack::start(&fixture.host).await.unwrap();
+        crate::core::host::start(&fixture.host).await.unwrap();
         let before = fixture.calls().len();
         let running = ensure(&fixture.host, |server| async move {
             assert_eq!(server.api_url, "http://127.0.0.1:8787");
@@ -122,7 +122,7 @@ mod starting {
 fn only_a_service_configured_elsewhere_keeps_init_from_starting_one() {
     let at = |url: &str| SharedConfig {
         api_url: url.into(),
-        ..crate::core::stack::default_connection()
+        ..crate::core::host::default_connection()
     };
     let here = at("http://127.0.0.1:8788");
     assert!(!elsewhere(None, None));

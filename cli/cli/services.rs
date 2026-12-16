@@ -30,7 +30,7 @@ pub(super) enum ServicesCommand {
         /// `mash import`. `auto` is that runtime, or for a new service
         /// `native` on Linux and Apple-silicon macOS and containers on Windows.
         #[arg(long, value_enum, default_value_t, value_name = "RUNTIME")]
-        runtime: mash_app::core::stack::Choice,
+        runtime: mash_app::core::host::Choice,
     },
     /// Stop the Mash service that `mash services start` runs; its history and settings are kept.
     Stop,

@@ -259,9 +259,9 @@ fixtures add authentication, process lifecycle and user-entry-point assertions.
 
 `tools/native-service-check.sh` is the end-to-end check of the native
 runtime, with the real pinned PostgreSQL, Qdrant, `uv`, Python and locked
-packages rather than stand-ins. The unit tests under `crates/mash-stack/src/native`
+packages rather than stand-ins. The unit tests under `crates/mash-host/src/native`
 use stand-in programs and never download; this script is what shows the
-pinned builds run. Run it after changing anything under `crates/mash-stack`,
+pinned builds run. Run it after changing anything under `crates/mash-host`,
 the pins in `native/release.rs`, the owner process, or the Insights
 installer, and on each platform a pin is added for.
 

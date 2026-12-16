@@ -307,7 +307,7 @@ this to another agent.
   `insights install` downloads its programs. Its owner restarts a program only
   because it exited, with a capped pause and a crash-loop limit, never for
   being slow; the server starts last and stops first. Children are an enum
-  with a concrete launch each (`crates/mash-stack/src/native/children.rs`); do not add
+  with a concrete launch each (`crates/mash-host/src/native/children.rs`); do not add
   a service framework, and keep the container and native descriptions of the
   server's settings in step (a test compares them). Check it with
   `just native-check`.
@@ -316,7 +316,7 @@ this to another agent.
   Compose stack's runtime, reachable only by the server, has none.
   `init --yes` and the dashboard never install the runtime. The package
   embedded for `insights install` is the explicit list in
-  `crates/mash-stack/src/native/insights/source.rs`: add a file there when adding one
+  `crates/mash-host/src/native/insights/source.rs`: add a file there when adding one
   under `insights/src` (a test fails otherwise).
 - Install service dependencies through the explicit Compose workflow: `mash
   start` on the person's own computer, or `deployment/compose` on a server.
@@ -355,7 +355,7 @@ the limit as a target: a file that grows to 450 or more needs a growth review in
 along a real responsibility, into parts near half the limit, and write a review
 only for a file that is one cohesive responsibility and would read worse split.
 Never trim a file just under a threshold. The check's headroom line shows how
-much room a change spent. Drive user services through `crates/mash-stack/src/service.rs` and
+much room a change spent. Drive user services through `crates/mash-host/src/service.rs` and
 put file, path and process plumbing in `mash-model`'s `platform` module.
 
 Use typed Rust models for known serialized schemas throughout the application.
@@ -827,7 +827,7 @@ in that loop, and doctests at release milestones. On the installed
 August 2026 nightly, Clippy needs `RUSTFLAGS=-Znext-solver=no` to avoid its known
 async-code compiler crash.
 
-The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the `mash` command line, in `cli/`; `mash-server`'s process arguments are in `crates/mash-server/src/cli.rs`, so `mash` never links the service), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm`, `mash-stack`, `mash-mcp`, `mash-server`, `mash-dash`, and the test-only `mash-integration`). Each crate's files are under its own directory; `app/` holds only `mash-app`. `mash-protocol` is what clients and the service share (wire types, the service client, the upload queue, the analytics query language); `mash-history` is the service's PostgreSQL store, and only `mash-server` (and tests above it) may depend on it: `mash-app` and every client crate reach history through `mash-protocol` and never build SQLx. `mash-server` never depends on `mash-app`. Tests that index or search through `mash-app`'s core against a real service live in `mash-integration` (`crates/mash-integration/src/`), above both `mash-app` and `mash-server`, so `mash-app` has no `mash-server` dependency, not even for tests; the store's Qdrant tests in `crates/mash-history/src/qdrant/tests/`; canonical PostgreSQL tests in `crates/mash-history/src/history/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
+The workspace is `mash` (the root package: the two executables' entry points, `build.rs` with the commit stamp, and the CLI contract tests in `cli/tests/`; keep it that thin, because every commit recompiles it), `mash-cli` (the `mash` command line, in `cli/`; `mash-server`'s process arguments are in `crates/mash-server/src/cli.rs`, so `mash` never links the service), `mash-app` (the application library, in `app/`) and the crates under `crates/` (`mash-query`, `mash-fleet`, `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm`, `mash-host`, `mash-mcp`, `mash-server`, `mash-dash`, and the test-only `mash-integration`). Each crate's files are under its own directory; `app/` holds only `mash-app`. `mash-protocol` is what clients and the service share (wire types, the service client, the upload queue, the analytics query language); `mash-history` is the service's PostgreSQL store, and only `mash-server` (and tests above it) may depend on it: `mash-app` and every client crate reach history through `mash-protocol` and never build SQLx. `mash-server` never depends on `mash-app`. Tests that index or search through `mash-app`'s core against a real service live in `mash-integration` (`crates/mash-integration/src/`), above both `mash-app` and `mash-server`, so `mash-app` has no `mash-server` dependency, not even for tests; the store's Qdrant tests in `crates/mash-history/src/qdrant/tests/`; canonical PostgreSQL tests in `crates/mash-history/src/history/`; see the crate table in `docs/internal/development.md`. A lower crate never refers to a higher one, and a new workspace crate must be added to the Cranelift aliases in `.cargo/config.toml`. Query-only iteration can use
 `env CARGO_INCREMENTAL=1 RUSTC_WRAPPER= cargo test-clif -p mash-query`.
 See [docs/crate-boundaries.md](https://github.com/mashhq/mash/blob/a49210157b990b23c5ef9f90d5d1d13fd3ce9f11/docs/crate-boundaries.md); integrated search validation remains required
 when changing query behavior.

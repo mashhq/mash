@@ -25,9 +25,9 @@ pub(in crate::core) async fn status(
                 // A service without containers on this computer records
                 // which of its programs keeps exiting.
                 let said = crate::core::host().ok().and_then(|host| {
-                    crate::core::stack::local_connection(&host)
+                    crate::core::host::local_connection(&host)
                         .is_some_and(|local| local.api_url == config.api_url)
-                        .then(|| crate::core::stack::diagnosis(&host))?
+                        .then(|| crate::core::host::diagnosis(&host))?
                 });
                 server.message = Some(match said {
                     Some(said) => format!("{} {said}", error.error.message),

@@ -70,7 +70,7 @@ pub(super) async fn run(cli: Cli) -> Result<Response, AppError> {
 /// once: an answer of no is remembered, and `mash insights install` stays.
 /// A failed install is said and does not undo the setup.
 async fn offer_insights() {
-    use core::stack::insights;
+    use core::host::insights;
     let Ok(host) = crate::core::host() else {
         return;
     };

@@ -52,7 +52,7 @@ pub fn main_entry(revision: &'static str) -> i32 {
         return code;
     }
     #[cfg(unix)]
-    if let Some(code) = mash_app::core::stack::native::entry(std::env::args_os()) {
+    if let Some(code) = mash_app::core::host::native::entry(std::env::args_os()) {
         return code;
     }
     let mut stdout = io::stdout();

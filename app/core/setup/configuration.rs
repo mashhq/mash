@@ -109,7 +109,7 @@ mod tests {
         std::fs::create_dir(&history).unwrap();
         let providers = ProviderRoots::from([(Provider::Codex, vec![history])]);
         let plain = crate::config::init::render(&providers, false).unwrap();
-        let local = crate::core::stack::default_connection();
+        let local = crate::core::host::default_connection();
         let connected = crate::config::init::configure(
             &plain,
             &crate::config::init::Choices {
@@ -147,7 +147,7 @@ mod tests {
             "version = 1\n\n[index]\nsince_days = 30\n\n[providers.claude-code]\nroots = [{history:?}]\n\n[views.build]\nrepresentations = \"lexical-only\"\n\n[views.query]\nintent = \"exact-mention\"\n"
         );
         std::fs::write(&path, &before).unwrap();
-        let local = crate::core::stack::default_connection();
+        let local = crate::core::host::default_connection();
         let previous = connect_existing(&path, local.clone()).unwrap().unwrap();
         assert_eq!(std::fs::read_to_string(previous).unwrap(), before);
         let after = crate::config::load(Some(&path)).unwrap();
@@ -172,7 +172,7 @@ mod tests {
         let root = tempfile::tempdir().unwrap();
         let path = root.path().join("config.toml");
         std::fs::write(&path, "version=1\nproviders={}\n").unwrap();
-        let local = crate::core::stack::default_connection();
+        let local = crate::core::host::default_connection();
         assert!(connect_existing(&path, local.clone()).unwrap().is_some());
         let after = crate::config::load(Some(&path)).unwrap();
         assert_eq!(after.shared.unwrap().api_url, local.api_url);
@@ -197,7 +197,7 @@ mod tests {
         assert!(refused.contains("mash init --force"), "{refused}");
         assert!(refused.contains("settings-that-are-no-longer-accepted"));
         // A kept configuration is not rewritten around the error.
-        let local = crate::core::stack::default_connection();
+        let local = crate::core::host::default_connection();
         assert!(connect_existing(&path, local.clone()).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), before);
     }

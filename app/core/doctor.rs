@@ -187,7 +187,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
     match inspection::status(configuration, None, None).await {
         Ok(status) => {
             let host = crate::core::host().ok();
-            let local = host.as_ref().and_then(super::stack::local_connection);
+            let local = host.as_ref().and_then(super::host::local_connection);
             let mut service = connection(
                 status.server.as_ref(),
                 local.as_ref().map(|local| local.api_url.as_str()),
@@ -195,7 +195,7 @@ pub(super) async fn examine(configuration: &ResolvedConfig, models: &Path) -> Re
             // A service started here without containers records which of
             // its programs keeps exiting.
             if service.repair.as_deref() == Some("mash services start")
-                && let Some(said) = host.as_ref().and_then(super::stack::diagnosis)
+                && let Some(said) = host.as_ref().and_then(super::host::diagnosis)
             {
                 service.cause = Some(said);
             }
@@ -281,16 +281,16 @@ fn rereads(rereads: &[super::inspection::Reread]) -> impl Iterator<Item = Findin
 /// What there is to say about a service without containers on this
 /// computer beyond whether it answers: its Insights runtime, and whether it
 /// stops when its user signs out.
-async fn local_service(host: Option<&super::stack::Host>) -> Vec<Finding> {
+async fn local_service(host: Option<&super::host::Host>) -> Vec<Finding> {
     let mut findings = Vec::new();
     let Some(host) = host else {
         return findings;
     };
-    if let Some((note, warning)) = super::stack::insights::note(host) {
+    if let Some((note, warning)) = super::host::insights::note(host) {
         let state = if warning { State::Warning } else { State::Ok };
         findings.push(Finding::found(Check::Insights, state, note).repair("mash insights install"));
     }
-    if let Some((note, command)) = super::stack::lingering(host).await {
+    if let Some((note, command)) = super::host::lingering(host).await {
         findings.push(Finding::found(Check::SearchService, State::Warning, note).repair(command));
     }
     findings

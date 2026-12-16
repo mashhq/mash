@@ -431,8 +431,8 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-protocol` | What clients and the service share: the service API's wire types, the authenticated service client, durable native delivery (the upload queue), shared retrieval, the analytics query language (builder and SQL checker), the server's configuration and the Insights runtime's answers. No SQLx | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
 | `mash-history` | The service's canonical PostgreSQL history: schema and migrations, the store that commits it and synchronizes the search views (`store`), chapters, archives and analytical execution. Only the service depends on it | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol` |
 | `mash-llm` | The model client: bounded, single-attempt requests to the configured model service, the service's gateway and spend accounting | `mash-model`, `mash-search`, `mash-protocol` |
-| `mash-stack` | The service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
-| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-stack` |
+| `mash-host` | The service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
+| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-host` |
 | `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
@@ -463,12 +463,12 @@ and not `mash-app`'s. The one item they need that the core does not otherwise
 publish, a memory save with a chosen bound (`core::save_within`), is `pub`
 only with `mash-app`'s `test-support` feature. The native stack's real
 upgrade test opens the upgraded database with the history store, so
-`mash-stack` lists `mash-history` as a development dependency: it drives a
+`mash-host` lists `mash-history` as a development dependency: it drives a
 dozen private parts of the upgrade (the cluster tools, the job and its hooks,
 the upgrade record) and would need them all published to move. It does not
 reach the programs: no client crate builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
-`mash-silver`, `mash-protocol`, `mash-history`, `mash-stack`, `mash-app`), which
+`mash-silver`, `mash-protocol`, `mash-history`, `mash-host`, `mash-app`), which
 the crates above enable as a development dependency; an item gated that way is `pub`, since the library is also built
 with the feature on. The CLI lives in `mash`, above
 the library, so that crates such as the dashboard can later sit between them;
@@ -538,7 +538,7 @@ Before the split every one of these was the single-crate loop in the table
 above.
 
 Splitting `mash-sync` into `mash-protocol` and `mash-history`, taking
-`mash-stack` and `mash-llm` out of `mash-app`, and building `mash-server`
+`mash-host` and `mash-llm` out of `mash-app`, and building `mash-server`
 without `mash-app` (December 2026) changed these, measured back to back on
 the commits before and after, one sample each on a loaded Xenia (load
 average 8 to 15), wall-clock seconds including `agent-test`; logs and the
@@ -943,7 +943,7 @@ with a cold cache) to a change of the MCP surface:
 | `dashboard/src/` | `src/theme/theme.test.ts` | Name a role token; remove unused ones |
 | `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
 | `dashboard/src/`, `dashboard/e2e/` | `tools/test_affected_tests.py` | Map a new spec in `e2e/affected.json`; keep a page from importing another page's code |
-| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `crates/mash-stack/src/native/insights/source.rs` |
+| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `crates/mash-host/src/native/insights/source.rs` |
 | `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it (`just generate-skills`); the plugins' version is the release's to raise |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |

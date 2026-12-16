@@ -619,7 +619,7 @@ What changed:
   volumes are not mounted, read or deleted; the `mash` and `insights` volumes
   and `.env` (credentials, port, machine token) are kept.
 - The first `mash services start` after a release through 0.4
-  (`crates/mash-stack/src/lib.rs`, `stack/files.rs`) and `install.sh` start the service
+  (`crates/mash-host/src/lib.rs`, `files.rs`) and `install.sh` start the service
   with an empty history and say so once. Each machine restores its history
   with `mash index` from the agents' own files. Saved memory, forgotten-chat
   decisions and chats whose source files are gone cross only through a
@@ -667,7 +667,7 @@ which made the database 3% larger. Private evidence is under
 The history database may use the contrib modules PostgreSQL's official builds
 ship (AGENTS.md); both the native builds and the `postgres:19.0-alpine` image
 carry the same set. Mash uses three, set alike on the native command line
-(`crates/mash-stack/src/native/database.rs`) and in `deployment/compose/compose.yaml`,
+(`crates/mash-host/src/native/database.rs`) and in `deployment/compose/compose.yaml`,
 which `native::children` tests compare:
 
 - **`pg_stat_statements`**, preloaded with `track=top` and

@@ -31,12 +31,12 @@ mod session_evidence;
 #[cfg(feature = "test-support")]
 pub use session_evidence::{Bound as SaveBound, mutate_within as save_within};
 pub mod setup;
-pub use mash_stack as stack;
+pub use mash_host as host;
 
 /// The service on this computer, its Insights runtime checked with the
 /// types Mash reads that runtime's answers with.
-pub fn host() -> Result<stack::Host, AppError> {
-    stack::Host::system(insights::ANSWERS)
+pub fn host() -> Result<host::Host, AppError> {
+    host::Host::system(insights::ANSWERS)
 }
 mod traced;
 pub mod uninstall;
@@ -165,25 +165,25 @@ async fn execute_operation(
     // first, before `init` has brought an earlier configuration up to date.
     match &request.operation {
         Operation::ServiceStart { runtime } => {
-            return stack::start_with(&crate::core::host()?, *runtime)
+            return host::start_with(&crate::core::host()?, *runtime)
                 .boxed()
                 .await
                 .map(Response::ServiceStart);
         }
         Operation::InsightsInstall => {
-            return stack::insights::install(&crate::core::host()?)
+            return host::insights::install(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::Insights);
         }
         Operation::InsightsUninstall => {
-            return stack::insights::uninstall(&crate::core::host()?)
+            return host::insights::uninstall(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::Insights);
         }
         Operation::ServiceStop => {
-            return stack::stop(&crate::core::host()?)
+            return host::stop(&crate::core::host()?)
                 .boxed()
                 .await
                 .map(Response::ServiceStop);

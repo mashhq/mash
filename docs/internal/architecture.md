@@ -104,7 +104,7 @@ and durable-write ordering are explicit boundaries. See the
   `crates/mash-history/src/store/` composes canonical history and search
   refresh. Only the service (`mash-server`) depends on `mash-history`; every
   client reaches history through `mash-protocol`.
-- `crates/mash-stack/` owns the service on this computer: the native service
+- `crates/mash-host/` owns the service on this computer: the native service
   owner, the Compose launcher and Insights installation.
 - `crates/mash-llm/` owns the model client the service's gateway, annotation
   and the dashboard's assistant share.

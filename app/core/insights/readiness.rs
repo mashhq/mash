@@ -1,9 +1,9 @@
 //! How the readiness check of an installed Insights runtime
-//! (`mash_stack::native::insights`) reads the runtime's answers: with the
+//! (`mash_host::native::insights`) reads the runtime's answers: with the
 //! types Mash reads every answer with, so a runtime that answers in a shape
 //! Mash cannot read is not installed.
 use super::analysis::{self, Action};
-use mash_stack::InsightsAnswers;
+use mash_host::InsightsAnswers;
 
 /// The application's reading of the check's answers.
 pub const ANSWERS: InsightsAnswers = InsightsAnswers { request, answers };
@@ -53,11 +53,11 @@ mod tests {
     use super::ANSWERS;
 
     const CHECK: &str =
-        include_str!("../../../crates/mash-stack/src/native/insights/readiness/check.json");
+        include_str!("../../../crates/mash-host/src/native/insights/readiness/check.json");
     const PREVIEW: &str =
-        include_str!("../../../crates/mash-stack/src/native/insights/readiness/preview.json");
+        include_str!("../../../crates/mash-host/src/native/insights/readiness/preview.json");
     const TOPICS: &str =
-        include_str!("../../../crates/mash-stack/src/native/insights/readiness/topics.json");
+        include_str!("../../../crates/mash-host/src/native/insights/readiness/topics.json");
 
     /// The check's requests as Mash sends them, and the real runtime's
     /// answers to them, each as the check reads it.

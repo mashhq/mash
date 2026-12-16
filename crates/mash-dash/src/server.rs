@@ -37,7 +37,7 @@ pub(super) async fn connection(
 pub(super) fn started_here() -> Option<mash_app::config::SharedConfig> {
     mash_app::core::host()
         .ok()
-        .and_then(|host| core::stack::local_connection(&host))
+        .and_then(|host| core::host::local_connection(&host))
 }
 
 /// One bounded request to the service `config` names.

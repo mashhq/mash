@@ -51,7 +51,7 @@ fn a_report_is_unhealthy_only_when_it_holds_a_problem() {
 /// it; one that runs elsewhere is not this computer's to start.
 #[test]
 fn a_stopped_service_started_here_is_repaired_with_mash_start() {
-    let local = crate::core::stack::default_connection();
+    let local = crate::core::host::default_connection();
     let mut here = crate::config::ServerConnection::from(&local);
     here.state = crate::config::ConnectionState::Unavailable;
     let repair = |server, local| connection(server, local).repair.unwrap();
@@ -72,7 +72,7 @@ fn a_stopped_service_started_here_is_repaired_with_mash_start() {
 fn a_service_outside_the_protocol_window_names_which_side_to_upgrade() {
     use mash_model::service_protocol::{PROTOCOL, Service};
     let mut server =
-        crate::config::ServerConnection::from(&crate::core::stack::default_connection());
+        crate::config::ServerConnection::from(&crate::core::host::default_connection());
     server.state = crate::config::ConnectionState::Unavailable;
     server.message = Some("refused".into());
     server.service = Some(Service::observed(Some("0.0.1".into()), PROTOCOL - 1, 0));
