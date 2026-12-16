@@ -92,13 +92,14 @@ pub(super) fn generic(phrase: &str) -> bool {
         .all(|word| WORDS.contains(&word.to_lowercase().as_str()))
 }
 
-/// The words of a phrase that name something: three letters or more,
-/// lower case, without the generic ones.
+/// The words of a phrase: three letters or more, lower case, without the
+/// words that join others.
 fn words(phrase: &str) -> Vec<String> {
+    const JOINING: &[&str] = &["and", "for", "from", "the", "with"];
     phrase
         .split(|c: char| !c.is_alphanumeric())
         .map(str::to_lowercase)
-        .filter(|word| word.chars().count() >= 3 && !generic(word))
+        .filter(|word| word.chars().count() >= 3 && !JOINING.contains(&word.as_str()))
         .collect()
 }
 
@@ -180,6 +181,12 @@ mod tests {
         assert_eq!(problems.len(), 1, "{problems:?}");
         assert!(problems[0].starts_with("topics[2]"), "{problems:?}");
         assert_eq!(repeated(&phrases[..2]), Vec::<String>::new());
+        // Sharing a word is not naming one subject.
+        let apart = [
+            "fixture parser repair".to_owned(),
+            "fixture documentation work".to_owned(),
+        ];
+        assert_eq!(repeated(&apart), Vec::<String>::new());
     }
 
     #[test]
