@@ -13999,7 +13999,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 4: a model reads the chats an earlier step pinned down, up to\n`chats`, after the person approves the budget.",
+            "description": "Rung 4, the default for reading chats: a model reads every chapter\nof up to `chats` chats, those an earlier step pinned down or else\nsearch's first for the question, after the person approves the\nbudget.",
             "properties": {
               "chats": {
                 "format": "uint32",

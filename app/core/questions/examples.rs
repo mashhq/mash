@@ -63,9 +63,9 @@ const EXAMPLES: &[(&str, &str)] = &[
     ),
     (
         "When did I decide to drop the old sync protocol, and why?",
-        r#"{"interpretation":"The chapters where dropping the old sync protocol was discussed, read for the decision and its reasons","outcome":"answer","steps":[
+        r#"{"interpretation":"The chats where dropping the old sync protocol was discussed, read for the decision and its reasons","outcome":"answer","steps":[
           {"id":"saved","need":"the decision if it was saved","method":{"kind":"memory","words":["sync","protocol"]}},
-          {"id":"found","need":"the discussion itself","method":{"kind":"read_search","words":["sync","protocol","drop","remove"],"facets":["choice"],"chats_from":null,"focus":"the decision to drop the old sync protocol and its reasons","sample":false}}
+          {"id":"found","need":"the discussion itself","method":{"kind":"read_chats","chats_from":null,"chats":12}}
         ],"subqueries":["remove the old sync protocol","why we dropped sync v1"]}"#,
     ),
     (

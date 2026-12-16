@@ -85,8 +85,10 @@ pub enum Method {
     /// steps found, each citing the items it rests on; from groups, per
     /// group, largest first.
     Extract { of: Vec<String>, focus: String },
-    /// Rung 4: a model reads the chats an earlier step pinned down, up to
-    /// `chats`, after the person approves the budget.
+    /// Rung 4, the default for reading chats: a model reads every chapter
+    /// of up to `chats` chats, those an earlier step pinned down or else
+    /// search's first for the question, after the person approves the
+    /// budget.
     ReadChats {
         #[serde(default)]
         chats_from: Option<String>,

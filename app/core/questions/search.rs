@@ -1,7 +1,11 @@
 //! Rung 4: reading chats themselves, within a budget the person approves.
 //!
-//! `read_chats` reads every chapter of a few chats an earlier step pinned
-//! down. `read_search` is a budgeted best-first search over chapters: the
+//! `read_chats` reads every chapter of a fixed number of chats (at most
+//! 12): those an earlier step pinned down, else search's first for the
+//! question and its subqueries. It is the default way to read chats until
+//! the equal-cost comparison (`tools/question_eval.py rung4`) shows the
+//! search finds more for the same spend. `read_search`, which the planner
+//! may still choose, is a budgeted best-first search over chapters: the
 //! pool is seeded without a model (`pool.rs`), a cheap relevance test
 //! judges chapters in rank order over their notes (`relevance.rs`), hits
 //! pull their neighbouring chapters forward, long runs of misses move on

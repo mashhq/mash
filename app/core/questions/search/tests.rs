@@ -64,3 +64,21 @@ fn the_coverage_line_names_what_was_tested_read_and_why_it_stopped() {
         "Tested 140 of 230 candidate chapters; 18 chapters in 11 chats relevant; read 18; stopped: budget"
     );
 }
+
+#[test]
+fn read_chats_reads_a_fixed_number_of_chats_and_a_search_reads_wider() {
+    use super::super::plan::Method;
+    let fixed = Method::ReadChats {
+        chats_from: None,
+        chats: 12,
+    };
+    assert_eq!(super::pool::chats_read(&fixed), 12);
+    let search = Method::ReadSearch {
+        words: vec!["sync".into()],
+        facets: Vec::new(),
+        chats_from: None,
+        focus: "the decision".into(),
+        sample: false,
+    };
+    assert!(super::pool::chats_read(&search) > 12);
+}

@@ -75,14 +75,18 @@ Mash then answers by the cheapest method that can, step by step:
    model;
 4. a model extracting cited claims from what those steps found, the largest
    groups first; the answer may only combine those claims;
-5. a model reading chats themselves, after you approve a budget. Mash picks
+5. a model reading chats themselves, after you approve a budget. Usually it
+   reads every chapter of up to 12 chats: those an earlier step found, or
+   else the ones search ranks first for your question. When the answer may
+   lie further afield, the plan can instead search more widely: Mash picks
    candidate chapters by search, by your notes and by topic, has a quick
    check test them (over their notes, or your own lines where a chat has
-   none) and reads the ones that pass. The budget shows how many candidates,
-   how many chapters it may read, and a likely and a largest cost; it never
-   spends more. Nothing is sent until you press **Approve and read**. The
-   answer says what it tested and read and why it stopped, and shows that
-   something happened in at least so many chats, never how often. How-often
+   none) and reads the ones that pass. The budget shows how many chats or
+   candidates, how many chapters it may read, and a likely and a largest
+   cost; it never spends more. Nothing is sent until you press **Approve and
+   read**. The answer says what it read (and for a wider search, what it
+   tested and why it stopped), and shows that something happened in at
+   least so many chats, never how often. How-often
    questions are counted from notes instead, or tested on a random sample
    with a range. Beside a search, Mash offers to annotate those chats so the
    next such question counts from notes;

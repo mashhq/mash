@@ -112,11 +112,11 @@ pub(super) const STEPS: &[(&str, &str)] = &[
     ),
     (
         "read_chats",
-        "rung 4: a model reads every chapter of the few chats an earlier step pinned down, after the person approves the budget",
+        "rung 4, the default for reading chats: a model reads every chapter of up to 12 chats, those an earlier step pinned down or else search's first for the question and subqueries, after the person approves the budget",
     ),
     (
         "read_search",
-        "rung 4: a budgeted search over chapters seeded by search, notes and topics, a cheap relevance test over notes, and reading of those that pass; finds what happened, never how often; sample true tests a random sample and reports a share",
+        "rung 4, only when the answer may lie outside the chats search finds first: a budgeted search over chapters seeded by search, notes and topics, a cheap relevance test over notes, and reading of those that pass; finds what happened, never how often; sample true tests a random sample and reports a share",
     ),
     ("unrecorded", "rung 5: something history does not record"),
 ];

@@ -20,6 +20,15 @@ const HITS: usize = 30;
 /// Reciprocal rank fusion's constant.
 const FUSION: f64 = 60.0;
 
+/// Chats whose chapters join the pool: `read_chats` reads a fixed number,
+/// the search's first ones when no earlier step pinned them down.
+pub(super) fn chats_read(method: &Method) -> usize {
+    match method {
+        Method::ReadChats { chats, .. } => *chats as usize,
+        _ => MAX_CHATS,
+    }
+}
+
 /// One candidate: a chapter, by its chat and its first message.
 #[derive(Debug, Clone, PartialEq)]
 pub(in crate::core::questions) struct Chapter {
@@ -113,7 +122,7 @@ pub(in crate::core::questions) async fn build(
         }
     }
     let mut chapters = Vec::new();
-    for (key, node) in chats.into_iter().take(MAX_CHATS) {
+    for (key, node) in chats.into_iter().take(chats_read(method)) {
         let node = node.or_else(|| {
             sources
                 .iter()
