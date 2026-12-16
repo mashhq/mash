@@ -117,6 +117,7 @@ async fn serve(
         },
         usage,
         annotations: crate::annotations::Annotations::configured(config.annotation.clone()),
+        assistant: crate::assistant::Gateway::configured(config.assistant.clone()),
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.

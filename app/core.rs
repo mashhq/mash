@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 pub mod annotations;
 pub mod archive;
+pub mod assistant;
 mod chats;
 pub mod coverage;
 pub mod doctor;

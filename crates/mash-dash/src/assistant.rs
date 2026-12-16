@@ -7,10 +7,10 @@
 //! no way to run commands, touch files or reach the network. A question gets
 //! a bounded number of lookups and one bounded answer.
 //!
-//! There is no assistant unless the configuration has an `[assistant]` table
-//! that is not switched off and the key it names is set. The key stays on this side: the browser sends
-//! the conversation and reads the answer as a stream of events. Whatever a
-//! lookup returns is sent to that model, masked like any other output.
+//! There is no assistant unless the Mash service offers one and this machine
+//! has not switched it off. The service adds its own key to every request; the
+//! browser sends the conversation and reads the answer as a stream of events.
+//! Whatever a lookup returns is sent to that model, masked like any other output.
 use super::Dash;
 use crate::AppError;
 use crate::config::Assistant;
@@ -180,9 +180,9 @@ async fn models(State(state): State<Arc<Dash>>) -> Response {
     let Ok(client) = CLIENT.as_ref() else {
         return unreachable();
     };
-    let sent = client
-        .get(assistant.models_endpoint())
-        .bearer_auth(token)
+    let url = assistant.models_endpoint();
+    let request = client.get(&url).bearer_auth(token);
+    let sent = mash_app::model::gateway::stamp(request, &url)
         .timeout(LISTING_DEADLINE)
         .send()
         .await;
@@ -212,19 +212,18 @@ async fn configured(state: &Dash) -> Option<(Assistant, String, String)> {
         .filter(|(assistant, ..)| assistant.enabled)
 }
 
-/// The configured model, its key and what this machine's chats are filed
-/// under, when the first two are present.
+/// The model the service offers, this machine's credential for its gateway
+/// and what this machine's chats are filed under, when all are present.
 async fn service(state: &Dash) -> Option<(Assistant, String, String)> {
     let path = state.paths.config.clone();
     let config = tokio::task::spawn_blocking(move || crate::config::load(path.as_deref()))
         .await
         .ok()?
         .ok()?;
-    let node = config
-        .shared
-        .as_ref()
-        .map_or_else(|| "local".to_owned(), |shared| shared.node_id.clone());
-    let assistant = config.assistant?;
+    let node = config.shared.as_ref()?.node_id.clone();
+    let assistant = mash_app::core::assistant::through_service(&config)
+        .await
+        .ok()??;
     let token = assistant.token()?;
     Some((assistant, token, node))
 }
@@ -292,7 +291,7 @@ async fn ask(
     let Some((assistant, token, node)) = configured(&state).await else {
         return refusal(
             StatusCode::CONFLICT,
-            "no assistant is configured; add an [assistant] table to the configuration and set its key",
+            "no assistant is configured; the Mash service's configuration needs an [assistant] table naming the model service and this group",
         );
     };
     let Ok(permit) = state.questions.clone().try_acquire_owned() else {

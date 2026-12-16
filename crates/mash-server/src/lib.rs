@@ -16,6 +16,7 @@ mod admission;
 mod analytics;
 mod annotations;
 mod archive;
+mod assistant;
 mod attachments;
 mod chapters;
 mod chats;
@@ -76,6 +77,8 @@ struct App {
     usage: usage::Recorder,
     /// The annotation service and the runs in progress.
     annotations: annotations::Annotations,
+    /// The model gateway: the service, its key and requests in flight.
+    assistant: assistant::Gateway,
 }
 
 #[derive(serde::Serialize)]
@@ -195,6 +198,9 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
         "/v1/ingestion" | "/v1/archive" | "/v1/archive/import"
     ) {
         Duration::from_mins(30)
+    } else if request.uri().path().starts_with("/v1/assistant/") {
+        // A reflection's longest reply, and room to pass it on.
+        Duration::from_mins(22)
     } else {
         Duration::from_secs(600)
     };

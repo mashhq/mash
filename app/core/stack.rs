@@ -30,7 +30,7 @@ mod selection;
 pub mod sizes;
 #[cfg(test)]
 pub(in crate::core) mod tests;
-pub use annotation::Annotating;
+pub use annotation::NodeAssistant;
 #[cfg(all(test, unix))]
 use containers::NEW_DATABASE;
 #[cfg(all(test, unix))]
@@ -74,9 +74,10 @@ pub struct Host {
     pub owner_program: PathBuf,
     /// The `mash-server` such a service runs.
     pub server_program: PathBuf,
-    /// The node's assistant, when its `annotate = true` lets the service
-    /// here annotate with it; read when the service's files are written.
-    pub annotation: fn() -> Option<Annotating>,
+    /// The node's assistant, which the service here sends every model
+    /// request to and, with `annotate = true`, annotates with; read when the
+    /// service's files are written.
+    pub annotation: fn() -> Option<NodeAssistant>,
 }
 
 const PORT: u16 = 8787;
@@ -106,7 +107,7 @@ impl Host {
             service_name: set("MASH_SERVICE_NAME"),
             owner_program: crate::runtime::stable_executable().unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
-            annotation: Annotating::configured,
+            annotation: NodeAssistant::configured,
         })
     }
 

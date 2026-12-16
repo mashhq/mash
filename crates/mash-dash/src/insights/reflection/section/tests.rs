@@ -39,9 +39,21 @@ pub(in crate::insights) struct Server {
 async fn answer(
     State(server): State<Server>,
     OriginalUri(uri): OriginalUri,
+    headers: axum::http::HeaderMap,
     Json(request): Json<Value>,
 ) -> (StatusCode, Json<Value>) {
-    let path = uri.path();
+    // The dashboard sends the service its machine credential, never a model key.
+    if uri.path().starts_with("/v1/") {
+        assert_eq!(
+            headers["authorization"],
+            crate::tests::service::credential()
+        );
+    }
+    // The model service's routes, as the Mash service's gateway passes them on.
+    let path = uri
+        .path()
+        .strip_prefix("/v1/assistant/openai")
+        .unwrap_or(uri.path());
     let mut requests = server.requests.lock().unwrap();
     requests.push((path.into(), request.clone()));
     let number = requests
@@ -143,14 +155,25 @@ pub(in crate::insights) async fn fixture(mode: Mode) -> Fixture {
     let app = Router::new()
         .route("/decide", post(answer))
         .route("/v1/analytics/revision", post(answer))
-        .route("/chat/completions", post(answer))
+        .route("/v1/assistant/openai/chat/completions", post(answer))
+        .route(
+            "/v1/assistant",
+            axum::routing::get(|| async {
+                Json(crate::tests::service::offered(
+                    "fixture/model",
+                    None,
+                    100_000,
+                    None,
+                ))
+            }),
+        )
         .route("/v1/analytics/source", post(answer))
         .route("/v1/analytics/query", post(answer))
         .route("/v1/analytics/runtime", post(answer))
         .with_state(server.clone());
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let config = directory.path().join("node.toml");
-    std::fs::write(&config, format!("version=1\nproviders={{}}\n[server]\napi_url='http://{address}'\ngroup_id='fixture'\nnode_id='home'\ntoken_env='MASH_TEST_API_TOKEN'\n[assistant]\nbase_url='http://{address}'\ntoken_env='MASH_TEST_API_TOKEN'\nmodel='fixture/model'\nreflection_max_tokens=100000\n")).unwrap();
+    std::fs::write(&config, format!("version=1\nproviders={{}}\n[server]\napi_url='http://{address}'\ngroup_id='fixture'\nnode_id='home'\ntoken_env='HOME'\n")).unwrap();
     let paths = mash_app::core::Paths {
         config: Some(config),
         models_dir: None,

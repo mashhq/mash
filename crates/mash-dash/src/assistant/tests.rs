@@ -60,6 +60,49 @@ async fn fixture(assistant: Option<Script>, access: Option<&str>) -> Fixture {
     paced_fixture(assistant, access, std::time::Duration::ZERO).await
 }
 
+/// The stand-in model service, as the Mash service's gateway passes it on:
+/// every request arrives with the machine's credential.
+fn model(
+    script: Script,
+    record: Arc<Mutex<Vec<(String, Value)>>>,
+    pace: std::time::Duration,
+) -> axum::Router {
+    axum::Router::new()
+        .route(
+            "/models",
+            axum::routing::get(|headers: axum::http::HeaderMap| async move {
+                assert_eq!(
+                    headers["authorization"],
+                    crate::tests::service::credential()
+                );
+                axum::Json(json!({"data": [
+                    {"id": "test/model", "name": "Test"},
+                    {"id": "another/model"},
+                    {"id": " "},
+                    {"id": "test/model"},
+                ]}))
+            }),
+        )
+        .route(
+            "/chat/completions",
+            axum::routing::post(
+                move |headers: axum::http::HeaderMap, axum::Json(body): axum::Json<Value>| {
+                    let (status, text) = script(&body);
+                    let token = headers["authorization"].to_str().unwrap().to_owned();
+                    record.lock().unwrap().push((token, body));
+                    async move {
+                        tokio::time::sleep(pace).await;
+                        (
+                            axum::http::StatusCode::from_u16(status).unwrap(),
+                            [("content-type", "text/event-stream")],
+                            text,
+                        )
+                    }
+                },
+            ),
+        )
+}
+
 /// A fixture whose stand-in model service takes `pace` to answer each request.
 async fn paced_fixture(
     assistant: Option<Script>,
@@ -67,7 +110,7 @@ async fn paced_fixture(
     pace: std::time::Duration,
 ) -> Fixture {
     let directory = tempfile::tempdir().unwrap();
-    let history = axum::Router::new().route("/v1/chat", axum::routing::post(
+    let mut history = axum::Router::new().route("/v1/chat", axum::routing::post(
         |axum::Json(input): axum::Json<Value>| async move {
             assert_eq!(input["node_id"], "local");
             let messages = if input["chat_id"] == "busy" { vec![
@@ -85,9 +128,14 @@ async fn paced_fixture(
             }}))
         }
     ));
-    let paths = crate::tests::service::serve(directory.path(), history).await;
     let asked = Arc::new(Mutex::new(Vec::new()));
     let mut tasks = Vec::new();
+    if let Some(script) = assistant.clone() {
+        let model = model(script, asked.clone(), pace);
+        let offered = crate::tests::service::offered("test/model", None, 24_000, Some("low"));
+        history = history.merge(crate::tests::service::gateway(offered, model));
+    }
+    let paths = crate::tests::service::serve(directory.path(), history).await;
     // Settings can only be saved while some agent's history is indexed.
     let path = paths.config.as_ref().unwrap();
     let mut config = std::fs::read_to_string(path)
@@ -98,49 +146,13 @@ async fn paced_fixture(
         "[providers.codex]\nroots = ['{}']\n",
         directory.path().join("codex").display()
     );
-    if let Some(script) = assistant {
-        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
-        // Any variable that is always set stands in for the key.
+    if assistant.is_some() {
+        // The machine's own `[assistant]`, which the service on this computer
+        // is configured from: its key is never sent from here.
         let _ = write!(
             config,
-            "[assistant]\nbase_url = 'http://{}/api/v1/'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'test/model'\nreasoning_effort = 'low'\n",
-            listener.local_addr().unwrap()
+            "[assistant]\nbase_url = 'https://models.example.com/api/v1/'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'test/model'\nreasoning_effort = 'low'\n",
         );
-        let record = asked.clone();
-        let service = axum::Router::new()
-            .route(
-                "/api/v1/models",
-                axum::routing::get(|headers: axum::http::HeaderMap| async move {
-                    assert!(headers.contains_key("authorization"));
-                    axum::Json(json!({"data": [
-                        {"id": "test/model", "name": "Test"},
-                        {"id": "another/model"},
-                        {"id": " "},
-                        {"id": "test/model"},
-                    ]}))
-                }),
-            )
-            .route(
-                "/api/v1/chat/completions",
-                axum::routing::post(
-                    move |headers: axum::http::HeaderMap, axum::Json(body): axum::Json<Value>| {
-                        let (status, text) = script(&body);
-                        let token = headers["authorization"].to_str().unwrap().to_owned();
-                        record.lock().unwrap().push((token, body));
-                        async move {
-                            tokio::time::sleep(pace).await;
-                            (
-                                axum::http::StatusCode::from_u16(status).unwrap(),
-                                [("content-type", "text/event-stream")],
-                                text,
-                            )
-                        }
-                    },
-                ),
-            );
-        tasks.push(tokio::spawn(async move {
-            axum::serve(listener, service).await.unwrap();
-        }));
     }
     std::fs::write(path, config).unwrap();
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -238,11 +250,11 @@ async fn a_question_is_answered_from_lookups_the_model_asks_for_and_nothing_else
     );
     let asked = fixture.asked.lock().unwrap().clone();
     let (token, first) = &asked[0];
-    // The key goes to the model's service and the conversation says which chat is open.
-    assert_eq!(
-        token,
-        &format!("Bearer {}", std::env::var("MASH_TEST_API_TOKEN").unwrap())
-    );
+    // Only the machine's credential goes to the service's gateway, never the
+    // model's key, and the conversation says which chat is open.
+    assert_eq!(token, &crate::tests::service::credential());
+    let key = std::env::var("MASH_TEST_API_TOKEN").unwrap();
+    assert!(asked.iter().all(|(token, _)| !token.contains(&key)));
     assert_eq!(first["model"], "test/model");
     assert_eq!(first["stream"], true);
     assert_eq!(first["tool_choice"], "auto");
@@ -469,9 +481,11 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
                "background": {"on": false, "daily_token_limit": 200_000, "monthly_token_limit": 2_000_000, "idle_minutes": 60,
                               "daily_cost_limit_usd": null, "monthly_cost_limit_usd": null}})
     );
+    // The model is the service's: the node's choice is saved for the service
+    // on this computer, which is configured from it when it next starts.
     for (enabled, status) in [
         (false, json!({"enabled": false, "model": null})),
-        (true, json!({"enabled": true, "model": "another/model"})),
+        (true, json!({"enabled": true, "model": "test/model"})),
     ] {
         let change = json!({
             "revision": current["revision"],
@@ -490,6 +504,7 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
             .unwrap();
         assert_eq!(saved.status(), reqwest::StatusCode::OK);
         current = saved.json().await.unwrap();
+        assert_eq!(current["assistant"]["model"], "another/model");
         // The switch takes effect without a restart.
         let now: Value = reqwest::get(fixture.url())
             .await
@@ -508,7 +523,7 @@ async fn the_assistant_is_switched_off_and_given_another_model_from_settings() {
         // A model can still be chosen while the assistant is off.
         assert!(reqwest::get(&models).await.unwrap().status().is_success());
     }
-    assert_eq!(fixture.asked.lock().unwrap()[0].1["model"], "another/model");
+    assert_eq!(fixture.asked.lock().unwrap()[0].1["model"], "test/model");
     assert_eq!(
         fixture.asked.lock().unwrap()[0].1["reasoning_effort"],
         "low"

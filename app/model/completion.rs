@@ -13,8 +13,12 @@ use rig_core::{
 };
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
+/// Whether requests to `base_url` are built in `OpenRouter`'s dialect: on
+/// its own host, or through the service's gateway for it, which sends them
+/// on unchanged.
 pub(super) fn is_openrouter(base_url: &str) -> bool {
     reqwest::Url::parse(base_url).is_ok_and(|url| url.host_str() == Some("openrouter.ai"))
+        || super::gateway::is_openrouter(base_url)
 }
 
 pub(super) fn model(
@@ -241,6 +245,8 @@ mod tests {
             ("https://openrouter.ai.example.com/v1", false),
             ("https://example.com/openrouter.ai", false),
             ("http://127.0.0.1:1234/v1", false),
+            ("http://127.0.0.1:8787/v1/assistant/openrouter", true),
+            ("http://127.0.0.1:8787/v1/assistant/openai", false),
         ] {
             let assistant: Assistant = serde_json::from_value(serde_json::json!({
                 "base_url": url, "token_env": "KEY", "model": "fixture/model"

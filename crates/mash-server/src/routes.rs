@@ -87,6 +87,17 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .merge(super::annotations::routes())
         .merge(super::topics::routes())
         .merge(super::graph::routes())
+        // The model gateway: what it offers this machine's group, and the
+        // model service's listing and completions, sent on with its key.
+        .api_route("/v1/assistant", get(super::assistant::status))
+        .api_route(
+            "/v1/assistant/{dialect}/models",
+            get(super::assistant::models),
+        )
+        .api_route(
+            "/v1/assistant/{dialect}/chat/completions",
+            post(super::assistant::completions),
+        )
         .api_route("/v1/view", post(view))
         .api_route("/v1/contexts", post(contexts::read))
         .api_route("/v1/query", post(query))

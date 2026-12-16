@@ -1,33 +1,37 @@
-//! Annotation in the service on this computer: when the node's `[assistant]`
-//! sets `annotate = true`, the service annotates this computer's chats with
-//! that same model service, model and key, and with `[assistant.background]`
-//! keeps them annotated by itself within its limits. Both runtimes write the same
-//! strict `[annotation]` table into the server's configuration; they differ
-//! only in the variable the server reads the key from. A service without
-//! containers reads the node's own variable, or the copy saved under Mash's
-//! own directory; a service in containers is given the key as
+//! The node's `[assistant]` in the service on this computer. Whenever the
+//! node has one, the service's `[assistant]` gateway sends the dashboard's
+//! model requests to that same model service, model and key, for this
+//! computer's group and without limits: the dashboard holds no key and asks
+//! the service. When it also sets `annotate = true`, the service annotates
+//! this computer's chats with them, and with `[assistant.background]` keeps
+//! them annotated by itself within its limits. Both runtimes write the same
+//! strict tables into the server's configuration; they differ only in the
+//! variable the server reads the key from. A service without containers
+//! reads the node's own variable, or the copy saved under Mash's own
+//! directory; a service in containers is given the key as
 //! `MASH_ANNOTATION_KEY` from its private settings file, never from its image.
 use super::GROUP;
 use crate::config::Assistant;
 
-/// The variable the server in containers reads the annotation key from.
+/// The variable the server in containers reads the model service's key from.
 pub(super) const CONTAINER_KEY: &str = "MASH_ANNOTATION_KEY";
 
-/// The node's assistant, when it lets the service here annotate with it.
+/// The node's assistant, which the service here uses for every model request
+/// and, when it sets `annotate = true`, to annotate.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Annotating {
+pub struct NodeAssistant {
     pub(super) assistant: Assistant,
 }
 
-impl Annotating {
-    /// From the node's configuration file, when it opted in.
+impl NodeAssistant {
+    /// From the node's configuration file, when it has an `[assistant]`.
     pub fn configured() -> Option<Self> {
         let node = crate::config::load(None).ok()?;
-        Self::from_assistant(node.assistant?)
+        Some(Self::from_assistant(node.assistant?))
     }
 
-    pub(super) fn from_assistant(assistant: Assistant) -> Option<Self> {
-        assistant.annotate.then_some(Self { assistant })
+    pub(super) const fn from_assistant(assistant: Assistant) -> Self {
+        Self { assistant }
     }
 
     /// The key, as Mash's own configuration finds it: the node's variable or
@@ -36,8 +40,8 @@ impl Annotating {
         crate::config::secret(&self.assistant.token_env)
     }
 
-    /// The `[annotation]` table for the server's configuration, with the key
-    /// read from `token_env`.
+    /// The server's `[assistant]` table, and its `[annotation]` table when
+    /// the node opted in, each with the key read from `token_env`.
     pub(super) fn table(&self, token_env: &str) -> String {
         let assistant = &self.assistant;
         let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
@@ -48,6 +52,29 @@ impl Annotating {
             .map_or_else(String::new, |effort| {
                 format!("reasoning_effort = {effort}\n")
             });
+        let reflection = assistant
+            .reflection_model
+            .as_deref()
+            .map_or_else(String::new, |model| {
+                format!("reflection_model = {}\n", text(model))
+            });
+        let gateway = format!(
+            "\n[assistant]\nbase_url = {}\ntoken_env = {}\nmodel = {}\n{reflection}reflection_max_tokens = {}\n{effort}\n[assistant.groups.{GROUP}]\n",
+            text(&assistant.base_url),
+            text(token_env),
+            text(&assistant.model),
+            assistant.reflection_max_tokens(),
+        );
+        if !assistant.annotate {
+            return gateway;
+        }
+        format!("{gateway}{}", self.annotation(token_env, &effort))
+    }
+
+    /// The `[annotation]` table, with the key read from `token_env`.
+    fn annotation(&self, token_env: &str, effort: &str) -> String {
+        let assistant = &self.assistant;
+        let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
         // Background annotation, when the node opted in, with its limits.
         let background = assistant.background.map_or_else(String::new, |background| {
             let dollars = |name: &str, limit: Option<f64>| {
@@ -72,7 +99,7 @@ impl Annotating {
         )
     }
 
-    /// The table a service without containers is configured with: the key
+    /// The tables a service without containers is configured with: the key
     /// from the node's own variable.
     #[cfg(unix)]
     pub(super) fn native_table(&self) -> String {
@@ -80,25 +107,25 @@ impl Annotating {
     }
 }
 
-/// The `[annotation]` table a written server configuration holds, if any.
+/// The `[assistant]` and `[annotation]` tables a written server
+/// configuration holds; `None` for one it cannot read.
 #[cfg(unix)]
-fn written(configuration: &str) -> Option<toml::Value> {
-    configuration
-        .parse::<toml::Table>()
-        .ok()?
-        .remove("annotation")
+fn written(configuration: &str) -> Option<[Option<toml::Value>; 2]> {
+    let mut table = configuration.parse::<toml::Table>().ok()?;
+    Some([table.remove("assistant"), table.remove("annotation")])
 }
 
 /// Whether the server configuration at `path`, which a service without
-/// containers writes each time its owner starts, already annotates as
-/// `wanted` says. A change in the node's `annotate` (or its service, model or
-/// variable) needs the owner started again.
+/// containers writes each time its owner starts, already uses the node's
+/// assistant as `wanted` says. A change in the node's `[assistant]` (its
+/// service, models, variable or `annotate`) needs the owner started again.
 #[cfg(unix)]
-pub(super) fn kept(path: &std::path::Path, wanted: Option<&Annotating>) -> bool {
+pub(super) fn kept(path: &std::path::Path, wanted: Option<&NodeAssistant>) -> bool {
     let Ok(configuration) = std::fs::read_to_string(path) else {
         return false;
     };
-    written(&configuration) == wanted.and_then(|wanted| written(&wanted.native_table()))
+    let wanted = wanted.map_or_else(String::new, NodeAssistant::native_table);
+    written(&configuration).is_some_and(|tables| written(&wanted) == Some(tables))
 }
 
 /// Changes whenever the Compose stack's `server.toml` does: the server's
@@ -107,18 +134,18 @@ pub(super) fn kept(path: &std::path::Path, wanted: Option<&Annotating>) -> bool 
 pub(super) const CONTAINER_REVISION: &str = "MASH_SERVER_REVISION";
 
 /// The Compose stack's `server.toml`: `base` (`deployment/compose`'s), with
-/// the `[annotation]` table when the node opted in; and the lines of the
+/// the node's assistant's tables when it has one; and the lines of the
 /// stack's private settings that go with it: the file's revision, and the
 /// key the server reads, when Mash's own configuration finds one.
-pub(super) fn compose_files(base: &str, annotating: Option<&Annotating>) -> (String, String) {
+pub(super) fn compose_files(base: &str, assistant: Option<&NodeAssistant>) -> (String, String) {
     use std::fmt::Write as _;
-    let server = match annotating {
-        Some(annotating) => format!("{base}{}", annotating.table(CONTAINER_KEY)),
+    let server = match assistant {
+        Some(assistant) => format!("{base}{}", assistant.table(CONTAINER_KEY)),
         None => base.to_owned(),
     };
     let revision = blake3::hash(server.as_bytes()).to_hex();
     let mut settings = format!("{CONTAINER_REVISION}={}\n", &revision[..16]);
-    if let Some(key) = annotating.and_then(Annotating::key) {
+    if let Some(key) = assistant.and_then(NodeAssistant::key) {
         let _ = writeln!(settings, "{CONTAINER_KEY}={key}");
     }
     (server, settings)

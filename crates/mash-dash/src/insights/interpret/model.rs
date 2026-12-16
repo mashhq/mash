@@ -119,8 +119,8 @@ pub(in crate::insights) async fn ask(
     let client = crate::assistant::CLIENT
         .as_ref()
         .map_err(|_| AppError::configuration("The model client is unavailable."))?;
-    let mut response = client
-        .post(assistant.endpoint())
+    let url = assistant.endpoint();
+    let mut response = mash_app::model::gateway::stamp(client.post(&url), &url)
         .bearer_auth(token)
         .timeout(Duration::from_secs(90))
         .json(&Completion {

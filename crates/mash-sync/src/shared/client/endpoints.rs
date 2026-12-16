@@ -38,6 +38,7 @@ pub enum Endpoint {
     Topics,
     GraphNeighbourhood,
     GraphFind,
+    Assistant,
     References,
     View,
     Contexts,
@@ -114,6 +115,7 @@ impl Endpoint {
             Self::Topics => "topics",
             Self::GraphNeighbourhood => "graph/neighbourhood",
             Self::GraphFind => "graph/find",
+            Self::Assistant => "assistant",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -177,6 +179,7 @@ impl Endpoint {
         } else if matches!(
             self,
             Self::AnalyticsRevision
+                | Self::Assistant
                 | Self::AnalyticsSchema
                 | Self::AnalyticsBuilderCatalog
                 | Self::AnalyticsBuilderInspect

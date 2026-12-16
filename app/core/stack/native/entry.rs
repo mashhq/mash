@@ -55,8 +55,8 @@ async fn own(directory: &Path) -> Result<(), AppError> {
         .as_ref()
         .map(|installed| installed.program.as_path());
     let search = super::search::Search::from_settings(&settings)?;
-    // The node's assistant, when it lets this service annotate with it.
-    let annotation = super::super::annotation::Annotating::configured();
+    // The node's assistant, which this service sends model requests to.
+    let annotation = super::super::annotation::NodeAssistant::configured();
     let configuration = super::children::server_config(
         &layout,
         &settings,

@@ -23,6 +23,7 @@ surface without duplicating every request schema.
 | `/v1/archive`, `/v1/archive/import` | Portable canonical export and transactional import |
 | `/v1/events`, `/v1/status`, `/v1/heartbeat` | Bounded change notifications and service state |
 | `/v1/join/*`, `/v1/admin/*` | Machine enrollment and separately authorized administration |
+| `/v1/assistant`, `/v1/assistant/{dialect}/*` | The model gateway: every dashboard model request, sent on with the service's key |
 
 ## Protocol versions
 
@@ -408,6 +409,39 @@ the analytical views are
 are not sent. The dashboard relays these routes at `/api/annotations/*`;
 `/api/annotations/correct` only where it takes the person's decisions (the
 machine itself, or a services configuration), like a memory review.
+
+### Model gateway
+
+Every language-model request of the dashboard's (Mashy, report sections and
+Your month, interpretations, question steps) goes to the service's gateway
+(`crates/mash-server/src/assistant/`) with the machine's credential; the
+service sends it on with the key of its `[assistant]` table, which only the
+service holds. `GET /v1/assistant` (`protocol::assistant::AssistantStatus`)
+says whether the caller's group may use it, with which models, reply
+allowance, reasoning effort and dialect, and the group's spend this month;
+the dashboard builds its `config::Assistant` from it
+(`mash_app::core::assistant::through_service`). `GET
+/v1/assistant/{dialect}/models` passes the model service's listing on, and
+`POST /v1/assistant/{dialect}/chat/completions` forwards one request in the
+upstream's own `OpenAI`-compatible dialect (`openai`, or `openrouter` on its
+host), so the client keeps its orchestration and the body goes on as built.
+The gateway accepts exactly the top-level fields Mash's client sends
+(`assistant/request.rs`), a configured model, at most 200 messages, a 2 MiB
+body, the lookups in `protocol::assistant::LOOKUPS` and the section writer's
+`lookup` and no other, and a reply allowance up to `reflection_max_tokens`
+(at least 16,000); it sets the configured reasoning effort. Before sending
+it holds the body's tokens and the allowance against the group's
+`monthly_token_limit` and, at listed prices, `monthly_cost_limit_usd`, with
+what requests in flight hold, and refuses with 429 when they would pass;
+four requests at most are in flight. A request is sent once, without
+redirects, within a time scaled from its allowance (90 seconds to 21
+minutes); a stream passes through as it arrives (4 MiB at most), and a
+refusal of the model service's passes on with its status. What each reply
+reported (tokens, reasoning tokens, `usage.cost`) is recorded in
+`mash.model_requests` (schema 54), without text and with the machine that
+sent it, whose removal removes its rows; the analytical reader is granted
+none of it. The service on a person's own computer is configured from the
+node's `[assistant]` (`app/core/stack/annotation.rs`).
 
 ### Topics
 

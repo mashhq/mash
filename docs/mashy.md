@@ -94,7 +94,7 @@ with a services configuration. You can also set it up in the configuration
 file: see [the model service and API key instructions](configuration.md#the-dashboard-assistant).
 
 To change the model later, open **settings**, choose a model from that
-service, and select **Save to file**. If the service doesn’t list its models,
+service, select **Save to file**, and run `mash services start`. If the service doesn’t list its models,
 type the name it uses. **Your month's model** beside it writes your months;
 left empty, Mashy's model writes them.
 
@@ -126,8 +126,10 @@ to clear it in place. The conversation stays out of your indexed chat history.
 ## Troubleshoot Mashy
 
 If the Mashy circle is missing, check that `[assistant]` is configured,
-Mashy is enabled, and the API key is set in the environment of the dashboard
-process. If Mashy can’t find a recent conversation, first see whether it
+Mashy is enabled, and the API key is saved, then run `mash services start`:
+the Mash service makes Mashy's requests with the key, and takes up a change
+when it starts. With a shared server, its `[assistant]` table must name your
+group. If Mashy can’t find a recent conversation, first see whether it
 appears in the dashboard’s [chat search](dashboard.md#find-and-read-a-chat).
 
 For more detail on an answer that fails or misses the point, start the

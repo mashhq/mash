@@ -1,21 +1,31 @@
-//! A service in containers annotates as the node asks: its `server.toml`
-//! carries the same strict table the native service writes, its private
-//! settings the key and the file's revision, and nothing of it is left once
-//! the node turns annotation off.
+//! A service in containers uses the node's assistant as the node asks: its
+//! `server.toml` carries the same strict tables the native service writes
+//! (the gateway's `[assistant]` always, `[annotation]` when the node opted
+//! in), its private settings the key and the file's revision, and nothing of
+//! it is left once the node has no assistant.
 use super::super::files::{SETTINGS, prepare, setting};
 use super::super::runtime::Runtime;
 use super::super::tests::Fixture;
-use super::{Annotating, CONTAINER_KEY, CONTAINER_REVISION};
+use super::{CONTAINER_KEY, CONTAINER_REVISION, NodeAssistant};
 
 /// A node that lets the service annotate. Its key's variable is one every
 /// test process has, so Mash's configuration finds a key without one being
 /// set here.
-fn annotating() -> Option<Annotating> {
+fn annotating() -> Option<NodeAssistant> {
     let assistant = toml::from_str(
         "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nannotate = true\n",
     )
     .ok()?;
-    Annotating::from_assistant(assistant)
+    Some(NodeAssistant::from_assistant(assistant))
+}
+
+/// A node whose assistant the service uses for model requests only.
+fn assisting() -> Option<NodeAssistant> {
+    let assistant = toml::from_str(
+        "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/chat'\nreflection_model = 'example/writer'\nreasoning_effort = 'low'\n",
+    )
+    .ok()?;
+    Some(NodeAssistant::from_assistant(assistant))
 }
 
 #[tokio::test]
@@ -42,6 +52,10 @@ async fn a_service_in_containers_is_told_to_annotate_and_given_the_key_by_name()
     assert_eq!(annotation.token_env, CONTAINER_KEY);
     assert_eq!(annotation.model, "example/model");
     assert!(annotation.group("personal").is_some());
+    let gateway = configured.assistant.unwrap();
+    assert_eq!(gateway.token_env, CONTAINER_KEY);
+    assert_eq!(gateway.model, "example/model");
+    assert!(gateway.group("personal").is_some());
     let settings = read(SETTINGS);
     let home = std::env::var("HOME").unwrap();
     assert_eq!(setting(&settings, CONTAINER_KEY), Some(home.as_str()));
@@ -91,7 +105,7 @@ fn background_annotation_reaches_both_runtimes_with_its_limits() {
         "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nannotate = true\n[background]\ndaily_token_limit = 40000\nmonthly_token_limit = 800000\nidle_minutes = 45\n",
     )
     .unwrap();
-    let annotating = Annotating::from_assistant(assistant).unwrap();
+    let annotating = NodeAssistant::from_assistant(assistant);
     let (server, _) = super::compose_files("version = 1\n", Some(&annotating));
     let native = annotating.native_table();
     for table in [server.trim_start_matches("version = 1\n"), native.as_str()] {
@@ -113,6 +127,37 @@ fn background_annotation_reaches_both_runtimes_with_its_limits() {
     assert!(!plain.native_table().contains("background"));
 }
 
-fn annotating_without_background() -> Annotating {
+fn annotating_without_background() -> NodeAssistant {
     annotating().unwrap()
+}
+
+/// A node with an assistant but no opt-in to annotation: the service in
+/// containers gets the gateway's table and the key, and no `[annotation]`.
+#[tokio::test]
+async fn a_service_in_containers_makes_the_nodes_model_requests_with_the_key_by_name() {
+    let mut fixture = Fixture::new(&["docker"], "none");
+    fixture.host.annotation = assisting;
+    let version = env!("CARGO_PKG_VERSION");
+    prepare(&fixture.host, version, Some(Runtime::Docker))
+        .await
+        .unwrap();
+    let read = |name: &str| std::fs::read_to_string(fixture.host.directory.join(name)).unwrap();
+    let configured: crate::shared::server::configuration::Configuration =
+        toml::from_str(&read("server.toml")).unwrap();
+    assert!(configured.annotation.is_none());
+    let gateway = configured.assistant.unwrap();
+    assert_eq!(gateway.base_url, "https://models.example.com/v1");
+    assert_eq!(gateway.token_env, CONTAINER_KEY);
+    assert_eq!(gateway.model, "example/chat");
+    assert_eq!(gateway.reflection_model(), "example/writer");
+    assert_eq!(gateway.reflection_max_tokens, 24_000);
+    assert_eq!(
+        gateway.reasoning_effort,
+        Some(crate::config::ReasoningEffort::Low)
+    );
+    let limits = gateway.group("personal").unwrap();
+    assert!(limits.monthly_token_limit.is_none() && limits.monthly_cost_limit_usd.is_none());
+    let home = std::env::var("HOME").unwrap();
+    assert_eq!(setting(&read(SETTINGS), CONTAINER_KEY), Some(home.as_str()));
+    assert!(!read("compose.yaml").contains(&home));
 }

@@ -21,6 +21,10 @@ pub mod topic_history {
 pub mod annotation_history {
     pub use mash_sync::history::{Decided, PlanRow, RunRow, RunTotals, Wanted};
 }
+/// What the service's model gateway records of each request it forwards.
+pub mod model_history {
+    pub use mash_sync::history::{ModelRequest, RunTotals};
+}
 
 // View materialization, retrieval models, policies and query-oriented views.
 pub use mash_storage::chat_catalog;

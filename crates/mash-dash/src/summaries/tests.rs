@@ -150,10 +150,12 @@ fn good(numbers: &[usize]) -> String {
 fn model(mode: Mode, calls: Arc<AtomicUsize>, asked: Arc<Mutex<Vec<Value>>>) -> Router {
     Router::new().route(
         "/chat/completions",
-        post(move |Json(body): Json<Value>| {
+        post(move |headers: axum::http::HeaderMap, Json(body): Json<Value>| {
             let calls = calls.clone();
             let asked = asked.clone();
             async move {
+                // Only the machine's credential reaches the service's gateway.
+                assert_eq!(headers["authorization"], crate::tests::service::credential());
                 let call = calls.fetch_add(1, Ordering::SeqCst);
                 let input: Value =
                     serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
@@ -194,14 +196,18 @@ async fn fixture(mode: Mode, enabled: bool) -> Fixture {
     let calls = Arc::new(AtomicUsize::new(0));
     let asked = Arc::new(Mutex::new(Vec::new()));
     let kept = Arc::new(Mutex::new(None));
-    let service = model(mode, calls.clone(), asked.clone()).merge(history(kept.clone()));
+    let offered =
+        crate::tests::service::offered("fixture/chat", Some("fixture/model"), 24_000, None);
+    let service =
+        crate::tests::service::gateway(offered, model(mode, calls.clone(), asked.clone()))
+            .merge(history(kept.clone()));
     let task = tokio::spawn(async move { axum::serve(listener, service).await.unwrap() });
     let config = directory.path().join("config.toml");
     std::fs::write(
         &config,
         format!(
             "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n\
-             [assistant]\nbase_url = 'http://{address}'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/chat'\nreflection_model = 'fixture/model'\nenabled = {enabled}\n"
+             [assistant]\nbase_url = 'https://models.example.com/v1'\ntoken_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/chat'\nreflection_model = 'fixture/model'\nenabled = {enabled}\n"
         ),
     )
     .unwrap();

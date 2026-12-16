@@ -231,8 +231,9 @@ pub(super) async fn prepare(
                 format_args!("MASH_MODELS_DIR={}\n", models.display()),
             );
         }
-        // The server in containers annotates when the node opted in; its
-        // configuration and settings say so, and change when that does.
+        // The server in containers uses the node's assistant when it has one
+        // and annotates when the node opted in; its configuration and
+        // settings say so, and change when that does.
         let (server, annotation) =
             super::annotation::compose_files(SERVER_TOML, annotating().as_ref());
         if !native {

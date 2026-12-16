@@ -53,7 +53,7 @@ fn configure(fixture: &Fixture) -> (crate::insights::documents::Page, String) {
         b"\n[decisions]\nservice='typesafe'\nmodel='jev-latest'\ntoken_env='MASH_TEST_API_TOKEN'\nmax_prompts_per_month=100\n"
     ).unwrap();
     let config = mash_app::config::load(Some(path)).unwrap();
-    let endpoint = format!("{}/decide", config.assistant.unwrap().base_url);
+    let endpoint = format!("{}/decide", config.shared.unwrap().api_url);
     let mut page = page();
     page.data.context.source_revision = "snapshot".into();
     page.data.context.friction = None;

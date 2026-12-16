@@ -157,6 +157,7 @@ impl Service {
                 configuration::Usage::default(),
             ),
             annotations,
+            assistant: crate::assistant::Gateway::default(),
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

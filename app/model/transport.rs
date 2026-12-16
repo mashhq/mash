@@ -35,6 +35,8 @@ struct Body {
 
 #[derive(serde::Deserialize)]
 struct Usage {
+    prompt_tokens: Option<u64>,
+    completion_tokens: Option<u64>,
     cost: Option<f64>,
     completion_tokens_details: Option<Details>,
 }
@@ -44,15 +46,33 @@ struct Details {
     reasoning_tokens: Option<u64>,
 }
 
+/// What a reply reports of its exchange: its tokens and its accounting.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Reported {
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+    pub accounting: Accounting,
+}
+
+/// What a reply's body, or one `data:` frame of a streamed reply, reports
+/// in its `usage`, when it has any.
+pub fn reported(body: &[u8]) -> Option<Reported> {
+    let usage = serde_json::from_slice::<Body>(body).ok()?.usage?;
+    Some(Reported {
+        input_tokens: usage.prompt_tokens,
+        output_tokens: usage.completion_tokens,
+        accounting: Accounting {
+            charged_usd: usage.cost.filter(|cost| cost.is_finite() && *cost >= 0.0),
+            reasoning_tokens: usage
+                .completion_tokens_details
+                .and_then(|details| details.reasoning_tokens),
+        },
+    })
+}
+
 /// The accounting in a reply's body, when it has any.
 fn accounting(body: &[u8]) -> Option<Accounting> {
-    let usage = serde_json::from_slice::<Body>(body).ok()?.usage?;
-    Some(Accounting {
-        charged_usd: usage.cost.filter(|cost| cost.is_finite() && *cost >= 0.0),
-        reasoning_tokens: usage
-            .completion_tokens_details
-            .and_then(|details| details.reasoning_tokens),
-    })
+    reported(body).map(|reported| reported.accounting)
 }
 
 fn too_large() -> Error {
@@ -107,12 +127,14 @@ impl HttpClientExt for Transport {
                 "model request exceeded its size limit",
             )));
         }
-        let mut response = self
+        let url = parts.uri.to_string();
+        let request = self
             .client
-            .request(parts.method, parts.uri.to_string())
+            .request(parts.method, &url)
             .headers(parts.headers)
             .timeout(self.timeout)
-            .body(body)
+            .body(body);
+        let mut response = super::gateway::stamp(request, &url)
             .send()
             .await
             .map_err(Error::transient)?;
@@ -175,6 +197,12 @@ mod tests {
             Some(Accounting::default())
         );
         assert_eq!(accounting(br#"{"choices":[]}"#), None);
+        let frame =
+            reported(br#"{"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":3}}"#);
+        assert_eq!(
+            frame.map(|frame| (frame.input_tokens, frame.output_tokens)),
+            Some((Some(12), Some(3)))
+        );
         assert_eq!(accounting(b"not json"), None);
     }
 

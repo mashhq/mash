@@ -28,6 +28,8 @@ pub use head::{Head, node_identity, now, token};
 mod ingestion;
 mod interpretation;
 mod locks;
+mod model_requests;
+pub use model_requests::ModelRequest;
 mod projects;
 mod reading;
 mod records;

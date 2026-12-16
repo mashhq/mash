@@ -7,6 +7,7 @@ use tokio::sync::{Semaphore, SemaphorePermit};
 pub mod analytics;
 pub mod annotations;
 pub mod archive;
+pub mod assistant;
 mod body;
 pub mod caller;
 mod contexts;

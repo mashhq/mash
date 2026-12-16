@@ -140,27 +140,28 @@ pub(super) fn permit(state: &Dash) -> Result<tokio::sync::SemaphorePermit<'_>, A
     })
 }
 
-/// The configuration with Mashy's model service and key, when Mashy is on.
+/// The configuration with Mashy's model, as the Mash service offers it, and
+/// this machine's credential for the service's gateway, when Mashy is on.
+/// The model's key is the service's alone.
 pub(crate) async fn assistant(
     state: &Dash,
 ) -> Result<(config::ResolvedConfig, config::Assistant, String), AppError> {
     let path = state.paths.config.clone();
-    tokio::task::spawn_blocking(move || {
-        let configuration = config::load(path.as_deref())?;
-        let assistant = configuration
-            .assistant
-            .clone()
-            .filter(|assistant| assistant.enabled)
-            .ok_or_else(|| {
-                AppError::configuration("Enable Mashy and configure your own model API key first.")
-            })?;
-        let token = assistant
-            .token()
-            .ok_or_else(|| AppError::configuration("Set the configured Mashy API key first."))?;
-        Ok::<_, AppError>((configuration, assistant, token))
-    })
-    .await
-    .map_err(|_| AppError::internal("load analytical assistant configuration"))?
+    let configuration = tokio::task::spawn_blocking(move || config::load(path.as_deref()))
+        .await
+        .map_err(|_| AppError::internal("load analytical assistant configuration"))??;
+    let assistant = mash_app::core::assistant::through_service(&configuration)
+        .await?
+        .filter(|assistant| assistant.enabled)
+        .ok_or_else(|| {
+            AppError::configuration(
+                "Enable Mashy, and give the Mash service an [assistant] table naming your model service and this group.",
+            )
+        })?;
+    let token = assistant.token().ok_or_else(|| {
+        AppError::configuration("Set this machine's Mash service credential first.")
+    })?;
+    Ok((configuration, assistant, token))
 }
 
 fn validate(request: &Request) -> Result<(), AppError> {

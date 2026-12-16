@@ -2116,6 +2116,125 @@
         ],
         "type": "string"
       },
+      "AssistantSpend": {
+        "description": "What a group's model requests spent this month, and its limits.",
+        "properties": {
+          "cost_estimated": {
+            "description": "Whether any of it is an estimate.",
+            "type": "boolean"
+          },
+          "cost_limit_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "cost_usd": {
+            "description": "Dollars: charged where the service reported it, else estimated from\nits listed prices.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "input_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "token_limit": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "input_tokens",
+          "output_tokens",
+          "cost_estimated"
+        ],
+        "type": "object"
+      },
+      "AssistantStatus": {
+        "description": "Whether the service makes model requests for this machine's group, with\nwhich models, and what the group spent through it this month (UTC).",
+        "properties": {
+          "dialect": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Dialect"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "enabled": {
+            "description": "Configured for this group, with its key present.",
+            "type": "boolean"
+          },
+          "model": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "month": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AssistantSpend"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reasoning_effort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReasoningEffort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "reflection_max_tokens": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "reflection_model": {
+            "description": "The model that writes reflections: its own, else `model`.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "unavailable": {
+            "description": "Why the service makes no requests for this group, when it does not.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "enabled"
+        ],
+        "type": "object"
+      },
       "AttachmentRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4980,6 +5099,21 @@
               "state"
             ],
             "type": "object"
+          }
+        ]
+      },
+      "Dialect": {
+        "description": "The upstream's dialect, as the gateway's address names it: requests to\n`/v1/assistant/{dialect}` are built for that dialect and forwarded as\nthey are.",
+        "oneOf": [
+          {
+            "const": "openai",
+            "description": "Any `OpenAI`-compatible service.",
+            "type": "string"
+          },
+          {
+            "const": "openrouter",
+            "description": "`OpenRouter`, which takes its own provider routing settings.",
+            "type": "string"
           }
         ]
       },
@@ -8886,6 +9020,16 @@
         },
         "type": "object"
       },
+      "ReasoningEffort": {
+        "description": "Portable effort levels understood by compatible model services.",
+        "enum": [
+          "none",
+          "low",
+          "medium",
+          "high"
+        ],
+        "type": "string"
+      },
       "Recalled": {
         "additionalProperties": false,
         "description": "A chat whose reads of records are wanted, by its ID and machine.",
@@ -10319,6 +10463,19 @@
       },
       "Role": {
         "type": "string"
+      },
+      "Route": {
+        "description": "The dialect a gateway route names.",
+        "properties": {
+          "dialect": {
+            "description": "`openai` or `openrouter`: the configured model service's.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dialect"
+        ],
+        "type": "object"
       },
       "RunState": {
         "description": "Where a run is.",
@@ -13422,6 +13579,56 @@
             "description": ""
           }
         }
+      }
+    },
+    "/v1/assistant": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantStatus"
+                }
+              }
+            },
+            "description": "Whether the service makes model requests for this machine's group, with\nwhich models, and what the group spent through it this month (UTC)."
+          }
+        }
+      }
+    },
+    "/v1/assistant/{dialect}/chat/completions": {
+      "post": {
+        "parameters": [
+          {
+            "description": "`openai` or `openrouter`: the configured model service's.",
+            "in": "path",
+            "name": "dialect",
+            "required": true,
+            "schema": {
+              "description": "`openai` or `openrouter`: the configured model service's.",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ]
+      }
+    },
+    "/v1/assistant/{dialect}/models": {
+      "get": {
+        "parameters": [
+          {
+            "description": "`openai` or `openrouter`: the configured model service's.",
+            "in": "path",
+            "name": "dialect",
+            "required": true,
+            "schema": {
+              "description": "`openai` or `openrouter`: the configured model service's.",
+              "type": "string"
+            },
+            "style": "simple"
+          }
+        ]
       }
     },
     "/v1/attachment": {

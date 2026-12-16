@@ -113,6 +113,40 @@ pub(crate) fn routes() -> Router {
         }))
 }
 
+/// What the stand-in service says of its model gateway: on for this group,
+/// with `model` for chat and `reflection` for reflections, in the dialect of
+/// any `OpenAI`-compatible service.
+pub(crate) fn offered(
+    model: &str,
+    reflection: Option<&str>,
+    tokens: u32,
+    effort: Option<&str>,
+) -> Value {
+    json!({"enabled": true, "model": model, "reflection_model": reflection.unwrap_or(model),
+        "reflection_max_tokens": tokens, "reasoning_effort": effort, "dialect": "openai",
+        "month": {"input_tokens": 0, "output_tokens": 0, "cost_estimated": false}})
+}
+
+/// The stand-in service's gateway: `status` at `/v1/assistant`, and the
+/// stand-in model service's `routes` beneath `/v1/assistant/openai`, as the
+/// service forwards them.
+pub(crate) fn gateway(status: Value, routes: Router) -> Router {
+    Router::new()
+        .route(
+            "/v1/assistant",
+            get(move || {
+                let status = status.clone();
+                async move { Json(status) }
+            }),
+        )
+        .nest("/v1/assistant/openai", routes)
+}
+
+/// The machine credential the stand-in services' configurations name.
+pub(crate) fn credential() -> String {
+    format!("Bearer {}", std::env::var("HOME").unwrap())
+}
+
 /// One project with an earlier address and a folder joined by hand.
 pub(crate) fn projects() -> Value {
     json!({"projects":[{"key":"github.com/acme/atlas","name":"Atlas","colour":"chart-2","icon":"rocket",

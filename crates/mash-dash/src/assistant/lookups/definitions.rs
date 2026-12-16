@@ -3,22 +3,9 @@
 use super::super::{Definition, Tool};
 use serde_json::{Value, json};
 
-/// Every lookup's name, in the order the model is offered them.
-pub(in crate::assistant) const NAMES: [&str; 13] = [
-    "search",
-    "chats",
-    "activity",
-    "read_chat",
-    "read_message",
-    "status",
-    "docs",
-    "memories",
-    "notes",
-    "chapter_notes",
-    "time",
-    "coverage",
-    "ask",
-];
+/// Every lookup's name, in the order the model is offered them: the list the
+/// service's gateway holds every request to.
+pub(in crate::assistant) const NAMES: [&str; 13] = mash_app::shared::protocol::assistant::LOOKUPS;
 
 /// One lookup the model may ask for.
 fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Tool {

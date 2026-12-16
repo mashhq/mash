@@ -161,10 +161,15 @@ work and failures.
 [Mashy](mashy.md) is an optional chat in the corner of the dashboard.
 It answers questions about your history, and writes
 [your month](insights.md#your-month) in Insights, using a model service and
-API key you provide. The simplest way to set it up is from the dashboard’s **settings**,
-which writes the table below and saves the key for you. To set it up by hand,
-add the service to your Mash configuration and set the environment variable
-that holds your API key.
+API key you provide. The Mash service makes every model request with that
+key; the dashboard asks the service with this computer's own credential and
+never holds the key. The simplest way to set it up is from the dashboard’s
+**settings**, which writes the table below and saves the key for you, then
+`mash services start`, which configures the service on this computer from it.
+To set it up by hand, add the service to your Mash configuration, set the
+environment variable that holds your API key, and run `mash services start`.
+With a [shared server](../deployment/compose/README.md#mashy), its operator
+configures the model service instead, in the server's own `[assistant]` table.
 
 ```toml
 [assistant]
@@ -180,16 +185,20 @@ streaming.
 
 - `base_url` is the API's base; requests go to `chat/completions` beneath it.
   It must use HTTPS, or HTTP on loopback.
-- `token_env` names the variable that holds the API key. Set it for the
-  process that runs `mash dash`, or keep the key in `~/.mash/node.env`, one
-  `NAME=key` line, readable only by you; a key entered in **settings** is
-  saved there. A variable that is set wins over the saved key.
+- `token_env` names the variable that holds the API key. Keep the key in
+  `~/.mash/node.env`, one `NAME=key` line, readable only by you, where the
+  Mash service on this computer finds it; a key entered in **settings** is
+  saved there. A variable that is set when `mash services start` runs wins
+  over the saved key. A service in containers is given the key in its private
+  settings file, `~/.mash/service/.env`.
 - `model` is the model's name as that service knows it.
 - `reflection_model` (optional) is the model that writes your months, when it
   should be another, usually stronger, one than chat. Left out, `model`
   writes them.
-- `enabled = false` switches Mashy off while keeping the rest of the table.
-  It is on when the line is left out.
+- `enabled = false` switches Mashy off on this computer while keeping the
+  rest of the table. It is on when the line is left out, and takes effect at
+  once. A change to any other line takes effect when `mash services start`
+  next runs.
 - `annotate = true` (optional) lets the Mash service on this computer
   [annotate chats](insights.md#annotate-chats) with this same service, model
   and key when you start a run. It is separate from Mashy: annotation sends

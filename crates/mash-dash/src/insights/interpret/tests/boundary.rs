@@ -48,7 +48,9 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
         "/chat/completions",
         axum::routing::post(
             move |headers: axum::http::HeaderMap, axum::Json(body): axum::Json<Value>| {
-                assert!(headers.contains_key("authorization"));
+                // The service's gateway gets the machine's credential, never
+                // the model's key.
+                assert_eq!(headers["authorization"], crate::tests::service::credential());
                 count.fetch_add(1, Ordering::SeqCst);
                 *capture.lock().unwrap() = Some(body.clone());
                 let response = model_reply(&body);
@@ -90,7 +92,8 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
             },
         ),
     );
-    let service = analytics(service, revision);
+    let offered = crate::tests::service::offered("fixture/model", None, 24_000, None);
+    let service = analytics(crate::tests::service::gateway(offered, service), revision);
     let task = tokio::spawn(async move {
         axum::serve(listener, service).await.unwrap();
     });
@@ -98,7 +101,7 @@ async fn fixture(mode: ReplyMode, enabled: bool) -> Fixture {
     std::fs::write(
         &config,
         format!(
-            "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n[assistant]\nbase_url = 'http://{address}'\n\
+            "version = 1\n[providers]\n[server]\ngroup_id='fixture'\nnode_id='home'\napi_url='http://{address}'\ntoken_env='HOME'\n[assistant]\nbase_url = 'https://models.example.com/v1'\n\
              token_env = 'MASH_TEST_API_TOKEN'\nmodel = 'fixture/model'\nenabled = {enabled}\n"
         ),
     )

@@ -8,9 +8,11 @@ use std::net::SocketAddr;
 use std::path::Path;
 
 mod annotation;
+mod assistant;
 mod insights;
 mod usage;
 pub use annotation::{Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, GroupAnnotation};
+pub use assistant::{Assistant, GroupAssistant};
 pub use usage::Usage;
 
 #[derive(Deserialize)]
@@ -123,6 +125,9 @@ pub struct Configuration {
     /// The model service chats are annotated with, for the groups that opted in.
     #[serde(default)]
     pub annotation: Option<Annotation>,
+    /// The model service the gateway sends the dashboard's requests to.
+    #[serde(default)]
+    pub assistant: Option<Assistant>,
     nodes: Vec<AuthorizedNode>,
     /// Machines added with join strings, read from the file beside this one.
     #[serde(skip)]
@@ -261,6 +266,9 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.usage.validate()?;
     if let Some(annotation) = &config.annotation {
         annotation.validate()?;
+    }
+    if let Some(assistant) = &config.assistant {
+        assistant.validate()?;
     }
     for (group, policy) in &config.views.query.groups {
         crate::config::validate_identifier(group, "group_id")?;

@@ -93,9 +93,8 @@ pub async fn cached(base_url: &str, token: &str, model: &str) -> Option<Pricing>
 pub async fn fetch(base_url: &str, token: &str, model: &str) -> Option<Pricing> {
     let client = super::CLIENT.as_ref().ok()?;
     let url = format!("{}/models", base_url.trim_end_matches('/'));
-    let mut response = client
-        .get(url)
-        .bearer_auth(token)
+    let request = client.get(&url).bearer_auth(token);
+    let mut response = super::gateway::stamp(request, &url)
         .timeout(DEADLINE)
         .send()
         .await

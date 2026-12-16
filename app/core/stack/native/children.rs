@@ -1,7 +1,7 @@
 //! What each program of a service without containers is given: the same
 //! settings the Compose file passes its containers, with loopback addresses
 //! in place of container names. Credentials go through the environment.
-use super::super::annotation::Annotating;
+use super::super::annotation::NodeAssistant;
 use super::super::files::{INSIGHTS_PORT, INSIGHTS_TOKEN, NATIVE_PORTS, setting};
 use super::super::{GROUP, NODE, TOKEN};
 use super::layout::Layout;
@@ -55,15 +55,16 @@ pub(super) const PYTHON_VARIABLES: &[&str] = &["PYTHON", "VIRTUAL_ENV", "PIP_", 
 /// The server's configuration: `deployment/compose/server.toml` with the
 /// service's own address and data directory. With `insights` it names the
 /// Insights runtime and the token that runtime asks for. With `annotation`,
-/// the node's `[assistant]` that set `annotate = true`, the service annotates
-/// this computer's chats with that same service, model and key, as the
-/// Compose stack's does (`super::super::annotation`).
+/// the node's `[assistant]`, the service's gateway sends every model request
+/// to that same service, model and key, and with its `annotate = true` the
+/// service annotates this computer's chats with them, as the Compose stack's
+/// does (`super::super::annotation`).
 pub(super) fn server_config(
     layout: &Layout,
     settings: &str,
     insights: bool,
     search: &Search,
-    annotation: Option<&Annotating>,
+    annotation: Option<&NodeAssistant>,
 ) -> Result<String, AppError> {
     let address = required(settings, "MASH_BIND_ADDRESS")?;
     let listen = format!("{address}:{}", port(settings, "MASH_PORT")?);
@@ -84,7 +85,7 @@ pub(super) fn server_config(
     } else {
         ""
     };
-    let annotation = annotation.map_or_else(String::new, Annotating::native_table);
+    let annotation = annotation.map_or_else(String::new, NodeAssistant::native_table);
     Ok(format!(
         "# Written by the Mash service each time it starts.\n\
          version = 1\n\

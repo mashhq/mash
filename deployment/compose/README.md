@@ -194,6 +194,35 @@ runtime accepts any request that reaches it, so never publish its port.
 The image has no BERTopic. Theme discovery with BERTopic needs a local runtime
 installed with that extra.
 
+## Mashy
+
+The dashboard's assistant, [Mashy](../../docs/mashy.md), makes every model
+request through the server, which adds its own key: machines hold only their
+own credential. It is off until `server.toml` has an `[assistant]` table
+naming the model service, its models and each group whose machines may use
+it, with optional monthly limits. The container reads the key from
+`MASH_ANNOTATION_KEY`, as for annotation:
+
+```toml
+[assistant]
+base_url = "https://openrouter.ai/api/v1"
+token_env = "MASH_ANNOTATION_KEY"
+model = "provider/chat-model"
+reflection_model = "provider/stronger-model"  # optional; writes Your month
+reflection_max_tokens = 24000                # optional, the default
+reasoning_effort = "low"                     # optional; set on every request
+
+[assistant.groups.personal]
+monthly_token_limit = 5000000   # optional; tokens a UTC month, all machines together
+monthly_cost_limit_usd = 20.00  # optional; at the service's listed prices
+```
+
+The server forwards only the requests Mash makes, with Mash's read-only
+lookups, to the models named here, and refuses one that could pass a limit
+before sending it. Run `./install.sh` again after changing it. For the
+service `mash services start` runs, the node's `[assistant]` writes this
+table for you, without limits.
+
 ## Annotation
 
 [Annotation](../../docs/insights.md#annotate-chats) sends chats' dialogue to a

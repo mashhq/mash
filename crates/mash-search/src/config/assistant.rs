@@ -1,7 +1,9 @@
-//! The model behind the dashboard's assistant. There is none unless the
-//! configuration names one: Mash calls a language model only through the
-//! service this names, for Mashy, for annotation the person starts and, when
-//! `background` opts in, for annotation within its limits.
+//! The model behind the dashboard's assistant, as the node names it. The Mash
+//! service makes every model request with its own key: the service on this
+//! computer is configured from this table (its gateway, and annotation when
+//! `annotate` opts in, within `background`'s limits when that opts in too),
+//! and the dashboard asks the service, sending only the machine's credential.
+//! Here `enabled` still switches Mashy off for this machine.
 use crate::AppError;
 use serde::{Deserialize, Serialize};
 

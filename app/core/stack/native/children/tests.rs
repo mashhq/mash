@@ -296,12 +296,12 @@ fn the_insights_runtime_gets_what_its_image_sets() {
     assert_eq!(native[1], "127.0.0.1:8999");
 }
 
-fn annotating() -> Annotating {
+fn annotating() -> NodeAssistant {
     let assistant: crate::config::Assistant = toml::from_str(
         "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n",
     )
     .unwrap();
-    Annotating::from_assistant(assistant).unwrap()
+    NodeAssistant::from_assistant(assistant)
 }
 
 #[test]
@@ -317,11 +317,20 @@ fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
     assert_eq!(annotation.token_env, "MASH_ASSISTANT_KEY");
     assert_eq!(annotation.model, "example/model");
     assert!(annotation.group(GROUP).is_some());
-    // Without the opt-in the service annotates nothing.
+    // Its model requests go through the service's gateway with the same key.
+    let gateway = parsed.assistant.unwrap();
+    assert_eq!(gateway.base_url, "https://openrouter.ai/api/v1");
+    assert_eq!(gateway.token_env, "MASH_ASSISTANT_KEY");
+    assert_eq!(
+        gateway.reasoning_effort,
+        Some(crate::config::ReasoningEffort::Low)
+    );
+    assert!(gateway.group(GROUP).is_some());
+    // Without an assistant the service annotates nothing and has no gateway.
     let plain: crate::shared::server::configuration::Configuration =
         toml::from_str(&server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap())
             .unwrap();
-    assert!(plain.annotation.is_none());
+    assert!(plain.annotation.is_none() && plain.assistant.is_none());
 }
 
 #[test]
@@ -338,9 +347,11 @@ fn the_server_annotates_alike_in_containers_and_natively() {
     let compose: toml::Table = compose.parse().unwrap();
     // The same table, but for the variable the key is read from: the
     // container is given it under its own name.
-    let mut expected = native["annotation"].clone();
-    expected["token_env"] = toml::Value::String("MASH_ANNOTATION_KEY".into());
-    assert_eq!(compose["annotation"], expected);
+    for table in ["annotation", "assistant"] {
+        let mut expected = native[table].clone();
+        expected["token_env"] = toml::Value::String("MASH_ANNOTATION_KEY".into());
+        assert_eq!(compose[table], expected, "{table}");
+    }
     let checked: crate::shared::server::configuration::Configuration =
         toml::from_str(&toml::to_string(&compose).unwrap()).unwrap();
     assert!(checked.annotation.unwrap().group(GROUP).is_some());
@@ -375,4 +386,17 @@ fn the_server_annotates_alike_in_containers_and_natively() {
         Some(&annotating)
     ));
     assert!(!super::super::super::annotation::kept(&path, None));
+    // Turning annotation off, or choosing another model, changes the file
+    // the owner was started with, so it is started again.
+    let mut unannotated = annotating.assistant.clone();
+    unannotated.annotate = false;
+    let mut other = annotating.assistant.clone();
+    other.model = "example/other".into();
+    for changed in [unannotated, other] {
+        let changed = NodeAssistant::from_assistant(changed);
+        assert!(!super::super::super::annotation::kept(
+            &path,
+            Some(&changed)
+        ));
+    }
 }

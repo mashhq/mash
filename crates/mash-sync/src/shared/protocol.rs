@@ -1,6 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub mod annotations;
 pub mod archive;
+pub mod assistant;
 pub mod chapters;
 pub mod coverage;
 pub mod graph;
