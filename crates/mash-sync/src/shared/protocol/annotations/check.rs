@@ -40,6 +40,15 @@ impl<'a> Dialogue<'a> {
                 .collect(),
         }
     }
+
+    /// The dialogue of `lines` as they were read.
+    pub fn of(lines: &'a [super::Line]) -> Self {
+        Self::new(
+            lines
+                .iter()
+                .map(|line| (line.message_id.as_str(), line.by, line.text.as_str())),
+        )
+    }
 }
 
 /// Every problem with `facts`, one a line, each naming its field as

@@ -340,7 +340,9 @@ impl Planned {
                     written.min(size.write * count(CHAPTER_BUDGET)) + size.write * overheads.0,
                 );
                 let notes_out = size.write * replies.0;
-                let chat_in = input_tokens(chapters * NOTE_CHARACTERS + overheads.1);
+                let chat_in = input_tokens(
+                    chapters * NOTE_CHARACTERS + 2 * writer::ending::CHARACTERS + overheads.1,
+                );
                 let chat_out = replies.1;
                 estimate.chapters += size.write;
                 estimate.chapters_kept += size.kept;

@@ -78,8 +78,10 @@ pub fn check_note(items: &[NoteItem], dialogue: &Dialogue<'_>) -> Vec<String> {
 /// friction moment or choice is one chapter item as it was written; goal,
 /// outcome and topics rest on any chapter items (an outcome may show in a
 /// snag, a topic in a choice), a goal first on one citing the person or a
-/// prompt; one goal and one outcome.
-pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
+/// prompt; one goal and one outcome. An outcome may instead cite a line of
+/// the chat's `ending` the chat pass was shown, with its own words, and rest
+/// on items besides or none.
+pub fn check_chain(facts: &[Fact], notes: &[ChapterNote], ending: &Dialogue<'_>) -> Vec<String> {
     let items: HashMap<String, &NoteItem> = notes
         .iter()
         .flat_map(|note| {
@@ -94,6 +96,10 @@ pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
         let field = format!("facts[{index}]");
         if let Claim::Topic { phrase } = &fact.claim {
             problems.extend(topic_problem(&field, phrase));
+        }
+        if let Some(own) = cited_in_ending(&field, fact, &items, ending) {
+            problems.extend(own);
+            continue;
         }
         let Some(first) = fact.sources.first() else {
             problems.push(format!("{field}: name the chapter items it rests on."));
@@ -169,6 +175,40 @@ pub fn check_chain(facts: &[Fact], notes: &[ChapterNote]) -> Vec<String> {
         }
     }
     problems
+}
+
+/// For an outcome cited in the ending rather than at its first item, every
+/// problem with it: its words in the ending's line, items it also rests on
+/// and its statement.
+fn cited_in_ending(
+    field: &str,
+    fact: &Fact,
+    items: &HashMap<String, &NoteItem>,
+    ending: &Dialogue<'_>,
+) -> Option<Vec<String>> {
+    let own = matches!(fact.claim, Claim::Outcome { .. })
+        && fact
+            .sources
+            .first()
+            .and_then(|first| items.get(first))
+            .is_none_or(|head| head.message_id != fact.message_id || head.quote != fact.quote);
+    if !own {
+        return None;
+    }
+    let mut problems: Vec<String> = check_citation(field, fact, ending).into_iter().collect();
+    for source in &fact.sources {
+        if !items.contains_key(source) {
+            problems.push(format!(
+                "{field}: {source} is not an item of the chapter notes."
+            ));
+        }
+    }
+    problems.extend(check_text(
+        &format!("{field}.statement"),
+        &fact.statement,
+        STATEMENT,
+    ));
+    Some(problems)
 }
 
 /// Every problem with a chat's summary written over `notes`: one to four

@@ -8,7 +8,7 @@ use crate::AppError;
 use crate::history::{Boundaries, KeptAnnotation, KeptNote, PlanRow, StoredNote};
 use crate::shared::protocol::annotations::{
     Annotator, CHAPTER_BUDGET, ChapterNote, ChatAnnotation, ChatRef, ChatRequest, Claim, Correct,
-    Corrected, Fact, ItemKind, Line, NoteItem, Speaker, State, collapse, select,
+    Corrected, Dialogue, Fact, ItemKind, Line, NoteItem, Speaker, State, collapse, select,
 };
 use crate::shared::protocol::chapters::{Chapter, Chapters, outline_digest};
 
@@ -36,17 +36,14 @@ pub struct PreparedChapter {
 
 impl PreparedChapter {
     /// The dialogue the citations are checked against.
-    pub fn lines(&self) -> crate::shared::protocol::annotations::Dialogue<'_> {
-        crate::shared::protocol::annotations::Dialogue::new(
-            self.dialogue
-                .iter()
-                .map(|line| (line.message_id.as_str(), line.by, line.text.as_str())),
-        )
+    pub fn lines(&self) -> Dialogue<'_> {
+        Dialogue::of(&self.dialogue)
     }
 }
 
-/// What to keep for one chat: its facts, written over `notes`, or why it
-/// failed or was excluded.
+/// What to keep for one chat: its facts, written over `notes` and the
+/// chat's `ending` lines the chat pass was shown, or why it failed or was
+/// excluded.
 pub struct Keep<'a> {
     pub found: &'a Found,
     pub chat: &'a str,
@@ -56,6 +53,7 @@ pub struct Keep<'a> {
     pub prompt_digest: &'a str,
     pub run_id: Option<&'a str>,
     pub notes: &'a [ChapterNote],
+    pub ending: &'a [Line],
     pub outcome: Result<&'a [Fact], (State, &'a str)>,
     pub input_tokens: Option<u64>,
     pub output_tokens: Option<u64>,
@@ -263,7 +261,8 @@ impl Store {
     /// the notes they were written over. False when the chat changed or went.
     pub async fn keep_annotation(&self, keep: Keep<'_>) -> Result<bool, AppError> {
         if let Ok(facts) = keep.outcome {
-            let problems = check_chain(facts, keep.notes);
+            let ending = Dialogue::of(keep.ending);
+            let problems = check_chain(facts, keep.notes, &ending);
             if !problems.is_empty() {
                 return Err(AppError::usage(format!(
                     "invalid annotation: {}",

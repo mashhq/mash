@@ -12,6 +12,33 @@ from pathlib import Path
 import annotation_planted
 
 
+def stored(message: object) -> str:
+    """The id Mash keeps for a planted message: one of its own."""
+    return f"stored:{message}"
+
+
+def answering(
+    truth: list[dict[str, object]], facts: list[dict[str, object]]
+) -> annotation_planted.Query:
+    """A query answering with `facts`, and with each planted chat's messages
+    under ids of Mash's own, listed out of order."""
+
+    def query(sql: str) -> list[dict[str, object]]:
+        if "FROM messages" not in sql:
+            return [dict(row) for row in facts]
+        return [
+            {
+                "chat_id": chat["chat_id"],
+                "id": stored(f"{chat['chat_id']}-{place}"),
+                "ordinal": 10 + place,
+            }
+            for chat in truth
+            for place in reversed(range(8))
+        ]
+
+    return query
+
+
 def perfect(truth: list[dict[str, object]]) -> list[dict[str, object]]:
     rows: list[dict[str, object]] = []
     for chat in truth:
@@ -41,7 +68,7 @@ def perfect(truth: list[dict[str, object]]) -> list[dict[str, object]]:
                     "facet": "friction",
                     "value": None,
                     "subject": None,
-                    "message_id": message,
+                    "message_id": stored(message),
                 }
             )
         for kind, subject, message in chat["choices"]:  # type: ignore[misc]
@@ -51,7 +78,7 @@ def perfect(truth: list[dict[str, object]]) -> list[dict[str, object]]:
                     "facet": "choice",
                     "value": kind,
                     "subject": subject,
-                    "message_id": message,
+                    "message_id": stored(message),
                 }
             )
         rows.append(
@@ -91,7 +118,7 @@ class PlantedTest(unittest.TestCase):
 
     def test_recovery_is_measured_per_facet(self) -> None:
         report = annotation_planted.recovered(
-            self.truth, lambda _sql: perfect(self.truth)
+            self.truth, answering(self.truth, perfect(self.truth))
         )
         for facet in ("annotated", "goal", "outcome", "friction", "choice", "topic"):
             self.assertEqual(report[facet]["recall"], 1.0, facet)
@@ -109,7 +136,7 @@ class PlantedTest(unittest.TestCase):
                 "message_id": "elsewhere",
             }
         )
-        report = annotation_planted.recovered(self.truth, lambda _sql: weak)
+        report = annotation_planted.recovered(self.truth, answering(self.truth, weak))
         self.assertEqual(report["friction"]["recall"], 0.0)
         self.assertEqual(report["friction"]["beyond_truth"], 1)
         self.assertEqual(report["topic"]["recall"], 0.0)

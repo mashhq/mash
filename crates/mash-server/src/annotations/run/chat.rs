@@ -4,9 +4,9 @@
 //! notes, and the chat's summary and chapter titles when every chapter has
 //! a note. A request that failed is never sent again.
 use super::Shared;
-use super::writer::{self, chapter, chat::ChatWritten};
+use super::writer::{self, chapter, chat::ChatWritten, ending};
 use mash_app::model::{Failed, Failure};
-use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, State};
+use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, Line, State};
 use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
 use mash_app::shared::server::store::{
     FoundChat, KeepAnnotation, KeepNote, current_notes, summary_text,
@@ -60,18 +60,20 @@ pub(crate) async fn exclude(
         shared,
         &found,
         chat,
-        &[],
+        (&[], &[]),
         Err((State::Excluded, reason)),
         (None, None),
     )
     .await
 }
 
+/// Keep what a chat came to: its facts with the notes and ending lines they
+/// were written over, or why it failed or was excluded.
 async fn keep(
     shared: &Shared,
     found: &FoundChat,
     chat: &ChatRef,
-    notes: &[ChapterNote],
+    (notes, ending): (&[ChapterNote], &[Line]),
     outcome: Result<&[Fact], (State, &str)>,
     tokens: (Option<u64>, Option<u64>),
 ) -> Result<Done, crate::AppError> {
@@ -91,6 +93,7 @@ async fn keep(
             prompt_digest: &shared.prompt,
             run_id: Some(&shared.active.id),
             notes,
+            ending,
             outcome,
             input_tokens: tokens.0,
             output_tokens: tokens.1,
@@ -124,7 +127,7 @@ pub(crate) async fn annotate(shared: &Shared, chat: &ChatRef) -> Done {
                 shared,
                 &found,
                 chat,
-                &[],
+                (&[], &[]),
                 Err((State::Failed, &reason)),
                 (None, None),
             )
@@ -143,7 +146,7 @@ pub(crate) async fn annotate(shared: &Shared, chat: &ChatRef) -> Done {
             shared,
             &found,
             chat,
-            &[],
+            (&[], &[]),
             Err((State::Excluded, "The chat has no dialogue to annotate.")),
             (None, None),
         )
@@ -276,14 +279,44 @@ async fn keep_note(
         .await
 }
 
-/// The chat pass over its notes, and what it writes.
+/// The chat's ending: its last lines of dialogue, read from its last
+/// chapters until they hold enough; `None` when the chat changed or went.
+async fn last_lines(
+    shared: &Shared,
+    found: &FoundChat,
+    chat: &ChatRef,
+) -> Result<Option<Vec<Line>>, crate::AppError> {
+    let mut tail: Vec<Line> = Vec::new();
+    for chapter in found.chapters.iter().rev().take(ending::CHAPTERS) {
+        let Some(prepared) = shared
+            .app
+            .store
+            .chapter_input(found, &chat.chat_id, chapter)
+            .await?
+        else {
+            return Ok(None);
+        };
+        let mut lines = prepared.dialogue;
+        lines.append(&mut tail);
+        tail = lines;
+        if ending::enough(&tail) {
+            break;
+        }
+    }
+    Ok(Some(ending::lines(&tail)))
+}
+
+/// The chat pass over its notes and ending, and what it writes.
 async fn whole(
     shared: &Shared,
     found: &FoundChat,
     chat: &ChatRef,
     noted: &[(usize, &ChapterNote)],
 ) -> Result<Done, crate::AppError> {
-    let written = writer::chat::annotate(&shared.to(), noted).await;
+    let Some(last) = last_lines(shared, found, chat).await? else {
+        return Ok(Done::Skipped);
+    };
+    let written = writer::chat::annotate(&shared.to(), noted, &last).await;
     shared.count();
     let written = match written {
         Ok(written) => written,
@@ -294,7 +327,7 @@ async fn whole(
                     shared,
                     found,
                     chat,
-                    &[],
+                    (&[], &[]),
                     Err((State::Failed, reason)),
                     (None, None),
                 )
@@ -316,14 +349,22 @@ async fn whole(
                 shared,
                 found,
                 chat,
-                &written_over,
+                (&written_over, &last),
                 Err((State::Failed, &reason)),
                 used,
             )
             .await;
         }
     };
-    let done = keep(shared, found, chat, &written_over, Ok(&facts), used).await?;
+    let done = keep(
+        shared,
+        found,
+        chat,
+        (&written_over, &last),
+        Ok(&facts),
+        used,
+    )
+    .await?;
     // Titles and the summary, for a chat whose every chapter has a note:
     // a chapter is never named without one, and a chat read whole has none.
     if matches!(done, Done::Kept(_)) && !found.whole && noted.len() == found.chapters.len() {

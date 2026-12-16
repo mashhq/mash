@@ -1,13 +1,14 @@
-//! The annotator `chat_facets`, version 3, in two passes: a note for each
+//! The annotator `chat_facets`, version 4, in two passes: a note for each
 //! chapter from its own masked lines (`chapter`), then the chat's goal,
-//! outcome, topics, summary and chapter titles from those notes alone
-//! (`chat`). Each pass sends one request with a reply constrained by a
+//! outcome, topics, summary and chapter titles from those notes and the
+//! chat's last lines (`chat`, `ending`). Each pass sends one request with a reply constrained by a
 //! generated JSON Schema, checks it, and allows one correction naming the
 //! fields that failed; nothing is retried, and what still fails is recorded
 //! as failed with why. Version 1 read excerpts of the whole chat in one
 //! request; its annotations stay readable, superseded. Version 3 judges an
 //! outcome against what was asked, files chats a program ran as other and
-//! lets claims rest on any note item.
+//! lets claims rest on any note item. Version 4 judges the outcome from the
+//! chat's ending, citing the line that shows it, one event a note sentence.
 use mash_app::model::spend::Meter;
 use mash_app::model::{self, Endpoint, Failed, Limits};
 use serde::de::DeserializeOwned;
@@ -15,11 +16,12 @@ use std::time::Duration;
 
 pub(crate) mod chapter;
 pub(crate) mod chat;
+pub(crate) mod ending;
 mod quote;
 
 /// Bumped whenever the instructions, the reply's schemas or what is read of
 /// a chat changes: a new version is annotated anew, never in place.
-pub(crate) const VERSION: u32 = 3;
+pub(crate) const VERSION: u32 = 4;
 /// Bytes of one request, the conversation and schema included.
 const MAX_REQUEST: usize = 256 * 1024;
 /// Bytes of one response, with the reasoning some services return beside it.
@@ -138,9 +140,53 @@ pub(crate) fn unfinished(field: &str, statement: &str) -> Option<String> {
         .then(|| format!("{field}.statement: write a whole sentence, ending with a full stop."))
 }
 
+/// What is wrong with a statement that carries a reference of the input
+/// (`m3`, `e2`, `c1.s2`) or leftover reply text, which no reader can follow.
+pub(crate) fn stray(field: &str, statement: &str) -> Option<String> {
+    let reference = |token: &str| {
+        let bracketed = token.starts_with(['(', '[']) || token.ends_with([')', ']']);
+        let word = token.trim_matches(|c: char| !c.is_ascii_alphanumeric());
+        let numbered = |rest: &str| !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit());
+        let line = word
+            .strip_prefix(['m', 'e'])
+            .is_some_and(|rest| bracketed && numbered(rest));
+        let item = word.strip_prefix('c').is_some_and(|rest| {
+            rest.split_once('.').is_some_and(|(chapter, item)| {
+                numbered(chapter)
+                    && item.len() > 1
+                    && item.starts_with(['s', 'f', 'k'])
+                    && numbered(&item[1..])
+            })
+        });
+        line || item
+    };
+    (statement.contains(['{', '}']) || statement.split_whitespace().any(reference)).then(|| {
+        format!("{field}.statement: write the sentence alone, without references such as (m3) or other reply text.")
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_reference_or_reply_text_left_in_a_statement_is_named() {
+        assert!(stray("summary[0]", "The person asked for the export (m3).").is_some());
+        assert!(stray("summary[0]", "The agent fixed it [m12, m14].").is_some());
+        assert!(stray("summary[0]", "The release passed, per c2.s1.").is_some());
+        assert!(stray("summary[0]", "The agent wrote {\"line\": 3}.").is_some());
+        assert_eq!(
+            stray(
+                "summary[0]",
+                "The person moved to an M1 laptop with e5 models."
+            ),
+            None
+        );
+        assert_eq!(
+            stray("summary[0]", "The e2e tests passed on m4 machines."),
+            None
+        );
+    }
 
     #[test]
     fn text_is_kept_as_one_line_and_a_cut_off_statement_is_named() {

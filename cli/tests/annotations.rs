@@ -51,9 +51,12 @@ pub(super) async fn model() -> String {
             } else {
                 let chapters = input["chapters"].as_array().unwrap();
                 let first = chapters[0]["items"][0]["id"].clone();
+                let end = input["ending"].as_array().unwrap().last().unwrap();
+                let shown: String = end["text"].as_str().unwrap().chars().take(20).collect();
                 json!({
                     "goal": {"category": "fix_bug", "statement": "The person set out to fix the fixture.", "cites": [first]},
-                    "outcome": {"value": "done", "statement": "The fixture change was finished.", "cites": [first]},
+                    "outcome": {"value": "done", "statement": "The fixture change was finished.",
+                                "line": end["ref"], "quote": shown.trim(), "cites": []},
                     "summary": [{"statement": "The person had the fixture fixed and documented.", "cites": [first]}],
                     "chapters": chapters.iter().map(|chapter| json!({
                         "n": chapter["n"], "title": format!("Fixture part {}", chapter["n"]),
@@ -235,7 +238,7 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
         .await
         .unwrap();
     let annotation = &read["annotation"];
-    assert_eq!(annotation["annotator_version"], 3);
+    assert_eq!(annotation["annotator_version"], 4);
     assert_eq!(read["chapters"].as_array().unwrap().len(), 2);
     let corrected = post(
         "/api/annotations/correct",

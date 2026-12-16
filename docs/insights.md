@@ -422,9 +422,9 @@ chat, each citing the message it rests on:
 
 | Note | What it says |
 | --- | --- |
-| Goal | One of build a feature, fix a bug, refactor, investigate, review, test, document, deploy or release, set up tooling, research, plan or design, analyse data, other, for the chat's main thread (a chat a program ran, such as a scheduled digest or a worker, is other); and one sentence |
-| Outcome | Done, partly done, abandoned, blocked or unclear, judged against what you asked for and citing the message that shows the result: work only announced is not done, and a chat that stops mid-task is unclear; and one sentence |
-| Snags | Up to three moments the work got stuck or went wrong |
+| Goal | One of build a feature, fix a bug, refactor, investigate, review, test, document, deploy or release, set up tooling, research, plan or design, analyse data, other, for the chat's main thread (a chat a program ran, such as a scheduled digest or an automated worker, is other; a release checklist or shared slides are documents, not a release); and one sentence |
+| Outcome | Done, partly done, abandoned, blocked or unclear, judged from the chat's last messages against what you asked for last and citing the message that shows the result: work only announced is not done, a request you dropped for a new one is judged by the new one, and a chat that stops mid-task is unclear; and one sentence |
+| Snags | Up to three moments the work got stuck or went wrong for you: a request you had to repeat, a correction or pushback, a report left unanswered, an error the agent could not fix; not a slip the agent fixed at once |
 | Choices | Up to six design, technology or process choices you made or confirmed in your own message, each naming its subject |
 
 Annotation reads each chat in two passes. First each chapter gets a note:
@@ -434,9 +434,11 @@ within the chapter's own budget with your lines first, so a long chat is
 covered whole. A chapter's note is kept: when a chat grows, only its last
 chapter is noted again. Then the chat's goal, outcome, two to five short
 topic phrases (such as "delta ingestion protocol"), its summary and chapter
-titles are written from those notes alone; each claim cites the note items
-it rests on, and each sentence of the summary the note sentences, and
-through them the messages. The chat's snags and
+titles are written from those notes and the chat's last ten messages (its
+ending, with your last requests, each long message cut to its start and
+end); each claim cites the note items it rests on, the outcome the ending's
+message that shows it, and each sentence of the summary the note sentences,
+and through them the messages. The chat's snags and
 choices are its chapters' own, with repeats left out.
 
 Press **Annotate** in a report, for the chats in its period and scope, or

@@ -130,6 +130,12 @@ fn whole(input: &Value) -> Value {
     let last = sentences
         .last()
         .map_or_else(Default::default, |item| item["id"].clone());
+    // The ending's last line shows how it ended.
+    let end = input["ending"]
+        .as_array()
+        .and_then(|lines| lines.last())
+        .cloned()
+        .unwrap_or_default();
     let named: Vec<Value> = chapters
         .iter()
         .map(|chapter| {
@@ -140,7 +146,8 @@ fn whole(input: &Value) -> Value {
         .collect();
     json!({
         "goal": {"category": "fix_bug", "statement": "The person set out to fix the fixture.", "cites": [first]},
-        "outcome": {"value": "done", "statement": "The fixture work was finished.", "cites": [last]},
+        "outcome": {"value": "done", "statement": "The fixture work was finished.",
+                    "line": end["ref"], "quote": quote(end["text"].as_str().unwrap_or_default()), "cites": [last]},
         "summary": [{"statement": "The person worked through the fixture chat to the end.", "cites": [first, last]}],
         "chapters": named,
         "friction": [],

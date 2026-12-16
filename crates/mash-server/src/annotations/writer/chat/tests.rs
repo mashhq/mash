@@ -1,7 +1,28 @@
-//! The chat pass over chapter notes: claims resolve through the notes to
-//! messages, nothing new is added, and topics are short noun phrases.
+//! The chat pass over chapter notes and the ending: claims resolve through
+//! the notes to messages, the outcome to the ending line it names, nothing
+//! new is added, and topics are short noun phrases naming a subject.
 use super::*;
-use mash_app::shared::protocol::annotations::{ChoiceKind, NoteItem};
+use mash_app::shared::protocol::annotations::{ChoiceKind, Dialogue, NoteItem, Speaker};
+use mash_app::shared::server::store::{check_chain, check_summary};
+
+/// The chat's last lines: the person's last request and the agent's report.
+fn last() -> Vec<Line> {
+    let line = |id: &str, ordinal, by, text: &str| Line {
+        message_id: id.into(),
+        ordinal,
+        by,
+        text: text.into(),
+    };
+    vec![
+        line("p8", 8, Speaker::Person, "ship the icons too"),
+        line(
+            "a9",
+            9,
+            Speaker::Agent,
+            "Done: the sidebar shipped with icons and the checks passed.",
+        ),
+    ]
+}
 
 fn item(kind: ItemKind, statement: &str, message: &str, by: Speaker, quote: &str) -> NoteItem {
     NoteItem {
@@ -73,7 +94,7 @@ fn notes() -> Vec<ChapterNote> {
 fn draft(goal: &[&str], topics: &serde_json::Value) -> Draft {
     serde_json::from_value(serde_json::json!({
         "goal": {"category": "build_feature", "statement": "The person set out to make the sidebar quieter.", "cites": goal},
-        "outcome": {"value": "done", "statement": "The quieter sidebar shipped with icons.", "cites": ["c2.s1"]},
+        "outcome": {"value": "done", "statement": "The quieter sidebar shipped with icons.", "line": "e2", "quote": "shipped with icons", "cites": ["c2.s1"]},
         "summary": [
             {"statement": "The person asked for a quieter dashboard sidebar.", "cites": ["c1.s1"]},
             {"statement": "The quieter sidebar shipped with icons.", "cites": ["c2.s1"]}
@@ -94,12 +115,13 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
     let stored = notes();
     let noted: Vec<(usize, &ChapterNote)> =
         stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
-    let (_, ids) = input(&noted);
+    let last = last();
+    let (_, ids) = input(&noted, &last);
     let topics = serde_json::json!([
         {"phrase": "dashboard sidebar icons", "cites": ["c2.s1"]},
         {"phrase": "quiet interface design", "cites": ["c1.s2"]}
     ]);
-    let written = check(draft(&["c1.s1", "c1.s2"], &topics), &ids, &noted).unwrap();
+    let written = check(draft(&["c1.s1", "c1.s2"], &topics), &ids, &noted, &last).unwrap();
     let goal = &written.facts[0];
     // The person's sentence goes first, and gives the message and quote.
     assert_eq!(goal.sources, ["p1#1", "p1#0"]);
@@ -114,31 +136,53 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         .unwrap();
     assert_eq!(topic.sources, ["p5#0"]);
     assert_eq!(written.titles.len(), 2);
-    assert_eq!(check_chain(&written.facts, &stored).len(), 0);
+    // The outcome is cited at the ending's line, with its words there.
+    let outcome = &written.facts[1];
+    assert_eq!(
+        (outcome.message_id.as_str(), outcome.quote.as_str()),
+        ("a9", "shipped with icons")
+    );
+    assert_eq!(outcome.sources, ["p5#0"]);
+    assert_eq!(
+        check_chain(&written.facts, &stored, &Dialogue::of(&last)).len(),
+        0
+    );
+    // Kept without the ending it was cited in, it is refused.
+    let unshown = check_chain(&written.facts, &stored, &Dialogue::default());
+    assert_eq!(unshown.len(), 1, "{unshown:?}");
     // The summary is cited sentence by sentence.
     assert_eq!(written.summary[1].sources, ["p5#0"]);
     assert_eq!(check_summary(&written.summary, &stored).len(), 0);
 
     // A goal resting only on the agent's words, an id never given and a
     // one-word topic are refused.
-    let agent = check(draft(&["c1.s1"], &topics), &ids, &noted).unwrap_err();
+    let agent = check(draft(&["c1.s1"], &topics), &ids, &noted, &last).unwrap_err();
     assert!(
         agent.contains("goal.cites: cite first an item with by person or prompt that says what was asked, such as c1.s2, c2.k1."),
         "{agent}"
     );
-    let unknown = check(draft(&["c9.s1"], &topics), &ids, &noted).unwrap_err();
+    let unknown = check(draft(&["c9.s1"], &topics), &ids, &noted, &last).unwrap_err();
     assert!(unknown.contains("c9.s1"), "{unknown}");
     let vague = serde_json::json!([
         {"phrase": "coding", "cites": ["c2.s1"]},
-        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+        {"phrase": "Bug fixing and code changes", "cites": ["c2.s1"]},
+        {"phrase": "agent role instructions", "cites": ["c1.s2"]}
     ]);
-    let vague = check(draft(&["c1.s2"], &vague), &ids, &noted).unwrap_err();
-    assert!(vague.contains("phrase"), "{vague}");
+    let vague = check(draft(&["c1.s2"], &vague), &ids, &noted, &last).unwrap_err();
+    assert!(vague.contains("facts[4].phrase"), "{vague}");
+    assert!(
+        vague.contains("topics[1].phrase: name the subject"),
+        "{vague}"
+    );
+    assert!(
+        vague.contains("topics[2].phrase: name the subject"),
+        "{vague}"
+    );
     // A summary sentence resting on a friction item, or on nothing known.
     let mut uncited = draft(&["c1.s1", "c1.s2"], &topics);
     uncited.summary[0].cites = vec!["c1.f1".to_owned()];
     uncited.summary[1].cites = vec!["c7.s1".to_owned()];
-    let uncited = check(uncited, &ids, &noted).unwrap_err();
+    let uncited = check(uncited, &ids, &noted, &last).unwrap_err();
     assert!(
         uncited.contains("summary[0]: rest only on sentence items"),
         "{uncited}"
@@ -151,22 +195,25 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
     let stored = notes();
     let noted: Vec<(usize, &ChapterNote)> =
         stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
-    let (text, ids) = input(&noted);
-    // The chat pass sees each item's quote.
+    let last = last();
+    let (text, ids) = input(&noted, &last);
+    // The chat pass sees each item's quote, and the ending's lines.
     assert!(text.contains("\"quote\":\"icons please\""), "{text}");
+    assert!(text.contains("\"ref\":\"e2\""), "{text}");
     let topics = serde_json::json!([
         {"phrase": "dashboard sidebar icons", "cites": ["c2.k1"]},
         {"phrase": "sidebar layout rework", "cites": ["c1.f1", "c1.s2"]}
     ]);
     let mut drafted = draft(&["c1.s2"], &topics);
-    // The request first, then a snag and the result: the request goes last.
-    drafted.outcome.cites = vec!["c1.s2".into(), "c1.f1".into(), "c2.s1".into()];
+    // An outcome shown in a note item rests first on it.
+    drafted.outcome.line = "c1.f1".into();
+    drafted.outcome.cites = vec!["c2.s1".into(), "c1.f1".into()];
     // A friction id given twice is kept once.
     drafted.friction = vec!["c1.f1".into(), "c1.f1".into()];
     drafted.summary[0].statement = "  The person asked for a quieter\ndashboard sidebar. ".into();
-    let written = check(drafted, &ids, &noted).unwrap();
+    let written = check(drafted, &ids, &noted, &last).unwrap();
     let outcome = &written.facts[1];
-    assert_eq!(outcome.sources, ["p1#2", "p5#0", "p1#1"]);
+    assert_eq!(outcome.sources, ["p1#2", "p5#0"]);
     assert_eq!(
         (outcome.message_id.as_str(), outcome.quote.as_str()),
         ("a2", "undone")
@@ -183,13 +230,28 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
         written.summary[0].statement,
         "The person asked for a quieter dashboard sidebar."
     );
-    assert_eq!(check_chain(&written.facts, &stored).len(), 0);
+    assert_eq!(
+        check_chain(&written.facts, &stored, &Dialogue::default()).len(),
+        0
+    );
 
-    // A sentence cut off, and a sentence id given as friction, are named.
+    // A sentence cut off, a sentence id given as friction, an outcome
+    // cited at the request, words not in the ending's line and an id left
+    // in a statement are named.
     let mut cut = draft(&["c1.s2"], &topics);
     cut.outcome.statement = "The quieter sidebar shipped with icons and the".into();
     cut.friction = vec!["c1.s1".into()];
-    let problems = check(cut, &ids, &noted).unwrap_err();
+    cut.outcome.line = "c1.s2".into();
+    cut.summary[1].statement = "The sidebar shipped (c2.s1).".into();
+    let problems = check(cut, &ids, &noted, &last).unwrap_err();
+    assert!(
+        problems.contains("outcome.line: c1.s2 is the request"),
+        "{problems}"
+    );
+    assert!(
+        problems.contains("summary[1].statement: write the sentence alone"),
+        "{problems}"
+    );
     assert!(
         problems.contains("outcome.statement: write a whole sentence"),
         "{problems}"
@@ -197,5 +259,12 @@ fn an_outcome_and_topics_may_rest_on_any_item_and_an_outcome_not_on_the_request(
     assert!(
         problems.contains("friction[0]: that is a sentence"),
         "{problems}"
+    );
+    let mut unquoted = draft(&["c1.s2"], &topics);
+    unquoted.outcome.quote = "the sidebar was abandoned".into();
+    let unquoted_problems = check(unquoted, &ids, &noted, &last).unwrap_err();
+    assert!(
+        unquoted_problems.contains("facts[1].quote"),
+        "{unquoted_problems}"
     );
 }

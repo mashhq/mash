@@ -230,18 +230,39 @@ def literal(text: str) -> str:
     return "'" + text.replace("'", "''") + "'"
 
 
+def planted_ids(ids: str, query: Query) -> dict[tuple[str, str], str]:
+    """Each stored message's planted id, by its place in its chat: Mash
+    keeps message ids of its own, and the planted line at place k of chat C
+    is `C-k`."""
+    rows = query(f"SELECT chat_id, id, ordinal FROM messages WHERE chat_id IN ({ids})")
+    by_chat: dict[str, list[tuple[int, str]]] = {}
+    for row in rows:
+        by_chat.setdefault(str(row["chat_id"]), []).append(
+            (int(str(row["ordinal"])), str(row["id"]))
+        )
+    return {
+        (chat, message): f"{chat}-{place}"
+        for chat, messages in by_chat.items()
+        for place, (_, message) in enumerate(sorted(messages))
+    }
+
+
 def recovered(truth: Sequence[dict[str, object]], query: Query) -> dict[str, object]:
     """What the annotations recovered of the truth, per facet: the goal and
     outcome named, each planted friction moment and choice cited at its
-    message (a choice also with its kind), and each planted topic's words
+    message, matched by its place in the chat (a choice also with its kind), and each planted topic's words
     in some topic phrase; and how many claims went beyond the truth."""
     ids = ",".join(literal(str(chat["chat_id"])) for chat in truth)
     rows = query(
         "SELECT f.chat_id, f.facet, f.value, f.subject, f.message_id FROM annotation_facts f"
         f" WHERE f.latest AND f.state = 'current' AND f.chat_id IN ({ids})"
     )
+    planted = planted_ids(ids, query)
     found: dict[str, list[dict[str, object]]] = {}
     for row in rows:
+        row["message_id"] = planted.get(
+            (str(row["chat_id"]), str(row["message_id"])), row["message_id"]
+        )
         found.setdefault(str(row["chat_id"]), []).append(row)
     hits, totals, extra = Counter[str](), Counter[str](), Counter[str]()
     for chat in truth:
