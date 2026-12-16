@@ -114,6 +114,7 @@ pub(crate) async fn merge(
         }),
         input_tokens: written.input_tokens,
         output_tokens: written.output_tokens,
+        spent: written.spent,
     })
 }
 

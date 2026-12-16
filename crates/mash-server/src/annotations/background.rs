@@ -317,6 +317,9 @@ async fn once(app: &App, group: &str) -> Result<bool, AppError> {
         &limits,
         &selection,
         service.pricing,
+        // Background runs place topic phrases but never rebuild topics:
+        // that spend is the person's to approve in an estimate of their own.
+        false,
     )
     .await?;
     if planned.send.is_empty() && planned.exclude.is_empty() {

@@ -412,7 +412,7 @@ machine itself, or a services configuration), like a memory review.
 ### Topics
 
 Topics group the topic phrases of chats' latest passing annotations
-(`crates/mash-server/src/topics/`, schema 52). At the end of each run, after
+(`crates/mash-server/src/topics/`, schema 53). At the end of each run, after
 its chats, `topics::update` embeds phrases it has not kept with the
 service's search model (`topics/embed.rs`: its `--models-dir` when the model
 is installed there, else its remote embedding worker; neither refuses with
@@ -423,7 +423,8 @@ named are removed. A rebuild happens only when there are no topics yet, a
 topic is unnamed (a forget cleared it), the recipe changed (`VERSION`,
 parameters digest, embedding recipe, naming prompt digest, model; kept in
 `topic_hierarchies`), or unplaced phrases reach max(12, a tenth of those
-placed); Summarize never rebuilds.
+placed); Summarize and background runs never rebuild (their plan passes
+`rebuild_topics = false`), so that spend always has an estimate of its own.
 
 A rebuild (`topics/build.rs`) follows Clio. Base topics: spherical k-means
 over the phrase vectors with k = phrases/12, its first centres the previous

@@ -524,7 +524,8 @@ search model, the annotation model or Mash's way of grouping changed; when
 nothing else is left to annotate, the button reads **Group topics**. A
 regrouped topic keeps its identity, and a base topic its name, while it keeps
 most of its phrases, so reports and filters that name a topic keep working.
-Summarize places a chat's phrases but never regroups.
+Summarize and background annotation place a chat's phrases but never
+regroup: that spend is yours to approve in an estimate of its own.
 
 Under **Notes on this chat**, each topic phrase shows the topics it falls
 under, broadest first. A report's **Scope** can be limited to **Topics**:

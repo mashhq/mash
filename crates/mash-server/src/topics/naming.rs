@@ -169,6 +169,7 @@ pub(crate) async fn name(
         }),
         input_tokens: written.input_tokens,
         output_tokens: written.output_tokens,
+        spent: written.spent,
     })
 }
 
@@ -213,6 +214,7 @@ pub(crate) async fn group(
         }),
         input_tokens: written.input_tokens,
         output_tokens: written.output_tokens,
+        spent: written.spent,
     })
 }
 

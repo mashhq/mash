@@ -1,5 +1,5 @@
 //! A group's topics, grouped from the topic phrases of its chats' latest
-//! annotations (schema 52). A derived cache the service writes during an
+//! annotations (schema 53). A derived cache the service writes during an
 //! annotation run: phrases are added and removed as annotations change,
 //! each joining the nearest base topic when close enough, and the whole
 //! hierarchy is replaced in one transaction when it is rebuilt. Never

@@ -1,4 +1,4 @@
--- Schema 52: a group's topics, grouped from the topic phrases annotations
+-- Schema 53: a group's topics, grouped from the topic phrases annotations
 -- name, in the manner of Clio: phrases embedded with the search model,
 -- grouped into base topics, each named by the annotation service, and the
 -- names grouped again into one or two broader levels. And its subjects: the
@@ -25,7 +25,7 @@
 CREATE OR REPLACE FUNCTION mash.require_current_writer() RETURNS trigger
     LANGUAGE plpgsql SET search_path TO 'pg_catalog' AS $$
 BEGIN
-    IF current_setting('mash.writer_schema',true) IS DISTINCT FROM '52' THEN
+    IF current_setting('mash.writer_schema',true) IS DISTINCT FROM '53' THEN
         RAISE EXCEPTION 'history writer is superseded' USING ERRCODE='MSH01';
     END IF;
     RETURN NULL;
@@ -195,10 +195,11 @@ WHERE t.kind = 'subject' AND t.group_id = (SELECT group_id FROM mash_analytics_v
 
 GRANT SELECT ON mash_analytics_v1.subjects TO mash_analytics_reader;
 
--- As schema 51, with topic_hierarchy: missing when the chat's latest
+-- As schema 52, with topic_hierarchy: missing when the chat's latest
 -- annotation names no topics, current when every phrase it names is placed
 -- in a topic, stale while some are not yet; and subjects, the same for the
--- subjects of its choices.
+-- subjects of its choices. Like the other annotation fields, either reads
+-- excluded while missing or stale for a chat the person left out.
 CREATE OR REPLACE VIEW mash_analytics_v1.coverage WITH (security_barrier=true) AS
 SELECT c.group_id,c.node_id,machine.instance AS source_id,c.id AS chat_id,f.field,
        CASE WHEN f.version=0 THEN 'missing' WHEN f.version<d.version THEN 'stale' ELSE 'current' END AS state,
@@ -213,10 +214,13 @@ WHERE c.group_id=(SELECT group_id FROM mash_analytics_v1.authorized_scope())
   AND NOT EXISTS (SELECT 1 FROM mash.tombstones forgotten
                   WHERE (forgotten.group_id,forgotten.node_id,forgotten.chat_id)=(c.group_id,c.node_id,c.id))
 UNION ALL
-SELECT c.group_id,c.node_id,machine.instance AS source_id,c.id AS chat_id,f.field,f.state,f.version,
-       f.current_version
+SELECT c.group_id,c.node_id,machine.instance AS source_id,c.id AS chat_id,f.field,
+       CASE WHEN f.state IN ('missing','stale') AND ex.excluded THEN 'excluded' ELSE f.state END AS state,
+       f.version,f.current_version
 FROM mash.chats c
 JOIN mash.machines machine USING(group_id,node_id)
+CROSS JOIN LATERAL (SELECT mash.annotation_excluded(c.group_id,c.node_id,c.id,c.provider,c.repository,
+                                                    c.main_project,c.project) AS excluded) ex
 LEFT JOIN LATERAL (SELECT x.group_id,x.node_id,x.chat_id,x.input_digest,x.status,x.annotator_version,
                           x.annotator,x.model,x.source,
                           EXISTS (SELECT 1 FROM mash.chat_annotation_facts t

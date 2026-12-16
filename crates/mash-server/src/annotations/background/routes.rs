@@ -155,6 +155,9 @@ async fn estimate(
                 ..Selection::default()
             },
             service.pricing,
+            // Background runs place topic phrases but never rebuild topics:
+            // that spend is the person's to approve in an estimate of their own.
+            false,
         )
         .await?;
         input_tokens = planned.estimate.input_tokens;
