@@ -160,7 +160,11 @@ const fn time_field(grain: Grain) -> &'static str {
     match grain {
         Grain::Messages | Grain::Turns => "created_at",
         Grain::Annotations | Grain::AnnotationFacts => "written_at",
-        Grain::Chats | Grain::ToolCalls | Grain::Sessions => "started_at",
+        Grain::Chats
+        | Grain::ToolCalls
+        | Grain::Sessions
+        | Grain::ChatTopics
+        | Grain::ChatSubjects => "started_at",
     }
 }
 

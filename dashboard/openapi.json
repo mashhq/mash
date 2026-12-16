@@ -13833,7 +13833,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 1: topics and how many chats each covers.",
+            "description": "Rung 1: the topic hierarchy's topics the words match, at every\nlevel, and how many chats each covers.",
             "properties": {
               "kind": {
                 "const": "topics",
