@@ -221,9 +221,9 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
     let _ = dash.wait();
 
     let configuration = mash_app::config::load(Some(&config)).unwrap();
-    asked(&configuration, &base, &node).await;
-    grouped(&configuration, &base, &service).await;
-    searched(&configuration, &base).await;
+    Box::pin(asked(&configuration, &base, &node)).await;
+    Box::pin(grouped(&configuration, &base, &service)).await;
+    Box::pin(searched(&configuration, &base)).await;
     logged(&configuration, began).await;
     service.cleanup().await;
 }
