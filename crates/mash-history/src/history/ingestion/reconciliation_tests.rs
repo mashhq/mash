@@ -1,7 +1,7 @@
 use super::tests::{begin, message, start, upload};
 use super::{HistoryStore, Identity};
 use crate::{message_context::MessageContext, provider::Provider, role::Role};
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 
 async fn fixture(node: &str) -> (HistoryStore, Identity) {
     let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
@@ -23,7 +23,7 @@ async fn apply(store: &HistoryStore, identity: &Identity, sequence: &mut u64, co
         .ingest(identity, &upload(*sequence, command))
         .await
         .unwrap();
-    assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
+    assert_eq!(receipt.outcome, mash_ingest::ingestion::Outcome::Applied);
 }
 
 #[tokio::test]
@@ -100,7 +100,7 @@ async fn stage_claude(
     text: &str,
 ) {
     apply(store, identity, sequence, claude_begin(attempt, key)).await;
-    let parents = mash_silver::claude::Lineage::from([
+    let parents = mash_ingest::claude::Lineage::from([
         ("root".into(), None),
         ("child".into(), Some("root".into())),
         ("parent-only".into(), None),
@@ -173,7 +173,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
     sqlx::query("UPDATE mash.source_contributions SET interpretation_version=$2 WHERE group_id=$1")
         .bind(&identity.group_id)
         .bind(i64::from(
-            mash_silver::certificate::interpretation_version(Provider::ClaudeCode) - 1,
+            mash_ingest::certificate::interpretation_version(Provider::ClaudeCode) - 1,
         ))
         .execute(&store.pool)
         .await
@@ -237,7 +237,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
         .unwrap();
     assert!(matches!(
         interrupted.outcome,
-        mash_silver::ingestion::Outcome::Rejected { .. }
+        mash_ingest::ingestion::Outcome::Rejected { .. }
     ));
     transaction.rollback().await.unwrap();
     assert_eq!(
@@ -247,7 +247,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
     let receipt = store.ingest(&identity, &command).await.unwrap();
     assert!(matches!(
         receipt.outcome,
-        mash_silver::ingestion::Outcome::Rejected { .. }
+        mash_ingest::ingestion::Outcome::Rejected { .. }
     ));
     assert_eq!(
         receipt.history_revision,
@@ -335,7 +335,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
-    use mash_silver::ingestion::{Observation, Source, Stamp};
+    use mash_ingest::ingestion::{Observation, Source, Stamp};
     let (store, identity) = fixture("observation-batch").await;
     let observed = |key: char, size| Observation {
         source: Source {
@@ -346,7 +346,7 @@ async fn postgres_ingestion_observation_batch_keeps_sources_or_refuses_whole() {
             size_bytes: size,
             modified_ns: 100,
             fingerprint: "source".into(),
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::ClaudeCode,
             ),
         },

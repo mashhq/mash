@@ -106,7 +106,7 @@ pub struct Turn {
     pub id: String,
     pub chat_id: String,
     #[schemars(with = "String")]
-    pub boundary: crate::silver::turns::Boundary,
+    pub boundary: crate::ingest::turns::Boundary,
     pub closed: bool,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,

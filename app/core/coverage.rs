@@ -61,7 +61,7 @@ pub(super) enum Limitation {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct Member {
     pub(crate) node_id: String,
-    pub(crate) source_silver: Option<crate::silver::certificate::Certificate>,
+    pub(crate) source_silver: Option<crate::ingest::certificate::Certificate>,
     /// Scoped canonical row counts; null when this source does not report them.
     pub(crate) retained: Option<Retained>,
     /// Local scan evidence only; null when the publisher does not report it.
@@ -75,7 +75,7 @@ pub(crate) struct Scan {
     pub(super) provider: Provider,
     pub(super) configured: bool,
     /// Completion of a recorded scan, not completeness of all historical chats.
-    pub(super) state: crate::silver::certificate::Completeness,
+    pub(super) state: crate::ingest::certificate::Completeness,
     pub(super) rejected_sources: u64,
 }
 

@@ -1,10 +1,10 @@
 # Pure revision, source eligibility, timestamp provenance and search-document guards.
 # PostgreSQL and Qdrant boundaries belong to the certification audit.
-examine_globs = ["crates/mash-silver/src/revision.rs", "crates/mash-silver/src/certificate.rs", "crates/mash-silver/src/enrichment.rs", "crates/mash-search/src/views/qdrant.rs"]
-examine_re = ["crates/mash-silver/src/revision.rs", "Certificate::permits_views", "Timestamps::is_current_for", "document_hit"]
-test_package = ["mash-silver", "mash-search"]
+examine_globs = ["crates/mash-ingest/src/revision.rs", "crates/mash-ingest/src/certificate.rs", "crates/mash-ingest/src/enrichment.rs", "crates/mash-search/src/views/qdrant.rs"]
+examine_re = ["crates/mash-ingest/src/revision.rs", "Certificate::permits_views", "Timestamps::is_current_for", "document_hit"]
+test_package = ["mash-ingest", "mash-search"]
 test_tool = "nextest"
 # Mutated bodies can leave arguments unused; tests must judge those mutations.
 cap_lints = true
-additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-silver.codegen-backend="cranelift"']
+additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-ingest.codegen-backend="cranelift"']
 additional_cargo_test_args = ["-E", "test(revision::tests) | test(certificate::tests) | test(enrichment::timestamp_tests) | test(views::qdrant::document_tests)", "--no-tests", "fail", "--test-threads", "2"]

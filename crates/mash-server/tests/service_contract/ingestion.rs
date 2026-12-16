@@ -1,11 +1,11 @@
 use super::*;
-use mash_model::{
-    message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
-};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Boundary, Evidence, Origin, SourceField, TimestampOrigin, Timestamps},
     ingestion::{Chat, Source, Stamp},
+};
+use mash_model::{
+    message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
 
 pub(super) fn upload(sequence: u64, command: Command) -> Upload {
@@ -16,10 +16,10 @@ fn start() -> Command {
     Command::StartScan {
         scan: "scan".into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
+        interpretation_version: mash_ingest::certificate::interpretation_version(Provider::Codex),
         authoritative: true,
         cutoff_modified_ns: None,
-        selection: mash_silver::ingestion::Selection::Everything,
+        selection: mash_ingest::ingestion::Selection::Everything,
     }
 }
 
@@ -36,7 +36,7 @@ pub(super) fn begin() -> Command {
             size_bytes: 100,
             modified_ns: 1000,
             fingerprint: "fixture-version-one".into(),
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::Codex,
             ),
         },

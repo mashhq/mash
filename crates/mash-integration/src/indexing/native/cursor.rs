@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::test_support::cursor::*;
+use mash_ingest::test_support::cursor::*;
 use rusqlite::params;
 
 #[tokio::test]

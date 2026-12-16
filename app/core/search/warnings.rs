@@ -1,5 +1,5 @@
 //! Coverage of retained source history is separate from search-view readiness.
-use crate::silver::certificate::Completeness;
+use crate::ingest::certificate::Completeness;
 use crate::{config::ResolvedConfig, search_filter::Filter, shared};
 
 pub(super) async fn read(configuration: &ResolvedConfig, filter: &Filter) -> Vec<String> {

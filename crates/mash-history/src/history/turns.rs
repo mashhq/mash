@@ -3,8 +3,8 @@ use super::derivation::{Input, Inputs};
 use super::derived::Table;
 use crate::{
     AppError,
+    ingest::turns::{self, Boundary, Source},
     shared::server::Identity,
-    silver::turns::{self, Boundary, Source},
 };
 use sqlx::PgConnection;
 use std::collections::HashMap;

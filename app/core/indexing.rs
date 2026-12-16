@@ -4,8 +4,8 @@ use super::{IndexRequest, Operation, Request, required_shared};
 use crate::{
     AppError,
     config::{self, ResolvedConfig},
+    ingest as history,
     provider::Provider,
-    silver as history,
 };
 
 #[tracing::instrument(name = "index", skip_all)]

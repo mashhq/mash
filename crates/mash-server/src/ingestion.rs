@@ -5,9 +5,9 @@ use axum::{
     extract::{Extension, Request, State},
 };
 use futures_util::FutureExt;
+use mash_ingest::ingestion::{MAX_COMMAND_BYTES, Receipt, Upload};
 use mash_model::AppError;
 use mash_protocol::shared::activity::{Kind, Phase, Unit};
-use mash_silver::ingestion::{MAX_COMMAND_BYTES, Receipt, Upload};
 
 pub(super) async fn receive(
     State(app): State<App>,

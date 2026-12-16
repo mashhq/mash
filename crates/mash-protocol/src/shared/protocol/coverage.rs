@@ -37,6 +37,6 @@ impl Request {
 #[schemars(rename = "HistoryCoverageMember")]
 pub struct Member {
     pub node_id: String,
-    pub source_silver: Option<mash_silver::certificate::Certificate>,
+    pub source_silver: Option<mash_ingest::certificate::Certificate>,
     pub retained: Retained,
 }

@@ -1,7 +1,7 @@
 use super::scans;
 use crate::history::value::JsonText;
 use crate::{AppError, history::database, shared::server::Identity};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     ingestion::{Command, MAX_SOURCE_BYTES, chain::Chain},
 };
@@ -74,7 +74,7 @@ pub(super) async fn messages(
             "source chunk offset does not match staged messages",
         ));
     }
-    if offset.saturating_add(messages.len() as u64) > mash_silver::ingestion::MAX_SOURCE_MESSAGES {
+    if offset.saturating_add(messages.len() as u64) > mash_ingest::ingestion::MAX_SOURCE_MESSAGES {
         return Err(AppError::usage("source message limit exceeded"));
     }
     let discarded = discarded(connection, identity, attempt).await?;
@@ -172,7 +172,7 @@ pub(super) async fn lineage(
     connection: &mut PgConnection,
     identity: &Identity,
     attempt: &str,
-    parents: &mash_silver::claude::Lineage,
+    parents: &mash_ingest::claude::Lineage,
 ) -> Result<(), AppError> {
     if discarded(connection, identity, attempt).await? {
         return Ok(());

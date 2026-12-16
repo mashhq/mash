@@ -8,6 +8,11 @@
 //! model waits for a new approval.
 use super::annotations::fake;
 use super::*;
+use mash_ingest::{
+    NormalizedMessage,
+    enrichment::{Evidence, Origin, SourceField, Timestamps},
+    ingestion::Chat,
+};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
@@ -15,11 +20,6 @@ use mash_protocol::shared::protocol::annotations::background::{
     Change, Estimate, Exclusion, ExclusionKind, PausedBy, Request, State, Status,
 };
 use mash_protocol::shared::protocol::annotations::{ChatAnnotation, ChatRequest};
-use mash_silver::{
-    NormalizedMessage,
-    enrichment::{Evidence, Origin, SourceField, Timestamps},
-    ingestion::Chat,
-};
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};
 

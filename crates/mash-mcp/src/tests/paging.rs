@@ -2,12 +2,12 @@ use super::*;
 
 async fn seed(backend: &mash_server::test_support::Service) {
     backend
-        .seed(&crate::silver::Chat {
+        .seed(&crate::ingest::Chat {
             id: "thread".into(),
             provider: Provider::Codex,
-            source: crate::silver::SourceIdentity::file("fixture"),
+            source: crate::ingest::SourceIdentity::file("fixture"),
             claude_lineage: None,
-            origin: mash_silver::subagent::Origin::default(),
+            origin: mash_ingest::subagent::Origin::default(),
             title_origin: None,
             timestamp_origins: None,
             project: None,
@@ -16,7 +16,7 @@ async fn seed(backend: &mash_server::test_support::Service) {
             created_at: Some(1),
             updated_at: Some(5),
             messages: (0..5_u8)
-                .map(|ordinal| crate::silver::NormalizedMessage {
+                .map(|ordinal| crate::ingest::NormalizedMessage {
                     source: None,
                     id: format!("message-{ordinal}"),
                     ordinal: ordinal.into(),

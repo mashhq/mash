@@ -1,6 +1,6 @@
 use super::{tests::*, *};
 use crate::provider::Provider;
-use mash_silver::{
+use mash_ingest::{
     certificate::Completeness,
     ingestion::{Command, Selection, Source, Stamp},
 };
@@ -70,7 +70,7 @@ impl Fixture {
                 size_bytes: 10,
                 modified_ns: 100,
                 fingerprint: "source".into(),
-                interpretation_version: mash_silver::certificate::interpretation_version(
+                interpretation_version: mash_ingest::certificate::interpretation_version(
                     Provider::Codex,
                 ),
             },

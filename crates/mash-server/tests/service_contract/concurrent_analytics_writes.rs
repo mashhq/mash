@@ -1,16 +1,16 @@
 //! Concrete mutation sequence and its independently specified visible states.
 use super::{Expected, FIRST, Interval, Service, State, checkpoint};
 use crate::contracts::{Command, ingestion, protocol};
+use mash_ingest::{
+    NormalizedMessage,
+    enrichment::{Boundary, TimestampOrigin},
+    ingestion::{Receipt, Upload},
+};
 use mash_model::{
     message_context::MessageContext,
     provider::Provider,
     role::Role,
     tools::{Activity, Execution},
-};
-use mash_silver::{
-    NormalizedMessage,
-    enrichment::{Boundary, TimestampOrigin},
-    ingestion::{Receipt, Upload},
 };
 use mash_storage::records::{
     self, Body, Change, Citation, Details, DuplicatePolicy, EvidenceUse,
@@ -114,7 +114,7 @@ async fn upload(
         started,
         finished: Instant::now(),
     });
-    assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
+    assert_eq!(receipt.outcome, mash_ingest::ingestion::Outcome::Applied);
     (upload, receipt)
 }
 
@@ -125,12 +125,12 @@ pub(super) async fn seed(service: &Service) -> u64 {
         Command::StartScan {
             scan: "scan".into(),
             provider: Provider::Codex,
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::Codex,
             ),
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         begin(1),
         append(1, 0, messages(false, false)),

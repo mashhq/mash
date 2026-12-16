@@ -13,7 +13,7 @@ async fn ordering_service() -> (SharedConfig, Arc<Mutex<Vec<i64>>>, Arc<Mutex<Ve
     let app = Router::new().route(
         "/v1/ingestion",
         post(
-            move |axum::Json(upload): axum::Json<mash_silver::ingestion::Upload>| {
+            move |axum::Json(upload): axum::Json<mash_ingest::ingestion::Upload>| {
                 let (begun, kinds) = (begun_log.clone(), kinds_log.clone());
                 async move {
                     upload.validate().unwrap();
@@ -27,12 +27,12 @@ async fn ordering_service() -> (SharedConfig, Arc<Mutex<Vec<i64>>>, Arc<Mutex<Ve
                             .to_owned(),
                     );
                     let mut response = axum::response::IntoResponse::into_response(axum::Json(
-                        mash_silver::ingestion::Receipt {
+                        mash_ingest::ingestion::Receipt {
                             instance: upload.instance,
                             sequence: upload.sequence,
                             digest: upload.digest,
                             history_revision: upload.sequence,
-                            outcome: mash_silver::ingestion::Outcome::Applied,
+                            outcome: mash_ingest::ingestion::Outcome::Applied,
                         },
                     ));
                     let headers = response.headers_mut();
@@ -88,7 +88,7 @@ async fn delivery_parallel_reads_queue_sources_most_recently_changed_first() {
                 .collect(),
             roots_are_authoritative: true,
             since_days: None,
-            reach: mash_silver::discovery::Reach::Everything,
+            reach: mash_ingest::discovery::Reach::Everything,
         };
         let policy = Policy {
             attachments: crate::attachments::Configuration::default(),
@@ -149,7 +149,7 @@ async fn delivery_one_agents_earlier_reading_rereads_only_its_sources() {
         .collect(),
         roots_are_authoritative: true,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Everything,
+        reach: mash_ingest::discovery::Reach::Everything,
     };
     let policy = Policy {
         attachments: crate::attachments::Configuration::default(),
@@ -170,7 +170,7 @@ async fn delivery_one_agents_earlier_reading_rereads_only_its_sources() {
         0
     );
     let earlier =
-        mash_silver::certificate::interpretation_version(crate::provider::Provider::ClaudeCode) - 1;
+        mash_ingest::certificate::interpretation_version(crate::provider::Provider::ClaudeCode) - 1;
     rusqlite::Connection::open(queue.join("queue.sqlite3"))
         .unwrap()
         .execute(
@@ -215,7 +215,7 @@ async fn delivery_parallel_parses_are_traced_under_the_pass() {
             .collect(),
         roots_are_authoritative: true,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Everything,
+        reach: mash_ingest::discovery::Reach::Everything,
     };
     let policy = Policy {
         attachments: crate::attachments::Configuration::default(),

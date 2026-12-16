@@ -9,14 +9,14 @@ use mash_app::{
 };
 #[cfg(test)]
 use mash_app::{config, shared, storage};
+#[cfg(test)]
+use mash_ingest as ingest;
 use mash_model::provider::Provider;
 #[cfg(test)]
 use mash_model::test_support;
 use mash_model::{AppError, attachments, progress};
 #[cfg(test)]
 use mash_model::{ErrorKind, database_error, message_context, provider, role, tools};
-#[cfg(test)]
-use mash_silver as silver;
 use std::sync::Arc;
 
 #[cfg(test)]

@@ -1,10 +1,10 @@
 //! Private local reports for exporter authors and the dashboard's status page.
 use crate::AppError;
-use mash_model::platform::durable;
-use mash_silver::{
+use mash_ingest::{
     HistorySource,
     inbox::{Problem, Report},
 };
+use mash_model::platform::durable;
 use std::{collections::BTreeMap, path::Path};
 
 #[derive(Default)]
@@ -100,10 +100,10 @@ impl Reports {
 /// A malformed exporter file retains its previous contribution while other
 /// exporters continue. Source changes and I/O failures keep their normal retry/error handling.
 pub(super) fn diagnose(
-    result: Result<mash_silver::ParsedFile, AppError>,
+    result: Result<mash_ingest::ParsedFile, AppError>,
     provider: crate::provider::Provider,
     source: &HistorySource,
-) -> Result<(mash_silver::ParsedFile, Option<String>), AppError> {
+) -> Result<(mash_ingest::ParsedFile, Option<String>), AppError> {
     match result {
         Ok(parsed) => Ok((parsed, None)),
         Err(error)
@@ -111,10 +111,10 @@ pub(super) fn diagnose(
                 && error.error.kind == crate::ErrorKind::Usage =>
         {
             Ok((
-                mash_silver::ParsedFile {
+                mash_ingest::ParsedFile {
                     chat: None,
                     malformed_records: 0,
-                    first_record_issue: Some(mash_silver::diagnostics::RecordIssue::unsupported(
+                    first_record_issue: Some(mash_ingest::diagnostics::RecordIssue::unsupported(
                         provider,
                         &source.identity.path,
                     )),
@@ -144,7 +144,7 @@ pub fn inspect(queue: &Path) -> Result<Vec<Report>, AppError> {
         if !mash_model::provider::valid_exporter(name) {
             continue;
         }
-        if reports.len() == mash_silver::inbox::format::MAX_EXPORTERS {
+        if reports.len() == mash_ingest::inbox::format::MAX_EXPORTERS {
             return Err(AppError::usage("too many inbox reports"));
         }
         let bytes = durable::read(&entry.path(), 64 * 1024).map_err(AppError::io)?;

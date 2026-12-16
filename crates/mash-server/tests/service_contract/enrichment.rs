@@ -1,13 +1,13 @@
 //! Canonical provenance is validated before source replacement and survives read boundaries.
 use super::*;
-use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{
         Boundary, Evidence, Origin, SourceField, TimestampField, TimestampOrigin, Timestamps,
     },
     ingestion::Chat,
 };
+use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
 
 fn chat(provider: Provider) -> Chat {
     let native = provider == Provider::Opencode;

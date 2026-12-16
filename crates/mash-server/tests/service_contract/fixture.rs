@@ -1,5 +1,5 @@
+use mash_ingest::ingestion::{Receipt, Upload};
 use mash_protocol::shared::protocol::HistoryWindow;
-use mash_silver::ingestion::{Receipt, Upload};
 use serde::{Serialize, de::DeserializeOwned};
 use std::{
     io::BufRead,

@@ -1,10 +1,10 @@
 //! Provider identity, group scoping and canonical context through production HTTP.
 use super::*;
-use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     ingestion::{Chat, Source, Stamp},
 };
+use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
 
 async fn seed(service: &Service, provider: Provider, sequence: &mut u64) {
     let chat_id = provider.as_str();
@@ -55,12 +55,12 @@ pub(super) async fn seed_messages(
             subagent: None,
             ssh_copy: false,
             started: mash_model::chat_start::ChatStart::default(),
-            enrichment: mash_silver::enrichment::Evidence {
+            enrichment: mash_ingest::enrichment::Evidence {
                 version: 1,
                 title: None,
                 project: None,
                 repository: None,
-                timestamps: Some(mash_silver::enrichment::Timestamps {
+                timestamps: Some(mash_ingest::enrichment::Timestamps {
                     created_at: None,
                     updated_at: None,
                 }),
@@ -80,7 +80,7 @@ pub(super) async fn seed_chat(
     sequence: &mut u64,
 ) {
     let attempt = format!("source-{}-{sequence}", chat.id);
-    let version = mash_silver::certificate::interpretation_version(provider);
+    let version = mash_ingest::certificate::interpretation_version(provider);
     let count = u64::try_from(messages.len()).unwrap();
     let mut commands = vec![
         Command::StartScan {
@@ -89,7 +89,7 @@ pub(super) async fn seed_chat(
             interpretation_version: version,
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         Command::BeginSource {
             base: None,
@@ -116,7 +116,7 @@ pub(super) async fn seed_chat(
         });
     }
     if provider == Provider::ClaudeCode {
-        let mut parents = mash_silver::claude::Lineage::new();
+        let mut parents = mash_ingest::claude::Lineage::new();
         let mut previous = None;
         for message in &messages {
             parents.insert(message.id.clone(), previous.replace(message.id.clone()));

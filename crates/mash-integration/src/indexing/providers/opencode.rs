@@ -1,5 +1,5 @@
 use mash_app::provider::Provider;
-use mash_silver::test_support::opencode::fixture;
+use mash_ingest::test_support::opencode::fixture;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]

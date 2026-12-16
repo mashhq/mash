@@ -128,7 +128,7 @@ the source contribution intact. A process interruption preserves committed
 database state and durable client files. A transaction interrupted before commit
 has no durable effect.
 
-The command and receipt types live in `crates/mash-silver/src/ingestion.rs`.
+The command and receipt types live in `crates/mash-ingest/src/ingestion.rs`.
 `Enqueue` and `Acknowledge` map to the client's upload queue, one SQLite
 database (`delivery/store.rs`). `Queue::seal` (`delivery/sealing.rs`) commits
 a job's commands in one transaction before any is sent. `Queue::acknowledge`
@@ -358,7 +358,7 @@ rejected commits.
 
 ### Resumable parser cache
 
-`ParserCache` checks the ordering of `mash_silver::resume::Kept::save` and
+`ParserCache` checks the ordering of `mash_ingest::resume::Kept::save` and
 `mash_model::platform::durable::{append,replace,remove_file}`. `BeginAppend`
 truncates an unpublished tail to the manifest's retained length; `AppendLog`
 extends and syncs it. `BeginReplace` removes and syncs the old manifest
@@ -371,7 +371,7 @@ replacement, and `ParserCacheEarlyManifest` publishes an append before its
 log: both must violate `Recoverable`.
 
 The custom inbox's normalized append cache
-(`crates/mash-silver/src/inbox/resume.rs`) uses these same durable steps.
+(`crates/mash-ingest/src/inbox/resume.rs`) uses these same durable steps.
 Its manifest names the last source commit and its normalized log length;
 source bytes after that commit are read again until published. Retained
 source bytes are verified through the shared `prefix::capture_from` proof.
@@ -471,7 +471,7 @@ The model abstracts modification timestamps into membership of the scan's
 scope and interpreter versions into current or stale. It omits concurrent
 machines and an agent with only narrow scans, which coverage reports as
 unverified. Each agent has its own interpretation version
-(`mash_silver::certificate::interpretation_version`): `coverage.sql`
+(`mash_ingest::certificate::interpretation_version`): `coverage.sql`
 compares each agent's latest whole scan and each source with its own agent's
 version, so the model's per-scan outdated flag and per-source stale flag
 already stand for that comparison, and making versions per agent changed no

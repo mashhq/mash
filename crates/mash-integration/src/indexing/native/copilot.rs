@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::test_support::{copilot, copilot_chat};
+use mash_ingest::test_support::{copilot, copilot_chat};
 use serde_json::json;
 use std::io::Write;
 

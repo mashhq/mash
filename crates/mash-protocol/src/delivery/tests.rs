@@ -71,7 +71,7 @@ fn checkpoint() -> Checkpoint {
             size_bytes: 10,
             modified_ns: 20,
             fingerprint: "fingerprint".into(),
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 crate::provider::Provider::Codex,
             ),
         },
@@ -181,7 +181,7 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
     let dir = tempfile::tempdir().unwrap();
     let mut queue = Queue::open(dir.path(), "target").unwrap();
     let checkpoint = checkpoint();
-    let metadata = mash_silver::ingestion::Chat {
+    let metadata = mash_ingest::ingestion::Chat {
         delivery: None,
         id: "chat".into(),
         source_session: None,
@@ -194,12 +194,12 @@ fn delivery_rejected_source_receipt_survives_crash_without_advancing_source_chec
         subagent: None,
         ssh_copy: false,
         started: mash_model::chat_start::ChatStart::default(),
-        enrichment: mash_silver::enrichment::Evidence {
-            version: mash_silver::enrichment::VERSION,
+        enrichment: mash_ingest::enrichment::Evidence {
+            version: mash_ingest::enrichment::VERSION,
             title: None,
             project: None,
             repository: None,
-            timestamps: Some(mash_silver::enrichment::Timestamps {
+            timestamps: Some(mash_ingest::enrichment::Timestamps {
                 created_at: None,
                 updated_at: None,
             }),

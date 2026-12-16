@@ -87,7 +87,7 @@ pub(super) async fn import(
 }
 
 fn validate(frame: &Frame) -> Result<(), AppError> {
-    use mash_silver::ingestion::{Command, Upload};
+    use mash_ingest::ingestion::{Command, Upload};
     let command = match frame {
         Frame::Source {
             source,
@@ -146,7 +146,7 @@ pub(super) async fn preserve_unknown_coverage(
     if header
         .coverage
         .as_ref()
-        .is_some_and(mash_silver::certificate::Certificate::is_complete)
+        .is_some_and(mash_ingest::certificate::Certificate::is_complete)
     {
         return Ok(());
     }
@@ -154,6 +154,6 @@ pub(super) async fn preserve_unknown_coverage(
     // Retain that gap per provider until a fresh scan actually observes it.
     let (agents, versions) = crate::history::interpretation::current();
     sqlx::query("INSERT INTO mash.ingestion_scans(group_id,node_id,id,provider,interpretation_version,authoritative,complete,start_sequence) SELECT DISTINCT c.group_id,c.node_id,'archive/unknown/'||c.provider,c.provider,COALESCE(v.version,$5),false,false,0 FROM mash.chats c LEFT JOIN unnest($3::text[],$4::bigint[]) v(provider,version) ON v.provider=c.provider WHERE c.group_id=$1 AND c.node_id=$2 AND NOT EXISTS(SELECT 1 FROM mash.ingestion_scans s WHERE s.group_id=c.group_id AND s.node_id=c.node_id AND s.provider=c.provider)")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(&agents).bind(&versions).bind(i64::from(mash_silver::certificate::SHARED_INTERPRETATION)).execute(connection).await.map_err(database)?;
+        .bind(&identity.group_id).bind(&identity.node_id).bind(&agents).bind(&versions).bind(i64::from(mash_ingest::certificate::SHARED_INTERPRETATION)).execute(connection).await.map_err(database)?;
     Ok(())
 }

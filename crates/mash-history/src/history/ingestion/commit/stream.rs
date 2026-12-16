@@ -5,7 +5,7 @@ use crate::{
     shared::{protocol::ChatRecord, server::Identity},
 };
 use futures_util::TryStreamExt;
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     claude::Reading,
     messages::{Builder, Messages},
@@ -36,7 +36,7 @@ pub(super) async fn read(
     let worker = tokio::task::spawn_blocking(move || {
         let rows = std::iter::from_fn(|| receiver.blocking_recv());
         if claude {
-            return mash_silver::claude::reconcile_readings(rows).map(|(messages, _)| messages);
+            return mash_ingest::claude::reconcile_readings(rows).map(|(messages, _)| messages);
         }
         let mut builder = Builder::default();
         for row in rows {
@@ -52,7 +52,7 @@ pub(super) async fn read(
                 return Err(AppError::usage("Claude message has no lineage"));
             }
             let reading = if i64::from(row.interpretation_version)
-                == i64::from(mash_silver::certificate::interpretation_version(provider))
+                == i64::from(mash_ingest::certificate::interpretation_version(provider))
             {
                 Reading::Current
             } else {

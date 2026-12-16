@@ -18,7 +18,7 @@ use mash_model::{
 };
 use mash_search::{blocking, config, observability, search_ranking, semantic, views};
 use mash_storage::{
-    chat_catalog, projects, records, search_filter, search_query, search_results, silver,
+    chat_catalog, ingest, projects, records, search_filter, search_query, search_results,
     silver_query, storage,
 };
 

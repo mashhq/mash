@@ -1,7 +1,7 @@
 //! Branch ancestry and bounded canonical/projection reads use the same service.
 use super::*;
+use mash_ingest::NormalizedMessage;
 use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
-use mash_silver::NormalizedMessage;
 use mash_storage::storage::MessageContent;
 
 fn row(
@@ -288,7 +288,7 @@ async fn http_invalid_source_ancestry_preserves_committed_history_and_revision()
         let rejected = service.upload(FIRST, &command).await;
         assert!(matches!(
             rejected.outcome,
-            mash_silver::ingestion::Outcome::Rejected { .. }
+            mash_ingest::ingestion::Outcome::Rejected { .. }
         ));
         assert_eq!(service.upload(FIRST, &command).await, rejected);
         let current: serde_json::Value =

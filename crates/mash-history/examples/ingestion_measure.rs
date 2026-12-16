@@ -3,9 +3,9 @@
 //! disposable PostgreSQL named by `MASH_TEST_POSTGRES_URL` with generated
 //! history only (GitHub #351). `MASH_MEASURE_MESSAGES` sets the chat's size.
 use mash_history::history::HistoryStore;
+use mash_ingest::ingestion::{Command, Upload};
 use mash_model::AppError;
 use mash_protocol::shared::server::Identity;
-use mash_silver::ingestion::{Command, Upload};
 use serde_json::{Value, json};
 use std::time::Instant;
 
@@ -77,7 +77,7 @@ fn begin(scan: &str, attempt: &str, base: Option<Value>) -> Value {
         "scan": scan,
         "attempt": attempt,
         "source": {"provider": "codex", "key": "a".repeat(64)},
-        "stamp": {"size_bytes": 10, "modified_ns": 100, "fingerprint": "source", "interpretation_version": mash_silver::certificate::interpretation_version(mash_model::provider::Provider::Codex)},
+        "stamp": {"size_bytes": 10, "modified_ns": 100, "fingerprint": "source", "interpretation_version": mash_ingest::certificate::interpretation_version(mash_model::provider::Provider::Codex)},
         "chat": {
             "id": "long-chat", "source_session": null, "title": null, "project": null,
             "repository": null, "created_at": null, "updated_at": null, "subagent": null,
@@ -182,7 +182,7 @@ impl Pass {
         let (wal_before, since) = (wal(pool).await?, transactions(pool).await?);
         let started = Instant::now();
         let mut bytes = 0;
-        self.send(store, identity, json!({"kind":"start-scan","scan":scan,"provider":"codex","interpretation_version":mash_silver::certificate::interpretation_version(mash_model::provider::Provider::Codex),"authoritative":false,"cutoff_modified_ns":null}), &mut bytes).await?;
+        self.send(store, identity, json!({"kind":"start-scan","scan":scan,"provider":"codex","interpretation_version":mash_ingest::certificate::interpretation_version(mash_model::provider::Provider::Codex),"authoritative":false,"cutoff_modified_ns":null}), &mut bytes).await?;
         self.send(store, identity, begin(&scan, &attempt, base), &mut bytes)
             .await?;
         let messages: Vec<Value> = (from..total).map(|ordinal| message(ordinal, 0)).collect();
@@ -262,9 +262,9 @@ async fn run() -> Result<(), AppError> {
     )
     .await?;
     // DELTA BEGIN
-    let mut chain = mash_silver::ingestion::chain::Chain::start();
+    let mut chain = mash_ingest::ingestion::chain::Chain::start();
     for ordinal in 0..total + 3 {
-        let message: mash_silver::NormalizedMessage = serde_json::from_value(message(ordinal, 0))
+        let message: mash_ingest::NormalizedMessage = serde_json::from_value(message(ordinal, 0))
             .map_err(|_| AppError::internal("message"))?;
         chain = chain.push(&message)?;
     }

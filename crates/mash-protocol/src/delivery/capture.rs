@@ -4,7 +4,7 @@ use super::{
     base::{self, SourceBase, Tail},
 };
 use crate::{AppError, attachments, redaction};
-use mash_silver::{
+use mash_ingest::{
     Chat, NormalizedMessage,
     ingestion::{self, Command, Source, Stamp, chain::Chain},
 };
@@ -171,7 +171,7 @@ struct Capture {
     header: Option<Command>,
     attempt: String,
     lineage: std::collections::btree_map::IntoIter<String, Option<String>>,
-    rows: mash_silver::messages::OwnedRows,
+    rows: mash_ingest::messages::OwnedRows,
     /// Leading messages the service already holds.
     skip: usize,
     attachments: attachments::Configuration,
@@ -196,7 +196,7 @@ impl Capture {
             .lineage
             .by_ref()
             .take(ingestion::MAX_CHUNK_MESSAGES)
-            .collect::<mash_silver::claude::Lineage>();
+            .collect::<mash_ingest::claude::Lineage>();
         if !parents.is_empty() {
             return Ok(Some(Command::AppendLineage {
                 attempt: self.attempt.clone(),

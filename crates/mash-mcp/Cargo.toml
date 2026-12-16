@@ -9,7 +9,7 @@ publish = false
 [dependencies]
 mash-app = { path = "../../app" }
 mash-model = { path = "../mash-model" }
-mash-silver = { path = "../mash-silver" }
+mash-ingest = { path = "../mash-ingest" }
 blake3 = "1.8.5"
 futures-util = "0.3"
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
@@ -22,7 +22,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "tim
 axum = "0.8"
 mash-server = { path = "../mash-server", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
-mash-silver = { path = "../mash-silver", features = ["test-support"] }
+mash-ingest = { path = "../mash-ingest", features = ["test-support"] }
 mash-app = { path = "../../app", features = ["test-support"] }
 pulldown-cmark = { version = "0.13.4", default-features = false }
 shlex = "2.0.1"

@@ -146,7 +146,7 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
     let restored = store.head(&target).await.unwrap().unwrap();
     assert_eq!(
         restored.source_silver.unwrap().completeness,
-        mash_silver::certificate::Completeness::Pending
+        mash_ingest::certificate::Completeness::Pending
     );
     let old = store.mutate_record(&source, &mutation).await.unwrap();
     let new = store.mutate_record(&target, &mutation).await.unwrap();
@@ -177,18 +177,18 @@ async fn postgres_archive_round_trip_preserves_canonical_identity_and_memory_rec
     .await
     .unwrap();
     assert_eq!(sequence, 0);
-    let command = mash_silver::ingestion::Command::StartScan {
+    let command = mash_ingest::ingestion::Command::StartScan {
         scan: "new-scan".into(),
         provider: crate::provider::Provider::Codex,
-        interpretation_version: mash_silver::certificate::interpretation_version(
+        interpretation_version: mash_ingest::certificate::interpretation_version(
             crate::provider::Provider::Codex,
         ),
         authoritative: true,
         cutoff_modified_ns: None,
-        selection: mash_silver::ingestion::Selection::Everything,
+        selection: mash_ingest::ingestion::Selection::Everything,
     };
     let upload =
-        mash_silver::ingestion::Upload::new("new-installation".into(), 1, command).unwrap();
+        mash_ingest::ingestion::Upload::new("new-installation".into(), 1, command).unwrap();
     store.ingest(&target, &upload).await.unwrap();
     let latest: String = sqlx::query_scalar("SELECT id FROM mash.ingestion_scans WHERE group_id=$1 AND node_id=$2 ORDER BY start_sequence DESC LIMIT 1").bind(&target.group_id).bind(&target.node_id).fetch_one(&store.pool).await.unwrap();
     assert_eq!(latest, "new-scan");

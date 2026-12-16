@@ -7,8 +7,8 @@
 //! rolled back after it was sent would hand that sequence to different
 //! bytes, which the service refuses for good.
 use super::{Delivery, GENERATION};
+use mash_ingest::ingestion::Outcome;
 use mash_model::AppError;
-use mash_silver::ingestion::Outcome;
 use rusqlite::{Connection, OpenFlags, OptionalExtension};
 use std::path::{Path, PathBuf};
 

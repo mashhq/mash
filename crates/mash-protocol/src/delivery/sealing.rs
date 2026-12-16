@@ -1,7 +1,7 @@
 //! Sealing a job of immutable commands into the queue before delivery.
 use super::{Boundary, Checkpoint, MAX_QUEUE_BYTES, Queue, base, store};
+use mash_ingest::ingestion::{Command, Source, Upload};
 use mash_model::AppError;
-use mash_silver::ingestion::{Command, Source, Upload};
 use rusqlite::{TransactionBehavior, params};
 
 /// What a sealed source job leaves besides its commands.

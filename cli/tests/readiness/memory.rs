@@ -2,8 +2,8 @@
 //! session index's budget it uses.
 use super::fixtures::chat;
 use super::{Fixture, Value};
+use mash_ingest::{Chat, NormalizedMessage};
 use mash_model::{message_context::MessageContext, role::Role, tools::Activity};
-use mash_silver::{Chat, NormalizedMessage};
 use serde_json::json;
 
 const ORIGIN: &str = "https://example.test/project.git";

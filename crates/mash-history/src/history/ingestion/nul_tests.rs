@@ -1,7 +1,7 @@
 use super::{HistoryStore, Identity, tests::*};
 use crate::history::analytics::{Limits, Query, Scalar, Selection, SourceQuery};
 use base64::Engine as _;
-use mash_silver::{enrichment::Origin, ingestion::Command};
+use mash_ingest::{enrichment::Origin, ingestion::Command};
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and analytical reader"]
@@ -51,7 +51,7 @@ async fn postgres_nul_history_survives_native_replay_archive_and_analytics() {
         chat.repository = Some(text.into());
         chat.enrichment.title = Some(Origin::Unknown);
         chat.enrichment.project = Some(Origin::SourceMetadata {
-            field: mash_silver::enrichment::SourceField::Cwd,
+            field: mash_ingest::enrichment::SourceField::Cwd,
         });
         chat.enrichment.repository = Some(Origin::Unknown);
     }
@@ -80,7 +80,7 @@ async fn postgres_nul_history_survives_native_replay_archive_and_analytics() {
     for (offset, command) in commands.into_iter().enumerate() {
         let upload = upload(offset as u64 + 1, command);
         let receipt = store.ingest(&identity, &upload).await.unwrap();
-        assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
+        assert_eq!(receipt.outcome, mash_ingest::ingestion::Outcome::Applied);
         assert_eq!(store.ingest(&identity, &upload).await.unwrap(), receipt);
     }
     let messages = store.chat_messages(&identity, "chat").await.unwrap();
@@ -168,7 +168,7 @@ async fn postgres_nul_history_survives_native_replay_archive_and_analytics() {
         serde_json::to_value(&restored).unwrap(),
         serde_json::to_value(&messages).unwrap()
     );
-    let source_message: sqlx::types::Json<mash_silver::NormalizedMessage> = sqlx::query_scalar(
+    let source_message: sqlx::types::Json<mash_ingest::NormalizedMessage> = sqlx::query_scalar(
         "SELECT message FROM mash.source_messages WHERE group_id=$1 AND node_id=$2",
     )
     .bind(&target.group_id)

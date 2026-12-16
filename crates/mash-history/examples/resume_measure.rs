@@ -5,9 +5,9 @@
 //! is completed. Prints sizes and times only; caches stay in the private copy.
 //!
 //! `resume_measure claude|codex PATH RECORDS_TO_DROP`
+use mash_ingest::resume;
 use mash_model::AppError;
 use mash_model::provider::Provider;
-use mash_silver::resume;
 use std::io::{BufRead, Write};
 
 fn main() {
@@ -18,7 +18,7 @@ fn main() {
 }
 
 /// Everything a parse says that a delta would send, as one digest.
-fn digest(parsed: &mash_silver::ParsedFile) -> Result<String, AppError> {
+fn digest(parsed: &mash_ingest::ParsedFile) -> Result<String, AppError> {
     let mut hasher = blake3::Hasher::new();
     if let Some(chat) = &parsed.chat {
         hasher.update(chat.id.as_bytes());
@@ -69,7 +69,7 @@ fn run() -> Result<(), AppError> {
         writeln!(file, "{line}").map_err(AppError::io)?;
     }
     file.sync_all().map_err(AppError::io)?;
-    let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(&copy))?;
+    let mut stamp = mash_ingest::source_stamp_for(&mash_ingest::SourceIdentity::file(&copy))?;
     let kept = resume::Kept {
         manifest: scratch.path().join("manifest.json"),
         log: scratch.path().join("log.jsonl"),
@@ -80,12 +80,12 @@ fn run() -> Result<(), AppError> {
     }
     file.sync_all().map_err(AppError::io)?;
     let started = std::time::Instant::now();
-    let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(&copy))?;
+    let mut stamp = mash_ingest::source_stamp_for(&mash_ingest::SourceIdentity::file(&copy))?;
     let (resumed, read) = resume::parse(&copy, provider, &mut stamp, &kept)?;
     let resumed_ms = started.elapsed().as_millis();
     let started = std::time::Instant::now();
     let whole =
-        mash_silver::Parser::Native(provider).parse(&mash_silver::HistorySource::file(&copy))?;
+        mash_ingest::Parser::Native(provider).parse(&mash_ingest::HistorySource::file(&copy))?;
     let whole_ms = started.elapsed().as_millis();
     let size = std::fs::metadata(&copy).map_err(AppError::io)?.len();
     if digest(&resumed)? != digest(&whole)? {

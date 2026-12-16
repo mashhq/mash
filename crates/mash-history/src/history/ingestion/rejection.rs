@@ -1,7 +1,7 @@
 //! Rejected source commits retain old history and a replayable receipt.
 use super::{commands, commit, scans, sources};
 use crate::{AppError, ErrorKind, history::database, shared::server::Identity};
-use mash_silver::ingestion::{Command, Outcome, Source};
+use mash_ingest::ingestion::{Command, Outcome, Source};
 use sqlx::{Acquire, PgConnection};
 
 pub(super) async fn apply(

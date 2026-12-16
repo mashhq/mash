@@ -8,7 +8,7 @@ use crate::{
     shared::server::Identity,
     tools::{Activity, DurationSource, Execution},
 };
-use mash_silver::tool_activity::DurationStatus;
+use mash_ingest::tool_activity::DurationStatus;
 
 type Stored = (
     String,

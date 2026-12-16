@@ -1,9 +1,9 @@
 use super::service::Fixture;
 use super::*;
+use mash_ingest::{Chat, NormalizedMessage, SourceIdentity, subagent::Origin};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
-use mash_silver::{Chat, NormalizedMessage, SourceIdentity, subagent::Origin};
 use serde_json::json;
 
 fn chat(replied: bool) -> Chat {
@@ -35,17 +35,17 @@ fn chat(replied: bool) -> Chat {
         source: SourceIdentity::file("catalog-fixture"),
         claude_lineage: None,
         origin: Origin::default(),
-        title_origin: Some(mash_silver::enrichment::Origin::SourceMetadata {
-            field: mash_silver::enrichment::SourceField::ThreadTitle,
+        title_origin: Some(mash_ingest::enrichment::Origin::SourceMetadata {
+            field: mash_ingest::enrichment::SourceField::ThreadTitle,
         }),
-        timestamp_origins: Some(mash_silver::enrichment::Timestamps {
-            created_at: Some(mash_silver::enrichment::TimestampOrigin::SourceMetadata {
-                field: mash_silver::enrichment::TimestampField::ThreadCreatedAtMs,
-                rule_version: mash_silver::enrichment::VERSION,
+        timestamp_origins: Some(mash_ingest::enrichment::Timestamps {
+            created_at: Some(mash_ingest::enrichment::TimestampOrigin::SourceMetadata {
+                field: mash_ingest::enrichment::TimestampField::ThreadCreatedAtMs,
+                rule_version: mash_ingest::enrichment::VERSION,
             }),
-            updated_at: Some(mash_silver::enrichment::TimestampOrigin::SourceMetadata {
-                field: mash_silver::enrichment::TimestampField::ThreadUpdatedAtMs,
-                rule_version: mash_silver::enrichment::VERSION,
+            updated_at: Some(mash_ingest::enrichment::TimestampOrigin::SourceMetadata {
+                field: mash_ingest::enrichment::TimestampField::ThreadUpdatedAtMs,
+                rule_version: mash_ingest::enrichment::VERSION,
             }),
         }),
         project: None,

@@ -1,5 +1,5 @@
 //! What a source's last read leaves for its next (GitHub #351): where the
-//! parse of its file stopped (`mash_silver::resume`, a small manifest and an
+//! parse of its file stopped (`mash_ingest::resume`, a small manifest and an
 //! append-only log), and each message's digest as it was sent.
 //!
 //! Both are caches of this computer's own reading, not of what the service
@@ -7,12 +7,12 @@
 //! all the work again. They are kept beside the upload queue.
 use super::Queue;
 use crate::AppError;
-use mash_model::platform::durable;
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     ingestion::{Source, chain::Chain},
     resume::Kept,
 };
+use mash_model::platform::durable;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
 

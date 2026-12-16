@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::test_support::codex_store;
+use mash_ingest::test_support::codex_store;
 use serde_json::json;
 
 fn message(id: &str, text: &str) -> String {

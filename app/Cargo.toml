@@ -16,7 +16,7 @@ test-support = ["mash-protocol/test-support"]
 
 [dependencies]
 mash-model = { path = "../crates/mash-model" }
-mash-silver = { path = "../crates/mash-silver" }
+mash-ingest = { path = "../crates/mash-ingest" }
 mash-search = { path = "../crates/mash-search" }
 mash-protocol = { path = "../crates/mash-protocol" }
 mash-storage = { path = "../crates/mash-storage" }
@@ -56,7 +56,7 @@ mash-host = { path = "../crates/mash-host", features = ["test-support"] }
 mash-search = { path = "../crates/mash-search", features = ["test-support"] }
 mash-storage = { path = "../crates/mash-storage", features = ["test-support"] }
 mash-model = { path = "../crates/mash-model", features = ["test-support"] }
-mash-silver = { path = "../crates/mash-silver", features = ["test-support"] }
+mash-ingest = { path = "../crates/mash-ingest", features = ["test-support"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 rmcp = { version = "3.4.0", default-features = false, features = ["client", "server", "macros", "transport-io", "transport-child-process"] }
 axum = { version = "0.8", features = ["ws"] }

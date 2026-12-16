@@ -1,7 +1,7 @@
 use super::service::Fixture;
 use super::*;
+use mash_ingest::ingestion::Command as Ingestion;
 use mash_model::provider::Provider;
-use mash_silver::ingestion::Command as Ingestion;
 
 mod fixtures;
 mod memory;
@@ -210,12 +210,12 @@ async fn lexical_readiness_uses_certification_and_pending_source_coverage() {
         Ingestion::StartScan {
             scan: "next".into(),
             provider: Provider::Codex,
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::Codex,
             ),
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
     );
     fixture

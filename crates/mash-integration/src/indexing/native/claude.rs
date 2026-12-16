@@ -174,9 +174,9 @@ async fn native_postgres_claude_missing_root_never_purges_and_provider_selection
     fixture.assert_retained(&prior, &checkpoints).await;
     fs::rename(dir.path().join("temporarily-away"), &root).unwrap();
     let copilot = dir.path().join("events.jsonl");
-    mash_silver::test_support::copilot::write(
+    mash_ingest::test_support::copilot::write(
         &copilot,
-        &mash_silver::test_support::copilot::fixture(),
+        &mash_ingest::test_support::copilot::fixture(),
     );
     let config = fixture.paths.config.as_ref().unwrap();
     let content = fs::read_to_string(config).unwrap();

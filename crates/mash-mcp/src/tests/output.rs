@@ -109,12 +109,12 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
     std::fs::write(&config, backend.configuration()).unwrap();
     let text = format!("{}needle {}", "界 ".repeat(500), "終 ".repeat(400));
     backend
-        .seed(&crate::silver::Chat {
+        .seed(&crate::ingest::Chat {
             id: "thread".into(),
             provider: Provider::Codex,
-            source: crate::silver::SourceIdentity::file("fixture"),
+            source: crate::ingest::SourceIdentity::file("fixture"),
             claude_lineage: None,
-            origin: mash_silver::subagent::Origin::default(),
+            origin: mash_ingest::subagent::Origin::default(),
             title_origin: None,
             timestamp_origins: None,
             project: None,
@@ -122,7 +122,7 @@ async fn sdk_compact_and_extended_output_preserve_evidence_and_status() {
             title: Some("needle discussion".into()),
             created_at: Some(1),
             updated_at: Some(1),
-            messages: vec![crate::silver::NormalizedMessage {
+            messages: vec![crate::ingest::NormalizedMessage {
                 source: None,
                 id: "message".into(),
                 ordinal: 0,

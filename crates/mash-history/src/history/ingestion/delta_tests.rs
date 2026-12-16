@@ -6,7 +6,7 @@ use super::{HistoryStore, Identity};
 use crate::delivery::base::{SourceBase, WINDOW};
 use crate::history::writing::tests::snapshot;
 use crate::{message_context::MessageContext, role::Role};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     ingestion::{Base, Command, Outcome, chain::Chain},
 };
@@ -106,8 +106,8 @@ impl Source {
             .collect()
     }
 
-    fn lineage(&self) -> mash_silver::claude::Lineage {
-        let mut lineage = mash_silver::claude::Lineage::new();
+    fn lineage(&self) -> mash_ingest::claude::Lineage {
+        let mut lineage = mash_ingest::claude::Lineage::new();
         if !self.claude {
             return lineage;
         }
@@ -167,7 +167,7 @@ impl Machine {
         &mut self,
         store: &HistoryStore,
         rows: &[NormalizedMessage],
-        lineage: &mash_silver::claude::Lineage,
+        lineage: &mash_ingest::claude::Lineage,
         base: Option<Base>,
         lose_acknowledgement: bool,
     ) -> Outcome {
@@ -261,10 +261,10 @@ fn chain(rows: &[NormalizedMessage]) -> Vec<Chain> {
         .collect()
 }
 
-fn acknowledged(chain: &[Chain], lineage: &mash_silver::claude::Lineage) -> Option<SourceBase> {
+fn acknowledged(chain: &[Chain], lineage: &mash_ingest::claude::Lineage) -> Option<SourceBase> {
     (!chain.is_empty()).then(|| SourceBase {
         lineage: (!lineage.is_empty()).then(|| lineage.clone()),
-        interpretation_version: mash_silver::certificate::interpretation_version(
+        interpretation_version: mash_ingest::certificate::interpretation_version(
             crate::provider::Provider::ClaudeCode,
         ),
         recipe: String::new(),
@@ -282,8 +282,8 @@ fn continuing(
     base: Option<&SourceBase>,
     messages: u64,
     value: Chain,
-    lineage: &mash_silver::claude::Lineage,
-) -> (Base, mash_silver::claude::Lineage) {
+    lineage: &mash_ingest::claude::Lineage,
+) -> (Base, mash_ingest::claude::Lineage) {
     let grown = base
         .and_then(|base| base.lineage.as_ref())
         .and_then(|acknowledged| crate::delivery::base::lineage_delta(acknowledged, lineage));

@@ -90,7 +90,7 @@ fn reread(connection: &rusqlite::Connection) -> Result<u64, AppError> {
         let current = provider
             .parse::<crate::provider::Provider>()
             .ok()
-            .map(mash_silver::certificate::interpretation_version);
+            .map(mash_ingest::certificate::interpretation_version);
         if version.is_none() || version != current.map(i64::from) {
             stale += store::unsigned(count)?;
         }
@@ -133,7 +133,7 @@ mod tests {
         let mut queue = super::super::Queue::open(dir.path(), "target").unwrap();
         queue
             .enqueue(
-                [Ok(mash_silver::ingestion::Command::FinishScan {
+                [Ok(mash_ingest::ingestion::Command::FinishScan {
                     scan: "scan".into(),
                     complete: true,
                 })],
@@ -145,12 +145,12 @@ mod tests {
         assert_eq!(status.acknowledged, 0);
         let upload = queue.front().unwrap().unwrap();
         queue
-            .acknowledge(&mash_silver::ingestion::Receipt {
+            .acknowledge(&mash_ingest::ingestion::Receipt {
                 instance: upload.instance,
                 sequence: upload.sequence,
                 digest: upload.digest,
                 history_revision: 10,
-                outcome: mash_silver::ingestion::Outcome::Applied,
+                outcome: mash_ingest::ingestion::Outcome::Applied,
             })
             .unwrap();
         let status = inspect(dir.path()).unwrap().unwrap();

@@ -7,7 +7,7 @@
 //! `[index] parallel_reads` sources at once; each is queued in that same
 //! order by the pass alone, so the upload queue keeps one writer and its
 //! sequence.
-use mash_silver::HistorySource;
+use mash_ingest::HistorySource;
 
 /// `sources`, the most recently changed first, each once: no two parses of
 /// one source, and so of its parse cache, run at once. One whose stamp

@@ -25,7 +25,7 @@ pub struct Member<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub artifacts: Option<&'a crate::views::readiness::Artifacts>,
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub source_silver: Option<&'a crate::silver::certificate::Certificate>,
+    pub source_silver: Option<&'a crate::ingest::certificate::Certificate>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reread: Option<&'a super::Reread>,
 }

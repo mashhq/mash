@@ -92,7 +92,7 @@ pub fn evidence_key(hit: &SearchHit) -> EvidenceKey {
 pub fn eligible(hits: Vec<SearchHit>) -> Vec<SearchHit> {
     hits.into_iter()
         .filter_map(|mut hit| {
-            let clean = crate::silver::dialogue::visible(&hit.role, &hit.content);
+            let clean = crate::ingest::dialogue::visible(&hit.role, &hit.content);
             if clean.trim().is_empty() {
                 return None;
             }
@@ -103,7 +103,7 @@ pub fn eligible(hits: Vec<SearchHit>) -> Vec<SearchHit> {
                 .metadata
                 .title
                 .as_deref()
-                .and_then(crate::silver::dialogue::title);
+                .and_then(crate::ingest::dialogue::title);
             Some(hit)
         })
         .collect()
@@ -256,7 +256,7 @@ fn chat_for(hit: &SearchHit, redaction: crate::redaction::Policy) -> ChatHit {
                 .metadata
                 .title
                 .clone()
-                .or_else(|| crate::silver::dialogue::title(&redaction.text(&hit.content))),
+                .or_else(|| crate::ingest::dialogue::title(&redaction.text(&hit.content))),
             ..hit.metadata.clone()
         },
         score: 0.0,
@@ -405,7 +405,7 @@ pub fn contextual_document(
             (
                 index.abs_diff(anchor),
                 message,
-                crate::silver::dialogue::visible(&message.role, &message.content),
+                crate::ingest::dialogue::visible(&message.role, &message.content),
             )
         })
         .filter(|(_, _, text)| !text.trim().is_empty())

@@ -1,5 +1,5 @@
 use super::{HistoryStore, Identity, tests::*};
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 use std::time::Duration;
 
 #[tokio::test]

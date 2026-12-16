@@ -7,7 +7,7 @@
 //! applied receipt and removed in the one that records any other outcome.
 use super::{Queue, store};
 use crate::{AppError, provider::Provider};
-use mash_silver::ingestion::{Source, chain::Chain};
+use mash_ingest::ingestion::{Source, chain::Chain};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
@@ -29,16 +29,16 @@ pub struct SourceBase {
     /// A Claude Code source's whole lineage as acknowledged, against which
     /// only changed entries are sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub lineage: Option<mash_silver::claude::Lineage>,
+    pub lineage: Option<mash_ingest::claude::Lineage>,
 }
 
 /// The lineage entries to send with a delta, and the digest the whole
 /// lineage then has: those new or changed since `acknowledged`. `None` when
 /// an acknowledged entry is gone, which only a whole lineage can say.
 pub fn lineage_delta(
-    acknowledged: &mash_silver::claude::Lineage,
-    current: &mash_silver::claude::Lineage,
-) -> Option<(mash_silver::claude::Lineage, String)> {
+    acknowledged: &mash_ingest::claude::Lineage,
+    current: &mash_ingest::claude::Lineage,
+) -> Option<(mash_ingest::claude::Lineage, String)> {
     if acknowledged.keys().any(|key| !current.contains_key(key)) {
         return None;
     }
@@ -47,7 +47,7 @@ pub fn lineage_delta(
         .filter(|(key, parent)| acknowledged.get(*key) != Some(parent))
         .map(|(key, parent)| (key.clone(), parent.clone()))
         .collect();
-    Some((changed, mash_silver::ingestion::chain::lineage(current)))
+    Some((changed, mash_ingest::ingestion::chain::lineage(current)))
 }
 
 /// Sources whose reads mostly grow at the end. Other agents rewrite in place
@@ -63,7 +63,7 @@ impl SourceBase {
     /// Whether this base of a `provider` source was taken under the same
     /// reading rules.
     pub fn compatible(&self, provider: Provider, recipe: &str) -> bool {
-        self.interpretation_version == mash_silver::certificate::interpretation_version(provider)
+        self.interpretation_version == mash_ingest::certificate::interpretation_version(provider)
             && self.recipe == recipe
     }
 
@@ -108,7 +108,7 @@ impl Tail {
 
     pub(super) fn push(
         &mut self,
-        message: &mash_silver::NormalizedMessage,
+        message: &mash_ingest::NormalizedMessage,
     ) -> Result<(), AppError> {
         self.last = self.last.push(message)?;
         self.messages += 1;
@@ -123,10 +123,10 @@ impl Tail {
         &self,
         provider: Provider,
         recipe: &str,
-        lineage: Option<mash_silver::claude::Lineage>,
+        lineage: Option<mash_ingest::claude::Lineage>,
     ) -> Option<SourceBase> {
         (self.messages > 0).then(|| SourceBase {
-            interpretation_version: mash_silver::certificate::interpretation_version(provider),
+            interpretation_version: mash_ingest::certificate::interpretation_version(provider),
             recipe: recipe.to_owned(),
             messages: self.messages,
             chain: self.chain.iter().map(|value| value.hex()).collect(),

@@ -1,6 +1,6 @@
 use super::{commit, scans, sources};
 use crate::{AppError, shared::server::Identity};
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 use sqlx::PgConnection;
 
 pub(super) async fn apply(

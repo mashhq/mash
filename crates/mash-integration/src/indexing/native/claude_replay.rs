@@ -20,7 +20,7 @@ async fn context(fixture: &Fixture, session: &str, id: &str) -> Vec<mash_app::st
     let Response::View(response) = mash_app::core::execute(Request {
         paths: fixture.paths.clone(),
         operation: Operation::View {
-            id: mash_silver::parsers::stable_id("claude-message", &[session, id]),
+            id: mash_ingest::parsers::stable_id("claude-message", &[session, id]),
             context: 10,
             node: None,
         },
@@ -64,11 +64,11 @@ async fn native_postgres_claude_forks_keep_independent_identity_after_copy_remov
     assert_eq!(rows.len(), 2);
     assert_eq!(
         rows[0].id,
-        mash_silver::parsers::stable_id("claude-message", &["fork", "root"])
+        mash_ingest::parsers::stable_id("claude-message", &["fork", "root"])
     );
     assert_ne!(
         rows[0].id,
-        mash_silver::parsers::stable_id("claude-message", &["original", "root"])
+        mash_ingest::parsers::stable_id("claude-message", &["original", "root"])
     );
     fs::remove_file(&fork).unwrap();
     assert_eq!(fixture.index().await.unwrap().unchanged_sources, 2);

@@ -92,7 +92,7 @@ and durable-write ordering are explicit boundaries. See the
 
 - `crates/mash-model/` owns shared roles, providers, tool activity, masking,
   progress, errors and platform plumbing.
-- `crates/mash-silver/` owns canonical history models, concrete provider
+- `crates/mash-ingest/` owns canonical history models, concrete provider
   readers, source discovery, normalization and bounded ingestion commands.
 - `app/core/indexing.rs` selects providers and delegates scans to
   `crates/mash-protocol/src/delivery/scan.rs`.

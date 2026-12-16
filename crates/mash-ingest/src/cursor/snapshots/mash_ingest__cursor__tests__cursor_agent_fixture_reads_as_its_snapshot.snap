@@ -1,5 +1,5 @@
 ---
-source: crates/mash-silver/src/cursor/tests.rs
+source: crates/mash-ingest/src/cursor/tests.rs
 expression: "crate::snapshot::snapshot(&parsed(&path))"
 ---
 {

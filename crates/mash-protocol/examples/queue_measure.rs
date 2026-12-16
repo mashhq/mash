@@ -8,9 +8,9 @@
 //! and `FinishScan`).
 //! `queue_measure DIR TARGET source COUNT FILE`: COUNT whole uploads of the
 //! Claude Code session in FILE, each leaving a checkpoint and a base.
+use mash_ingest::ingestion::{Command, Observation, Outcome, Receipt, Source, Stamp};
 use mash_model::{AppError, provider::Provider};
 use mash_protocol::delivery::{Queue, capture};
-use mash_silver::ingestion::{Command, Observation, Outcome, Receipt, Source, Stamp};
 
 fn main() {
     if let Err(error) = run() {
@@ -24,7 +24,7 @@ fn stamp(provider: Provider, size: u64) -> Stamp {
         size_bytes: size,
         modified_ns: 1,
         fingerprint: format!("measure:{size:064}"),
-        interpretation_version: mash_silver::certificate::interpretation_version(provider),
+        interpretation_version: mash_ingest::certificate::interpretation_version(provider),
     }
 }
 
@@ -63,8 +63,8 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
                 provider,
                 authoritative: true,
                 cutoff_modified_ns: None,
-                selection: mash_silver::ingestion::Selection::Everything,
-                interpretation_version: mash_silver::certificate::interpretation_version(provider),
+                selection: mash_ingest::ingestion::Selection::Everything,
+                interpretation_version: mash_ingest::certificate::interpretation_version(provider),
             },
             Command::ObserveSources {
                 scan: scan.clone(),
@@ -83,8 +83,8 @@ fn idle(queue: &mut Queue, pass: u64) -> Result<u64, AppError> {
 }
 
 fn source(queue: &mut Queue, upload: u64, file: &std::path::Path) -> Result<u64, AppError> {
-    let chat = mash_silver::Parser::Native(Provider::ClaudeCode)
-        .parse(&mash_silver::HistorySource::file(file))?
+    let chat = mash_ingest::Parser::Native(Provider::ClaudeCode)
+        .parse(&mash_ingest::HistorySource::file(file))?
         .chat
         .ok_or_else(|| AppError::usage("the file holds no chat"))?;
     capture::enqueue(

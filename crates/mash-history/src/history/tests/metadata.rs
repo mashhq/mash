@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::enrichment::{
+use mash_ingest::enrichment::{
     Boundary, Evidence, Origin, SourceField, TimestampOrigin, Timestamps, VERSION,
 };
 
@@ -46,7 +46,7 @@ async fn postgres_history_metadata_parentage_and_enrichment_survive_reopen() {
     parent.enrichment = Some(evidence());
     let mut child = chat();
     child.id = "child".into();
-    child.subagent = Some(mash_silver::subagent::Subagent {
+    child.subagent = Some(mash_ingest::subagent::Subagent {
         parent_chat_id: Some("chat".into()),
         label: Some("Inspect parser".into()),
         role: Some("explorer".into()),

@@ -43,7 +43,7 @@ async fn postgres_analytics_turn_membership_preserves_metadata_dates_and_empty_s
         if target.node_id == peer.node_id {
             chat.provider = Provider::ClaudeCode;
             chat.project = Some("other-project".into());
-            chat.subagent = Some(crate::silver::subagent::Subagent {
+            chat.subagent = Some(crate::ingest::subagent::Subagent {
                 role: Some("worker".into()),
                 ..Default::default()
             });

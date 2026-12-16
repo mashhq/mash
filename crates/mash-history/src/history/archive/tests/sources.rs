@@ -1,7 +1,7 @@
 use super::*;
 use crate::{attachments, message_context::MessageContext, provider::Provider, tools::Activity};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     ingestion::{Chat, Command, Source, Stamp, Upload},
 };
@@ -17,24 +17,24 @@ fn stamp() -> Stamp {
         size_bytes: 10,
         modified_ns: 100,
         fingerprint: "source-hash".into(),
-        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
+        interpretation_version: mash_ingest::certificate::interpretation_version(Provider::Codex),
     }
 }
 fn start() -> Command {
     Command::StartScan {
         scan: "scan".into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
+        interpretation_version: mash_ingest::certificate::interpretation_version(Provider::Codex),
         authoritative: true,
         cutoff_modified_ns: None,
-        selection: mash_silver::ingestion::Selection::Everything,
+        selection: mash_ingest::ingestion::Selection::Everything,
     }
 }
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated_scan() {
-    use mash_silver::certificate::Completeness;
+    use mash_ingest::certificate::Completeness;
     let (store, source, target, dir) = fixture().await;
     ingest_source(&store, &source).await;
     sqlx::query("UPDATE mash.source_contributions SET interpretation_version=0,stamp=jsonb_set(stamp,'{interpretation_version}','0') WHERE group_id=$1 AND node_id=$2")
@@ -69,12 +69,12 @@ async fn postgres_archive_zero_interpretation_remains_unverified_after_unrelated
         Command::StartScan {
             scan: "unrelated".into(),
             provider: Provider::ClaudeCode,
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::ClaudeCode,
             ),
             authoritative: true,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         Command::FinishScan {
             scan: "unrelated".into(),
@@ -172,12 +172,12 @@ async fn ingest_source(store: &HistoryStore, identity: &Identity) {
                 subagent: None,
                 ssh_copy: false,
                 started: mash_model::chat_start::ChatStart::default(),
-                enrichment: mash_silver::enrichment::Evidence {
+                enrichment: mash_ingest::enrichment::Evidence {
                     version: 1,
                     title: None,
                     project: None,
                     repository: None,
-                    timestamps: Some(mash_silver::enrichment::Timestamps {
+                    timestamps: Some(mash_ingest::enrichment::Timestamps {
                         created_at: None,
                         updated_at: None,
                     }),
@@ -264,7 +264,7 @@ async fn postgres_archive_source_contributions_attachments_and_coverage_round_tr
         .unwrap();
     assert_eq!(
         coverage.completeness,
-        mash_silver::certificate::Completeness::Incomplete
+        mash_ingest::certificate::Completeness::Incomplete
     );
     assert_eq!(coverage.rejected_sources, 1);
     store
@@ -347,12 +347,12 @@ async fn postgres_archive_import_racing_first_upload_preserves_admitted_work() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_archive_carries_the_scan_that_decides_coverage() {
-    use mash_silver::{certificate::Completeness, ingestion::Selection};
+    use mash_ingest::{certificate::Completeness, ingestion::Selection};
     let (store, source, target, dir) = fixture().await;
     let narrow = |scan: &str| Command::StartScan {
         scan: scan.into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
+        interpretation_version: mash_ingest::certificate::interpretation_version(Provider::Codex),
         authoritative: false,
         cutoff_modified_ns: None,
         selection: Selection::Sessions,

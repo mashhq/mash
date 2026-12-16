@@ -283,7 +283,7 @@ then dropped before any release: 1.x gets the MCP registration only.
   `Removal::ByHand`; `mash uninstall` reports those steps as `by-hand`,
   removes `~/.mash/plugin`, and never edits the config.
 - **History.** 2.4 keeps an assistant message's parts in `session_part` and
-  may leave `session_v2.title` null; `mash-silver`'s `opencode/stored.rs`
+  may leave `session_v2.title` null; `mash-ingest`'s `opencode/stored.rs`
   reads the parts. Before that, `mash index` stopped on such a database.
 - **Checked live.** With a scripted model: `mash init` connected both steps
   and a second run changed nothing; the model's requests carried the session

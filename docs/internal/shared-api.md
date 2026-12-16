@@ -109,7 +109,7 @@ protocol 0, a Mash from before protocol versions.
 ## Ingestion and recovery
 
 `POST /v1/ingestion` accepts typed `Upload` envelopes from
-`mash_silver::ingestion`. An envelope binds an instance, sequence and command
+`mash_ingest::ingestion`. An envelope binds an instance, sequence and command
 digest. The client seals immutable commands in its durable queue before
 sending them. Acknowledged state advances before pending command files are
 removed, so reopening can reconcile a completed delivery.
@@ -140,7 +140,7 @@ full on every change (GitHub #351).
 
 - **The service applies a commit by difference.** Every stored source message
   carries a chain value, BLAKE3 of the previous value and of the message's
-  JSON as the client sent it (`mash_silver::ingestion::chain`), so equal
+  JSON as the client sent it (`mash_ingest::ingestion::chain`), so equal
   chain values at an ordinal mean equal prefixes. `CommitSource` keeps the
   stored rows up to the first ordinal where the chains differ, replaces only
   the rest, and diffs the source's Claude lineage. The chat is then rebuilt
@@ -205,10 +205,10 @@ full on every change (GitHub #351).
 
 - **The client reads from where it stopped.** Parsing a Claude Code or Codex
   file is a fold over its records that can stop after any complete record and
-  resume there (`mash_silver::parsers::State`). Each read keeps a small
+  resume there (`mash_ingest::parsers::State`). Each read keeps a small
   manifest at the file's last complete record beside the upload queue,
   and appends new messages, identity keys and changed ancestry to its log
-  (`mash_silver::resume`), with a digest of every source byte through that
+  (`mash_ingest::resume`), with a digest of every source byte through that
   point. The next read hashes the retained prefix and, if it matches,
   copies and parses only what follows, when the same build reads it and the
   last whole parse is under a day old. Anything else parses the whole file.

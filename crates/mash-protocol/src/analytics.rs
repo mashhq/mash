@@ -16,7 +16,7 @@ pub mod sql;
 mod types;
 pub use builder_response::{BuilderResponse, BuilderTiming, bound_result_rows, encoded_size};
 pub use dataset::*;
-pub use mash_silver::tool_activity::{DurationStatus, PairingStatus, ToolCall};
+pub use mash_ingest::tool_activity::{DurationStatus, PairingStatus, ToolCall};
 pub use schema::schema;
 pub use selection::{ChatRef, QueryScope, Selection, Text, TurnRef};
 pub use source_types::*;

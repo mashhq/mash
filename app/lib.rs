@@ -2,11 +2,11 @@
 #![recursion_limit = "256"]
 
 // Silver canonical history and the vocabulary used by native adapters.
+pub use mash_ingest as ingest;
 pub use mash_model::{message_context, provider, role, tools};
 pub use mash_protocol::POSTGRES_SCHEMA;
 pub use mash_protocol::analytics;
 pub use mash_protocol::openapi;
-pub use mash_silver as silver;
 pub use mash_storage::silver_query;
 
 // View materialization, retrieval models, policies and query-oriented views.
@@ -35,9 +35,9 @@ pub use mash_storage::projects;
 pub use mash_storage::records;
 pub mod remote;
 pub mod runtime;
+use mash_host::service;
 #[cfg(test)]
 use mash_model::test_support;
-use mash_host::service;
 pub use mash_storage::storage;
 /// The shared index; its tests that search through the core live here.
 pub mod shared {

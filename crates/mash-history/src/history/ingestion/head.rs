@@ -1,5 +1,5 @@
 use crate::{AppError, history::Head, history::database, shared::server::Identity};
-use mash_silver::{
+use mash_ingest::{
     certificate::{Certificate, Completeness, SHARED_INTERPRETATION},
     ingestion::{Command, Upload},
 };
@@ -38,7 +38,7 @@ pub(in crate::history) async fn commit(
             .map_err(database)?;
     let previous = previous.map(|head| head.0);
     let fingerprint = fingerprint(connection, identity).await?;
-    let state = mash_silver::revision::State::next(
+    let state = mash_ingest::revision::State::next(
         previous
             .as_ref()
             .and_then(|head| head.silver_revision.as_ref()),

@@ -20,7 +20,7 @@ impl Manifest {
     pub fn new(build: Build, model_generation: String, silver: State) -> Self {
         Self {
             schema_version: 1,
-            interpretation_version: crate::silver::certificate::SHARED_INTERPRETATION,
+            interpretation_version: crate::ingest::certificate::SHARED_INTERPRETATION,
             build,
             model_generation,
             silver,

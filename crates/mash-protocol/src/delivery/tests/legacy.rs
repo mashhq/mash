@@ -4,7 +4,7 @@ use super::{checkpoint, command, receipt};
 use crate::delivery::{
     Boundary, GENERATION, Interrupt, Queue, base::SourceBase, inspect, instance, store,
 };
-use mash_silver::ingestion::{Command, Source, Upload};
+use mash_ingest::ingestion::{Command, Source, Upload};
 use std::path::Path;
 
 const INSTANCE: &str = "1111111111111111111111111111111111111111111111111111111111111111";
@@ -19,7 +19,7 @@ fn json(path: &Path, value: &serde_json::Value) {
 
 fn base(messages: u64) -> SourceBase {
     SourceBase {
-        interpretation_version: mash_silver::certificate::interpretation_version(
+        interpretation_version: mash_ingest::certificate::interpretation_version(
             crate::provider::Provider::Codex,
         ),
         recipe: String::new(),

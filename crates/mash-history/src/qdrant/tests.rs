@@ -4,7 +4,7 @@ use crate::shared::protocol::{self, ChatRecord, MessageRecord};
 use crate::store::Store as Server;
 use crate::views::qdrant::*;
 use crate::views::scope::Scope;
-use mash_silver::ingestion::{Command, Upload};
+use mash_ingest::ingestion::{Command, Upload};
 use serde::{Deserialize, Serialize};
 mod annotation_chapters;
 mod certification;

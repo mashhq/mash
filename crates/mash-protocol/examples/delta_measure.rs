@@ -5,9 +5,9 @@
 //! counts and sizes only; caches stay in the private copy.
 //!
 //! `delta_measure claude|codex PATH RECORDS_TO_DROP`
+use mash_ingest::ingestion::{Command, Outcome, Receipt, Stamp};
 use mash_model::AppError;
 use mash_protocol::delivery::{Queue, capture};
-use mash_silver::ingestion::{Command, Outcome, Receipt, Stamp};
 use std::io::{BufRead, Write};
 
 fn main() {
@@ -21,18 +21,18 @@ fn main() {
 fn read(
     path: &std::path::Path,
     provider: &str,
-    kept: Option<&mash_silver::resume::Kept>,
-) -> Result<mash_silver::Chat, AppError> {
+    kept: Option<&mash_ingest::resume::Kept>,
+) -> Result<mash_ingest::Chat, AppError> {
     let provider = if provider == "codex" {
         mash_model::provider::Provider::Codex
     } else {
         mash_model::provider::Provider::ClaudeCode
     };
     let parsed = if let Some(kept) = kept {
-        let mut stamp = mash_silver::source_stamp_for(&mash_silver::SourceIdentity::file(path))?;
-        mash_silver::resume::parse(path, provider, &mut stamp, kept)?.0
+        let mut stamp = mash_ingest::source_stamp_for(&mash_ingest::SourceIdentity::file(path))?;
+        mash_ingest::resume::parse(path, provider, &mut stamp, kept)?.0
     } else {
-        mash_silver::Parser::Native(provider).parse(&mash_silver::HistorySource::file(path))?
+        mash_ingest::Parser::Native(provider).parse(&mash_ingest::HistorySource::file(path))?
     };
     parsed
         .chat
@@ -66,11 +66,11 @@ fn deliver(queue: &mut Queue) -> Result<(usize, usize, usize, Option<u64>), AppE
 
 fn send(
     queue: &mut Queue,
-    chat: mash_silver::Chat,
+    chat: mash_ingest::Chat,
     attempt: &str,
     whole: bool,
 ) -> Result<(usize, usize, usize, Option<u64>), AppError> {
-    let source = mash_silver::ingestion::Source::from_native(chat.provider, &chat.source);
+    let source = mash_ingest::ingestion::Source::from_native(chat.provider, &chat.source);
     let base = if whole { None } else { queue.base(&source) };
     capture::enqueue(
         queue,
@@ -81,7 +81,7 @@ fn send(
             size_bytes: 1,
             modified_ns: 1,
             fingerprint: String::new(),
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 source.provider,
             ),
         },
@@ -125,7 +125,7 @@ fn run() -> Result<(), AppError> {
     let mut clients = Vec::new();
     for name in ["before", "after"] {
         let mut queue = Queue::open(&scratch.path().join(name), "measure")?;
-        let kept = mash_silver::resume::Kept {
+        let kept = mash_ingest::resume::Kept {
             manifest: scratch.path().join(format!("{name}-manifest.json")),
             log: scratch.path().join(format!("{name}-log.jsonl")),
         };

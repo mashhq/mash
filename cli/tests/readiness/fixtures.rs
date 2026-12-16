@@ -1,9 +1,9 @@
 use super::{Fixture, Ingestion, Provider};
-use mash_model::{message_context::MessageContext, role::Role, tools::Activity};
-use mash_silver::{
+use mash_ingest::{
     Chat, NormalizedMessage, SourceIdentity,
     ingestion::{Stamp, Upload},
 };
+use mash_model::{message_context::MessageContext, role::Role, tools::Activity};
 
 pub(super) fn chat(projection: Option<&str>) -> Chat {
     Chat {
@@ -11,7 +11,7 @@ pub(super) fn chat(projection: Option<&str>) -> Chat {
         provider: Provider::Codex,
         source: SourceIdentity::file("readiness-fixture"),
         claude_lineage: None,
-        origin: mash_silver::subagent::Origin::default(),
+        origin: mash_ingest::subagent::Origin::default(),
         title_origin: None,
         timestamp_origins: None,
         project: None,
@@ -43,7 +43,7 @@ pub(super) fn upload(sequence: u64, command: Ingestion) -> Upload {
 /// Commit real normalized history while deliberately leaving search uncertified.
 pub(super) async fn seed_canonical(fixture: &Fixture, projection: Option<&str>) -> Upload {
     let chat = chat(projection);
-    let version = mash_silver::certificate::interpretation_version(Provider::Codex);
+    let version = mash_ingest::certificate::interpretation_version(Provider::Codex);
     let commands = vec![
         Ingestion::StartScan {
             scan: "first".into(),
@@ -51,20 +51,20 @@ pub(super) async fn seed_canonical(fixture: &Fixture, projection: Option<&str>) 
             interpretation_version: version,
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         Ingestion::BeginSource {
             base: None,
             scan: "first".into(),
             attempt: "source".into(),
-            source: mash_silver::ingestion::Source::from_native(chat.provider, &chat.source),
+            source: mash_ingest::ingestion::Source::from_native(chat.provider, &chat.source),
             stamp: Stamp {
                 size_bytes: 1,
                 modified_ns: 1,
                 fingerprint: "fixture".into(),
                 interpretation_version: version,
             },
-            chat: Box::new(mash_silver::ingestion::Chat::from_parsed(&chat).unwrap()),
+            chat: Box::new(mash_ingest::ingestion::Chat::from_parsed(&chat).unwrap()),
         },
         Ingestion::AppendMessages {
             attempt: "source".into(),

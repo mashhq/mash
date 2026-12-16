@@ -1,17 +1,17 @@
 //! Read masking and input validation through the production router.
 use super::*;
+use mash_ingest::{Chat, NormalizedMessage};
 use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
 use mash_server::test_support::Service as RouterService;
-use mash_silver::{Chat, NormalizedMessage};
 use serde_json::json;
 
 fn chat(messages: Vec<NormalizedMessage>) -> Chat {
     Chat {
         id: "conversation".into(),
         provider: Provider::Codex,
-        source: mash_silver::SourceIdentity::file("fixture"),
+        source: mash_ingest::SourceIdentity::file("fixture"),
         claude_lineage: None,
-        origin: mash_silver::subagent::Origin::default(),
+        origin: mash_ingest::subagent::Origin::default(),
         title_origin: None,
         timestamp_origins: None,
         project: None,
@@ -326,7 +326,7 @@ async fn http_dense_results_preserve_subagent_markers_and_ephemeral_vector_polic
         Role::User,
         "Refactor the history search implementation".into(),
     )]);
-    child.origin.subagent = Some(mash_silver::subagent::Subagent {
+    child.origin.subagent = Some(mash_ingest::subagent::Subagent {
         parent_chat_id: Some("parent".into()),
         label: Some("Search refactor".into()),
         role: Some("worker".into()),

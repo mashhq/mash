@@ -6,7 +6,7 @@ use super::tests::{begin, message, start, upload};
 use super::{HistoryStore, Identity};
 use crate::history::tests::limits;
 use crate::message_context::MessageContext;
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 
 const NODE: &str = "statement-limit";
 
@@ -33,7 +33,7 @@ async fn commit(store: &HistoryStore, identity: &Identity, sequence: &mut u64, s
             .ingest(identity, &upload(*sequence, command))
             .await
             .unwrap();
-        assert_eq!(receipt.outcome, mash_silver::ingestion::Outcome::Applied);
+        assert_eq!(receipt.outcome, mash_ingest::ingestion::Outcome::Applied);
     }
 }
 

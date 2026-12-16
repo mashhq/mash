@@ -1,6 +1,6 @@
 use super::tests::{begin, message, start, upload};
 use super::{HistoryStore, Identity};
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]

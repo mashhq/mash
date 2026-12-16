@@ -4,7 +4,7 @@ use crate::{
     provider::Provider,
     shared::protocol::{ChatRecord, MessageRecord},
 };
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     certificate::Certificate,
     ingestion::{Chat, Source, Stamp},

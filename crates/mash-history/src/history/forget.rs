@@ -171,7 +171,7 @@ async fn forget_contributions(
 ) -> Result<(), AppError> {
     // Deletion cascades erase content and ancestry before retaining only the
     // acknowledged source stamp. An unchanged scan can still observe that stamp.
-    let sources: Vec<(String, String, sqlx::types::Json<mash_silver::ingestion::Stamp>)> = sqlx::query_as(
+    let sources: Vec<(String, String, sqlx::types::Json<mash_ingest::ingestion::Stamp>)> = sqlx::query_as(
         "DELETE FROM mash.source_contributions WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 RETURNING provider,source_key,stamp",
     ).bind(&identity.group_id).bind(&identity.node_id).bind(chat)
         .fetch_all(&mut *connection).await.map_err(database)?;

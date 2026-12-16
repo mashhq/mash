@@ -1,5 +1,5 @@
 [package]
-name = "mash-silver"
+name = "mash-ingest"
 version = "0.1.0"
 edition = "2024"
 description = "Mash's provider-independent chat model and the native agent-history adapters"

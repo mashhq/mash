@@ -30,7 +30,7 @@ impl Store {
         let eligible = head
             .source_silver
             .as_ref()
-            .is_some_and(mash_silver::certificate::Certificate::permits_views);
+            .is_some_and(mash_ingest::certificate::Certificate::permits_views);
         let lexical_current = eligible
             && views.is_some_and(|views| silver.is_some() && views.silver.as_ref() == silver);
         let views_current =

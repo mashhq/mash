@@ -3,7 +3,7 @@
 //! The result equals deleting the contribution and inserting the staged
 //! source whole: rows whose chain values match stay, the rest are replaced.
 use crate::{AppError, history::database, shared::server::Identity};
-use mash_silver::ingestion::{Source, chain::Chain};
+use mash_ingest::ingestion::{Source, chain::Chain};
 use sqlx::PgConnection;
 
 /// The committed prefix a delta continues.
@@ -108,8 +108,8 @@ pub(super) async fn lineage(
     let stored: Vec<(String, Option<String>)> = sqlx::query_as("SELECT message_id,parent_id FROM mash.source_lineage WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4")
         .bind(&identity.group_id).bind(&identity.node_id).bind(source.provider.as_str()).bind(&source.key)
         .fetch_all(&mut *connection).await.map_err(database)?;
-    let stored: mash_silver::claude::Lineage = stored.into_iter().collect();
-    if mash_silver::ingestion::chain::lineage(&stored) != expected {
+    let stored: mash_ingest::claude::Lineage = stored.into_iter().collect();
+    if mash_ingest::ingestion::chain::lineage(&stored) != expected {
         return Err(AppError::usage(super::STALE_BASE));
     }
     Ok(())

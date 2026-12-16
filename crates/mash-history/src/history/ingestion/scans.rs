@@ -1,5 +1,5 @@
 use crate::{AppError, history::database, shared::server::Identity};
-use mash_silver::ingestion::{Command, Source, Stamp};
+use mash_ingest::ingestion::{Command, Source, Stamp};
 use sqlx::{PgConnection, types::Json};
 
 /// Start the scan a `StartScan` command names.

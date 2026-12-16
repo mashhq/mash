@@ -17,8 +17,8 @@ pub(super) struct ChatRow {
     pub repository: Option<String>,
     pub created_at: Option<i64>,
     pub updated_at: Option<i64>,
-    pub enrichment: Option<Json<crate::silver::enrichment::Evidence>>,
-    pub subagent: Option<Json<crate::silver::subagent::Subagent>>,
+    pub enrichment: Option<Json<crate::ingest::enrichment::Evidence>>,
+    pub subagent: Option<Json<crate::ingest::subagent::Subagent>>,
     pub started: String,
     pub started_via: Option<String>,
 }

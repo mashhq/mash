@@ -48,7 +48,7 @@ pub struct NodeState {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub silver_revision: Option<super::silver_revision::State>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub source_silver: Option<crate::silver::certificate::Certificate>,
+    pub source_silver: Option<crate::ingest::certificate::Certificate>,
     pub instance: Option<String>,
     pub revision: i64,
     pub tombstones: Vec<Tombstone>,

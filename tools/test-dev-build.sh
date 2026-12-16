@@ -74,8 +74,8 @@ if run_build --focused 'test(contract)' >/dev/null 2>&1; then echo 'Failed focus
 rm -f "$TEST_BUILD_FAIL"
 # One crate's tests can be built alone.
 : > "$TEST_BUILD_CALLS"
-iterate 'test(contract)' --package mash-silver
-grep -Fxq 'test-clif --locked -p mash-silver --lib -E test(contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
+iterate 'test(contract)' --package mash-ingest
+grep -Fxq 'test-clif --locked -p mash-ingest --lib -E test(contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 # Integration targets are built on request, or when the filter names a binary.
 : > "$TEST_BUILD_CALLS"
 iterate 'test(contract)' --targets all

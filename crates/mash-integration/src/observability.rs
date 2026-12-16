@@ -148,12 +148,12 @@ async fn parser_threads_inherit_request_context_without_recording_source_content
     let (bytes, dispatcher) = test_support::capture();
     async {
         mash_app::blocking(move || {
-            let history = mash_silver::HistorySource::file(&source);
+            let history = mash_ingest::HistorySource::file(&source);
             let mut stamp = history.stamp()?;
-            let parsed = mash_silver::parse_source_with_retries(
+            let parsed = mash_ingest::parse_source_with_retries(
                 &history,
                 &mut stamp,
-                mash_silver::Parser::Native(mash_app::provider::Provider::ClaudeCode),
+                mash_ingest::Parser::Native(mash_app::provider::Provider::ClaudeCode),
             )?;
             assert_eq!(parsed.chat.unwrap().messages.len(), 1);
             Ok(())

@@ -4,5 +4,5 @@ examine_re = ["Store::certify", "Store::views_current", "Store::readiness", "Nod
 test_package = ["mash-search", "mash-history"]
 test_tool = "nextest"
 cap_lints = true
-additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-silver.codegen-backend="cranelift"']
+additional_cargo_args = ["--locked", "--lib", "-Zcodegen-backend", "--config", 'profile.dev.package.mash-query.codegen-backend="cranelift"', "--config", 'profile.dev.package.mash-ingest.codegen-backend="cranelift"']
 additional_cargo_test_args = ["--run-ignored", "all", "-E", "test(views::qdrant::evidence::tests) | test(postgres_ingestion_search_interruption_repair_and_forget_privacy) | test(postgres_empty_scan_and_retained_source_versions_control_view_readiness) | test(postgres_rejected_source_requires_repair_or_complete_in_range_absence) | test(postgres_ingestion_forget_drains_queued_sources_without_resurrection) | test(postgres_records_agent_authorship_requires_agent_evidence_and_respects_user_decisions) | test(postgres_records_notes_and_session_citations_require_current_user_evidence) | test(postgres_records_mutations_replay_scope_endorsement_and_forget) | test(postgres_record_evidence_tracks_canonical_content_quote_and_role)", "--no-tests", "fail", "--test-threads", "1"]

@@ -1,5 +1,5 @@
 use crate::{AppError, history::database, shared::server::Identity};
-use mash_silver::ingestion::{Chat, Source, Stamp};
+use mash_ingest::ingestion::{Chat, Source, Stamp};
 use sqlx::{FromRow, PgConnection, types::Json};
 
 mod contribution;
@@ -79,7 +79,7 @@ pub(super) async fn source(
         .as_ref()
         .map_or(0, |base| base.messages)
         .saturating_add(staged.messages)
-        > i64::try_from(mash_silver::ingestion::MAX_SOURCE_MESSAGES).unwrap_or(i64::MAX)
+        > i64::try_from(mash_ingest::ingestion::MAX_SOURCE_MESSAGES).unwrap_or(i64::MAX)
     {
         return Err(AppError::usage("source message limit exceeded"));
     }

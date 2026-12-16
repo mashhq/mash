@@ -12,7 +12,7 @@ use mash_model::{
     Action, AppError, ErrorKind, attachments, message_context, platform, progress, provider,
     redaction, role, scratch,
 };
-use mash_storage::{records, search_filter, search_query, search_results, silver, storage};
+use mash_storage::{ingest, records, search_filter, search_query, search_results, storage};
 
 pub mod config;
 pub mod observability;

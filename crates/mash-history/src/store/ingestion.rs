@@ -4,7 +4,7 @@ use crate::views::{
     qdrant::{NodeViews, ProjectionEvidence},
 };
 use crate::{AppError, shared::activity::Progress};
-use mash_silver::ingestion::{Receipt, Upload};
+use mash_ingest::ingestion::{Receipt, Upload};
 
 impl Store {
     /// A replayed command reuses its durable receipt and repairs any unfinished

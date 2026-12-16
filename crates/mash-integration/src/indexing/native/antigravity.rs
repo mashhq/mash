@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::antigravity::fixture::{Blob, fixture, write, write_case};
+use mash_ingest::antigravity::fixture::{Blob, fixture, write, write_case};
 use rusqlite::{Connection, params};
 
 #[tokio::test]
@@ -77,7 +77,7 @@ async fn native_postgres_antigravity_mixed_roots_retain_readable_sources_and_rep
         .map(|issue| {
             assert_eq!(
                 issue.category,
-                mash_silver::diagnostics::Category::UnsupportedFormat
+                mash_ingest::diagnostics::Category::UnsupportedFormat
             );
             assert_eq!(issue.provider, Provider::Antigravity);
             issue.source.clone()

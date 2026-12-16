@@ -1,5 +1,5 @@
 use mash_app::provider::Provider;
-use mash_silver::{
+use mash_ingest::{
     cursor::Format,
     test_support::cursor::{fixture, path},
 };
@@ -18,7 +18,7 @@ async fn core_retrieves_native_cursor_threads_with_archived_requests_and_project
             }
             Format::Ide => {
                 let path = dir.path().join("User/globalStorage/state.vscdb");
-                let connection = mash_silver::test_support::cursor_ide::fixture(&path);
+                let connection = mash_ingest::test_support::cursor_ide::fixture(&path);
                 (path, connection)
             }
             Format::WorkspaceState => unreachable!("holds no chats to retrieve"),

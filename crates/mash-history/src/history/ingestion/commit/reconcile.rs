@@ -7,7 +7,7 @@ use crate::{
         server::Identity,
     },
 };
-use mash_silver::{NormalizedMessage, ingestion::Chat};
+use mash_ingest::{NormalizedMessage, ingestion::Chat};
 use sqlx::{PgConnection, types::Json};
 
 pub(super) async fn chat(

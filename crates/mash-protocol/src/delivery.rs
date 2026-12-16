@@ -10,8 +10,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use mash_ingest::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
 use mash_model::{AppError, file_lock::FileLock, platform::durable};
-use mash_silver::ingestion::{Command, Outcome, Receipt, Source, Stamp, Upload};
 use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 use serde::{Deserialize, Serialize};
 
@@ -36,7 +36,7 @@ pub fn queue_owned(error: &AppError) -> bool {
 }
 
 const MAX_QUEUE_BYTES: u64 = 8 * 1024 * 1024 * 1024;
-const MAX_UPLOAD_BYTES: usize = mash_silver::ingestion::MAX_COMMAND_BYTES + 4096;
+const MAX_UPLOAD_BYTES: usize = mash_ingest::ingestion::MAX_COMMAND_BYTES + 4096;
 
 pub fn target(config: &crate::config::SharedConfig) -> String {
     blake3::hash(
@@ -407,7 +407,7 @@ fn source_key(source: &Source) -> String {
 /// Whether a checkpoint's stamp was read under its agent's current
 /// interpretation; another version's source is read again.
 fn current_interpretation(provider: crate::provider::Provider, stamp: &Stamp) -> bool {
-    stamp.interpretation_version == mash_silver::certificate::interpretation_version(provider)
+    stamp.interpretation_version == mash_ingest::certificate::interpretation_version(provider)
 }
 
 /// Whether the checkpoint kept under `key` ([`source_key`]) is current. A key

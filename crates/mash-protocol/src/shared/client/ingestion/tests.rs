@@ -45,11 +45,11 @@ async fn receive(
         digest: upload.digest.clone(),
         history_revision: 10,
         outcome: if state.reject_source {
-            mash_silver::ingestion::Outcome::Rejected {
+            mash_ingest::ingestion::Outcome::Rejected {
                 message: "conflicting source contribution".into(),
             }
         } else {
-            mash_silver::ingestion::Outcome::Applied
+            mash_ingest::ingestion::Outcome::Applied
         },
     };
     state.received.push(upload);
@@ -82,7 +82,7 @@ async fn ingestion_transport_acknowledges_durable_rejection_after_lost_response(
     let mut queue = Queue::open(dir.path(), "target").unwrap();
     queue
         .enqueue(
-            [Ok(mash_silver::ingestion::Command::CommitSource {
+            [Ok(mash_ingest::ingestion::Command::CommitSource {
                 attempt: "rejected".into(),
                 messages: 0,
             })],
@@ -128,7 +128,7 @@ async fn ingestion_transport_keeps_unknown_outcome_and_replays_identical_command
     let mut queue = Queue::open(dir.path(), "target").unwrap();
     queue
         .enqueue(
-            [Ok(mash_silver::ingestion::Command::FinishScan {
+            [Ok(mash_ingest::ingestion::Command::FinishScan {
                 scan: "scan".into(),
                 complete: true,
             })],
@@ -173,7 +173,7 @@ fn finish_scan(dir: &std::path::Path) -> Queue {
     let mut queue = Queue::open(dir, "target").unwrap();
     queue
         .enqueue(
-            [Ok(mash_silver::ingestion::Command::FinishScan {
+            [Ok(mash_ingest::ingestion::Command::FinishScan {
                 scan: "scan".into(),
                 complete: true,
             })],

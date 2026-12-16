@@ -4,11 +4,11 @@
 //! may be parsed at once while the queue stays with the pass.
 use super::{Checkpoint, Policy, Queue, capture};
 use crate::{AppError, provider::Provider};
-use mash_model::file_lock::FileLock;
-use mash_silver::{
+use mash_ingest::{
     HistorySource, ParsedFile, Parser, SourceStamp,
     ingestion::{Command, Observation, Source, Stamp},
 };
+use mash_model::file_lock::FileLock;
 use std::sync::Arc;
 
 /// What a pass does with one source, decided with the queue.
@@ -24,7 +24,7 @@ pub(super) struct Parse {
     provider: Provider,
     source: Source,
     native: SourceStamp,
-    kept: Option<mash_silver::resume::Kept>,
+    kept: Option<mash_ingest::resume::Kept>,
     /// The queue's writer lock, held until the parse ends, so no other
     /// ingestion client can write this source's parse cache meanwhile.
     _writer: Arc<FileLock>,
@@ -43,7 +43,7 @@ pub(super) struct Parsed {
 pub(super) struct Outcome {
     pub(super) state: SourceState,
     pub(super) malformed: u64,
-    pub(super) issue: Option<mash_silver::diagnostics::RecordIssue>,
+    pub(super) issue: Option<mash_ingest::diagnostics::RecordIssue>,
     pub(super) exporter_error: Option<String>,
     /// An unchanged source for the scan's next observation batch.
     pub(super) observation: Option<Observation>,
@@ -131,7 +131,7 @@ pub(super) fn plan(
         return Ok(Planned::Done(outcome));
     }
     // A Claude Code or Codex file is read from where its last read stopped.
-    let kept = mash_silver::resume::applies(history, provider).then(|| queue.kept(&source));
+    let kept = mash_ingest::resume::applies(history, provider).then(|| queue.kept(&source));
     Ok(Planned::Parse(Box::new(Parse {
         history: history.clone(),
         provider,
@@ -155,9 +155,9 @@ impl Parse {
         } = self;
         let result = match &kept {
             Some(kept) => {
-                mash_silver::resume::parse_with_retries(&history, &mut native, provider, kept)
+                mash_ingest::resume::parse_with_retries(&history, &mut native, provider, kept)
             }
-            None => mash_silver::parse_source_with_retries(
+            None => mash_ingest::parse_source_with_retries(
                 &history,
                 &mut native,
                 Parser::Native(provider),

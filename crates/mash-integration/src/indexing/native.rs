@@ -1,8 +1,8 @@
 //! Provider mutations through the public client and real PostgreSQL service.
 use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
 use mash_app::provider::Provider;
+use mash_ingest::ingestion::Stamp;
 use mash_server::test_support::Service;
-use mash_silver::ingestion::Stamp;
 use std::{collections::BTreeMap, path::Path};
 
 mod antigravity;

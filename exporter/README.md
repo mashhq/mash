@@ -19,7 +19,7 @@ From the repository root, run `just exporter-check`. Rust owns the versioned
 schemas in `src/mash/exporter/schemas`; its tests reject drift. Python tests
 validate the writer's output against those schemas and compare the fixture
 files that Rust's inbox tests read. Regenerate schemas with
-`MASH_WRITE_EXPORTER_SCHEMA=1 just test mash-silver --lib -E
+`MASH_WRITE_EXPORTER_SCHEMA=1 just test mash-ingest --lib -E
 'test(inbox_contract_schemas_are_current)' --no-tests fail` and fixtures with
 `MASH_WRITE_EXPORTER_FIXTURES=1 uv run --project exporter pytest
 exporter/tests/test_contract.py`.

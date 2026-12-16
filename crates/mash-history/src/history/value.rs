@@ -112,7 +112,7 @@ fn normalize(value: &mut serde_json::Value) {
     }
 }
 
-pub(super) fn attachment_digests(message: &mash_silver::NormalizedMessage) -> Vec<&str> {
+pub(super) fn attachment_digests(message: &mash_ingest::NormalizedMessage) -> Vec<&str> {
     message
         .attachments
         .iter()

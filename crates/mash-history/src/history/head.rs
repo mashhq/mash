@@ -7,8 +7,8 @@ pub struct Head {
     pub instance: String,
     pub revision: i64,
     pub version: String,
-    pub silver_revision: Option<mash_silver::revision::State>,
-    pub source_silver: Option<mash_silver::certificate::Certificate>,
+    pub silver_revision: Option<mash_ingest::revision::State>,
+    pub source_silver: Option<mash_ingest::certificate::Certificate>,
     pub last_synced_at: Option<String>,
     pub last_updated_at: Option<String>,
 }

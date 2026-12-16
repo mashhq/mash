@@ -5,7 +5,7 @@ use super::*;
 async fn native_postgres_opencode_reads_wal_and_preserves_history_on_malformed_refresh() {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("opencode.db");
-    let upstream = mash_silver::test_support::opencode::fixture(&path);
+    let upstream = mash_ingest::test_support::opencode::fixture(&path);
     let fixture = Fixture::new(dir.path(), Provider::Opencode, &path).await;
     assert_eq!(fixture.index().await.unwrap().uploaded_sources, 2);
     assert_eq!(fixture.index().await.unwrap().unchanged_sources, 2);

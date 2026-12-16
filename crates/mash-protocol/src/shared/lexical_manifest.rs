@@ -17,7 +17,7 @@ impl Manifest {
     pub fn new(silver: State) -> Self {
         Self {
             schema_version: 1,
-            interpretation_version: crate::silver::certificate::SHARED_INTERPRETATION,
+            interpretation_version: crate::ingest::certificate::SHARED_INTERPRETATION,
             representation_version: 1,
             silver,
         }
@@ -26,7 +26,7 @@ impl Manifest {
     pub fn matches(&self, silver: Option<&State>) -> bool {
         self.schema_version == 1
             && self.representation_version == 1
-            && self.interpretation_version == crate::silver::certificate::SHARED_INTERPRETATION
+            && self.interpretation_version == crate::ingest::certificate::SHARED_INTERPRETATION
             && self.silver.validate().is_ok()
             && silver == Some(&self.silver)
     }

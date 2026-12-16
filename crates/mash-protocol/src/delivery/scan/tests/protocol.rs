@@ -35,16 +35,16 @@ async fn upgradable_service() -> (
                     )
                         .into_response()
                 } else {
-                    let upload: mash_silver::ingestion::Upload =
+                    let upload: mash_ingest::ingestion::Upload =
                         serde_json::from_slice(&body).unwrap();
                     upload.validate().unwrap();
                     applied.fetch_add(1, Ordering::SeqCst);
-                    axum::Json(mash_silver::ingestion::Receipt {
+                    axum::Json(mash_ingest::ingestion::Receipt {
                         instance: upload.instance,
                         sequence: upload.sequence,
                         digest: upload.digest,
                         history_revision: upload.sequence,
-                        outcome: mash_silver::ingestion::Outcome::Applied,
+                        outcome: mash_ingest::ingestion::Outcome::Applied,
                     })
                     .into_response()
                 };
@@ -86,7 +86,7 @@ async fn delivery_service_upgrade_preserves_pending_uploads() {
             .collect(),
         roots_are_authoritative: true,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Everything,
+        reach: mash_ingest::discovery::Reach::Everything,
     };
     let policy = Policy {
         attachments: crate::attachments::Configuration::default(),

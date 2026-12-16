@@ -1,7 +1,7 @@
 //! Each agent's current interpretation version, as queries compare a stored
-//! source's version with its agent's (`mash_silver::certificate`).
+//! source's version with its agent's (`mash_ingest::certificate`).
 use crate::provider::Provider;
-use mash_silver::certificate::interpretation_version;
+use mash_ingest::certificate::interpretation_version;
 
 /// Every agent and its current version, side by side, bound as a `text[]`
 /// and a `bigint[]` and read with `unnest(agents, versions)`. A source or

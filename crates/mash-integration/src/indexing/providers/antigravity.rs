@@ -1,6 +1,6 @@
 use mash_app::core::{IndexRequest, Operation, Paths, Request, Response};
 use mash_app::provider::Provider;
-use mash_silver::antigravity::fixture::write;
+use mash_ingest::antigravity::fixture::write;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and explicitly installed MASH_TEST_MODELS_DIR"]

@@ -25,12 +25,12 @@ async fn http_busy_mutations_leave_authenticated_history_reads_available() {
         Command::StartScan {
             scan: "scan".into(),
             provider: mash_model::provider::Provider::Codex,
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 mash_model::provider::Provider::Codex,
             ),
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
     )
     .unwrap();
@@ -86,7 +86,7 @@ async fn http_busy_mutations_leave_authenticated_history_reads_available() {
         .await
         .unwrap();
     assert_eq!(response.status(), StatusCode::OK);
-    let receipt: mash_silver::ingestion::Receipt = response.json().await.unwrap();
+    let receipt: mash_ingest::ingestion::Receipt = response.json().await.unwrap();
     upload.verify_receipt(&receipt).unwrap();
     service.cleanup().await;
 }

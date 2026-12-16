@@ -212,10 +212,10 @@ async fn native_postgres_a_save_publishes_a_session_named_otherwise_by_a_whole_p
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and Qdrant via MASH_TEST_* endpoints"]
 async fn native_postgres_a_save_reads_only_its_session_of_a_shared_store() {
-    use mash_silver::certificate::Completeness;
+    use mash_ingest::certificate::Completeness;
     let dir = tempfile::tempdir().unwrap();
     let store = dir.path().join("opencode.db");
-    drop(mash_silver::test_support::opencode::fixture(&store));
+    drop(mash_ingest::test_support::opencode::fixture(&store));
     let fixture = Fixture::new(dir.path(), Provider::Opencode, &store).await;
     let receipt = mutate_within(
         &fixture.configuration(),

@@ -1,6 +1,6 @@
 //! Disposable real-router fixtures for client transport and canonical-history tests.
 use super::{App, Identity, admission, configuration, presence, roster, router, shared, store};
-use mash_silver::ingestion::{Command, Receipt, Stamp, Upload};
+use mash_ingest::ingestion::{Command, Receipt, Stamp, Upload};
 use std::{path::Path, sync::Arc};
 
 /// An HTTP client that names this build's protocol and release on every
@@ -179,12 +179,12 @@ impl Service {
     }
 
     /// Seed through the current ingestion wire contract, with normal view publication.
-    pub async fn seed(&self, chat: &mash_silver::Chat) {
+    pub async fn seed(&self, chat: &mash_ingest::Chat) {
         let mut sequence = self.sequence.lock().await;
         let scan = format!("scan-{sequence}");
         let attempt = format!("attempt-{sequence}");
-        let version = mash_silver::certificate::interpretation_version(chat.provider);
-        let source = mash_silver::ingestion::Source::from_native(chat.provider, &chat.source);
+        let version = mash_ingest::certificate::interpretation_version(chat.provider);
+        let source = mash_ingest::ingestion::Source::from_native(chat.provider, &chat.source);
         let mut commands = vec![
             Command::StartScan {
                 scan: scan.clone(),
@@ -192,7 +192,7 @@ impl Service {
                 interpretation_version: version,
                 authoritative: false,
                 cutoff_modified_ns: None,
-                selection: mash_silver::ingestion::Selection::Everything,
+                selection: mash_ingest::ingestion::Selection::Everything,
             },
             Command::BeginSource {
                 base: None,
@@ -205,7 +205,7 @@ impl Service {
                     fingerprint: "fixture".into(),
                     interpretation_version: version,
                 },
-                chat: Box::new(mash_silver::ingestion::Chat::from_parsed(chat).unwrap()),
+                chat: Box::new(mash_ingest::ingestion::Chat::from_parsed(chat).unwrap()),
             },
         ];
         if let Some(lineage) = &chat.claude_lineage {

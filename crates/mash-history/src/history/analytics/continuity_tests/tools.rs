@@ -1,5 +1,5 @@
 use crate::tools::{Activity, Execution};
-use mash_silver::tool_activity::{self, DurationStatus, Entry, PairingStatus};
+use mash_ingest::tool_activity::{self, DurationStatus, Entry, PairingStatus};
 
 fn call(id: &str, duration: Option<u64>) -> Activity {
     let mut activity = Activity::call(Some("shell"), Some(id), None);

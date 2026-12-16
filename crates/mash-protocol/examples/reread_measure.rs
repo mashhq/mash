@@ -13,10 +13,10 @@
 //! and time the pass that reads those sources again. Set
 //! `MASH_TEST_API_TOKEN` to any value. The service listens on port 38711.
 use axum::{Router, routing::post};
+use mash_ingest::ingestion::{Command, Outcome, Receipt, Upload};
 use mash_model::{AppError, provider::Provider};
 use mash_protocol::delivery::scan;
 use mash_search::config::SharedConfig;
-use mash_silver::ingestion::{Command, Outcome, Receipt, Upload};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -60,7 +60,7 @@ async fn run() -> Result<(), AppError> {
     let started = Instant::now();
     let log = Arc::new(Mutex::new(Log::default()));
     let config = service(log.clone(), started).await;
-    let options = mash_silver::IndexOptions {
+    let options = mash_ingest::IndexOptions {
         providers: [
             (Provider::ClaudeCode, vec![claude.into()]),
             (Provider::Codex, vec![codex.into()]),
@@ -69,7 +69,7 @@ async fn run() -> Result<(), AppError> {
         .collect(),
         roots_are_authoritative: true,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Everything,
+        reach: mash_ingest::discovery::Reach::Everything,
     };
     let policy = scan::Policy {
         attachments: mash_model::attachments::Configuration::default(),

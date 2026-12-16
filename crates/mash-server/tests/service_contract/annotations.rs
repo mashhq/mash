@@ -6,17 +6,17 @@
 //! limit with chats in flight held back, and a restart in the middle of a
 //! run whose written chapter notes the next run keeps.
 use super::*;
+use mash_ingest::{
+    NormalizedMessage,
+    enrichment::{Evidence, Origin, SourceField, Timestamps},
+    ingestion::Chat,
+};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
 use mash_protocol::shared::protocol::annotations::{
     ChatAnnotation, ChatRef, ChatRequest, Estimate, RunRequest, RunState, RunStatus, Selection,
     Start,
-};
-use mash_silver::{
-    NormalizedMessage,
-    enrichment::{Evidence, Origin, SourceField, Timestamps},
-    ingestion::Chat,
 };
 use std::sync::atomic::Ordering;
 use std::time::{Duration, Instant};

@@ -11,7 +11,7 @@ test-support = ["mash-history/test-support", "mash-model/test-support"]
 
 [dependencies]
 mash-model = { path = "../mash-model" }
-mash-silver = { path = "../mash-silver" }
+mash-ingest = { path = "../mash-ingest" }
 mash-storage = { path = "../mash-storage" }
 mash-search = { path = "../mash-search" }
 mash-protocol = { path = "../mash-protocol" }
@@ -45,7 +45,7 @@ mash-protocol = { path = "../mash-protocol", features = ["test-support"] }
 mash-search = { path = "../mash-search", features = ["test-support"] }
 mash-storage = { path = "../mash-storage", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
-mash-silver = { path = "../mash-silver", features = ["test-support"] }
+mash-ingest = { path = "../mash-ingest", features = ["test-support"] }
 prost = "0.14.4"
 getrandom = "0.4"
 

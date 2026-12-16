@@ -1,12 +1,12 @@
 //! Subagent metadata remains machine-scoped through replacement and search.
 use super::*;
-use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Evidence, Origin, Timestamps},
     ingestion::Chat,
     subagent::Subagent,
 };
+use mash_model::{message_context::MessageContext, provider::Provider, role::Role};
 use serde_json::{Value, json};
 
 async fn seed(service: &Service, id: &str, marker: Option<Subagent>, sequence: &mut u64) {

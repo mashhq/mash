@@ -1,6 +1,6 @@
 use super::super::*;
 use futures_util::{FutureExt, future::join_all};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Evidence, Timestamps},
     ingestion::{Chat, Command, Receipt, Source, Stamp, Upload},
@@ -25,7 +25,7 @@ async fn stage(store: &HistoryStore, identity: &Identity) -> Upload {
 
 async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<i64>) -> Upload {
     let provider = crate::provider::Provider::Codex;
-    let version = mash_silver::certificate::interpretation_version(provider);
+    let version = mash_ingest::certificate::interpretation_version(provider);
     let row = super::message("message", 0, crate::role::Role::User);
     let commands = [
         Command::StartScan {
@@ -34,7 +34,7 @@ async fn stage_at(store: &HistoryStore, identity: &Identity, created_at: Option<
             interpretation_version: version,
             authoritative: true,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         Command::BeginSource {
             base: None,

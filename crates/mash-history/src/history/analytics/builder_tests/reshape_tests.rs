@@ -196,7 +196,7 @@ async fn write(
         .filter_map(|message| message.created_at)
         .max();
     if subagent {
-        chat.subagent = Some(mash_silver::subagent::Subagent {
+        chat.subagent = Some(mash_ingest::subagent::Subagent {
             parent_chat_id: Some("work".into()),
             label: None,
             role: None,

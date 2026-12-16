@@ -323,9 +323,9 @@ recompiles everything once.
 Each provider-format fixture in `fixtures/` (synthetic, never real history)
 is read by its reader in a snapshot test, and the chat and messages it
 yields are recorded as JSON with [insta](https://insta.rs): Claude and Codex
-in `crates/mash-silver/src/native_tests/snapshots`,
-Cursor in `crates/mash-silver/src/cursor`, and Antigravity in
-`crates/mash-silver/src/antigravity`. Message IDs appear as
+in `crates/mash-ingest/src/native_tests/snapshots`,
+Cursor in `crates/mash-ingest/src/cursor`, and Antigravity in
+`crates/mash-ingest/src/antigravity`. Message IDs appear as
 their position (`#0`, `#1`, ...), because some providers derive them from the
 file's location. When a reader's output changes on purpose, rerun the test
 with `INSTA_UPDATE=always` (or `cargo insta review`, after
@@ -425,19 +425,19 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-query` | Pure query validation and literal matching | nothing of ours |
 | `mash-fleet` | Fleet CLI and readiness probe | nothing of ours |
 | `mash-model` | Vocabulary every layer shares: roles, providers, tool activity, attachments, credential masking, platform helpers, the typed error | nothing of ours |
-| `mash-silver` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
-| `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-silver` |
+| `mash-ingest` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
+| `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-ingest` |
 | `mash-search` | Configuration, the embedding and reranking models, service Qdrant views, ranking, tracing, and `blocking`. | `mash-model`, `mash-storage` |
-| `mash-protocol` | What clients and the service share: the service API's wire types, the authenticated service client, durable native delivery (the upload queue), shared retrieval, the analytics query language (builder and SQL checker), the server's configuration and the Insights runtime's answers. No SQLx | `mash-model`, `mash-silver`, `mash-storage`, `mash-search` |
-| `mash-history` | The service's canonical PostgreSQL history: schema and migrations, the store that commits it and synchronizes the search views (`store`), chapters, archives and analytical execution. Only the service depends on it | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol` |
+| `mash-protocol` | What clients and the service share: the service API's wire types, the authenticated service client, durable native delivery (the upload queue), shared retrieval, the analytics query language (builder and SQL checker), the server's configuration and the Insights runtime's answers. No SQLx | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search` |
+| `mash-history` | The service's canonical PostgreSQL history: schema and migrations, the store that commits it and synchronizes the search views (`store`), chapters, archives and analytical execution. Only the service depends on it | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol` |
 | `mash-llm` | The model client: bounded, single-attempt requests to the configured model service, the service's gateway and spend accounting | `mash-model`, `mash-search`, `mash-protocol` |
 | `mash-host` | The service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
-| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-host` |
-| `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
-| `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
-| `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
+| `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-host` |
+| `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
+| `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-ingest` |
+| `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-ingest` |
 | `mash-cli` (`cli/`) | The `mash` command line: argument parsing and output | `mash-app`, `mash-mcp`, `mash-dash`, `mash-model` |
-| `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-silver`, `mash-protocol`, `mash-search` |
+| `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-ingest`, `mash-protocol`, `mash-search` |
 | `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, `mash` a few lines over `mash-cli` and `mash-server` a few lines over `mash-server`'s own process arguments (`cli.rs` there), the commit stamped into them, the Windows delay-load hook, and the CLI contract tests. Each program links only its own crate, so `mash` has no service or SQLx in it | `mash-cli`, `mash-server`, `mash-model` |
 
 The application library is being divided from the bottom up so that an edit recompiles only its
@@ -452,7 +452,7 @@ a function needs a type from above, it belongs with that type: masking a
 search result is `ChatMetadata::redact`, next to `ChatMetadata`, not in
 `mash-model`'s `redaction`. Inside `mash-app`, `crate::role`, `crate::AppError`
 and the like still resolve, through imports in `app/lib.rs`, and
-`crate::silver` re-exports `mash-silver` beside the indexing pipeline.
+`crate::ingest` re-exports `mash-ingest` beside the indexing pipeline.
 
 A test belongs to the highest crate it touches. Tests that index or search
 through `mash-app`'s core against a real service (adapter tests, tracing, the
@@ -466,9 +466,9 @@ upgrade test opens the upgraded database with the history store, so
 `mash-host` lists `mash-history` as a development dependency: it drives a
 dozen private parts of the upgrade (the cluster tools, the job and its hooks,
 the upgrade record) and would need them all published to move. It does not
-reach the programs: no client crate builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-silver`. Fixtures another
+reach the programs: no client crate builds `mash-history` or SQLx. Pure parser and discovery tests stay in `mash-ingest`. Fixtures another
 crate's tests need sit behind a `test-support` feature (`mash-model`,
-`mash-silver`, `mash-protocol`, `mash-history`, `mash-host`, `mash-app`), which
+`mash-ingest`, `mash-protocol`, `mash-history`, `mash-host`, `mash-app`), which
 the crates above enable as a development dependency; an item gated that way is `pub`, since the library is also built
 with the feature on. The CLI lives in `mash`, above
 the library, so that crates such as the dashboard can later sit between them;
@@ -531,7 +531,7 @@ the crate named (warm caches, November 2026) take:
 | `mash-sync` (now `mash-protocol` and `mash-history`) | 11 s | 8 s |
 | `mash-search` | 15 s | 8 s |
 | `mash-storage` | 16 s | 3 s |
-| `mash-silver` | 21 s | 5 s |
+| `mash-ingest` | 21 s | 5 s |
 | `mash-model` | 15 s | 1 s |
 
 Before the split every one of these was the single-crate loop in the table
@@ -1233,7 +1233,7 @@ them:
 | `mash-server` | `mash-server`, `mash-cli`, `mash` |
 | `mash-mcp` or `mash-fleet` | That crate, `mash-dash`, `mash-cli`, `mash` |
 | `mash-app` | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-cli`, `mash` |
-| A crate near the bottom (`mash-model`, `mash-silver`, `mash-query`, `mash-storage`) | Nearly every crate of ours; no dependency |
+| A crate near the bottom (`mash-model`, `mash-ingest`, `mash-query`, `mash-storage`) | Nearly every crate of ours; no dependency |
 | `Cargo.lock` | The changed dependencies and every crate of ours |
 
 Measured on GitHub's runners on 26 November 2026, as the `Build` step and

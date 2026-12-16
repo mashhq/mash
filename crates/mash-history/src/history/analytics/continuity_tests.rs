@@ -222,7 +222,7 @@ async fn populate_metadata(
     row.created_at = Some(1);
     row.updated_at = Some(9000);
     if identity.node_id == "second" {
-        row.subagent = Some(crate::silver::subagent::Subagent {
+        row.subagent = Some(crate::ingest::subagent::Subagent {
             role: Some("worker".into()),
             ..Default::default()
         });

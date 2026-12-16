@@ -1,14 +1,14 @@
 //! Literal verification applies filters and visibility before bounded result limits.
 use super::*;
-use mash_model::{
-    message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
-};
-use mash_search::views::exact::Intent;
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Evidence, Origin, SourceField, Timestamps},
     ingestion::Chat,
 };
+use mash_model::{
+    message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
+};
+use mash_search::views::exact::Intent;
 use mash_storage::search_filter::{Filter, Selection};
 
 fn row(id: &str, ordinal: i64, content: &str, created_at: Option<i64>) -> NormalizedMessage {

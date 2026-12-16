@@ -1,7 +1,7 @@
 //! Native discovery and parsing feed durable service uploads without canonical local storage.
 use super::{Checkpoint, Queue, capture};
 use crate::{AppError, config::SharedConfig, shared::client::ingestion::drain};
-use mash_silver::{
+use mash_ingest::{
     HistorySource, IndexOptions, discovery,
     ingestion::{Command, MAX_OBSERVATIONS, Observation},
 };
@@ -20,7 +20,7 @@ pub struct Summary {
     pub rejected_sources: u64,
     pub incomplete_scans: u64,
     pub malformed_records: u64,
-    pub record_diagnostics: mash_silver::diagnostics::Diagnostics,
+    pub record_diagnostics: mash_ingest::diagnostics::Diagnostics,
     pub history_revision: u64,
 }
 
@@ -96,7 +96,7 @@ pub async fn run(
                 authoritative,
                 cutoff_modified_ns: cutoff,
                 selection: options.reach.selection(),
-                interpretation_version: mash_silver::certificate::interpretation_version(provider),
+                interpretation_version: mash_ingest::certificate::interpretation_version(provider),
             },
         )
         .await?;

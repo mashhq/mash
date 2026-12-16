@@ -203,7 +203,7 @@ fn copilot_sessions_open_only_in_a_workspace_of_the_app() {
     // The raw session ID is not Mash's chat ID.
     assert_eq!(link(Provider::Copilot, ID, home.path()), None);
     // A VS Code Copilot Chat session hashes differently, so it never matches.
-    let vscode = mash_silver::parsers::stable_id("session", &["copilot-chat", ID]);
+    let vscode = mash_ingest::parsers::stable_id("session", &["copilot-chat", ID]);
     assert_eq!(link(Provider::Copilot, &vscode, home.path()), None);
     // An archived workspace is not one the app lists.
     copilot_workspaces(home.path(), &[(ID, true)]);

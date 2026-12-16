@@ -240,15 +240,15 @@ async fn service_startup_owns_state_creates_collections_and_exposes_one_ingestio
             FIRST,
             &super::ingestion::upload(
                 1,
-                mash_silver::ingestion::Command::StartScan {
+                mash_ingest::ingestion::Command::StartScan {
                     scan: "first".into(),
                     provider: mash_model::provider::Provider::Codex,
-                    interpretation_version: mash_silver::certificate::interpretation_version(
+                    interpretation_version: mash_ingest::certificate::interpretation_version(
                         mash_model::provider::Provider::Codex,
                     ),
                     authoritative: false,
                     cutoff_modified_ns: None,
-                    selection: mash_silver::ingestion::Selection::Everything,
+                    selection: mash_ingest::ingestion::Selection::Everything,
                 },
             ),
         )

@@ -12,7 +12,7 @@ test-support = ["mash-protocol/test-support", "mash-search/test-support"]
 
 [dependencies]
 mash-model = { path = "../mash-model" }
-mash-silver = { path = "../mash-silver" }
+mash-ingest = { path = "../mash-ingest" }
 mash-search = { path = "../mash-search" }
 mash-storage = { path = "../mash-storage" }
 mash-protocol = { path = "../mash-protocol" }
@@ -35,7 +35,7 @@ sqlparser = { version = "0.64", features = ["visitor"] }
 mash-search = { path = "../mash-search", features = ["test-support"] }
 mash-storage = { path = "../mash-storage", features = ["test-support"] }
 mash-model = { path = "../mash-model", features = ["test-support"] }
-mash-silver = { path = "../mash-silver", features = ["test-support"] }
+mash-ingest = { path = "../mash-ingest", features = ["test-support"] }
 mash-protocol = { path = "../mash-protocol", features = ["test-support"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 axum = { version = "0.8", features = ["ws"] }

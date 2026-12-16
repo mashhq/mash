@@ -56,10 +56,10 @@ fn freshness_source_certificate_is_typed_and_distinct_from_shared_identity() {
     let node: NodeFreshness = serde_json::from_str(response).unwrap();
     assert_eq!(
         node.source_silver,
-        Some(crate::silver::certificate::Certificate {
+        Some(crate::ingest::certificate::Certificate {
             revision: 7,
             interpretation_version: 1,
-            completeness: crate::silver::certificate::Completeness::Incomplete,
+            completeness: crate::ingest::certificate::Completeness::Incomplete,
             rejected_sources: 2,
         })
     );

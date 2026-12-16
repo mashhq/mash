@@ -290,7 +290,7 @@ fi
 
 # docs/internal/shared-server-openapi.json is generated from mash-server's
 # routes and the typed requests and answers they use, which live in the
-# application and the crates under it (mash-model, -silver, -search, -sync,
+# application and the crates under it (mash-model, -ingest, -search, -protocol, -history,
 # -storage, -query) too. A change to the server, or to a Rust file under them
 # that derives a JSON schema, runs the one test that compares them.
 server_contract=no
@@ -300,7 +300,7 @@ else
     while IFS= read -r file; do
         [[ -n $file && -f $tree/$file ]] || continue
         if grep -q JsonSchema "$tree/$file"; then server_contract=yes; break; fi
-    done < <(printf '%s\n' "$files" | grep -E '^(app|crates/mash-(model|silver|search|sync|storage|query))/.*\.rs$')
+    done < <(printf '%s\n' "$files" | grep -E '^(app|crates/mash-(model|ingest|search|protocol|history|storage|query))/.*\.rs$')
 fi
 if [[ $server_contract == yes ]]; then
     linker=()

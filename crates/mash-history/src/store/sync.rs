@@ -13,7 +13,7 @@ impl Store {
         if !head
             .as_ref()
             .and_then(|head| head.source_silver.as_ref())
-            .is_some_and(mash_silver::certificate::Certificate::permits_views)
+            .is_some_and(mash_ingest::certificate::Certificate::permits_views)
         {
             return Ok(false);
         }
@@ -118,7 +118,7 @@ impl Store {
                 && head
                     .source_silver
                     .as_ref()
-                    .is_some_and(mash_silver::certificate::Certificate::permits_views)
+                    .is_some_and(mash_ingest::certificate::Certificate::permits_views)
         });
         views.certified = synced && current && views.projections.complete();
         // Claim a silver revision only when these views cover every chat of

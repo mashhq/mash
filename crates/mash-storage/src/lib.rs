@@ -7,7 +7,7 @@ use mash_model::{
 };
 
 /// Canonical chat models and native agent adapters.
-pub use mash_silver as silver;
+pub use mash_ingest as ingest;
 
 pub mod chat_catalog;
 pub mod projects;

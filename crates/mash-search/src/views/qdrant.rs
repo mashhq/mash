@@ -127,7 +127,7 @@ pub struct SearchUnit {
     #[serde(default, skip_serializing)]
     pub title: Option<String>,
     #[serde(default, skip_serializing)]
-    pub enrichment: Option<crate::silver::enrichment::Evidence>,
+    pub enrichment: Option<crate::ingest::enrichment::Evidence>,
     #[serde(default, skip_serializing)]
     pub chat_created_at: Option<i64>,
     #[serde(default, skip_serializing)]

@@ -7,7 +7,7 @@ pub struct ChatMetadata {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<mash_model::provenance::ChatOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enrichment: Option<crate::silver::enrichment::Evidence>,
+    pub enrichment: Option<crate::ingest::enrichment::Evidence>,
     pub title: Option<String>,
     pub project: Option<String>,
     pub repository: Option<String>,

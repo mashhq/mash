@@ -11,14 +11,14 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
     let app = Router::new().route(
         "/v1/ingestion",
         post(
-            |axum::Json(upload): axum::Json<mash_silver::ingestion::Upload>| async move {
+            |axum::Json(upload): axum::Json<mash_ingest::ingestion::Upload>| async move {
                 upload.validate().unwrap();
-                axum::Json(mash_silver::ingestion::Receipt {
+                axum::Json(mash_ingest::ingestion::Receipt {
                     instance: upload.instance,
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: upload.sequence,
-                    outcome: mash_silver::ingestion::Outcome::Applied,
+                    outcome: mash_ingest::ingestion::Outcome::Applied,
                 })
             },
         ),
@@ -43,7 +43,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
             .collect(),
         roots_are_authoritative: true,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Everything,
+        reach: mash_ingest::discovery::Reach::Everything,
     };
     let mut policy = Policy {
         attachments: crate::attachments::Configuration::default(),
@@ -87,12 +87,12 @@ async fn recording_service(
     let app = Router::new().route(
         "/v1/ingestion",
         post(
-            move |axum::Json(upload): axum::Json<mash_silver::ingestion::Upload>| {
+            move |axum::Json(upload): axum::Json<mash_ingest::ingestion::Upload>| {
                 let log = log.clone();
                 let delta = delta.clone();
                 async move {
                     upload.validate().unwrap();
-                    let mut outcome = mash_silver::ingestion::Outcome::Applied;
+                    let mut outcome = mash_ingest::ingestion::Outcome::Applied;
                     let entry = match &upload.command {
                         Command::StartScan { selection, .. } if !selection.is_everything() => {
                             format!("start-scan:{}", selection.as_str())
@@ -113,7 +113,7 @@ async fn recording_service(
                             if reject_deltas
                                 && delta.load(std::sync::atomic::Ordering::Relaxed) =>
                         {
-                            outcome = mash_silver::ingestion::Outcome::Rejected {
+                            outcome = mash_ingest::ingestion::Outcome::Rejected {
                                 message: "base no longer held".into(),
                             };
                             "commit-rejected".to_owned()
@@ -125,7 +125,7 @@ async fn recording_service(
                     };
                     log.lock().unwrap().push(entry);
                     let mut response = axum::response::IntoResponse::into_response(axum::Json(
-                        mash_silver::ingestion::Receipt {
+                        mash_ingest::ingestion::Receipt {
                             instance: upload.instance,
                             sequence: upload.sequence,
                             digest: upload.digest,
@@ -187,7 +187,7 @@ async fn delivery_unchanged_sources_are_observed_in_one_batch_and_growth_is_sent
                 .collect(),
             roots_are_authoritative: true,
             since_days: Some(90),
-            reach: mash_silver::discovery::Reach::Everything,
+            reach: mash_ingest::discovery::Reach::Everything,
         };
         let policy = Policy {
             attachments: crate::attachments::Configuration::default(),
@@ -264,7 +264,7 @@ async fn delivery_a_grown_session_is_sent_as_a_delta_and_whole_when_rejected() {
                 .collect(),
             roots_are_authoritative: true,
             since_days: Some(90),
-            reach: mash_silver::discovery::Reach::Everything,
+            reach: mash_ingest::discovery::Reach::Everything,
         };
         let policy = Policy {
             attachments: crate::attachments::Configuration::default(),
@@ -317,7 +317,7 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
     let (config, seen) = recording_service(Some(PROTOCOL), false).await;
     let root = tempfile::tempdir().unwrap();
     let store = root.path().join("opencode.db");
-    drop(mash_silver::test_support::opencode::fixture(&store));
+    drop(mash_ingest::test_support::opencode::fixture(&store));
     let policy = Policy {
         attachments: crate::attachments::Configuration::default(),
         redaction: crate::redaction::Policy::ON,
@@ -326,7 +326,7 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
         parallel_reads: 3,
     };
     let queue = root.path().join("queue");
-    let paths = mash_silver::discovery::session_paths(
+    let paths = mash_ingest::discovery::session_paths(
         crate::provider::Provider::Opencode,
         std::slice::from_ref(&store),
         "alpha",
@@ -337,7 +337,7 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
         providers: [(crate::provider::Provider::Opencode, paths)].into(),
         roots_are_authoritative: false,
         since_days: None,
-        reach: mash_silver::discovery::Reach::Sessions(["alpha".to_owned()].into()),
+        reach: mash_ingest::discovery::Reach::Sessions(["alpha".to_owned()].into()),
     };
     let summary = run(&config, &queue, sessions, policy.clone())
         .await
@@ -357,7 +357,7 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
     );
     // A whole pass afterwards reads the other session for the first time
     // and finds the cited one unchanged.
-    let whole = mash_silver::test_support::opencode::options(&store);
+    let whole = mash_ingest::test_support::opencode::options(&store);
     let summary = run(&config, &queue, whole, policy).await.unwrap();
     assert_eq!(summary.scanned_sources, 2);
     assert_eq!(summary.uploaded_sources, 1);

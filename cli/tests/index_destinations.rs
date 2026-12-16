@@ -38,7 +38,7 @@ async fn check_copies(fixture: &Fixture, messages: u64) {
     assert_eq!(node["source_silver"]["rejected_sources"], 0);
     assert_eq!(
         node["source_silver"]["interpretation_version"],
-        mash_silver::certificate::SHARED_INTERPRETATION
+        mash_ingest::certificate::SHARED_INTERPRETATION
     );
     let history = fixture
         .service

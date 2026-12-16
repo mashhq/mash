@@ -1,5 +1,5 @@
 use super::*;
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Evidence, Origin, SourceField, TimestampField, TimestampOrigin, Timestamps},
     ingestion::{Chat, Receipt, Source, Stamp},
@@ -23,7 +23,7 @@ pub(super) fn source_uploads(
         fingerprint: blake3::hash(&serde_json::to_vec(&messages).unwrap())
             .to_hex()
             .to_string(),
-        interpretation_version: mash_silver::certificate::interpretation_version(source.provider),
+        interpretation_version: mash_ingest::certificate::interpretation_version(source.provider),
     };
     let evidence = evidence(&chat);
     let metadata = Chat {
@@ -45,12 +45,12 @@ pub(super) fn source_uploads(
         Command::StartScan {
             scan: scan.into(),
             provider: source.provider,
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 source.provider,
             ),
             authoritative: false,
             cutoff_modified_ns: None,
-            selection: mash_silver::ingestion::Selection::Everything,
+            selection: mash_ingest::ingestion::Selection::Everything,
         },
         Command::BeginSource {
             base: None,

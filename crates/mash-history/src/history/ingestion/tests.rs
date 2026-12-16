@@ -1,6 +1,6 @@
 use super::*;
 use crate::{message_context::MessageContext, provider::Provider, role::Role, tools::Activity};
-use mash_silver::{
+use mash_ingest::{
     NormalizedMessage,
     enrichment::{Evidence, Timestamps},
     ingestion::{Chat, Command, Source, Stamp},
@@ -23,7 +23,7 @@ pub(super) fn begin(scan: &str, attempt: &str) -> Command {
             size_bytes: 10,
             modified_ns: 100,
             fingerprint: "source".into(),
-            interpretation_version: mash_silver::certificate::interpretation_version(
+            interpretation_version: mash_ingest::certificate::interpretation_version(
                 Provider::Codex,
             ),
         },
@@ -74,10 +74,10 @@ pub(super) fn start(scan: &str) -> Command {
     Command::StartScan {
         scan: scan.into(),
         provider: Provider::Codex,
-        interpretation_version: mash_silver::certificate::interpretation_version(Provider::Codex),
+        interpretation_version: mash_ingest::certificate::interpretation_version(Provider::Codex),
         authoritative: true,
         cutoff_modified_ns: None,
-        selection: mash_silver::ingestion::Selection::Everything,
+        selection: mash_ingest::ingestion::Selection::Everything,
     }
 }
 

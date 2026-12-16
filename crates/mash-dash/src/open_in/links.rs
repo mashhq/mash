@@ -252,5 +252,5 @@ fn copilot_app_session(database: &Path, id: &str) -> Option<String> {
 
 /// Mash's ID for the chat of a Copilot session, as the indexer makes it.
 pub(super) fn copilot_chat_id(session: &str) -> String {
-    mash_silver::parsers::stable_id("session", &[Provider::Copilot.as_str(), session])
+    mash_ingest::parsers::stable_id("session", &[Provider::Copilot.as_str(), session])
 }

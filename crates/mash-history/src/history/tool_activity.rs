@@ -1,7 +1,7 @@
 //! Derive queryable invocation measurements in the history-write transaction.
 use super::derived::Table;
 use crate::{AppError, provider::Provider, redaction::Policy, shared::server::Identity};
-use mash_silver::tool_activity::{DurationStatus, Entry, PairingStatus, ToolCall};
+use mash_ingest::tool_activity::{DurationStatus, Entry, PairingStatus, ToolCall};
 use sqlx::PgConnection;
 use std::collections::{HashMap, HashSet};
 
@@ -48,7 +48,7 @@ pub(super) async fn compute(
             .filter(|entry| entry.parent.is_some())
             .map(|entry| entry.chat_id.clone())
             .collect();
-        let rows = mash_silver::tool_activity::rows("", &entries, &trees)?;
+        let rows = mash_ingest::tool_activity::rows("", &entries, &trees)?;
         // Each row keeps its endpoint messages' own time and turn, which
         // decide whether an analytical selection holds that endpoint.
         let endpoints: HashMap<String, Endpoint> = entries
@@ -153,7 +153,7 @@ fn read(
     for message in messages {
         let mut activity = message.tools.0.clone();
         let restored = if provider == Provider::Codex && !activity.is_empty() {
-            mash_silver::codex_store::items::restore_execution(&message.content, &mut activity)
+            mash_ingest::codex_store::items::restore_execution(&message.content, &mut activity)
         } else {
             None
         };

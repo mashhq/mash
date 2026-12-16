@@ -29,7 +29,7 @@ pub struct ChatRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub delivery: Option<mash_model::provenance::ChatOrigin>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub enrichment: Option<crate::silver::enrichment::Evidence>,
+    pub enrichment: Option<crate::ingest::enrichment::Evidence>,
     pub id: String,
     pub provider: Provider,
     pub title: Option<String>,
@@ -41,7 +41,7 @@ pub struct ChatRecord {
     /// Older publishers never send it. No search document carries it, so
     /// views and their fingerprints leave it out.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub subagent: Option<crate::silver::subagent::Subagent>,
+    pub subagent: Option<crate::ingest::subagent::Subagent>,
     /// How the chat began. Analytics metadata like `subagent`: no search
     /// document or fingerprint depends on it.
     #[serde(
@@ -183,7 +183,7 @@ impl ChatRecord {
                 ));
             }
             for origin in [&evidence.title, &evidence.project, &evidence.repository] {
-                if let Some(crate::silver::enrichment::Origin::FirstVisibleUserMessage {
+                if let Some(crate::ingest::enrichment::Origin::FirstVisibleUserMessage {
                     message_id,
                     ..
                 }) = origin
@@ -193,7 +193,7 @@ impl ChatRecord {
             }
             if let Some(times) = &evidence.timestamps {
                 for origin in [&times.created_at, &times.updated_at] {
-                    if let Some(crate::silver::enrichment::TimestampOrigin::MessageBoundary {
+                    if let Some(crate::ingest::enrichment::TimestampOrigin::MessageBoundary {
                         message_id,
                         ..
                     }) = origin

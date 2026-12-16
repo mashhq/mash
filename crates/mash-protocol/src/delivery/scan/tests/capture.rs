@@ -58,12 +58,12 @@ impl Fixture {
         let mut commands = Vec::new();
         while let Some(upload) = self.queue.front().unwrap() {
             self.queue
-                .acknowledge(&mash_silver::ingestion::Receipt {
+                .acknowledge(&mash_ingest::ingestion::Receipt {
                     instance: upload.instance,
                     sequence: upload.sequence,
                     digest: upload.digest,
                     history_revision: 10,
-                    outcome: mash_silver::ingestion::Outcome::Applied,
+                    outcome: mash_ingest::ingestion::Outcome::Applied,
                 })
                 .unwrap();
             commands.push(upload.command);

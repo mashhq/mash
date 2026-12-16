@@ -32,7 +32,7 @@ async fn qdrant_retry_rejects_changed_or_missing_canonical_messages() {
                 offset: 0,
                 messages: messages
                     .into_iter()
-                    .map(|message| mash_silver::NormalizedMessage {
+                    .map(|message| mash_ingest::NormalizedMessage {
                         source: None,
                         id: message.id,
                         ordinal: message.ordinal,

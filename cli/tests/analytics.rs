@@ -1,9 +1,9 @@
 use super::*;
+use mash_ingest::{Chat, NormalizedMessage, SourceIdentity};
 use mash_model::{
     message_context::MessageContext, provider::Provider, role::Role, tools::Activity,
 };
 use mash_server::test_support::Service;
-use mash_silver::{Chat, NormalizedMessage, SourceIdentity};
 use serde_json::json;
 
 async fn fixture() -> (tempfile::TempDir, Service) {
@@ -39,7 +39,7 @@ async fn fixture() -> (tempfile::TempDir, Service) {
             provider: Provider::Codex,
             source: SourceIdentity::file("analytics-fixture"),
             claude_lineage: None,
-            origin: mash_silver::subagent::Origin::default(),
+            origin: mash_ingest::subagent::Origin::default(),
             title_origin: None,
             timestamp_origins: None,
             project: None,

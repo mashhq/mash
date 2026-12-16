@@ -21,7 +21,7 @@ use mash_search::{blocking, config, views};
 #[cfg(test)]
 use mash_storage::search_filter;
 use mash_storage::{
-    chat_catalog, projects, records, search_results, silver, silver_query, storage,
+    chat_catalog, ingest, projects, records, search_results, silver_query, storage,
 };
 
 pub mod chapters;

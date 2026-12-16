@@ -1,7 +1,7 @@
 use super::tests::{begin, message, start, upload};
 use super::{HistoryStore, Identity};
 use crate::provider::Provider;
-use mash_silver::ingestion::Command;
+use mash_ingest::ingestion::Command;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
@@ -113,7 +113,7 @@ async fn postgres_custom_provenance_survives_ingestion_and_archive() {
         source.provider = Provider::Custom;
         chat.id = "custom:hermes:session".into();
         chat.title = Some("title\0with NUL".into());
-        chat.enrichment.title = Some(mash_silver::enrichment::Origin::Unknown);
+        chat.enrichment.title = Some(mash_ingest::enrichment::Origin::Unknown);
         chat.delivery = Some(origin.clone());
     }
     for (index, command) in [

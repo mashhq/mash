@@ -1,6 +1,6 @@
 use super::*;
 use crate::delivery::capture::{Reading, enqueue};
-use mash_silver::ingestion::{Command, Outcome, Receipt, Stamp};
+use mash_ingest::ingestion::{Command, Outcome, Receipt, Stamp};
 use proptest::prelude::*;
 use std::fmt::Write as _;
 
@@ -24,7 +24,7 @@ fn acknowledged(labels: &[u8]) -> SourceBase {
     let values = chain(labels);
     SourceBase {
         lineage: None,
-        interpretation_version: mash_silver::certificate::interpretation_version(
+        interpretation_version: mash_ingest::certificate::interpretation_version(
             crate::provider::Provider::ClaudeCode,
         ),
         recipe: String::new(),
@@ -132,7 +132,7 @@ proptest! {
     }
 }
 
-fn claude(path: &std::path::Path, messages: usize) -> mash_silver::Chat {
+fn claude(path: &std::path::Path, messages: usize) -> mash_ingest::Chat {
     let mut records = String::new();
     for ordinal in 0..messages {
         let parent = if ordinal == 0 {
@@ -145,7 +145,7 @@ fn claude(path: &std::path::Path, messages: usize) -> mash_silver::Chat {
         ).unwrap();
     }
     std::fs::write(path, records).unwrap();
-    mash_silver::parsers::parse_claude(path)
+    mash_ingest::parsers::parse_claude(path)
         .unwrap()
         .chat
         .unwrap()
@@ -156,7 +156,7 @@ fn stamp(size: u64) -> Stamp {
         size_bytes: size,
         modified_ns: 10,
         fingerprint: String::new(),
-        interpretation_version: mash_silver::certificate::interpretation_version(
+        interpretation_version: mash_ingest::certificate::interpretation_version(
             crate::provider::Provider::ClaudeCode,
         ),
     }
@@ -185,7 +185,7 @@ fn deliver(queue: &mut Queue, commit: &Outcome) -> Vec<Command> {
     commands
 }
 
-fn read(queue: &mut Queue, chat: mash_silver::Chat, size: u64) {
+fn read(queue: &mut Queue, chat: mash_ingest::Chat, size: u64) {
     let source = Source::from_native(chat.provider, &chat.source);
     let base = queue
         .base(&source)
@@ -206,7 +206,7 @@ fn read(queue: &mut Queue, chat: mash_silver::Chat, size: u64) {
     .unwrap();
 }
 
-fn sent(commands: &[Command]) -> (Option<mash_silver::ingestion::Base>, usize) {
+fn sent(commands: &[Command]) -> (Option<mash_ingest::ingestion::Base>, usize) {
     let base = commands.iter().find_map(|command| match command {
         Command::BeginSource { base, .. } => Some(base.clone()),
         _ => None,
@@ -283,8 +283,8 @@ fn a_base_file_without_its_queue_is_removed() {
 fn a_lineage_that_only_grew_is_sent_as_what_changed_and_one_that_lost_an_entry_whole() {
     let entry = |key: &str, parent: Option<&str>| (key.to_owned(), parent.map(str::to_owned));
     let acknowledged =
-        mash_silver::claude::Lineage::from([entry("a", None), entry("b", Some("a"))]);
-    let grown = mash_silver::claude::Lineage::from([
+        mash_ingest::claude::Lineage::from([entry("a", None), entry("b", Some("a"))]);
+    let grown = mash_ingest::claude::Lineage::from([
         entry("a", None),
         entry("b", Some("a")),
         entry("c", Some("b")),
@@ -292,14 +292,14 @@ fn a_lineage_that_only_grew_is_sent_as_what_changed_and_one_that_lost_an_entry_w
     let (changed, digest) = lineage_delta(&acknowledged, &grown).unwrap();
     assert_eq!(
         changed,
-        mash_silver::claude::Lineage::from([entry("c", Some("b"))])
+        mash_ingest::claude::Lineage::from([entry("c", Some("b"))])
     );
-    assert_eq!(digest, mash_silver::ingestion::chain::lineage(&grown));
-    let moved = mash_silver::claude::Lineage::from([entry("a", None), entry("b", None)]);
+    assert_eq!(digest, mash_ingest::ingestion::chain::lineage(&grown));
+    let moved = mash_ingest::claude::Lineage::from([entry("a", None), entry("b", None)]);
     assert_eq!(
         lineage_delta(&acknowledged, &moved).unwrap().0,
-        mash_silver::claude::Lineage::from([entry("b", None)])
+        mash_ingest::claude::Lineage::from([entry("b", None)])
     );
-    let shrunk = mash_silver::claude::Lineage::from([entry("a", None)]);
+    let shrunk = mash_ingest::claude::Lineage::from([entry("a", None)]);
     assert!(lineage_delta(&acknowledged, &shrunk).is_none());
 }

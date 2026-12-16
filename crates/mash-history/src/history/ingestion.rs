@@ -1,7 +1,7 @@
 //! Every accepted upload and its acknowledgement share one PostgreSQL commit.
 use super::{HistoryStore, database};
 use crate::{AppError, shared::server::Identity};
-use mash_silver::ingestion::{Receipt, Upload};
+use mash_ingest::ingestion::{Receipt, Upload};
 use sqlx::{PgConnection, types::Json};
 
 const MAX_TRANSACTION_ATTEMPTS: u8 = 8;
@@ -159,7 +159,7 @@ async fn accept(
     };
     if matches!(
         receipt.outcome,
-        mash_silver::ingestion::Outcome::Rejected { .. }
+        mash_ingest::ingestion::Outcome::Rejected { .. }
     ) {
         head::commit(connection, identity, revision, false).await?;
     } else {

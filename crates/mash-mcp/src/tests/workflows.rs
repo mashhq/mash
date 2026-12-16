@@ -25,7 +25,7 @@ pub(super) async fn decision_history(
     .into_iter()
     .enumerate()
     .map(
-        |(ordinal, (role, content))| crate::silver::NormalizedMessage {
+        |(ordinal, (role, content))| crate::ingest::NormalizedMessage {
             source: None,
             id: format!("message-{ordinal}"),
             ordinal: i64::try_from(ordinal).unwrap(),
@@ -41,12 +41,12 @@ pub(super) async fn decision_history(
     )
     .collect::<Vec<_>>();
     backend
-        .seed(&crate::silver::Chat {
+        .seed(&crate::ingest::Chat {
             id: "decision-thread".into(),
             provider: Provider::Codex,
-            source: crate::silver::SourceIdentity::file("fixture"),
+            source: crate::ingest::SourceIdentity::file("fixture"),
             claude_lineage: None,
-            origin: mash_silver::subagent::Origin::default(),
+            origin: mash_ingest::subagent::Origin::default(),
             title_origin: None,
             timestamp_origins: None,
             project: None,

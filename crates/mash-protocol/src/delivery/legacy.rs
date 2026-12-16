@@ -8,8 +8,8 @@ use super::{
     Boundary, Checkpoint, Delivery, GENERATION, Interrupt, MAX_QUEUE_BYTES, MAX_UPLOAD_BYTES,
     Status, base::SourceBase, store,
 };
+use mash_ingest::ingestion::{Outcome, Stamp, Upload};
 use mash_model::{AppError, platform::durable};
-use mash_silver::ingestion::{Outcome, Stamp, Upload};
 use rusqlite::{Connection, TransactionBehavior, params};
 use serde::Deserialize;
 use std::{

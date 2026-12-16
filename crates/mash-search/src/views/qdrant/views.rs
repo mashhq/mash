@@ -4,7 +4,7 @@ use super::{
     AppError, Document, PointKind, Scope, SearchUnit, Store, api, collection, document_id, failure,
     point_id, tokens,
 };
-use crate::silver::revision::State;
+use crate::ingest::revision::State;
 use crate::views::documents::{ChatRecord, MessageRecord, SearchMessage};
 use serde::{Deserialize, Serialize};
 mod reuse;

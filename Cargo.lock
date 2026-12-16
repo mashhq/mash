@@ -2281,9 +2281,9 @@ dependencies = [
  "mash-cli",
  "mash-dash",
  "mash-history",
+ "mash-ingest",
  "mash-model",
  "mash-server",
- "mash-silver",
  "ort",
  "predicates",
  "proptest",
@@ -2315,11 +2315,11 @@ dependencies = [
  "insta",
  "jiff 1.0.1",
  "mash-host",
+ "mash-ingest",
  "mash-llm",
  "mash-model",
  "mash-protocol",
  "mash-search",
- "mash-silver",
  "mash-storage",
  "notify",
  "proptest",
@@ -2371,9 +2371,9 @@ dependencies = [
  "jiff 1.0.1",
  "mash-app",
  "mash-fleet",
+ "mash-ingest",
  "mash-mcp",
  "mash-model",
- "mash-silver",
  "regex",
  "reqwest",
  "rig-core",
@@ -2415,10 +2415,10 @@ dependencies = [
  "getrandom 0.4.3",
  "hex",
  "jiff 1.0.1",
+ "mash-ingest",
  "mash-model",
  "mash-protocol",
  "mash-search",
- "mash-silver",
  "mash-storage",
  "proptest",
  "reqwest",
@@ -2460,16 +2460,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "mash-ingest"
+version = "0.1.0"
+dependencies = [
+ "base64 0.22.1",
+ "blake3",
+ "hex",
+ "insta",
+ "jiff 1.0.1",
+ "mash-model",
+ "proptest",
+ "prost",
+ "rusqlite",
+ "same-file",
+ "schemars 1.2.2",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "tracing",
+ "walkdir",
+]
+
+[[package]]
 name = "mash-integration"
 version = "0.4.2"
 dependencies = [
  "hex",
  "mash-app",
+ "mash-ingest",
  "mash-model",
  "mash-protocol",
  "mash-search",
  "mash-server",
- "mash-silver",
  "reqwest",
  "rusqlite",
  "serde",
@@ -2508,9 +2531,9 @@ dependencies = [
  "blake3",
  "futures-util",
  "mash-app",
+ "mash-ingest",
  "mash-model",
  "mash-server",
- "mash-silver",
  "pulldown-cmark",
  "rmcp",
  "rusqlite",
@@ -2558,9 +2581,9 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "jiff 1.0.1",
+ "mash-ingest",
  "mash-model",
  "mash-search",
- "mash-silver",
  "mash-storage",
  "proptest",
  "reqwest",
@@ -2600,8 +2623,8 @@ dependencies = [
  "futures-util",
  "getrandom 0.4.3",
  "hf-hub",
+ "mash-ingest",
  "mash-model",
- "mash-silver",
  "mash-storage",
  "ort",
  "proptest",
@@ -2640,11 +2663,11 @@ dependencies = [
  "hex",
  "jiff 1.0.1",
  "mash-history",
+ "mash-ingest",
  "mash-llm",
  "mash-model",
  "mash-protocol",
  "mash-search",
- "mash-silver",
  "mash-storage",
  "prost",
  "reqwest",
@@ -2661,29 +2684,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "mash-silver"
-version = "0.1.0"
-dependencies = [
- "base64 0.22.1",
- "blake3",
- "hex",
- "insta",
- "jiff 1.0.1",
- "mash-model",
- "proptest",
- "prost",
- "rusqlite",
- "same-file",
- "schemars 1.2.2",
- "serde",
- "serde_json",
- "sha2",
- "tempfile",
- "tracing",
- "walkdir",
-]
-
-[[package]]
 name = "mash-storage"
 version = "0.4.2"
 dependencies = [
@@ -2691,9 +2691,9 @@ dependencies = [
  "blake3",
  "clap",
  "jiff 1.0.1",
+ "mash-ingest",
  "mash-model",
  "mash-query",
- "mash-silver",
  "proptest",
  "rmcp",
  "schemars 1.2.2",

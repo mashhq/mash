@@ -96,7 +96,7 @@ them out. Xenia's transcripts in December 2026 (Claude Code 2.1.24x–2.1.33x)
 held 6,877 queued commands: 1,788 the person's, 4,556 task notifications, 292
 from other sessions, 240 from coordinators and one with no origin.
 
-A chat's start (`crates/mash-silver/src/start.rs`) says how it began, apart
+A chat's start (`crates/mash-ingest/src/start.rs`) says how it began, apart
 from any message's origin: `interactive`, `headless` or `unknown`, with the
 provider's own name kept as `started_via` (at most 64 printable ASCII
 characters; anything else keeps the mode without the name). Schema 25 stores
@@ -160,7 +160,7 @@ Copilot Chat stamp a call and its result with one shared timestamp, so their
 calls stay unknown unless the agent recorded a runtime.
 
 The estimate is computed in two places that must agree: the write-time
-derivation (`mash_silver::tool_activity`, stored in `mash.tool_activity`) and
+derivation (`mash_ingest::tool_activity`, stored in `mash.tool_activity`) and
 the analytical reader (`history/analytics/tools.sql`), which recomputes it from
 the call and result messages that are in the selection. The reader therefore
 reports derived durations and starts for rows stored before schema 21 without
@@ -191,7 +191,7 @@ endpoint message is itself a turn member.
 ### Interpretation versions
 
 Each agent's sources are read under that agent's interpretation version
-(`crates/mash-silver/src/certificate.rs`): the shared part
+(`crates/mash-ingest/src/certificate.rs`): the shared part
 `SHARED_INTERPRETATION` plus the agent's own part in
 `adapter_interpretation`. Source stamps, scans, the client's checkpoints,
 delta bases and parse caches, and the service's source contributions carry

@@ -1,7 +1,7 @@
 //! Single-attempt authenticated delivery of immutable, durably queued commands.
 use super::{Endpoint, post};
 use crate::{AppError, config::SharedConfig, delivery::Queue};
-use mash_silver::ingestion::{Receipt, Upload};
+use mash_ingest::ingestion::{Receipt, Upload};
 use std::time::Duration;
 
 pub async fn upload(config: &SharedConfig, upload: &Upload) -> Result<Receipt, AppError> {
@@ -115,7 +115,7 @@ pub(crate) async fn drain_with(
         .await?;
         // A rejected delta is answered with the whole source by the pass
         // that read it, not reported as a rejected source.
-        if let mash_silver::ingestion::Outcome::Rejected { message } = outcome
+        if let mash_ingest::ingestion::Outcome::Rejected { message } = outcome
             && !queue.has_rejected_delta()
         {
             return Err(AppError::configuration(format!(

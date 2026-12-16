@@ -259,7 +259,7 @@ pub(super) fn projected_documents(
         .map(|d| {
             (
                 (d.node_id, d.id),
-                crate::silver::dialogue::visible(&crate::role::Role::User, &d.projection)
+                crate::ingest::dialogue::visible(&crate::role::Role::User, &d.projection)
                     .into_owned(),
             )
         })
