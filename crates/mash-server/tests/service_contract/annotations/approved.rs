@@ -88,13 +88,14 @@ async fn http_annotation_stops_on_its_approved_dollars_before_passing_them() {
     // Its tokens were within what was approved: dollars stopped it.
     let tokens = (estimate.input_tokens + estimate.output_tokens) * 120 / 100;
     assert!(run.input_tokens + run.output_tokens <= tokens);
-    // Every request asked for its reply's room and the default reasoning
-    // limit, and nothing went out after the run stopped.
+    // Every request asked for its reply's room alone, reasoning off by
+    // default, and nothing went out after the run stopped.
     let asked = model.counts.asked.lock().unwrap().clone();
     assert!(!asked.is_empty());
     for request in &asked {
         let allowance = request.max_tokens.unwrap();
-        assert!((2_000..=4_000).contains(&allowance), "{request:?}");
+        assert!((1_500..=4_000).contains(&allowance), "{request:?}");
+        assert_eq!(request.reasoning_effort.as_deref(), Some("none"));
     }
     let requests = model.counts.requests.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_secs(1)).await;

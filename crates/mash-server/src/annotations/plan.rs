@@ -185,6 +185,17 @@ pub(crate) async fn plan(
     }
     planned.estimate.to_annotate = count(planned.send.len());
     with_topics(app, identity, config, reasoning, &mut planned, &mut hasher).await?;
+    // The requests in flight at once may each reason through their
+    // headroom, which the run holds: counted once, a run can finish.
+    let requests = count(planned.send.len())
+        + [&planned.estimate.topics, &planned.estimate.subjects]
+            .into_iter()
+            .flatten()
+            .map(|topics| topics.requests)
+            .sum::<u64>();
+    let at_once = u64::from(group.concurrency).min(requests);
+    planned.estimate.output_tokens +=
+        at_once * u64::from(service.reasoning_headroom()).saturating_sub(reasoning);
     planned.estimate.cost_usd = service.pricing.map(|price| {
         price.cost(
             planned.estimate.input_tokens,
