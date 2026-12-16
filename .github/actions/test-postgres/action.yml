@@ -15,7 +15,10 @@ runs:
           --volume "$RUNNER_TEMP/mash-test-postgres:/var/lib/postgresql" \
           --volume "$GITHUB_WORKSPACE:/workspace:ro" \
           postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa \
-          postgres -c shared_buffers=128MB
+          postgres -c shared_buffers=128MB \
+            -c log_min_duration_statement=3000 -c log_lock_waits=on -c deadlock_timeout=1s \
+            -c session_preload_libraries=auto_explain -c auto_explain.log_min_duration=3000 \
+            -c auto_explain.log_nested_statements=on
         for attempt in {1..60}; do
           # The image starts a temporary socket-only server before creating
           # POSTGRES_DB. Wait for the final TCP server and the actual database.

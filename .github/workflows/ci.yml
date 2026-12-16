@@ -235,6 +235,9 @@ jobs:
         run: >-
           cargo nextest run -p mash-sync --lib --profile ci --run-ignored only
           --no-tests fail -j 1 -E 'test(postgres_)'
+      - name: Show slow statements, their plans and lock waits after a failure
+        if: failure() && runner.os == 'Linux'
+        run: docker logs mash-test-postgres 2>&1 | grep -E -A60 'duration:|still waiting|Query Text|canceling statement' | tail -n 600
       - run: cargo test --doc
       - run: sccache --show-stats
 
