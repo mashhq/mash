@@ -20,6 +20,8 @@ mod assistant;
 mod attachments;
 mod chapters;
 mod chats;
+mod cli;
+pub use cli::main_entry;
 #[cfg(test)]
 mod compatibility;
 mod contexts;

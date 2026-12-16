@@ -2,7 +2,7 @@
 name = "mash-cli"
 version.workspace = true
 edition = "2024"
-description = "The mash and mash-server command lines: argument parsing and output over the application library"
+description = "The mash command line: argument parsing and output over the application library"
 license = "MIT OR Apache-2.0"
 publish = false
 # The executables' package, `mash` at the repository root, keeps its entry
@@ -27,7 +27,6 @@ console = ["mash-app/console"]
 mash-app = { path = "../app" }
 mash-dash = { path = "../crates/mash-dash" }
 mash-mcp = { path = "../crates/mash-mcp" }
-mash-server = { path = "../crates/mash-server" }
 mash-model = { path = "../crates/mash-model" }
 clap = { version = "4.6.1", features = ["derive"] }
 futures-util = "0.3"

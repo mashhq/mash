@@ -61,7 +61,11 @@ path = "cli/tests/cli_contract.rs"
 console = ["mash-cli/console"]
 
 [dependencies]
+# Each program names only its own: `mash` links `mash-cli`, `mash-server` links
+# `mash-server`, so the local command never links the service or SQLx.
 mash-cli = { path = "cli" }
+mash-server = { path = "crates/mash-server" }
+mash-model = { path = "crates/mash-model" }
 
 [build-dependencies]
 cc = "1.2"

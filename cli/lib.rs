@@ -4,7 +4,6 @@
 // when the compiler proves them `Send`, as they do in `mash-app`.
 #![recursion_limit = "256"]
 mod cli;
-mod server_cli;
 
 use std::ffi::OsString;
 use std::io::{self, IsTerminal, Write};
@@ -16,7 +15,6 @@ use mash_app::{
 use mash_dash as dash;
 use mash_mcp as mcp;
 use mash_model::{AppError, platform, provider, redaction, role};
-use mash_server as server;
 use serde::Serialize;
 
 /// Build-time generation of the bundled history skill from the live MCP contract.
@@ -65,56 +63,6 @@ pub fn main_entry(revision: &'static str) -> i32 {
         &mut io::stderr(),
         terminal,
     )
-}
-
-/// Run an entry point on a thread with an 8 MiB stack, the Linux default.
-/// Windows gives the main thread 1 MiB, which `mash index` with shared
-/// publication overflowed in debug builds (`STATUS_STACK_OVERFLOW`,
-/// 0xc00000fd): their async state machines are large. The thread is named
-/// `main` so messages read as before, and a panic exits with 101, as Rust's
-/// own main does.
-pub fn with_main_stack(entry: fn() -> i32) -> i32 {
-    const STACK_BYTES: usize = 8 * 1024 * 1024;
-    match std::thread::Builder::new()
-        .name("main".to_owned())
-        .stack_size(STACK_BYTES)
-        .spawn(entry)
-    {
-        Ok(thread) => thread.join().unwrap_or(101),
-        // Without a thread, run where we are rather than not at all.
-        Err(_) => entry(),
-    }
-}
-
-/// Runs the standalone shared-index HTTP server with process arguments.
-/// `revision` is the commit the program was built from, as for [`main_entry`].
-#[must_use]
-pub fn server_main_entry(revision: &'static str) -> i32 {
-    mash_app::set_build_revision(revision);
-    observability::initialize();
-    if let Some(code) = semantic::remote_reranker::managed::entry(std::env::args_os()) {
-        return code;
-    }
-    match server_cli::run(std::env::args_os()) {
-        Ok(Some(server_cli::Information::Help { help })) => {
-            write_text(&mut io::stdout(), &mut io::stderr(), &help)
-        }
-        Ok(Some(response)) => write_json(&mut io::stdout(), &response).map_or_else(
-            |error| {
-                if error.code == BROKEN_PIPE {
-                    0
-                } else {
-                    error.code
-                }
-            },
-            |()| 0,
-        ),
-        Ok(None) => 0,
-        Err(error) => {
-            let _ = write_json(&mut io::stderr(), &error);
-            error.code
-        }
-    }
 }
 
 fn execute<I, T>(args: I, stdout: &mut dyn Write, stderr: &mut dyn Write, terminal: bool) -> i32

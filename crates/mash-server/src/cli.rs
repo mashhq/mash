@@ -1,11 +1,60 @@
-//! Process arguments for the canonical history service.
+//! The `mash-server` program's process arguments, kept apart from the local
+//! `mash` command line so that `mash` never links the service.
 use std::ffi::OsString;
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use clap::Parser;
+use mash_model::build::{VERSION_INFO, VERSION_INFO_HELP};
+use mash_model::output::{BROKEN_PIPE, write_json};
+use mash_model::platform;
 use serde::Serialize;
 
-use crate::{AppError, server};
+use crate::{self as server, AppError};
+
+/// Runs the history service with the process arguments. `revision` is the
+/// commit the program was built from, which the programs' own package
+/// compiles in and hands over here.
+#[must_use]
+pub fn main_entry(revision: &'static str) -> i32 {
+    mash_model::build::set_revision(revision);
+    mash_search::observability::initialize();
+    if let Some(code) = mash_search::semantic::remote_reranker::managed::entry(std::env::args_os())
+    {
+        return code;
+    }
+    match run(std::env::args_os()) {
+        Ok(Some(Information::Help { help })) => write_text(&help),
+        Ok(Some(response)) => write_json(&mut io::stdout(), &response).map_or_else(
+            |error| {
+                if error.code == BROKEN_PIPE {
+                    0
+                } else {
+                    error.code
+                }
+            },
+            |()| 0,
+        ),
+        Ok(None) => 0,
+        Err(error) => {
+            let _ = write_json(&mut io::stderr(), &error);
+            error.code
+        }
+    }
+}
+
+fn write_text(text: &str) -> i32 {
+    let mut stdout = io::stdout();
+    match writeln!(stdout, "{}", text.trim_end()).and_then(|()| stdout.flush()) {
+        Ok(()) => 0,
+        Err(error) if error.kind() == io::ErrorKind::BrokenPipe => 0,
+        Err(error) => {
+            let error = AppError::io(error);
+            let _ = write_json(&mut io::stderr(), &error);
+            error.code
+        }
+    }
+}
 
 #[derive(Parser)]
 // Independent explicit startup operations, not mutually exclusive states.
@@ -14,7 +63,7 @@ use crate::{AppError, server};
     name = "mash-server",
     version,
     about = "Mash history and search HTTP service",
-    after_help = crate::cli::VERSION_INFO_HELP
+    after_help = VERSION_INFO_HELP
 )]
 struct Arguments {
     /// Server configuration in TOML format.
@@ -103,7 +152,7 @@ struct Arguments {
 
 #[derive(Serialize)]
 #[serde(untagged)]
-pub(super) enum Information {
+enum Information {
     Help {
         help: String,
     },
@@ -113,20 +162,16 @@ pub(super) enum Information {
     },
 }
 
-pub(super) fn run<I, T>(args: I) -> Result<Option<Information>, AppError>
+fn run<I, T>(args: I) -> Result<Option<Information>, AppError>
 where
     I: IntoIterator<Item = T>,
     T: Into<OsString> + Clone,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
-    if args
-        .iter()
-        .skip(1)
-        .any(|argument| argument == crate::cli::VERSION_INFO)
-    {
+    if args.iter().skip(1).any(|argument| argument == VERSION_INFO) {
         return Ok(Some(Information::Version {
             version: env!("CARGO_PKG_VERSION"),
-            postgres_schema: mash_app::POSTGRES_SCHEMA,
+            postgres_schema: mash_protocol::POSTGRES_SCHEMA,
         }));
     }
     let args = match Arguments::try_parse_from(args) {
@@ -143,16 +188,16 @@ where
             };
         }
     };
-    crate::platform::release_installed_executable();
+    platform::release_installed_executable();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()
         .map_err(|_| AppError::internal("failed to start async runtime"))?;
     let models = args
         .models_dir
-        .unwrap_or_else(crate::core::default_models_path);
+        .unwrap_or_else(platform::default_models_path);
     if let Some(listen) = args.reranking_worker {
-        runtime.block_on(crate::semantic::remote_reranker::worker::serve(
+        runtime.block_on(mash_search::semantic::remote_reranker::worker::serve(
             listen, models,
         ))?;
         return Ok(None);

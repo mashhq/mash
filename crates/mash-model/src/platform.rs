@@ -80,6 +80,34 @@ pub fn mash_home() -> Option<PathBuf> {
     directories::BaseDirs::new().map(|directories| directories.home_dir().join(".mash"))
 }
 
+/// Where installed models live: `models` in the Mash home, or in the current
+/// directory when there is no home.
+pub fn default_models_path() -> PathBuf {
+    mash_home().map_or_else(
+        || PathBuf::from("models"),
+        |directory| directory.join("models"),
+    )
+}
+
+/// Run an entry point on a thread with an 8 MiB stack, the Linux default.
+/// Windows gives the main thread 1 MiB, which `mash index` with shared
+/// publication overflowed in debug builds (`STATUS_STACK_OVERFLOW`,
+/// 0xc00000fd): their async state machines are large. The thread is named
+/// `main` so messages read as before, and a panic exits with 101, as Rust's
+/// own main does.
+pub fn with_main_stack(entry: fn() -> i32) -> i32 {
+    const STACK_BYTES: usize = 8 * 1024 * 1024;
+    match std::thread::Builder::new()
+        .name("main".to_owned())
+        .stack_size(STACK_BYTES)
+        .spawn(entry)
+    {
+        Ok(thread) => thread.join().unwrap_or(101),
+        // Without a thread, run where we are rather than not at all.
+        Err(_) => entry(),
+    }
+}
+
 /// Where earlier releases kept Mash's data, before it moved to `~/.mash`:
 /// the platform data directory under either of the application's past
 /// identifiers. A release that reads only `~/.mash` finds nothing there.

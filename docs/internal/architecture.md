@@ -77,7 +77,8 @@ CLI argument handling lives in `cli/`, stdio MCP in `crates/mash-mcp/`,
 and dashboard routes in `crates/mash-dash/`. They construct typed operations
 from `app/core/models.rs`. MCP calls the core directly.
 
-`mash-server` has its own process arguments in `cli/server_cli.rs`.
+`mash-server` has its own process arguments in `crates/mash-server/src/cli.rs`,
+so the `mash` program never links the service.
 `crates/mash-server/src/routes.rs` owns the authenticated Axum route table
 and generated OpenAPI surface. Configuration is validated before backend
 initialization and listener startup.

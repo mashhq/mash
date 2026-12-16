@@ -417,7 +417,7 @@ switched those trace points off. Under `cargo test` they fail at random; under
 nextest they pass.
 
 The workspace is the executables' package `mash` (the repository root), their
-command lines `mash-cli` (`cli/`), the application library `mash-app` (`app/`)
+command line `mash-cli` (`cli/`), the application library `mash-app` (`app/`)
 and the crates under `crates/`. These default commands cover all of them.
 
 | Crate | Holds | Depends on |
@@ -433,12 +433,12 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-llm` | The model client: bounded, single-attempt requests to the configured model service, the service's gateway and spend accounting | `mash-model`, `mash-search`, `mash-protocol` |
 | `mash-stack` | The service on this computer: the native service owner, the Compose launcher, Insights installation and the user services they register (`service`) | `mash-model`, `mash-search`, `mash-protocol` |
 | `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-stack` |
-| `mash-server` | The authenticated HTTP service, typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
+| `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-silver`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-silver` |
 | `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-silver` |
-| `mash-cli` (`cli/`) | Both command lines: argument parsing and output | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-model` |
+| `mash-cli` (`cli/`) | The `mash` command line: argument parsing and output | `mash-app`, `mash-mcp`, `mash-dash`, `mash-model` |
 | `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-silver`, `mash-protocol`, `mash-search` |
-| `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, each a few lines over `mash-cli`, the commit stamped into them, the Windows delay-load hook, and the CLI contract tests | `mash-cli` |
+| `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, `mash` a few lines over `mash-cli` and `mash-server` a few lines over `mash-server`'s own process arguments (`cli.rs` there), the commit stamped into them, the Windows delay-load hook, and the CLI contract tests. Each program links only its own crate, so `mash` has no service or SQLx in it | `mash-cli`, `mash-server`, `mash-model` |
 
 The application library is being divided from the bottom up so that an edit recompiles only its
 own crate and the ones above it; the measurements under
@@ -574,7 +574,11 @@ Clippy rechecking the crates above the store; `--package all` now relinks
 `mash-integration`'s tests in its place. A change
 to `mash-server` no longer recompiles `mash-app` at all, and the optimized
 `mash` is the same size, since the linker already dropped what it did not
-call. In the lower crates the test build is now a few seconds and the rest is
+call. Since `mash-server`'s process arguments moved from `mash-cli` into
+`mash-server` (December 2026), each program links only its own crate: the
+optimized `mash` holds no SQLx and stays 121,804,624 bytes (it had kept a
+dozen SQLx symbols), and `mash-server`, which no longer links `mash-app`,
+went from 88,967,904 to 85,908,552 bytes. In the lower crates the test build is now a few seconds and the rest is
 Clippy rechecking every crate above the edit. `--package all` builds every
 crate's unit tests and costs about a minute.
 

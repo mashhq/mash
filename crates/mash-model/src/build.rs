@@ -18,3 +18,10 @@ pub fn revision() -> &'static str {
 pub fn set_revision(revision: &'static str) {
     let _ = REVISION.set(revision);
 }
+
+/// The argument both programs answer with their release and the history
+/// database schema they read, as JSON.
+pub const VERSION_INFO: &str = "--version-info";
+/// The line both programs' help shows for [`VERSION_INFO`].
+pub const VERSION_INFO_HELP: &str =
+    "  --version-info  Print the release and database schema versions as JSON";

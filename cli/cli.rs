@@ -30,9 +30,7 @@ mod watch;
 mod wizard;
 
 /// The flag that prints what `--version` leaves out; tools read it.
-pub(crate) const VERSION_INFO: &str = "--version-info";
-pub(crate) const VERSION_INFO_HELP: &str =
-    "  --version-info  Print the release and database schema versions as JSON";
+pub(crate) use mash_model::build::{VERSION_INFO, VERSION_INFO_HELP};
 
 #[derive(Debug, Clone, Parser)]
 #[command(

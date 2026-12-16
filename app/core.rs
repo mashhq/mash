@@ -2,7 +2,7 @@
 use crate::AppError;
 use crate::config::{self, ResolvedConfig};
 use futures_util::{FutureExt, future::BoxFuture};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub mod annotations;
 pub mod archive;
@@ -442,12 +442,7 @@ fn required_shared(configuration: &ResolvedConfig) -> Result<&config::SharedConf
         .ok_or_else(|| AppError::configuration("No Mash service is configured. Run `mash init`, which starts one on this computer and connects to it; https://getmash.io/installation/ has the steps. To use a service running elsewhere, set `[server]` with `group_id`, `node_id`, `api_url` and `token_env`"))
 }
 
-pub fn default_models_path() -> PathBuf {
-    crate::platform::mash_home().map_or_else(
-        || PathBuf::from("models"),
-        |directory| directory.join("models"),
-    )
-}
+pub use mash_model::platform::default_models_path;
 
 #[cfg(test)]
 mod deadline_tests {
