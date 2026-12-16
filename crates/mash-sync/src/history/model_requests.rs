@@ -11,6 +11,8 @@ use crate::shared::server::Identity;
 pub struct ModelRequest<'a> {
     pub model: &'a str,
     pub input_tokens: u64,
+    /// Of `input_tokens`, those the service read from its prompt cache.
+    pub cached_input_tokens: u64,
     pub output_tokens: u64,
     pub reasoning_tokens: u64,
     /// What the service said it charged.
@@ -38,15 +40,19 @@ impl HistoryStore {
     ) -> Result<(), AppError> {
         let cost = |value: Option<f64>| value.filter(|cost| cost.is_finite() && *cost >= 0.0);
         sqlx::query(
-            "INSERT INTO mash.model_requests(group_id,node_id,at,model,input_tokens,output_tokens,
-                 reasoning_tokens,charged_cost_usd,cost_usd,cost_estimated)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
+            "INSERT INTO mash.model_requests(group_id,node_id,at,model,input_tokens,
+                 cached_input_tokens,output_tokens,reasoning_tokens,charged_cost_usd,cost_usd,
+                 cost_estimated)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)",
         )
         .bind(&identity.group_id)
         .bind(&identity.node_id)
         .bind(jiff::Timestamp::now().as_millisecond())
         .bind(request.model)
         .bind(signed(request.input_tokens))
+        .bind(signed(
+            request.cached_input_tokens.min(request.input_tokens),
+        ))
         .bind(signed(request.output_tokens))
         .bind(signed(request.reasoning_tokens))
         .bind(cost(request.charged_cost_usd))

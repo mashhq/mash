@@ -29,12 +29,15 @@ struct Completion<'a> {
     reasoning_effort: Option<crate::config::ReasoningEffort>,
 }
 
+/// What the model reads, fields in the order declared: the documented
+/// schema and the kind first, the same from one question to the next, so a
+/// service's prompt cache can reuse them; then the question and its data.
 #[derive(Serialize)]
 struct Input<'a> {
+    schema: Option<&'a Schema>,
     kind: Kind,
     question: &'a str,
     filters: &'a Filters,
-    schema: Option<&'a Schema>,
     messages: &'a [super::selection::Dialogue],
     matched_messages: usize,
     truncated: bool,
@@ -84,16 +87,7 @@ pub async fn interpret(
     schema: Option<&Schema>,
     selection: &Selection,
 ) -> Result<Interpretation, AppError> {
-    let input = serde_json::to_string(&Input {
-        kind,
-        question,
-        filters,
-        schema,
-        messages: &selection.messages,
-        matched_messages: selection.matched,
-        truncated: selection.truncated,
-    })
-    .map_err(|_| AppError::internal("encode analytical model input"))?;
+    let input = input(kind, question, filters, schema, selection)?;
     if input.len() > 512 * 1024 {
         return Err(AppError::usage(
             "Selected model input exceeds 512 KiB. Narrow the source filters.",
@@ -101,6 +95,25 @@ pub async fn interpret(
     }
     let content = ask(assistant, token, INSTRUCTIONS, &input, 8000).await?;
     serde_json::from_str(&content).map_err(|_| invalid())
+}
+
+pub(super) fn input(
+    kind: Kind,
+    question: &str,
+    filters: &Filters,
+    schema: Option<&Schema>,
+    selection: &Selection,
+) -> Result<String, AppError> {
+    serde_json::to_string(&Input {
+        schema,
+        kind,
+        question,
+        filters,
+        messages: &selection.messages,
+        matched_messages: selection.matched,
+        truncated: selection.truncated,
+    })
+    .map_err(|_| AppError::internal("encode analytical model input"))
 }
 
 fn invalid() -> AppError {

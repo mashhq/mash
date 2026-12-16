@@ -20,6 +20,102 @@ Put the dates, projects, agents and machines the question names in slots, as the
 Split the question into the evidence it needs and get each piece from the cheapest step that can supply it, cheapest first; every number comes from a count. For tendencies, count first (tally, topics, measure), then extract claims from the largest groups. To read chats, use read_chats: up to 12 chats, those an earlier step found (chats_from) or else search's first for the question and subqueries. Use read_search, a budgeted search over many chapters, only when the answer may lie outside the chats search finds first; never use read_chats or read_search for how often. When no step expresses a piece, name it in not_modelled; a sql step is a last resort and is shown to the person. Write up to five short subqueries that rephrase the question for search.
 Words are a few lowercase words or stems a matching row would contain, synonyms included; leave words empty to take every row. When a measure stands in for what was asked, say so in proxy. Never plan to score, rank or compare people. Step ids are short lowercase names.";
 
+/// What the planner reads, in the order it is sent: first what is the same
+/// for every question against one catalogue (the glossary, the builder's
+/// measures and fields, and the example plans), so a service's prompt cache
+/// can reuse it, then what varies, the steadiest first: the saved
+/// questions, the history's names, the time zone and today, the scope and
+/// how far notes cover it, and last the question. Fields serialize in the
+/// order declared here.
+#[derive(serde::Serialize)]
+struct Input<'a> {
+    glossary: String,
+    measures: Vec<(&'a str, &'static str, &'a str)>,
+    fields: Vec<(&'a str, Vec<&'static str>)>,
+    examples: Vec<super::examples::Example>,
+    saved: Vec<Saved<'a>>,
+    names: Names<'a>,
+    time_zone: &'a str,
+    today: String,
+    scope: &'a crate::analytics::QueryScope,
+    coverage: Option<&'a Coverage>,
+    question: &'a str,
+}
+
+#[derive(serde::Serialize)]
+struct Saved<'a> {
+    id: &'a str,
+    phrasings: &'a [String],
+    interpretation: &'a str,
+}
+
+#[derive(serde::Serialize)]
+struct Names<'a> {
+    projects: Vec<&'a str>,
+    agents: &'a [String],
+    machines: &'a [String],
+}
+
+type Coverage = BTreeMap<String, BTreeMap<String, f64>>;
+
+impl<'a> Input<'a> {
+    fn new(
+        catalog: &'a builder::Catalog,
+        question: &'a str,
+        scope: &'a crate::analytics::QueryScope,
+        time_zone: &'a str,
+        today: String,
+        values: &'a super::values::Values,
+    ) -> Self {
+        Self {
+            glossary: super::glossary::text(),
+            measures: catalog
+                .measures
+                .iter()
+                .map(|m| (m.name.as_str(), m.grain.name(), m.description.as_str()))
+                .collect(),
+            fields: catalog
+                .fields
+                .iter()
+                .map(|f| (f.name.as_str(), f.grains.iter().map(|g| g.name()).collect()))
+                .collect(),
+            examples: super::examples::plans(),
+            saved: Vec::new(),
+            names: Names {
+                projects: values
+                    .projects
+                    .iter()
+                    .map(|(_, name)| name.as_str())
+                    .collect(),
+                agents: &values.agents,
+                machines: &values.machines,
+            },
+            time_zone,
+            today,
+            scope,
+            coverage: None,
+            question,
+        }
+    }
+
+    fn with(mut self, coverage: &'a Coverage, saved: &'a [(String, Vec<String>, String)]) -> Self {
+        self.coverage = Some(coverage);
+        self.saved = saved
+            .iter()
+            .map(|(id, phrasings, interpretation)| Saved {
+                id,
+                phrasings,
+                interpretation,
+            })
+            .collect();
+        self
+    }
+
+    fn text(&self) -> String {
+        serde_json::to_string(self).unwrap_or_default()
+    }
+}
+
 /// The plan the model wrote, checked; and its tokens.
 pub(super) struct Planned {
     pub plan: Result<Plan, String>,
@@ -39,23 +135,25 @@ pub(super) async fn plan(
     let coverage = coverage(run).await.unwrap_or_default();
     let saved = super::saved::offered(run.configuration).await;
     let catalog = builder::catalog();
-    let input = serde_json::json!({
-        "question": question,
-        "scope": run.scope,
-        "time_zone": run.time_zone,
-        "today": jiff::tz::db().get(&run.time_zone).map_or_else(|_| jiff::Timestamp::now().to_string(), |zone| jiff::Timestamp::now().to_zoned_datetime(zone).date().to_string()),
-        "names": {
-            "projects": values.projects.iter().map(|(_, name)| name).collect::<Vec<_>>(),
-            "agents": values.agents,
-            "machines": values.machines,
+    let today = jiff::tz::db().get(&run.time_zone).map_or_else(
+        |_| jiff::Timestamp::now().to_string(),
+        |zone| {
+            jiff::Timestamp::now()
+                .to_zoned_datetime(zone)
+                .date()
+                .to_string()
         },
-        "coverage": coverage,
-        "saved": saved.iter().map(|(id, phrasings, interpretation)| serde_json::json!({"id": id, "phrasings": phrasings, "interpretation": interpretation})).collect::<Vec<_>>(),
-        "glossary": super::glossary::text(),
-        "measures": catalog.measures.iter().map(|m| (m.name.as_str(), m.grain.name(), m.description.as_str())).collect::<Vec<_>>(),
-        "fields": catalog.fields.iter().map(|f| (f.name.as_str(), f.grains.iter().map(|g| g.name()).collect::<Vec<_>>())).collect::<Vec<_>>(),
-        "examples": super::examples::plans(),
-    });
+    );
+    let input = Input::new(
+        &catalog,
+        question,
+        &run.scope,
+        &run.time_zone,
+        today,
+        values,
+    )
+    .with(&coverage, &saved)
+    .text();
     let limits = crate::model::Limits {
         max_tokens: 6_000,
         timeout: std::time::Duration::from_secs(90),
@@ -69,7 +167,7 @@ pub(super) async fn plan(
         endpoint,
         limits,
         (INSTRUCTIONS, crate::model::schema::strict_for::<Plan>()),
-        input.to_string(),
+        input,
         |plan: Plan| checked(plan, nodes.as_deref(), &scope, &zone),
     )
     .await?;
@@ -125,4 +223,91 @@ pub(super) async fn coverage(
         found.entry(field).or_default().insert(state, chats);
     }
     Ok(found)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::analytics::QueryScope;
+
+    /// Two questions with every varying part different share everything up
+    /// to the saved questions: the instructions are one constant and the
+    /// catalogue comes first in the user message, byte for byte.
+    #[test]
+    fn the_fixed_part_of_a_plan_request_comes_first_and_is_the_same_for_every_question() {
+        let catalog = builder::catalog();
+        let first_values = super::super::values::Values {
+            projects: vec![("github.com/a/one".into(), "one".into())],
+            agents: vec!["codex".into()],
+            machines: vec!["laptop".into()],
+        };
+        let second_values = super::super::values::Values::default();
+        let first_scope = QueryScope::default();
+        let second_scope = QueryScope {
+            start: Some(1_793_491_200_000),
+            ..QueryScope::default()
+        };
+        let first_coverage =
+            Coverage::from([("friction".into(), BTreeMap::from([("ok".into(), 3.0)]))]);
+        let second_coverage = Coverage::new();
+        let first_saved = [(
+            "weekly".into(),
+            vec!["what did I do".into()],
+            "chats by week".into(),
+        )];
+        let first = Input::new(
+            &catalog,
+            "How often did builds fail?",
+            &first_scope,
+            "UTC",
+            "2026-12-16".into(),
+            &first_values,
+        )
+        .with(&first_coverage, &first_saved)
+        .text();
+        let second = Input::new(
+            &catalog,
+            "Which agent did I use most?",
+            &second_scope,
+            "Europe/London",
+            "2026-12-17".into(),
+            &second_values,
+        )
+        .with(&second_coverage, &[])
+        .text();
+        // Keys are found from the end: the examples hold plans with keys of
+        // their own, and every key after them is the input's.
+        let fixed = first.rfind(r#","saved":"#).unwrap();
+        assert_eq!(second.rfind(r#","saved":"#), Some(fixed));
+        assert_eq!(first[..fixed], second[..fixed]);
+        assert!(first.starts_with(r#"{"glossary":"#), "{}", &first[..40]);
+        for part in [r#""measures":"#, r#""fields":"#, r#""examples":"#] {
+            assert!(
+                first[..fixed].contains(part),
+                "{part} is not in the fixed part"
+            );
+        }
+        // The varying parts follow in their fixed order, the question last.
+        let order = [
+            "saved",
+            "names",
+            "time_zone",
+            "today",
+            "scope",
+            "coverage",
+            "question",
+        ]
+        .map(|key| first.rfind(&format!(r#","{key}":"#)).unwrap());
+        assert!(order.is_sorted() && order[0] == fixed, "{order:?}");
+        assert!(first.ends_with(r#""question":"How often did builds fail?"}"#));
+        // Nothing is dropped: every part the planner read before is sent.
+        let sent: serde_json::Value = serde_json::from_str(&first).unwrap();
+        assert_eq!(sent["names"]["projects"], serde_json::json!(["one"]));
+        assert_eq!(sent["saved"][0]["id"], "weekly");
+        assert_eq!(sent["coverage"]["friction"]["ok"], 3.0);
+        assert_eq!(
+            sent["examples"].as_array().map(Vec::len),
+            Some(super::super::examples::COUNT)
+        );
+    }
 }

@@ -438,9 +438,11 @@ four requests at most are in flight. A request is sent once, without
 redirects, within a time scaled from its allowance (90 seconds to 21
 minutes); a stream passes through as it arrives (4 MiB at most), and a
 refusal of the model service's passes on with its status. What each reply
-reported (tokens, reasoning tokens, `usage.cost`) is recorded in
-`mash.model_requests` (schema 54), without text and with the machine that
-sent it, whose removal removes its rows; the analytical reader is granted
+reported (tokens, reasoning tokens, prompt tokens read from the service's
+cache, `usage.cost`) is recorded in `mash.model_requests` (schema 54),
+without text and with the machine that sent it, whose removal removes its
+rows. Where no `usage.cost` was reported, cached prompt tokens are priced
+at the listing's `input_cache_read` when it gives one; the analytical reader is granted
 none of it. The service on a person's own computer is configured from the
 node's `[assistant]` (`app/core/stack/annotation.rs`).
 

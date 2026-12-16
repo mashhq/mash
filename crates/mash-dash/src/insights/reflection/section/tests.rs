@@ -340,3 +340,37 @@ async fn empty_reports_never_call_the_model() {
     );
     assert!(fixture.server.requests.lock().unwrap().is_empty());
 }
+
+#[tokio::test]
+async fn every_section_of_a_report_opens_with_the_same_instructions_and_context() {
+    let fixture = fixture(Mode::Writes).await;
+    for kind in [ReportSectionKind::Summary, ReportSectionKind::Topics] {
+        // The fixture answers with a summary, so the topics are refused once
+        // written; what matters here is what each request sent.
+        let _ = write(&fixture.dash, &page(), kind).await;
+    }
+    let requests = fixture.server.requests.lock().unwrap();
+    let openings: Vec<_> = requests
+        .iter()
+        .filter(|(path, _)| path == "/chat/completions")
+        .map(|(_, request)| {
+            let messages = &request["messages"];
+            let user = &messages[1]["content"];
+            (
+                serde_json::to_string(&messages[0]).unwrap(),
+                serde_json::to_string(&user[0]).unwrap(),
+                user[1]["text"].as_str().unwrap_or_default().to_owned(),
+            )
+        })
+        .collect();
+    let first = &openings[0];
+    let topics = openings.last().unwrap();
+    // The instructions and the report's context are the same bytes for
+    // every section, so a service's prompt cache can reuse them; only what
+    // follows names the section asked for.
+    assert!(openings.len() >= 2);
+    assert_eq!((&first.0, &first.1), (&topics.0, &topics.1));
+    assert!(first.1.contains("claude-code"), "{}", first.1);
+    assert_eq!(first.2, "The requested section: Summary.");
+    assert_eq!(topics.2, "The requested section: Topics.");
+}

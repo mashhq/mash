@@ -1,7 +1,8 @@
 //! What a model service charges, when it lists its prices with its models
-//! as `OpenRouter` does: dollars per prompt and per completion token. Read
-//! once an hour at most, bounded; a service that lists none gives an
-//! estimate in tokens alone.
+//! as `OpenRouter` does: dollars per prompt and per completion token, and
+//! per prompt token read from its cache where it lists that. Read once an
+//! hour at most, bounded; a service that lists none gives an estimate in
+//! tokens alone.
 use serde::Deserialize;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -15,12 +16,25 @@ const DEADLINE: Duration = Duration::from_secs(10);
 pub struct Pricing {
     pub prompt: f64,
     pub completion: f64,
+    /// A prompt token the service read from its prompt cache, where the
+    /// listing gives that price (`input_cache_read`); else such a token is
+    /// counted at the prompt price.
+    pub cached_read: Option<f64>,
 }
 
 impl Pricing {
     pub fn cost(self, input: u64, output: u64) -> f64 {
+        self.cost_cached(input, 0, output)
+    }
+
+    /// The cost of `input` prompt tokens, `cached` of which were read from
+    /// the service's prompt cache, and `output` completion tokens.
+    pub fn cost_cached(self, input: u64, cached: u64, output: u64) -> f64 {
+        let cached = cached.min(input);
         #[expect(clippy::cast_precision_loss, reason = "an approximate cost")]
-        let cost = input as f64 * self.prompt + output as f64 * self.completion;
+        let cost = (input - cached) as f64 * self.prompt
+            + cached as f64 * self.cached_read.unwrap_or(self.prompt)
+            + output as f64 * self.completion;
         (cost * 10_000.0).round() / 10_000.0
     }
 }
@@ -41,6 +55,17 @@ struct Listed {
 struct Prices {
     prompt: String,
     completion: String,
+    #[serde(default)]
+    input_cache_read: Option<ListedPrice>,
+}
+
+/// A price the listing may give in another form than text, which is then
+/// taken as not given rather than spoiling the listing.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum ListedPrice {
+    Text(String),
+    Other(serde::de::IgnoredAny),
 }
 
 /// The configured model's prices in a listing's body.
@@ -59,6 +84,10 @@ pub fn listed(body: &[u8], model: &str) -> Option<Pricing> {
     Some(Pricing {
         prompt: price(&prices.prompt)?,
         completion: price(&prices.completion)?,
+        cached_read: prices.input_cache_read.and_then(|listed| match listed {
+            ListedPrice::Text(text) => price(&text),
+            ListedPrice::Other(_) => None,
+        }),
     })
 }
 
@@ -131,5 +160,25 @@ mod tests {
             None
         );
         assert_eq!(listed(b"not json", "a/b"), None);
+    }
+
+    #[test]
+    fn a_listed_cached_read_price_prices_cached_prompt_tokens() {
+        let body = br#"{"data":[
+            {"id":"a/b","pricing":{"prompt":"0.000001","completion":"0.000004","input_cache_read":"0.0000001"}},
+            {"id":"c/d","pricing":{"prompt":"0.000001","completion":"0.000004","input_cache_read":"free"}},
+            {"id":"e/f","pricing":{"prompt":"0.000001","completion":"0.000004","input_cache_read":7}}]}"#;
+        let price = listed(body, "a/b").unwrap();
+        assert_eq!(price.cached_read, Some(0.000_000_1));
+        // 200,000 uncached at $1/M, 800,000 cached at $0.10/M, 100,000 out at $4/M.
+        assert!((price.cost_cached(1_000_000, 800_000, 100_000) - 0.68).abs() < 1e-9);
+        assert!((price.cost(1_000_000, 100_000) - 1.4).abs() < 1e-9);
+        // More cached tokens than prompt tokens count as all of them cached.
+        assert!((price.cost_cached(1_000, 5_000, 0) - 0.0001).abs() < 1e-9);
+        for unpriced in ["c/d", "e/f"] {
+            let price = listed(body, unpriced).unwrap();
+            assert_eq!(price.cached_read, None);
+            assert!((price.cost_cached(1_000_000, 800_000, 0) - 1.0).abs() < 1e-9);
+        }
     }
 }

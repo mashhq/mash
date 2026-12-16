@@ -163,6 +163,7 @@ fn a_request_is_held_against_the_month_and_requests_in_flight() {
     let price = Pricing {
         prompt: 0.000_01,
         completion: 0.000_2,
+        cached_read: None,
     };
     let dear = gateway
         .reserve(
@@ -203,7 +204,8 @@ fn a_request_is_held_against_the_month_and_requests_in_flight() {
 fn a_streams_usage_is_read_from_its_last_frame_that_reports_tokens() {
     let mut frames = Frames::default();
     let usage = json!({"choices": [], "usage": {"prompt_tokens": 120, "completion_tokens": 30,
-        "cost": 0.004, "completion_tokens_details": {"reasoning_tokens": 12}}});
+        "cost": 0.004, "completion_tokens_details": {"reasoning_tokens": 12},
+        "prompt_tokens_details": {"cached_tokens": 96}}});
     let stream = format!(
         ": processing\n\ndata: {}\n\ndata: {usage}\n\ndata: [DONE]\n\n",
         json!({"choices": [{"delta": {"content": "port 8080"}}]})
@@ -220,6 +222,7 @@ fn a_streams_usage_is_read_from_its_last_frame_that_reports_tokens() {
     );
     assert_eq!(usage.accounting.charged_usd, Some(0.004));
     assert_eq!(usage.accounting.reasoning_tokens, Some(12));
+    assert_eq!(usage.accounting.cached_input_tokens, Some(96));
 }
 
 #[test]

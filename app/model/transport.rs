@@ -20,12 +20,15 @@ pub(super) struct Transport {
 
 /// What a service reports of an exchange beyond Rig's token counts: the
 /// amount it charged (`usage.cost`, which `OpenRouter` returns in its
-/// dollar-denominated credits on every reply) and the reasoning tokens
-/// among the completion tokens.
+/// dollar-denominated credits on every reply), the reasoning tokens among
+/// the completion tokens, and the prompt tokens the service read from its
+/// prompt cache (`prompt_tokens_details.cached_tokens` from `OpenAI` and
+/// `OpenRouter`, `prompt_cache_hit_tokens` from `DeepSeek`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Accounting {
     pub charged_usd: Option<f64>,
     pub reasoning_tokens: Option<u64>,
+    pub cached_input_tokens: Option<u64>,
 }
 
 #[derive(serde::Deserialize)]
@@ -39,11 +42,18 @@ struct Usage {
     completion_tokens: Option<u64>,
     cost: Option<f64>,
     completion_tokens_details: Option<Details>,
+    prompt_tokens_details: Option<PromptDetails>,
+    prompt_cache_hit_tokens: Option<u64>,
 }
 
 #[derive(serde::Deserialize)]
 struct Details {
     reasoning_tokens: Option<u64>,
+}
+
+#[derive(serde::Deserialize)]
+struct PromptDetails {
+    cached_tokens: Option<u64>,
 }
 
 /// What a reply reports of its exchange: its tokens and its accounting.
@@ -66,6 +76,10 @@ pub fn reported(body: &[u8]) -> Option<Reported> {
             reasoning_tokens: usage
                 .completion_tokens_details
                 .and_then(|details| details.reasoning_tokens),
+            cached_input_tokens: usage
+                .prompt_tokens_details
+                .and_then(|details| details.cached_tokens)
+                .or(usage.prompt_cache_hit_tokens),
         },
     })
 }
@@ -189,7 +203,8 @@ mod tests {
             accounting(body),
             Some(Accounting {
                 charged_usd: Some(0.0012),
-                reasoning_tokens: Some(30)
+                reasoning_tokens: Some(30),
+                cached_input_tokens: None,
             })
         );
         assert_eq!(
@@ -204,6 +219,37 @@ mod tests {
             Some((Some(12), Some(3)))
         );
         assert_eq!(accounting(b"not json"), None);
+    }
+
+    #[test]
+    fn cached_prompt_tokens_are_read_as_each_service_reports_them() {
+        let cached = |body: &[u8]| accounting(body).and_then(|found| found.cached_input_tokens);
+        assert_eq!(
+            cached(
+                br#"{"usage":{"prompt_tokens":2006,"completion_tokens":300,"prompt_tokens_details":{"cached_tokens":1920}}}"#
+            ),
+            Some(1920)
+        );
+        assert_eq!(
+            cached(
+                br#"{"usage":{"prompt_tokens":2006,"completion_tokens":300,"prompt_cache_hit_tokens":1792,"prompt_cache_miss_tokens":214}}"#
+            ),
+            Some(1792)
+        );
+        assert_eq!(
+            cached(
+                br#"{"usage":{"prompt_tokens":10,"prompt_tokens_details":{"cached_tokens":0},"prompt_cache_hit_tokens":8}}"#
+            ),
+            Some(0)
+        );
+        assert_eq!(
+            cached(br#"{"usage":{"prompt_tokens":10,"prompt_tokens_details":{}}}"#),
+            None
+        );
+        assert_eq!(
+            cached(br#"{"usage":{"prompt_tokens":10,"prompt_tokens_details":null}}"#),
+            None
+        );
     }
 
     #[tokio::test]

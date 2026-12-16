@@ -667,6 +667,31 @@ fn the_instructions_state_the_readers_own_clock() {
 }
 
 #[test]
+fn the_instructions_keep_what_changes_between_questions_after_their_fixed_text() {
+    let plain = super::instructions(&Reader::new(0, "xenia".to_owned()), None, None, false);
+    let open: super::OpenChat =
+        serde_json::from_value(json!({"id": "chat-1", "title": "Ports", "node": "mac"})).unwrap();
+    let busy = super::instructions(
+        &Reader::new(-300, "laptop".to_owned()),
+        Some(&open),
+        Some("the port moved"),
+        false,
+    );
+    // Everything up to the reader's clock is the same, byte for byte, so a
+    // service's prompt cache can reuse it from one question to the next.
+    let fixed = plain.find("\nIt is now ").unwrap();
+    assert!(fixed > 5_000, "the fixed text is the instructions' bulk");
+    assert_eq!(busy[..fixed], plain[..fixed]);
+    let varying = [
+        "\nThe reader has a chat open",
+        "\nIt is now ",
+        "\nThe reader selected",
+    ]
+    .map(|line| busy.find(line).unwrap());
+    assert!(varying.is_sorted() && varying[0] == fixed, "{varying:?}");
+}
+
+#[test]
 fn a_selected_passage_reaches_the_instructions_as_bounded_data() {
     let reader = Reader::new(0, "xenia".to_owned());
     let long = "x".repeat(5_000);

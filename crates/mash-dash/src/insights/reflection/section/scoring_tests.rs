@@ -129,8 +129,17 @@ async fn concurrent_sections_reuse_paid_scoring_and_keep_the_report_scope() {
             );
         }
         if path == "/chat/completions" {
-            let context: Value =
-                serde_json::from_str(request["messages"][1]["content"].as_str().unwrap()).unwrap();
+            // The report's context, then the section asked for, which the
+            // client sends as two parts of one user message.
+            let user = &request["messages"][1]["content"];
+            let context = user[0]["text"].as_str().unwrap_or_default();
+            assert!(
+                user[1]["text"]
+                    .as_str()
+                    .unwrap()
+                    .starts_with("The requested section")
+            );
+            let context: Value = serde_json::from_str(context).unwrap();
             assert_eq!(context["friction"]["prompts_scored"], 1);
         }
     }

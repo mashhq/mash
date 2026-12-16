@@ -199,3 +199,33 @@ fn interpretation_rejects_truncated_or_non_json_model_replies() {
 
 #[cfg(test)]
 mod boundary;
+
+#[test]
+fn the_documented_schema_leads_every_input_of_a_kind_byte_for_byte() {
+    let schema: mash_app::core::insights::Schema = serde_json::from_value(json!({
+        "format_version": 1,
+        "tables": [{"name": "chats", "description": "Canonical chats",
+                    "columns": [{"name": "id", "type": "VARCHAR"}]}]
+    }))
+    .unwrap();
+    let dataset = dataset();
+    let everything = selection::select(&dataset, &Filters::default());
+    let later = Filters {
+        from: Some(2),
+        ..Filters::default()
+    };
+    let some = selection::select(&dataset, &later);
+    let first = model::input(
+        Kind::Sql,
+        "How many chats?",
+        &Filters::default(),
+        Some(&schema),
+        &everything,
+    )
+    .unwrap();
+    let second = model::input(Kind::Sql, "Which agent?", &later, Some(&schema), &some).unwrap();
+    let fixed = first.find(r#","question":"#).unwrap();
+    assert_eq!(second.find(r#","question":"#), Some(fixed));
+    assert_eq!(first[..fixed], second[..fixed]);
+    assert!(first.starts_with(r#"{"schema":{"#), "{first}");
+}

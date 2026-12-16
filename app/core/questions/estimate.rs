@@ -207,6 +207,7 @@ mod tests {
         let pricing = Some(Pricing {
             prompt: 0.000_001,
             completion: 0.000_004,
+            cached_read: None,
         });
         let planning = Tokens {
             input: 9_000,

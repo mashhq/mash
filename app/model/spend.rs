@@ -85,18 +85,22 @@ impl Approved {
     }
 }
 
-/// What requests spent: their tokens, the amount the service charged for
+/// What requests spent: their tokens, the input tokens among them the
+/// service read from its prompt cache, the amount the service charged for
 /// those that reported one, and the tokens of those that did not, whose
 /// cost can only be estimated from listed prices.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Spent {
     pub requests: u64,
     pub input_tokens: u64,
+    pub cached_input_tokens: u64,
     pub output_tokens: u64,
     pub reasoning_tokens: u64,
     pub charged_usd: f64,
     pub uncharged_requests: u64,
     pub uncharged_input: u64,
+    /// Of `uncharged_input`, the tokens read from the prompt cache.
+    pub uncharged_cached: u64,
     pub uncharged_output: u64,
 }
 
@@ -104,9 +108,14 @@ impl Spent {
     /// One request, as the service reported it.
     pub fn of(reply: &Used) -> Self {
         let accounting = reply.accounting;
+        let input_tokens = reply.input_tokens.unwrap_or(0);
         let mut spent = Self {
             requests: 1,
-            input_tokens: reply.input_tokens.unwrap_or(0),
+            input_tokens,
+            cached_input_tokens: accounting
+                .cached_input_tokens
+                .unwrap_or(0)
+                .min(input_tokens),
             output_tokens: reply.output_tokens.unwrap_or(0),
             reasoning_tokens: accounting.reasoning_tokens.unwrap_or(0),
             ..Self::default()
@@ -116,6 +125,7 @@ impl Spent {
         } else {
             spent.uncharged_requests = 1;
             spent.uncharged_input = spent.input_tokens;
+            spent.uncharged_cached = spent.cached_input_tokens;
             spent.uncharged_output = spent.output_tokens;
         }
         spent
@@ -133,11 +143,13 @@ impl Spent {
     pub fn add(&mut self, other: Self) {
         self.requests += other.requests;
         self.input_tokens += other.input_tokens;
+        self.cached_input_tokens += other.cached_input_tokens;
         self.output_tokens += other.output_tokens;
         self.reasoning_tokens += other.reasoning_tokens;
         self.charged_usd += other.charged_usd;
         self.uncharged_requests += other.uncharged_requests;
         self.uncharged_input += other.uncharged_input;
+        self.uncharged_cached += other.uncharged_cached;
         self.uncharged_output += other.uncharged_output;
     }
 
@@ -147,12 +159,19 @@ impl Spent {
     }
 
     /// The cost: what was charged plus, for requests that reported no
-    /// charge, their tokens at listed prices; and whether any part of it
-    /// is that estimate, or unknown. Nothing when no charge was reported and no prices
-    /// are listed.
+    /// charge, their tokens at listed prices, cached input at the listed
+    /// cached price where there is one (a reported charge already reflects
+    /// the cache); and whether any part of it is that estimate, or unknown.
+    /// Nothing when no charge was reported and no prices are listed.
     pub fn cost(self, pricing: Option<Pricing>) -> (Option<f64>, bool) {
         let estimated = pricing
-            .map(|price| price.cost(self.uncharged_input, self.uncharged_output))
+            .map(|price| {
+                price.cost_cached(
+                    self.uncharged_input,
+                    self.uncharged_cached,
+                    self.uncharged_output,
+                )
+            })
             .filter(|_| self.uncharged_requests > 0);
         match estimated {
             Some(estimated) => (Some(self.charged().unwrap_or(0.0) + estimated), true),
@@ -167,12 +186,17 @@ mod tests {
     use crate::model::Accounting;
 
     fn used(input: u64, output: u64, charged: Option<f64>) -> Used {
+        cached(input, 0, output, charged)
+    }
+
+    fn cached(input: u64, cached: u64, output: u64, charged: Option<f64>) -> Used {
         Used {
             input_tokens: Some(input),
             output_tokens: Some(output),
             accounting: Accounting {
                 charged_usd: charged,
                 reasoning_tokens: Some(10),
+                cached_input_tokens: Some(cached),
             },
         }
     }
@@ -182,6 +206,7 @@ mod tests {
         let price = Pricing {
             prompt: 0.000_001,
             completion: 0.000_004,
+            cached_read: None,
         };
         let charged = Spent::of_all(&[used(1_000, 100, Some(0.02))]);
         assert_eq!(charged.cost(Some(price)), (Some(0.02), false));
@@ -195,6 +220,44 @@ mod tests {
         assert_eq!(mixed.cost(None), (Some(0.02), true));
         let uncharged = Spent::of_all(&[used(2_000, 500, None)]);
         assert_eq!(uncharged.cost(None), (None, true));
+    }
+
+    #[test]
+    fn cached_input_is_counted_and_priced_only_where_no_charge_was_reported() {
+        let price = Pricing {
+            prompt: 0.000_001,
+            completion: 0.000_004,
+            cached_read: Some(0.000_000_1),
+        };
+        // A reported charge already reflects the cache.
+        let charged = Spent::of_all(&[cached(10_000, 8_000, 100, Some(0.003))]);
+        assert_eq!(charged.cached_input_tokens, 8_000);
+        assert_eq!(charged.uncharged_cached, 0);
+        assert_eq!(charged.cost(Some(price)), (Some(0.003), false));
+        // 2,000 uncached at $1/M, 8,000 cached at $0.10/M, 100 out at $4/M,
+        // plus the charged request's $0.003.
+        let mixed = Spent::of_all(&[
+            cached(10_000, 8_000, 100, Some(0.003)),
+            cached(10_000, 8_000, 100, None),
+        ]);
+        assert_eq!(mixed.cached_input_tokens, 16_000);
+        assert_eq!(mixed.uncharged_cached, 8_000);
+        let (cost, estimated) = mixed.cost(Some(price));
+        assert!(estimated);
+        assert!((cost.unwrap() - (0.003 + 0.0032)).abs() < 1e-9);
+        // Without a listed cached price, cached input costs the prompt price.
+        let full = Pricing {
+            cached_read: None,
+            ..price
+        };
+        let (cost, _) = Spent::of(&cached(10_000, 8_000, 100, None)).cost(Some(full));
+        assert!((cost.unwrap() - 0.0104).abs() < 1e-9);
+        // A service never reports more cached than prompt tokens; if one
+        // did, only the prompt tokens are counted as cached.
+        assert_eq!(
+            Spent::of(&cached(100, 500, 0, None)).cached_input_tokens,
+            100
+        );
     }
 
     #[test]

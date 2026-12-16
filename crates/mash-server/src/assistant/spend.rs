@@ -117,6 +117,7 @@ impl Ledger {
         let row = ModelRequest {
             model: &self.model,
             input_tokens: spent.input_tokens,
+            cached_input_tokens: spent.cached_input_tokens,
             output_tokens: spent.output_tokens,
             reasoning_tokens: spent.reasoning_tokens,
             charged_cost_usd: spent.charged(),
@@ -132,6 +133,7 @@ impl Ledger {
         tracing::info!(
             group = %self.identity.group_id,
             input_tokens = row.input_tokens,
+            cached_input_tokens = row.cached_input_tokens,
             output_tokens = row.output_tokens,
             recorded = written.is_ok(),
             "assistant request spent"

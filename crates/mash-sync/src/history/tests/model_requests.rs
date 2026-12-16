@@ -17,6 +17,7 @@ fn request(input: u64, output: u64, charged: Option<f64>) -> ModelRequest<'stati
     ModelRequest {
         model: "fixture/model",
         input_tokens: input,
+        cached_input_tokens: input / 2,
         output_tokens: output,
         reasoning_tokens: 3,
         charged_cost_usd: charged,
@@ -61,6 +62,27 @@ async fn postgres_history_model_requests_add_up_by_group_and_go_with_their_machi
         assert_eq!((month.input_tokens, month.output_tokens), (400, 100));
         assert_eq!(month.cost_usd, Some(0.75));
         assert!(month.cost_estimated);
+        let cached: Vec<(i64, i64)> = sqlx::query_as(
+            "SELECT input_tokens,cached_input_tokens FROM mash.model_requests
+             WHERE group_id='spend' ORDER BY input_tokens",
+        )
+        .fetch_all(&store.pool)
+        .await
+        .unwrap();
+        assert_eq!(cached, [(100, 50), (300, 150)]);
+        // More cached tokens than input is never stored.
+        let mut over = request(10, 0, None);
+        over.cached_input_tokens = 50;
+        let lone = identity("cached", "first");
+        store.admit(&lone).await.unwrap();
+        store.record_model_request(&lone, &over).await.unwrap();
+        let (stored,): (i64,) = sqlx::query_as(
+            "SELECT cached_input_tokens FROM mash.model_requests WHERE input_tokens=10",
+        )
+        .fetch_one(&store.pool)
+        .await
+        .unwrap();
+        assert_eq!(stored, 10);
         store.retire(&second).await.unwrap();
         let left = store.model_spend("spend").await.unwrap();
         assert_eq!((left.input_tokens, left.output_tokens), (100, 20));
