@@ -257,10 +257,11 @@ this to another agent.
   interpretation requires explicit opt-in and the user's configured service.
   Mash is the only writer of a reflection. Its facts come from measures each
   time it is shown; its written parts (headline, topics, observations, one
-  thing to try, questions) are written by Mashy with the configured service
-  (`[assistant] reflection_model`, else `model`) when the page opens a month
-  with chats and nothing written, once a month at a time in the dashboard
-  process and at most two at once, never retried by itself; a stale month is
+  thing to try, questions) are written by Mashy with the service's model
+  (its `[assistant] reflection_model`, else `model`) when the page opens a
+  month with chats and nothing written, once a month at a time, at most two
+  at once, each request through the Mash service's assistant gateway, never
+  retried by itself; a stale month is
   rewritten only when the reader asks, and a failure stays until they do.
   Asking for one is a derived cache, not a settings change: it needs sign-in
   and an allowed origin, not a services configuration.
@@ -406,14 +407,28 @@ separate `mash index` process started from the dashboard's own executable; the
 dashboard process still never indexes. Service dependencies are provisioned
 through Compose, model downloads require `models install`, and memory
 backfill requires its explicit workflow.
-Mash calls a language model only through its model client (`app/model.rs`,
-on Rig), from three places with the same guarantees: an opt-in service the
-configuration names, bounded single-attempt requests that are never retried
-by themselves, masked input, untrusted output that is schema-validated and
-citation-checked, and no tool that writes, runs commands, reads files or
-reaches the network. The dashboard assistant (Mashy) uses it only when
-`[assistant]` names an OpenAI-compatible service and its key is set; a key
-alone never enables it. Annotation uses it in the Mash service, only for a
+Mash calls a language model only from the Mash service, with the service's
+own key, and only through its model client (`app/model.rs`, on Rig), with
+the same guarantees everywhere: an opt-in service the configuration names,
+bounded single-attempt requests that are never retried by themselves, masked
+input, untrusted output that is schema-validated and citation-checked, and
+no tool that writes, runs commands, reads files or reaches the network.
+What every kind of model work spends is estimated, reserved before each
+request, capped and counted by one module, `app/model/spend.rs`; do not add
+another estimator, price cache or limit check. Mashy, report sections and
+the monthly reflection, interpret and the question ladder keep their
+orchestration in the dashboard (or the asking client) but send each request
+through the service's assistant gateway (`/v1/assistant/{dialect}/chat/completions`,
+`crates/mash-server/src/assistant*`) with the machine credential: the
+service's `[assistant]` table names the model service, its key's variable,
+the models and, per group, monthly token and dollar limits; the gateway
+admits only the fields Mash sends, the configured models, Mashy's fixed
+lookups and the report lookup as tools and a bounded reply, holds the
+request's likely tokens against the group's month before sending, and
+records what was spent (`mash.model_requests`, no text). The service on the
+person's computer is configured from the node's `[assistant]`; the switch
+there turns Mashy off at once, other changes apply when the service next
+starts. A key alone never enables it, and the dashboard holds no model key. Annotation uses it in the Mash service, only for a
 group the service's `[annotation]` table names (the service, the model, the
 key's environment variable, and per group a run size and monthly token
 limit), when the person starts a run after its estimate or, where they
@@ -455,7 +470,7 @@ dashboard's settings, `mash status`, `doctor` and the `annotate` tool's
 read-only `background` action; its decisions are typed POSTs held like a
 correction.
 The question ladder (`app/core/questions`) uses it for a report's own
-question and Mashy's `ask`, with Mashy's `[assistant]` service: a plan the
+question and Mashy's `ask`, through the service's assistant gateway: a plan the
 model writes is data checked in code (fixed steps, caps, measures compiled
 against the builder catalogue, slots resolved against the history's own
 names); once the cheap steps run, every plan's remaining model work is
@@ -491,18 +506,16 @@ and only two of those lookups, reading a chat around a message or from its
 start and searching within the month, at most ten in all, then writes; Mash
 checks the draft and allows one correction turn naming the failing fields,
 and saves nothing that still fails. A chat's summary and its chapters'
-titles are written when the person presses Summarize on that chat, and
-whenever an annotation run the person started, or background annotation
-they opted into, covers the chat: where the service annotates for the group,
-its annotator writes them from the chapters' notes (below); otherwise Mashy
-writes them from that chat's chapter excerpts alone, dialogue only and
-masked, under the same rules (the opt-in service, one bounded
-single-attempt request with one correction, untrusted output). A title
+titles are written by the service's annotator from the chapters' notes
+whenever an annotation run covers the chat: Summarize on a chat is that
+run for the one chat, started after its estimate is shown, and is offered
+only where the service annotates for the group; background annotation the
+person opted into writes them too. A title
 only ever comes from a model that read the chapter: a chapter without a
 note shows its place and opening quote. The service keeps them as a
 derived cache by chapter boundaries, and `forget` deletes them. Never give it a tool that writes,
 runs commands, reads files or reaches the network, and do not adopt an agent
-framework for it. The key stays server-side; lookups pass through output
+framework for it. The key stays in the service; lookups pass through output
 masking; requests are bounded, single-attempt and never retried. The one
 exception is a monthly reflection the page started writing by itself: when
 Mashy's reply after its one correction is still not a reflection draft at all,

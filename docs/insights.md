@@ -223,8 +223,9 @@ colour, the same wherever that project appears on the page, and are neutral
 when their messages span projects. Friction, questions and the time pattern
 are neutral, and a fix takes the action colour.
 
-[Mashy](mashy.md) writes the rest, with the model service you configured for
-it: when you open a month that has chats and nothing written, it starts
+[Mashy](mashy.md) writes the rest, with the model service the Mash service
+is configured with (each request goes through the service, which keeps the
+key and counts what it spends): when you open a month that has chats and nothing written, it starts
 writing by itself. Each section appears as it finishes. It reads the month's facts,
 its chat titles and first prompts and a bounded sample of its messages, may
 look up up to ten more (reading a chat around a message, or searching the

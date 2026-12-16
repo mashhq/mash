@@ -60,18 +60,15 @@ lets a stronger model write months. [Your month](insights.md#your-month)
 
 ## Summarize a chat
 
-In a long chat, choose **Summarize** above **Where it moved on** in the side
-panel. Mashy writes a short summary of the chat and names each of its
-[chapters](dashboard.md#find-and-read-a-chat) with a title and one line. It reads only
-that chat's chapter excerpts and asks nothing else. Mash checks the answer,
-allows one correction, and keeps nothing that still fails. What passes is kept
-with the chat, so every dashboard and your agent's `view` show it until the
-chat changes those chapters. [Find and read a chat](dashboard.md#find-and-read-a-chat)
-
-Where the Mash service [annotates chats](insights.md#annotate-chats),
-Summarize is its work instead: the service notes each chapter and writes the
-chat's notes, summary and titles with its own model service, within your
-monthly limit, and **Notes on this chat** shows the same notes.
+Where the Mash service [annotates chats](insights.md#annotate-chats), a long
+chat offers **Summarize** above **Where it moved on** in the side panel. It
+shows what annotating that one chat would send and cost; confirm, and the
+service notes each chapter and writes the chat's notes, a short summary and a
+title and one line for each of its [chapters](dashboard.md#find-and-read-a-chat),
+within your monthly limit. What passes Mash's checks is kept with the chat, so
+every dashboard, **Notes on this chat** and your agent's `view` show it until
+the chat changes those chapters. Without annotation, Summarize isn't offered.
+[Find and read a chat](dashboard.md#find-and-read-a-chat)
 
 ## Ask about a passage
 
@@ -86,8 +83,12 @@ the passage to ask about something else.
 Open the dashboard’s **settings**. Under **assistant**, choose a model
 service (OpenRouter, Anthropic, or another service that speaks the OpenAI
 chat format), paste its API key, and select **Turn on Mashy**. The key is
-saved on the computer running the dashboard, readable only by you, and is
-never shown again. Use **Replace the API key** there to change it.
+saved on that computer, readable only by you, and is never shown again; run
+`mash services start` so the Mash service there takes it up. The service makes
+every one of Mashy's requests with that key; the dashboard has no key of its
+own. Use **Replace the API key** there to change it. With a shared server, its
+operator configures `[assistant]` in the server's configuration instead
+([details](../deployment/compose/README.md#mashy)).
 
 Mashy works from the dashboard on that computer, or from a dashboard started
 with a services configuration. You can also set it up in the configuration
@@ -110,11 +111,9 @@ Your question, recent turns from the conversation with Mashy, any passage
 you’ve pinned, and the chat text and memories Mashy looks up go to your
 configured model service. Writing a month sends its measured facts, its
 chat titles and first prompts, a bounded sample of its messages and what up
-to ten lookups read. **Summarize** sends that chat's title-less chapters as
-excerpts: for each chapter, the first few lines of its dialogue, starting with
-the request that opened it, and for a long chapter its last two lines, with no
-tool calls or tool output, each line cut short, plus the names already written
-for its other chapters. It sends nothing until you press it. Answering a report's own question
+to ten lookups read. **Summarize** annotates that one chat, and sends what
+[annotation sends](insights.md#annotate-chats), only after you confirm its
+estimate. Answering a report's own question
 sends the question and what Mash's steps found (notes, counts, groups), and
 the notes and lines of chats only after you approve a budget for reading them. By default, Mash
 masks recognizable credentials in lookup results and excerpts. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
