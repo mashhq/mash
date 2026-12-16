@@ -53,6 +53,14 @@ pub struct GroupAnnotation {
     /// runs; `monthly_token_limit` still bounds every run). Off when absent.
     #[serde(default)]
     pub background: Option<crate::config::Background>,
+    /// How far past its approved estimate a run the person or their agent
+    /// started may spend, in percent, before it stops admitting chats.
+    #[serde(default = "default_margin")]
+    pub estimate_margin_percent: u32,
+}
+
+const fn default_margin() -> u32 {
+    20
 }
 
 const fn default_concurrency() -> u32 {
@@ -99,6 +107,11 @@ impl Annotation {
                 return Err(AppError::configuration(format!(
                     "annotation concurrency must be between 1 and {MAX_CONCURRENCY}"
                 )));
+            }
+            if limits.estimate_margin_percent > 200 {
+                return Err(AppError::configuration(
+                    "annotation estimate_margin_percent must be between 0 and 200",
+                ));
             }
             if let Some(background) = &limits.background {
                 background.validate("annotation")?;
@@ -154,6 +167,13 @@ mod tests {
         assert_eq!(annotation.group("personal").unwrap().concurrency, 4);
         assert!(annotation.group("work").is_none());
         assert!(annotation.group("personal").unwrap().background.is_none());
+        assert_eq!(
+            annotation
+                .group("personal")
+                .unwrap()
+                .estimate_margin_percent,
+            20
+        );
         let background: Configuration = toml::from_str(&format!(
             "{BASE}[annotation]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='m'\n[annotation.groups.personal.background]\ndaily_token_limit=10000\nmonthly_token_limit=100000\n"
         ))

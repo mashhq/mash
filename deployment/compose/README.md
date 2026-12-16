@@ -213,6 +213,7 @@ model = "provider/model-name"
 
 [annotation.groups.personal]
 monthly_token_limit = 5000000  # optional
+estimate_margin_percent = 20   # how far past its estimate a run may go, the default
 
 # Optional: background annotation, off without this table.
 [annotation.groups.personal.background]

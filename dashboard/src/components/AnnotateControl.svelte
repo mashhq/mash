@@ -100,7 +100,7 @@ const running = $derived(run?.state === "running");
   <span class="ac" class:compact>
     <button class="btn" class:sm={compact} type="button" disabled={running} title={running ? "A run is annotating chats" : undefined} onclick={begin}><Icon icon={NotepadIcon} size={13} />{running && compact ? "Annotating…" : "Annotate"}</button>
     {#if !compact && run && (running || run.id === started)}
-      <AnnotateRun {run} {cancelling} oncancel={stop} />
+      <AnnotateRun {run} {cancelling} oncancel={stop} oncontinue={begin} />
     {/if}
   </span>
   <AnnotateDialog bind:open bind:retry {estimating} {starting} {failure} onstart={() => void confirm()} />

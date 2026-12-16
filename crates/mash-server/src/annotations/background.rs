@@ -236,6 +236,8 @@ pub(super) async fn room(
             largest: Some(background.daily_token_limit),
             background: true,
             cost_limit: dollars.map(|(left, what, _)| (left, what.to_owned())),
+            // Background work is approved by version, within its limits.
+            approved: None,
         },
         resumes_at: (budget == 0).then_some(resumes),
     })

@@ -1919,6 +1919,12 @@ export interface components {
             /** Format: uint64 */
             output_tokens: number;
             /**
+             * @description It stopped because it would have spent more than the estimate the
+             *     person approved, plus the group's margin; what it wrote is kept, and
+             *     a new estimate covers the rest.
+             */
+            over_estimate?: boolean;
+            /**
              * Format: uint64
              * @description Chats it was to send, and those done, failed and excluded so far.
              */

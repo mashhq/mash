@@ -356,7 +356,12 @@ on; it stops when the model service refuses the key, needs credit, refuses
 the request, limits requests, or five chats in a row fail, and before the
 month's token limit would be passed. Nothing is retried by itself: a failed
 chat shows as failed before in the next estimate. Nothing runs in the
-background unless you [opt in](#background-annotation). A chapter noted before a run stopped is kept for the next. You can
+background unless you [opt in](#background-annotation). A run never spends much more than you agreed to: once its tokens or dollars
+would pass the estimate plus a margin (20%, or the service's
+`estimate_margin_percent` for the group), it stops admitting chats, says so,
+and keeps what it wrote; **Estimate the rest** beside it shows a new estimate
+for the chats it did not reach. A chapter noted before a run stopped is kept
+for the next. You can
 cancel a run; chats being sent finish their current request, and its
 progress shows beside the button.
 

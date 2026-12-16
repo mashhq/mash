@@ -261,6 +261,11 @@ pub struct Run {
     pub charged_cost_usd: Option<f64>,
     #[serde(default)]
     pub cost_estimated: bool,
+    /// It stopped because it would have spent more than the estimate the
+    /// person approved, plus the group's margin; what it wrote is kept, and
+    /// a new estimate covers the rest.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub over_estimate: bool,
 }
 
 /// The group's run in progress, else its latest, and whether the group may

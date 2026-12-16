@@ -1811,6 +1811,10 @@
             "minimum": 0,
             "type": "integer"
           },
+          "over_estimate": {
+            "description": "It stopped because it would have spent more than the estimate the\nperson approved, plus the group's margin; what it wrote is kept, and\na new estimate covers the rest.",
+            "type": "boolean"
+          },
           "planned": {
             "description": "Chats it was to send, and those done, failed and excluded so far.",
             "format": "uint64",

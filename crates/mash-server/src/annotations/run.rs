@@ -69,11 +69,35 @@ pub(crate) struct Budget {
     /// Dollars the run may spend, and the limit that sets it, when one does:
     /// counted from what the service charged, else from listed prices.
     pub(crate) cost_limit: Option<(f64, String)>,
+    /// What the person approved, for a run they or their agent started: the
+    /// estimate's tokens and dollars with the group's margin, and the margin.
+    pub(crate) approved: Option<Approved>,
+}
+
+/// An estimate as approved, with its margin added.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Approved {
+    pub(crate) tokens: u64,
+    pub(crate) cost_usd: Option<f64>,
+    pub(crate) margin_percent: u32,
+}
+
+impl Approved {
+    /// The estimate's tokens and dollars, `margin_percent` more.
+    pub(crate) fn of(tokens: u64, cost_usd: Option<f64>, margin_percent: u32) -> Self {
+        let factor = 1.0 + f64::from(margin_percent) / 100.0;
+        Self {
+            tokens: tokens.saturating_add(tokens.saturating_mul(u64::from(margin_percent)) / 100),
+            cost_usd: cost_usd.map(|cost| cost * factor),
+            margin_percent,
+        }
+    }
 }
 
 impl Budget {
-    /// A run the person or their agent asked for: the group's monthly limit.
-    pub(crate) fn monthly(limit: Option<u64>, used: u64) -> Self {
+    /// A run the person or their agent asked for: the group's monthly limit,
+    /// and the estimate they approved with its margin.
+    pub(crate) fn monthly(limit: Option<u64>, used: u64, approved: Approved) -> Self {
         Self {
             limit,
             used,
@@ -81,6 +105,7 @@ impl Budget {
             largest: None,
             background: false,
             cost_limit: None,
+            approved: Some(approved),
         }
     }
 }
@@ -140,7 +165,29 @@ impl Shared {
             self.stop(Stopped::Limit(format!("{what} was reached.")));
             return false;
         }
+        if let Some(approved) = self.budget.approved {
+            let run = snapshot(&self.active);
+            if spent >= approved.tokens
+                || approved
+                    .cost_usd
+                    .is_some_and(|limit| run.cost_usd.unwrap_or(0.0) >= limit)
+            {
+                self.over_estimate(approved);
+                return false;
+            }
+        }
         true
+    }
+
+    /// Stop at what the person approved: the replies ran longer than
+    /// estimated. What was written is kept; a new estimate covers the rest.
+    fn over_estimate(&self, approved: Approved) {
+        self.record(|run| run.over_estimate = true);
+        self.stop(Stopped::Limit(format!(
+            "This run reached what you approved: its estimate of {} tokens plus {}%, as replies ran longer than estimated. What it wrote is kept; estimate again to annotate the rest.",
+            approved.tokens * 100 / (100 + u64::from(approved.margin_percent)),
+            approved.margin_percent
+        )));
     }
 
     pub(crate) fn stop(&self, reason: Stopped) {
@@ -167,6 +214,12 @@ impl Shared {
             *reserved,
             cost,
         ) {
+            return false;
+        }
+        if let Some(approved) = self.budget.approved
+            && !fits(Some(approved.tokens), spent(&self.active), *reserved, cost)
+        {
+            self.over_estimate(approved);
             return false;
         }
         // The chats in flight and this one, at the dearer listed price, stay

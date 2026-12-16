@@ -386,6 +386,7 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
         reasoning_tokens: 0,
         charged_cost_usd: None,
         cost_estimated: false,
+        over_estimate: false,
     };
     store
         .start_annotation_run(RunRow {

@@ -363,7 +363,9 @@ on, checked like the other claims (`check_summary`) and kept in
 serves them as `summary` while the chapters they were written for stand,
 and the `chat_summaries` analytical view has them.
 Before admitting a chat the run holds back its estimated tokens from the
-monthly limit; it stops for `Failure::{Refused, Credit, Unsupported,
+monthly limit and from the approved estimate plus the group's
+`estimate_margin_percent` (default 20); spending past the latter, in tokens
+or dollars, stops it with `over_estimate`; it stops for `Failure::{Refused, Credit, Unsupported,
 Limited}` from the model client, five failed chats in a row, or the limit,
 and otherwise records a chat's failure and goes on. Keeps lock the chat's
 row (`annotations::lock_chat`, `FOR SHARE`), not the machine, so ingestion

@@ -77,12 +77,16 @@ async fn planned(
 /// What a run the person or their agent asked for may spend: the group's
 /// monthly limit.
 fn budget(service: &Service, identity: &Identity, planned: &plan::Planned) -> run::Budget {
+    let group = service.config.group(&identity.group_id);
+    let estimate = &planned.estimate;
     run::Budget::monthly(
-        service
-            .config
-            .group(&identity.group_id)
-            .and_then(|group| group.monthly_token_limit),
-        planned.estimate.month_used,
+        group.and_then(|group| group.monthly_token_limit),
+        estimate.month_used,
+        run::Approved::of(
+            estimate.input_tokens + estimate.output_tokens,
+            estimate.cost_usd,
+            group.map_or(20, |group| group.estimate_margin_percent),
+        ),
     )
 }
 
@@ -265,5 +269,6 @@ fn new_run(
         reasoning_tokens: 0,
         charged_cost_usd: None,
         cost_estimated: false,
+        over_estimate: false,
     }
 }

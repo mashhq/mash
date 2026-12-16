@@ -417,7 +417,10 @@ service reads each chat's dialogue by chapter within one budget, masked,
 asks once with a reply constrained by a generated JSON Schema, checks every
 claim and that its citation's quote is in a message of the chat (choices in
 the person's own), allows one correction naming the failing fields, and
-records what still fails as failed.
+records what still fails as failed. A run the person or their agent
+started stops admitting chats once its tokens or dollars would pass the
+estimate they approved plus the group's margin, keeps what it wrote and
+offers a new estimate for the rest.
 Background annotation is the one model call Mash makes without being asked
 each time. It is off by default and runs in the Mash service, never the
 dashboard, only for a group whose `[annotation]` group has a `background`

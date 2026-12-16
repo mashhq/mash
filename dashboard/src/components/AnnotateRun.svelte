@@ -2,15 +2,20 @@
 import { type Run, runLine } from "../lib/annotations";
 
 // An annotation run as one quiet line: how far it got while it runs, with a
-// thin bar and a way to stop it, and what it did once it ended.
+// thin bar and a way to stop it, and what it did once it ended. A run that
+// stopped at the estimate the person approved offers a new estimate for the
+// chats it did not reach.
 let {
   run,
   cancelling = false,
   oncancel,
+  oncontinue,
 }: {
   run: Run;
   cancelling?: boolean;
   oncancel?: () => void;
+  /** Estimate the chats a run stopped at its approved estimate did not reach. */
+  oncontinue?: () => void;
 } = $props();
 const share = $derived(
   run.planned ? Math.min(1, (run.done + run.failed + run.excluded) / run.planned) : 0,
@@ -22,6 +27,8 @@ const share = $derived(
   {#if run.state === "running"}
     <span class="ar-b" aria-hidden="true"><span style:width="{share * 100}%"></span></span>
     {#if oncancel}<button class="btn sm" type="button" disabled={cancelling} onclick={oncancel}>{cancelling ? "Cancelling…" : "Cancel"}</button>{/if}
+  {:else if run.over_estimate && oncontinue}
+    <button class="btn sm" type="button" onclick={oncontinue}>Estimate the rest</button>
   {/if}
 </div>
 

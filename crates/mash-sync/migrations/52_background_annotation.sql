@@ -16,8 +16,9 @@
 -- A run also records what it spent as the service reported it: its
 -- requests, the reasoning tokens among its output, the amount the service
 -- said it charged for the requests that reported one, and whether any of
--- its cost is an estimate from listed prices instead. Earlier runs' costs
--- were all estimates.
+-- its cost is an estimate from listed prices instead (earlier runs' costs
+-- were all estimates); and whether it stopped at the estimate the person
+-- approved, plus the group's margin, because replies ran longer.
 --
 -- No stored row changes and no search view is invalidated. Coverage keeps
 -- its columns: an annotation field a chat lacks reads excluded when the
@@ -85,7 +86,8 @@ ALTER TABLE mash.annotation_runs
     ADD COLUMN requests bigint NOT NULL DEFAULT 0 CHECK (requests >= 0),
     ADD COLUMN reasoning_tokens bigint NOT NULL DEFAULT 0 CHECK (reasoning_tokens >= 0),
     ADD COLUMN charged_cost_usd double precision CHECK (charged_cost_usd >= 0),
-    ADD COLUMN cost_estimated boolean NOT NULL DEFAULT true;
+    ADD COLUMN cost_estimated boolean NOT NULL DEFAULT true,
+    ADD COLUMN over_estimate boolean NOT NULL DEFAULT false;
 
 CREATE TRIGGER require_current_writer BEFORE INSERT OR DELETE OR UPDATE ON mash.background_annotation
     FOR EACH STATEMENT EXECUTE FUNCTION mash.require_current_writer();
