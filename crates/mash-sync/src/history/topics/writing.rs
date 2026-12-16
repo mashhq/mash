@@ -1,7 +1,7 @@
 //! Writing a group's topics: phrases added and removed, a rebuilt hierarchy
 //! replacing the stored one, names written, and a forgotten chat's phrases
 //! and the names shown them cleared.
-use super::{HierarchyRow, NewPhrase, PhraseKey, TopicName, TopicRow, chat_key};
+use super::{HierarchyRow, NewPhrase, PhraseKey, TopicKind, TopicName, TopicRow, chat_key};
 use crate::AppError;
 use crate::history::{HistoryStore, database};
 use crate::shared::server::Identity;
@@ -15,6 +15,7 @@ impl HistoryStore {
     pub async fn sync_topic_phrases(
         &self,
         group: &str,
+        kind: TopicKind,
         recipe: &str,
         remove: &[PhraseKey],
         add: &[NewPhrase],
@@ -27,12 +28,13 @@ impl HistoryStore {
         for key in remove {
             sqlx::query(
                 "DELETE FROM mash.topic_phrases
-                 WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND phrase=$4",
+                 WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 AND phrase=$4 AND kind=$5",
             )
             .bind(group)
             .bind(&key.node_id)
             .bind(&key.chat_id)
             .bind(&key.phrase)
+            .bind(kind.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
@@ -58,11 +60,11 @@ impl HistoryStore {
             };
             added += sqlx::query(
                 "INSERT INTO mash.topic_phrases(group_id,node_id,chat_id,phrase,recipe,vector,
-                     topic_id,similarity,added_at)
-                 SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9
+                     topic_id,similarity,added_at,kind)
+                 SELECT $1,$2,$3,$4,$5,$6,$7,$8,$9,$10
                  WHERE NOT EXISTS (SELECT 1 FROM mash.tombstones t
                                    WHERE (t.group_id,t.node_id,t.chat_id)=($1,$2,$3))
-                 ON CONFLICT (group_id,node_id,chat_id,phrase) DO UPDATE
+                 ON CONFLICT (group_id,node_id,chat_id,kind,phrase) DO UPDATE
                     SET recipe=EXCLUDED.recipe,vector=EXCLUDED.vector,
                         topic_id=EXCLUDED.topic_id,similarity=EXCLUDED.similarity",
             )
@@ -75,6 +77,7 @@ impl HistoryStore {
             .bind(topic)
             .bind(similarity)
             .bind(now)
+            .bind(kind.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(database)?
@@ -91,23 +94,27 @@ impl HistoryStore {
     pub async fn replace_topics(
         &self,
         group: &str,
+        kind: TopicKind,
         hierarchy: &HierarchyRow,
         topics: &[TopicRow],
         placements: &[(PhraseKey, String, f32)],
     ) -> Result<(), AppError> {
         let mut transaction = self.pool.begin().await.map_err(database)?;
-        sqlx::query("DELETE FROM mash.topics WHERE group_id=$1")
+        sqlx::query("DELETE FROM mash.topics WHERE group_id=$1 AND kind=$2")
             .bind(group)
+            .bind(kind.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
         for topic in topics {
-            insert_topic(&mut transaction, group, topic).await?;
+            insert_topic(&mut transaction, group, kind, topic).await?;
         }
         sqlx::query(
-            "UPDATE mash.topic_phrases SET topic_id=NULL,similarity=NULL WHERE group_id=$1",
+            "UPDATE mash.topic_phrases SET topic_id=NULL,similarity=NULL
+             WHERE group_id=$1 AND kind=$2",
         )
         .bind(group)
+        .bind(kind.as_str())
         .execute(&mut *transaction)
         .await
         .map_err(database)?;
@@ -121,7 +128,8 @@ impl HistoryStore {
                 "UPDATE mash.topic_phrases p SET topic_id=x.topic,similarity=x.similarity
                  FROM unnest($2::text[],$3::text[],$4::text[],$5::text[],$6::real[])
                       AS x(node,chat,phrase,topic,similarity)
-                 WHERE p.group_id=$1 AND (p.node_id,p.chat_id,p.phrase)=(x.node,x.chat,x.phrase)",
+                 WHERE p.group_id=$1 AND p.kind=$7
+                   AND (p.node_id,p.chat_id,p.phrase)=(x.node,x.chat,x.phrase)",
             )
             .bind(group)
             .bind(nodes)
@@ -129,15 +137,16 @@ impl HistoryStore {
             .bind(phrases)
             .bind(ids)
             .bind(similarities)
+            .bind(kind.as_str())
             .execute(&mut *transaction)
             .await
             .map_err(database)?;
         }
         sqlx::query(
             "INSERT INTO mash.topic_hierarchies(group_id,version,recipe,parameters,prompt_digest,
-                 model,run_id,built_at,built_phrases,input_tokens,output_tokens)
-             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-             ON CONFLICT (group_id) DO UPDATE SET version=EXCLUDED.version,recipe=EXCLUDED.recipe,
+                 model,run_id,built_at,built_phrases,input_tokens,output_tokens,kind)
+             VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
+             ON CONFLICT (group_id,kind) DO UPDATE SET version=EXCLUDED.version,recipe=EXCLUDED.recipe,
                  parameters=EXCLUDED.parameters,prompt_digest=EXCLUDED.prompt_digest,
                  model=EXCLUDED.model,run_id=EXCLUDED.run_id,built_at=EXCLUDED.built_at,
                  built_phrases=EXCLUDED.built_phrases,input_tokens=EXCLUDED.input_tokens,
@@ -154,6 +163,7 @@ impl HistoryStore {
         .bind(hierarchy.built_phrases)
         .bind(hierarchy.input_tokens)
         .bind(hierarchy.output_tokens)
+        .bind(kind.as_str())
         .execute(&mut *transaction)
         .await
         .map_err(database)?;
@@ -193,12 +203,13 @@ impl HistoryStore {
 async fn insert_topic(
     connection: &mut PgConnection,
     group: &str,
+    kind: TopicKind,
     topic: &TopicRow,
 ) -> Result<(), AppError> {
     sqlx::query(
         "INSERT INTO mash.topics(group_id,id,level,parent_id,title,description,centroid,
-             named_from,written_at)
-         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+             named_from,written_at,kind)
+         VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)",
     )
     .bind(group)
     .bind(&topic.id)
@@ -209,6 +220,7 @@ async fn insert_topic(
     .bind(&topic.centroid)
     .bind(&topic.named_from)
     .bind(topic.written_at)
+    .bind(kind.as_str())
     .execute(connection)
     .await
     .map_err(database)?;

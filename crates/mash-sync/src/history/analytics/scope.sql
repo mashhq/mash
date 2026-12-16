@@ -226,6 +226,24 @@ WITH mash_query_nodes AS MATERIALIZED (
     FROM mash_analytics_v1.topics t
     JOIN (SELECT topic_id,count(*) AS chats,sum(phrases)::bigint AS phrases
           FROM mash_query_data_chat_topics GROUP BY topic_id) s USING (topic_id)
+), mash_query_data_subject_mentions AS NOT MATERIALIZED (
+    SELECT p.source_id,p.chat_id,p.variant,p.subject_id,p.subject,p.similarity,p.added_at,
+           p.node_id AS node
+    FROM mash_analytics_v1.subject_mentions p JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(p.source_id,p.chat_id)
+), mash_query_data_chat_subjects AS NOT MATERIALIZED (
+    SELECT s.source_id,s.chat_id,s.subject_id,s.subject,s.variants,s.mentions,s.node_id AS node
+    FROM mash_analytics_v1.chat_subjects s JOIN mash_query_data_chats c
+      ON (c.source_id,c.id)=(s.source_id,s.chat_id)
+), mash_query_data_subjects AS NOT MATERIALIZED (
+    -- The subjects of the selected chats, counted over them alone.
+    SELECT t.subject_id,t.subject,t.description,s.chats,s.mentions,v.variants,t.written_at
+    FROM (SELECT subject_id,count(*) AS chats,sum(mentions)::bigint AS mentions
+          FROM mash_query_data_chat_subjects GROUP BY subject_id) s
+    JOIN mash_analytics_v1.subjects t USING (subject_id)
+    JOIN (SELECT subject_id,string_agg(DISTINCT variant,' | ' ORDER BY variant) AS variants
+          FROM mash_query_data_subject_mentions WHERE subject_id IS NOT NULL
+          GROUP BY subject_id) v USING (subject_id)
 ), mash_query_data_annotation_runs AS NOT MATERIALIZED (
     -- The runs the selected machines asked for, started in the selected
     -- period; other selections do not apply to them.

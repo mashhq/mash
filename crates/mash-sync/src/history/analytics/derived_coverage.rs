@@ -34,6 +34,12 @@ pub(super) fn used(checked: &CheckedQuery) -> Vec<&'static str> {
     {
         fields.push("topic_hierarchy");
     }
+    if ["subjects", "subject_mentions", "chat_subjects"]
+        .iter()
+        .any(|table| checked.tables.contains(*table))
+    {
+        fields.push("subjects");
+    }
     let lower = checked.sql.to_ascii_lowercase();
     if checked.tables.contains("tool_calls")
         && (lower.contains("program") || lower.contains("exit_status"))

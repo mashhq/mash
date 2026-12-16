@@ -79,12 +79,43 @@ pub struct Status {
     pub unavailable: Option<String>,
 }
 
-/// The topics, broadest first.
+/// The topics, broadest first, and the subjects, most named first.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[schemars(rename = "TopicList")]
 pub struct Topics {
     pub status: Status,
     pub topics: Vec<Topic>,
+    /// How the subjects stand, and the subjects.
+    #[serde(default)]
+    pub subject_status: Status,
+    #[serde(default)]
+    pub subjects: Vec<Subject>,
+}
+
+/// A choice's subject as a chat's annotation spelled it, and the subject it
+/// was merged into, with its canonical name, once it was.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "ChatSubject")]
+pub struct ChatSubject {
+    pub variant: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+}
+
+/// A subject: the spellings of choices' subjects that name one thing.
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[schemars(rename = "Subject")]
+pub struct Subject {
+    pub id: String,
+    /// Absent while it is unnamed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    /// Selected chats naming it, how often, and its spellings.
+    pub chats: u64,
+    pub mentions: u64,
+    pub variants: Vec<String>,
 }
 
 /// A topic on a chat's way up: its id, level and title.

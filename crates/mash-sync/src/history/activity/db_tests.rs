@@ -311,6 +311,7 @@ async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
             vec![text("programs"), text("missing")],
             vec![text("references"), text("current")],
             vec![text("sessions"), text("stale")],
+            vec![text("subjects"), text("missing")],
             vec![text("topic_hierarchy"), text("missing")],
             vec![text("topics"), text("missing")],
         ]

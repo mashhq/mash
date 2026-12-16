@@ -13,6 +13,31 @@ mod tests;
 mod writing;
 pub(super) use writing::forget_topics;
 
+/// What a group's tables hold: topics grouped from topic phrases, or
+/// subjects merged from the spellings of choices' subjects.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum TopicKind {
+    Topic,
+    Subject,
+}
+
+impl TopicKind {
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Topic => "topic",
+            Self::Subject => "subject",
+        }
+    }
+
+    /// The facet of annotation facts whose subject it reads.
+    const fn facet(self) -> &'static str {
+        match self {
+            Self::Topic => "topic",
+            Self::Subject => "choice",
+        }
+    }
+}
+
 /// A phrase by the chat that names it.
 #[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord, sqlx::FromRow)]
 pub struct PhraseKey {
@@ -117,7 +142,7 @@ const WANTED: &str = "SELECT DISTINCT f.node_id,f.chat_id,f.subject AS phrase
  JOIN mash.chat_annotation_facts f
    ON (f.group_id,f.node_id,f.chat_id,f.annotator,f.annotator_version,f.model,f.input_digest,f.source)
     = (a.group_id,a.node_id,a.chat_id,a.annotator,a.annotator_version,a.model,a.input_digest,a.source)
- WHERE a.status='ok' AND f.facet='topic' AND f.subject IS NOT NULL
+ WHERE a.status='ok' AND f.facet=$2 AND f.subject IS NOT NULL
    AND char_length(f.subject) BETWEEN 1 AND 120
    AND NOT EXISTS (SELECT 1 FROM mash.tombstones t
                    WHERE (t.group_id,t.node_id,t.chat_id)=(a.group_id,a.node_id,a.chat_id))
@@ -146,7 +171,7 @@ impl HistoryStore {
              LEFT JOIN mash.topics t0 ON (t0.group_id,t0.id)=(p.group_id,p.topic_id) AND t0.level=0
              LEFT JOIN mash.topics t1 ON (t1.group_id,t1.id)=(t0.group_id,t0.parent_id)
              LEFT JOIN mash.topics t2 ON (t2.group_id,t2.id)=(t1.group_id,t1.parent_id)
-             WHERE p.group_id=$1 AND p.node_id=$2 AND p.chat_id=$3
+             WHERE p.group_id=$1 AND p.node_id=$2 AND p.chat_id=$3 AND p.kind='topic'
              ORDER BY p.added_at,p.phrase",
         )
         .bind(group)
@@ -181,10 +206,47 @@ impl HistoryStore {
             .collect())
     }
 
+    /// One chat's kept choice subjects, each with the subject it was merged
+    /// into once it was.
+    pub async fn chat_subjects(
+        &self,
+        group: &str,
+        node: &str,
+        chat: &str,
+    ) -> Result<Vec<crate::shared::protocol::topics::ChatSubject>, AppError> {
+        let rows: Vec<(String, Option<String>, Option<String>)> = sqlx::query_as(
+            "SELECT p.phrase,t.id,t.title FROM mash.topic_phrases p
+             LEFT JOIN mash.topics t ON (t.group_id,t.id)=(p.group_id,p.topic_id) AND t.kind='subject'
+             WHERE p.group_id=$1 AND p.node_id=$2 AND p.chat_id=$3 AND p.kind='subject'
+             ORDER BY p.phrase",
+        )
+        .bind(group)
+        .bind(node)
+        .bind(chat)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database)?;
+        Ok(rows
+            .into_iter()
+            .map(
+                |(variant, id, title)| crate::shared::protocol::topics::ChatSubject {
+                    variant,
+                    id,
+                    title,
+                },
+            )
+            .collect())
+    }
+
     /// The phrases the group's topics should hold now.
-    pub async fn wanted_topic_phrases(&self, group: &str) -> Result<Vec<PhraseKey>, AppError> {
+    pub async fn wanted_topic_phrases(
+        &self,
+        group: &str,
+        kind: TopicKind,
+    ) -> Result<Vec<PhraseKey>, AppError> {
         sqlx::query_as(WANTED)
             .bind(group)
+            .bind(kind.facet())
             .fetch_all(&self.pool)
             .await
             .map_err(database)
@@ -195,32 +257,37 @@ impl HistoryStore {
     pub async fn stored_topics(
         &self,
         group: &str,
+        kind: TopicKind,
         vectors: bool,
     ) -> Result<StoredTopics, AppError> {
         let hierarchy = sqlx::query_as(
             "SELECT version,recipe,parameters,prompt_digest,model,run_id,built_at,built_phrases,
                     input_tokens,output_tokens
-             FROM mash.topic_hierarchies WHERE group_id=$1",
+             FROM mash.topic_hierarchies WHERE group_id=$1 AND kind=$2",
         )
         .bind(group)
+        .bind(kind.as_str())
         .fetch_optional(&self.pool)
         .await
         .map_err(database)?;
         let topics = sqlx::query_as(
             "SELECT id,level,parent_id,title,description,centroid,named_from,written_at
-             FROM mash.topics WHERE group_id=$1 ORDER BY level,id",
+             FROM mash.topics WHERE group_id=$1 AND kind=$2 ORDER BY level,id",
         )
         .bind(group)
+        .bind(kind.as_str())
         .fetch_all(&self.pool)
         .await
         .map_err(database)?;
         let phrases = sqlx::query_as(
             "SELECT node_id,chat_id,phrase,recipe,
                     CASE WHEN $2 THEN vector ELSE '{}'::real[] END AS vector,topic_id
-             FROM mash.topic_phrases WHERE group_id=$1 ORDER BY node_id,chat_id,phrase",
+             FROM mash.topic_phrases WHERE group_id=$1 AND kind=$3
+             ORDER BY node_id,chat_id,phrase",
         )
         .bind(group)
         .bind(vectors)
+        .bind(kind.as_str())
         .fetch_all(&self.pool)
         .await
         .map_err(database)?;

@@ -133,6 +133,9 @@ pub struct Estimate {
     /// tokens are in the totals above.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub topics: Option<super::topics::Estimate>,
+    /// The same for the subjects of the chats' choices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub subjects: Option<super::topics::Estimate>,
 }
 
 /// Who asked for a run.
@@ -424,4 +427,8 @@ pub struct ChatAnnotation {
     /// under, while that annotation is current.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub topics: Vec<super::topics::ChatTopic>,
+    /// The subjects of its choices, each with the subject it was merged
+    /// into, while that annotation is current.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub subjects: Vec<super::topics::ChatSubject>,
 }

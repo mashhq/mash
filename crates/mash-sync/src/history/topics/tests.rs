@@ -145,7 +145,10 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
             .unwrap()
     );
 
-    let wanted = store.wanted_topic_phrases(&group).await.unwrap();
+    let wanted = store
+        .wanted_topic_phrases(&group, TopicKind::Topic)
+        .await
+        .unwrap();
     assert_eq!(
         wanted,
         [
@@ -173,6 +176,7 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     let added = store
         .sync_topic_phrases(
             &group,
+            TopicKind::Topic,
             "recipe",
             &[],
             &[
@@ -201,6 +205,7 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     store
         .replace_topics(
             &group,
+            TopicKind::Topic,
             &hierarchy,
             &[
                 row(
@@ -235,13 +240,17 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     store
         .sync_topic_phrases(
             &group,
+            TopicKind::Topic,
             "recipe",
             &[],
             &[new("other", "dashboard settings page", Some(BASE))],
         )
         .await
         .unwrap();
-    let stored = store.stored_topics(&group, true).await.unwrap();
+    let stored = store
+        .stored_topics(&group, TopicKind::Topic, true)
+        .await
+        .unwrap();
     assert_eq!(stored.hierarchy, Some(hierarchy));
     assert_eq!(stored.topics.len(), 3);
     assert_eq!(stored.phrases.len(), 4);
@@ -362,6 +371,7 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     store
         .sync_topic_phrases(
             &group,
+            TopicKind::Topic,
             "recipe",
             &[key(&identity, "chat", "delta ingestion")],
             &[],
@@ -370,7 +380,7 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
         .unwrap();
     assert_eq!(
         store
-            .stored_topics(&group, true)
+            .stored_topics(&group, TopicKind::Topic, true)
             .await
             .unwrap()
             .phrases
@@ -381,7 +391,10 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
     // Forgetting a chat deletes its phrases and clears every name its
     // phrases were shown to; a name written meanwhile is cleared too.
     store.forget(&identity, "chat").await.unwrap();
-    let stored = store.stored_topics(&group, true).await.unwrap();
+    let stored = store
+        .stored_topics(&group, TopicKind::Topic, true)
+        .await
+        .unwrap();
     assert!(
         stored
             .phrases
@@ -416,7 +429,7 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
         .unwrap();
     assert_eq!(written, 2);
     let titles: Vec<Option<String>> = store
-        .stored_topics(&group, true)
+        .stored_topics(&group, TopicKind::Topic, true)
         .await
         .unwrap()
         .topics
@@ -432,3 +445,5 @@ async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
         [vec![text("other"), text("current")]]
     );
 }
+
+mod subjects;

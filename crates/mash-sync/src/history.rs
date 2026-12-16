@@ -38,7 +38,8 @@ mod starting;
 mod tool_activity;
 mod topics;
 pub use topics::{
-    HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicName, TopicRow, chat_key,
+    HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicName, TopicRow,
+    chat_key,
 };
 mod transcript;
 mod turns;

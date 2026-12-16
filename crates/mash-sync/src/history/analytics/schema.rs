@@ -47,6 +47,21 @@ pub fn schema() -> Schema {
             "source_id,chat_id,phrase,topic_id,similarity,added_at,node",
         ),
         (
+            "subjects",
+            "Subjects of the choices chats' latest annotations name (annotation_facts with facet choice, in subject), one row per subject with a selected chat naming it: spellings that name the same thing (\"pg\", \"Postgres\", \"PostgreSQL 19\") merged into one subject_id with a canonical name in subject (null while unnamed), written by the annotation service, and variants, its spellings separated by ' | '. chats and mentions count the selected chats naming it and how often. Count choices by subject through chat_subjects. A derived cache like topics: never exported; a subject keeps its subject_id while it keeps most of its spellings' mentions.",
+            "subject_id,subject,description,chats,mentions,variants,written_at",
+        ),
+        (
+            "chat_subjects",
+            "One row per selected chat and subject its choices name: subject_id, the canonical subject, the chat's own spellings (variants) and mentions. Chats whose subjects are not yet merged are absent: read coverage field subjects.",
+            "source_id,chat_id,subject_id,subject,variants,mentions,node",
+        ),
+        (
+            "subject_mentions",
+            "One row per choice subject of selected chats' latest annotations as spelled (variant), with the subject it was merged into (subject_id and subject, null until the next annotation run merges it) and its cosine similarity to that subject's centre.",
+            "source_id,chat_id,variant,subject_id,subject,similarity,added_at,node",
+        ),
+        (
             "annotation_runs",
             "The annotation runs the person started from the dashboard or their agent started for them (requested_by person or agent), by the machine that asked: what each planned (chats_planned) and estimated, what it did (chats_done, chats_failed, chats_excluded, and chapters_planned and chapters_done of chapter notes) and the tokens the model service reported, with approximate costs in US dollars where the service lists its prices. state is running, finished, cancelled, stopped (a request failed or a limit was reached) or interrupted (the service stopped). service is the model service's host.",
             "source_id,id,annotator,annotator_version,model,service,requested_by,state,started_at,finished_at,chats_planned,chats_done,chats_failed,chats_excluded,estimated_input_tokens,estimated_output_tokens,estimated_cost_usd,input_tokens,output_tokens,cost_usd,chapters_planned,chapters_done,node",
@@ -88,7 +103,7 @@ pub fn schema() -> Schema {
         ),
         (
             "coverage",
-            "Coverage of derived and annotated fields: one row per selected chat and field (sessions, activity_spans, programs, references, annotations, chapter_notes, topics, topic_hierarchy). For a derived field state is current when the service's current rule derived it, stale when an older rule did, missing when none has yet; version is the rule that derived it (0 for none) and current_version the service's. For annotations state comes from the chat's latest annotation (annotations.latest): current, stale (the chat changed since, or it was written by annotator version 1, from excerpts), failed or excluded, or missing when it has none; version is its annotator version and current_version 2. chapter_notes is current when the chat's chapter notes reach its last message, stale when it has grown past them, failed when a chapter's note failed, missing when it has none. topics is current when the latest annotation names topic phrases for the chat as it is, stale for content it no longer has, missing otherwise. topic_hierarchy is current when every topic phrase of the latest annotation is placed in a topic, stale while some wait for the next annotation run to place them, missing when it names none; current_version 1. Count states by field to say how much of a period an answer covers.",
+            "Coverage of derived and annotated fields: one row per selected chat and field (sessions, activity_spans, programs, references, annotations, chapter_notes, topics, topic_hierarchy, subjects). For a derived field state is current when the service's current rule derived it, stale when an older rule did, missing when none has yet; version is the rule that derived it (0 for none) and current_version the service's. For annotations state comes from the chat's latest annotation (annotations.latest): current, stale (the chat changed since, or it was written by annotator version 1, from excerpts), failed or excluded, or missing when it has none; version is its annotator version and current_version 2. chapter_notes is current when the chat's chapter notes reach its last message, stale when it has grown past them, failed when a chapter's note failed, missing when it has none. topics is current when the latest annotation names topic phrases for the chat as it is, stale for content it no longer has, missing otherwise. topic_hierarchy is current when every topic phrase of the latest annotation is placed in a topic, stale while some wait for the next annotation run to place them, missing when it names none; current_version 1. subjects is the same for the subjects of its choices. Count states by field to say how much of a period an answer covers.",
             "source_id,chat_id,field,state,version,current_version,node",
         ),
         (
@@ -202,7 +217,8 @@ fn kind(table: &str, field: &str) -> &'static str {
         | "items"
         | "level"
         | "chats"
-        | "phrases" => "BIGINT",
+        | "phrases"
+        | "mentions" => "BIGINT",
         "estimated_cost_usd" | "cost_usd" | "similarity" => "DOUBLE PRECISION",
         "duration_ms" => "NUMERIC",
         "closed" | "is_subagent" | "has_dialogue" | "evidence_current" | "conflicted" | "asked"

@@ -379,22 +379,16 @@ impl Store {
                 }
             }
         }
-        // The topics of a current annotation; a stale or failed one's
-        // phrases may no longer be the chat's.
-        let current = annotation
-            .as_ref()
-            .is_some_and(|annotation| annotation.state == State::Current);
-        let topics = if current {
-            self.chat_topics(&scope.group_id, input).await?
-        } else {
-            Vec::new()
-        };
+        let (topics, subjects) = self
+            .grouped(&scope.group_id, input, annotation.as_ref())
+            .await?;
         Ok(ChatAnnotation {
             chat_id: input.chat_id.clone(),
             annotation,
             chapters,
             summary,
             topics,
+            subjects,
         })
     }
 
