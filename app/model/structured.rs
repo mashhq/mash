@@ -1,7 +1,7 @@
 //! One bounded request whose reply must match a JSON Schema, with no tools:
 //! what annotation asks of the configured service.
-use super::Message;
-use crate::{AppError, config::ReasoningEffort};
+use super::{Message, Used};
+use crate::{AppError, config::Reasoning};
 use rig_core::completion::{AssistantContent, CompletionRequest, FinishReason};
 use std::time::Duration;
 
@@ -10,7 +10,8 @@ pub struct Endpoint<'a> {
     pub base_url: &'a str,
     pub token: &'a str,
     pub model: &'a str,
-    pub reasoning_effort: Option<ReasoningEffort>,
+    /// What the request asks of the model's reasoning.
+    pub reasoning: Reasoning,
 }
 
 /// How large and how long one exchange may be.
@@ -55,6 +56,8 @@ pub enum Failure {
     Length,
     /// Another status, no answer, or no answer in time.
     Unanswered,
+    /// Not sent: it could have passed what the work may spend.
+    Limit,
 }
 
 impl Failure {
@@ -69,11 +72,13 @@ impl Failure {
     }
 }
 
-/// A failed request: why, and what to say.
+/// A failed request: why, and what to say; and what it used, where the
+/// service still reported it (a reply cut off at its length is charged).
 #[derive(Debug)]
 pub struct Failed {
     pub failure: Failure,
     pub error: AppError,
+    pub used: Option<Box<Used>>,
 }
 
 impl From<Failed> for AppError {
@@ -91,10 +96,13 @@ pub async fn structured(
     schema: schemars::Schema,
     limits: Limits,
 ) -> Result<Reply, Failed> {
-    let failed = |failure, error| Failed { failure, error };
     structured_inner(endpoint, messages, schema, limits)
         .await
-        .map_err(|(failure, error)| failed(failure, error))
+        .map_err(|(failure, error, used)| Failed {
+            failure,
+            error,
+            used,
+        })
 }
 
 async fn structured_inner(
@@ -102,29 +110,30 @@ async fn structured_inner(
     messages: &[Message],
     schema: schemars::Schema,
     limits: Limits,
-) -> Result<Reply, (Failure, AppError)> {
-    let unanswered = |error: AppError| (Failure::Unanswered, error);
+) -> Result<Reply, (Failure, AppError, Option<Box<Used>>)> {
+    let unanswered = |error: AppError| (Failure::Unanswered, error, None);
     let transport =
         super::completion::transport(limits.timeout, limits.max_request, limits.max_response)
             .map_err(unanswered)?;
     let accounting = transport.accounting.clone();
     let model =
         super::completion::model(endpoint.base_url, endpoint.token, endpoint.model, transport);
-    let mut additional = serde_json::json!({"stream": false});
-    if let Some(reasoning) = endpoint.reasoning_effort {
-        additional["reasoning_effort"] = serde_json::to_value(reasoning)
-            .map_err(|_| unanswered(AppError::internal("encode model reasoning")))?;
-    }
-    if super::completion::is_openrouter(endpoint.base_url) {
-        additional["provider"] = serde_json::json!({"require_parameters": true});
+    let openrouter = super::completion::is_openrouter(endpoint.base_url);
+    let mut additional = endpoint.reasoning.fields(openrouter);
+    additional.insert("stream".to_owned(), false.into());
+    if openrouter {
+        additional.insert(
+            "provider".to_owned(),
+            serde_json::json!({"require_parameters": true}),
+        );
     }
     let mut request = CompletionRequest::new("")
         .max_tokens(u64::from(limits.max_tokens))
         .output_schema(schema)
-        .additional_params(additional);
+        .additional_params(serde_json::Value::Object(additional));
     request.chat_history = super::completion::history(messages).map_err(unanswered)?;
     let response = model.call(request).await.map_err(|error| {
-        let said = |failure, text: &str| (failure, AppError::configuration(text));
+        let said = |failure, text: &str| (failure, AppError::configuration(text), None);
         match error.provider_response_status().map(|status| status.as_u16()) {
             Some(402) => said(
                 Failure::Credit,
@@ -148,22 +157,28 @@ async fn structured_inner(
             ),
         }
     })?;
+    let accounting = accounting
+        .lock()
+        .ok()
+        .and_then(|kept| *kept)
+        .unwrap_or_default();
     if response.finish_reason() == Some(FinishReason::Length) {
         return Err((
             Failure::Length,
             AppError::configuration(
                 "The model ran out of room before finishing its reply. Nothing was kept, and it was not retried.",
             ),
+            Some(Box::new(Used {
+                input_tokens: response.usage.input_tokens,
+                output_tokens: response.usage.output_tokens,
+                accounting,
+            })),
         ));
     }
     Ok(Reply {
         text: AssistantContent::concat_text(&response.choice),
         input_tokens: response.usage.input_tokens,
         output_tokens: response.usage.output_tokens,
-        accounting: accounting
-            .lock()
-            .ok()
-            .and_then(|kept| *kept)
-            .unwrap_or_default(),
+        accounting,
     })
 }

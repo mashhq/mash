@@ -2,7 +2,10 @@
 //! ask once, and when the reply fails the caller's checks, send it back
 //! once naming what failed. Nothing is retried; a failed request is an
 //! error for the caller, and a reply that still fails is reported as such.
-use super::{Accounting, Endpoint, Failed, Limits, Message, Reply, structured};
+//! Work run within limits holds each request's worst case on its meter
+//! before it is sent, and sends nothing the meter refuses.
+use super::spend::{self, Meter, Spent, Worst};
+use super::{Accounting, Endpoint, Failed, Failure, Limits, Message, Reply, structured};
 use serde::de::DeserializeOwned;
 
 /// What one exchange came to: what passed the checks, or why it did not
@@ -36,19 +39,63 @@ impl Used {
     }
 }
 
-/// Ask once, check, and correct once.
+/// One request, sent only when `meter` (if any) holds its worst case: its
+/// messages and schema as input and its whole reply allowance. What it
+/// used is settled on the meter, a reply cut off at its length included.
+async fn metered(
+    endpoint: &Endpoint<'_>,
+    messages: &[Message],
+    schema: &schemars::Schema,
+    limits: Limits,
+    meter: Option<&Meter>,
+) -> Result<Reply, Failed> {
+    let ticket = match meter {
+        Some(meter) => {
+            let characters: usize = messages
+                .iter()
+                .map(|message| message.content.as_ref().map_or(0, String::len))
+                .sum::<usize>()
+                + serde_json::to_string(schema).map_or(0, |schema| schema.len());
+            let input = spend::input_tokens(spend::count(characters));
+            let worst = Worst::of(input, u64::from(limits.max_tokens), meter.pricing());
+            Some(meter.admit(worst).map_err(|_| Failed {
+                failure: Failure::Limit,
+                error: crate::AppError::configuration(
+                    "This request was not sent: it could have passed what the work may spend.",
+                ),
+                used: None,
+            })?)
+        }
+        None => None,
+    };
+    let reply = structured(endpoint, messages, schema.clone(), limits).await;
+    if let Some(ticket) = ticket {
+        let used = match &reply {
+            Ok(reply) => Some(Used::of(reply)),
+            Err(failed) => failed.used.as_deref().copied(),
+        };
+        match used {
+            Some(used) => ticket.settle(Spent::of(&used)),
+            None => drop(ticket),
+        }
+    }
+    reply
+}
+
+/// Ask once, check, and correct once; within `meter`'s limits, when given.
 pub async fn exchange<D: DeserializeOwned, T>(
     endpoint: &Endpoint<'_>,
     limits: Limits,
     (instructions, schema): (&str, schemars::Schema),
     input: String,
     check: impl Fn(D) -> Result<T, String>,
+    meter: Option<&Meter>,
 ) -> Result<Written<T>, Failed> {
     let mut messages = vec![
         Message::text("system", instructions.to_owned()),
         Message::text("user", input),
     ];
-    let reply = structured(endpoint, &messages, schema.clone(), limits).await?;
+    let reply = metered(endpoint, &messages, &schema, limits, meter).await?;
     let mut written = Written {
         outcome: Err(String::new()),
         input_tokens: reply.input_tokens,
@@ -70,7 +117,7 @@ pub async fn exchange<D: DeserializeOwned, T>(
             "Mash rejected these fields. Return the whole corrected JSON object only:\n{problems}"
         ),
     ));
-    let corrected = structured(endpoint, &messages, schema, limits).await?;
+    let corrected = metered(endpoint, &messages, &schema, limits, meter).await?;
     written.requests = 2;
     written.used.push(Used::of(&corrected));
     written.input_tokens = sum(written.input_tokens, corrected.input_tokens);

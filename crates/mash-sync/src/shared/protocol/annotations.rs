@@ -127,8 +127,9 @@ pub struct Estimate {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub month_limit: Option<u64>,
     pub month_used: u64,
-    /// Output tokens per request the estimate counts on, reasoning included,
-    /// when earlier replies of this model measured more than the reply alone.
+    /// Output tokens per request, reasoning included, that earlier runs of
+    /// this model measured; the estimate counts on it where it is more than
+    /// a reply's usual length and its reasoning limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub output_per_request: Option<u64>,
     /// What the run would do of the group's topics after its chats; its

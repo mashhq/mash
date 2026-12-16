@@ -4,9 +4,13 @@
 //! with a reply each request is likely to take, calibrated by what replies
 //! measured; a request is reserved before it is sent and the service's
 //! report replaces the reservation; work run on an approved estimate stops
-//! at that estimate plus the group's margin; and what was spent is counted
-//! from what the service charged where it says so, else from listed prices.
+//! at that estimate plus the group's margin, in dollars as well as tokens,
+//! one request at a time (`Meter`); and what was spent is counted from what
+//! the service charged where it says so, else from listed prices.
 use super::{Used, pricing::Pricing};
+
+mod meter;
+pub use meter::{Limit, Meter, Refusal, Ticket, Worst};
 
 /// Characters a token stands for in every estimate.
 pub const CHARACTERS_PER_TOKEN: u64 = 4;
@@ -82,6 +86,12 @@ impl Approved {
     /// The estimate before its margin, as the person saw it.
     pub fn estimated_tokens(self) -> u64 {
         self.tokens * 100 / (100 + u64::from(self.margin_percent))
+    }
+
+    /// The estimate's dollars before its margin, as the person saw them.
+    pub fn estimated_cost_usd(self) -> Option<f64> {
+        let factor = 1.0 + f64::from(self.margin_percent) / 100.0;
+        self.cost_usd.map(|cost| cost / factor)
     }
 }
 
@@ -266,6 +276,7 @@ mod tests {
         assert_eq!(approved.tokens, 1_200);
         assert_eq!(approved.estimated_tokens(), 1_000);
         assert!((approved.cost_usd.unwrap() - 1.2).abs() < 1e-9);
+        assert!((approved.estimated_cost_usd().unwrap() - 1.0).abs() < 1e-9);
         assert!(fits(Some(1_000), 400, 300, 300));
         assert!(!fits(Some(1_000), 400, 300, 301));
         assert!(fits(None, u64::MAX / 2, 0, 1));

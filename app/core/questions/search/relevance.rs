@@ -91,6 +91,7 @@ pub(super) async fn test(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft: Draft| check(draft, &texts),
+        None,
     )
     .await;
     let written = match written {

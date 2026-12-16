@@ -151,12 +151,26 @@ pub(super) struct Room {
     pub(super) resumes_at: Option<i64>,
 }
 
+/// The tightest room left. Room smaller than what a usual request may cost
+/// at most (a chapter's whole input, and a chat pass's reply room for four
+/// chapters with the reasoning limit, at listed prices where there are any)
+/// counts as none: its requests would be refused, so no run is started for
+/// them until the limit resets.
 pub(super) async fn room(
     app: &App,
     group: &str,
     limits: &GroupAnnotation,
     background: mash_app::config::Background,
+    service: &super::Service,
 ) -> Result<Room, AppError> {
+    let input = mash_app::model::spend::input_tokens(mash_app::model::spend::count(
+        mash_app::shared::protocol::annotations::CHAPTER_BUDGET,
+    ));
+    let reply = writer::chat::REPLY_ROOM
+        + 4 * writer::chat::ROOM_PER_CHAPTER
+        + u64::from(service.reasoning_tokens());
+    let least = input + reply;
+    let least_usd = service.pricing.map(|price| price.cost(input, reply));
     let history = app.store.history();
     let (day, month) = history.background_spend(group).await?;
     let all = history.annotation_spend(group).await?;
@@ -221,8 +235,11 @@ pub(super) async fn room(
         Some(((limit - spend.cost_usd.unwrap_or(0.0)).max(0.0), what, at))
     })
     .min_by(|a, b| a.0.total_cmp(&b.0));
+    if budget < least {
+        budget = 0;
+    }
     if let Some((left, what, at)) = dollars
-        && left <= 0.0
+        && (left <= 0.0 || least_usd.is_some_and(|least| left < least))
     {
         (budget, reached, resumes) = (0, what, at);
     }
@@ -289,7 +306,8 @@ async fn once(app: &App, group: &str) -> Result<bool, AppError> {
     if decided.paused.is_some() || !approved(&decided, &service.config) {
         return Ok(false);
     }
-    let room = room(app, group, &limits, background).await?;
+    let service = service.priced().await;
+    let room = room(app, group, &limits, background, &service).await?;
     if room.resumes_at.is_some() {
         return Ok(false);
     }
@@ -305,18 +323,12 @@ async fn once(app: &App, group: &str) -> Result<bool, AppError> {
     if chats.is_empty() {
         return Ok(false);
     }
-    let service = service.priced().await;
     let selection = Selection {
         chats: Some(chats),
         ..Selection::default()
     };
     let planned = plan::plan(
-        app,
-        &identity,
-        &service.config,
-        &limits,
-        &selection,
-        service.pricing,
+        app, &identity, &service, &limits, &selection,
         // Background runs place topic phrases but never rebuild topics:
         // that spend is the person's to approve in an estimate of their own.
         false,

@@ -211,6 +211,8 @@ model = "provider/chat-model"
 reflection_model = "provider/stronger-model"  # optional; writes Your month
 reflection_max_tokens = 24000                # optional, the default
 reasoning_effort = "low"                     # optional; set on every request
+# max_reasoning_tokens = 2000                # optional, instead of reasoning_effort:
+#                                            # OpenRouter's reasoning budget per request
 
 [assistant.groups.personal]
 monthly_token_limit = 5000000   # optional; tokens a UTC month, all machines together
@@ -239,6 +241,7 @@ model and each group that may annotate. The container reads the key from
 base_url = "https://openrouter.ai/api/v1"
 token_env = "MASH_ANNOTATION_KEY"
 model = "provider/model-name"
+max_reasoning_tokens = 2000    # reasoning per request, the default; or reasoning_effort = "low"
 
 [annotation.groups.personal]
 monthly_token_limit = 5000000  # optional
@@ -256,6 +259,13 @@ monthly_cost_limit_usd = 5.00
 ```sh
 MASH_ANNOTATION_KEY=sk-...
 ```
+
+Each request's reply allowance is its reply's room plus `max_reasoning_tokens`
+(2,000 unless set), so a reasoning model's thinking, billed as output, cannot
+run an estimate twice over; OpenRouter is also sent it as its `reasoning`
+budget, other services only a `reasoning_effort`. Every request is held to
+the run's limits before it is sent, the approved estimate in dollars where it
+had a price ([what annotation costs](../../docs/insights.md#what-annotation-costs)).
 
 Run `./install.sh` again after changing either: it keeps the key, and it writes
 `MASH_SERVER_REVISION`, which changes with `server.toml` so Compose recreates

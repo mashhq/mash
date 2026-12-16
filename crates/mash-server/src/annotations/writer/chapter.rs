@@ -2,18 +2,20 @@
 //! person's first within one budget. Its summary sentences, friction
 //! moments and the person's choices each cite a line of the chapter with
 //! words copied from it; a choice cites the person's own line.
-use super::{Written, exchange, plain, quote, unfinished};
-use mash_app::model::{Endpoint, Failed};
+use super::{To, Written, exchange, plain, quote, unfinished};
+use mash_app::model::Failed;
 use mash_app::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
 use mash_app::shared::server::store::{PreparedChapter, check_note};
 use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::HashMap;
 
-/// Reply tokens one chapter's note takes, reasoning and the occasional
-/// correction included: measured over a run of 200 chats, where the reply
-/// alone was about a quarter of it.
-pub(crate) const OUTPUT_TOKENS: u64 = 1_800;
+/// Reply tokens one chapter's note usually takes, reasoning aside: about a
+/// quarter of the 1,800 a run of 200 chats measured with reasoning.
+pub(crate) const REPLY_TOKENS: u64 = 450;
+/// Room for the longest note's reply, reasoning aside: four sentences, four
+/// friction moments and four choices, each with its quote.
+pub(crate) const REPLY_ROOM: u64 = 1_500;
 
 pub(crate) const INSTRUCTIONS: &str = "You write the note of one chapter of a chat between a person and their coding agent. \
 The input is JSON: the chapter's lines, each with ref (how you cite it), by and text, and omitted, the number of its lines not shown. \
@@ -89,14 +91,13 @@ pub(crate) fn input(prepared: &PreparedChapter) -> (String, HashMap<String, (Str
 
 /// Ask for one chapter's note, check it and correct it once.
 pub(crate) async fn note(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
     prepared: &PreparedChapter,
 ) -> Result<Written<Vec<NoteItem>>, Failed> {
     let (text, refs) = input(prepared);
     exchange(
-        endpoint,
-        max_tokens,
+        to,
+        REPLY_ROOM,
         (INSTRUCTIONS, schema()),
         text,
         |draft: Draft| check(draft, &refs, prepared),

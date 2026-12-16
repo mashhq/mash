@@ -4,8 +4,15 @@
 //! whose lines hold `FAIL-LOCAL` gets a reply that is not JSON, twice; one
 //! holding `FAIL-CREDIT` gets 402, one holding `FAIL-LIMIT` 429, and
 //! `refuse_after` answers 401 from that request on. Topics are named after
-//! their first phrase and grouped in order.
-use axum::{Json, Router, http::StatusCode, routing::post};
+//! their first phrase and grouped in order. It keeps what each request
+//! asked of the model's reasoning and its reply allowance. A `priced` one
+//! lists the model with its prices, and its replies run to their whole
+//! allowance, nearly all of it reasoning, charged at those prices.
+use axum::{
+    Json, Router,
+    http::StatusCode,
+    routing::{get, post},
+};
 use serde_json::{Value, json};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -20,6 +27,33 @@ pub(in super::super) struct Counts {
     pub(in super::super) chats: AtomicU32,
     /// Requests that named or grouped topics.
     pub(in super::super) topics: AtomicU32,
+    /// Each request's pass (`chapter`, `chat` or `topics`), reply allowance
+    /// and what it asked of reasoning, in the order they came.
+    pub(in super::super) asked: std::sync::Mutex<Vec<Asked>>,
+}
+
+/// What one request asked for.
+#[derive(Debug, Clone)]
+pub(in super::super) struct Asked {
+    pub(in super::super) pass: &'static str,
+    pub(in super::super) max_tokens: Option<u64>,
+    pub(in super::super) reasoning_effort: Option<String>,
+    pub(in super::super) reasoning: Option<Value>,
+}
+
+/// Dollars per prompt and per completion token a priced service lists.
+#[derive(Clone, Copy)]
+pub(in super::super) struct Prices {
+    pub(in super::super) prompt: f64,
+    pub(in super::super) completion: f64,
+}
+
+#[derive(Clone, Copy)]
+struct Options {
+    delay: Duration,
+    refuse_after: Option<u32>,
+    prompt: u64,
+    prices: Option<Prices>,
 }
 
 pub(in super::super) struct Fake {
@@ -181,17 +215,48 @@ fn groups(input: &Value) -> Value {
     json!({ "groups": groups })
 }
 
-fn answer(reply: &str, prompt: u64) -> (StatusCode, Json<Value>) {
+/// A reply and its usage: 200 completion tokens charged at [`CHARGED`],
+/// or with `prices` the request's whole allowance, nearly all reasoning,
+/// charged at those prices.
+fn answer(
+    reply: &str,
+    prompt: u64,
+    prices: Option<Prices>,
+    allowance: u64,
+) -> (StatusCode, Json<Value>) {
+    #[expect(clippy::cast_precision_loss, reason = "a made-up charge")]
+    let (completion, reasoning, cost) = prices.map_or((200, 120, CHARGED), |prices| {
+        (
+            allowance,
+            allowance.saturating_sub(200),
+            prompt as f64 * prices.prompt + allowance as f64 * prices.completion,
+        )
+    });
     (
         StatusCode::OK,
         Json(json!({
             "id": "fixture", "object": "chat.completion", "created": 0, "model": "fixture/model",
             "choices": [{"index": 0, "finish_reason": "stop",
                          "message": {"role": "assistant", "content": reply}}],
-            "usage": {"prompt_tokens": prompt, "completion_tokens": 200, "total_tokens": prompt + 200,
-                      "cost": CHARGED, "completion_tokens_details": {"reasoning_tokens": 120}}
+            "usage": {"prompt_tokens": prompt, "completion_tokens": completion,
+                      "total_tokens": prompt + completion, "cost": cost,
+                      "completion_tokens_details": {"reasoning_tokens": reasoning}}
         })),
     )
+}
+
+/// The pass a request's instructions belong to.
+fn pass(system: &str) -> &'static str {
+    if system.contains("You name groups of topic phrases")
+        || system.contains("You merge the spellings")
+        || system.contains("into broader topics")
+    {
+        "topics"
+    } else if system.contains("note of one chapter") {
+        "chapter"
+    } else {
+        "chat"
+    }
 }
 
 /// Dollars each answer says it charged, as `OpenRouter`'s usage does.
@@ -203,69 +268,118 @@ pub(in super::super) async fn fake(
     refuse_after: Option<u32>,
     prompt: u64,
 ) -> Fake {
+    serve(Options {
+        delay,
+        refuse_after,
+        prompt,
+        prices: None,
+    })
+    .await
+}
+
+/// A service that lists `prices` and whose replies take their whole
+/// allowance, charged at them.
+pub(in super::super) async fn priced(delay: Duration, prompt: u64, prices: Prices) -> Fake {
+    serve(Options {
+        delay,
+        refuse_after: None,
+        prompt,
+        prices: Some(prices),
+    })
+    .await
+}
+
+async fn serve(options: Options) -> Fake {
+    let Options {
+        delay,
+        refuse_after,
+        prompt,
+        prices,
+    } = options;
     let counts = Arc::new(Counts::default());
     let shared = counts.clone();
-    let app = Router::new().route(
-        "/chat/completions",
-        post(move |Json(body): Json<Value>| {
-            let counts = shared.clone();
-            async move {
-                let number = counts.requests.fetch_add(1, Ordering::SeqCst) + 1;
-                let now = counts.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
-                counts.most.fetch_max(now, Ordering::SeqCst);
-                tokio::time::sleep(delay).await;
-                counts.in_flight.fetch_sub(1, Ordering::SeqCst);
-                let messages = body["messages"].as_array().cloned().unwrap_or_default();
-                let system = messages
-                    .first()
-                    .map_or_else(Default::default, |m| text(&m["content"]));
-                let sent = messages
-                    .get(1)
-                    .map_or_else(Default::default, |m| text(&m["content"]));
-                if refuse_after.is_some_and(|after| number > after) {
-                    return (
-                        StatusCode::UNAUTHORIZED,
-                        Json(json!({"error": {"message": "bad key"}})),
-                    );
-                }
-                if sent.contains("FAIL-CREDIT") {
-                    return (
-                        StatusCode::PAYMENT_REQUIRED,
-                        Json(json!({"error": {"message": "no credit"}})),
-                    );
-                }
-                if sent.contains("FAIL-LIMIT") {
-                    return (
-                        StatusCode::TOO_MANY_REQUESTS,
-                        Json(json!({"error": {"message": "slow down"}})),
-                    );
-                }
-                if sent.contains("FAIL-LOCAL") {
-                    return answer("not a JSON object", prompt);
-                }
-                let input: Value = serde_json::from_str(&sent).unwrap_or_default();
-                if system.contains("You name groups of topic phrases") {
-                    counts.topics.fetch_add(1, Ordering::SeqCst);
-                    return answer(&names(&input).to_string(), prompt);
-                }
-                if system.contains("You merge the spellings") {
-                    counts.topics.fetch_add(1, Ordering::SeqCst);
-                    return answer(&merged(&input).to_string(), prompt);
-                }
-                if system.contains("into broader topics") {
-                    counts.topics.fetch_add(1, Ordering::SeqCst);
-                    return answer(&groups(&input).to_string(), prompt);
-                }
-                if system.contains("note of one chapter") {
-                    counts.chapters.fetch_add(1, Ordering::SeqCst);
-                    answer(&note(&input).to_string(), prompt)
-                } else {
-                    counts.chats.fetch_add(1, Ordering::SeqCst);
-                    answer(&whole(&input).to_string(), prompt)
-                }
-            }
-        }),
+    let listing = prices.map_or_else(
+        || json!({"data": []}),
+        |prices| {
+            json!({"data": [{"id": "fixture/model",
+                "pricing": {"prompt": prices.prompt.to_string(), "completion": prices.completion.to_string()},
+                "supported_parameters": ["max_tokens", "reasoning", "response_format"]}]})
+        },
     );
+    let app = Router::new()
+        .route("/models", get(move || async move { Json(listing) }))
+        .route(
+            "/chat/completions",
+            post(move |Json(body): Json<Value>| {
+                let counts = shared.clone();
+                async move {
+                    let number = counts.requests.fetch_add(1, Ordering::SeqCst) + 1;
+                    let now = counts.in_flight.fetch_add(1, Ordering::SeqCst) + 1;
+                    counts.most.fetch_max(now, Ordering::SeqCst);
+                    tokio::time::sleep(delay).await;
+                    counts.in_flight.fetch_sub(1, Ordering::SeqCst);
+                    let messages = body["messages"].as_array().cloned().unwrap_or_default();
+                    let system = messages
+                        .first()
+                        .map_or_else(Default::default, |m| text(&m["content"]));
+                    let sent = messages
+                        .get(1)
+                        .map_or_else(Default::default, |m| text(&m["content"]));
+                    let allowance = body["max_tokens"]
+                        .as_u64()
+                        .or_else(|| body["max_completion_tokens"].as_u64());
+                    counts.asked.lock().unwrap().push(Asked {
+                        pass: pass(&system),
+                        max_tokens: allowance,
+                        reasoning_effort: body["reasoning_effort"].as_str().map(str::to_owned),
+                        reasoning: body.get("reasoning").cloned(),
+                    });
+                    let answer =
+                        |reply: &str| answer(reply, prompt, prices, allowance.unwrap_or(0));
+                    if refuse_after.is_some_and(|after| number > after) {
+                        return (
+                            StatusCode::UNAUTHORIZED,
+                            Json(json!({"error": {"message": "bad key"}})),
+                        );
+                    }
+                    if sent.contains("FAIL-CREDIT") {
+                        return (
+                            StatusCode::PAYMENT_REQUIRED,
+                            Json(json!({"error": {"message": "no credit"}})),
+                        );
+                    }
+                    if sent.contains("FAIL-LIMIT") {
+                        return (
+                            StatusCode::TOO_MANY_REQUESTS,
+                            Json(json!({"error": {"message": "slow down"}})),
+                        );
+                    }
+                    if sent.contains("FAIL-LOCAL") {
+                        return answer("not a JSON object");
+                    }
+                    let input: Value = serde_json::from_str(&sent).unwrap_or_default();
+                    if system.contains("You name groups of topic phrases") {
+                        counts.topics.fetch_add(1, Ordering::SeqCst);
+                        return answer(&names(&input).to_string());
+                    }
+                    if system.contains("You merge the spellings") {
+                        counts.topics.fetch_add(1, Ordering::SeqCst);
+                        return answer(&merged(&input).to_string());
+                    }
+                    if system.contains("into broader topics") {
+                        counts.topics.fetch_add(1, Ordering::SeqCst);
+                        return answer(&groups(&input).to_string());
+                    }
+                    if system.contains("note of one chapter") {
+                        counts.chapters.fetch_add(1, Ordering::SeqCst);
+                        answer(&note(&input).to_string())
+                    } else {
+                        counts.chats.fetch_add(1, Ordering::SeqCst);
+                        answer(&whole(&input).to_string())
+                    }
+                }
+            }),
+        );
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

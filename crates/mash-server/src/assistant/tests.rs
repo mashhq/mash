@@ -46,15 +46,52 @@ fn checked(body: &Value) -> Result<Completion, String> {
 }
 
 #[test]
-fn a_request_as_mash_sends_it_passes_with_the_services_reasoning_effort() {
+fn a_request_as_mash_sends_it_passes_with_the_services_reasoning() {
     let completion = checked(&mashy()).unwrap();
     assert!(completion.streams());
     assert_eq!(completion.reply_tokens(), 8000);
     let forwarded = serde_json::to_value(&completion).unwrap();
-    assert_eq!(forwarded["reasoning_effort"], "high");
+    // OpenRouter reads its own `reasoning` object, not `reasoning_effort`.
+    assert_eq!(forwarded["reasoning"], json!({"effort": "high"}));
     let mut expected = mashy();
-    expected["reasoning_effort"] = json!("high");
+    expected.as_object_mut().unwrap().remove("reasoning_effort");
+    expected["reasoning"] = json!({"effort": "high"});
     assert_eq!(forwarded, expected);
+    // A client's own `reasoning` is replaced too.
+    let mut budgeted = mashy();
+    budgeted.as_object_mut().unwrap().remove("reasoning_effort");
+    budgeted["reasoning"] = json!({"max_tokens": 30_000});
+    let forwarded = serde_json::to_value(checked(&budgeted).unwrap()).unwrap();
+    assert_eq!(forwarded["reasoning"], json!({"effort": "high"}));
+    // A configured budget is sent as OpenRouter's, and never with an effort.
+    let budget: Assistant = toml::from_str(
+        "base_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='fixture/chat'\nmax_reasoning_tokens=2000\ngroups={}\n",
+    )
+    .unwrap();
+    let forwarded = Completion::checked(&serde_json::to_vec(&mashy()).unwrap(), &budget).unwrap();
+    let forwarded = serde_json::to_value(forwarded).unwrap();
+    assert_eq!(forwarded["reasoning"], json!({"max_tokens": 2000}));
+    assert!(forwarded.get("reasoning_effort").is_none());
+    // Another service takes only `reasoning_effort`: a budget is not sent,
+    // and a client's `reasoning` is removed.
+    for (table, effort) in [
+        ("reasoning_effort='low'\n", Some("low")),
+        ("max_reasoning_tokens=2000\n", None),
+    ] {
+        let openai: Assistant = toml::from_str(&format!(
+            "base_url='http://127.0.0.1:9/v1'\ntoken_env='K'\nmodel='fixture/chat'\n{table}groups={{}}\n"
+        ))
+        .unwrap();
+        let forwarded =
+            Completion::checked(&serde_json::to_vec(&budgeted).unwrap(), &openai).unwrap();
+        let forwarded = serde_json::to_value(forwarded).unwrap();
+        assert!(forwarded.get("reasoning").is_none(), "{table}");
+        assert_eq!(
+            forwarded.get("reasoning_effort").and_then(Value::as_str),
+            effort,
+            "{table}"
+        );
+    }
     // A report section: the reflection model, a schema and the one lookup.
     let section = json!({
         "model": "fixture/writer",

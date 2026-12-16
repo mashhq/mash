@@ -416,6 +416,8 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
     run.done = 1;
     run.input_tokens = 1200;
     run.output_tokens = 300;
+    run.requests = 2;
+    run.reasoning_tokens = 240;
     run.finished_at = Some(runs::now());
     store
         .update_annotation_run(&identity.group_id, &run)
@@ -431,6 +433,21 @@ async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
     );
     let spent = store.annotation_spend(&identity.group_id).await.unwrap();
     assert_eq!((spent.input_tokens, spent.output_tokens), (1200, 300));
+    // Output per request, reasoning included, from the model's recent runs.
+    assert_eq!(
+        store
+            .output_per_request(&identity.group_id, "fixture/model")
+            .await
+            .unwrap(),
+        Some(150)
+    );
+    assert_eq!(
+        store
+            .output_per_request(&identity.group_id, "fixture/other")
+            .await
+            .unwrap(),
+        None
+    );
     assert_eq!(
         rows(
             &store,

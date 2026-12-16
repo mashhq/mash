@@ -1912,8 +1912,9 @@ export interface components {
             note_output_tokens: number;
             /**
              * Format: uint64
-             * @description Output tokens per request the estimate counts on, reasoning included,
-             *     when earlier replies of this model measured more than the reply alone.
+             * @description Output tokens per request, reasoning included, that earlier runs of
+             *     this model measured; the estimate counts on it where it is more than
+             *     a reply's usual length and its reasoning limit.
              */
             output_per_request?: number | null;
             /** Format: uint64 */
@@ -2085,9 +2086,10 @@ export interface components {
          */
         AnnotationRunStatus: {
             /**
-             * @description Output tokens per request, reasoning included, that the group's runs
-             *     with the annotation model got back over the last 90 days: what an
-             *     estimate with that model counts on.
+             * @description Output tokens per request, reasoning included, that the group's ten
+             *     latest runs with the annotation model got back within 90 days: what
+             *     an estimate with that model counts on where it is more than a reply
+             *     and its reasoning limit.
              */
             calibration?: components["schemas"]["AnnotationCalibration"] | null;
             /**

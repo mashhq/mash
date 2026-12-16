@@ -4,14 +4,17 @@
 //! name. Unlike topics' grouping, most groups hold one spelling, and nothing
 //! is merged for being related. Through the annotator's exchange: a reply
 //! constrained by a schema, checked, corrected once, never retried.
-use crate::annotations::writer::{Written, exchange};
-use mash_app::model::{Endpoint, Failed};
+use crate::annotations::writer::{To, Written, exchange};
+use mash_app::model::Failed;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 
 /// Reply tokens a merging request usually takes, per spelling.
 pub(crate) const OUTPUT_PER_SPELLING: u64 = 20;
+/// Room for a reply, reasoning aside, before and per spelling.
+const ROOM: u64 = 600;
+const ROOM_PER_SPELLING: u64 = 50;
 
 pub(crate) const MERGING: &str = "You merge the spellings of subjects that one person's choices with their coding agents were about. \
 The input is JSON: spellings, each with id and text, such as \"pg\", \"Postgres\", \"PostgreSQL 19\" or \"the history database\". \
@@ -76,8 +79,7 @@ pub(crate) struct Merged {
 
 /// Merge one neighbourhood of spellings.
 pub(crate) async fn merge(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
     spellings: &[ToMerge],
 ) -> Result<Written<Vec<Merged>>, Failed> {
     let short: Vec<ToMerge> = spellings
@@ -90,9 +92,10 @@ pub(crate) async fn merge(
         .collect();
     let input = serde_json::json!({ "spellings": short }).to_string();
     let ids: Vec<String> = short.iter().map(|spelling| spelling.id.clone()).collect();
+    let count = u64::try_from(spellings.len()).unwrap_or(u64::MAX);
     let written = exchange(
-        endpoint,
-        max_tokens,
+        to,
+        ROOM.saturating_add(count.saturating_mul(ROOM_PER_SPELLING)),
         (MERGING, schema()),
         input,
         |draft: MergeDraft| check(&draft, &ids),

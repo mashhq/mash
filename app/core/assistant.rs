@@ -36,6 +36,8 @@ fn offered(
         reflection_model: status.reflection_model,
         reflection_max_tokens: status.reflection_max_tokens,
         reasoning_effort: status.reasoning_effort,
+        // The service's gateway sets the reasoning it is configured with.
+        max_reasoning_tokens: None,
         enabled: status.enabled && node.is_none_or(|node| node.enabled),
         annotate: false,
         background: None,

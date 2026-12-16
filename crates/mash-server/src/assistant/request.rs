@@ -4,9 +4,11 @@
 //! parameters and a reply schema are the provider's own JSON and pass
 //! through as they are; what the gateway rules on is typed: the model, the
 //! roles, every lookup offered or called, the reply allowance and the
-//! reasoning effort, which the service's configuration sets.
+//! reasoning, which the service's configuration sets: a client's
+//! `reasoning_effort` or `OpenRouter` `reasoning` is replaced by what the
+//! configuration names, in the field the upstream takes, or removed.
 use mash_app::config::ReasoningEffort;
-use mash_app::shared::protocol::assistant::offered;
+use mash_app::shared::protocol::assistant::{Dialect, offered};
 use mash_app::shared::server::configuration::Assistant;
 use mash_model::AppError;
 use serde::{Deserialize, Serialize};
@@ -38,6 +40,9 @@ pub(super) struct Completion {
     stream_options: Option<StreamOptions>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     reasoning_effort: Option<ReasoningEffort>,
+    /// `OpenRouter`'s reasoning: an effort or a budget.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    reasoning: Option<ReasoningParameter>,
     /// `OpenRouter`'s routing: only that a provider must take every
     /// parameter sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -171,6 +176,15 @@ struct StreamOptions {
 
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
+struct ReasoningParameter {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    effort: Option<ReasoningEffort>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    max_tokens: Option<u32>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
 struct Provider {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     require_parameters: Option<bool>,
@@ -178,7 +192,7 @@ struct Provider {
 
 impl Completion {
     /// The request in `body`, when it is one the gateway forwards for
-    /// `config`, with the service's reasoning effort set; else what is wrong.
+    /// `config`, with the service's reasoning set; else what is wrong.
     pub(super) fn checked(body: &[u8], config: &Assistant) -> Result<Self, AppError> {
         let mut completion: Self = serde_json::from_slice(body).map_err(|error| {
             AppError::usage(format!(
@@ -210,7 +224,23 @@ impl Completion {
                 ));
             }
         }
-        completion.reasoning_effort = config.reasoning_effort;
+        completion.reasoning_effort = None;
+        completion.reasoning = None;
+        let openrouter = config.dialect() == Dialect::Openrouter;
+        for (field, value) in config.reasoning().fields(openrouter) {
+            let unencoded = || AppError::internal("encode the configured reasoning");
+            match field.as_str() {
+                "reasoning" => {
+                    completion.reasoning =
+                        Some(serde_json::from_value(value).map_err(|_| unencoded())?);
+                }
+                "reasoning_effort" => {
+                    completion.reasoning_effort =
+                        Some(serde_json::from_value(value).map_err(|_| unencoded())?);
+                }
+                _ => return Err(unencoded()),
+            }
+        }
         Ok(completion)
     }
 

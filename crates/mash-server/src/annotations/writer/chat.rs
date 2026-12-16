@@ -4,8 +4,8 @@
 //! summary chapter summary sentences, and through them messages; the chat's
 //! friction moments and choices are chosen from the notes' own, so a
 //! duplicate may be dropped but nothing new added.
-use super::{Written, exchange, plain, unfinished};
-use mash_app::model::{Endpoint, Failed};
+use super::{To, Written, exchange, plain, unfinished};
+use mash_app::model::Failed;
 use mash_app::shared::protocol::annotations::{
     ChapterNote, Claim, Fact, Goal, ItemKind, MAX_CHOICES, MAX_FRICTION, MAX_TOPICS, NoteItem,
     Outcome, Speaker, SummarySentence,
@@ -16,10 +16,13 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use std::collections::{HashMap, HashSet};
 
-/// Reply tokens one chat's pass takes, reasoning and the occasional
-/// correction included: measured over a run of 200 chats, where the reply
-/// alone was about a fifth of it.
-pub(crate) const OUTPUT_TOKENS: u64 = 3_400;
+/// Reply tokens one chat's pass usually takes, reasoning aside: about a
+/// fifth of the 3,400 a run of 200 chats measured with reasoning.
+pub(crate) const REPLY_TOKENS: u64 = 700;
+/// Room for the chat pass's reply, reasoning aside, before its chapters'
+/// titles, and for each chapter's title and description.
+pub(crate) const REPLY_ROOM: u64 = 1_500;
+pub(crate) const ROOM_PER_CHAPTER: u64 = 80;
 /// Topic phrases a chat must name at least.
 const MIN_TOPICS: usize = 2;
 /// Ids a correction suggests for a goal that cites nobody who asked.
@@ -175,14 +178,14 @@ pub(crate) fn input(notes: &Noted<'_>) -> (String, HashMap<String, String>) {
 
 /// Ask for the chat's annotation over its notes, check it and correct it once.
 pub(crate) async fn annotate(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
     notes: &Noted<'_>,
 ) -> Result<Written<ChatWritten>, Failed> {
     let (text, ids) = input(notes);
+    let chapters = u64::try_from(notes.len()).unwrap_or(u64::MAX);
     exchange(
-        endpoint,
-        max_tokens,
+        to,
+        REPLY_ROOM.saturating_add(chapters.saturating_mul(ROOM_PER_CHAPTER)),
         (INSTRUCTIONS, schema()),
         text,
         |draft: Draft| check(draft, &ids, notes),

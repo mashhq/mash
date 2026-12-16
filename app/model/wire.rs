@@ -58,8 +58,9 @@ pub struct Completion<'a> {
     pub tool_choice: &'static str,
     pub stream: bool,
     pub max_tokens: u32,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub reasoning_effort: Option<crate::config::ReasoningEffort>,
+    /// Sent in the fields its service takes (`Reasoning::fields`).
+    #[serde(skip)]
+    pub reasoning: crate::config::Reasoning,
 }
 
 #[cfg(test)]
@@ -73,9 +74,9 @@ mod tests {
             tool_choice: "auto",
             stream: false,
             max_tokens: 24_000,
-            reasoning_effort: None,
+            reasoning: crate::config::Reasoning::default(),
         };
         let value = serde_json::to_value(request).unwrap();
-        assert!(value.get("reasoning_effort").is_none());
+        assert!(value.get("reasoning_effort").is_none() && value.get("reasoning").is_none());
     }
 }

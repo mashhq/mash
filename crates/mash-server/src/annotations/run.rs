@@ -1,7 +1,7 @@
 //! One run: the planned chats sent a few at a time (the group's
 //! `concurrency`), each through both passes (`chat`), until every chat is
-//! done, the person cancels, the group's monthly limit would be passed or
-//! the model service refuses every request alike.
+//! done, the person cancels, a limit would be passed or the model service
+//! refuses every request alike.
 //!
 //! A chat's own failure (a reply that failed Mash's checks after its
 //! correction, a reply cut short, no answer in time, a database read or
@@ -11,17 +11,24 @@
 //! failing. Nothing is retried by itself: a chat that failed shows as
 //! failed before in the next estimate, for a run the person starts.
 //!
-//! Before a chat is admitted the run holds back its estimated tokens from
-//! its budget (the group's monthly limit, or for background work the
-//! tightest of its daily and monthly limits) until the chat is done, so
-//! chats in flight never pass it together. Background work also marks each
+//! Every request, a chapter's note, a chat's pass or a topic's, is held to
+//! the run's limits on its meter before it is sent (`Budget::meter`): the
+//! group's monthly tokens, or for background work the tightest of its daily
+//! and monthly tokens and its dollar limits, and for a run the person
+//! started the estimate they approved with its margin, in tokens and, where
+//! it had a price, in dollars. A request goes only when what was spent,
+//! what requests in flight hold and its own worst case (its input and its
+//! whole reply allowance) stay within them; the first that would not stops
+//! the run, naming the limit. Background work also marks each
 //! chat while it is sent, so a chat the service stopped in the middle of is
-//! recorded as failed instead of sent again (`recover_sending`). Cancelling admits no more chats; those in flight finish
-//! their current request and keep what passed. Progress is written in the
-//! order it happens, one write at a time.
+//! recorded as failed instead of sent again (`recover_sending`). Cancelling
+//! admits no more chats; those in flight finish their current request and
+//! keep what passed. Progress is written in the order it happens, one write
+//! at a time.
 use super::{Active, Service, plan::Planned, writer};
 use crate::{App, Identity};
 use mash_app::model::Endpoint;
+use mash_app::model::spend::Meter;
 use mash_app::shared::protocol::annotations::{ChatRef, Run, RunState};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU32, Ordering};
@@ -29,11 +36,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 mod budget;
 mod chat;
 pub(crate) use budget::{Approved, Budget};
-// Whether a chat estimated at a cost may be sent: what the month spent,
-// what chats in flight hold back and its own cost stay within the limit.
-use mash_app::model::spend::fits;
-#[cfg(test)]
-mod tests;
 use chat::Done;
 
 /// Chats in a row whose failure stops a run.
@@ -66,10 +68,8 @@ pub(crate) struct Shared {
     pub(crate) prompt: String,
     /// What the run may spend.
     budget: Budget,
-    /// Tokens held back for chats in flight.
-    reserved: std::sync::Mutex<u64>,
-    /// What the run's requests spent, as the service reported it.
-    spent: std::sync::Mutex<writer::Spent>,
+    /// Its requests held to those limits, and what they spent.
+    meter: Meter,
     /// Why the run stops admitting chats, once it does.
     stopped: std::sync::Mutex<Option<Stopped>>,
     failures: AtomicU32,
@@ -78,62 +78,34 @@ pub(crate) struct Shared {
 }
 
 impl Shared {
-    pub(crate) fn endpoint(&self) -> Endpoint<'_> {
-        Endpoint {
-            base_url: &self.service.config.base_url,
-            token: &self.service.token,
-            model: &self.service.config.model,
-            reasoning_effort: self.service.config.reasoning_effort,
+    /// Where the run's requests go and what they may spend.
+    pub(crate) fn to(&self) -> writer::To<'_> {
+        let config = &self.service.config;
+        writer::To {
+            endpoint: Endpoint {
+                base_url: &config.base_url,
+                token: &self.service.token,
+                model: &config.model,
+                reasoning: self.service.reasoning(),
+            },
+            meter: Some(&self.meter),
+            max_reply_tokens: config.max_reply_tokens,
+            reasoning_tokens: self.service.reasoning_tokens(),
         }
     }
 
-    /// Whether more requests may be sent: not cancelled, not stopped, and
-    /// the month's spend still under its limit.
+    /// Whether more requests may be sent: no limit refused one, and the run
+    /// is neither stopped nor cancelled.
     pub(crate) fn sending(&self) -> bool {
-        if self.active.cancel.load(Ordering::SeqCst) || self.stop_reason().is_some() {
-            return false;
-        }
-        let spent = spent(&self.active);
-        if self
-            .budget
-            .limit
-            .is_some_and(|limit| self.budget.used + spent >= limit)
-        {
-            self.stop(Stopped::Limit(format!(
-                "{} was reached.",
-                self.budget.reached
-            )));
-            return false;
-        }
-        if let Some((limit, what)) = &self.budget.cost_limit
-            && snapshot(&self.active).cost_usd.unwrap_or(0.0) >= *limit
-        {
-            self.stop(Stopped::Limit(format!("{what} was reached.")));
-            return false;
-        }
-        if let Some(approved) = self.budget.approved {
-            let run = snapshot(&self.active);
-            if spent >= approved.tokens
-                || approved
-                    .cost_usd
-                    .is_some_and(|limit| run.cost_usd.unwrap_or(0.0) >= limit)
-            {
-                self.over_estimate(approved);
-                return false;
+        if let Some(refusal) = self.meter.refused() {
+            let (said, over_estimate) = self.budget.said(&refusal);
+            if over_estimate {
+                self.record(|run| run.over_estimate = true);
             }
+            self.stop(Stopped::Limit(said));
+            return false;
         }
-        true
-    }
-
-    /// Stop at what the person approved: the replies ran longer than
-    /// estimated. What was written is kept; a new estimate covers the rest.
-    fn over_estimate(&self, approved: Approved) {
-        self.record(|run| run.over_estimate = true);
-        self.stop(Stopped::Limit(format!(
-            "This run reached what you approved: its estimate of {} tokens plus {}%, as replies ran longer than estimated. What it wrote is kept; estimate again to annotate the rest.",
-            approved.estimated_tokens(),
-            approved.margin_percent
-        )));
+        !self.active.cancel.load(Ordering::SeqCst) && self.stop_reason().is_none()
     }
 
     pub(crate) fn stop(&self, reason: Stopped) {
@@ -148,61 +120,18 @@ impl Shared {
         self.stopped.lock().ok().and_then(|stopped| stopped.clone())
     }
 
-    /// Hold back `cost` tokens for a chat about to be sent, unless that
-    /// would pass the monthly limit with what was spent and is held back.
-    fn reserve(&self, cost: u64) -> bool {
-        let Ok(mut reserved) = self.reserved.lock() else {
-            return false;
-        };
-        if !fits(
-            self.budget.limit,
-            self.budget.used + spent(&self.active),
-            *reserved,
-            cost,
-        ) {
-            return false;
-        }
-        if let Some(approved) = self.budget.approved
-            && !fits(Some(approved.tokens), spent(&self.active), *reserved, cost)
-        {
-            self.over_estimate(approved);
-            return false;
-        }
-        // The chats in flight and this one, at the dearer listed price, stay
-        // within a dollar limit too, where prices are listed.
-        if let (Some((limit, _)), Some(price)) = (&self.budget.cost_limit, self.service.pricing) {
-            let held = price
-                .cost(*reserved + cost, 0)
-                .max(price.cost(0, *reserved + cost));
-            if snapshot(&self.active).cost_usd.unwrap_or(0.0) + held > *limit {
-                return false;
-            }
-        }
-        *reserved += cost;
-        true
-    }
-
-    fn release(&self, cost: u64) {
-        if let Ok(mut reserved) = self.reserved.lock() {
-            *reserved = reserved.saturating_sub(cost);
-        }
-    }
-
-    /// Count what one pass spent: its tokens, what the service charged, and
-    /// the listed-price estimate for any request whose charge it did not
-    /// report. The run's cost is the sum, marked estimated where any is.
-    pub(crate) fn spend<T>(&self, written: &writer::Written<T>) {
-        let added = written.spent;
-        let total = self.spent.lock().map_or(added, |mut spent| {
-            spent.add(added);
-            *spent
-        });
-        let (cost_usd, estimated) = total.cost(self.service.pricing);
+    /// Record what the run's requests spent, from its meter: their tokens,
+    /// what the service charged, and the listed-price estimate for any
+    /// request whose charge it did not report, marked estimated where any
+    /// is. Called after every request, a failed one included.
+    pub(crate) fn count(&self) {
+        let total = self.meter.spent();
+        let (cost_usd, estimated) = self.meter.cost();
         self.record(|run| {
-            run.input_tokens += added.input_tokens;
-            run.output_tokens += added.output_tokens;
-            run.requests += added.requests;
-            run.reasoning_tokens += added.reasoning_tokens;
+            run.input_tokens = total.input_tokens;
+            run.output_tokens = total.output_tokens;
+            run.requests = total.requests;
+            run.reasoning_tokens = total.reasoning_tokens;
             run.charged_cost_usd = total.charged();
             run.cost_estimated = estimated;
             run.cost_usd = cost_usd;
@@ -240,11 +169,6 @@ fn snapshot(active: &Active) -> Run {
     }
 }
 
-fn spent(active: &Active) -> u64 {
-    let run = snapshot(active);
-    run.input_tokens + run.output_tokens
-}
-
 /// Send the planned chats; answers why the run stopped early, if it did.
 pub(crate) async fn run(
     app: App,
@@ -257,15 +181,15 @@ pub(crate) async fn run(
     let rebuild_topics = planned.rebuild_topics;
     let limits = service.config.group(&identity.group_id).cloned();
     let concurrency = limits.as_ref().map_or(1, |group| group.concurrency.max(1));
+    let meter = budget.meter(service.pricing);
     let shared = Arc::new(Shared {
         budget,
+        meter,
         prompt: writer::prompt_digest(),
         app,
         identity,
         service,
         active,
-        reserved: std::sync::Mutex::new(0),
-        spent: std::sync::Mutex::new(writer::Spent::default()),
         stopped: std::sync::Mutex::new(None),
         failures: AtomicU32::new(0),
         persisting: tokio::sync::Mutex::new(()),
@@ -299,17 +223,9 @@ pub(crate) async fn run(
             }
             continue;
         }
-        if !shared.reserve(cost) {
-            shared.stop(Stopped::Limit(format!(
-                "{} would be passed.",
-                shared.budget.reached
-            )));
-            break;
-        }
         let shared = shared.clone();
         tasks.spawn(async move {
             one(&shared, &chat).await;
-            shared.release(cost);
             drop(permit);
         });
     }
@@ -318,6 +234,8 @@ pub(crate) async fn run(
     // they drifted, with what the run has left to spend.
     let topics = crate::topics::update::update(&shared, rebuild_topics).await;
     shared.record(|run| run.topics_message = topics.message);
+    // A limit that refused a request stops the run, cancelled or not.
+    shared.sending();
     let stopped = shared.stop_reason();
     let cancelled = shared.active.cancel.load(Ordering::SeqCst);
     shared.record(|run| {

@@ -39,7 +39,12 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
         "set MASH_TEST_MODELS_DIR to installed models"
     );
     let model = fake::fake(Duration::from_millis(20), None, 1_000).await;
-    let service = Service::with_table(&table(&model.base, 2, None));
+    // With a configured effort, which every request carries.
+    let configured = table(&model.base, 2, None).replace(
+        "model='fixture/model'\n",
+        "model='fixture/model'\nreasoning_effort='low'\n",
+    );
+    let service = Service::with_table(&configured);
     let chats = [
         ("alpha", "SUBJECT=pg"),
         ("beta", "SUBJECT=Postgres"),
@@ -55,6 +60,26 @@ async fn http_topics_are_grouped_named_read_and_renamed_after_a_forget() {
     assert_eq!(run.state, RunState::Finished, "{:?}", run.message);
     assert_eq!(run.topics_message, None);
     assert!(model.counts.topics.load(Ordering::SeqCst) >= 1);
+    // Chapter notes, chat passes and topic requests alike carried the
+    // configured effort, in the field a service other than OpenRouter
+    // takes, and an allowance of their reply's room and the reasoning limit.
+    let asked = model.counts.asked.lock().unwrap().clone();
+    for pass in ["chapter", "chat", "topics"] {
+        assert!(asked.iter().any(|request| request.pass == pass), "{pass}");
+    }
+    for request in &asked {
+        assert_eq!(
+            request.reasoning_effort.as_deref(),
+            Some("low"),
+            "{request:?}"
+        );
+        assert!(request.reasoning.is_none(), "{request:?}");
+        assert!(
+            request
+                .max_tokens
+                .is_some_and(|tokens| tokens > 2_000 && tokens < 16_000)
+        );
+    }
 
     // Six phrases, two to a chat, make one named base topic.
     let listed = topics(&service).await;

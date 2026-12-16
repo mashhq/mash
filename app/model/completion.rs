@@ -117,14 +117,13 @@ pub async fn text(
         transport(timeout, max_input, max_response)?,
     );
     let history = history(messages)?;
-    let mut additional = serde_json::json!({"stream": false});
-    if let Some(reasoning) = assistant.reasoning_effort {
-        additional["reasoning_effort"] = serde_json::to_value(reasoning)
-            .map_err(|_| AppError::internal("encode model reasoning"))?;
-    }
+    let mut additional = assistant
+        .reasoning()
+        .fields(is_openrouter(&assistant.base_url));
+    additional.insert("stream".to_owned(), false.into());
     let mut request = CompletionRequest::new("")
         .max_tokens(u64::from(max_tokens))
-        .additional_params(additional);
+        .additional_params(serde_json::Value::Object(additional));
     request.chat_history = history;
     let response = model.call(request).await.map_err(|error| {
         if error.provider_response_status().is_some_and(|status| status.as_u16() == 402) {
@@ -158,13 +157,14 @@ pub async fn section(
         completion.model,
         transport(timeout, max_input, max_response)?,
     );
-    let mut additional = serde_json::json!({"stream": false});
-    if let Some(reasoning) = completion.reasoning_effort {
-        additional["reasoning_effort"] = serde_json::to_value(reasoning)
-            .map_err(|_| AppError::internal("encode model reasoning"))?;
-    }
-    if is_openrouter(&assistant.base_url) {
-        additional["provider"] = serde_json::json!({"require_parameters": true});
+    let openrouter = is_openrouter(&assistant.base_url);
+    let mut additional = completion.reasoning.fields(openrouter);
+    additional.insert("stream".to_owned(), false.into());
+    if openrouter {
+        additional.insert(
+            "provider".to_owned(),
+            serde_json::json!({"require_parameters": true}),
+        );
     }
     let mut request = CompletionRequest::new("")
         .max_tokens(u64::from(completion.max_tokens))
@@ -174,7 +174,7 @@ pub async fn section(
             ToolChoice::Auto
         })
         .output_schema(schema)
-        .additional_params(additional);
+        .additional_params(serde_json::Value::Object(additional));
     request.chat_history = history(completion.messages)?;
     for tool in completion.tools {
         let name = ToolName::new(tool.function.name.clone())
@@ -209,15 +209,13 @@ pub fn stream(
         &assistant.model,
         transport(timeout, 512 * 1024, 2 * 1024 * 1024)?,
     );
-    let mut additional = serde_json::json!({});
-    if let Some(reasoning) = assistant.reasoning_effort {
-        additional["reasoning_effort"] = serde_json::to_value(reasoning)
-            .map_err(|_| AppError::internal("encode model reasoning"))?;
-    }
+    let additional = assistant
+        .reasoning()
+        .fields(is_openrouter(&assistant.base_url));
     let mut request = CompletionRequest::new("")
         .max_tokens(u64::from(max_tokens))
         .tool_choice(ToolChoice::Auto)
-        .additional_params(additional);
+        .additional_params(serde_json::Value::Object(additional));
     request.chat_history = history(messages)?;
     for tool in tools {
         let name = ToolName::new(tool.function.name.clone())

@@ -280,7 +280,8 @@ fn spent(shared: &Shared) -> (u64, u64) {
 }
 
 /// What a failed request means for the build: it stops, and for a refusal
-/// every request would meet, so does the run.
+/// every request would meet, so does the run. A request not sent for the
+/// run's limits stops the run through its meter.
 fn halted(shared: &Shared, failed: &Failed) -> Halt {
     let said = failed.error.error.message.clone();
     if failed.failure.stops_work() {
@@ -317,11 +318,9 @@ async fn name_all(shared: &Shared, tasks: Vec<ToName>) -> Result<HashMap<String,
     let mut answers = futures_util::stream::iter(batches)
         .map(|batch| async move {
             may_send(shared)?;
-            let endpoint = shared.endpoint();
-            let written = naming::name(&endpoint, shared.service.config.max_reply_tokens, &batch)
-                .await
-                .map_err(|failed| halted(shared, &failed))?;
-            shared.spend(&written);
+            let written = naming::name(&shared.to(), &batch).await;
+            shared.count();
+            let written = written.map_err(|failed| halted(shared, &failed))?;
             Ok::<_, Halt>(written.outcome)
         })
         .buffer_unordered(usize::try_from(concurrency).unwrap_or(1));
@@ -339,16 +338,9 @@ async fn name_all(shared: &Shared, tasks: Vec<ToName>) -> Result<HashMap<String,
 /// the build, as no level can be built without it.
 async fn group_one(shared: &Shared, topics: Vec<ToGroup>, want: usize) -> Result<Vec<Group>, Halt> {
     may_send(shared)?;
-    let endpoint = shared.endpoint();
-    let written = naming::group(
-        &endpoint,
-        shared.service.config.max_reply_tokens,
-        &topics,
-        want,
-    )
-    .await
-    .map_err(|failed| halted(shared, &failed))?;
-    shared.spend(&written);
+    let written = naming::group(&shared.to(), &topics, want).await;
+    shared.count();
+    let written = written.map_err(|failed| halted(shared, &failed))?;
     written.outcome.map_err(Halt)
 }
 
@@ -356,14 +348,8 @@ async fn group_one(shared: &Shared, topics: Vec<ToGroup>, want: usize) -> Result
 /// Mash's checks stops the merge, as subjects cannot be kept without it.
 async fn merge_one(shared: &Shared, spellings: Vec<ToMerge>) -> Result<Vec<Merged>, Halt> {
     may_send(shared)?;
-    let endpoint = shared.endpoint();
-    let written = merging::merge(
-        &endpoint,
-        shared.service.config.max_reply_tokens,
-        &spellings,
-    )
-    .await
-    .map_err(|failed| halted(shared, &failed))?;
-    shared.spend(&written);
+    let written = merging::merge(&shared.to(), &spellings).await;
+    shared.count();
+    let written = written.map_err(|failed| halted(shared, &failed))?;
     written.outcome.map_err(Halt)
 }

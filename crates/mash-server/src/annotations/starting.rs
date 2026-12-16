@@ -65,16 +65,7 @@ async fn planned(
         ));
     }
     let service = service.priced().await;
-    let planned = plan::plan(
-        app,
-        identity,
-        &service.config,
-        &limits,
-        selection,
-        service.pricing,
-        rebuild_topics,
-    )
-    .await?;
+    let planned = plan::plan(app, identity, &service, &limits, selection, rebuild_topics).await?;
     Ok((service, planned))
 }
 

@@ -255,29 +255,39 @@ impl HistoryStore {
         })
     }
 
-    /// Output tokens per request, reasoning included, that the group's runs
-    /// with `model` got back over the last 90 days; none before any. An
-    /// estimate counts on at least this much, since a reasoning model's
-    /// replies are longer than the reply alone.
+    /// Output tokens per request, reasoning included, that the group's
+    /// latest runs with `model` got back: its ten most recent runs that sent
+    /// a request within the last 90 days; none before any. A service's
+    /// completion tokens hold its reasoning tokens (`OpenRouter`, `OpenAI`
+    /// and `DeepSeek` count them there); a run whose recorded reasoning is
+    /// the larger is counted at that. An estimate counts on at least this
+    /// much, since a reasoning model's replies are longer than the reply
+    /// alone, and recent runs measure the reasoning limit they ran under.
     pub async fn output_per_request(
         &self,
         group: &str,
         model: &str,
     ) -> Result<Option<u64>, AppError> {
         let (output, requests): (i64, i64) = sqlx::query_as(
-            "SELECT coalesce(sum(output_tokens),0)::bigint,coalesce(sum(requests),0)::bigint
-             FROM mash.annotation_runs
-             WHERE group_id=$1 AND model=$2 AND requests>0 AND started_at>=$3",
+            "SELECT coalesce(sum(output),0)::bigint,coalesce(sum(requests),0)::bigint
+             FROM (SELECT greatest(output_tokens,reasoning_tokens) AS output,requests
+                   FROM mash.annotation_runs
+                   WHERE group_id=$1 AND model=$2 AND requests>0 AND started_at>=$3
+                   ORDER BY started_at DESC LIMIT $4) AS recent",
         )
         .bind(group)
         .bind(model)
         .bind(now() - 90 * 86_400_000)
+        .bind(RECENT_RUNS)
         .fetch_one(&self.pool)
         .await
         .map_err(database)?;
         Ok(unsigned(output).checked_div(unsigned(requests)))
     }
 }
+
+/// Runs that calibrate output per request: the most recent.
+const RECENT_RUNS: i64 = 10;
 
 /// A calendar period in UTC.
 #[derive(Clone, Copy)]

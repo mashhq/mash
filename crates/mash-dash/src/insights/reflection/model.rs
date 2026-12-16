@@ -56,7 +56,7 @@ pub(super) async fn section_exchange(
             tool_choice: if look { "auto" } else { "none" },
             stream: false,
             max_tokens: tokens,
-            reasoning_effort: assistant.reasoning_effort,
+            reasoning: assistant.reasoning(),
         },
         schema,
         exchange_timeout(tokens),

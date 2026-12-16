@@ -16,6 +16,7 @@ mod embeddings;
 pub mod init;
 mod loading;
 mod qdrant;
+mod reasoning;
 mod reranking;
 pub mod settings;
 pub mod setup;
@@ -32,6 +33,7 @@ pub use document::validate_identifier;
 pub use embeddings::{Embeddings, validate_service};
 pub use loading::{default_path, load};
 pub use qdrant::QdrantConfig;
+pub use reasoning::{REASONING_TOKENS, Reasoning};
 pub use reranking::Reranking;
 pub use usage::{DEFAULT_USAGE_RETENTION_DAYS, Usage};
 

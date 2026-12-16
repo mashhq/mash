@@ -454,11 +454,18 @@ on; it stops when the model service refuses the key, needs credit, refuses
 the request, limits requests, or five chats in a row fail, and before the
 month's token limit would be passed. Nothing is retried by itself: a failed
 chat shows as failed before in the next estimate. Nothing runs in the
-background unless you [opt in](#background-annotation). A run never spends much more than you agreed to: once its tokens or dollars
-would pass the estimate plus a margin (20%, or the service's
-`estimate_margin_percent` for the group), it stops admitting chats, says so,
-and keeps what it wrote; **Estimate the rest** beside it shows a new estimate
-for the chats it did not reach. A chapter noted before a run stopped is kept
+background unless you [opt in](#background-annotation). A run never spends
+more than you agreed to: before each request (a chapter's note, a chat's
+pass, a topic's) it holds that request's most, its input and its whole
+reply allowance, at the listed prices where the service lists them. When
+what the run spent (what the service charged, else listed prices), what
+requests in flight hold and that most would pass the estimate plus a margin
+(20%, or the service's `estimate_margin_percent` for the group), in dollars
+where the estimate had a price and in tokens, the request is not sent: the
+run stops, says which limit and its numbers, and keeps what it wrote;
+**Estimate the rest** beside it shows a new estimate for the chats it did
+not reach. The month's token limit, and background annotation's daily and
+monthly limits, hold the same way. A chapter noted before a run stopped is kept
 for the next. You can
 cancel a run; chats being sent finish their current request, and its
 progress shows beside the button.
@@ -505,7 +512,8 @@ Annotation runs in the Mash service, which needs a model service for it:
   base_url = "https://openrouter.ai/api/v1"
   token_env = "MASH_ANNOTATION_KEY"
   model = "openai/gpt-5-mini"
-  max_reply_tokens = 16000       # reply room per request, reasoning included, the default
+  max_reply_tokens = 16000       # the most any request's reply may take, reasoning included, the default
+  max_reasoning_tokens = 2000    # reasoning per request, the default; or reasoning_effort = "low"
 
   [annotation.groups.personal]
   max_chats_per_run = 200        # the default
@@ -524,10 +532,29 @@ OpenRouter does, Mash keeps that amount and shows it as **charged**. For a
 service that does not, the cost is its tokens at the service's listed
 prices and reads **about**, as an estimate: it leaves out cached-prompt
 discounts and the price differences of the provider a gateway routed to. A
-run, a month or a day that mixes both reads as an estimate. Estimates before
-a run count on the reply tokens the same model needed before, reasoning
-included, when that is more than the reply alone; each run records its
-requests and the reasoning tokens the service reported.
+run, a month or a day that mixes both reads as an estimate.
+
+A reasoning model bills its reasoning as output, often most of it: a run
+measured at effort `low` reasoned about 1,800 tokens a request, 83% of its
+output, with a tail past 8,000, so it spent about twice its estimate. Each
+request may therefore reason at most `max_reasoning_tokens` (2,000 unless
+the `[annotation]` table says otherwise, 1,024 to 32,000): its reply
+allowance is its reply's own room plus that, under `max_reply_tokens`, and
+it can cost no more. 2,000 holds the average request and cuts the tail; a
+chapter's note can take at most about 3,500 output tokens. OpenRouter is
+sent it as `reasoning: {"max_tokens": 2000}`, or `reasoning: {"effort":
+...}` when `reasoning_effort` is set instead (set one, not both); a model
+its listing names without the `reasoning` parameter is sent neither and
+counted without reasoning. Other OpenAI-compatible services take only
+`reasoning_effort`, so the budget bounds their reply allowance but is not
+sent. A reply that runs out of room fails that chat, with the reason, and
+its charge is still counted.
+
+Estimates count each request at its reply's usual length plus the
+reasoning limit, or at what the model's ten most recent runs measured per
+request, reasoning included, where that is more (the status names it as
+the calibration); each run records its requests and the reasoning tokens
+the service reported.
 
 ### Background annotation
 

@@ -5,7 +5,7 @@
 //! a note. A request that failed is never sent again.
 use super::Shared;
 use super::writer::{self, chapter, chat::ChatWritten};
-use mash_app::model::Failed;
+use mash_app::model::{Failed, Failure};
 use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, State};
 use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
 use mash_app::shared::server::store::{
@@ -25,10 +25,13 @@ pub(crate) enum Done {
     Stop(String),
 }
 
-/// What a failed request means for the run.
+/// What a failed request means for the run. One not sent for the run's
+/// limits leaves the chat as it was: the run stops through its meter.
 fn failed(failed: &Failed) -> Done {
     let said = failed.error.error.message.clone();
-    if failed.failure.stops_work() {
+    if failed.failure == Failure::Limit {
+        Done::Skipped
+    } else if failed.failure.stops_work() {
         Done::Stop(said)
     } else {
         Done::Failed(said)
@@ -192,8 +195,9 @@ async fn notes(
             notes.push(None);
             continue;
         }
-        let endpoint = shared.endpoint();
-        let written = match chapter::note(&endpoint, config.max_reply_tokens, &prepared).await {
+        let written = chapter::note(&shared.to(), &prepared).await;
+        shared.count();
+        let written = match written {
             Ok(written) => written,
             Err(request) => {
                 let done = failed(&request);
@@ -213,7 +217,6 @@ async fn notes(
                 return Err(done);
             }
         };
-        shared.spend(&written);
         let outcome = written.outcome.as_deref().map_err(String::as_str);
         let kept = keep_note(
             shared,
@@ -280,14 +283,9 @@ async fn whole(
     chat: &ChatRef,
     noted: &[(usize, &ChapterNote)],
 ) -> Result<Done, crate::AppError> {
-    let endpoint = shared.endpoint();
-    let written = match writer::chat::annotate(
-        &endpoint,
-        shared.service.config.max_reply_tokens,
-        noted,
-    )
-    .await
-    {
+    let written = writer::chat::annotate(&shared.to(), noted).await;
+    shared.count();
+    let written = match written {
         Ok(written) => written,
         Err(request) => {
             let done = failed(&request);
@@ -305,7 +303,6 @@ async fn whole(
             return Ok(done);
         }
     };
-    shared.spend(&written);
     let used = (written.input_tokens, written.output_tokens);
     let written_over: Vec<ChapterNote> = noted.iter().map(|(_, note)| (*note).clone()).collect();
     let ChatWritten {

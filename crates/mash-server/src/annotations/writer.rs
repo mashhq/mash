@@ -8,6 +8,7 @@
 //! request; its annotations stay readable, superseded. Version 3 judges an
 //! outcome against what was asked, files chats a program ran as other and
 //! lets claims rest on any note item.
+use mash_app::model::spend::Meter;
 use mash_app::model::{self, Endpoint, Failed, Limits};
 use serde::de::DeserializeOwned;
 use std::time::Duration;
@@ -68,22 +69,51 @@ impl<T> Written<T> {
 
 pub(crate) use mash_app::model::spend::Spent;
 
-/// Ask once, check, and correct once. An error is a request that failed:
-/// nothing is kept for it and it is not retried.
+/// Where a pass's requests go and what they may spend: the service, the
+/// meter of the work they belong to, the ceiling on any one reply and the
+/// reasoning tokens each may take.
+pub(crate) struct To<'a> {
+    pub(crate) endpoint: Endpoint<'a>,
+    pub(crate) meter: Option<&'a Meter>,
+    pub(crate) max_reply_tokens: u32,
+    pub(crate) reasoning_tokens: u32,
+}
+
+impl To<'_> {
+    /// A request's reply allowance: its reply's `room` and the reasoning it
+    /// may take, under the ceiling. What it can cost is held from this.
+    pub(crate) fn allowance(&self, room: u64) -> u32 {
+        u32::try_from(room.saturating_add(u64::from(self.reasoning_tokens)))
+            .unwrap_or(u32::MAX)
+            .min(self.max_reply_tokens)
+    }
+}
+
+/// Ask once, check, and correct once, each request allowed its reply's
+/// `room` and the reasoning limit. An error is a request that failed or was
+/// not sent: nothing is kept for it and it is not retried.
 pub(crate) async fn exchange<D: DeserializeOwned, T>(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
+    room: u64,
     (instructions, schema): (&str, schemars::Schema),
     input: String,
     check: impl Fn(D) -> Result<T, String>,
 ) -> Result<Written<T>, Failed> {
     let limits = Limits {
-        max_tokens,
+        max_tokens: to.allowance(room),
         timeout: EXCHANGE,
         max_request: MAX_REQUEST,
         max_response: MAX_RESPONSE,
     };
-    let written = model::exchange(endpoint, limits, (instructions, schema), input, check).await?;
+    let written = model::exchange(
+        &to.endpoint,
+        limits,
+        (instructions, schema),
+        input,
+        check,
+        to.meter,
+    )
+    .await?;
     let spent = Spent::of_all(&written.used);
     Ok(Written {
         outcome: written.outcome,

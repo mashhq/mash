@@ -393,6 +393,7 @@ pub(super) async fn write(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft| check(draft, question, steps),
+        None,
     )
     .await;
     let written = match written {

@@ -11,7 +11,9 @@ mod annotation;
 mod assistant;
 mod insights;
 mod usage;
-pub use annotation::{Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, GroupAnnotation};
+pub use annotation::{
+    Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, DEFAULT_REASONING_TOKENS, GroupAnnotation,
+};
 pub use assistant::{Assistant, GroupAssistant};
 pub use usage::Usage;
 

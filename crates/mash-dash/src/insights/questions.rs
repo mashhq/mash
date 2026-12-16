@@ -23,7 +23,7 @@ pub(crate) fn model(assistant: &config::Assistant, token: String) -> questions::
         token,
         model: assistant.model.clone(),
         strong: assistant.reflection_model().to_owned(),
-        reasoning_effort: assistant.reasoning_effort,
+        reasoning: assistant.reasoning(),
     }
 }
 

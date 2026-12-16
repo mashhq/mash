@@ -12,7 +12,7 @@
 //! limits and only for a version the person approved.
 use super::env_name;
 use crate::AppError;
-use crate::config::ReasoningEffort;
+use crate::config::{Reasoning, ReasoningEffort};
 use serde::Deserialize;
 use std::collections::HashMap;
 
@@ -25,9 +25,18 @@ pub struct Annotation {
     pub token_env: String,
     /// The model's name as that service knows it.
     pub model: String,
+    /// An effort level sent instead of a reasoning budget; set this or
+    /// `max_reasoning_tokens`, not both.
     #[serde(default)]
     pub reasoning_effort: Option<ReasoningEffort>,
-    /// Reply tokens per request, reasoning included.
+    /// Reasoning tokens one request may take (`DEFAULT_REASONING_TOKENS`
+    /// unless set). Each request's reply allowance is its reply's room plus
+    /// this, so it bounds what a request can cost and what an estimate
+    /// counts on; `OpenRouter` is also sent it as `reasoning.max_tokens`
+    /// unless `reasoning_effort` is set instead.
+    #[serde(default)]
+    pub max_reasoning_tokens: Option<u32>,
+    /// The most reply tokens any one request may take, reasoning included.
     #[serde(default = "default_reply_tokens")]
     pub max_reply_tokens: u32,
     /// The groups that may annotate, each with its limits.
@@ -74,11 +83,19 @@ const fn default_concurrency() -> u32 {
 /// Chats a run may send at once, whatever a group's configuration says.
 pub const MAX_CONCURRENCY: u32 = 16;
 
-/// Room for a reasoning model's thinking as well as the reply: a few
-/// requests in a hundred took more than 8,000. Only what is used is charged.
+/// The ceiling on any one request's reply, reasoning included; each pass
+/// asks for its reply's room plus the reasoning limit, below this.
 const fn default_reply_tokens() -> u32 {
     16_000
 }
+
+/// Reasoning tokens a request may take unless `max_reasoning_tokens` says
+/// otherwise. A live run at effort `low` reasoned about 1,800 tokens a
+/// request on average (83% of its output), with a long tail past 8,000 that
+/// made its estimate about half of what it spent; 2,000 holds the average
+/// request and cuts the tail, so a chapter's note costs at most about
+/// 3,500 output tokens and the estimate can count on that.
+pub const DEFAULT_REASONING_TOKENS: u32 = 2_000;
 
 const fn default_run() -> u32 {
     200
@@ -96,6 +113,16 @@ impl Annotation {
         if !(1_000..=64_000).contains(&self.max_reply_tokens) {
             return Err(AppError::configuration(
                 "annotation max_reply_tokens must be between 1000 and 64000",
+            ));
+        }
+        Reasoning::configured(
+            self.reasoning_effort,
+            self.max_reasoning_tokens,
+            "annotation",
+        )?;
+        if self.reasoning_limit() >= self.max_reply_tokens {
+            return Err(AppError::configuration(
+                "annotation max_reasoning_tokens must be below max_reply_tokens",
             ));
         }
         for (group, limits) in &self.groups {
@@ -122,6 +149,28 @@ impl Annotation {
             }
         }
         Ok(())
+    }
+
+    /// Reasoning tokens a request may take: `max_reasoning_tokens`, or
+    /// [`DEFAULT_REASONING_TOKENS`].
+    pub fn reasoning_limit(&self) -> u32 {
+        self.max_reasoning_tokens
+            .unwrap_or(DEFAULT_REASONING_TOKENS)
+    }
+
+    /// What requests ask of the model's reasoning: the configured effort,
+    /// else the budget, the default one when neither is set.
+    pub fn reasoning(&self) -> Reasoning {
+        match self.reasoning_effort {
+            Some(effort) => Reasoning {
+                effort: Some(effort),
+                max_tokens: None,
+            },
+            None => Reasoning {
+                effort: None,
+                max_tokens: Some(self.reasoning_limit()),
+            },
+        }
     }
 
     /// The group's limits, when it opted in.
@@ -178,6 +227,22 @@ mod tests {
                 .estimate_margin_percent,
             20
         );
+        assert_eq!(
+            annotation.reasoning_limit(),
+            super::DEFAULT_REASONING_TOKENS
+        );
+        assert_eq!(
+            annotation.reasoning().max_tokens,
+            Some(super::DEFAULT_REASONING_TOKENS)
+        );
+        let effort: Configuration = toml::from_str(&format!(
+            "{BASE}[annotation]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='m'\nreasoning_effort='low'\ngroups={{}}\n"
+        ))
+        .unwrap();
+        let effort = effort.annotation.unwrap();
+        effort.validate().unwrap();
+        assert_eq!(effort.reasoning().max_tokens, None);
+        assert_eq!(effort.reasoning_limit(), super::DEFAULT_REASONING_TOKENS);
         let background: Configuration = toml::from_str(&format!(
             "{BASE}[annotation]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='m'\n[annotation.groups.personal.background]\ndaily_token_limit=10000\nmonthly_token_limit=100000\n"
         ))
@@ -195,6 +260,9 @@ mod tests {
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel=' '\ngroups={}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={concurrency=0}}\n",
             "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={background={daily_token_limit=9000,monthly_token_limit=5000}}}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=500\ngroups={}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=4000\nreasoning_effort='low'\ngroups={}\n",
+            "[annotation]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=8000\nmax_reply_tokens=8000\ngroups={}\n",
         ] {
             let config: Configuration = toml::from_str(&format!("{BASE}{refused}")).unwrap();
             assert!(config.annotation.unwrap().validate().is_err(), "{refused}");

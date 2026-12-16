@@ -252,7 +252,7 @@ fn model(base: &str) -> Reader {
         token: "fixture-key".into(),
         model: "fixture/model".into(),
         strong: "fixture/model".into(),
-        reasoning_effort: None,
+        reasoning: mash_app::config::Reasoning::default(),
     })
 }
 

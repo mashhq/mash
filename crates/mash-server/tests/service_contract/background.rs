@@ -2,7 +2,8 @@
 //! PostgreSQL and Qdrant and a made-up model service: nothing is sent
 //! before the person approves the version, only quiet chats are annotated
 //! and each once, exclusions are never sent, a rate limit pauses it with
-//! the reason, the daily limit stops it, a pause and a forget win, a
+//! the reason, the daily limit stops it, its dollar limit holds with every
+//! request's worst case held before it is sent, a pause and a forget win, a
 //! service stopped in the middle never sends those chats again, and a new
 //! model waits for a new approval.
 use super::annotations::fake;
@@ -176,6 +177,45 @@ async fn http_background_annotation_counts_charged_dollars_and_stops_at_its_doll
     service.cleanup().await;
 }
 
+/// With listed prices, each request's worst case is held in dollars before
+/// it is sent: replies that take their whole allowance never carry the
+/// day's spend past its dollar limit.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "requires mash-server, disposable PostgreSQL and Qdrant"]
+async fn http_background_annotation_never_passes_its_dollar_limit_with_long_replies() {
+    let prices = fake::Prices {
+        prompt: 0.000_001,
+        completion: 0.000_01,
+    };
+    let model = fake::priced(Duration::from_millis(30), 300, prices).await;
+    // About three requests' worth: each charges about $0.035.
+    let limit = 0.1;
+    let service = Service::with_table(&format!(
+        "{}daily_cost_limit_usd={limit}\n",
+        table(&model.base, 2, 10_000_000)
+    ));
+    seed(
+        &service,
+        &[
+            ("one", Provider::Codex, "", 3 * 60 * MINUTE),
+            ("two", Provider::Codex, "", 4 * 60 * MINUTE),
+            ("three", Provider::Codex, "", 5 * 60 * MINUTE),
+        ],
+    )
+    .await;
+    approve(&service).await;
+    let limited = until(&service, |now| now.state == State::Limited).await;
+    let today = limited.today.unwrap();
+    assert!(!today.cost_estimated);
+    let charged = today.cost_usd.unwrap();
+    assert!(charged <= limit, "{charged} against {limit}");
+    assert!(charged > 0.0);
+    let sent = model.counts.requests.load(Ordering::SeqCst);
+    tokio::time::sleep(Duration::from_secs(2)).await;
+    assert_eq!(model.counts.requests.load(Ordering::SeqCst), sent);
+    service.cleanup().await;
+}
+
 async fn status(service: &Service) -> Status {
     service
         .json("annotations/background", FIRST, &Request::default())
@@ -340,7 +380,14 @@ async fn http_background_annotation_waits_for_approval_and_annotates_quiet_chats
         },
     )
     .await;
-    until(&service, |now| now.exclusions.len() == 1 && now.ready == 0).await;
+    // Once it is neither ready nor being sent, and the work is idle.
+    until(&service, |now| {
+        now.exclusions.len() == 1
+            && now.ready == 0
+            && now.sending.is_empty()
+            && now.state == State::Waiting
+    })
+    .await;
     assert!(notes(&service, "private").await.annotation.is_some());
     service.cleanup().await;
 }

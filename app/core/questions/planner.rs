@@ -169,6 +169,7 @@ pub(super) async fn plan(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Plan>()),
         input,
         |plan: Plan| checked(plan, nodes.as_deref(), &scope, &zone),
+        None,
     )
     .await?;
     Ok(Planned {

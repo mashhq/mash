@@ -8,8 +8,8 @@
 //! duplicates across neighbourhoods are merged by their embeddings
 //! afterwards. Each request goes through the annotator's exchange: a reply
 //! constrained by a schema, checked, corrected once, never retried.
-use crate::annotations::writer::{Written, exchange};
-use mash_app::model::{Endpoint, Failed};
+use crate::annotations::writer::{To, Written, exchange};
+use mash_app::model::Failed;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -24,6 +24,11 @@ pub(crate) const NEARBY: usize = 8;
 pub(crate) const NAMING_OUTPUT: u64 = 60 * PER_REQUEST as u64;
 /// Reply tokens a grouping request usually takes, per topic grouped.
 pub(crate) const GROUPING_OUTPUT_PER_TOPIC: u64 = 25;
+/// Room for a reply, reasoning aside: a naming request's, and a grouping
+/// request's before and per topic.
+const NAMING_ROOM: u64 = 3 * NAMING_OUTPUT;
+const GROUPING_ROOM: u64 = 600;
+const GROUPING_ROOM_PER_TOPIC: u64 = 60;
 /// Longest title and description.
 const TITLE: usize = 60;
 const DESCRIPTION: usize = 160;
@@ -134,8 +139,7 @@ pub(crate) struct Group {
 
 /// Name up to `PER_REQUEST` base topics in one request.
 pub(crate) async fn name(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
     topics: &[ToName],
 ) -> Result<Written<HashMap<String, Name>>, Failed> {
     // The model sees short ids; they map back to the topics.
@@ -150,8 +154,8 @@ pub(crate) async fn name(
     let input = serde_json::json!({ "groups": short }).to_string();
     let ids: Vec<String> = short.iter().map(|topic| topic.id.clone()).collect();
     let written = exchange(
-        endpoint,
-        max_tokens,
+        to,
+        NAMING_ROOM,
         (NAMING, naming_schema()),
         input,
         |draft: NamingDraft| check_names(&draft, &ids),
@@ -170,8 +174,7 @@ pub(crate) async fn name(
 
 /// Group one neighbourhood's topics into about `want` broader ones.
 pub(crate) async fn group(
-    endpoint: &Endpoint<'_>,
-    max_tokens: u32,
+    to: &To<'_>,
     topics: &[ToGroup],
     want: usize,
 ) -> Result<Written<Vec<Group>>, Failed> {
@@ -185,9 +188,10 @@ pub(crate) async fn group(
         .collect();
     let input = serde_json::json!({ "topics": short, "want": want }).to_string();
     let ids: Vec<String> = short.iter().map(|topic| topic.id.clone()).collect();
+    let count = u64::try_from(topics.len()).unwrap_or(u64::MAX);
     let written = exchange(
-        endpoint,
-        max_tokens,
+        to,
+        GROUPING_ROOM.saturating_add(count.saturating_mul(GROUPING_ROOM_PER_TOPIC)),
         (GROUPING, grouping_schema()),
         input,
         |draft: GroupingDraft| check_groups(&draft, &ids, want),

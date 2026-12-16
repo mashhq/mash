@@ -1,7 +1,7 @@
 //! What a run over a selection would do and cost, worked out from stored
 //! dialogue lengths without calling the model, and the token that confirms
 //! it: a run starts only for the estimate the person saw.
-use super::{Pricing, writer};
+use super::{Service, writer};
 use crate::{App, AppError, Identity};
 use mash_app::analytics::{self, Scalar};
 use mash_app::annotation_history::PlanRow;
@@ -98,16 +98,20 @@ async fn selected(
     Ok(chats)
 }
 
-/// Work out what a run over `selection` would do.
+/// Work out what a run over `selection` would do. Each request is counted
+/// on its reply's usual length and the reasoning it may take, or on what
+/// earlier requests to the model measured where that is more: its reply
+/// allowance bounds it, so it cannot run far past that.
 pub(crate) async fn plan(
     app: &App,
     identity: &Identity,
-    config: &Annotation,
+    service: &Service,
     group: &GroupAnnotation,
     selection: &Selection,
-    pricing: Option<Pricing>,
     rebuild_topics: bool,
 ) -> Result<Planned, AppError> {
+    let config: &Annotation = &service.config;
+    let reasoning = u64::from(service.reasoning_tokens());
     let chats = selected(app, identity, selection).await?;
     let rows = app
         .store
@@ -166,18 +170,10 @@ pub(crate) async fn plan(
         .as_bytes(),
     );
     let sizes = sizes(app, identity, config, &rows).await;
-    // A reasoning model's replies run longer than the reply alone: count on
-    // what its earlier replies measured, where that is more.
-    planned.estimate.output_per_request = app
-        .store
-        .history()
-        .output_per_request(&identity.group_id, &config.model)
-        .await?
-        .filter(|measured| {
-            *measured > writer::chapter::OUTPUT_TOKENS.min(writer::chat::OUTPUT_TOKENS)
-        });
+    let (measured, replies) = replies(app, identity, config, reasoning).await?;
+    planned.estimate.output_per_request = measured;
     for row in rows {
-        let action = planned.classify(&row, selection.retry_failed, overheads, &sizes);
+        let action = planned.classify(&row, selection.retry_failed, overheads, replies, &sizes);
         hasher.update(
             format!(
                 "{}\0{}\0{}\0{action}\n",
@@ -187,8 +183,8 @@ pub(crate) async fn plan(
         );
     }
     planned.estimate.to_annotate = count(planned.send.len());
-    with_topics(app, identity, config, &mut planned, &mut hasher).await?;
-    planned.estimate.cost_usd = pricing.map(|price| {
+    with_topics(app, identity, config, reasoning, &mut planned, &mut hasher).await?;
+    planned.estimate.cost_usd = service.pricing.map(|price| {
         price.cost(
             planned.estimate.input_tokens,
             planned.estimate.output_tokens,
@@ -204,12 +200,37 @@ pub(crate) async fn plan(
     Ok(planned)
 }
 
+/// What earlier requests to the model measured, reasoning included; and
+/// the output tokens a chapter's note and a chat's pass are counted on:
+/// the reply's usual length and the reasoning it may take, or that
+/// measure where it is more.
+async fn replies(
+    app: &App,
+    identity: &Identity,
+    config: &Annotation,
+    reasoning: u64,
+) -> Result<(Option<u64>, (u64, u64)), AppError> {
+    let measured = app
+        .store
+        .history()
+        .output_per_request(&identity.group_id, &config.model)
+        .await?;
+    Ok((
+        measured,
+        (
+            reply_tokens(writer::chapter::REPLY_TOKENS + reasoning, measured),
+            reply_tokens(writer::chat::REPLY_TOKENS + reasoning, measured),
+        ),
+    ))
+}
+
 /// Add what the run would do of the group's topics and subjects after its
 /// chats: their tokens to the estimate's, their numbers to the token.
 async fn with_topics(
     app: &App,
     identity: &Identity,
     config: &Annotation,
+    reasoning: u64,
     planned: &mut Planned,
     hasher: &mut blake3::Hasher,
 ) -> Result<(), AppError> {
@@ -221,6 +242,7 @@ async fn with_topics(
             planned.estimate.to_annotate,
             planned.rebuild_topics,
             kind,
+            reasoning,
         )
         .await?;
         hasher.update(
@@ -252,6 +274,7 @@ impl Planned {
         row: &PlanRow,
         retry_failed: bool,
         overheads: (u64, u64),
+        replies: (u64, u64),
         sizes: &HashMap<ChatRef, Chapters>,
     ) -> &'static str {
         let chat = ChatRef {
@@ -316,10 +339,9 @@ impl Planned {
                 let notes_in = input_tokens(
                     written.min(size.write * count(CHAPTER_BUDGET)) + size.write * overheads.0,
                 );
-                let measured = estimate.output_per_request;
-                let notes_out = size.write * reply_tokens(writer::chapter::OUTPUT_TOKENS, measured);
+                let notes_out = size.write * replies.0;
                 let chat_in = input_tokens(chapters * NOTE_CHARACTERS + overheads.1);
-                let chat_out = reply_tokens(writer::chat::OUTPUT_TOKENS, measured);
+                let chat_out = replies.1;
                 estimate.chapters += size.write;
                 estimate.chapters_kept += size.kept;
                 estimate.note_input_tokens += notes_in;

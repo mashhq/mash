@@ -3,7 +3,8 @@
 //! whole and a streamed reply pass back as they came, what each spent shows
 //! in the group's month, and a request over the monthly limit, offering a
 //! lookup outside Mash's list or in another dialect is refused before
-//! anything is sent.
+//! anything is sent; and a question's and a Mashy turn's requests, built by
+//! Mash's own model client, carry the reasoning the service configures.
 use super::{FIRST, OTHER, Service};
 use axum::{
     Json, Router,
@@ -50,8 +51,11 @@ async fn upstream(seen: Seen) -> (String, tokio::task::JoinHandle<()>) {
                         let text = format!("data: {delta}\n\ndata: {last}\n\ndata: [DONE]\n\n");
                         ([("content-type", "text/event-stream")], text).into_response()
                     } else {
-                        Json(json!({"choices": [{"message": {"content": "It uses port 8080."},
-                            "finish_reason": "stop"}], "usage": usage}))
+                        Json(json!({"id": "fixture", "object": "chat.completion", "created": 0,
+                            "model": "fixture/model",
+                            "choices": [{"index": 0, "message": {"role": "assistant",
+                                "content": "It uses port 8080."}, "finish_reason": "stop"}],
+                            "usage": usage}))
                         .into_response()
                     }
                 }
@@ -176,6 +180,112 @@ async fn http_assistant_forwards_with_the_services_key_and_holds_the_groups_mont
     let refused = service.post(route, OTHER, &request(false, 1_000)).await;
     assert_eq!(refused.status().as_u16(), 400);
     assert_eq!(seen.lock().unwrap().len(), sent);
+    service.cleanup().await;
+    task.abort();
+}
+
+/// What a question asks for, as Mash's model client checks it.
+#[derive(serde::Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct Answer {
+    port: u16,
+}
+
+/// A question's structured request and a Mashy turn, each built by Mash's
+/// own model client against the gateway with a reasoning effort of the
+/// client's, reach the model service with the one the service configures.
+#[tokio::test]
+#[ignore = "requires mash-server, disposable PostgreSQL and Qdrant"]
+async fn http_assistant_sends_questions_and_mashy_with_the_configured_reasoning() {
+    use futures_util::StreamExt as _;
+    use mash_app::config::{Reasoning, ReasoningEffort};
+    use mash_app::model::{Definition, Endpoint, Limits, Message, Tool};
+    let seen = Seen::default();
+    let (base, task) = upstream(seen.clone()).await;
+    let service = Service::with_table(&format!(
+        "[assistant]\nbase_url={base:?}\ntoken_env='MASH_TEST_ANNOTATION_KEY'\nmodel='fixture/model'\nreasoning_effort='low'\n[assistant.groups.\"GROUP\"]\n"
+    ));
+    let gateway = mash_app::model::gateway::base_url(service.url(), Dialect::Openai);
+    // A question's request: a schema, the client's own effort, sent once
+    // and corrected once, as the reply is not the schema's.
+    let endpoint = Endpoint {
+        base_url: &gateway,
+        token: FIRST,
+        model: "fixture/model",
+        reasoning: Reasoning {
+            effort: Some(ReasoningEffort::High),
+            max_tokens: None,
+        },
+    };
+    let limits = Limits {
+        max_tokens: 1_000,
+        timeout: std::time::Duration::from_secs(30),
+        max_request: 64 * 1024,
+        max_response: 64 * 1024,
+    };
+    let written = mash_app::model::exchange(
+        &endpoint,
+        limits,
+        (
+            "Answer from the fixture.",
+            mash_app::model::schema::strict_for::<Answer>(),
+        ),
+        "Which port does the fixture use?".to_owned(),
+        |answer: Answer| Ok::<_, String>(answer.port),
+        None,
+    )
+    .await
+    .unwrap();
+    assert_eq!(written.requests, 2, "asked, then corrected once");
+    // A Mashy turn, streamed with a lookup offered.
+    let assistant = mash_app::config::Assistant {
+        base_url: gateway.clone(),
+        token_env: "MASH_NODE_TOKEN".into(),
+        model: "fixture/model".into(),
+        reflection_model: None,
+        reflection_max_tokens: None,
+        reasoning_effort: Some(ReasoningEffort::High),
+        max_reasoning_tokens: None,
+        enabled: true,
+        annotate: false,
+        background: None,
+    };
+    let tools = [Tool {
+        r#type: "function",
+        function: Definition {
+            name: "search".into(),
+            description: "Search.".into(),
+            parameters: json!({"type": "object"}),
+        },
+    }];
+    let mut stream = mash_app::model::stream(
+        &assistant,
+        FIRST,
+        &[Message::text(
+            "user",
+            "Which port does the fixture use?".into(),
+        )],
+        &tools,
+        1_000,
+        std::time::Duration::from_secs(30),
+    )
+    .unwrap();
+    while let Some(item) = stream.next().await {
+        item.unwrap();
+    }
+    let sent = seen.lock().unwrap().clone();
+    let bodies: Vec<&Value> = sent
+        .iter()
+        .map(|(_, body)| body)
+        .filter(|body| !body.is_null())
+        .collect();
+    assert_eq!(bodies.len(), 3, "two question requests and Mashy's");
+    assert_eq!(bodies[0]["response_format"]["type"], "json_schema");
+    assert_eq!(bodies[2]["stream"], true);
+    for body in bodies {
+        assert_eq!(body["reasoning_effort"], "low", "{body}");
+        assert!(body.get("reasoning").is_none(), "{body}");
+    }
     service.cleanup().await;
     task.abort();
 }

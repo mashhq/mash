@@ -10,8 +10,11 @@ This script does everything but the annotating and the judging:
               stratified sample: DIR/sample.json
     request   write the dashboard request that estimates or starts a run
               over the sample: DIR/request.json
-    collect   read the sample's latest annotations, the runs that wrote them
-              and each chat's dialogue (through `mash query`): DIR/collected.json
+    collect   read the sample's latest annotations at the current annotator
+              version, the runs that wrote them and each chat's dialogue
+              (through `mash query`): DIR/collected.json. A chat whose
+              latest annotation is of an older version counts as not
+              annotated, and is named with that version.
     packets   write one judge packet per chat, the instructions and the
               verdict schema: DIR/packets/, DIR/judge-instructions.md
     score     read the judges' verdicts from DIR/verdicts/ and report
@@ -27,6 +30,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
+import re
 import subprocess
 import sys
 from collections import defaultdict
@@ -43,6 +47,21 @@ PACKET_CHARACTERS = 150_000
 LINE_CHARACTERS = 2_000
 
 Query = Callable[[str], list[dict[str, object]]]
+
+# Where the annotator's version is declared: `writer::VERSION`.
+WRITER = (
+    Path(__file__).resolve().parent.parent
+    / "crates/mash-server/src/annotations/writer.rs"
+)
+VERSION_DECLARATION = re.compile(r"pub\(crate\) const VERSION: u32 = (\d+);")
+
+
+def annotator_version(source: Path = WRITER) -> int:
+    """The annotator's current version, as the service declares it."""
+    found = VERSION_DECLARATION.search(source.read_text(encoding="utf-8"))
+    if found is None:
+        raise ValueError(f"no annotator version declared in {source}")
+    return int(found.group(1))
 
 
 def mash_query(mash: str) -> Query:
@@ -136,10 +155,20 @@ def dashboard_request(
     return body
 
 
-def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, object]:
-    """Each sampled chat's latest annotation and its dialogue, and the runs."""
+def collect(
+    query: Query, chats: Sequence[dict[str, object]], version: int
+) -> dict[str, object]:
+    """Each sampled chat's latest annotation at annotator `version` and its
+    dialogue, and the runs. A chat whose latest annotation is of an older
+    version has none here, and names that version as `outdated`."""
     wanted = {(str(chat["node"]), str(chat["chat_id"])) for chat in chats}
     ids = ",".join(literal(chat_id) for _, chat_id in sorted(wanted))
+    newest: dict[tuple[str, str], int] = {}
+    for row in query(
+        "SELECT node, chat_id, max(annotator_version) AS version FROM annotations"
+        f" WHERE latest AND chat_id IN ({ids}) GROUP BY node, chat_id"
+    ):
+        newest[(str(row["node"]), str(row["chat_id"]))] = int(str(row["version"]))
     facts = query(
         "SELECT a.node, a.chat_id, a.state, a.model, a.annotator_version, a.reason, a.run_id,"
         " a.input_tokens, a.output_tokens, f.ordinal, f.facet, f.value, f.subject, f.statement,"
@@ -147,12 +176,13 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
         " FROM annotations a LEFT JOIN annotation_facts f"
         "   ON (f.source_id, f.chat_id, f.annotator, f.annotator_version, f.model)"
         "    = (a.source_id, a.chat_id, a.annotator, a.annotator_version, a.model) AND f.latest"
-        f" WHERE a.latest AND a.chat_id IN ({ids}) ORDER BY a.chat_id, f.ordinal"
+        f" WHERE a.latest AND a.annotator_version = {int(version)}"
+        f" AND a.chat_id IN ({ids}) ORDER BY a.chat_id, f.ordinal"
     )
     annotations: dict[tuple[str, str], dict[str, object]] = {}
     for row in facts:
         key = (str(row["node"]), str(row["chat_id"]))
-        if key not in wanted:
+        if key not in wanted or int(str(row["annotator_version"])) != version:
             continue
         annotation = annotations.setdefault(
             key,
@@ -222,16 +252,18 @@ def collect(query: Query, chats: Sequence[dict[str, object]]) -> dict[str, objec
                     " ORDER BY ordinal"
                 )
             ]
+        outdated = newest.get(key)
         collected.append(
             {
                 **chat,
                 "annotation": annotation,
+                "outdated": outdated if annotation is None and outdated else None,
                 "notes": notes,
                 "summary": summary,
                 "dialogue": dialogue,
             }
         )
-    return {"chats": collected, "runs": runs}
+    return {"chats": collected, "runs": runs, "annotator_version": version}
 
 
 def read_json(path: Path) -> object:
@@ -261,9 +293,15 @@ def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
         "--token", help="the estimate's token, to write a start request"
     )
     parser.add_argument("--mash", default="mash", help="the mash executable")
+    parser.add_argument(
+        "--annotator-version",
+        type=int,
+        help="the annotator version that counts (default: the service's current one)",
+    )
     arguments = parser.parse_args(argv)
     run = query or mash_query(arguments.mash)
     out: Path = arguments.out
+    version: int = arguments.annotator_version or annotator_version()
     if arguments.command == "sample":
         chosen = sample(run(CHATS_SQL), arguments.size, arguments.seed)
         write_json(out / "sample.json", chosen)
@@ -276,13 +314,20 @@ def main(argv: Sequence[str] | None = None, query: Query | None = None) -> int:
     elif arguments.command == "collect":
         chats = read_json(out / "sample.json")
         assert isinstance(chats, list)
-        write_json(out / "collected.json", collect(run, chats))
-        print(f"collected {len(chats)} chats into {out / 'collected.json'}")
+        collected = collect(run, chats, version)
+        write_json(out / "collected.json", collected)
+        listed = collected["chats"]
+        assert isinstance(listed, list)
+        outdated = sum(1 for chat in listed if chat.get("outdated"))
+        print(
+            f"collected {len(chats)} chats into {out / 'collected.json'};"
+            f" {outdated} have only an annotation older than version {version}"
+        )
     elif arguments.command == "packets":
         collected = read_json(out / "collected.json")
         assert isinstance(collected, dict)
         count = annotation_judging.write_packets(
-            collected, out, PACKET_CHARACTERS, LINE_CHARACTERS
+            collected, out, PACKET_CHARACTERS, LINE_CHARACTERS, version
         )
         print(
             f"{count} judge packets in {out / 'packets'}; verdicts go in {out / 'verdicts'}"

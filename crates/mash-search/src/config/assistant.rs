@@ -29,6 +29,10 @@ pub struct Assistant {
     /// Optional reasoning effort shared by Mashy's model requests.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reasoning_effort: Option<ReasoningEffort>,
+    /// Optional budget of reasoning tokens per request instead of an effort
+    /// (`OpenRouter` takes it; elsewhere it bounds only the reply allowance).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_reasoning_tokens: Option<u32>,
     /// False keeps the assistant off while its service stays configured.
     #[serde(default = "on")]
     pub enabled: bool,
@@ -150,6 +154,11 @@ impl Assistant {
                 "assistant model must be a name of at most 200 characters",
             ));
         }
+        super::Reasoning::configured(
+            self.reasoning_effort,
+            self.max_reasoning_tokens,
+            "assistant",
+        )?;
         if let Some(background) = &self.background {
             if !self.annotate {
                 return Err(AppError::configuration(
@@ -168,6 +177,14 @@ impl Assistant {
             ));
         }
         Ok(())
+    }
+
+    /// What its requests ask of the model's reasoning.
+    pub const fn reasoning(&self) -> super::Reasoning {
+        super::Reasoning {
+            effort: self.reasoning_effort,
+            max_tokens: self.max_reasoning_tokens,
+        }
     }
 
     /// The model that writes reflections: `reflection_model`, or `model`.
@@ -210,6 +227,7 @@ mod tests {
             reflection_model: None,
             reflection_max_tokens: None,
             reasoning_effort: None,
+            max_reasoning_tokens: None,
             enabled: true,
             annotate: false,
             background: None,
@@ -287,6 +305,16 @@ mod tests {
         }
         let invalid = format!("{with}reasoning_effort = 'unbounded'\n");
         assert!(super::super::document::parse_document(invalid.as_bytes()).is_err());
+        let budget = format!("{with}max_reasoning_tokens = 2000\n");
+        let parsed = super::super::document::parse_document(budget.as_bytes()).unwrap();
+        assert_eq!(parsed.assistant.unwrap().max_reasoning_tokens, Some(2_000));
+        for refused in [
+            "max_reasoning_tokens = 10\n",
+            "max_reasoning_tokens = 2000\nreasoning_effort = 'low'\n",
+        ] {
+            let text = format!("{with}{refused}");
+            assert!(super::super::document::parse_document(text.as_bytes()).is_err());
+        }
         // The assistant is on unless the file says otherwise.
         assert!(assistant.enabled);
         let off = format!("{with}enabled = false\n");

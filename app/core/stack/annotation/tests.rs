@@ -13,7 +13,7 @@ use super::{CONTAINER_KEY, CONTAINER_REVISION, NodeAssistant};
 /// set here.
 fn annotating() -> Option<NodeAssistant> {
     let assistant = toml::from_str(
-        "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nannotate = true\n",
+        "base_url = 'https://models.example.com/v1'\ntoken_env = 'HOME'\nmodel = 'example/model'\nmax_reasoning_tokens = 3000\nannotate = true\n",
     )
     .ok()?;
     Some(NodeAssistant::from_assistant(assistant))
@@ -55,6 +55,9 @@ async fn a_service_in_containers_is_told_to_annotate_and_given_the_key_by_name()
     let gateway = configured.assistant.unwrap();
     assert_eq!(gateway.token_env, CONTAINER_KEY);
     assert_eq!(gateway.model, "example/model");
+    // The node's reasoning budget holds for both.
+    assert_eq!(annotation.max_reasoning_tokens, Some(3_000));
+    assert_eq!(gateway.max_reasoning_tokens, Some(3_000));
     assert!(gateway.group("personal").is_some());
     let settings = read(SETTINGS);
     let home = std::env::var("HOME").unwrap();

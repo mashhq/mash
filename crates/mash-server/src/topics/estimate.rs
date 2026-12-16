@@ -58,7 +58,8 @@ pub(crate) async fn status(
 
 /// What a run that sends `chats` would do of topics or subjects: an upper
 /// bound, as if none of its new phrases joined and no name were kept.
-/// `rebuild` is false for a run that may only place phrases.
+/// `rebuild` is false for a run that may only place phrases. Each request
+/// is counted with the `reasoning` tokens it may take.
 pub(crate) async fn estimate(
     app: &App,
     group: &str,
@@ -66,6 +67,7 @@ pub(crate) async fn estimate(
     chats: u64,
     rebuild: bool,
     kind: TopicKind,
+    reasoning: u64,
 ) -> Result<Estimate, AppError> {
     let status = status(app, group, None, kind).await?;
     let mut estimate = Estimate {
@@ -102,7 +104,7 @@ pub(crate) async fn estimate(
             requests * overhead(merging::MERGING, &merging::schema())
                 + spellings * SPELLING_CHARACTERS,
         );
-        estimate.output_tokens = spellings * merging::OUTPUT_PER_SPELLING;
+        estimate.output_tokens = spellings * merging::OUTPUT_PER_SPELLING + requests * reasoning;
         return Ok(estimate);
     }
     let phrases = estimate.phrases + estimate.expected;
@@ -124,5 +126,6 @@ pub(crate) async fn estimate(
         estimate.output_tokens += below * naming::GROUPING_OUTPUT_PER_TOPIC;
         below = count(target);
     }
+    estimate.output_tokens += estimate.requests * reasoning;
     Ok(estimate)
 }

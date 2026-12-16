@@ -197,6 +197,7 @@ pub(super) async fn map(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft: Draft| check(draft, batch),
+        None,
     )
     .await;
     let written = match written {

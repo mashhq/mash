@@ -85,15 +85,25 @@ def dialogue(
 
 
 def write_packets(
-    collected: dict[str, object], out: Path, budget: int, line_limit: int
+    collected: dict[str, object],
+    out: Path,
+    budget: int,
+    line_limit: int,
+    version: int | None = None,
 ) -> int:
-    """One packet per annotated chat, the instructions and the schema."""
+    """One packet per chat whose annotation is current and, when `version`
+    is given, of that annotator version; the instructions and the schema."""
     chats = collected["chats"]
     assert isinstance(chats, list)
     count = 0
     for index, chat in enumerate(chats):
         annotation = chat.get("annotation")
         if not annotation or annotation.get("state") != "current":
+            continue
+        if (
+            version is not None
+            and int(str(annotation.get("annotator_version"))) != version
+        ):
             continue
         claims = annotation["facts"]
         notes = chat.get("notes") or []

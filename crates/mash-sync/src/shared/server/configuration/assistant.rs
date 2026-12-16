@@ -9,7 +9,7 @@
 //! configuration.
 use super::env_name;
 use crate::AppError;
-use crate::config::ReasoningEffort;
+use crate::config::{Reasoning, ReasoningEffort};
 use crate::shared::protocol::assistant::Dialect;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -32,6 +32,11 @@ pub struct Assistant {
     /// Set on every request the gateway forwards, whatever a client asked.
     #[serde(default)]
     pub reasoning_effort: Option<ReasoningEffort>,
+    /// A budget of reasoning tokens set on every request instead of an
+    /// effort: `OpenRouter`'s `reasoning.max_tokens`. Other services take no
+    /// budget, so it is not sent to them.
+    #[serde(default)]
+    pub max_reasoning_tokens: Option<u32>,
     /// The groups that may use it, each with its limits.
     pub groups: HashMap<String, GroupAssistant>,
 }
@@ -71,6 +76,11 @@ impl Assistant {
                 "assistant reflection_max_tokens must be between 1 and 100000",
             ));
         }
+        Reasoning::configured(
+            self.reasoning_effort,
+            self.max_reasoning_tokens,
+            "assistant",
+        )?;
         for (group, limits) in &self.groups {
             crate::config::validate_identifier(group, "group_id")?;
             if limits
@@ -106,6 +116,14 @@ impl Assistant {
     /// Whether a request may name `model`.
     pub fn serves(&self, model: &str) -> bool {
         model == self.model || model == self.reflection_model()
+    }
+
+    /// What every forwarded request asks of the model's reasoning.
+    pub const fn reasoning(&self) -> Reasoning {
+        Reasoning {
+            effort: self.reasoning_effort,
+            max_tokens: self.max_reasoning_tokens,
+        }
     }
 
     /// The most reply tokens one request may ask for.
@@ -175,6 +193,14 @@ mod tests {
         assert_eq!(small.dialect(), Dialect::Openai);
         assert_eq!(small.reply_cap(), 16_000);
         assert_eq!(small.reflection_model(), "m");
+        let budget = parsed(
+            "[assistant]\nbase_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=3000\ngroups={}\n",
+        )
+        .assistant
+        .unwrap();
+        budget.validate().unwrap();
+        assert_eq!(budget.reasoning().max_tokens, Some(3_000));
+        assert_eq!(budget.reasoning().effort, None);
     }
 
     #[test]
@@ -187,6 +213,8 @@ mod tests {
             "[assistant]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={monthly_token_limit=10}}\n",
             "[assistant]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={personal={monthly_cost_limit_usd=0.0}}\n",
             "[assistant]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\ngroups={'bad group'={}}\n",
+            "[assistant]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=10\ngroups={}\n",
+            "[assistant]\nbase_url='https://example.com/v1'\ntoken_env='K'\nmodel='m'\nmax_reasoning_tokens=2000\nreasoning_effort='low'\ngroups={}\n",
         ] {
             assert!(
                 parsed(refused).assistant.unwrap().validate().is_err(),

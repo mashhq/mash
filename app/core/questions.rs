@@ -46,7 +46,7 @@ mod values;
 
 use crate::AppError;
 use crate::analytics::QueryScope;
-use crate::config::{ReasoningEffort, ResolvedConfig};
+use crate::config::ResolvedConfig;
 use crate::shared::protocol::questions::Surface;
 pub use answer::Answer;
 pub use ask::answer;
@@ -99,7 +99,7 @@ pub struct Model {
     pub token: String,
     pub model: String,
     pub strong: String,
-    pub reasoning_effort: Option<ReasoningEffort>,
+    pub reasoning: crate::config::Reasoning,
 }
 
 impl Model {
@@ -108,7 +108,7 @@ impl Model {
             base_url: &self.base_url,
             token: &self.token,
             model: &self.model,
-            reasoning_effort: self.reasoning_effort,
+            reasoning: self.reasoning,
         }
     }
 

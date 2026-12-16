@@ -57,7 +57,11 @@ DIALOGUE = [
 
 
 def fake_query(sql: str) -> list[dict[str, object]]:
+    if "max(annotator_version)" in sql:
+        return [{"node": "desktop", "chat_id": "chat", "version": 2}]
     if "FROM annotations" in sql:
+        if "annotator_version = 2" not in sql:
+            return []
         facts = [
             ("goal", "build_feature", None, "p1", "p1#0"),
             ("outcome", "done", None, "a2", "p1#1"),
@@ -166,7 +170,7 @@ class JudgingTest(unittest.TestCase):
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         self.out = Path(self.directory.name)
-        chats = [
+        chats: list[dict[str, object]] = [
             {
                 "node": "desktop",
                 "chat_id": "chat",
@@ -174,7 +178,7 @@ class JudgingTest(unittest.TestCase):
                 "stratum": "codex/short",
             }
         ]
-        self.collected = annotation_eval.collect(fake_query, chats)
+        self.collected = annotation_eval.collect(fake_query, chats, 2)
 
     def tearDown(self) -> None:
         self.directory.cleanup()
@@ -209,6 +213,36 @@ class JudgingTest(unittest.TestCase):
         self.assertIn("claims", schema["required"])
         self.assertIn("notes", schema["required"])
         self.assertEqual(packet["summary"][1]["sources"], ["p1#1"])
+
+    def test_a_chat_annotated_only_at_an_older_version_is_not_judged(self) -> None:
+        chats: list[dict[str, object]] = [
+            {"node": "desktop", "chat_id": "chat", "agent": "codex"}
+        ]
+        collected = annotation_eval.collect(fake_query, chats, 3)
+        listed = collected["chats"]
+        assert isinstance(listed, list)
+        self.assertIsNone(listed[0]["annotation"])
+        self.assertEqual(listed[0]["outdated"], 2)
+        self.assertEqual(collected["annotator_version"], 3)
+        self.assertEqual(
+            annotation_judging.write_packets(collected, self.out, 2_000, 100), 0
+        )
+        # Packets from an earlier collection skip what is not of the version.
+        self.assertEqual(
+            annotation_judging.write_packets(self.collected, self.out, 2_000, 100, 3), 0
+        )
+        self.assertEqual(
+            annotation_judging.write_packets(self.collected, self.out, 2_000, 100, 2), 1
+        )
+
+    def test_the_current_version_is_the_one_the_service_declares(self) -> None:
+        source = self.out / "writer.rs"
+        source.write_text("pub(crate) const VERSION: u32 = 7;\n")
+        self.assertEqual(annotation_eval.annotator_version(source), 7)
+        source.write_text("const OTHER: u32 = 7;\n")
+        with self.assertRaises(ValueError):
+            annotation_eval.annotator_version(source)
+        self.assertGreaterEqual(annotation_eval.annotator_version(), 3)
 
     def verdict(self, judge: str, friction_ok: bool) -> None:
         verdict = {

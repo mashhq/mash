@@ -1,8 +1,9 @@
 //! What a model service charges, when it lists its prices with its models
 //! as `OpenRouter` does: dollars per prompt and per completion token, and
-//! per prompt token read from its cache where it lists that. Read once an
-//! hour at most, bounded; a service that lists none gives an estimate in
-//! tokens alone.
+//! per prompt token read from its cache where it lists that; and whether
+//! the model takes a `reasoning` parameter, where the listing says which
+//! parameters it takes. Read once an hour at most, bounded; a service that
+//! lists none gives an estimate in tokens alone.
 use serde::Deserialize;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -49,6 +50,16 @@ struct Listed {
     id: String,
     #[serde(default)]
     pricing: Option<Prices>,
+    #[serde(default)]
+    supported_parameters: Option<Vec<String>>,
+}
+
+/// What a listing says of one model: its prices, and whether it takes a
+/// `reasoning` parameter (`None` where the listing does not say).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Model {
+    pub pricing: Option<Pricing>,
+    pub reasoning: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -70,12 +81,26 @@ enum ListedPrice {
 
 /// The configured model's prices in a listing's body.
 pub fn listed(body: &[u8], model: &str) -> Option<Pricing> {
-    let listing: Listing = serde_json::from_slice(body).ok()?;
-    let prices = listing
-        .data
-        .into_iter()
-        .find(|listed| listed.id == model)?
-        .pricing?;
+    described(body, model).pricing
+}
+
+/// What a listing's body says of the configured model.
+pub fn described(body: &[u8], model: &str) -> Model {
+    let Some(found) = serde_json::from_slice::<Listing>(body)
+        .ok()
+        .and_then(|listing| listing.data.into_iter().find(|listed| listed.id == model))
+    else {
+        return Model::default();
+    };
+    Model {
+        reasoning: found
+            .supported_parameters
+            .map(|taken| taken.iter().any(|name| name == "reasoning")),
+        pricing: found.pricing.and_then(prices),
+    }
+}
+
+fn prices(prices: Prices) -> Option<Pricing> {
     let price = |text: &str| {
         text.parse::<f64>()
             .ok()
@@ -94,12 +119,17 @@ pub fn listed(body: &[u8], model: &str) -> Option<Pricing> {
 /// How long a listing read is used.
 const KEPT: Duration = Duration::from_secs(3600);
 
-type Cached = (String, String, Instant, Option<Pricing>);
+type Cached = (String, String, Instant, Model);
 static PRICES: Mutex<Vec<Cached>> = Mutex::new(Vec::new());
 
 /// The model's prices, from a listing read within the hour when there is
 /// one; nothing when the service lists none.
 pub async fn cached(base_url: &str, token: &str, model: &str) -> Option<Pricing> {
+    model_listed(base_url, token, model).await.pricing
+}
+
+/// What the service's listing says of the model, read within the hour.
+pub async fn model_listed(base_url: &str, token: &str, model: &str) -> Model {
     let found = PRICES.lock().ok().and_then(|prices| {
         prices
             .iter()
@@ -119,7 +149,11 @@ pub async fn cached(base_url: &str, token: &str, model: &str) -> Option<Pricing>
 }
 
 /// Ask the service for its listing, once; nothing when it has none.
-pub async fn fetch(base_url: &str, token: &str, model: &str) -> Option<Pricing> {
+pub async fn fetch(base_url: &str, token: &str, model: &str) -> Model {
+    fetched(base_url, token, model).await.unwrap_or_default()
+}
+
+async fn fetched(base_url: &str, token: &str, model: &str) -> Option<Model> {
     let client = super::CLIENT.as_ref().ok()?;
     let url = format!("{}/models", base_url.trim_end_matches('/'));
     let request = client.get(&url).bearer_auth(token);
@@ -138,7 +172,7 @@ pub async fn fetch(base_url: &str, token: &str, model: &str) -> Option<Pricing> 
         }
         body.extend_from_slice(&chunk);
     }
-    listed(&body, model)
+    Some(described(&body, model))
 }
 
 #[cfg(test)]
@@ -160,6 +194,18 @@ mod tests {
             None
         );
         assert_eq!(listed(b"not json", "a/b"), None);
+    }
+
+    #[test]
+    fn a_listing_says_whether_the_model_takes_reasoning_where_it_lists_parameters() {
+        let body = br#"{"data":[
+            {"id":"a/thinks","supported_parameters":["max_tokens","reasoning","response_format"]},
+            {"id":"a/plain","supported_parameters":["max_tokens","response_format"]},
+            {"id":"a/unsaid"}]}"#;
+        assert_eq!(described(body, "a/thinks").reasoning, Some(true));
+        assert_eq!(described(body, "a/plain").reasoning, Some(false));
+        assert_eq!(described(body, "a/unsaid").reasoning, None);
+        assert_eq!(described(body, "missing"), Model::default());
     }
 
     #[test]

@@ -271,6 +271,9 @@ fn assistant_revision(
         reasoning_effort: configured
             .as_ref()
             .and_then(|assistant| assistant.reasoning_effort),
+        max_reasoning_tokens: configured
+            .as_ref()
+            .and_then(|assistant| assistant.max_reasoning_tokens),
         annotate: configured
             .as_ref()
             .is_some_and(|assistant| assistant.annotate),

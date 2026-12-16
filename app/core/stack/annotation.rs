@@ -51,7 +51,12 @@ impl NodeAssistant {
             .and_then(|effort| effort.as_str().map(text))
             .map_or_else(String::new, |effort| {
                 format!("reasoning_effort = {effort}\n")
-            });
+            })
+            + &assistant
+                .max_reasoning_tokens
+                .map_or_else(String::new, |tokens| {
+                    format!("max_reasoning_tokens = {tokens}\n")
+                });
         let reflection = assistant
             .reflection_model
             .as_deref()

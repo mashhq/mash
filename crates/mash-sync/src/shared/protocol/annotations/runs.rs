@@ -124,9 +124,10 @@ pub struct RunStatus {
     /// as a question's, stops there too.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub estimate_margin_percent: Option<u32>,
-    /// Output tokens per request, reasoning included, that the group's runs
-    /// with the annotation model got back over the last 90 days: what an
-    /// estimate with that model counts on.
+    /// Output tokens per request, reasoning included, that the group's ten
+    /// latest runs with the annotation model got back within 90 days: what
+    /// an estimate with that model counts on where it is more than a reply
+    /// and its reasoning limit.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub calibration: Option<Calibration>,
 }

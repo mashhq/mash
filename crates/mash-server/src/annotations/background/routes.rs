@@ -62,7 +62,8 @@ pub(crate) async fn status_of(app: &App, identity: &Identity) -> Result<Status, 
         return Ok(off(exclusions));
     };
     let decided = history.background_decided(group).await?;
-    let room = room(app, group, &limits, background).await?;
+    let service = service.priced().await;
+    let room = room(app, group, &limits, background, &service).await?;
     let nodes = crate::analytics::nodes(app, identity);
     let (ready, active) = history
         .background_backlog(&wanted(&nodes, group, &service.config, background))
@@ -148,13 +149,12 @@ async fn estimate(
         let planned = plan::plan(
             &app,
             &identity,
-            &service.config,
+            &service,
             &limits,
             &Selection {
                 chats: Some(sample),
                 ..Selection::default()
             },
-            service.pricing,
             // Background runs place topic phrases but never rebuild topics:
             // that spend is the person's to approve in an estimate of their own.
             false,

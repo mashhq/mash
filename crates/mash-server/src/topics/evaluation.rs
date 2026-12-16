@@ -16,6 +16,7 @@ use super::cluster;
 use super::embed::Embedder;
 use super::merging::{Merged, ToMerge};
 use super::naming::{self, Group, Name, ToGroup, ToName};
+use crate::annotations::writer::To;
 use mash_app::model::Endpoint;
 use mash_app::topic_history::PhraseKey;
 use serde_json::{Value, json};
@@ -122,11 +123,16 @@ async fn planted_topics_are_recovered_with_the_search_model() {
     let model = service();
     let requests = AtomicU64::new(0);
     let tokens = AtomicU64::new(0);
-    let target = model.as_ref().map(|service| Endpoint {
-        base_url: &service.base_url,
-        token: &service.token,
-        model: &service.model,
-        reasoning_effort: None,
+    let target = model.as_ref().map(|service| To {
+        endpoint: Endpoint {
+            base_url: &service.base_url,
+            token: &service.token,
+            model: &service.model,
+            reasoning: mash_app::config::Reasoning::default(),
+        },
+        meter: None,
+        max_reply_tokens: 8_000,
+        reasoning_tokens: mash_app::shared::server::configuration::DEFAULT_REASONING_TOKENS,
     });
     let steps = Steps {
         embed: |texts: Vec<String>| embedder.embed(texts),
@@ -152,7 +158,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
                 let mut names = HashMap::new();
                 for batch in tasks.chunks(naming::PER_REQUEST) {
                     requests.fetch_add(1, Ordering::SeqCst);
-                    let written = naming::name(endpoint, 4000, batch)
+                    let written = naming::name(endpoint, batch)
                         .await
                         .map_err(|failed| Halt(failed.error.error.message))?;
                     tokens.fetch_add(
@@ -174,7 +180,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
                     return stand_in_group(embedder, topics, want).await;
                 };
                 requests.fetch_add(1, Ordering::SeqCst);
-                let written = naming::group(endpoint, 8000, &topics, want)
+                let written = naming::group(endpoint, &topics, want)
                     .await
                     .map_err(|failed| Halt(failed.error.error.message))?;
                 tokens.fetch_add(
@@ -265,7 +271,7 @@ async fn planted_topics_are_recovered_with_the_search_model() {
 async fn subjects(
     planted: &[Value],
     embedder: &Embedder,
-    endpoint: Option<&Endpoint<'_>>,
+    endpoint: Option<&To<'_>>,
     requests: &AtomicU64,
     tokens: &AtomicU64,
 ) -> (Vec<Value>, Vec<Value>, Vec<Value>) {
@@ -305,7 +311,7 @@ async fn subjects(
         |spellings: Vec<ToMerge>| async move {
             if let Some(endpoint) = endpoint {
                 requests.fetch_add(1, Ordering::SeqCst);
-                let written = super::merging::merge(endpoint, 8000, &spellings)
+                let written = super::merging::merge(endpoint, &spellings)
                     .await
                     .map_err(|failed| Halt(failed.error.error.message))?;
                 tokens.fetch_add(

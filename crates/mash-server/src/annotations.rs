@@ -53,14 +53,40 @@ pub(crate) struct Service {
     pub(crate) config: Arc<Annotation>,
     pub(crate) token: Arc<str>,
     pub(crate) pricing: Option<Pricing>,
+    /// Whether the model takes a `reasoning` parameter, where the service's
+    /// listing says; one listed without it is sent none.
+    pub(crate) reasons: Option<bool>,
 }
 
 impl Service {
     /// The service with its listed prices, read within the hour.
     pub(crate) async fn priced(mut self) -> Self {
         let config = &self.config;
-        self.pricing = pricing::cached(&config.base_url, &self.token, &config.model).await;
+        let listed = pricing::model_listed(&config.base_url, &self.token, &config.model).await;
+        self.pricing = listed.pricing;
+        self.reasons = listed.reasoning;
         self
+    }
+
+    /// Reasoning tokens a request may take, which its reply allowance and
+    /// every estimate count on: none for a model listed as taking none.
+    pub(crate) fn reasoning_tokens(&self) -> u32 {
+        if self.reasons == Some(false) {
+            0
+        } else {
+            self.config.reasoning_limit()
+        }
+    }
+
+    /// What requests ask of the model's reasoning: the configured effort or
+    /// budget, or nothing for a model listed as taking no reasoning, which
+    /// a service holding requests to every parameter would refuse.
+    pub(crate) fn reasoning(&self) -> mash_app::config::Reasoning {
+        if self.reasons == Some(false) {
+            mash_app::config::Reasoning::default()
+        } else {
+            self.config.reasoning()
+        }
     }
 }
 
@@ -113,6 +139,7 @@ impl Annotations {
                 config,
                 token,
                 pricing: None,
+                reasons: None,
             },
             limits,
         ))
@@ -158,16 +185,7 @@ async fn estimate(
     let selection = json(input)?;
     let (service, limits) = app.annotations.service(&identity.group_id)?;
     let service = service.priced().await;
-    let planned = plan::plan(
-        &app,
-        &identity,
-        &service.config,
-        &limits,
-        &selection,
-        service.pricing,
-        true,
-    )
-    .await?;
+    let planned = plan::plan(&app, &identity, &service, &limits, &selection, true).await?;
     Ok(Json(planned.estimate))
 }
 
