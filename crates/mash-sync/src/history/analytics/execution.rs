@@ -25,11 +25,37 @@ impl HistoryStore {
             .map(|(result, _)| result)
     }
 
+    /// As [`Self::analyze`], without counting how many selected chats have
+    /// the derived fields the query reads: for a service read that bounds
+    /// its own rows and is asked again and again, such as a graph node's
+    /// links, where counting the coverage would cost more than the read.
+    pub async fn analyze_uncovered(
+        &self,
+        identity: &Identity,
+        allowed_nodes: &[String],
+        request: &Query,
+    ) -> Result<ResultSet, AppError> {
+        self.analyze_with(identity, allowed_nodes, request, false)
+            .await
+            .map(|(result, _)| result)
+    }
+
     pub(super) async fn analyze_measured(
         &self,
         identity: &Identity,
         allowed_nodes: &[String],
         request: &Query,
+    ) -> Result<(ResultSet, super::BuilderTiming), AppError> {
+        self.analyze_with(identity, allowed_nodes, request, true)
+            .await
+    }
+
+    async fn analyze_with(
+        &self,
+        identity: &Identity,
+        allowed_nodes: &[String],
+        request: &Query,
+        covered: bool,
     ) -> Result<(ResultSet, super::BuilderTiming), AppError> {
         let started = Instant::now();
         request.validate()?;
@@ -52,7 +78,14 @@ impl HistoryStore {
                 let queue = waiting.elapsed().as_secs_f64() * 1000.0;
                 let executing = Instant::now();
                 let result = self
-                    .execute_analysis(&identity.group_id, nodes, &context, request, &checked)
+                    .execute_analysis(
+                        &identity.group_id,
+                        nodes,
+                        &context,
+                        request,
+                        &checked,
+                        covered,
+                    )
                     .await?;
                 Ok((
                     result,
@@ -77,6 +110,7 @@ impl HistoryStore {
         context: &serde_json::Value,
         request: &Query,
         checked: &super::sql::CheckedQuery,
+        covered: bool,
     ) -> Result<ResultSet, AppError> {
         let mut session = self
             .analytics_session(group, nodes, request.limits.timeout_ms)
@@ -98,13 +132,15 @@ impl HistoryStore {
         let columns = output::columns(statement.columns())?;
         let planner = provenance::hashed(transaction).await?;
         let mut provenance = provenance::read(transaction, group, context, request).await?;
-        provenance.coverage = super::derived_coverage::read(
-            transaction,
-            group,
-            context,
-            &super::derived_coverage::used(checked),
-        )
-        .await?;
+        if covered {
+            provenance.coverage = super::derived_coverage::read(
+                transaction,
+                group,
+                context,
+                &super::derived_coverage::used(checked),
+            )
+            .await?;
+        }
         let mut result = ResultSet {
             columns,
             rows: Vec::new(),
@@ -207,7 +243,14 @@ mod tests {
                 tables: std::collections::BTreeSet::new(),
             };
             let result = store
-                .execute_analysis(&identity.group_id, &nodes, &context, &request, &checked)
+                .execute_analysis(
+                    &identity.group_id,
+                    &nodes,
+                    &context,
+                    &request,
+                    &checked,
+                    true,
+                )
                 .await
                 .unwrap();
             assert_eq!(result.rows, vec![vec![Scalar::Text(expected.into())]]);

@@ -4,6 +4,7 @@
 //! scoped relations, so another group sees none of them and forgetting a
 //! chat removes its links.
 use super::*;
+use crate::shared::protocol::graph::{NodeKind, NodeRef};
 
 async fn subject_and_topic(
     store: &HistoryStore,
@@ -234,67 +235,146 @@ async fn postgres_graph_views_read_stored_links_scoped_and_forgotten() {
         .collect();
     assert!(fields.contains(&"references") && fields.contains(&"subjects"));
 
-    // The service's own reads: the subject's neighbourhood, capped at one
-    // chat with the total beyond, the subject itself, and a find by label.
-    let served = |sql: &str, parameters: Vec<(&str, Scalar)>| analytics::Query {
-        sql: sql.into(),
-        nodes: None,
-        selection: None,
-        parameters: parameters
-            .into_iter()
-            .map(|(name, value)| (name.to_owned(), value))
-            .collect(),
-        limits: analytics::Limits::default(),
+    // The service's own reads, built per node with its key bound: links
+    // capped at one per kind with the total beyond, labels and finds.
+    let served = |read: analytics::graph::Read| {
+        let store = &store;
+        let identity = &identity;
+        async move {
+            store
+                .analyze_uncovered(
+                    identity,
+                    std::slice::from_ref(&identity.node_id),
+                    &analytics::Query {
+                        sql: read.sql,
+                        nodes: None,
+                        selection: None,
+                        parameters: read.parameters,
+                        limits: analytics::Limits::default(),
+                    },
+                )
+                .await
+                .unwrap()
+                .rows
+        }
     };
-    let focus = || {
-        vec![
-            ("kind", text("subject")),
-            ("scope", text("")),
-            ("key", text(postgres)),
-        ]
+    let at = |kind: NodeKind, scope: &str, key: &str| NodeRef {
+        kind,
+        scope: scope.into(),
+        key: key.into(),
     };
-    let mut around = focus();
-    around.push(("limit", Scalar::Integer(1)));
-    let neighbours = store
-        .analyze(
-            &identity,
-            std::slice::from_ref(&identity.node_id),
-            &served(analytics::graph::NEIGHBOURHOOD, around),
-        )
-        .await
-        .unwrap();
-    assert_eq!(neighbours.rows.len(), 1);
-    let row = &neighbours.rows[0];
+    // relation, outward, kind, key and total of each link
+    let linked = |rows: Vec<Vec<Scalar>>| -> Vec<(Scalar, Scalar, Scalar, Scalar, Scalar)> {
+        rows.into_iter()
+            .map(|row| {
+                (
+                    row[0].clone(),
+                    row[2].clone(),
+                    row[3].clone(),
+                    row[5].clone(),
+                    row[10].clone(),
+                )
+            })
+            .collect()
+    };
+    let yes = Scalar::Boolean(true);
+    let no = Scalar::Boolean(false);
+    let subject = at(NodeKind::Subject, "", postgres);
+    // Capped at one of its two chats, whichever was named last.
+    let capped = linked(served(analytics::graph::links(&subject, 1)).await);
+    assert_eq!(capped.len(), 1);
     assert_eq!(
-        (&row[0], &row[2], &row[3], &row[9]),
-        (
-            &text("choice"),
-            &Scalar::Boolean(false),
-            &text("chat"),
-            &Scalar::Integer(2)
-        )
+        (&capped[0].0, &capped[0].1, &capped[0].2, &capped[0].4),
+        (&text("choice"), &no, &text("chat"), &Scalar::Integer(2))
     );
-    let itself = store
-        .analyze(
-            &identity,
-            std::slice::from_ref(&identity.node_id),
-            &served(analytics::graph::FOCUS, focus()),
-        )
-        .await
-        .unwrap();
-    assert_eq!(itself.rows[0][3], text("PostgreSQL"));
-    let found = store
-        .analyze(
-            &identity,
-            std::slice::from_ref(&identity.node_id),
-            &served(
-                &analytics::graph::find(&["$kind0".into()], 5),
-                vec![("text", text("postg")), ("kind0", text("subject"))],
+    let chat = at(NodeKind::Chat, &identity.node_id, "two");
+    let mut from_chat = linked(served(analytics::graph::links(&chat, 12)).await);
+    for link in &mut from_chat {
+        if link.0 == text("in_project") {
+            link.3 = text("project");
+        }
+    }
+    assert_eq!(
+        from_chat,
+        [
+            (
+                text("choice"),
+                yes.clone(),
+                text("subject"),
+                text(postgres),
+                Scalar::Integer(1)
             ),
-        )
-        .await
-        .unwrap();
-    assert_eq!(found.rows.len(), 1);
+            (
+                text("in_project"),
+                yes.clone(),
+                text("project"),
+                text("project"),
+                Scalar::Integer(1)
+            ),
+            (
+                text("in_topic"),
+                yes.clone(),
+                text("topic"),
+                text(BASE),
+                Scalar::Integer(1)
+            ),
+            (
+                text("references"),
+                yes.clone(),
+                text("pull_request"),
+                text("github.com/example/atlas#43"),
+                Scalar::Integer(1)
+            ),
+        ]
+    );
+    let pull = at(NodeKind::PullRequest, "", "github.com/example/atlas#43");
+    assert_eq!(
+        linked(served(analytics::graph::links(&pull, 12)).await).len(),
+        2
+    );
+    let base = at(NodeKind::Topic, "", BASE);
+    assert_eq!(
+        linked(served(analytics::graph::links(&base, 12)).await)
+            .into_iter()
+            .map(|link| (link.0, link.1, link.2))
+            .collect::<Vec<_>>(),
+        [
+            (text("in_topic"), no.clone(), text("chat")),
+            (text("in_topic"), no.clone(), text("chat")),
+            (text("within"), yes.clone(), text("topic")),
+        ]
+    );
+    let top = at(NodeKind::Topic, "", TOP);
+    assert_eq!(
+        linked(served(analytics::graph::links(&top, 12)).await)[0].3,
+        text(BASE)
+    );
+    let labels = served(
+        analytics::graph::labels(&[subject.clone(), chat.clone(), pull.clone(), base.clone()])
+            .unwrap(),
+    )
+    .await;
+    let mut named: Vec<(Scalar, Scalar)> = labels
+        .iter()
+        .map(|row| (row[0].clone(), row[3].clone()))
+        .collect();
+    named.sort_by_key(|pair| format!("{pair:?}"));
+    assert_eq!(
+        named,
+        [
+            (text("chat"), text("A chat")),
+            (text("pull_request"), text("github.com/example/atlas#43")),
+            (text("subject"), text("PostgreSQL")),
+            (text("topic"), text("Query plans")),
+        ]
+    );
+    let found = served(
+        analytics::graph::find("postg", &[NodeKind::Subject, NodeKind::PullRequest], 5).unwrap(),
+    )
+    .await;
+    assert_eq!(found.len(), 1);
+    let found = served(analytics::graph::find("ATLAS#43", &NodeKind::ALL, 5).unwrap()).await;
+    assert_eq!(found[0][0], text("pull_request"));
 
     // Another group reads none of them.
     let stranger = crate::history::node_identity("another-group", &identity.node_id);

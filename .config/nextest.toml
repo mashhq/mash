@@ -54,6 +54,12 @@ filter = 'test(=real_models::real_models_index_and_run_hybrid_search)'
 slow-timeout = { period = "60s", terminate-after = 3 }
 
 [[profile.default.overrides]]
+# About 1,800 chats and a hundred thousand messages written before the
+# graph explorer's reads are timed: a few minutes on a loaded machine.
+filter = 'test(=history::topics::tests::graph_volume::postgres_graph_reads_stay_fast_at_realistic_volume)'
+slow-timeout = { period = "60s", terminate-after = 10 }
+
+[[profile.default.overrides]]
 # The watcher rests 30 s between indexing passes (watch.rs REST), and these
 # tests need three or four passes, so they take 60 to 95 s by design. Killed
 # at 60 s they looked hung locally; CI's longer limits always let them pass.

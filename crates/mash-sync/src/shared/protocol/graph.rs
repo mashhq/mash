@@ -246,6 +246,10 @@ pub struct Request {
     /// Only these kinds of neighbour; all when absent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub kinds: Option<Vec<NodeKind>>,
+    /// Also count how many selected chats have the derived fields links
+    /// come from, which costs more than the links: ask once per start.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub coverage: bool,
 }
 
 impl Request {
@@ -265,7 +269,8 @@ pub struct Neighbourhood {
     pub edges: Vec<Edge>,
     /// Kinds of link with more neighbours than were shown.
     pub more: Vec<More>,
-    /// How many selected chats have the derived fields links come from.
+    /// How many selected chats have the derived fields links come from,
+    /// when asked for.
     pub coverage: Vec<FieldCoverage>,
 }
 
@@ -324,6 +329,7 @@ mod tests {
             scope: None,
             limit: Some(500),
             kinds: None,
+            coverage: false,
         };
         assert_eq!(request.limit(), MAX_LIMIT);
     }

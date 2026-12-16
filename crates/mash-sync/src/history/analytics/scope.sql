@@ -53,8 +53,15 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_data_references AS NOT MATERIALIZED (
     SELECT r.source_id,r.chat_id,r.message_id,r.kind,r.repository,r.key,r.relation,r.node_id AS node
     FROM mash_analytics_v1.references r JOIN mash_query_nodes n USING(group_id,node_id)
-    WHERE EXISTS (SELECT 1 FROM mash_query_selected_messages m
-                  WHERE (m.source_id,m.chat_id,m.id)=(r.source_id,r.chat_id,r.message_id))
+    -- With no selection every message is selected. With one, each
+    -- reference probes its own message by its stored key (group, machine,
+    -- id): written as a condition of the row rather than a join, so the
+    -- probe binds the key inside the authorized message view instead of
+    -- scanning every message of the machine for every reference.
+    WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
+           OR EXISTS (SELECT 1 FROM mash_query_selected_messages m
+                      WHERE (m.group_id,m.node_id,m.id)=(r.group_id,r.node_id,r.message_id)
+                        AND m.chat_id=r.chat_id))
 ), mash_query_data_chats AS NOT MATERIALIZED (
     SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via,c.project_key,c.project_name
     FROM mash_query_candidate_chats c
@@ -113,8 +120,9 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT e.source_id,e.record_id,e.revision,e.chat_id,e.message_id,e.quote
     FROM mash_analytics_v1.evidence e JOIN mash_query_nodes n USING(group_id,node_id)
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
-           OR EXISTS (SELECT 1 FROM mash_query_data_messages m
-                      WHERE (m.source_id,m.chat_id,m.id)=(e.source_id,e.chat_id,e.message_id)))
+           OR EXISTS (SELECT 1 FROM mash_query_selected_messages m
+                      WHERE (m.group_id,m.node_id,m.id)=(e.group_id,e.node_id,e.message_id)
+                        AND m.chat_id=e.chat_id))
 ), mash_query_data_memories AS NOT MATERIALIZED (
     SELECT r.source_id,r.id,r.kind,r.scope,r.revision,r.body,r.recorded_at,r.agent,r.machine,r.state,r.review
     FROM mash_analytics_v1.memories r JOIN mash_query_nodes n USING(group_id,node_id)
@@ -310,9 +318,10 @@ WITH mash_query_nodes AS MATERIALIZED (
              WHEN 0 THEN 'made' WHEN 1 THEN 'edited' WHEN 2 THEN 'read' ELSE 'mentioned' END,
            'chat',r.node,r.chat_id,r.kind,
            CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key,
-           r.source_id,r.chat_id,min(r.message_id),min(c.started_at),r.node
+           r.source_id,r.chat_id,min(r.message_id),NULL::timestamptz,r.node
+    -- Not joined to chats: a nested loop over every reference costs
+    -- seconds. Join chats on chat_id for a time.
     FROM mash_query_data_references r
-    JOIN mash_query_data_chats c ON (c.source_id,c.id)=(r.source_id,r.chat_id)
     GROUP BY r.node,r.source_id,r.chat_id,r.kind,
              CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key
     UNION ALL
@@ -368,9 +377,8 @@ WITH mash_query_nodes AS MATERIALIZED (
     SELECT r.kind,CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,
            r.key,r.key,
            CASE WHEN r.kind IN ('commit','file') THEN min(r.repository) END,NULL,
-           count(DISTINCT (r.source_id,r.chat_id))::bigint,NULL,max(c.started_at)
+           count(DISTINCT (r.source_id,r.chat_id))::bigint,NULL,NULL::timestamptz
     FROM mash_query_data_references r
-    JOIN mash_query_data_chats c ON (c.source_id,c.id)=(r.source_id,r.chat_id)
     GROUP BY r.kind,CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key
     UNION ALL
     SELECT 'memory',n.node_id,r.id,r.body,r.kind || ' ' || coalesce(r.effective_state,r.state),

@@ -1,45 +1,79 @@
-//! The graph explorer's reads over the `graph_edges` and `graph_nodes`
-//! views: one node's links, the node itself, and nodes found by label. The
-//! service runs them through the analytics reader like any query; they live
-//! here beside the views so their PostgreSQL tests run them as served.
+//! The graph explorer's reads, built by the service for one node at a time:
+//! its links ([`links`]), the labels of the nodes they reach ([`labels`])
+//! and nodes found by label ([`find`]). Each reads the scoped relations
+//! (`chats`, `references`, `chapter_notes`, ...) with the node's key bound
+//! in the relation it filters, so PostgreSQL reads that node's rows by
+//! their keys rather than the whole history; the `graph_edges` and
+//! `graph_nodes` views describe the same links for agents' own SQL. They run
+//! through the analytics reader like any query, so the group, the machines,
+//! the selection and forgetting apply alike, and their PostgreSQL tests run
+//! them as served.
+use super::Scalar;
+use crate::shared::protocol::graph::{NodeKind, NodeRef};
+use std::collections::BTreeMap;
 
-/// The focus's links, each neighbour's columns from `graph_nodes`, at most
-/// `$limit` per kind of link, direction and kind of neighbour, latest first.
-pub const NEIGHBOURHOOD: &str = "
-WITH sided AS (
-    SELECT relation,detail,true AS outward,to_kind AS kind,to_scope AS scope,to_key AS key,
-           node,chat_id,message_id,at
-    FROM graph_edges WHERE from_kind=$kind AND from_scope=$scope AND from_key=$key
-    UNION ALL
-    SELECT relation,detail,false,from_kind,from_scope,from_key,node,chat_id,message_id,at
-    FROM graph_edges WHERE to_kind=$kind AND to_scope=$scope AND to_key=$key
-), ranked AS (
-    SELECT s.*,
-           row_number() OVER (PARTITION BY relation,kind,outward ORDER BY at DESC NULLS LAST,scope,key) AS rank,
-           count(*) OVER (PARTITION BY relation,kind,outward) AS total
-    FROM sided s
-)
-SELECT r.relation,r.detail,r.outward,r.kind,r.scope,r.key,r.node,r.chat_id,r.message_id,r.total,
-       n.label,n.detail AS node_detail,n.level,n.chats,n.friction,
-       (extract(epoch FROM n.at)*1000)::bigint AS node_at
-FROM ranked r LEFT JOIN graph_nodes n ON (n.kind,n.scope,n.key)=(r.kind,r.scope,r.key)
-WHERE r.rank <= $limit
-ORDER BY r.relation,r.kind,r.outward,r.rank";
+mod find;
+mod labels;
+mod links;
+pub use find::find;
+pub use labels::labels;
+pub use links::links;
 
-pub const FOCUS: &str = "
-SELECT kind,scope,key,label,detail,level,chats,friction,(extract(epoch FROM at)*1000)::bigint AS at
-FROM graph_nodes WHERE kind=$kind AND scope=$scope AND key=$key LIMIT 1";
+/// A statement and the values its `$names` bind.
+pub struct Read {
+    pub sql: String,
+    pub parameters: BTreeMap<String, Scalar>,
+}
 
-/// Nodes of the kinds named by the parameters `names` (`$kind0`, ...) whose
-/// label contains `$text`, lower-cased, those under the most chats first.
-pub fn find(names: &[String], limit: u32) -> String {
-    format!(
-        "SELECT kind,scope,key,label,detail,level,chats,friction,
-                (extract(epoch FROM at)*1000)::bigint AS at
-         FROM graph_nodes
-         WHERE kind IN ({}) AND label IS NOT NULL AND position($text IN lower(label)) > 0
-         ORDER BY chats DESC NULLS LAST,at DESC NULLS LAST,kind,scope,key
-         LIMIT {limit}",
-        names.join(",")
+/// The repository a commit or file is scoped by, and none for the rest, as
+/// the expression over a `references` row named `r`.
+const REFERENCE_SCOPE: &str =
+    "CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END";
+
+/// The strongest way a chat touched a reference: made, edited, read, mentioned.
+const STRONGEST: &str = "CASE min(CASE r.relation WHEN 'made' THEN 0 WHEN 'edited' THEN 1 \
+     WHEN 'read' THEN 2 ELSE 3 END) WHEN 0 THEN 'made' WHEN 1 THEN 'edited' WHEN 2 THEN 'read' \
+     ELSE 'mentioned' END";
+
+const fn is_reference(kind: NodeKind) -> bool {
+    matches!(
+        kind,
+        NodeKind::PullRequest | NodeKind::Issue | NodeKind::Commit | NodeKind::File
     )
 }
+
+/// Binds values under fresh names, `$v0`, `$v1`, ...
+#[derive(Default)]
+struct Binder {
+    parameters: BTreeMap<String, Scalar>,
+}
+
+impl Binder {
+    fn text(&mut self, value: &str) -> String {
+        let name = format!("v{}", self.parameters.len());
+        self.parameters
+            .insert(name.clone(), Scalar::Text(value.into()));
+        format!("${name}")
+    }
+
+    fn integer(&mut self, value: i64) -> String {
+        let name = format!("v{}", self.parameters.len());
+        self.parameters.insert(name.clone(), Scalar::Integer(value));
+        format!("${name}")
+    }
+
+    fn read(self, sql: String) -> Read {
+        Read {
+            sql,
+            parameters: self.parameters,
+        }
+    }
+}
+
+/// Every node in `nodes` of `kind`.
+fn of(nodes: &[NodeRef], kind: NodeKind) -> Vec<&NodeRef> {
+    nodes.iter().filter(|node| node.kind == kind).collect()
+}
+
+#[cfg(test)]
+mod tests;
