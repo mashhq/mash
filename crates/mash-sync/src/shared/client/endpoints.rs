@@ -24,14 +24,12 @@ pub enum Endpoint {
     Catalog,
     ChatPage,
     Chapters,
-    ChapterNames,
     AnnotationEstimate,
     AnnotationStart,
     AnnotationStatus,
     AnnotationCancel,
     AnnotationChat,
     AnnotationCorrect,
-    AnnotationSummarize,
     AnnotationBackground,
     AnnotationBackgroundEstimate,
     AnnotationBackgroundChange,
@@ -101,14 +99,12 @@ impl Endpoint {
             Self::Catalog => "catalog",
             Self::ChatPage => "chat",
             Self::Chapters => "chapters",
-            Self::ChapterNames => "chapters/names",
             Self::AnnotationEstimate => "annotations/estimate",
             Self::AnnotationStart => "annotations/runs",
             Self::AnnotationStatus => "annotations/runs/status",
             Self::AnnotationCancel => "annotations/runs/cancel",
             Self::AnnotationChat => "annotations/chat",
             Self::AnnotationCorrect => "annotations/correct",
-            Self::AnnotationSummarize => "annotations/summarize",
             Self::AnnotationBackground => "annotations/background",
             Self::AnnotationBackgroundEstimate => "annotations/background/estimate",
             Self::AnnotationBackgroundChange => "annotations/background/change",
@@ -162,10 +158,6 @@ impl Endpoint {
                 | Self::AnalyticsBuilderQuery
         ) {
             Duration::from_secs(125)
-        } else if matches!(self, Self::AnnotationSummarize) {
-            // Every chapter of one chat is noted, one request at a time,
-            // then the chat: each request has three minutes.
-            Duration::from_mins(30)
         } else if matches!(
             self,
             Self::AnnotationEstimate | Self::AnnotationStart | Self::AnnotationBackgroundEstimate
@@ -191,7 +183,6 @@ impl Endpoint {
                 | Self::Coverage
                 | Self::RecordMutate
                 | Self::RecordReview
-                | Self::ChapterNames
                 | Self::AnnotationStatus
                 | Self::AnnotationCancel
                 | Self::AnnotationChat

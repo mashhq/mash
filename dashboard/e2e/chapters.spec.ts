@@ -113,64 +113,112 @@ test("a chat without chapters shows no list", async ({ page }) => {
   await expect(page.getByText("Where it moved on")).toHaveCount(0);
 });
 
-test("Summarize has Mashy name the chapters, once pressed", async ({ page }) => {
-  await route(page, "**/api/assistant?**", (r) =>
-    r.fulfill({ json: { enabled: true, model: "fixture/model" } }),
+test("Summarize shows the annotation estimate, and the run's names appear when it ends", async ({
+  page,
+}) => {
+  let started = false;
+  const sent: string[] = [];
+  const run = (state: string) => ({
+    id: "run-1",
+    state,
+    annotator: "chat_facets",
+    annotator_version: 1,
+    model: "fixture/model",
+    service: "models.example.com",
+    started_at: Date.now(),
+    planned: 1,
+    done: state === "running" ? 0 : 1,
+    failed: 0,
+    excluded: 0,
+    chapters_planned: 3,
+    chapters_done: state === "running" ? 0 : 3,
+    estimated_input_tokens: 9_000,
+    estimated_output_tokens: 2_000,
+    input_tokens: 0,
+    output_tokens: 0,
+  });
+  await route(page, "**/api/annotations/run**", (r) =>
+    r.fulfill({ json: started ? { enabled: true, run: run("finished") } : { enabled: true } }),
   );
-  const asked: unknown[] = [];
-  await route(page, "**/api/chapters/summarize", (r) => {
-    asked.push(r.request().postDataJSON());
-    if (asked.length === 1) {
-      return r.fulfill({
-        status: 400,
-        json: {
-          error: {
-            kind: "configuration",
-            message: "The model request failed. It was not retried.",
-            retryable: false,
-          },
-        },
-      });
-    }
-    const titles = ["Fixing sign-out", "Moving the mobile app", "Checking the release"];
-    return r.fulfill({
+  await route(page, "**/api/annotations/estimate", (r) => {
+    sent.push("estimate");
+    r.fulfill({
+      json: {
+        token: "estimate-1",
+        annotator: "chat_facets",
+        annotator_version: 1,
+        model: "fixture/model",
+        service: "models.example.com",
+        selected: 1,
+        to_annotate: 1,
+        current: 0,
+        failed_before: 0,
+        excluded: 0,
+        input_tokens: 9_000,
+        output_tokens: 2_000,
+        chapters: 3,
+        chapters_kept: 0,
+        note_input_tokens: 0,
+        note_output_tokens: 0,
+        cost_usd: 0.004,
+        run_limit: 200,
+        month_used: 0,
+      },
+    });
+  });
+  await route(page, "**/api/annotations/start", (r) => {
+    sent.push("start");
+    started = true;
+    r.fulfill({ json: { enabled: true, run: run("running") } });
+  });
+  const titles = ["Fixing sign-out", "Moving the mobile app", "Checking the release"];
+  await route(page, "**/api/chapters?**", (r) =>
+    r.fulfill({
       json: {
         chat_id: "long",
         unit: "turns",
         basis: "similarity",
-        summary:
-          "Fixed sign-out, moved the mobile app onto the same tokens and checked the release.",
+        ...(started
+          ? {
+              summary:
+                "Fixed sign-out, moved the mobile app onto the same tokens and checked the release.",
+            }
+          : {}),
         chapters: [
           chapter(0, 99, "why does sign-out fail on the second device"),
           chapter(100, 219, "now move the mobile app onto the same tokens"),
           chapter(220, 299, "check the release workflow before tagging"),
-        ].map((entry, index) => ({
-          ...entry,
-          title: titles[index],
-          description: `What happened in part ${index + 1}.`,
-        })),
+        ].map((entry, index) =>
+          started
+            ? { ...entry, title: titles[index], description: `What happened in part ${index + 1}.` }
+            : entry,
+        ),
       },
-    });
-  });
+    }),
+  );
   await page.goto("/#/chat/long");
-  const press = page.getByRole("button", { name: "Summarize" });
+  const press = page
+    .getByRole("heading", { name: /Where it moved on/ })
+    .getByRole("button", { name: "Summarize" });
   await expect(press).toBeVisible();
-  expect(asked).toHaveLength(0);
   await press.click();
-  // A failure keeps nothing and is never retried by the page.
-  await expect(page.getByRole("alert").filter({ hasText: "It was not retried." })).toBeVisible();
-  expect(asked).toEqual([{ id: "long", node: "local" }]);
-  await press.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("models.example.com");
+  // Nothing is sent to a model until the estimate is confirmed.
+  expect(sent).toEqual(["estimate"]);
+  await dialog.getByRole("button", { name: "Annotate 1 chat" }).click();
+  await expect(dialog).toHaveCount(0);
+  expect(sent).toEqual(["estimate", "start"]);
   await expect(page.getByText("Fixed sign-out, moved the mobile app")).toBeVisible();
   const list = page.getByRole("list").filter({ hasText: "Fixing sign-out" });
   await expect(list.getByRole("button").nth(1)).toContainText("Moving the mobile app");
   await expect(list.getByRole("button").nth(1)).toContainText("What happened in part 2.");
   await expect(list.getByRole("button").nth(1)).toContainText("Dec 9, 14:40 · 60 turns");
   await expect(press).toHaveCount(0);
-  expect(asked).toHaveLength(2);
 });
 
-test("without Mashy no Summarize is offered", async ({ page }) => {
+test("without the service's annotation no Summarize is offered", async ({ page }) => {
+  await route(page, "**/api/annotations/run**", (r) => r.fulfill({ json: { enabled: false } }));
   await page.goto("/#/chat/long");
   await expect(page.getByRole("list").filter({ hasText: "50 turns" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Summarize" })).toHaveCount(0);

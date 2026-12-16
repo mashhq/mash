@@ -323,8 +323,8 @@ const storyDescriptions: Readonly<Record<string, string>> = {
 };
 
 /**
- * A long chat's chapters; `titled` adds what Mashy writes when the reader
- * presses Summarize: a name and a line for each, and a summary of the chat.
+ * A long chat's chapters; `titled` adds what an annotation run writes when
+ * the reader presses Summarize: a name and a line for each, and a summary.
  */
 export function storyChapters(titled = false): ChatChapters {
   const start = Date.UTC(2026, 11, 9, 13, 20);

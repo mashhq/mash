@@ -142,7 +142,7 @@ export interface MatchedChapter {
   readonly number: number;
   readonly count: number;
   readonly startedMs?: number;
-  /** The name Mashy wrote when the person pressed Summarize. */
+  /** The name written when the chat was annotated. */
   readonly title?: string;
 }
 

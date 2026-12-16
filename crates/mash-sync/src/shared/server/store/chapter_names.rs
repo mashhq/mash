@@ -1,4 +1,4 @@
-//! The summary and chapter names a dashboard keeps for a chat after Mashy
+//! The summary and chapter names an older dashboard sends for a chat after Mashy
 //! wrote them. The service checks them again, as untrusted text, and keeps
 //! them only for the chapters it finds now: a name goes with the boundaries
 //! of its chapter and the summary with all of them, so they are served while

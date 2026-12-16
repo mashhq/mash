@@ -1,5 +1,6 @@
-//! The summary and chapter names Mashy writes when the person presses
-//! Summarize, and the checks every writer and the service apply to them. A
+//! The summary and chapter names a model writes for a chat (the service's
+//! annotator, or Mashy for an older dashboard's Summarize), and the checks
+//! every writer and the service apply to them. A
 //! name belongs to a chapter by its boundaries (first message, last ordinal
 //! and size), and the summary to every chapter's boundaries at once, so a
 //! chat that grows keeps the names of the chapters that did not change.

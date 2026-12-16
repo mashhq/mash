@@ -20748,26 +20748,6 @@
         ],
         "type": "object"
       },
-      "SummarizeRequest": {
-        "additionalProperties": false,
-        "description": "The chat to summarize.",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "node": {
-            "default": null,
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "id"
-        ],
-        "type": "object"
-      },
       "Summary": {
         "properties": {
           "attention": {
@@ -23117,75 +23097,6 @@
           }
         },
         "summary": "The places one chat moved on."
-      }
-    },
-    "/api/chapters/summarize": {
-      "post": {
-        "operationId": "postApiChaptersSummarize",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/SummarizeRequest"
-              }
-            }
-          },
-          "description": "The chat to summarize.",
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ChatChapters"
-                }
-              }
-            },
-            "description": "The places a chat moved on. Not a table of contents: about half of the\nplaces a careful reader would mark are found, and nearly every one found\nis one such a reader marks too. Empty for a chat under twelve turns, or\none whose conversation never clearly moved on."
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Write the chat's summary and a title and one-line description for each of its chapters, and keep them; answers with the chapters as they are then. Where the service annotates for the group, its annotation of this chat writes them from the chapters' notes; otherwise Mashy writes them from the chapter excerpts in one request, one correction, never retried. Needs Mashy on or the service's annotation."
       }
     },
     "/api/chat": {

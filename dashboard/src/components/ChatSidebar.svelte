@@ -23,9 +23,8 @@ import {
   Refused,
   runStatus,
 } from "../lib/annotations";
-import { assistantOptions } from "../lib/assistant";
 import { whenLabel } from "../lib/browse";
-import { chapterAt, chatChapters, type Summarizing, summarize } from "../lib/chapters";
+import { chapterAt, chatChapters } from "../lib/chapters";
 import { homeTimeZoneOptions } from "../lib/homeTimeZone";
 import { concerns, onChange } from "../lib/live";
 import { plainTitle } from "../lib/markdown";
@@ -149,32 +148,7 @@ async function oncorrect(correction: Correction): Promise<void> {
   }
 }
 const timeZone = createQuery(() => homeTimeZoneOptions);
-// Summarize is offered where Mashy is set up or the service annotates for
-// the group (it then writes the chat's notes too); it runs when pressed.
-const assistant = createQuery(() => assistantOptions);
 const queries = useQueryClient();
-let pressed = $state<{ chat: string; state: Summarizing } | undefined>();
-const summarizing = $derived<Summarizing | undefined>(
-  assistant.data?.enabled || annotating.data?.enabled
-    ? pressed?.chat === `${machine}/${id}`
-      ? pressed.state
-      : { state: "idle" }
-    : undefined,
-);
-async function onsummarize() {
-  const key = `${machine}/${id}`;
-  const query = ["chapters", id, chat?.machine];
-  pressed = { chat: key, state: { state: "busy" } };
-  try {
-    queries.setQueryData(query, await summarize(id, chat?.machine ?? machine));
-    pressed = { chat: key, state: { state: "idle" } };
-    // The service may have written the chat's notes with its summary.
-    void annotation.refetch();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    pressed = { chat: key, state: { state: "failed", message } };
-  }
-}
 $effect(() => {
   const [chatId, from] = [id, machine];
   return onChange((change) => {
@@ -216,11 +190,12 @@ const projectSessions = $derived.by(() => {
     </div>
   {/if}
   {#if chapters.data?.chapters.length}
-    <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} {summarizing} {onsummarize} onchapter={onprompt} />
+    <ChatChapters chapters={chapters.data} current={chapterAt(chapters.data.chapters, currentOrdinal)} timeZone={timeZone.data} summarize={annotating.data?.enabled && chat ? summarize : undefined} onchapter={onprompt} />
   {/if}
   <ChatAnnotation annotation={annotation.data?.annotation} topics={annotation.data?.topics} subjects={annotation.data?.subjects} messageHref={(message) => chatHref(id, machine, message)} action={annotating.data?.enabled && chat ? annotate : undefined} oncorrect={settings.data?.editable ? (correction) => void oncorrect(correction) : undefined} {correcting} failure={correctionFailure} />
   {#if settings.data?.editable && chat}<LeaveOutChat {id} node={chat.machine ?? machine} />{/if}
   {#snippet annotate()}<AnnotateControl compact target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
+  {#snippet summarize()}<AnnotateControl compact label="Summarize" target={{ chats: [{ id, node: chat?.machine ?? machine }] }} />{/snippet}
   <ChatReferences items={referenced} truncated={references.data?.truncated ?? false} messageHref={(message) => chatHref(id, machine, message)} />
   <ChatRecalled records={recalled.data?.records ?? []} started={chat?.createdMs} back={chatHref(id, machine)} />
   {#if prompts.length >= 2}

@@ -372,7 +372,8 @@ and otherwise records a chat's failure and goes on. Keeps lock the chat's
 row (`annotations::lock_chat`, `FOR SHARE`), not the machine, so ingestion
 of a large source elsewhere does not hold them up. `POST
 /v1/annotations/summarize` is a run of one chat without an estimate token,
-for Summarize. Background annotation (`annotations/background.rs`) is a
+which older dashboards sent for Summarize; current ones start
+Summarize as an ordinary run against its estimate. Background annotation (`annotations/background.rs`) is a
 loop per opted-in group that sends small runs (`requested_by = schedule`,
 `concurrency × 4` chats) of chats from `background_candidates`: quiet for
 `idle_minutes` (last session end, else `updated_at`), without this

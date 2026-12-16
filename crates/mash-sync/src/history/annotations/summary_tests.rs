@@ -79,13 +79,26 @@ async fn postgres_a_cited_summary_is_kept_replaced_and_forgotten_with_its_chat()
             .unwrap()
     );
     store.forget(&identity, "chat").await.unwrap();
-    let left: i64 = sqlx::query_scalar(
-        "SELECT count(*) FROM mash.chapter_summary_sentences WHERE group_id=$1 AND node_id=$2",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .fetch_one(&store.pool)
-    .await
-    .unwrap();
-    assert_eq!(left, 0);
+    for (table, count) in [
+        (
+            "sentences",
+            "SELECT count(*) FROM mash.chapter_summary_sentences WHERE group_id=$1 AND node_id=$2",
+        ),
+        (
+            "summaries",
+            "SELECT count(*) FROM mash.chapter_summaries WHERE group_id=$1 AND node_id=$2",
+        ),
+        (
+            "names",
+            "SELECT count(*) FROM mash.chapter_names WHERE group_id=$1 AND node_id=$2",
+        ),
+    ] {
+        let left: i64 = sqlx::query_scalar(count)
+            .bind(&identity.group_id)
+            .bind(&identity.node_id)
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        assert_eq!(left, 0, "{table}");
+    }
 }

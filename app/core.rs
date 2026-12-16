@@ -381,9 +381,6 @@ async fn dispatch(
         Operation::Chapters { chat_id, node } => inspection::chapters(configuration, chat_id, node)
             .await
             .map(Response::Chapters),
-        Operation::KeepChapterNames(names) => inspection::keep_chapter_names(configuration, names)
-            .await
-            .map(Response::Chapters),
         Operation::Questions(action) => questions::actions::execute(configuration, *action)
             .await
             .map(|outcome| Response::Questions(Box::new(outcome))),

@@ -24,9 +24,6 @@ pub enum Request {
     Chat(ChatRequest),
     /// The person's correction, from the dashboard.
     Correct(Correct),
-    /// Summarize one chat through both passes, when the person pressed
-    /// Summarize and the service annotates for the group.
-    Summarize(ChatRequest),
     /// Background annotation: its state, queue and spend.
     Background,
     /// What approving background annotation's version would mean.
@@ -43,11 +40,7 @@ impl Request {
     pub const fn writes(&self) -> bool {
         matches!(
             self,
-            Self::Start(_)
-                | Self::Cancel(_)
-                | Self::Correct(_)
-                | Self::Summarize(_)
-                | Self::BackgroundChange(_)
+            Self::Start(_) | Self::Cancel(_) | Self::Correct(_) | Self::BackgroundChange(_)
         )
     }
 }
@@ -60,7 +53,6 @@ pub enum Response {
     Run(RunStatus),
     Chat(ChatAnnotation),
     Corrected(Corrected),
-    Chapters(crate::shared::protocol::chapters::ChatChapters),
     Background(Box<background::Status>),
     BackgroundEstimate(background::Estimate),
     Topics(crate::shared::protocol::topics::Topics),
@@ -84,16 +76,6 @@ pub(super) async fn execute(
                 Some(chat.node_id).filter(|node| !node.is_empty()),
             )?;
             Response::Chat(masked(configuration, service::chat(server, &chat).await?))
-        }
-        Request::Summarize(mut chat) => {
-            chat.node_id = source_node(
-                configuration,
-                Some(chat.node_id).filter(|node| !node.is_empty()),
-            )?;
-            Response::Chapters(super::inspection::chapters::masked(
-                configuration,
-                service::summarize(server, &chat).await?,
-            ))
         }
         Request::Background => Response::Background(Box::new(masked_background(
             configuration,

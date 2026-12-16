@@ -3,24 +3,22 @@
 // sits in the chat (when it started and how long it is), with the request
 // that opened it quoted beneath as what the person typed. Not a table of
 // contents: about half of the places a reader would mark are found, so the
-// list says where the conversation moved on rather than outlining it. When
-// Mashy is set up the reader may press Summarize: Mashy then writes a
-// summary, shown above the list, and a name and one line for each chapter,
-// which head its entry with its place beneath. Nothing is named without
-// that press.
+// list says where the conversation moved on rather than outlining it. Where
+// the service annotates for the group the reader may press Summarize, which
+// shows the annotation estimate first; the run that follows writes a summary,
+// shown above the list, and a name and one line for each chapter, which head
+// its entry with its place beneath. Nothing is named without that run.
 import SignpostIcon from "phosphor-svelte/lib/SignpostIcon";
-import SparkleIcon from "phosphor-svelte/lib/SparkleIcon";
-import WarningIcon from "phosphor-svelte/lib/WarningIcon";
+import type { Snippet } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { type ChatChapters, chapterPlace, type Summarizing, unsummarized } from "../lib/chapters";
+import { type ChatChapters, chapterPlace, unsummarized } from "../lib/chapters";
 import MoreDetails from "./MoreDetails.svelte";
 
 let {
   chapters,
   current,
   timeZone,
-  summarizing,
-  onsummarize,
+  summarize,
   onchapter,
 }: {
   chapters: ChatChapters;
@@ -28,25 +26,16 @@ let {
   current: number;
   /** The home time zone chapters' start times are told in. */
   timeZone: string | undefined;
-  /** How pressing Summarize stands; absent without Mashy, which hides it. */
-  summarizing?: Summarizing | undefined;
-  onsummarize?: () => void;
+  /** The control that summarizes the chat, where the service annotates for the group. */
+  summarize?: Snippet | undefined;
   onchapter: (message: string) => void;
 } = $props();
-const offered = $derived(
-  summarizing !== undefined && summarizing.state !== "busy" && unsummarized(chapters),
-);
 </script>
 
 <div class="chapters">
-  <h2 class="cs-h"><span><Icon icon={SignpostIcon} size={14} />Where it moved on</span>{#if offered}<button class="btn sm" type="button" onclick={onsummarize}><Icon icon={SparkleIcon} size={13} />Summarize</button>{/if}</h2>
-  {#if summarizing?.state === "busy"}
-    <p class="note" role="status"><span class="spark"><Icon icon={SparkleIcon} size={13} /></span>Mashy is summarizing this chat…</p>
-  {:else if summarizing?.state === "failed"}
-    <p class="note" role="alert"><Icon icon={WarningIcon} size={13} state="strong" />{summarizing.message}</p>
-  {/if}
+  <h2 class="cs-h"><span><Icon icon={SignpostIcon} size={14} />Where it moved on</span>{#if summarize && unsummarized(chapters)}{@render summarize()}{/if}</h2>
   {#if chapters.summary}
-    <div class="summary"><MoreDetails label="Summary by Mashy" open><p>{chapters.summary}</p></MoreDetails></div>
+    <div class="summary"><MoreDetails label="Summary" open><p>{chapters.summary}</p></MoreDetails></div>
   {/if}
   <ol>
     {#each chapters.chapters as chapter, index (chapter.messageId)}
@@ -84,30 +73,6 @@ const offered = $derived(
     flex-shrink: 0;
     align-items: center;
     gap: 7px;
-  }
-  .note {
-    display: flex;
-    align-items: flex-start;
-    gap: 6px;
-    margin: 0;
-    padding: 0 8px;
-    font-size: 12px;
-    line-height: 1.45;
-    color: var(--text-muted);
-  }
-  .spark {
-    display: inline-flex;
-    animation: breathe 2.4s ease-in-out infinite;
-  }
-  @keyframes breathe {
-    50% {
-      opacity: 0.35;
-    }
-  }
-  @media (prefers-reduced-motion: reduce) {
-    .spark {
-      animation: none;
-    }
   }
   .summary {
     padding: 0 8px;

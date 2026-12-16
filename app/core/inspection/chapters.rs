@@ -1,6 +1,6 @@
 //! A chat's chapters, read from the service and masked for this machine.
 use super::{required_shared, source_node};
-use crate::shared::protocol::chapters::{ChapterNames, Chapters, ChatChapters};
+use crate::shared::protocol::chapters::{Chapters, ChatChapters};
 use crate::{AppError, config::ResolvedConfig, shared};
 
 pub(in crate::core) async fn chapters(
@@ -10,20 +10,6 @@ pub(in crate::core) async fn chapters(
 ) -> Result<ChatChapters, AppError> {
     let node = source_node(configuration, node)?;
     read(configuration, node, chat_id).await
-}
-
-/// Keep the summary and chapter names Mashy wrote, and answer with the
-/// chapters as the service now serves them.
-pub(in crate::core) async fn keep_chapter_names(
-    configuration: &ResolvedConfig,
-    mut names: ChapterNames,
-) -> Result<ChatChapters, AppError> {
-    names.node_id = source_node(
-        configuration,
-        Some(names.node_id).filter(|node| !node.is_empty()),
-    )?;
-    let found = shared::keep_chapter_names(required_shared(configuration)?, &names).await?;
-    Ok(masked(configuration, found))
 }
 
 pub(super) async fn read(
@@ -40,10 +26,7 @@ pub(super) async fn read(
 }
 
 /// Every text the chapters carry, masked for this machine.
-pub(in crate::core) fn masked(
-    configuration: &ResolvedConfig,
-    mut found: ChatChapters,
-) -> ChatChapters {
+fn masked(configuration: &ResolvedConfig, mut found: ChatChapters) -> ChatChapters {
     let output = configuration.redaction.output();
     if let Some(summary) = &mut found.summary {
         *summary = output.text(summary);

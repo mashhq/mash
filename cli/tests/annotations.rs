@@ -117,7 +117,7 @@ pub(super) fn history(path: &std::path::Path) {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 #[ignore = "requires disposable PostgreSQL and Qdrant"]
 #[expect(clippy::too_many_lines, reason = "one run through the relay, in order")]
-async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_summarize() {
+async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() {
     let directory = tempfile::tempdir().unwrap();
     let base = model().await;
     let service =
@@ -256,16 +256,15 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_summarize
     .await
     .unwrap();
     assert_eq!(stale.status(), reqwest::StatusCode::CONFLICT);
-    // Summarize reads what the run wrote: the chapters carry its titles.
-    let summarized: Value = post(
-        "/api/chapters/summarize",
-        json!({"id": "thread", "node": node}),
-    )
-    .await
-    .unwrap()
-    .json()
-    .await
-    .unwrap();
+    // The run summarized the chat: its chapters carry the titles it wrote.
+    let summarized: Value = client
+        .get(format!("{url}/api/chapters?id=thread&node={node}"))
+        .send()
+        .await
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
     assert_eq!(
         summarized["chapters"][0]["title"], "Fixture part 1",
         "{summarized}"

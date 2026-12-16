@@ -116,8 +116,6 @@ pub enum Operation {
         chat_id: String,
         node: Option<String>,
     },
-    /// Keep the summary and chapter names Mashy wrote for a chat.
-    KeepChapterNames(crate::shared::protocol::chapters::ChapterNames),
     /// Annotation through the service: estimate, run, progress, a chat's.
     Annotations(super::annotations::Request),
     /// The graph explorer's reads: a node's links, or nodes by label.

@@ -243,20 +243,18 @@ model, and catches about half of the places a careful reader would mark.
 Chats of fewer than twelve turns have none. Until a chat's search vectors are
 indexed, only long pauses divide it.
 
-With [Mashy](mashy.md) set up, or the Mash service
-[annotating chats](insights.md#annotate-chats), **Summarize** beside the list
-names the chapters: a one-paragraph summary of the chat, shown above the list
-(collapse it with **Summary by Mashy**), and a short title and one line for
-each chapter, which head its entry with its place beneath. Where the service
-annotates, Summarize has it note each chapter and write the chat's notes too,
-and an annotation run you start names the chapters of the chats it covers;
-otherwise Mashy names them from chapter excerpts. A title only ever comes from
+Where the Mash service [annotates chats](insights.md#annotate-chats),
+**Summarize** beside the list names the chapters. It shows what annotating
+that one chat would send and cost, and only your confirmation starts the run:
+the service notes each chapter and writes the chat's notes, a one-paragraph
+summary of the chat, shown above the list (collapse it with **Summary**), and
+a short title and one line for each chapter, which head its entry with its
+place beneath. Any annotation run that covers the chat names its chapters
+too, and when the run ends the list shows them. A title only ever comes from
 a model that read the chapter. Later visits show what was written at once.
 When the chat grows, the summary and the names of chapters that changed go
-away until you press **Summarize** again, which redoes only those. If the
-answer doesn't pass Mash's checks after one correction, nothing is kept and
-the list says why; pressing again sends a new request.
-[What Summarize sends](mashy.md#what-mashy-sends)
+away until the chat is annotated again. Without annotation, Summarize isn't
+offered. [Summarize a chat](mashy.md#summarize-a-chat)
 
 **In this chat**, below the chapters, sums up in one line the pull requests,
 issues, commits and files the chat touched, for example

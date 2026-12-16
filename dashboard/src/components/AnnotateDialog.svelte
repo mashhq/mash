@@ -42,7 +42,7 @@ const refused = $derived(estimate ? blocked(estimate) : undefined);
 <Dialog.Root bind:open>
   <Dialog.Content class="h-fit w-[min(520px,94vw)] p-5" aria-describedby={undefined}>
     <Dialog.Title>Annotate chats</Dialog.Title>
-    <p class="an-q">For each chat, a model notes its goal, how it ended, where it got stuck and the choices you made, each citing the message it rests on.</p>
+    <p class="an-q">For each chat, a model notes its goal, how it ended, where it got stuck and the choices you made, each citing the message it rests on, and from those notes writes a summary of a chat with chapters and a name for each chapter.</p>
     {#if estimating.state === "loading"}
       <p class="an-q" role="status">Estimating…</p>
     {:else if estimating.state === "failed"}

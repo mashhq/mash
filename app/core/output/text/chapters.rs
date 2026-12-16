@@ -1,13 +1,13 @@
 //! A chat's chapters as `view` lists them: one line each, with the message
 //! range to read and the person's opening request quoted, and the summary
-//! and names Mashy wrote when the person pressed Summarize.
+//! and names written when the chat was annotated.
 use super::{line, safe, time};
 use crate::search_results::MatchChapter;
 use crate::shared::protocol::chapters::{ChapterBasis, ChapterUnit, ChatChapters};
 
 /// The chapter a search match falls in, when the service held its chat's
-/// chapters: its position, start and first message, and the name Mashy
-/// wrote for it if the person pressed Summarize.
+/// chapters: its position, start and first message, and the name written
+/// for it when the chat was annotated.
 pub(super) fn placed(out: &mut String, value: Option<&MatchChapter>) {
     let Some(value) = value else {
         return;
@@ -44,7 +44,7 @@ pub(super) fn outline(out: &mut String, value: &ChatChapters) {
     if let Some(summary) = &value.summary {
         line(
             out,
-            &format!("Summary (written by Mashy): {}", safe(summary)),
+            &format!("Summary (written by a model): {}", safe(summary)),
         );
     }
     for (number, chapter) in value.chapters.iter().enumerate() {
@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(
             out,
             "Chapters: 1 places this chat moved on (pauses and changes of subject); not a complete outline\n\
-             Summary (written by Mashy): Set up supply-chain checks.\n  \
+             Summary (written by a model): Set up supply-chain checks.\n  \
              1. ordinals 0–9 · 4 turns · from m0 · Adding cargo-deny — Set up the licence and advisory checks. · opened with “add cargo deny”\n"
         );
     }

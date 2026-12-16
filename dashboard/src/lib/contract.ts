@@ -226,23 +226,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/chapters/summarize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Write the chat's summary and a title and one-line description for each of its chapters, and keep them; answers with the chapters as they are then. Where the service annotates for the group, its annotation of this chat writes them from the chapters' notes; otherwise Mashy writes them from the chapter excerpts in one request, one correction, never retried. Needs Mashy on or the service's annotation. */
-        post: operations["postApiChaptersSummarize"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/api/chat": {
         parameters: {
             query?: never;
@@ -8114,12 +8097,6 @@ export interface components {
             title?: string | null;
             variants: string[];
         };
-        /** @description The chat to summarize. */
-        SummarizeRequest: {
-            id: string;
-            /** @default null */
-            node: string | null;
-        };
         Summary: {
             /** Format: uint */
             attention: number;
@@ -9306,72 +9283,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ChatChapters"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiChaptersSummarize: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** @description The chat to summarize. */
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SummarizeRequest"];
-            };
-        };
-        responses: {
-            /**
-             * @description The places a chat moved on. Not a table of contents: about half of the
-             *     places a careful reader would mark are found, and nearly every one found
-             *     is one such a reader marks too. Empty for a chat under twelve turns, or
-             *     one whose conversation never clearly moved on.
-             */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ChatChapters"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

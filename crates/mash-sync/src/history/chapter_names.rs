@@ -1,5 +1,5 @@
-//! The summary and chapter names Mashy wrote for a chat when the person
-//! pressed Summarize: a derived cache, kept with the boundaries each was
+//! The summary and chapter names a model wrote for a chat when it was
+//! annotated (or, from older dashboards, when Mashy summarized it): a derived cache, kept with the boundaries each was
 //! written for and deleted with the chat when it is forgotten or loses its
 //! last source.
 use super::{HistoryStore, database};

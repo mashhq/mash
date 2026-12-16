@@ -9,16 +9,21 @@ import AnnotateRun from "./AnnotateRun.svelte";
 // Annotate, where the service offers it: the button opens the estimate, and
 // only its confirmation starts a run. While a run of the group goes on its
 // progress shows here with a way to cancel it (`compact` keeps to the button,
-// as beside a chat); when it ends, the notes shown anywhere are read again.
+// as beside a chat); when it ends, the notes, summaries and chapter names
+// shown anywhere are read again. Beside a chat's chapters the same button is
+// labelled Summarize, since the run writes the summary and the names.
 // Nothing shows when the service's configuration does not annotate for
 // this group.
 let {
   target,
   compact = false,
+  label = "Annotate",
 }: {
   target: Target;
   /** Only the button, as in a chat's side panel. */
   compact?: boolean;
+  /** What the button says when no run is going on. */
+  label?: string;
 } = $props();
 const client = useQueryClient();
 const status = createQuery(() => ({
@@ -84,12 +89,13 @@ async function stop(): Promise<void> {
     cancelling = false;
   }
 }
-// When a run ends, every chat's notes are read again.
+// When a run ends, every chat's notes and chapters are read again.
 let last: string | undefined;
 $effect(() => {
   const state = run ? `${run.id}:${run.state}` : undefined;
   if (last?.endsWith(":running") && state !== last) {
     void client.invalidateQueries({ queryKey: ["annotation"] });
+    void client.invalidateQueries({ queryKey: ["chapters"] });
   }
   last = state;
 });
@@ -98,7 +104,7 @@ const running = $derived(run?.state === "running");
 
 {#if status.data?.enabled}
   <span class="ac" class:compact>
-    <button class="btn" class:sm={compact} type="button" disabled={running} title={running ? "A run is annotating chats" : undefined} onclick={begin}><Icon icon={NotepadIcon} size={13} />{running && compact ? "Annotating…" : "Annotate"}</button>
+    <button class="btn" class:sm={compact} type="button" disabled={running} title={running ? "A run is annotating chats" : undefined} onclick={begin}><Icon icon={NotepadIcon} size={13} />{running && compact ? "Annotating…" : label}</button>
     {#if !compact && run && (running || run.id === started)}
       <AnnotateRun {run} {cancelling} oncancel={stop} oncontinue={begin} />
     {/if}

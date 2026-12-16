@@ -27,7 +27,6 @@ impl Operation {
             Self::LiveSearch { .. } => "live_search",
             Self::View { .. } | Self::ChatMessages { .. } | Self::ChatContext { .. } => "view",
             Self::Chapters { .. } => "chapters",
-            Self::KeepChapterNames(_) => "chapter_names",
             Self::Annotations(_) => "annotations",
             Self::Graph(_) => "graph",
             Self::Questions(_) => "question",
@@ -81,7 +80,6 @@ impl Operation {
             | Self::RecordReview(_)
             | Self::ExtractRecords(_)
             | Self::ProjectChange(_)
-            | Self::KeepChapterNames(_)
             | Self::Forget { .. }
             | Self::ModelsInstall
             | Self::ServiceStart { .. }

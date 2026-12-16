@@ -8,7 +8,7 @@ mod memory;
 mod reread;
 mod status;
 pub use background::BackgroundAnnotation;
-pub(super) use chapters::{chapters, keep_chapter_names};
+pub(super) use chapters::chapters;
 pub use memory::ProjectMemory;
 pub use reread::Reread;
 pub(super) use status::status;

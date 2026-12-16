@@ -1,13 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { describe, expect, it } from "vitest";
 import {
   chapterAt,
   chapterPlace,
   matchedChapterLabel,
   parseChapters,
-  summarize,
   unsummarized,
 } from "./chapters";
-import { install } from "./transport";
 
 const answer = parseChapters({
   chat_id: "chat",
@@ -76,7 +74,6 @@ describe("chapters", () => {
 });
 
 describe("summarizing", () => {
-  afterEach(() => install((path, init) => fetch(path, init)));
   const named = parseChapters({
     chat_id: "chat",
     unit: "turns",
@@ -95,7 +92,7 @@ describe("summarizing", () => {
     ],
   });
 
-  it("keeps Mashy's summary, names and lines, and offers Summarize only while something is unnamed", () => {
+  it("keeps the summary, names and lines, and offers Summarize only while something is unnamed", () => {
     expect(named.summary).toBe("Fixed sign-out.");
     expect(named.chapters[0]).toMatchObject({
       title: "Fixing sign-out",
@@ -106,18 +103,5 @@ describe("summarizing", () => {
     const { summary: _, ...without } = named;
     expect(unsummarized(without)).toBe(true);
     expect(unsummarized({ unit: "turns", chapters: [] })).toBe(false);
-  });
-
-  it("sends one request and reports the server's reason when it fails", async () => {
-    const sent: string[] = [];
-    install(async (path, init) => {
-      sent.push(`${init?.method} ${path} ${String(init?.body)}`);
-      return Response.json(
-        { error: { kind: "configuration", message: "No credits.", retryable: false } },
-        { status: 400 },
-      );
-    });
-    await expect(summarize("chat", "laptop")).rejects.toThrow("No credits.");
-    expect(sent).toEqual(['POST /api/chapters/summarize {"id":"chat","node":"laptop"}']);
   });
 });

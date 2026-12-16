@@ -282,18 +282,15 @@ It is a quote of what the person typed, never presented as a name. Long-run
 chapters have no opening.
 
 **Summaries and titles.** `title`, `description` and the chat's `summary` are
-written only when the person presses Summarize in the dashboard
-(`POST /api/chapters/summarize`, `crates/mash-dash/src/summaries.rs`). The
-dashboard reads each chapter's first 24 messages and its last 12 through the
-masked chat pages, keeps the dialogue (5 lines from the start, 2 from the
-end, 320 characters each; no tool calls or output), and sends one request to
-the `[assistant]` service (`reflection_model`, else `model`; 8,000 reply
-tokens, 120 s, no tools). Chapters that already have a title are sent with it
-and only the others are named. The reply is checked (`check_names`: titles 3–60
-characters, descriptions 10–160, the summary 40–900, one line of plain text;
-exactly the untitled chapters, none twice, no repeated title); one correction
-names the failing fields; nothing is retried. What passes is sent to
-`POST /v1/chapters/names`, where the service recomputes the chapters, refuses
+written by the service's annotator when an annotation run covers the chat
+(`crates/mash-server/src/annotations/run/chat.rs`): only for a chat whose
+every chapter got a note, from those notes, through `keep_annotated_names`.
+Summarize in the dashboard is that run for one chat, started from the
+annotation estimate like any other. The text is checked (`check_names`:
+titles 3–60 characters, descriptions 10–160, the summary 40–900, one line of
+plain text; one per chapter, no repeated title). The service still accepts
+`POST /v1/chapters/names`, which older dashboards sent with
+names Mashy wrote from chapter excerpts: it recomputes the chapters, refuses
 (409) names whose boundaries are not the current ones, checks the text again,
 and replaces the chat's rows in `mash.chapter_names` (one per chapter, keyed by
 its first message with its last ordinal and size) and `mash.chapter_summaries`

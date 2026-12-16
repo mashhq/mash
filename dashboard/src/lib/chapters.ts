@@ -2,13 +2,12 @@
 // finds them without a model. They are not a table of contents: about half
 // of the places a careful reader would mark are found. A chapter has a name
 // only when a model wrote one; otherwise it is shown by where it sits in the
-// chat, with the request that opened it quoted beneath. Mashy names them,
-// with a one-line description each and a summary of the chat, only when the
-// person presses Summarize on that chat.
+// chat, with the request that opened it quoted beneath. The service's
+// annotation of the chat names them, with a one-line description each and a
+// summary of the chat, when the person has it annotated (Summarize beside the
+// chapters starts that, after its estimate).
 import { read } from "./api";
-import type { Answer, Changed, Sent, Wire } from "./routes";
-import { check } from "./session.svelte";
-import { send } from "./transport";
+import type { Answer } from "./routes";
 import type { MatchedChapter } from "./types";
 
 export interface Chapter {
@@ -21,7 +20,7 @@ export interface Chapter {
   readonly startedMs?: number;
   /** What the person asked at its start, masked and cut short: a quote. */
   readonly opening?: string;
-  /** A name Mashy wrote when the person pressed Summarize. */
+  /** A name written when the chat was annotated. */
   readonly title?: string;
   /** One line on what happened in it, written with its title. */
   readonly description?: string;
@@ -30,14 +29,12 @@ export interface Chapter {
 export interface ChatChapters {
   /** What the chapters divide: the person's turns, or one long agent run's messages. */
   readonly unit: "turns" | "messages";
-  /** Mashy's one-paragraph summary, while every chapter is the one it was written for. */
+  /** A one-paragraph summary, while every chapter is the one it was written for. */
   readonly summary?: string;
   readonly chapters: readonly Chapter[];
 }
 
-export function parseChapters(
-  body: Answer<"/api/chapters"> | Changed<"/api/chapters/summarize">,
-): ChatChapters {
+export function parseChapters(body: Answer<"/api/chapters">): ChatChapters {
   return {
     unit: body.unit,
     ...(body.summary ? { summary: body.summary } : {}),
@@ -63,46 +60,12 @@ export async function chatChapters(
   return parseChapters(await read("/api/chapters", new URLSearchParams({ id, node }), signal));
 }
 
-/** How pressing Summarize stands on a chat. */
-export type Summarizing =
-  | { readonly state: "idle" }
-  | { readonly state: "busy" }
-  | { readonly state: "failed"; readonly message: string };
-
-/** Whether pressing Summarize has anything left to write. */
+/** Whether a chat's chapters still lack a summary or a name, so Summarize is offered. */
 export function unsummarized(chapters: ChatChapters): boolean {
   return (
     chapters.chapters.length > 0 &&
     (chapters.summary === undefined || chapters.chapters.some((chapter) => !chapter.title))
   );
-}
-
-/**
- * Have Mashy write the chat's summary and its chapters' names. One request,
- * which the dashboard never repeats by itself; it can take a minute.
- */
-export async function summarize(id: string, node: string): Promise<ChatChapters> {
-  const body: Sent<"/api/chapters/summarize"> = { id, node };
-  const response = await send("/api/chapters/summarize", {
-    method: "POST",
-    cache: "no-store",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(300_000),
-  }).catch(() => {
-    throw new Error("Mash did not answer. Nothing was kept; press Summarize to try again.");
-  });
-  if (!response.ok) {
-    if (response.status === 401) void check();
-    let detail = `Mashy could not summarize this chat (${response.status}).`;
-    try {
-      detail = ((await response.json()) as Wire["Failure"]).error.message;
-    } catch {
-      /* A failure without a reason keeps the plain line. */
-    }
-    throw new Error(detail);
-  }
-  return parseChapters((await response.json()) as Changed<"/api/chapters/summarize">);
 }
 
 const plural = (count: number, noun: string): string =>
@@ -129,7 +92,7 @@ export function chapterPlace(
 
 /**
  * Where a search match sits, as one quiet line: "Dec 9, 14:20 · chapter 3 of
- * 8" in the home time zone, or with the name Mashy wrote in place of the time.
+ * 8" in the home time zone, or with the chapter's name in place of the time.
  */
 export function matchedChapterLabel(chapter: MatchedChapter, timeZone: string | undefined): string {
   const of = `${chapter.number.toLocaleString()} of ${chapter.count.toLocaleString()}`;

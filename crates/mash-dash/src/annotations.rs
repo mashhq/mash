@@ -204,7 +204,6 @@ fn answered(result: Result<Answer, AppError>) -> Response {
         Ok(Answer::Run(status)) => axum::Json(status).into_response(),
         Ok(Answer::Chat(chat)) => axum::Json(chat).into_response(),
         Ok(Answer::Corrected(corrected)) => axum::Json(corrected).into_response(),
-        Ok(Answer::Chapters(chapters)) => axum::Json(chapters).into_response(),
         Ok(Answer::Background(status)) => axum::Json(status).into_response(),
         Ok(Answer::BackgroundEstimate(estimate)) => axum::Json(estimate).into_response(),
         Ok(Answer::Topics(topics)) => axum::Json(topics).into_response(),
