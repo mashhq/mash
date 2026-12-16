@@ -10,7 +10,7 @@ use std::path::Path;
 mod annotation;
 mod insights;
 mod usage;
-pub use annotation::{Annotation, GroupAnnotation};
+pub use annotation::{Annotation, DEFAULT_ESTIMATE_MARGIN_PERCENT, GroupAnnotation};
 pub use usage::Usage;
 
 #[derive(Deserialize)]

@@ -102,20 +102,15 @@ pub(crate) async fn merge(
         let index = short.strip_prefix('s')?.parse::<usize>().ok()?;
         Some(spellings.get(index.checked_sub(1)?)?.id.clone())
     };
-    Ok(Written {
-        outcome: written.outcome.map(|groups| {
-            groups
-                .into_iter()
-                .map(|group| Merged {
-                    members: group.members.iter().filter_map(|id| real(id)).collect(),
-                    ..group
-                })
-                .collect()
-        }),
-        input_tokens: written.input_tokens,
-        output_tokens: written.output_tokens,
-        spent: written.spent,
-    })
+    Ok(written.map(|groups| {
+        groups
+            .into_iter()
+            .map(|group| Merged {
+                members: group.members.iter().filter_map(|id| real(id)).collect(),
+                ..group
+            })
+            .collect()
+    }))
 }
 
 fn problem(text: &str, field: &str, range: (usize, usize)) -> Option<String> {

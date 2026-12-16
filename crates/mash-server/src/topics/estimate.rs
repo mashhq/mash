@@ -4,6 +4,7 @@ use super::embed;
 use super::recipe::needs_rebuild;
 use super::{build, merging, naming};
 use crate::{App, AppError};
+use mash_app::model::spend::{count, input_tokens, overhead};
 use mash_app::shared::protocol::topics::{Estimate, Status};
 use mash_app::topic_history::TopicKind;
 
@@ -15,8 +16,6 @@ const SUBJECTS_PER_CHAT: u64 = 3;
 const PHRASE_CHARACTERS: u64 = 32;
 const SPELLING_CHARACTERS: u64 = 24;
 const TOPIC_CHARACTERS: u64 = 140;
-/// Characters a token stands for in the estimate.
-const CHARACTERS_PER_TOKEN: u64 = 4;
 
 /// How the group's topics stand: counted from what is kept, and whether
 /// this service can embed.
@@ -99,9 +98,10 @@ pub(crate) async fn estimate(
         let requests = spellings.div_ceil(count(build::NEIGHBOURHOOD));
         estimate.requests = requests;
         estimate.topics = spellings;
-        estimate.input_tokens = (requests * overhead(merging::MERGING, &merging::schema())
-            + spellings * SPELLING_CHARACTERS)
-            .div_ceil(CHARACTERS_PER_TOKEN);
+        estimate.input_tokens = input_tokens(
+            requests * overhead(merging::MERGING, &merging::schema())
+                + spellings * SPELLING_CHARACTERS,
+        );
         estimate.output_tokens = spellings * merging::OUTPUT_PER_SPELLING;
         return Ok(estimate);
     }
@@ -111,9 +111,8 @@ pub(crate) async fn estimate(
     let shown = count(naming::PER_REQUEST * (naming::INSIDE + naming::NEARBY)) * PHRASE_CHARACTERS;
     estimate.requests = naming_requests;
     estimate.topics = base;
-    estimate.input_tokens = naming_requests
-        * (overhead(naming::NAMING, &naming::naming_schema()) + shown)
-            .div_ceil(CHARACTERS_PER_TOKEN);
+    estimate.input_tokens =
+        naming_requests * input_tokens(overhead(naming::NAMING, &naming::naming_schema()) + shown);
     estimate.output_tokens = naming_requests * naming::NAMING_OUTPUT;
     let mut below = base;
     for target in build::targets(usize::try_from(base).unwrap_or(usize::MAX)) {
@@ -121,18 +120,9 @@ pub(crate) async fn estimate(
         let grouped = overhead(naming::GROUPING, &naming::grouping_schema());
         estimate.requests += neighbourhoods;
         estimate.topics += count(target);
-        estimate.input_tokens +=
-            (neighbourhoods * grouped + below * TOPIC_CHARACTERS).div_ceil(CHARACTERS_PER_TOKEN);
+        estimate.input_tokens += input_tokens(neighbourhoods * grouped + below * TOPIC_CHARACTERS);
         estimate.output_tokens += below * naming::GROUPING_OUTPUT_PER_TOPIC;
         below = count(target);
     }
     Ok(estimate)
-}
-
-fn overhead(instructions: &str, schema: &schemars::Schema) -> u64 {
-    count(instructions.len() + serde_json::to_string(schema).map_or(0, |s| s.len()))
-}
-
-fn count(value: usize) -> u64 {
-    u64::try_from(value).unwrap_or(u64::MAX)
 }

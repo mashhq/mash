@@ -64,7 +64,7 @@ async fn planned(
             "A run is already annotating this group's chats.",
         ));
     }
-    let service = app.annotations.priced(service).await;
+    let service = service.priced().await;
     let planned = plan::plan(
         app,
         identity,
@@ -89,7 +89,9 @@ fn budget(service: &Service, identity: &Identity, planned: &plan::Planned) -> ru
         run::Approved::of(
             estimate.input_tokens + estimate.output_tokens,
             estimate.cost_usd,
-            group.map_or(20, |group| group.estimate_margin_percent),
+            group.map_or(mash_app::model::spend::DEFAULT_MARGIN_PERCENT, |group| {
+                group.estimate_margin_percent
+            }),
         ),
     )
 }

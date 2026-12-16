@@ -11,15 +11,13 @@ use super::answer::{Budget, Estimate, Item, StepResult};
 use super::header::thousands;
 use super::run::Run;
 use crate::model::pricing::Pricing;
+use crate::model::spend::{self, DEFAULT_MARGIN_PERCENT};
 use std::fmt::Write as _;
 
 /// Reply tokens an extract's and the reduce's replies run to without
 /// reasoning; a model whose earlier replies measured more counts on that.
 pub(super) const EXTRACT_REPLY: u64 = 700;
 pub(super) const REDUCE_REPLY: u64 = 1_500;
-/// Per cent past its estimate model work may spend when the service names
-/// no margin, as annotation's default.
-const MARGIN: u32 = 20;
 
 /// Input and output tokens.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -45,10 +43,8 @@ impl Tokens {
 
     /// A total split as reading chats' budget splits it.
     const fn split(total: u64) -> Self {
-        Self {
-            input: total * 4 / 5,
-            output: total - total * 4 / 5,
-        }
+        let (input, output) = spend::split(total);
+        Self { input, output }
     }
 
     fn cost(self, pricing: Option<Pricing>) -> Option<f64> {
@@ -68,7 +64,7 @@ impl Default for Calibration {
     fn default() -> Self {
         Self {
             output_per_request: None,
-            margin_percent: MARGIN,
+            margin_percent: DEFAULT_MARGIN_PERCENT,
         }
     }
 }
@@ -77,7 +73,7 @@ impl Calibration {
     /// A reply's likely length: `typical`, or what earlier replies of the
     /// model measured, where that is more.
     pub(super) fn reply(self, typical: u64) -> u64 {
-        typical.max(self.output_per_request.unwrap_or(0))
+        spend::reply_tokens(typical, self.output_per_request)
     }
 }
 
@@ -95,7 +91,9 @@ pub(super) async fn calibration(run: &Run<'_>, model: &str) -> Calibration {
             .calibration
             .filter(|measured| measured.model == model)
             .map(|measured| measured.output_per_request),
-        margin_percent: status.estimate_margin_percent.unwrap_or(MARGIN),
+        margin_percent: status
+            .estimate_margin_percent
+            .unwrap_or(DEFAULT_MARGIN_PERCENT),
     }
 }
 
@@ -132,7 +130,7 @@ pub(super) fn planned(
     let (reduce, largest) = super::compose::estimate(steps, calibration.reply(REDUCE_REPLY));
     likely = likely.plus(reduce);
     most = most.plus(largest);
-    let cap = likely.total() * u64::from(100 + calibration.margin_percent) / 100;
+    let cap = spend::with_margin(likely.total(), calibration.margin_percent);
     let likely = likely.plus(planning);
     let most = most.plus(planning);
     Planned {

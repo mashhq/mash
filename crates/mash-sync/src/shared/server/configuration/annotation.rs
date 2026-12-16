@@ -59,8 +59,12 @@ pub struct GroupAnnotation {
     pub estimate_margin_percent: u32,
 }
 
+/// How far past its approved estimate work may spend, in percent, unless a
+/// group's configuration says otherwise.
+pub const DEFAULT_ESTIMATE_MARGIN_PERCENT: u32 = 20;
+
 const fn default_margin() -> u32 {
-    20
+    DEFAULT_ESTIMATE_MARGIN_PERCENT
 }
 
 const fn default_concurrency() -> u32 {

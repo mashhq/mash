@@ -7,9 +7,9 @@
 //! request is admitted only while what was spent, its own likely use and
 //! what the answer likely needs stay within the estimate plus the margin.
 use super::answer::Spend;
+use crate::model::{Written, spend::Spent};
 
-/// Characters per token, roughly, as annotation estimates.
-pub(super) const CHARACTERS_PER_TOKEN: u64 = 4;
+pub(super) use crate::model::spend::CHARACTERS_PER_TOKEN;
 
 /// Tokens a request of `characters` input with a reply cap of `reply`
 /// would take at most.
@@ -46,6 +46,8 @@ pub(super) struct Purse {
     spent: [u64; 3],
     /// The model's reported use, summed.
     pub(super) spend: Spend,
+    /// What the service reported each request spent, charges included.
+    pub(super) charged: Spent,
     /// The likely estimate plus the margin, and the reduce's likely share
     /// of it, held back from the steps before it.
     cap: Option<u64>,
@@ -119,7 +121,7 @@ impl Purse {
     /// Whether a request of at most `tokens` fits; when it does, it is
     /// reserved until [`Purse::settle`].
     pub(super) fn reserve(&mut self, phase: Phase, tokens: u64) -> bool {
-        if self.used(phase) + tokens > self.limit(phase) {
+        if !crate::model::spend::fits(Some(self.limit(phase)), self.used(phase), 0, tokens) {
             return false;
         }
         self.spent[Self::index(phase)] += tokens;
@@ -145,6 +147,19 @@ impl Purse {
         self.spend.input_tokens += input.unwrap_or(0);
         self.spend.output_tokens += output.unwrap_or(0);
         self.spend.requests += requests;
+    }
+
+    /// Settle a reservation with an exchange's reported use, keeping what
+    /// the service charged.
+    pub(super) fn settle_written<T>(&mut self, phase: Phase, reserved: u64, written: &Written<T>) {
+        self.settle(
+            phase,
+            reserved,
+            written.input_tokens,
+            written.output_tokens,
+            written.requests,
+        );
+        self.charged.add(Spent::of_all(&written.used));
     }
 
     /// Whether the phase has room for one more request of `tokens`.

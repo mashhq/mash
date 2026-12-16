@@ -15,20 +15,15 @@ use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, Instant};
 
 pub(crate) mod background;
 pub(crate) mod plan;
-mod pricing;
 pub(crate) mod run;
 mod starting;
 #[cfg(test)]
 mod tests;
 pub(crate) mod writer;
-use pricing::Pricing;
-
-/// How long a service's price listing is trusted.
-const PRICES_KEPT: Duration = Duration::from_secs(3600);
+use mash_app::model::pricing::{self, Pricing};
 
 /// The annotation service, its key, and the runs in progress by group.
 #[derive(Clone, Default)]
@@ -38,13 +33,9 @@ pub(crate) struct Annotations {
     /// Why annotation is unavailable although configured.
     unavailable: Option<String>,
     running: Arc<Mutex<HashMap<String, Active>>>,
-    prices: Arc<Mutex<Option<Prices>>>,
     /// Wakes background work after a decision of the person's.
     wake: Arc<tokio::sync::Notify>,
 }
-
-/// A price listing as last read, and when.
-type Prices = (Instant, Option<Pricing>);
 
 /// A run in progress.
 #[derive(Clone)]
@@ -62,6 +53,15 @@ pub(crate) struct Service {
     pub(crate) config: Arc<Annotation>,
     pub(crate) token: Arc<str>,
     pub(crate) pricing: Option<Pricing>,
+}
+
+impl Service {
+    /// The service with its listed prices, read within the hour.
+    pub(crate) async fn priced(mut self) -> Self {
+        let config = &self.config;
+        self.pricing = pricing::cached(&config.base_url, &self.token, &config.model).await;
+        self
+    }
 }
 
 impl Annotations {
@@ -118,25 +118,6 @@ impl Annotations {
         ))
     }
 
-    async fn priced(&self, mut service: Service) -> Service {
-        let cached = self.prices.lock().ok().and_then(|prices| {
-            prices
-                .as_ref()
-                .filter(|(at, _)| at.elapsed() < PRICES_KEPT)
-                .map(|(_, price)| *price)
-        });
-        if let Some(price) = cached {
-            service.pricing = price;
-            return service;
-        }
-        let price = pricing::fetch(&service.config, &service.token).await;
-        if let Ok(mut prices) = self.prices.lock() {
-            *prices = Some((Instant::now(), price));
-        }
-        service.pricing = price;
-        service
-    }
-
     /// The model that annotates for a group, when it may.
     pub(crate) fn model(&self, group: &str) -> Option<&str> {
         let config = self.config.as_deref()?;
@@ -176,7 +157,7 @@ async fn estimate(
 ) -> Result<Json<Estimate>, ApiError> {
     let selection = json(input)?;
     let (service, limits) = app.annotations.service(&identity.group_id)?;
-    let service = app.annotations.priced(service).await;
+    let service = service.priced().await;
     let planned = plan::plan(
         &app,
         &identity,

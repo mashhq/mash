@@ -5,6 +5,7 @@ use super::{Pricing, writer};
 use crate::{App, AppError, Identity};
 use mash_app::analytics::{self, Scalar};
 use mash_app::annotation_history::PlanRow;
+use mash_app::model::spend::{self, count, input_tokens, reply_tokens};
 use mash_app::shared::protocol::annotations::{
     Annotator, CHAPTER_BUDGET, ChatRef, Estimate, LINE_OVERHEAD, MAX_RUN, Selection,
 };
@@ -12,8 +13,6 @@ use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use mash_app::topic_history::TopicKind;
 use std::collections::HashMap;
 
-/// Characters a token stands for in the estimate.
-const CHARACTERS_PER_TOKEN: u64 = 4;
 /// Characters one chapter's note takes in the chat pass's input, its items
 /// with their quotes, and its share of a correction, which sends it again.
 const NOTE_CHARACTERS: u64 = 2_000;
@@ -121,12 +120,9 @@ pub(crate) async fn plan(
         )
         .await?;
     let prompt = writer::prompt_digest();
-    let overhead = |instructions: &str, schema: schemars::Schema| {
-        count(instructions.len() + serde_json::to_string(&schema).map_or(0, |s| s.len()))
-    };
     let overheads = (
-        overhead(writer::chapter::INSTRUCTIONS, writer::chapter::schema()),
-        overhead(writer::chat::INSTRUCTIONS, writer::chat::schema()),
+        spend::overhead(writer::chapter::INSTRUCTIONS, &writer::chapter::schema()),
+        spend::overhead(writer::chat::INSTRUCTIONS, &writer::chat::schema()),
     );
     let mut planned = Planned {
         estimate: Estimate {
@@ -249,10 +245,6 @@ async fn with_topics(
     Ok(())
 }
 
-fn count(value: usize) -> u64 {
-    u64::try_from(value).unwrap_or(u64::MAX)
-}
-
 impl Planned {
     /// Count one chat where it belongs, and say what a run does with it.
     fn classify(
@@ -321,14 +313,13 @@ impl Planned {
                     reason = "an estimate of characters, from a share between 0 and 1"
                 )]
                 let written = ((characters as f64) * size.share) as u64;
-                let notes_in = (written.min(size.write * count(CHAPTER_BUDGET))
-                    + size.write * overheads.0)
-                    .div_ceil(CHARACTERS_PER_TOKEN);
-                let measured = estimate.output_per_request.unwrap_or(0);
-                let notes_out = size.write * writer::chapter::OUTPUT_TOKENS.max(measured);
-                let chat_in =
-                    (chapters * NOTE_CHARACTERS + overheads.1).div_ceil(CHARACTERS_PER_TOKEN);
-                let chat_out = writer::chat::OUTPUT_TOKENS.max(measured);
+                let notes_in = input_tokens(
+                    written.min(size.write * count(CHAPTER_BUDGET)) + size.write * overheads.0,
+                );
+                let measured = estimate.output_per_request;
+                let notes_out = size.write * reply_tokens(writer::chapter::OUTPUT_TOKENS, measured);
+                let chat_in = input_tokens(chapters * NOTE_CHARACTERS + overheads.1);
+                let chat_out = reply_tokens(writer::chat::OUTPUT_TOKENS, measured);
                 estimate.chapters += size.write;
                 estimate.chapters_kept += size.kept;
                 estimate.note_input_tokens += notes_in;

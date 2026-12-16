@@ -100,13 +100,7 @@ pub(super) async fn test(
             return Err(failed.error);
         }
     };
-    run.purse.settle(
-        Phase::Test,
-        reserved,
-        written.input_tokens,
-        written.output_tokens,
-        written.requests,
-    );
+    run.purse.settle_written(Phase::Test, reserved, &written);
     Ok(Some(
         written.outcome.unwrap_or_else(|_| vec![false; batch.len()]),
     ))

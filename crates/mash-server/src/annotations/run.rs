@@ -29,6 +29,9 @@ use std::sync::atomic::{AtomicU32, Ordering};
 mod budget;
 mod chat;
 pub(crate) use budget::{Approved, Budget};
+// Whether a chat estimated at a cost may be sent: what the month spent,
+// what chats in flight hold back and its own cost stay within the limit.
+use mash_app::model::spend::fits;
 #[cfg(test)]
 mod tests;
 use chat::Done;
@@ -65,9 +68,8 @@ pub(crate) struct Shared {
     budget: Budget,
     /// Tokens held back for chats in flight.
     reserved: std::sync::Mutex<u64>,
-    /// Requests and tokens whose cost the service did not report, priced
-    /// from its listing.
-    uncharged: std::sync::Mutex<(u64, u64, u64)>,
+    /// What the run's requests spent, as the service reported it.
+    spent: std::sync::Mutex<writer::Spent>,
     /// Why the run stops admitting chats, once it does.
     stopped: std::sync::Mutex<Option<Stopped>>,
     failures: AtomicU32,
@@ -129,7 +131,7 @@ impl Shared {
         self.record(|run| run.over_estimate = true);
         self.stop(Stopped::Limit(format!(
             "This run reached what you approved: its estimate of {} tokens plus {}%, as replies ran longer than estimated. What it wrote is kept; estimate again to annotate the rest.",
-            approved.tokens * 100 / (100 + u64::from(approved.margin_percent)),
+            approved.estimated_tokens(),
             approved.margin_percent
         )));
     }
@@ -189,29 +191,21 @@ impl Shared {
     /// Count what one pass spent: its tokens, what the service charged, and
     /// the listed-price estimate for any request whose charge it did not
     /// report. The run's cost is the sum, marked estimated where any is.
-    pub(crate) fn spend(&self, input: Option<u64>, output: Option<u64>, spent: writer::Spent) {
-        let uncharged = self.uncharged.lock().map_or((0, 0, 0), |mut uncharged| {
-            uncharged.0 += spent.uncharged_requests;
-            uncharged.1 += spent.uncharged_input;
-            uncharged.2 += spent.uncharged_output;
-            *uncharged
+    pub(crate) fn spend<T>(&self, written: &writer::Written<T>) {
+        let added = written.spent;
+        let total = self.spent.lock().map_or(added, |mut spent| {
+            spent.add(added);
+            *spent
         });
-        let pricing = self.service.pricing;
+        let (cost_usd, estimated) = total.cost(self.service.pricing);
         self.record(|run| {
-            run.input_tokens += input.unwrap_or(0);
-            run.output_tokens += output.unwrap_or(0);
-            run.requests += spent.requests;
-            run.reasoning_tokens += spent.reasoning_tokens;
-            if spent.requests > spent.uncharged_requests {
-                run.charged_cost_usd =
-                    Some(run.charged_cost_usd.unwrap_or(0.0) + spent.charged_usd);
-            }
-            let estimated = pricing.map(|price| price.cost(uncharged.1, uncharged.2));
-            run.cost_estimated = uncharged.0 > 0;
-            run.cost_usd = match estimated.filter(|_| uncharged.0 > 0) {
-                Some(estimated) => Some(run.charged_cost_usd.unwrap_or(0.0) + estimated),
-                None => run.charged_cost_usd,
-            };
+            run.input_tokens += added.input_tokens;
+            run.output_tokens += added.output_tokens;
+            run.requests += added.requests;
+            run.reasoning_tokens += added.reasoning_tokens;
+            run.charged_cost_usd = total.charged();
+            run.cost_estimated = estimated;
+            run.cost_usd = cost_usd;
         });
     }
 
@@ -237,13 +231,6 @@ impl Shared {
             tracing::warn!(error = %error.error.message, "annotation run progress was not recorded");
         }
     }
-}
-
-/// Whether a chat estimated at `cost` tokens may be sent: what the month
-/// spent so far, what chats in flight hold back and its own cost stay
-/// within the limit.
-fn fits(limit: Option<u64>, spent: u64, reserved: u64, cost: u64) -> bool {
-    limit.is_none_or(|limit| spent + reserved + cost <= limit)
 }
 
 fn snapshot(active: &Active) -> Run {
@@ -278,7 +265,7 @@ pub(crate) async fn run(
         service,
         active,
         reserved: std::sync::Mutex::new(0),
-        uncharged: std::sync::Mutex::new((0, 0, 0)),
+        spent: std::sync::Mutex::new(writer::Spent::default()),
         stopped: std::sync::Mutex::new(None),
         failures: AtomicU32::new(0),
         persisting: tokio::sync::Mutex::new(()),

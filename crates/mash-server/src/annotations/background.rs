@@ -305,7 +305,7 @@ async fn once(app: &App, group: &str) -> Result<bool, AppError> {
     if chats.is_empty() {
         return Ok(false);
     }
-    let service = app.annotations.priced(service).await;
+    let service = service.priced().await;
     let selection = Selection {
         chats: Some(chats),
         ..Selection::default()

@@ -24,6 +24,8 @@ pub(crate) struct Run<'a> {
     /// The configured model, when Mash reads; none when the caller does.
     pub model: Option<&'a super::Model>,
     pub purse: Purse,
+    /// What planning spent, as the service reported it.
+    pub planning: crate::model::spend::Spent,
     /// What estimates count on for the reading model, and the margin.
     pub calibration: super::estimate::Calibration,
     items: u32,
@@ -45,6 +47,7 @@ impl<'a> Run<'a> {
             time_zone,
             model: None,
             purse: Purse::default(),
+            planning: crate::model::spend::Spent::default(),
             calibration: super::estimate::Calibration::default(),
             items: 0,
             figures: 0,

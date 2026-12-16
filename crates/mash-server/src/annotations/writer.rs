@@ -54,46 +54,19 @@ pub(crate) struct Written<T> {
     pub(crate) spent: Spent,
 }
 
-/// What requests spent: their tokens, the amount the service charged for
-/// those that reported one, and the tokens of those that did not, whose
-/// cost can only be estimated from listed prices.
-#[derive(Debug, Clone, Copy, Default, PartialEq)]
-pub(crate) struct Spent {
-    pub(crate) requests: u64,
-    pub(crate) reasoning_tokens: u64,
-    pub(crate) charged_usd: f64,
-    pub(crate) uncharged_requests: u64,
-    pub(crate) uncharged_input: u64,
-    pub(crate) uncharged_output: u64,
-}
-
-impl Spent {
-    pub(crate) fn of(reply: &model::Used) -> Self {
-        let accounting = reply.accounting;
-        let mut spent = Self {
-            requests: 1,
-            reasoning_tokens: accounting.reasoning_tokens.unwrap_or(0),
-            ..Self::default()
-        };
-        if let Some(charged) = accounting.charged_usd {
-            spent.charged_usd = charged;
-        } else {
-            spent.uncharged_requests = 1;
-            spent.uncharged_input = reply.input_tokens.unwrap_or(0);
-            spent.uncharged_output = reply.output_tokens.unwrap_or(0);
+impl<T> Written<T> {
+    /// The same exchange with what passed the checks read another way.
+    pub(crate) fn map<U>(self, read: impl FnOnce(T) -> U) -> Written<U> {
+        Written {
+            outcome: self.outcome.map(read),
+            input_tokens: self.input_tokens,
+            output_tokens: self.output_tokens,
+            spent: self.spent,
         }
-        spent
-    }
-
-    pub(crate) fn add(&mut self, other: Self) {
-        self.requests += other.requests;
-        self.reasoning_tokens += other.reasoning_tokens;
-        self.charged_usd += other.charged_usd;
-        self.uncharged_requests += other.uncharged_requests;
-        self.uncharged_input += other.uncharged_input;
-        self.uncharged_output += other.uncharged_output;
     }
 }
+
+pub(crate) use mash_app::model::spend::Spent;
 
 /// Ask once, check, and correct once. An error is a request that failed:
 /// nothing is kept for it and it is not retried.
@@ -111,10 +84,7 @@ pub(crate) async fn exchange<D: DeserializeOwned, T>(
         max_response: MAX_RESPONSE,
     };
     let written = model::exchange(endpoint, limits, (instructions, schema), input, check).await?;
-    let mut spent = Spent::default();
-    for used in &written.used {
-        spent.add(Spent::of(used));
-    }
+    let spent = Spent::of_all(&written.used);
     Ok(Written {
         outcome: written.outcome,
         input_tokens: written.input_tokens,

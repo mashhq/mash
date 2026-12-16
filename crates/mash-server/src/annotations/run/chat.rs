@@ -5,7 +5,7 @@
 //! a note. A request that failed is never sent again.
 use super::Shared;
 use super::writer::{self, chapter, chat::ChatWritten};
-use mash_app::model::{Failed, Failure};
+use mash_app::model::Failed;
 use mash_app::shared::protocol::annotations::{Annotator, ChapterNote, ChatRef, Fact, State};
 use mash_app::shared::protocol::chapters::{ChapterName, ChapterNames};
 use mash_app::shared::server::store::{
@@ -28,11 +28,10 @@ pub(crate) enum Done {
 /// What a failed request means for the run.
 fn failed(failed: &Failed) -> Done {
     let said = failed.error.error.message.clone();
-    match failed.failure {
-        Failure::Refused | Failure::Credit | Failure::Unsupported | Failure::Limited => {
-            Done::Stop(said)
-        }
-        Failure::Length | Failure::Unanswered => Done::Failed(said),
+    if failed.failure.stops_work() {
+        Done::Stop(said)
+    } else {
+        Done::Failed(said)
     }
 }
 
@@ -99,10 +98,6 @@ async fn keep(
         (true, Err((State::Failed, reason))) => Done::Failed(reason.to_owned()),
         (true, _) => Done::Kept(state),
     })
-}
-
-fn tokens<T>(shared: &Shared, written: &writer::Written<T>) {
-    shared.spend(written.input_tokens, written.output_tokens, written.spent);
 }
 
 /// Send one chat through both passes.
@@ -218,7 +213,7 @@ async fn notes(
                 return Err(done);
             }
         };
-        tokens(shared, &written);
+        shared.spend(&written);
         let outcome = written.outcome.as_deref().map_err(String::as_str);
         let kept = keep_note(
             shared,
@@ -310,7 +305,7 @@ async fn whole(
             return Ok(done);
         }
     };
-    tokens(shared, &written);
+    shared.spend(&written);
     let used = (written.input_tokens, written.output_tokens);
     let written_over: Vec<ChapterNote> = noted.iter().map(|(_, note)| (*note).clone()).collect();
     let ChatWritten {

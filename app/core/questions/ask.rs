@@ -161,7 +161,10 @@ async fn carried_out(
     spend.output_tokens += purse.output_tokens;
     spend.requests += purse.requests;
     spend.over_estimate = purse.over_estimate;
-    spend.cost_usd = pricing.map(|price| price.cost(spend.input_tokens, spend.output_tokens));
+    // What the service charged where it says so, else listed prices.
+    let mut spent = run.planning;
+    spent.add(run.purse.charged);
+    spend.cost_usd = spent.cost(pricing).0;
     answer.header = header::header(plan, &ran.steps, reading, &ran.coverage, &spend, matched);
     answer.header.estimate = ran
         .estimate
@@ -310,6 +313,7 @@ async fn planned(
     spend.output_tokens += written.output_tokens;
     spend.requests += written.requests;
     spend.plan_corrected = written.requests > 1;
+    run.planning = written.spent;
     let plan = written.plan.map_err(|problem| {
         AppError::configuration(format!(
             "The model's plan did not pass Mash's checks: {problem}"

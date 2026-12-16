@@ -57,6 +57,18 @@ pub enum Failure {
     Unanswered,
 }
 
+impl Failure {
+    /// Whether every request would meet it too (a refused key, no credit,
+    /// a request the service does not take, a limit on requests), so the
+    /// work it belongs to stops rather than going on to the next request.
+    pub const fn stops_work(self) -> bool {
+        matches!(
+            self,
+            Self::Refused | Self::Credit | Self::Unsupported | Self::Limited
+        )
+    }
+}
+
 /// A failed request: why, and what to say.
 #[derive(Debug)]
 pub struct Failed {

@@ -157,20 +157,15 @@ pub(crate) async fn name(
         |draft: NamingDraft| check_names(&draft, &ids),
     )
     .await?;
-    Ok(Written {
-        outcome: written.outcome.map(|names| {
-            names
-                .into_iter()
-                .filter_map(|(short, name)| {
-                    let index = short.strip_prefix('g')?.parse::<usize>().ok()?;
-                    Some((topics.get(index.checked_sub(1)?)?.id.clone(), name))
-                })
-                .collect()
-        }),
-        input_tokens: written.input_tokens,
-        output_tokens: written.output_tokens,
-        spent: written.spent,
-    })
+    Ok(written.map(|names| {
+        names
+            .into_iter()
+            .filter_map(|(short, name)| {
+                let index = short.strip_prefix('g')?.parse::<usize>().ok()?;
+                Some((topics.get(index.checked_sub(1)?)?.id.clone(), name))
+            })
+            .collect()
+    }))
 }
 
 /// Group one neighbourhood's topics into about `want` broader ones.
@@ -202,20 +197,15 @@ pub(crate) async fn group(
         let index = short.strip_prefix('t')?.parse::<usize>().ok()?;
         Some(topics.get(index.checked_sub(1)?)?.id.clone())
     };
-    Ok(Written {
-        outcome: written.outcome.map(|groups| {
-            groups
-                .into_iter()
-                .map(|group| Group {
-                    members: group.members.iter().filter_map(|id| real(id)).collect(),
-                    name: group.name,
-                })
-                .collect()
-        }),
-        input_tokens: written.input_tokens,
-        output_tokens: written.output_tokens,
-        spent: written.spent,
-    })
+    Ok(written.map(|groups| {
+        groups
+            .into_iter()
+            .map(|group| Group {
+                members: group.members.iter().filter_map(|id| real(id)).collect(),
+                name: group.name,
+            })
+            .collect()
+    }))
 }
 
 /// A title or description's problem, if it has one.

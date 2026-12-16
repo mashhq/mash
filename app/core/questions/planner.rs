@@ -26,6 +26,8 @@ pub(super) struct Planned {
     pub input_tokens: u64,
     pub output_tokens: u64,
     pub requests: u32,
+    /// What the service reported the requests spent, charges included.
+    pub spent: crate::model::spend::Spent,
 }
 
 pub(super) async fn plan(
@@ -76,6 +78,7 @@ pub(super) async fn plan(
         input_tokens: written.input_tokens.unwrap_or(0),
         output_tokens: written.output_tokens.unwrap_or(0),
         requests: written.requests,
+        spent: crate::model::spend::Spent::of_all(&written.used),
     })
 }
 

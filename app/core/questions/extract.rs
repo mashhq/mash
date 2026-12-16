@@ -206,13 +206,7 @@ pub(super) async fn map(
             return Err(failed.error);
         }
     };
-    run.purse.settle(
-        phase,
-        reserved,
-        written.input_tokens,
-        written.output_tokens,
-        written.requests,
-    );
+    run.purse.settle_written(phase, reserved, &written);
     let used = (
         written.input_tokens.unwrap_or(0),
         written.output_tokens.unwrap_or(0),

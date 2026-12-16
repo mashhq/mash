@@ -402,13 +402,7 @@ pub(super) async fn write(
             return Err(failed.error);
         }
     };
-    run.purse.settle(
-        Phase::Reduce,
-        reserved,
-        written.input_tokens,
-        written.output_tokens,
-        written.requests,
-    );
+    run.purse.settle_written(Phase::Reduce, reserved, &written);
     let (parts, unrecorded) = written.outcome.map_err(AppError::configuration)?;
     ran.unrecorded.extend(unrecorded);
     Ok(parts)

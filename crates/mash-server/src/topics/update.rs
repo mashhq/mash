@@ -19,7 +19,7 @@ use super::recipe::{self, needs_rebuild, same_recipe};
 use super::subjects::{self, spelling};
 use crate::annotations::run::Shared;
 use futures_util::StreamExt as _;
-use mash_app::model::{Failed, Failure};
+use mash_app::model::Failed;
 use mash_app::topic_history::{HierarchyRow, NewPhrase, PhraseKey, StoredTopics, TopicKind};
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::Ordering;
@@ -279,18 +279,11 @@ fn spent(shared: &Shared) -> (u64, u64) {
         .map_or_default(|run| (run.input_tokens, run.output_tokens))
 }
 
-fn tokens<T>(shared: &Shared, written: &crate::annotations::writer::Written<T>) {
-    shared.spend(written.input_tokens, written.output_tokens, written.spent);
-}
-
 /// What a failed request means for the build: it stops, and for a refusal
 /// every request would meet, so does the run.
 fn halted(shared: &Shared, failed: &Failed) -> Halt {
     let said = failed.error.error.message.clone();
-    if matches!(
-        failed.failure,
-        Failure::Refused | Failure::Credit | Failure::Unsupported | Failure::Limited
-    ) {
+    if failed.failure.stops_work() {
         shared.stop(crate::annotations::run::Stopped::Service(said.clone()));
     }
     Halt(said)
@@ -328,7 +321,7 @@ async fn name_all(shared: &Shared, tasks: Vec<ToName>) -> Result<HashMap<String,
             let written = naming::name(&endpoint, shared.service.config.max_reply_tokens, &batch)
                 .await
                 .map_err(|failed| halted(shared, &failed))?;
-            tokens(shared, &written);
+            shared.spend(&written);
             Ok::<_, Halt>(written.outcome)
         })
         .buffer_unordered(usize::try_from(concurrency).unwrap_or(1));
@@ -355,7 +348,7 @@ async fn group_one(shared: &Shared, topics: Vec<ToGroup>, want: usize) -> Result
     )
     .await
     .map_err(|failed| halted(shared, &failed))?;
-    tokens(shared, &written);
+    shared.spend(&written);
     written.outcome.map_err(Halt)
 }
 
@@ -371,6 +364,6 @@ async fn merge_one(shared: &Shared, spellings: Vec<ToMerge>) -> Result<Vec<Merge
     )
     .await
     .map_err(|failed| halted(shared, &failed))?;
-    tokens(shared, &written);
+    shared.spend(&written);
     written.outcome.map_err(Halt)
 }

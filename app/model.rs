@@ -9,6 +9,7 @@ mod client;
 mod completion;
 pub mod pricing;
 pub mod schema;
+pub mod spend;
 mod structured;
 mod transport;
 mod wire;

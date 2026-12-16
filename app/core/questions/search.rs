@@ -148,10 +148,10 @@ pub(super) async fn budget(
         max_tokens,
         likely_cost_usd: ask
             .pricing
-            .map(|price| price.cost(likely_tokens * 4 / 5, likely_tokens / 5)),
+            .map(|price| crate::model::spend::cost_of_total(price, likely_tokens)),
         max_cost_usd: ask
             .pricing
-            .map(|price| price.cost(max_tokens * 4 / 5, max_tokens / 5)),
+            .map(|price| crate::model::spend::cost_of_total(price, max_tokens)),
         token: hasher.finalize().to_hex().to_string(),
     })
 }

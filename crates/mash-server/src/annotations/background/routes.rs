@@ -137,7 +137,7 @@ async fn estimate(
             "Background annotation is not set up for this group: its [annotation] group needs a background table with daily and monthly token limits.",
         )
     })?;
-    let service = app.annotations.priced(service).await;
+    let service = service.priced().await;
     let history = app.store.history();
     let nodes = crate::analytics::nodes(&app, &identity);
     let wanted = wanted(&nodes, group, &service.config, background);
