@@ -238,7 +238,7 @@ async fn dashboard_relays_an_annotation_run_its_notes_a_correction_and_titles() 
         .await
         .unwrap();
     let annotation = &read["annotation"];
-    assert_eq!(annotation["annotator_version"], 5);
+    assert_eq!(annotation["annotator_version"], 6);
     assert_eq!(read["chapters"].as_array().unwrap().len(), 2);
     let corrected = post(
         "/api/annotations/correct",

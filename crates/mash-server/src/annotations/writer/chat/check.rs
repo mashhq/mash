@@ -1,12 +1,13 @@
 //! The chat pass's reply checked: claims resolved through the notes to
-//! messages, the outcome cited in the ending, a summary resting on chapter
-//! sentences, specific topics, and every chapter named once.
-use super::{ChatWritten, Draft, DraftOutcome, MIN_TOPICS, Noted, SUGGESTED, listed};
-use crate::annotations::writer::{ending, plain, quote, stray, unfinished};
+//! messages, the outcome cited in the ending and resting on the items that
+//! show it, a summary resting on the chapter items that show it, specific
+//! topics cited where they show, and every chapter named once.
+use super::{ChatWritten, Draft, MIN_TOPICS, Noted, SUGGESTED, listed};
+use crate::annotations::writer::{ending, fitted, plain, stray, unfinished};
 use mash_history::store::{check_chain, check_summary, summary_text};
 use mash_protocol::shared::protocol::annotations::{
     ChapterNote, Claim, Dialogue, Fact, ItemKind, Line, MAX_CHOICES, MAX_FRICTION, MAX_TOPICS,
-    Speaker, SummarySentence,
+    SUMMARY_CHARACTERS, Speaker, SummarySentence,
 };
 use mash_protocol::shared::protocol::chapters::check_names;
 use std::collections::{HashMap, HashSet};
@@ -71,12 +72,11 @@ pub(super) fn check(
             )
         });
     }
-    let outcome_sources = resolve(ids, &mut problems, "outcome.cites", &draft.outcome.cites);
     let (_, shown) = ending::input(last);
-    let outcome = outcome(
+    let outcome = outcome::outcome(
         &draft.outcome,
-        (&shown, ids),
-        outcome_sources,
+        &shown,
+        (ids, &stored),
         goal_sources.first(),
         &mut problems,
     );
@@ -95,7 +95,7 @@ pub(super) fn check(
             Claim::Goal {
                 category: draft.goal.category,
             },
-            plain(&draft.goal.statement),
+            fitted(&draft.goal.statement),
             goal_sources,
         ),
         match outcome {
@@ -144,17 +144,29 @@ pub(super) fn check(
             draft.topics.len()
         ));
     }
-    for (index, topic) in draft.topics.into_iter().enumerate() {
-        let sources = resolve(
+    let phrases: Vec<String> = draft
+        .topics
+        .iter()
+        .map(|topic| plain(&topic.phrase))
+        .collect();
+    problems.extend(topics::repeated(&phrases));
+    for (index, (topic, phrase)) in draft.topics.into_iter().zip(phrases).enumerate() {
+        let mut sources = resolve(
             ids,
             &mut problems,
             &format!("topics[{index}].cites"),
             &topic.cites,
         );
-        let phrase = plain(&topic.phrase);
-        if generic(&phrase) {
+        // The item whose own words show the subject goes first: the topic
+        // is cited where the chat shows it.
+        topics::clearest_first(&phrase, &mut sources, |id| {
+            items
+                .get(id)
+                .map(|(_, statement, _, quote, _)| (quote.as_str(), statement.as_str()))
+        });
+        if topics::generic(&phrase) {
             problems.push(format!(
-                "topics[{index}].phrase: name the subject the work was about, not a kind of work or a role."
+                "topics[{index}].phrase: name the subject the work was about, not a kind of work, a tool used along the way or a role."
             ));
         }
         facts.push(claimed(
@@ -166,37 +178,21 @@ pub(super) fn check(
         ));
     }
     problems.extend(check_chain(&facts, &stored, &Dialogue::of(last)));
-    let sentence_kind = |id: &String| matches!(items.get(id), Some((ItemKind::Sentence, ..)));
     let mut summary: Vec<SummarySentence> = draft
         .summary
         .into_iter()
         .enumerate()
-        .map(|(index, sentence)| {
-            let mut sources = resolve(
+        .map(|(index, sentence)| SummarySentence {
+            sources: resolve(
                 ids,
                 &mut problems,
                 &format!("summary[{index}].cites"),
                 &sentence.cites,
-            );
-            // A friction or choice item cited beside a sentence is left
-            // out: the summary rests on the notes' sentences.
-            if sources.iter().any(sentence_kind) {
-                sources.retain(sentence_kind);
-            }
-            SummarySentence {
-                sources,
-                statement: plain(&sentence.statement),
-            }
+            ),
+            statement: fitted(&sentence.statement),
         })
         .collect();
-    // A sentence resting on friction or choices alone is left out when
-    // another rests on the notes' sentences.
-    let rests = |sentence: &SummarySentence| sentence.sources.iter().any(sentence_kind);
-    if summary.iter().any(rests) {
-        summary.retain(|sentence| {
-            rests(sentence) || sentence.sources.iter().any(|id| !items.contains_key(id))
-        });
-    }
+    shortened(&mut summary);
     problems.extend(check_summary(&summary, &stored));
     for (field, statement) in [
         ("goal".to_owned(), &facts[0].statement),
@@ -251,127 +247,8 @@ pub(super) fn check(
     })
 }
 
-/// The outcome as a fact: cited at the ending's line it names, with its
-/// words there, or resting first on the item it names, never on the request
-/// the goal rests on; or, for the item, its claim, statement and sources.
-fn outcome(
-    draft: &DraftOutcome,
-    (shown, ids): (&[(String, &Line)], &HashMap<String, String>),
-    mut sources: Vec<String>,
-    request: Option<&String>,
-    problems: &mut Vec<String>,
-) -> Result<Fact, (Claim, String, Vec<String>)> {
-    let claim = Claim::Outcome { value: draft.value };
-    let statement = plain(&draft.statement);
-    let line = draft.line.trim();
-    if let Some((_, cited)) = shown.iter().find(|(reference, _)| reference == line) {
-        // A quote with slips is kept as the line's own words.
-        let quote = quote::located(&cited.text, &draft.quote)
-            .map_or_else(|| plain(&draft.quote), str::to_owned);
-        return Ok(Fact {
-            claim,
-            statement,
-            message_id: cited.message_id.clone(),
-            quote,
-            sources,
-        });
-    }
-    match ids.get(line) {
-        Some(item) if Some(item) == request => problems.push(format!(
-            "outcome.line: {line} is the request; give the line that shows how it ended."
-        )),
-        Some(item) => {
-            sources.retain(|source| source != item);
-            sources.insert(0, item.clone());
-        }
-        None => problems.push(format!(
-            "outcome.line: {line} is neither a ref of the ending (eN) nor an id of the input."
-        )),
-    }
-    Err((claim, statement, sources))
-}
-
-/// Whether a topic phrase names only a kind of work, a role or the chat
-/// itself, with no subject of its own.
-fn generic(phrase: &str) -> bool {
-    const WORDS: &[&str] = &[
-        "a",
-        "agent",
-        "agents",
-        "and",
-        "assistant",
-        "bug",
-        "bugs",
-        "build",
-        "builds",
-        "change",
-        "changes",
-        "chat",
-        "ci",
-        "cleanup",
-        "code",
-        "codebase",
-        "coding",
-        "debug",
-        "debugging",
-        "development",
-        "docs",
-        "documentation",
-        "error",
-        "errors",
-        "failure",
-        "failures",
-        "feature",
-        "features",
-        "fix",
-        "fixes",
-        "fixing",
-        "for",
-        "general",
-        "guidelines",
-        "help",
-        "implementation",
-        "improvement",
-        "improvements",
-        "instructions",
-        "issue",
-        "issues",
-        "maintenance",
-        "misc",
-        "new",
-        "of",
-        "project",
-        "prompt",
-        "refactor",
-        "refactoring",
-        "repo",
-        "repository",
-        "review",
-        "role",
-        "session",
-        "setup",
-        "software",
-        "system",
-        "task",
-        "tasks",
-        "test",
-        "testing",
-        "tests",
-        "the",
-        "update",
-        "updates",
-        "various",
-        "work",
-        "workflow",
-    ];
-    phrase
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .all(|word| WORDS.contains(&word.to_lowercase().as_str()))
-}
-
 /// The stored ids `cites` name, with a problem for each id that is not one.
-fn resolve(
+pub(super) fn resolve(
     ids: &HashMap<String, String>,
     problems: &mut Vec<String>,
     field: &str,
@@ -388,3 +265,15 @@ fn resolve(
         })
         .collect()
 }
+
+/// Leave out sentences of an overlong summary, the next to last first, so
+/// it keeps what was set out to do and where the chat ended; a summary of
+/// one or two sentences is left for the check to name.
+fn shortened(summary: &mut Vec<SummarySentence>) {
+    while summary.len() > 2 && summary_text(summary).chars().count() > SUMMARY_CHARACTERS {
+        summary.remove(summary.len() - 2);
+    }
+}
+
+mod outcome;
+mod topics;

@@ -213,6 +213,18 @@ class JudgingTest(unittest.TestCase):
         self.assertIn("claims", schema["required"])
         self.assertIn("notes", schema["required"])
         self.assertEqual(packet["summary"][1]["sources"], ["p1#1"])
+        # An outcome resting on an item citing its line names no line.
+        self.assertNotIn("line", packet["claims"][1])
+
+    def test_an_outcome_cited_at_an_ending_line_names_it(self) -> None:
+        listed = self.collected["chats"]
+        assert isinstance(listed, list)
+        outcome = listed[0]["annotation"]["facts"][1]
+        outcome["sources"] = []
+        annotation_judging.write_packets(self.collected, self.out, 2_000, 100)
+        packet = json.loads((self.out / "packets" / "chat-0000.json").read_text())
+        self.assertEqual(packet["claims"][1]["line"], "a2")
+        self.assertNotIn("line", packet["claims"][0])
 
     def test_a_chat_annotated_only_at_an_older_version_is_not_judged(self) -> None:
         chats: list[dict[str, object]] = [

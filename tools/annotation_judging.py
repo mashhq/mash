@@ -8,7 +8,8 @@ holds one chat's dialogue (the person's lines whole, the agent's cut short
 and, in a very long chat, only those nearest a cited message), every cited
 message in full, the chapter notes (`notes`), the chat's claims (`claims`)
 and its summary's sentences (`summary`), each with the note items it rests
-on in `sources`. What judges are told and return is in
+on in `sources`; an outcome cited at a line of the chat's ending names that
+line's message as `line`. What judges are told and return is in
 `annotation_verdicts`. A judge
 returns one verdict per packet: each note item checked against its cited
 message, each claim checked against the note items it cites (and through
@@ -84,6 +85,25 @@ def dialogue(
     ]
 
 
+def with_lines(
+    claims: list[dict[str, object]], notes: list[dict[str, object]]
+) -> list[dict[str, object]]:
+    """The claims, each outcome that cites a line of the chat's ending
+    directly (a message none of its sources cites) with that message as
+    `line`, so a judge reads it beside the sources."""
+    cited_by = {str(item["item"]): str(item.get("message_id")) for item in notes}
+    shown = []
+    for claim in claims:
+        sources = [str(source) for source in claim.get("sources") or []]
+        message = str(claim.get("message_id"))
+        if claim.get("facet") == "outcome" and message not in {
+            cited_by.get(source) for source in sources
+        }:
+            claim = {**claim, "line": message}
+        shown.append(claim)
+    return shown
+
+
 def write_packets(
     collected: dict[str, object],
     out: Path,
@@ -105,8 +125,8 @@ def write_packets(
             and int(str(annotation.get("annotator_version"))) != version
         ):
             continue
-        claims = annotation["facts"]
         notes = chat.get("notes") or []
+        claims = with_lines(annotation["facts"], notes)
         summary = chat.get("summary") or []
         cited = {str(claim["message_id"]) for claim in claims} | {
             str(item["message_id"]) for item in notes if item.get("message_id")

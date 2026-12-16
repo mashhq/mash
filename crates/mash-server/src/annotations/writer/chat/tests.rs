@@ -178,29 +178,82 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         vague.contains("topics[2].phrase: name the subject"),
         "{vague}"
     );
-    // A summary resting on a friction item alone, or on nothing known.
+    // A summary sentence may rest on the friction or choice it states; one
+    // resting on nothing known is refused.
+    let mut cited = draft(&["c1.s1", "c1.s2"], &topics);
+    cited.summary[0].statement = "The first layout of the sidebar was undone.".into();
+    cited.summary[0].cites = vec!["c1.f1".to_owned()];
+    cited.summary[1].cites = vec!["c2.k1".to_owned(), "c2.s1".to_owned()];
+    let cited = check(cited, &ids, &noted, &last).unwrap();
+    assert_eq!(cited.summary.len(), 2);
+    assert_eq!(cited.summary[0].sources, ["p1#2"]);
+    assert_eq!(cited.summary[1].sources, ["p5#1", "p5#0"]);
+    assert_eq!(check_summary(&cited.summary, &stored).len(), 0);
     let mut uncited = draft(&["c1.s1", "c1.s2"], &topics);
-    uncited.summary[0].cites = vec!["c1.f1".to_owned()];
     uncited.summary[1].cites = vec!["c7.s1".to_owned()];
     let uncited = check(uncited, &ids, &noted, &last).unwrap_err();
-    assert!(
-        uncited.contains("summary[0]: rest only on sentence items"),
-        "{uncited}"
-    );
     assert!(uncited.contains("summary[1].cites: c7.s1"), "{uncited}");
-    // Beside a sentence that rests on the notes' sentences, one resting on
-    // friction alone is left out.
-    let mut dropped = draft(&["c1.s1", "c1.s2"], &topics);
-    dropped.summary[0].cites = vec!["c1.f1".to_owned()];
-    dropped.summary[1].statement = "The quieter dashboard sidebar shipped with its icons.".into();
-    let dropped = check(dropped, &ids, &noted, &last).unwrap();
-    assert_eq!(dropped.summary.len(), 1);
-    assert_eq!(dropped.summary[0].sources, ["p5#0"]);
-    // Beside a sentence, a friction item is left out of the sources.
-    let mut mixed = draft(&["c1.s1", "c1.s2"], &topics);
-    mixed.summary[1].cites = vec!["c1.f1".to_owned(), "c2.s1".to_owned()];
-    let mixed = check(mixed, &ids, &noted, &last).unwrap();
-    assert_eq!(mixed.summary[1].sources, ["p5#0"]);
+}
+
+#[test]
+fn an_outcome_at_an_ending_line_rests_on_the_items_that_show_it() {
+    let stored = notes();
+    let noted: Vec<(usize, &ChapterNote)> =
+        stored.iter().enumerate().map(|(i, n)| (i + 1, n)).collect();
+    let last = last();
+    let (_, ids) = input(&noted, &last);
+    let topics = serde_json::json!([
+        {"phrase": "dashboard sidebar icons", "cites": ["c1.s1", "c2.s1"]},
+        {"phrase": "quiet interface design", "cites": ["c1.s2"]}
+    ]);
+    // Citing nothing, or only the request, it rests on the item citing its
+    // line; an ending ref among its cites is read as its line.
+    let mut bare = draft(&["c1.s2"], &topics);
+    bare.outcome.cites = vec!["c1.s2".into(), "e2".into()];
+    bare.outcome.line = String::new();
+    let written = check(bare, &ids, &noted, &last).unwrap();
+    let outcome = &written.facts[1];
+    assert_eq!(outcome.message_id, "a9");
+    assert_eq!(outcome.sources, ["p5#0"]);
+    assert_eq!(
+        check_chain(&written.facts, &stored, &Dialogue::of(&last)).len(),
+        0
+    );
+    // The topic is cited at the item whose words show it.
+    let topic = written
+        .facts
+        .iter()
+        .find(|fact| fact.claim.facet() == "topic")
+        .unwrap();
+    assert_eq!(topic.sources, ["p5#0", "p1#0"]);
+    assert_eq!(topic.message_id, "a9");
+    // Words of another ending line are read there; an overlong summary
+    // loses its middle sentences, and an overlong statement its last.
+    let mut moved = draft(&["c1.s2"], &topics);
+    moved.outcome.line = "e2".into();
+    moved.outcome.quote = "ship the icons too".into();
+    moved.goal.statement = format!(
+        "The person set out to make the sidebar quieter. {}",
+        "They also wanted many other things changed at once ".repeat(4)
+    );
+    let filler = "The agent reworked the sidebar layout again with care and checked it.";
+    moved.summary = vec![
+        serde_json::from_value(serde_json::json!({"statement": format!("The person asked for a quieter dashboard sidebar. {filler} {filler}"), "cites": ["c1.s2"]})).unwrap(),
+        serde_json::from_value(serde_json::json!({"statement": format!("{filler} {filler} {filler}"), "cites": ["c1.s1"]})).unwrap(),
+        serde_json::from_value(serde_json::json!({"statement": format!("{filler} {filler} {filler}"), "cites": ["c1.s1"]})).unwrap(),
+        serde_json::from_value(serde_json::json!({"statement": "The quieter sidebar shipped with icons.", "cites": ["c2.s1"]})).unwrap(),
+    ];
+    let written = check(moved, &ids, &noted, &last).unwrap();
+    assert_eq!(written.facts[1].message_id, "p8");
+    assert_eq!(
+        written.facts[0].statement,
+        "The person set out to make the sidebar quieter."
+    );
+    assert_eq!(written.summary.len(), 3);
+    assert_eq!(
+        written.summary[2].statement,
+        "The quieter sidebar shipped with icons."
+    );
 }
 
 #[test]

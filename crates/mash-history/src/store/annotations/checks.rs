@@ -213,16 +213,12 @@ fn cited_in_ending(
 
 /// Every problem with a chat's summary written over `notes`: one to four
 /// plain sentences, at most 600 characters together, each resting on one to
-/// six summary sentences of the notes.
+/// six items of the notes: the sentences that show it, and the friction or
+/// choice it states.
 pub fn check_summary(sentences: &[SummarySentence], notes: &[ChapterNote]) -> Vec<String> {
-    let kinds: HashMap<String, &str> = notes
+    let items: std::collections::HashSet<String> = notes
         .iter()
-        .flat_map(|note| {
-            note.items
-                .iter()
-                .enumerate()
-                .map(|(ordinal, item)| (note.item_id(ordinal), item.kind.as_str()))
-        })
+        .flat_map(|note| (0..note.items.len()).map(|ordinal| note.item_id(ordinal)))
         .collect();
     let mut problems = Vec::new();
     if sentences.len() < SUMMARY_SENTENCES.0 || sentences.len() > SUMMARY_SENTENCES.1 {
@@ -247,18 +243,14 @@ pub fn check_summary(sentences: &[SummarySentence], notes: &[ChapterNote]) -> Ve
         ));
         if sentence.sources.is_empty() || sentence.sources.len() > 6 {
             problems.push(format!(
-                "{field}: name one to six chapter sentences it rests on."
+                "{field}: name one to six chapter items it rests on."
             ));
         }
         for source in &sentence.sources {
-            match kinds.get(source) {
-                None => problems.push(format!(
+            if !items.contains(source) {
+                problems.push(format!(
                     "{field}: {source} is not an item of the chapter notes."
-                )),
-                Some(&kind) if kind != "sentence" => {
-                    problems.push(format!("{field}: rest only on sentence items."));
-                }
-                Some(_) => {}
+                ));
             }
         }
     }

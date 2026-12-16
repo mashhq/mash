@@ -70,8 +70,18 @@ fn find(letters: &[(char, usize, usize)], part: &[char], from: usize) -> Option<
         .map(|start| (start, start + part.len()))
 }
 
-/// A span cut to [`QUOTE`]'s longest at a break between words.
+/// A span on one line, cut to [`QUOTE`]'s longest at a break between
+/// words. A span across a line break keeps its longest line: a quote is
+/// one line of words, and one copied across lines would be refused.
 fn clipped(span: &str) -> &str {
+    let span = if span.contains(char::is_control) {
+        span.split(char::is_control)
+            .map(str::trim)
+            .max_by_key(|part| part.chars().count())
+            .unwrap_or(span)
+    } else {
+        span
+    };
     if span.chars().count() <= QUOTE.1 {
         return span;
     }
@@ -118,6 +128,15 @@ mod tests {
         assert_eq!(located(LINE, "ship it on Monday"), None);
         assert_eq!(located(LINE, "…"), None);
         assert_eq!(located(LINE, "a."), None);
+    }
+
+    #[test]
+    fn a_quote_copied_across_a_line_break_keeps_its_longest_line() {
+        let line = "Done.\nAll 34 upload tests passed on the second run.\nNext?";
+        assert_eq!(
+            located(line, "Done. All 34 upload tests passed on the second run."),
+            Some("All 34 upload tests passed on the second run.")
+        );
     }
 
     #[test]

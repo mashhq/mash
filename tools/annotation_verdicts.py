@@ -52,7 +52,9 @@ For every claim, by its `ordinal`:
 - `supported`: true when the chat shows the claim as stated.
 - `sources_support`: `right` when the note items in `sources` together show
   it, `partial` when they show part, `wrong` when they do not; null for a
-  version 1 annotation, which has none.
+  version 1 annotation, which has none. An outcome with `line` cites that
+  message of the chat's ending directly: judge its `sources` and that line
+  together.
 - `citation`: `right` when the cited message is where the chat shows it,
   `partial` when it shows part of it, `wrong` otherwise.
 - `category_right`: for a goal or outcome, whether the category or value is

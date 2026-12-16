@@ -252,6 +252,11 @@ def collect(
                     " ORDER BY ordinal"
                 )
             ]
+        if annotation:
+            annotation["facts"] = annotation_judging.with_lines(
+                annotation["facts"],  # type: ignore[arg-type]
+                notes,
+            )
         outdated = newest.get(key)
         collected.append(
             {

@@ -2,7 +2,7 @@
 //! person's first within one budget. Its summary sentences, friction
 //! moments and the person's choices each cite a line of the chapter with
 //! words copied from it; a choice cites the person's own line.
-use super::{To, Written, exchange, plain, quote, stray, unfinished};
+use super::{To, Written, exchange, fitted, plain, quote, stray, unfinished};
 use mash_history::store::{PreparedChapter, check_note};
 use mash_llm::Failed;
 use mash_protocol::shared::protocol::annotations::{ChoiceKind, ItemKind, NoteItem, Speaker};
@@ -25,15 +25,17 @@ Return one JSON object matching the schema. \
 summary: one to four sentences on this chapter alone, in order: what was asked, what happened, and where the chapter's work stood at its end. \
 Each sentence states one event and cites the one line that shows it: never join several events in one sentence (no semicolons, no \"and then\"), but write one sentence for each, each citing its own line. \
 The sentence on what was asked cites the line that asked it (by person or prompt). A sentence on a result cites the line that shows the result (the agent reporting finished work or a check that passed, or the person confirming it), never the request or a line where the agent only says what it will do; write a request and its result as two sentences. \
-When the chapter's last work was only announced or still under way at its end, say it was still under way when the chapter closed; the chat may finish it later, so never call it unfinished or abandoned. Never cite a bare status line such as a wait or a progress ping. \
+When the chapter's last work was only announced or still under way at its end, say it was still under way when the chapter closed; the chat may finish it later, so never call it unfinished or abandoned. \
+Before saying work was under way, read the line you cite: a line that reports finished work, results or a final summary of what was done shows the work done, so say what it reports was done; under way is only for lines that announce or perform work without reporting it finished. Never cite a bare status line such as a wait or a progress ping. \
 Say what the agent said or did only from agent lines shown: where the person's lines follow one another with no agent line between, never say the agent answered, agreed, admitted or conceded anything. \
 A number in a statement (files, tests, batches, attempts) is read or counted from the lines themselves, never from how many chapters, lines or messages there are. \
 friction: up to three moments in this chapter where the person met friction or the work stayed stuck: the person had to repeat or rephrase a request, pushed back on or corrected the agent, showed frustration or impatience, or reported a problem the agent's following lines left unanswered; an error the agent failed to fix after more than one attempt; a wrong approach undone. \
-Not friction: a slip the agent noticed and fixed at once (a typo, a command run again, a missing import added, a test fixed on the next try), a routine wait for a build or check, a clarifying question, the person refining a design or adding to a request. Give none when it went smoothly; never invent friction. \
+Not friction: a slip the agent noticed and fixed at once (a typo, a command run again, a missing import added, a test fixed on the next try), a routine wait for a build or check, a clarifying question, a question left open or a decision still to make, the person correcting their own typo or slip, the person refining a design, adding scope or asking for the next task. Give none when it went smoothly; never invent friction. \
 choices: up to four choices the person made or confirmed in this chapter between real alternatives. kind is design (how something should look, read or behave for its users), technology (a language, library, tool, service or platform chosen or turned down) or process (how the work is done: steps before a release, checks, order, conventions). subject names what the choice is about in 2 to 40 characters, such as PostgreSQL or release checks. \
-Cite the person's own line (by person), never an agent's proposal alone. Not a choice: a plain request for work, a question, an observation or a hypothetical the person explored, setup text or a role prompt pasted into the chat, standing instructions such as an AGENTS.md, or an automated message. Give none when there are none. \
-Every item: line is a ref from the input, and quote copies 3 to 160 characters of that line's text exactly, enough to show the item, with no ellipsis. Give each item once. \
-Every statement is one whole plain sentence of 10 to 220 characters in the past tense, about the work, never about the person's skill or character: no markdown, links, line breaks or refs such as m3, and no credentials, long paths or long quotes.";
+A choice is the person's: cite the person's own line (by person) where they pick, approve or turn down one option among alternatives, and name only what that line picks. An agent's plan, proposal or recommendation is never the person's choice unless the person's own line picks that option from it; a bare approval of a whole plan (\"go ahead\", \"yes\") is not a choice of each of its parts. \
+Not a choice: a plain request for work, a question, an observation or a hypothetical the person explored, setup text or a role prompt pasted into the chat, standing instructions such as an AGENTS.md, a dispatch or routine instruction a program sends a worker, or an automated message. Give none when there are none. \
+Every item: line is a ref from the input, and quote copies 3 to 160 characters of that line's text exactly, from one line of it, enough to show the item, with no ellipsis. Give each item once. \
+Every statement is one whole plain sentence of 10 to 200 characters in the past tense, about the work, never about the person's skill or character: no markdown, links, line breaks or refs such as m3, and no credentials, long paths or long quotes.";
 
 /// The reply. Its texts have no longest length in the schema: a service held
 /// to one cuts a sentence off there, so the checks ask for a shorter one.
@@ -132,7 +134,7 @@ fn check(
             .map_or(quoted, str::to_owned);
         NoteItem {
             kind,
-            statement: plain(&statement),
+            statement: fitted(&statement),
             message_id,
             by,
             quote: quoted,
@@ -158,17 +160,27 @@ fn check(
             cited.quote,
         )
     }));
-    items.extend(draft.choices.into_iter().map(|choice| {
-        item(
-            ItemKind::Choice {
-                choice: choice.kind,
-                subject: plain(&choice.subject),
-            },
-            choice.statement,
-            &choice.line,
-            choice.quote,
-        )
-    }));
+    // A choice cited at a line the person did not write is an agent's
+    // proposal or a program's instruction, not the person's choice: it is
+    // left out. One citing no line of the chapter is refused below.
+    let person = |line: &str| refs.get(line).is_none_or(|(_, by)| *by == Speaker::Person);
+    items.extend(
+        draft
+            .choices
+            .into_iter()
+            .filter(|choice| person(&choice.line))
+            .map(|choice| {
+                item(
+                    ItemKind::Choice {
+                        choice: choice.kind,
+                        subject: plain(&choice.subject),
+                    },
+                    choice.statement,
+                    &choice.line,
+                    choice.quote,
+                )
+            }),
+    );
     // An item given twice is kept once.
     let mut seen = std::collections::HashSet::new();
     items.retain(|item| seen.insert((item.kind.as_str(), item.statement.to_lowercase())));
@@ -253,8 +265,10 @@ mod tests {
             "choices": [{"kind": "technology", "subject": "imports", "statement": "The agent chose to fix the imports.", "line": "m2", "quote": "missing import"}],
         }))
         .unwrap();
-        let problems = check(agent_choice, &refs, &prepared).unwrap_err();
-        assert!(problems.contains("choices[0]"), "{problems}");
+        // A choice cited at the agent's line is the agent's: it is left out.
+        let items = check(agent_choice, &refs, &prepared).unwrap();
+        assert_eq!(items.len(), 1);
+        assert!(matches!(items[0].kind, ItemKind::Sentence));
         let invented: Draft = serde_json::from_value(serde_json::json!({
             "summary": [{"statement": "The person asked for a dark settings page.", "line": "m9", "quote": "dark settings page"}],
             "friction": [], "choices": [],

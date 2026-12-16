@@ -9,9 +9,13 @@
 //! outcome against what was asked, files chats a program ran as other and
 //! lets claims rest on any note item. Version 4 judges the outcome from the
 //! chat's ending, citing the line that shows it, one event a note sentence;
-//! version 5 asks the summary to cite sentences alone.
+//! version 5 asks the summary to cite sentences alone. Version 6 lets a
+//! summary sentence cite the friction or choice it states, keeps the items
+//! that show an outcome beside its ending line, cites a topic where it
+//! shows, and holds friction and choices to the person's own.
 use mash_llm::spend::Meter;
 use mash_llm::{self as model, Endpoint, Failed, Limits};
+use mash_protocol::shared::protocol::annotations::STATEMENT;
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
@@ -22,7 +26,7 @@ mod quote;
 
 /// Bumped whenever the instructions, the reply's schemas or what is read of
 /// a chat changes: a new version is annotated anew, never in place.
-pub(crate) const VERSION: u32 = 5;
+pub(crate) const VERSION: u32 = 6;
 /// Bytes of one request, the conversation and schema included.
 const MAX_REQUEST: usize = 256 * 1024;
 /// Bytes of one response, with the reasoning some services return beside it.
@@ -134,6 +138,52 @@ pub(crate) fn plain(text: &str) -> String {
     text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
+/// A statement as one plain line, and when it runs past a statement's
+/// longest, its leading whole sentences that fit: a statement that says
+/// more than one thing loses the rest rather than being refused. One long
+/// sentence is left whole, for the check to name.
+pub(crate) fn fitted(text: &str) -> String {
+    let text = plain(text);
+    let longest = STATEMENT.1;
+    if text.chars().count() <= longest {
+        return text;
+    }
+    sentences(&text)
+        .scan(0, |end, sentence| {
+            *end += sentence.len();
+            Some(*end)
+        })
+        .take_while(|end| text[..*end].trim_end().chars().count() <= longest)
+        .last()
+        .map_or(text.clone(), |end| text[..end].trim_end().to_owned())
+}
+
+/// The sentences of plain text, each with the space after it: a sentence
+/// ends at a full stop, question or exclamation mark followed by a space and
+/// a capital letter or digit.
+pub(crate) fn sentences(text: &str) -> impl Iterator<Item = &str> {
+    let mut rest = text;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let bytes = rest.as_bytes();
+        let end = (1..bytes.len())
+            .find(|&at| {
+                matches!(bytes[at - 1], b'.' | b'!' | b'?')
+                    && bytes[at] == b' '
+                    && rest[at + 1..]
+                        .chars()
+                        .next()
+                        .is_some_and(|next| next.is_uppercase() || next.is_ascii_digit())
+            })
+            .map_or(rest.len(), |at| at + 1);
+        let (sentence, after) = rest.split_at(end);
+        rest = after;
+        Some(sentence)
+    })
+}
+
 /// What is wrong with a statement that stops short of a sentence's end, as
 /// one cut off mid-sentence does. The schemas set no longest length, which
 /// would have a service cut a reply off there; the checks name it instead.
@@ -201,5 +251,20 @@ mod tests {
             None
         );
         assert!(unfinished("summary[0]", "The build passed and the").is_some());
+    }
+
+    #[test]
+    fn an_overlong_statement_keeps_its_leading_sentences_that_fit() {
+        let first = "The person asked for a quieter settings page with fewer controls.";
+        let second = format!("The agent then {}.", "rewrote the page again ".repeat(8));
+        let long = format!("{first} {second}");
+        assert!(long.chars().count() > STATEMENT.1);
+        assert_eq!(fitted(&long), first);
+        // One long sentence is left whole, for the check to name.
+        assert_eq!(fitted(&second), plain(&second));
+        assert_eq!(fitted(" The build\npassed. "), "The build passed.");
+        // A full stop inside a version or a name does not end a sentence.
+        let parts: Vec<&str> = sentences("It moved to v1.2 today. 3 tests passed. done.").collect();
+        assert_eq!(parts, ["It moved to v1.2 today. ", "3 tests passed. done."]);
     }
 }
