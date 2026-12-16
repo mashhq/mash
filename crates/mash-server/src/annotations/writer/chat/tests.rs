@@ -178,7 +178,7 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         vague.contains("topics[2].phrase: name the subject"),
         "{vague}"
     );
-    // A summary sentence resting on a friction item, or on nothing known.
+    // A summary resting on a friction item alone, or on nothing known.
     let mut uncited = draft(&["c1.s1", "c1.s2"], &topics);
     uncited.summary[0].cites = vec!["c1.f1".to_owned()];
     uncited.summary[1].cites = vec!["c7.s1".to_owned()];
@@ -188,6 +188,14 @@ fn claims_rest_on_notes_and_a_goal_on_what_the_person_asked() {
         "{uncited}"
     );
     assert!(uncited.contains("summary[1].cites: c7.s1"), "{uncited}");
+    // Beside a sentence that rests on the notes' sentences, one resting on
+    // friction alone is left out.
+    let mut dropped = draft(&["c1.s1", "c1.s2"], &topics);
+    dropped.summary[0].cites = vec!["c1.f1".to_owned()];
+    dropped.summary[1].statement = "The quieter dashboard sidebar shipped with its icons.".into();
+    let dropped = check(dropped, &ids, &noted, &last).unwrap();
+    assert_eq!(dropped.summary.len(), 1);
+    assert_eq!(dropped.summary[0].sources, ["p5#0"]);
     // Beside a sentence, a friction item is left out of the sources.
     let mut mixed = draft(&["c1.s1", "c1.s2"], &topics);
     mixed.summary[1].cites = vec!["c1.f1".to_owned(), "c2.s1".to_owned()];

@@ -166,7 +166,8 @@ pub(super) fn check(
         ));
     }
     problems.extend(check_chain(&facts, &stored, &Dialogue::of(last)));
-    let summary: Vec<SummarySentence> = draft
+    let sentence_kind = |id: &String| matches!(items.get(id), Some((ItemKind::Sentence, ..)));
+    let mut summary: Vec<SummarySentence> = draft
         .summary
         .into_iter()
         .enumerate()
@@ -179,8 +180,6 @@ pub(super) fn check(
             );
             // A friction or choice item cited beside a sentence is left
             // out: the summary rests on the notes' sentences.
-            let sentence_kind =
-                |id: &String| matches!(items.get(id), Some((ItemKind::Sentence, ..)));
             if sources.iter().any(sentence_kind) {
                 sources.retain(sentence_kind);
             }
@@ -190,6 +189,14 @@ pub(super) fn check(
             }
         })
         .collect();
+    // A sentence resting on friction or choices alone is left out when
+    // another rests on the notes' sentences.
+    let rests = |sentence: &SummarySentence| sentence.sources.iter().any(sentence_kind);
+    if summary.iter().any(rests) {
+        summary.retain(|sentence| {
+            rests(sentence) || sentence.sources.iter().any(|id| !items.contains_key(id))
+        });
+    }
     problems.extend(check_summary(&summary, &stored));
     for (field, statement) in [
         ("goal".to_owned(), &facts[0].statement),
