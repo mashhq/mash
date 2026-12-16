@@ -6,7 +6,8 @@
 //! are read largest first, a batch each; each request is reserved against
 //! the purse before it is sent.
 use super::answer::{Group, Item};
-use super::purse::{Phase, tokens};
+use super::estimate::Tokens;
+use super::purse::{CHARACTERS_PER_TOKEN, Phase, tokens};
 use super::run::Run;
 use crate::AppError;
 use schemars::JsonSchema;
@@ -101,6 +102,19 @@ pub(super) fn price_of(characters: usize) -> u64 {
     tokens(OVERHEAD + characters, REPLY) * 2
 }
 
+/// What an extract over `items` likely takes: each batch's input and a
+/// reply `reply` tokens long; and at most, a correction included.
+pub(super) fn estimate(items: &[Item], reply: u64) -> (Tokens, Tokens) {
+    let mut likely = Tokens::default();
+    let mut most = Tokens::default();
+    for (_, batch) in batches(items, &[]) {
+        let input = characters(&batch) as u64 / CHARACTERS_PER_TOKEN;
+        likely.add(input, reply.min(u64::from(REPLY)));
+        most.add(input * 2, u64::from(REPLY) * 2);
+    }
+    (likely, most)
+}
+
 /// The most an extract over `items` can take, in tokens.
 pub(super) fn price(items: &[Item]) -> u64 {
     batches(items, &[])
@@ -143,6 +157,14 @@ pub(super) async fn map(
     let Some(model) = run.model else {
         return Ok((Vec::new(), (0, 0)));
     };
+    let likely = characters(batch) as u64 / CHARACTERS_PER_TOKEN
+        + run
+            .calibration
+            .reply(super::estimate::EXTRACT_REPLY)
+            .min(u64::from(REPLY));
+    if !run.purse.admits(likely, false) {
+        return Ok((Vec::new(), (0, 0)));
+    }
     let reserved = tokens(characters(batch), REPLY) * 2;
     if !run.purse.reserve(phase, reserved) {
         return Ok((Vec::new(), (0, 0)));

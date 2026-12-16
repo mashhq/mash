@@ -37,6 +37,12 @@ pub struct Answer {
     /// The same method has been asked before: offer to save it.
     #[serde(default)]
     pub offer_save: bool,
+    /// What the model work was estimated to take once the cheap steps had
+    /// run, planning included: Mash's model's, or, when the calling agent
+    /// reads the findings, its own reading's in tokens; none when the
+    /// question was not run.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<Estimate>,
     pub spend: Spend,
     pub elapsed_ms: u64,
     /// The history revision the lookups read.
@@ -63,6 +69,11 @@ pub struct Header {
     /// tokens, about US$0.01"; none when no model was asked.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<String>,
+    /// What the model work was estimated to take, such as "Estimated 14,200
+    /// tokens (under one cent), at most 38,000 (about US$0.02), planning
+    /// included", and whether it stopped there.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub estimate: Option<String>,
     /// The saved method that ran with only its slots filled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saved: Option<SavedMatch>,
@@ -346,4 +357,31 @@ pub struct Spend {
     /// Whether the plan passed Mash's checks without a correction.
     #[serde(default)]
     pub plan_corrected: bool,
+    /// Whether the model work stopped at its estimate plus the margin,
+    /// keeping what it had.
+    #[serde(default)]
+    pub over_estimate: bool,
+}
+
+/// What a question's model work was estimated to take, before it was sent.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionEstimate")]
+pub struct Estimate {
+    /// Tokens planning took, already spent and included below.
+    pub planning_tokens: u64,
+    pub likely_tokens: u64,
+    pub max_tokens: u64,
+    /// US dollars, where the service lists its prices.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub likely_cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_cost_usd: Option<f64>,
+    /// Per cent past the likely estimate the work may spend before it stops
+    /// (an approved budget for reading chats is its own limit).
+    pub margin_percent: u32,
+    /// Output tokens per request the estimate counts on, when earlier
+    /// replies of the model measured more than a reply alone.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub output_per_request: Option<u64>,
 }

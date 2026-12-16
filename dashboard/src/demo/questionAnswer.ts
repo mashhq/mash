@@ -134,6 +134,9 @@ function header(variant: DemoVariant): Wire["QuestionHeader"] {
     pieces,
     coverage: "Notes cover 4 of 9 chats (1 stale); shares describe the annotated chats only",
     cost: waiting ? null : "3 model requests, 4,580 tokens, under one cent",
+    estimate: waiting
+      ? "Estimated 96,000 tokens (about US$0.03), at most 362,000 (about US$0.13), planning included"
+      : "Estimated 5,100 tokens (under one cent), at most 21,000 (about US$0.02), planning included",
     saved:
       variant === "saved"
         ? {
@@ -156,6 +159,7 @@ function unanswerable(question: string): QuestionAnswer {
       pieces: [],
       coverage: null,
       cost: "1 model request, 900 tokens, under one cent",
+      estimate: null,
     },
     plan: {
       ...demoPlan,
@@ -177,6 +181,7 @@ function unanswerable(question: string): QuestionAnswer {
       cost_usd: 0.001,
       requests: 1,
       plan_corrected: false,
+      over_estimate: false,
     },
     elapsed_ms: 900,
   };
@@ -269,12 +274,21 @@ export function demoQuestionAnswer(
       ? null
       : { chats: [{ node: "laptop", chat_id: "invoice-run" }], cost_usd: 0.02, tokens: 12_000 },
     offer_save: variant === "answered",
+    estimate: {
+      planning_tokens: 1_200,
+      likely_tokens: waiting ? 96_000 : 5_100,
+      max_tokens: waiting ? 362_000 : 21_000,
+      likely_cost_usd: waiting ? 0.03 : 0.002,
+      max_cost_usd: waiting ? 0.13 : 0.02,
+      margin_percent: 20,
+    },
     spend: {
       input_tokens: 4200,
       output_tokens: 380,
       cost_usd: 0.004,
       requests: 3,
       plan_corrected: false,
+      over_estimate: false,
     },
     elapsed_ms: 2400,
   };

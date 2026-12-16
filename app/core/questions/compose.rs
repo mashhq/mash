@@ -6,7 +6,8 @@
 //! keeps every number to a cited figure or cited words, and allows one
 //! correction; output is untrusted text.
 use super::answer::{Citation, Figure, Item, Part, StepResult};
-use super::purse::{Phase, tokens};
+use super::estimate::Tokens;
+use super::purse::{CHARACTERS_PER_TOKEN, Phase, tokens};
 use crate::AppError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -317,7 +318,24 @@ const OVERHEAD: usize = 8_000;
 
 /// The most the reduce over `steps` can take, in tokens.
 pub(super) fn price(steps: &[StepResult]) -> u64 {
-    let characters: usize = steps
+    tokens(OVERHEAD + shown(steps).max(40_000), REPLY) * 2
+}
+
+/// What the reduce over `steps` likely takes, with a reply `reply` tokens
+/// long; and at most, a correction included.
+pub(super) fn estimate(steps: &[StepResult], reply: u64) -> (Tokens, Tokens) {
+    let input = (OVERHEAD + shown(steps)) as u64 / CHARACTERS_PER_TOKEN;
+    let most = (OVERHEAD + shown(steps).max(40_000)) as u64 / CHARACTERS_PER_TOKEN;
+    let mut likely = Tokens::default();
+    likely.add(input, reply.min(u64::from(REPLY)));
+    let mut largest = Tokens::default();
+    largest.add(most * 2, u64::from(REPLY) * 2);
+    (likely, largest)
+}
+
+/// Characters of evidence the reduce is shown of `steps`.
+fn shown(steps: &[StepResult]) -> usize {
+    steps
         .iter()
         .flat_map(|step| step.items.iter().take(SAMPLE_ITEMS))
         .map(|item| {
@@ -331,8 +349,7 @@ pub(super) fn price(steps: &[StepResult]) -> u64 {
                 .flat_map(|step| &step.figures)
                 .map(|figure| figure.label.len() + 60),
         )
-        .sum();
-    tokens(OVERHEAD + characters.max(40_000), REPLY) * 2
+        .sum()
 }
 
 /// Have the stronger model read the evidence and write the answer,
@@ -347,6 +364,16 @@ pub(super) async fn write(
     };
     let input = serde_json::to_string(&evidence(question, &ran.steps, &ran.unrecorded))
         .map_err(|_| AppError::internal("encode the question's evidence"))?;
+    let likely = (input.len() + OVERHEAD) as u64 / CHARACTERS_PER_TOKEN
+        + run
+            .calibration
+            .reply(super::estimate::REDUCE_REPLY)
+            .min(u64::from(REPLY));
+    if !run.purse.admits(likely, true) {
+        // Stopped at the estimate plus the margin: the steps' findings
+        // stand without a written answer.
+        return Ok(Vec::new());
+    }
     let reserved = tokens(input.len() + OVERHEAD, REPLY) * 2;
     if !run.purse.reserve(Phase::Reduce, reserved) {
         return Err(AppError::configuration(

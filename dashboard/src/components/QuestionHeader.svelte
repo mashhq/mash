@@ -3,8 +3,9 @@ import type { QuestionAnswer } from "../lib/reportDocuments";
 
 // The one header an answer carries on every surface: how the question was
 // read, the saved question it ran, how each piece was made (proxies
-// marked), what no step could express, what the notes cover and what the
-// model requests cost. Quiet lines; nothing to press.
+// marked), what no step could express, what the notes cover, what the
+// model work was estimated to take and what it cost. Quiet lines; nothing
+// to press.
 let { header }: { header: QuestionAnswer["header"] } = $props();
 </script>
 
@@ -14,6 +15,7 @@ let { header }: { header: QuestionAnswer["header"] } = $props();
   {#each header.pieces as piece (piece.rung + piece.label)}<p>{piece.label}{#if piece.proxy}{" · a proxy"}{/if}</p>{/each}
   {#each header.not_modelled as gap (gap)}<p>Not modelled: {gap}</p>{/each}
   {#if header.coverage}<p>{header.coverage}</p>{/if}
+  {#if header.estimate}<p>{header.estimate}</p>{/if}
   {#if header.cost}<p>{header.cost}</p>{/if}
 </header>
 

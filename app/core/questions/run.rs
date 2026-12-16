@@ -24,6 +24,8 @@ pub(crate) struct Run<'a> {
     /// The configured model, when Mash reads; none when the caller does.
     pub model: Option<&'a super::Model>,
     pub purse: Purse,
+    /// What estimates count on for the reading model, and the margin.
+    pub calibration: super::estimate::Calibration,
     items: u32,
     figures: u32,
     pub(super) output: crate::redaction::Policy,
@@ -43,6 +45,7 @@ impl<'a> Run<'a> {
             time_zone,
             model: None,
             purse: Purse::default(),
+            calibration: super::estimate::Calibration::default(),
             items: 0,
             figures: 0,
             output: configuration.redaction.output(),

@@ -343,6 +343,20 @@ async fn asked(configuration: &mash_app::config::ResolvedConfig, base: &str, nod
     );
     assert_eq!(written.spend.requests, 2);
     assert!(written.header.cost.is_some());
+    // Priced before anything was sent, and within its estimate.
+    let estimate = written.estimate.as_ref().expect("an estimate");
+    assert!(estimate.likely_tokens > 0 && estimate.max_tokens >= estimate.likely_tokens);
+    assert_eq!(estimate.planning_tokens, 0, "the agent wrote the plan");
+    assert!(
+        written
+            .header
+            .estimate
+            .as_deref()
+            .is_some_and(|line| line.starts_with("Estimated ")),
+        "{:?}",
+        written.header
+    );
+    assert!(!written.spend.over_estimate);
 
     // Without a plan, the configured model writes one, checked like any other.
     let question = "What did I set out to do?";
@@ -356,6 +370,7 @@ async fn asked(configuration: &mash_app::config::ResolvedConfig, base: &str, nod
     .unwrap();
     assert_eq!(drafted.plan, plan(planned()));
     assert_eq!(drafted.spend.requests, 3);
+    assert!(drafted.estimate.as_ref().unwrap().planning_tokens > 0);
     assert!(drafted.header.saved.is_none());
 
     // Saved, it runs as a method with its slots filled and says so; the

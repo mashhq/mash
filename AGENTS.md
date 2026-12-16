@@ -453,8 +453,12 @@ The question ladder (`app/core/questions`) uses it for a report's own
 question and Mashy's `ask`, with Mashy's `[assistant]` service: a plan the
 model writes is data checked in code (fixed steps, caps, measures compiled
 against the builder catalogue, slots resolved against the history's own
-names); model work is priced before it is sent and reserved against a
-ceiling; reading chats waits for the person's approval of a budget; the
+names); once the cheap steps run, every plan's remaining model work is
+estimated (likely and most, planning included, with annotation's estimator
+and calibration), shown in every surface's header with the actual cost, and
+reserved against a ceiling; reading chats waits for the person's approval of
+a budget, and other work stops at its estimate plus the group's
+`estimate_margin_percent`, keeping what it has; the
 answer cites messages and takes numbers only from counts. Saved questions
 are methods, never answers, saved only at the person's request; the question
 log keeps plan shapes, never the question's words, except when the person

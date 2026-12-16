@@ -108,6 +108,19 @@ in for what you asked (time running test commands for time spent on tests) as
 **a proxy**, says how many of the period's chats have notes and what the model
 requests cost. **How this was answered** lists the steps.
 
+Every answer a model helps with also shows its estimate: once the steps that
+need no model have run, Mash prices the rest from what they found (planning,
+which is already spent, extracting claims, reading chats and writing the
+answer), the way it estimates [annotation](#annotate-chats): four characters
+to a token, and replies as long as such replies run, or as long as this
+model's replies to annotation measured where that is more. The line says the
+likely tokens and the most they could come to, in dollars where the model
+service lists its prices, then what the work actually cost. Only reading
+chats asks first; anything else runs on its estimate, and stops sending once
+it would pass the likely estimate by the margin your annotation settings
+allow (`estimate_margin_percent`, 20% unless set), keeping what it found and
+saying it stopped.
+
 Answers are never kept. The report keeps the plan the first time the
 question is answered, so **Answer again** runs the same method over history
 as it is then and says **Saved method (DATE), run now**. When you ask the same

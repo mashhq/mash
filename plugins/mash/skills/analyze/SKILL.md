@@ -44,8 +44,8 @@ only when readings differ in method or cost; or unanswerable, with the reason
 and nearer questions. Put dates, projects, agents and machines the question
 names in slots; Mash resolves them. Name what no step expresses in
 `not_modelled` rather than writing SQL. The tool returns the answer header
-(show it with your answer), each step's items (each citing a message),
-figures, groups and patterns. Write the answer from those: numbers only from
+(show it with your answer, with its estimate of the reading left to do),
+each step's items (each citing a message), figures, groups and patterns. Write the answer from those: numbers only from
 figures, a cited message behind every claim about the person, a proxy named
 as a proxy, and the coverage stated. A `read_chats` or `read_search` step
 answers with `pending`, a budget: show it to the person and repeat the call

@@ -2,7 +2,10 @@
 //! each request, at its largest (input plus the reply's cap), and the
 //! request is not sent when the reservation would pass the ceiling. The
 //! service's reported use replaces the reservation once it answers. A
-//! budget is split into phases so testing cannot starve reading.
+//! budget is split into phases so testing cannot starve reading. Work run
+//! on its estimate rather than an approved budget is also capped: a
+//! request is admitted only while what was spent, its own likely use and
+//! what the answer likely needs stay within the estimate plus the margin.
 use super::answer::Spend;
 
 /// Characters per token, roughly, as annotation estimates.
@@ -43,6 +46,10 @@ pub(super) struct Purse {
     spent: [u64; 3],
     /// The model's reported use, summed.
     pub(super) spend: Spend,
+    /// The likely estimate plus the margin, and the reduce's likely share
+    /// of it, held back from the steps before it.
+    cap: Option<u64>,
+    held: u64,
 }
 
 impl Purse {
@@ -61,6 +68,28 @@ impl Purse {
             phased: true,
             ..Self::default()
         }
+    }
+
+    /// This purse, also capped at `cap` with `held` kept for the reduce.
+    pub(super) const fn capped(mut self, cap: u64, held: u64) -> Self {
+        self.cap = Some(cap);
+        self.held = held;
+        self
+    }
+
+    /// Whether a request likely to use `likely` tokens may be sent: what
+    /// was spent, it, and unless it is the reduce what the reduce likely
+    /// needs, within the cap. One that may not marks the spend as stopped
+    /// at its estimate.
+    pub(super) fn admits(&mut self, likely: u64, reduce: bool) -> bool {
+        let Some(cap) = self.cap else {
+            return true;
+        };
+        let spent = self.spend.input_tokens + self.spend.output_tokens;
+        let held = if reduce { 0 } else { self.held };
+        let fits = spent + likely + held <= cap;
+        self.spend.over_estimate |= !fits;
+        fits
     }
 
     const fn index(phase: Phase) -> usize {
@@ -148,5 +177,22 @@ mod tests {
         purse.settle(Phase::Reduce, 800, Some(900), Some(100), 1);
         assert!(!purse.has_room(Phase::Read, 300));
         assert_eq!(purse.spend.input_tokens, 900);
+    }
+
+    #[test]
+    fn work_on_its_estimate_stops_at_the_margin_keeping_room_for_the_answer() {
+        let mut purse = Purse::priced(100_000).capped(12_000, 3_000);
+        assert!(purse.admits(4_000, false));
+        purse.settle(Phase::Read, 8_000, Some(4_500), Some(1_500), 1);
+        // 6,000 spent: another 4,000 would leave no room for the answer.
+        assert!(!purse.admits(4_000, false));
+        assert!(purse.spend.over_estimate);
+        // The answer itself still fits.
+        assert!(purse.admits(3_000, true));
+        assert!(!purse.admits(6_500, true));
+        // Without a cap, an approved budget is the only limit.
+        let mut approved = Purse::phased(10_000);
+        assert!(approved.admits(1_000_000, false));
+        assert!(!approved.spend.over_estimate);
     }
 }

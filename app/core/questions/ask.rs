@@ -128,11 +128,18 @@ async fn carried_out(
         started,
     } = carried;
     let configuration = run.configuration;
+    if let Reader::Model(model) = reader {
+        run.calibration = super::estimate::calibration(run, &model.strong).await;
+    }
     let ask = Ask {
         question: &request.question,
         plan,
         approved: request.approved.as_deref(),
         pricing,
+        planning: super::estimate::Tokens {
+            input: spend.input_tokens,
+            output: spend.output_tokens,
+        },
     };
     let mut ran = steps::run(run, &ask).await;
     let reading = match reader {
@@ -153,8 +160,14 @@ async fn carried_out(
     spend.input_tokens += purse.input_tokens;
     spend.output_tokens += purse.output_tokens;
     spend.requests += purse.requests;
+    spend.over_estimate = purse.over_estimate;
     spend.cost_usd = pricing.map(|price| price.cost(spend.input_tokens, spend.output_tokens));
     answer.header = header::header(plan, &ran.steps, reading, &ran.coverage, &spend, matched);
+    answer.header.estimate = ran
+        .estimate
+        .as_ref()
+        .map(|estimate| super::estimate::line(estimate, spend.over_estimate));
+    answer.estimate = ran.estimate.take();
     answer.scope = run.scope.clone();
     answer.steps = ran.steps;
     answer.coverage = ran.coverage;
@@ -204,6 +217,7 @@ fn blank(
         pending: None,
         annotate: None,
         offer_save: false,
+        estimate: None,
         spend: spend.clone(),
         elapsed_ms: 0,
         source_revision: None,

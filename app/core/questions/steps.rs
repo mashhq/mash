@@ -4,6 +4,7 @@
 //! (rungs 3 and 4). A step that fails says why and the rest still run;
 //! one failed model request stops the model work with what it has.
 use super::answer::{AnnotateOffer, Budget, Item, StepResult, StepState};
+use super::estimate::{self, Tokens};
 use super::lookups::{self, Found};
 use super::patterns::{self, Kind};
 use super::plan::{Keep, Method, Plan, Step};
@@ -23,6 +24,9 @@ pub(super) struct Ran {
     /// Reading chats waits for the person to approve this budget.
     pub pending: Option<Budget>,
     pub annotate: Option<AnnotateOffer>,
+    /// What the model work was estimated to take: Mash's model's, or the
+    /// calling agent's when it reads the findings itself.
+    pub estimate: Option<super::answer::Estimate>,
 }
 
 /// What the run needs to decide on model work.
@@ -32,8 +36,14 @@ pub(super) struct Ask<'b> {
     /// The token of the budget the person approved.
     pub approved: Option<&'b str>,
     pub pricing: Option<crate::model::pricing::Pricing>,
+    /// What planning spent, which the estimate includes.
+    pub planning: Tokens,
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "the cheap steps, then pricing and approval, then the model work, in order"
+)]
 pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
     let mut ran = Ran {
         steps: Vec::new(),
@@ -42,6 +52,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         unrecorded: Vec::new(),
         pending: None,
         annotate: None,
+        estimate: None,
     };
     let steps = &ask.plan.steps;
     for step in steps
@@ -61,26 +72,45 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         .iter()
         .filter(|step| matches!(step.method.rung(), 3 | 4))
         .collect();
+    // Price the model work from what the cheap steps found, and settle
+    // reading chats against the person's approval before anything is sent.
+    let extracts: Vec<Vec<Item>> = costly
+        .iter()
+        .filter(|step| step.method.rung() == 3)
+        .map(|step| inputs(&ran.steps, &step.method))
+        .collect();
+    let mut ceiling = extracts
+        .iter()
+        .map(|items| super::extract::price(items))
+        .sum::<u64>()
+        + super::compose::price(&ran.steps);
+    let estimated = |ran: &mut Ran, run: &Run<'_>, reading: Option<&Budget>| {
+        let planned = estimate::planned(
+            run.calibration,
+            ask.pricing,
+            ask.planning,
+            &extracts,
+            &ran.steps,
+            reading,
+        );
+        ran.estimate = Some(planned.estimate);
+        (planned.cap, planned.held)
+    };
     if costly.is_empty() {
-        run.purse = Purse::priced(super::compose::price(&ran.steps));
+        let (cap, held) = estimated(&mut ran, run, None);
+        run.purse = Purse::priced(ceiling).capped(cap, held);
         order(&mut ran.steps, steps);
         return ran;
     }
-    // Price the model work from what the cheap steps found, and settle
-    // reading chats against the person's approval before anything is sent.
-    let extracting: u64 = costly
-        .iter()
-        .filter(|step| step.method.rung() == 3)
-        .map(|step| super::extract::price(&inputs(&ran.steps, &step.method)))
-        .sum();
-    let mut ceiling = extracting + super::compose::price(&ran.steps);
     if let Some(step) = costly.iter().find(|step| step.method.rung() == 4) {
         match super::search::budget(run, ask, step, &ran.steps).await {
             Ok(budget) if ask.approved == Some(budget.token.as_str()) => {
+                estimated(&mut ran, run, Some(&budget));
                 ceiling += budget.max_tokens;
                 run.purse = Purse::phased(ceiling);
             }
             Ok(budget) => {
+                estimated(&mut ran, run, Some(&budget));
                 ran.pending = Some(budget);
                 for step in &costly {
                     let mut result = begun(step);
@@ -101,7 +131,8 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
             }
         }
     } else {
-        run.purse = Purse::priced(ceiling);
+        let (cap, held) = estimated(&mut ran, run, None);
+        run.purse = Purse::priced(ceiling).capped(cap, held);
     }
     let mut stopped = false;
     for step in costly {

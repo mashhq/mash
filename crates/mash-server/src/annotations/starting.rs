@@ -35,6 +35,8 @@ pub(super) async fn start(
         enabled: true,
         run: Some(run),
         month: None,
+        estimate_margin_percent: None,
+        calibration: None,
     }))
 }
 

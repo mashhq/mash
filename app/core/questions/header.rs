@@ -54,6 +54,7 @@ pub(super) fn header(
         pieces,
         coverage: covered(coverage),
         cost: cost(spend),
+        estimate: None,
         saved,
         not_modelled: plan.not_modelled.clone(),
     }
@@ -206,7 +207,7 @@ fn cost(spend: &Spend) -> Option<String> {
     Some(line)
 }
 
-fn thousands(value: u64) -> String {
+pub(super) fn thousands(value: u64) -> String {
     let digits = value.to_string();
     let mut out = String::new();
     for (index, digit) in digits.chars().enumerate() {
@@ -251,7 +252,12 @@ pub fn text(answer: &Answer) -> String {
     for gap in &header.not_modelled {
         let _ = writeln!(out, "Not modelled: {gap}");
     }
-    for line in header.coverage.iter().chain(&header.cost) {
+    for line in header
+        .coverage
+        .iter()
+        .chain(&header.estimate)
+        .chain(&header.cost)
+    {
         let _ = writeln!(out, "{line}");
     }
     out

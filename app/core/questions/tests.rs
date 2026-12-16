@@ -310,6 +310,7 @@ fn the_header_reads_as_text_for_mashy_and_agents() {
         cost_usd: Some(0.004),
         requests: 2,
         plan_corrected: false,
+        over_estimate: false,
     };
     let header = super::header::header(
         &plan,

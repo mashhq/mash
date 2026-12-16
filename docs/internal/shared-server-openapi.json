@@ -1278,6 +1278,24 @@
         ],
         "type": "string"
       },
+      "AnnotationCalibration": {
+        "description": "What earlier requests to one model measured.",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "output_per_request": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "output_per_request"
+        ],
+        "type": "object"
+      },
       "AnnotationCancel": {
         "additionalProperties": false,
         "description": "Stop a run after the chat it is sending.",
@@ -1926,10 +1944,30 @@
       "AnnotationRunStatus": {
         "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all.",
         "properties": {
+          "calibration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationCalibration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Output tokens per request, reasoning included, that the group's runs\nwith the annotation model got back over the last 90 days: what an\nestimate with that model counts on."
+          },
           "enabled": {
             "default": false,
             "description": "Whether the service's configuration names a model service for this\ngroup and its key is set.",
             "type": "boolean"
+          },
+          "estimate_margin_percent": {
+            "description": "How far past an approved estimate the group's model work may spend,\nin percent, when it may annotate; other estimated model work, such\nas a question's, stops there too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "month": {
             "anyOf": [

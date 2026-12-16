@@ -1873,6 +1873,24 @@
         },
         "type": "object"
       },
+      "AnnotationCalibration": {
+        "description": "What earlier requests to one model measured.",
+        "properties": {
+          "model": {
+            "type": "string"
+          },
+          "output_per_request": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "model",
+          "output_per_request"
+        ],
+        "type": "object"
+      },
       "AnnotationCorrected": {
         "description": "The chat's annotation once corrected.",
         "properties": {
@@ -2440,10 +2458,30 @@
       "AnnotationRunStatus": {
         "description": "The group's run in progress, else its latest, and whether the group may\nannotate at all.",
         "properties": {
+          "calibration": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnnotationCalibration"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Output tokens per request, reasoning included, that the group's runs\nwith the annotation model got back over the last 90 days: what an\nestimate with that model counts on."
+          },
           "enabled": {
             "default": false,
             "description": "Whether the service's configuration names a model service for this\ngroup and its key is set.",
             "type": "boolean"
+          },
+          "estimate_margin_percent": {
+            "description": "How far past an approved estimate the group's model work may spend,\nin percent, when it may annotate; other estimated model work, such\nas a question's, stops there too.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
           },
           "month": {
             "anyOf": [
@@ -13141,6 +13179,17 @@
             "minimum": 0,
             "type": "integer"
           },
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the model work was estimated to take once the cheap steps had\nrun, planning included: Mash's model's, or, when the calling agent\nreads the findings, its own reading's in tokens; none when the\nquestion was not run."
+          },
           "header": {
             "$ref": "#/components/schemas/QuestionHeader"
           },
@@ -13338,6 +13387,65 @@
         ],
         "type": "object"
       },
+      "QuestionEstimate": {
+        "additionalProperties": false,
+        "description": "What a question's model work was estimated to take, before it was sent.",
+        "properties": {
+          "likely_cost_usd": {
+            "description": "US dollars, where the service lists its prices.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "likely_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "margin_percent": {
+            "description": "Per cent past the likely estimate the work may spend before it stops\n(an approved budget for reading chats is its own limit).",
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "output_per_request": {
+            "description": "Output tokens per request the estimate counts on, when earlier\nreplies of the model measured more than a reply alone.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "planning_tokens": {
+            "description": "Tokens planning took, already spent and included below.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "planning_tokens",
+          "likely_tokens",
+          "max_tokens",
+          "margin_percent"
+        ],
+        "type": "object"
+      },
       "QuestionFacet": {
         "enum": [
           "goal",
@@ -13440,6 +13548,13 @@
           },
           "coverage": {
             "description": "What the notes cover, such as \"Notes cover 40 of 61 chats (3 stale)\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "estimate": {
+            "description": "What the model work was estimated to take, such as \"Estimated 14,200\ntokens (under one cent), at most 38,000 (about US$0.02), planning\nincluded\", and whether it stopped there.",
             "type": [
               "string",
               "null"
@@ -14449,6 +14564,11 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "over_estimate": {
+            "default": false,
+            "description": "Whether the model work stopped at its estimate plus the margin,\nkeeping what it had.",
+            "type": "boolean"
           },
           "plan_corrected": {
             "default": false,

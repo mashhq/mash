@@ -18,6 +18,7 @@ pub mod answer;
 mod ask;
 mod checks;
 mod compose;
+mod estimate;
 pub mod examples;
 mod extract;
 mod glossary;
@@ -183,6 +184,7 @@ pub async fn look_up(
         plan: &plan,
         approved: None,
         pricing: None,
+        planning: estimate::Tokens::default(),
     };
     let mut ran = steps::run(&mut run, &ask).await;
     let step = ran

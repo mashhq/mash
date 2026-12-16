@@ -8,8 +8,8 @@ use crate::{ApiError, App, AppError, Identity, json};
 use axum::Json;
 use axum::extract::{Extension, State, rejection::JsonRejection};
 use mash_app::shared::protocol::annotations::{
-    Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend, Run, RunRequest,
-    RunStatus, Selection,
+    Calibration, Cancel, ChatAnnotation, ChatRequest, Correct, Corrected, Estimate, MonthSpend,
+    Run, RunRequest, RunStatus, Selection,
 };
 use mash_app::shared::server::configuration::{Annotation, GroupAnnotation};
 use std::collections::HashMap;
@@ -215,10 +215,26 @@ async fn status_of(app: &App, group: &str) -> Result<RunStatus, AppError> {
         }
         None => None,
     };
+    let calibration = match &service {
+        Some((service, _)) => app
+            .store
+            .history()
+            .output_per_request(group, &service.config.model)
+            .await?
+            .map(|output_per_request| Calibration {
+                model: service.config.model.clone(),
+                output_per_request,
+            }),
+        None => None,
+    };
     Ok(RunStatus {
         enabled: service.is_some(),
         run: current(app, group, false).await?,
         month,
+        estimate_margin_percent: service
+            .as_ref()
+            .map(|(_, limits)| limits.estimate_margin_percent),
+        calibration,
     })
 }
 

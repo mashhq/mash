@@ -18,8 +18,8 @@ they cover. For time spent, it reads measured sessions and tool activity; it
 calls the time a program such as `cargo` ran a stand-in for what that program
 does. For a question that needs several of these, Mashy asks the
 [question ladder](insights.md#ask-your-own-question) and answers with the
-same header: how it read the question, how each piece was made and what it
-cost. From Mashy, chats themselves are never read by a model; when that is
+same header: how it read the question, how each piece was made, what its
+model work was estimated to take and what it cost. From Mashy, chats themselves are never read by a model; when that is
 needed, add the question to a report to approve a budget.
 
 “Yesterday” and other dates use your browser’s clock. For a period such as

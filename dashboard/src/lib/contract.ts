@@ -1775,6 +1775,12 @@ export interface components {
              */
             token: string | null;
         };
+        /** @description What earlier requests to one model measured. */
+        AnnotationCalibration: {
+            model: string;
+            /** Format: uint64 */
+            output_per_request: number;
+        };
         /** @description The chat's annotation once corrected. */
         AnnotationCorrected: {
             annotation?: components["schemas"]["ChatAnnotation"] | null;
@@ -2062,11 +2068,24 @@ export interface components {
          */
         AnnotationRunStatus: {
             /**
+             * @description Output tokens per request, reasoning included, that the group's runs
+             *     with the annotation model got back over the last 90 days: what an
+             *     estimate with that model counts on.
+             */
+            calibration?: components["schemas"]["AnnotationCalibration"] | null;
+            /**
              * @description Whether the service's configuration names a model service for this
              *     group and its key is set.
              * @default false
              */
             enabled: boolean;
+            /**
+             * Format: uint32
+             * @description How far past an approved estimate the group's model work may spend,
+             *     in percent, when it may annotate; other estimated model work, such
+             *     as a question's, stops there too.
+             */
+            estimate_margin_percent?: number | null;
             /**
              * @description What the group's runs spent this calendar month (UTC), when it may
              *     annotate.
@@ -5559,6 +5578,13 @@ export interface components {
             coverage: components["schemas"]["FieldCoverage"][];
             /** Format: uint64 */
             elapsed_ms: number;
+            /**
+             * @description What the model work was estimated to take once the cheap steps had
+             *     run, planning included: Mash's model's, or, when the calling agent
+             *     reads the findings, its own reading's in tokens; none when the
+             *     question was not run.
+             */
+            estimate?: components["schemas"]["QuestionEstimate"] | null;
             header: components["schemas"]["QuestionHeader"];
             /**
              * @description The same method has been asked before: offer to save it.
@@ -5636,6 +5662,37 @@ export interface components {
             record_id?: string | null;
             source_id: string;
         };
+        /** @description What a question's model work was estimated to take, before it was sent. */
+        QuestionEstimate: {
+            /**
+             * Format: double
+             * @description US dollars, where the service lists its prices.
+             */
+            likely_cost_usd?: number | null;
+            /** Format: uint64 */
+            likely_tokens: number;
+            /**
+             * Format: uint32
+             * @description Per cent past the likely estimate the work may spend before it stops
+             *     (an approved budget for reading chats is its own limit).
+             */
+            margin_percent: number;
+            /** Format: double */
+            max_cost_usd?: number | null;
+            /** Format: uint64 */
+            max_tokens: number;
+            /**
+             * Format: uint64
+             * @description Output tokens per request the estimate counts on, when earlier
+             *     replies of the model measured more than a reply alone.
+             */
+            output_per_request?: number | null;
+            /**
+             * Format: uint64
+             * @description Tokens planning took, already spent and included below.
+             */
+            planning_tokens: number;
+        };
         /** @enum {string} */
         QuestionFacet: "goal" | "outcome" | "friction" | "choice" | "topic";
         QuestionFieldFilter: {
@@ -5671,6 +5728,12 @@ export interface components {
             cost?: string | null;
             /** @description What the notes cover, such as "Notes cover 40 of 61 chats (3 stale)". */
             coverage?: string | null;
+            /**
+             * @description What the model work was estimated to take, such as "Estimated 14,200
+             *     tokens (under one cent), at most 38,000 (about US$0.02), planning
+             *     included", and whether it stopped there.
+             */
+            estimate?: string | null;
             /** @description What was counted or read, in one sentence. */
             interpretation: string;
             /**
@@ -6008,6 +6071,12 @@ export interface components {
             input_tokens: number;
             /** Format: uint64 */
             output_tokens: number;
+            /**
+             * @description Whether the model work stopped at its estimate plus the margin,
+             *     keeping what it had.
+             * @default false
+             */
+            over_estimate: boolean;
             /**
              * @description Whether the plan passed Mash's checks without a correction.
              * @default false
