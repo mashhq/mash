@@ -139,9 +139,9 @@ pub(super) async fn summaries(
     Ok(found)
 }
 
-/// Topics and how many chats each covers. Topic phrases come from the
-/// annotations today; a topic hierarchy's views take their place here
-/// when they exist, behind the same step.
+/// The topics of the history's topic hierarchy the words match and how
+/// many chats each covers; and the topic phrases of their chats, each
+/// citing its message, with the topic counted.
 pub(super) async fn topics(run: &mut Run<'_>, words: &[String]) -> Result<Found, AppError> {
     let ((counts, parameters), (rows, _)) = statements::topics(words);
     let scope = run.scope.clone();
@@ -164,6 +164,7 @@ pub(super) async fn topics(run: &mut Run<'_>, words: &[String]) -> Result<Found,
         let field = |name: &str| text(&listed, row, name);
         let item = run.item(Item {
             kind: "topic".into(),
+            value: field("topic"),
             text: field("subject").unwrap_or_default(),
             quote: field("quote"),
             source_id: field("source_id").unwrap_or_default(),

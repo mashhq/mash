@@ -1,7 +1,8 @@
 //! The candidate chapters a chat search tests, seeded without a model:
 //! search hits for the question and its subqueries, chapters whose notes
-//! hold the plan's words or kinds, chapters that stored claims cite, and
-//! the chats of matching topics. The seed lists are merged by reciprocal
+//! hold the plan's words or kinds, chapters that stored claims cite, the
+//! chats of the topics the words match in the topic hierarchy, and of the
+//! topics beside and above those. The seed lists are merged by reciprocal
 //! rank fusion, and each candidate keeps why it was one. A chat without
 //! chapters is one unit.
 use super::super::lookups::text;
@@ -201,7 +202,9 @@ async fn stored(
         .collect();
     lists.push(("notes".into(), list));
     let (sql, parameters) = statements_search::cited_places(facets, words);
-    let cited = run.query(sql, parameters, Some(scope), rows).await?;
+    let cited = run
+        .query(sql, parameters, Some(scope.clone()), rows)
+        .await?;
     let list = cited
         .rows
         .iter()
@@ -215,20 +218,33 @@ async fn stored(
         })
         .collect();
     lists.push(("claims".into(), list));
-    let topics = super::super::lookups::topics(run, words).await?;
-    let list = topics
-        .items
-        .iter()
-        .filter_map(|item| {
-            Some((
-                (item.source_id.clone(), item.chat_id.clone()?),
-                item.node.clone(),
-                Place::Chat,
-            ))
-        })
-        .collect();
-    lists.push(("topics".into(), list));
+    if !words.is_empty() {
+        let (sql, parameters) = super::super::statements::topic_chats(words);
+        let topics = run.query(sql, parameters, Some(scope), rows).await?;
+        lists.extend(topic_lists(&topics));
+    }
     Ok(Some(noted.provenance.source_revision))
+}
+
+/// The chats of the matched topics, then those of the topics beside and
+/// above them: separate seeds, so a search that misses on the first moves
+/// on to the second.
+fn topic_lists(topics: &crate::analytics::ResultSet) -> [List; 2] {
+    let (mut matched, mut nearby) = (Vec::new(), Vec::new());
+    for row in &topics.rows {
+        let (Some(source_id), Some(chat_id)) =
+            (text(topics, row, "source_id"), text(topics, row, "chat_id"))
+        else {
+            continue;
+        };
+        let seed = ((source_id, chat_id), text(topics, row, "node"), Place::Chat);
+        if text(topics, row, "near").as_deref() == Some("0") {
+            matched.push(seed);
+        } else {
+            nearby.push(seed);
+        }
+    }
+    [("topics".into(), matched), ("nearby topics".into(), nearby)]
 }
 
 /// A chat's chapters that a seed points at, scored by the seeds.

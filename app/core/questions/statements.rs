@@ -76,25 +76,62 @@ pub(super) fn summaries(words: &[String]) -> Statement {
     (sql, parameters)
 }
 
-/// Topics and how many chats each covers; then the rows themselves. Topic
-/// phrases come from the annotations today; a topic hierarchy's views take
-/// their place here when they exist, behind the same step.
+/// The ids of the topics the words match: by a topic's name or
+/// description, or by a phrase placed in it; with no words, the top
+/// topics.
+fn matched_topics(parameters: &mut BTreeMap<String, Scalar>, words: &[String]) -> String {
+    if words.is_empty() {
+        return "SELECT topic_id FROM topics WHERE top".into();
+    }
+    let mut named = String::from("SELECT topic_id FROM topics WHERE TRUE");
+    matching(
+        &mut named,
+        parameters,
+        "coalesce(title, '') || ' ' || coalesce(description, '')",
+        words,
+    );
+    let mut phrased = String::from("SELECT topic_id FROM topic_phrases WHERE topic_id IS NOT NULL");
+    matching(&mut phrased, parameters, "phrase", words);
+    format!("{named} UNION {phrased}")
+}
+
+/// The matched topics of the history's topic hierarchy and how many chats
+/// each covers, at every level; then the topic phrases of their chats, each
+/// citing a message, with the topic it is counted under.
 pub(super) fn topics(words: &[String]) -> (Statement, Statement) {
     let mut parameters = BTreeMap::new();
-    let mut filter = String::from(
-        " FROM annotation_facts WHERE latest AND state IN ('current', 'stale') \
-         AND facet = 'topic' AND subject IS NOT NULL",
-    );
-    matching(&mut filter, &mut parameters, "subject", words);
+    let matched = matched_topics(&mut parameters, words);
     let counts = format!(
-        "SELECT lower(subject) AS topic, count(DISTINCT source_id || ':' || chat_id) AS chats{filter} \
-         GROUP BY lower(subject) ORDER BY chats DESC, topic"
+        "SELECT topic_id, level, parent_id, chats, coalesce(title, \
+         (SELECT min(p.phrase) FROM topic_phrases p WHERE p.topic_id = t.topic_id)) AS topic \
+         FROM topics t WHERE topic_id IN ({matched}) ORDER BY chats DESC, level DESC, topic_id"
     );
     let rows = format!(
-        "SELECT source_id, chat_id, subject, statement, message_id, quote, written_at, node{filter} \
-         ORDER BY written_at DESC, source_id, chat_id"
+        "SELECT f.source_id, f.chat_id, f.subject, f.statement, f.message_id, f.quote, f.written_at, \
+         f.node, c.title AS topic FROM annotation_facts f JOIN chat_topics c \
+         ON c.source_id = f.source_id AND c.chat_id = f.chat_id \
+         WHERE f.latest AND f.state IN ('current', 'stale') AND f.facet = 'topic' \
+         AND f.subject IS NOT NULL AND c.topic_id IN ({matched}) \
+         ORDER BY f.written_at DESC, f.source_id, f.chat_id, c.level DESC"
     );
     ((counts, parameters.clone()), (rows, parameters))
+}
+
+/// The chats of the matched topics (`near` 0), and of the topics beside
+/// and above them (`near` 1), which a chapter search moves on to.
+pub(super) fn topic_chats(words: &[String]) -> Statement {
+    let mut parameters = BTreeMap::new();
+    let matched = matched_topics(&mut parameters, words);
+    let sql = format!(
+        "SELECT source_id, chat_id, min(node) AS node, \
+         min(CASE WHEN topic_id IN ({matched}) THEN 0 ELSE 1 END) AS near, max(phrases) AS phrases \
+         FROM chat_topics WHERE topic_id IN ({matched}) \
+         OR topic_id IN (SELECT s.topic_id FROM topics s JOIN topics m ON s.parent_id = m.parent_id \
+         WHERE m.topic_id IN ({matched})) \
+         OR topic_id IN (SELECT parent_id FROM topics WHERE topic_id IN ({matched})) \
+         GROUP BY source_id, chat_id ORDER BY near, phrases DESC, source_id, chat_id"
+    );
+    (sql, parameters)
 }
 
 /// The scope's most recently updated chats.
@@ -111,7 +148,8 @@ pub(super) const SOURCES: &str = "SELECT id, node FROM sources";
 
 /// How many of the scope's chats have notes, by state.
 pub(super) const COVERAGE: &str = "SELECT field, state, count(*) AS chats FROM coverage \
-     WHERE field IN ('annotations', 'chapter_notes', 'topics') GROUP BY field, state";
+     WHERE field IN ('annotations', 'chapter_notes', 'topics', 'topic_hierarchy', 'subjects') \
+     GROUP BY field, state";
 
 /// Each `words` pattern, any of them, as bound `LIKE` parameters.
 pub(super) fn matching(
@@ -161,6 +199,8 @@ pub(super) fn all() -> Vec<Statement> {
         summaries(&words),
         counts,
         rows,
+        topics(&[]).0,
+        topic_chats(&words),
     ];
     for sql in [LATEST_CHATS, DIALOGUE, COVERAGE, SOURCES] {
         all.push((sql.to_owned(), BTreeMap::new()));

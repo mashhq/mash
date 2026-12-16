@@ -25,6 +25,7 @@ pub(super) async fn facts(
     let counted = run.query(sql, parameters, Some(scope), GROUPS).await?;
     let mut found = super::lookups::found(&counted);
     let mut kept: BTreeMap<String, usize> = BTreeMap::new();
+    let mut spellings: BTreeMap<String, String> = BTreeMap::new();
     for row in &counted.rows {
         let (Some(about), Some(chats)) =
             (text(&counted, row, "about"), number(&counted, row, "chats"))
@@ -37,6 +38,15 @@ pub(super) async fn facts(
             "chats",
         );
         found.figures.push(figure);
+        // Examples are found by their own spelling, counted under the
+        // merged name.
+        for spelling in text(&counted, row, "spellings")
+            .unwrap_or_default()
+            .split(" | ")
+            .filter(|spelling| !spelling.is_empty())
+        {
+            spellings.insert(spelling.to_owned(), about.clone());
+        }
         kept.insert(about, 0);
     }
     // Cited examples of the largest groups, so a reader can check them.
@@ -51,6 +61,7 @@ pub(super) async fn facts(
                 |(subject, _)| subject.to_owned(),
             )
             .to_lowercase();
+        let about = spellings.get(&about).cloned().unwrap_or(about);
         if let Some(count) = kept.get_mut(&about)
             && *count < EXAMPLES
         {
