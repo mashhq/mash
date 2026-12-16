@@ -36,6 +36,7 @@ import argparse
 import json
 import random
 import subprocess
+import sys
 import time
 import urllib.request
 from pathlib import Path
@@ -238,8 +239,8 @@ def references(dash: Dash, out: Path) -> None:
         try:
             found = dash.post("/api/insights/builder/query", {"request": request, "chart": None})
             values[path.parent.name] = score.reference_values(found)
-        except Exception:  # noqa: BLE001 - a reference that fails scores nothing
-            continue
+        except Exception as error:  # noqa: BLE001 - a reference that fails scores nothing
+            print(f"reference for {path.parent.name} failed: {error}", file=sys.stderr)
     write(out / "references.json", values)
 
 
