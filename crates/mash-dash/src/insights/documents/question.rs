@@ -1,9 +1,10 @@
 //! A report's "your own question" section: the person's question answered
 //! within the report's scope and period through the question ladder, with
 //! Mashy's configured model planning and reading. The plan is kept in the
-//! report once written, and the answer in the report's storage, so opening
-//! the report again reads it and running it again is cheap and repeatable.
-//! Reading chats themselves waits for the person to approve an estimate.
+//! report the first time it answers, so running it again is cheap and
+//! repeatable and says the saved method ran; answers are never kept.
+//! Another reading of the question is a re-ask that runs without changing
+//! the report. Reading chats waits for the person to approve a budget.
 use super::{ReadRequest, prepare};
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
@@ -13,7 +14,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use mash_app::core::insights::{self, documents};
-use mash_app::core::questions::{self, Answer, Plan};
+use mash_app::core::questions::{self, Answer, Plan, plan::Outcome};
 use mash_app::shared::protocol::questions::Surface;
 use std::sync::Arc;
 
@@ -27,35 +28,24 @@ struct Request {
     expected_revision: u64,
     expected_scope_key: String,
     section_id: String,
-    /// False reads the kept answer; true answers the question now.
-    run: bool,
     /// The person agreed to send the question and what the steps find to
     /// their configured model service.
     consent: bool,
-    /// The token of the estimate the person approved for reading chats.
+    /// The token of the budget the person approved for reading chats.
+    #[serde(default)]
     approved: Option<String>,
+    /// Re-ask by the kept plan's other reading, by its place.
+    #[serde(default)]
+    alternative: Option<usize>,
 }
 
-/// A question section's answer and where it stands.
+/// A question section's answer, and the report's revision after it.
 #[derive(serde::Serialize, schemars::JsonSchema)]
 #[schemars(rename = "ReportQuestionAnswer")]
 struct Answered {
-    /// `none` before it is first answered; `stale` when the question, plan
-    /// or history changed since.
-    state: Standing,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    answer: Option<Answer>,
-    /// The report's revision now: one more when the plan was just kept.
+    answer: Answer,
+    /// One more than before when the plan was just kept.
     revision: u64,
-}
-
-#[derive(serde::Serialize, schemars::JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "ReportQuestionState")]
-enum Standing {
-    None,
-    Current,
-    Stale,
 }
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
@@ -65,7 +55,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             handle,
             crate::contract::changes::<Answered>(
                 PATH,
-                "Read or answer a report's own-question section within its scope and period. Reading calls no model. Answering needs consent, plans with the configured model once and keeps the plan in the report, runs the cheapest steps that can answer, and waits for an approved estimate before any model reads chats.",
+                "Answer a report's own-question section within its scope and period, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept.",
             ),
         ),
     )
@@ -85,44 +75,6 @@ async fn handle(
 }
 
 async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
-    let prepared = prepare(
-        state,
-        ReadRequest {
-            id: request.id.clone(),
-            expected_revision: request.expected_revision,
-            preset: None,
-        },
-    )
-    .await?;
-    super::charts::check_scope(&prepared, &request.expected_scope_key)?;
-    let (question, plan) = section(&prepared, &request.section_id)?;
-    let definition = &prepared.report.definition;
-    let nodes = definition.scope.nodes.clone();
-    let key = questions::saved::section_key(&prepared.scope_key, &request.section_id);
-    if !request.run {
-        let path = state.paths.config.clone();
-        let configuration =
-            tokio::task::spawn_blocking(move || mash_app::config::load(path.as_deref()))
-                .await
-                .map_err(|_| AppError::internal("load the configuration"))??;
-        let kept = questions::kept(&configuration, &key, &question, plan.as_ref(), nodes).await?;
-        return Ok(match kept {
-            Some((answer, current)) => Answered {
-                state: if current {
-                    Standing::Current
-                } else {
-                    Standing::Stale
-                },
-                answer: Some(answer),
-                revision: prepared.report.revision,
-            },
-            None => Answered {
-                state: Standing::None,
-                answer: None,
-                revision: prepared.report.revision,
-            },
-        });
-    }
     if !state.loopback && !state.services.managed() {
         return Err(AppError::configuration(
             "Answering a report question requires a local dashboard or configured services access.",
@@ -133,47 +85,70 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
             "Confirm sending this question and what Mash finds to your configured model service.",
         ));
     }
-    let _permit = super::super::interpret::permit(state)?;
-    let (configuration, assistant, token) = super::super::interpret::assistant(state).await?;
-    let found = questions::answer(
-        &configuration,
-        questions::Request {
-            question: question.clone(),
-            nodes,
-            scope: definition.scope.query_scope(&prepared.period)?,
-            time_zone: Some(definition.time_zone.clone()),
-            plan: plan.clone(),
-            approved: request.approved,
-        },
-        &questions::Reader::Model(questions::Model {
-            base_url: assistant.base_url.clone(),
-            token,
-            model: assistant.model.clone(),
-            reasoning_effort: assistant.reasoning_effort,
-        }),
-        questions::Asked {
-            surface: Surface::Report,
-            keep: Some(key),
+    let prepared = prepare(
+        state,
+        ReadRequest {
+            id: request.id.clone(),
+            expected_revision: request.expected_revision,
+            preset: None,
         },
     )
     .await?;
-    let revision = if plan.is_none() {
+    super::charts::check_scope(&prepared, &request.expected_scope_key)?;
+    let (question, kept, planned_at) = section(&prepared, &request.section_id)?;
+    let (plan, kept_at) = match (request.alternative, kept) {
+        (Some(index), Some(kept)) => (
+            Some(
+                kept.alternative(index)
+                    .ok_or_else(|| AppError::usage("This question has no such reading."))?,
+            ),
+            None,
+        ),
+        (Some(_), None) => {
+            return Err(AppError::usage(
+                "Answer the question before choosing another reading.",
+            ));
+        }
+        (None, kept) => (kept, planned_at),
+    };
+    let first = plan.is_none();
+    let _permit = super::super::interpret::permit(state)?;
+    let (configuration, assistant, token) = super::super::interpret::assistant(state).await?;
+    let definition = &prepared.report.definition;
+    let found = questions::answer(
+        &configuration,
+        questions::Request {
+            question,
+            nodes: definition.scope.nodes.clone(),
+            scope: definition.scope.query_scope(&prepared.period)?,
+            time_zone: Some(definition.time_zone.clone()),
+            plan,
+            approved: request.approved,
+        },
+        &questions::Reader::Model(super::super::model(&assistant, token)),
+        questions::Asked {
+            surface: Surface::Report,
+            kept_at,
+        },
+    )
+    .await?;
+    let revision = if first && found.plan.outcome == Outcome::Answer && !found.plan.steps.is_empty()
+    {
         keep_plan(state, &prepared, &request.section_id, &found.plan).await?
     } else {
         prepared.report.revision
     };
     Ok(Answered {
-        state: Standing::Current,
-        answer: Some(found),
+        answer: found,
         revision,
     })
 }
 
-/// The enabled question section's words and kept plan.
+/// The enabled question section's words, kept plan and when it was kept.
 fn section(
     prepared: &documents::PreparedDocument,
     section_id: &str,
-) -> Result<(String, Option<Plan>), AppError> {
+) -> Result<(String, Option<Plan>, Option<String>), AppError> {
     prepared
         .report
         .definition
@@ -184,9 +159,14 @@ fn section(
                 id,
                 question,
                 plan,
+                planned_at,
                 enabled: true,
                 ..
-            } if id == section_id => Some((question.clone(), plan.clone())),
+            } if id == section_id => Some((
+                question.clone(),
+                plan.as_deref().cloned(),
+                planned_at.clone(),
+            )),
             _ => None,
         })
         .ok_or_else(|| AppError::usage("Choose an enabled question section in this report."))
@@ -200,11 +180,18 @@ async fn keep_plan(
     written: &Plan,
 ) -> Result<u64, AppError> {
     let mut definition = prepared.report.definition.clone();
+    let now = jiff::Timestamp::now().to_string();
     for section in &mut definition.sections {
-        if let documents::ReportSection::Question { id, plan, .. } = section
+        if let documents::ReportSection::Question {
+            id,
+            plan,
+            planned_at,
+            ..
+        } = section
             && id == section_id
         {
-            *plan = Some(written.clone());
+            *plan = Some(Box::new(written.clone()));
+            *planned_at = Some(now.clone());
         }
     }
     let response = super::execute(

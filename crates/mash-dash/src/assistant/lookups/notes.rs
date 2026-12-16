@@ -2,6 +2,8 @@
 //! chats and their chapters, measured time, and how far notes cover a
 //! period. Each runs through the question ladder's own checked lookups,
 //! read-only and capped, and answers in lines that cite messages.
+#[path = "ask.rs"]
+mod ask;
 use super::{Dash, Reader, clip, line, parse};
 use mash_app::analytics::QueryScope;
 use mash_app::analytics::builder::{Grain, TimeBucket};
@@ -39,6 +41,9 @@ pub(super) async fn run(
     name: &str,
     arguments: &str,
 ) -> Result<String, String> {
+    if name == "ask" {
+        return ask::run(state, reader, arguments).await;
+    }
     let input: Notes = parse(arguments)?;
     let period = reader.period(
         input.from.as_deref(),
@@ -170,7 +175,7 @@ fn time(by: &str) -> Result<Measure, String> {
 }
 
 /// The reader's clock as an IANA zone, for whole-hour offsets; UTC else.
-fn zone(reader: &Reader) -> Option<String> {
+pub(super) fn zone(reader: &Reader) -> Option<String> {
     let seconds = reader.zone.seconds();
     if seconds == 0 || seconds % 3600 != 0 {
         return None;
@@ -253,14 +258,15 @@ mod tests {
     #[test]
     fn every_time_breakdown_compiles_and_a_reader_zone_is_an_iana_name() {
         for by in ["agent", "project", "day", "program"] {
-            let plan = questions::Plan {
-                steps: vec![questions::plan::Step {
+            let plan = questions::Plan::answering(
+                "time",
+                vec![questions::plan::Step {
                     id: "time".into(),
                     need: "time".into(),
                     proxy: None,
                     method: Method::Measure(time(by).unwrap()),
                 }],
-            };
+            );
             questions::check(plan, &QueryScope::default(), "Etc/GMT-2")
                 .unwrap_or_else(|problem| panic!("{by}: {problem}"));
         }

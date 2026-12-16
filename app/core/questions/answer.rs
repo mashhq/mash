@@ -1,6 +1,7 @@
-//! What a question comes back as: the plan that ran, what each step found,
-//! the written answer when a model wrote one, how it was made, what it
-//! covers, and what it cost.
+//! What a question comes back as: one header every surface shows (how the
+//! question was read, how each piece was made, what it covers, what it
+//! cost, the saved method it ran), the written answer when a model wrote
+//! one, and what each step found.
 use super::plan::Plan;
 use crate::analytics::{FieldCoverage, QueryScope};
 use schemars::JsonSchema;
@@ -11,45 +12,98 @@ use serde::{Deserialize, Serialize};
 #[schemars(rename = "QuestionAnswer")]
 pub struct Answer {
     pub question: String,
+    pub header: Header,
+    /// The plan that ran, or was offered; its alternatives are the other
+    /// readings to re-ask by.
     pub plan: Plan,
+    /// The scope, with the plan's slots resolved into it.
     pub scope: QueryScope,
-    /// How the answer was made, one line per rung it rests on, cheapest
-    /// first, such as "Counted from 41 chats" or "A model's reading of 12
-    /// chats".
-    pub how: Vec<How>,
     /// The written answer, each part citing what it rests on; empty when
-    /// the caller reads the evidence itself, or nothing has run yet.
+    /// the caller reads the evidence itself, or nothing has run.
     pub parts: Vec<Part>,
     pub steps: Vec<StepResult>,
     /// What the derived fields the steps read cover of the scope's chats.
     pub coverage: Vec<FieldCoverage>,
     /// What the question needs that history does not record.
     pub unrecorded: Vec<String>,
-    /// Reading chats with a model is waiting for the person to approve this
-    /// estimate; nothing a model would read has been sent.
+    /// Reading chats waits for the person to approve this budget; nothing
+    /// a model would read has been sent.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub pending: Option<Estimate>,
+    pub pending: Option<Budget>,
+    /// Annotating the chats a search found would make the next such
+    /// question cheap: what it would cost.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub annotate: Option<AnnotateOffer>,
+    /// The same method has been asked before: offer to save it.
+    #[serde(default)]
+    pub offer_save: bool,
     pub spend: Spend,
     pub elapsed_ms: u64,
     /// The history revision the lookups read.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_revision: Option<String>,
-    /// A kept answer to the same question over the same scope, reused
-    /// because history has not changed since; nothing ran.
+}
+
+/// The one header the dashboard, Mashy and agents show for an answer.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionHeader")]
+pub struct Header {
+    /// What was counted or read, in one sentence.
+    pub interpretation: String,
+    /// `answered`, `waiting` for approval, `clarify` before answering, or
+    /// `unanswerable`.
+    pub state: HeaderState,
+    /// How each piece was made, cheapest first.
+    pub pieces: Vec<Piece>,
+    /// What the notes cover, such as "Notes cover 40 of 61 chats (3 stale)".
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coverage: Option<String>,
+    /// What the model requests cost, such as "2 model requests, 4,580
+    /// tokens, about US$0.01"; none when no model was asked.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost: Option<String>,
+    /// The saved method that ran with only its slots filled.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saved: Option<SavedMatch>,
+    /// Pieces no step could express.
     #[serde(default)]
-    pub reused: bool,
+    pub not_modelled: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "QuestionHeaderState")]
+pub enum HeaderState {
+    Answered,
+    Waiting,
+    Clarify,
+    Unanswerable,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(rename = "QuestionHow")]
-pub struct How {
+#[schemars(rename = "QuestionPiece")]
+pub struct Piece {
     pub rung: u8,
+    /// Such as "Counted from history", "Clustered from 12 chats", "A
+    /// model's reading of 30 notes", "Read raw chats: 18 of 230 chapters".
     pub label: String,
-    /// The distinct chats this rung's evidence comes from.
+    /// The distinct chats its evidence comes from.
     pub chats: u64,
     /// Whether it stands in for what was asked; see the steps' `proxy`.
     pub proxy: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionSavedMatch")]
+pub struct SavedMatch {
+    pub id: String,
+    /// The saved phrasing the question matched.
+    pub phrasing: String,
+    /// When it was saved, RFC 3339.
+    pub saved_at: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
@@ -88,10 +142,12 @@ pub struct Citation {
 #[schemars(rename = "QuestionStepState")]
 pub enum StepState {
     Done,
-    /// Waiting for the person's approval of the estimate.
+    /// Waiting for the person's approval of the budget.
     Waiting,
     /// Left for the calling agent to do with what earlier steps found.
     Yours,
+    /// Not run: the budget or an earlier failure stopped the plan first.
+    Skipped,
     Failed,
 }
 
@@ -107,7 +163,7 @@ pub struct StepResult {
     pub reason: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub proxy: Option<String>,
-    /// Rows of text, each with a handle an answer cites it by.
+    /// Rows of text and claims, each with a handle an answer cites it by.
     pub items: Vec<Item>,
     /// Numbers, each from a query, with a handle.
     pub figures: Vec<Figure>,
@@ -117,6 +173,12 @@ pub struct StepResult {
     /// Ordered steps that recur (rung 2).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub patterns: Vec<Pattern>,
+    /// A model-written SELECT (rung 1b), shown as it ran.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sql: Option<String>,
+    /// How a chapter search went (rung 4).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub search: Option<SearchReport>,
     /// Whether a cap cut what was found.
     pub truncated: bool,
     /// The distinct chats its results come from.
@@ -132,7 +194,7 @@ pub struct StepResult {
 pub struct Item {
     /// How an answer cites it, such as `e12`.
     pub handle: String,
-    /// What it is: a facet, a note kind, summary, memory or line.
+    /// What it is: a facet, a note kind, summary, memory, line or claim.
     pub kind: String,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub value: Option<String>,
@@ -155,6 +217,9 @@ pub struct Item {
     /// Stale when the chat changed after it was written.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub state: Option<String>,
+    /// A claim's sources: the items it was extracted from, by handle.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub cites: Vec<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -195,20 +260,77 @@ pub struct Pattern {
     pub figure: String,
 }
 
-/// What reading chats with a model would take, before it is approved.
+/// What reading chats would take, for the person to approve: a ceiling,
+/// not a list of chats.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
-#[schemars(rename = "QuestionEstimate")]
-pub struct Estimate {
-    pub chats: u64,
-    pub characters: u64,
-    pub input_tokens: u64,
-    pub output_tokens: u64,
+#[schemars(rename = "QuestionBudget")]
+pub struct Budget {
+    /// Candidate chapters, and the chats they are in.
+    pub candidates: u64,
+    pub candidate_chats: u64,
+    /// Where the candidates came from, such as "search", "notes", "topics".
+    pub seeds: Vec<String>,
+    /// The most chapters it will read.
+    pub chapters: u64,
+    /// Tokens: the likely spend, and the ceiling it never passes.
+    pub likely_tokens: u64,
+    pub max_tokens: u64,
     /// US dollars, where the model service lists its prices.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cost_usd: Option<f64>,
+    pub likely_cost_usd: Option<f64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub max_cost_usd: Option<f64>,
     /// Approve by sending it back with the same question, scope and plan.
     pub token: String,
+}
+
+/// How a chapter search went.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionSearchReport")]
+pub struct SearchReport {
+    pub candidates: u64,
+    pub tested: u64,
+    pub relevant: u64,
+    pub relevant_chats: u64,
+    pub read: u64,
+    /// budget, exhausted, misses, failed or cap.
+    pub stopped: String,
+    /// Each tested chapter, in the order tested, with why it was a
+    /// candidate and whether it passed.
+    pub tests: Vec<Tested>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionTested")]
+pub struct Tested {
+    pub source_id: String,
+    pub chat_id: String,
+    /// The chapter's first message.
+    pub chapter: String,
+    pub seeds: Vec<String>,
+    pub relevant: bool,
+}
+
+/// What annotating chats would cost, offered beside a search.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionAnnotateOffer")]
+pub struct AnnotateOffer {
+    pub chats: Vec<AnnotateChat>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cost_usd: Option<f64>,
+    pub tokens: u64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionAnnotateChat")]
+pub struct AnnotateChat {
+    pub node: String,
+    pub chat_id: String,
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -221,4 +343,7 @@ pub struct Spend {
     pub cost_usd: Option<f64>,
     /// Model requests sent.
     pub requests: u32,
+    /// Whether the plan passed Mash's checks without a correction.
+    #[serde(default)]
+    pub plan_corrected: bool,
 }

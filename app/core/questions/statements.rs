@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 pub(super) type Statement = (String, BTreeMap<String, Scalar>);
 
 /// What a claim or note says, as words are matched against.
-const SAID: &str =
+pub(super) const SAID: &str =
     "coalesce(subject, '') || ' ' || coalesce(statement, '') || ' ' || coalesce(quote, '')";
 
 pub(super) fn memory(words: &[String], projects: Option<&[String]>) -> Statement {
@@ -114,7 +114,7 @@ pub(super) const COVERAGE: &str = "SELECT field, state, count(*) AS chats FROM c
      WHERE field IN ('annotations', 'chapter_notes', 'topics') GROUP BY field, state";
 
 /// Each `words` pattern, any of them, as bound `LIKE` parameters.
-fn matching(
+pub(super) fn matching(
     sql: &mut String,
     parameters: &mut BTreeMap<String, Scalar>,
     column: &str,
@@ -165,5 +165,6 @@ pub(super) fn all() -> Vec<Statement> {
     for sql in [LATEST_CHATS, DIALOGUE, COVERAGE, SOURCES] {
         all.push((sql.to_owned(), BTreeMap::new()));
     }
+    all.extend(super::statements_search::all());
     all
 }

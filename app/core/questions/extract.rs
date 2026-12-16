@@ -1,0 +1,256 @@
+//! The map step: a model reads a batch of what earlier steps found (notes,
+//! claims, lines of a chapter) and extracts claims about the question's
+//! focus, each citing the items it rests on. Mash checks every citation
+//! is in the batch and every number is in the cited items, allows one
+//! correction, and keeps the claims as items a reduce may combine. Groups
+//! are read largest first, a batch each; each request is reserved against
+//! the purse before it is sent.
+use super::answer::{Group, Item};
+use super::purse::{Phase, tokens};
+use super::run::Run;
+use crate::AppError;
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+/// Items one request reads, and characters of each.
+const BATCH: usize = 60;
+const ITEM: usize = 500;
+/// Reply tokens one request is allowed.
+pub(super) const REPLY: u32 = 1_500;
+/// Instructions and schema, in characters.
+const OVERHEAD: usize = 3_000;
+/// Batches one extract step reads at most.
+const BATCHES: usize = 6;
+
+pub(super) const INSTRUCTIONS: &str = "You read notes and lines from a person's past chats with coding agents and extract claims about the focus you are given, for answering their question. Each claim is one short sentence stating what the items show, and cites the items (handles like e12) it rests on; cite only items you were given, and never state what no item shows. Give a number only when a cited item states it. Return no claim when nothing bears on the focus. Describe; do not judge the person.";
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub(super) struct Draft {
+    #[schemars(length(max = 8))]
+    claims: Vec<DraftClaim>,
+}
+
+#[derive(Debug, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct DraftClaim {
+    #[schemars(length(min = 1, max = 300))]
+    statement: String,
+    #[schemars(length(min = 1, max = 8))]
+    cites: Vec<String>,
+}
+
+#[derive(Serialize)]
+struct Shown<'a> {
+    question: &'a str,
+    focus: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    group: Option<&'a str>,
+    items: Vec<ShownItem<'a>>,
+}
+
+#[derive(Serialize)]
+struct ShownItem<'a> {
+    handle: &'a str,
+    kind: &'a str,
+    text: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    quote: Option<&'a str>,
+}
+
+/// The batches a step reads: one per group, largest first, else the items
+/// in order.
+fn batches<'a>(items: &'a [Item], groups: &[Group]) -> Vec<(Option<String>, Vec<&'a Item>)> {
+    let find = |handle: &String| items.iter().find(|item| &item.handle == handle);
+    let mut batches: Vec<(Option<String>, Vec<&Item>)> = if groups.is_empty() {
+        items
+            .chunks(BATCH)
+            .map(|chunk| (None, chunk.iter().collect()))
+            .collect()
+    } else {
+        let mut sorted: Vec<&Group> = groups.iter().collect();
+        sorted.sort_by_key(|group| std::cmp::Reverse(group.chats));
+        sorted
+            .into_iter()
+            .map(|group| {
+                (
+                    Some(group.label.clone()),
+                    group.items.iter().filter_map(find).take(BATCH).collect(),
+                )
+            })
+            .collect()
+    };
+    batches.retain(|(_, batch)| !batch.is_empty());
+    batches.truncate(BATCHES);
+    batches
+}
+
+fn characters(batch: &[&Item]) -> usize {
+    OVERHEAD
+        + batch
+            .iter()
+            .map(|item| {
+                item.text.chars().count().min(ITEM)
+                    + item.quote.as_ref().map_or(0, |q| q.chars().count())
+            })
+            .sum::<usize>()
+}
+
+/// The most one request over `characters` of items can take, in tokens.
+pub(super) fn price_of(characters: usize) -> u64 {
+    tokens(OVERHEAD + characters, REPLY) * 2
+}
+
+/// The most an extract over `items` can take, in tokens.
+pub(super) fn price(items: &[Item]) -> u64 {
+    batches(items, &[])
+        .iter()
+        .map(|(_, batch)| tokens(characters(batch), REPLY) * 2)
+        .sum()
+}
+
+/// Claims about `focus`, each an item citing the items it rests on; and
+/// the tokens spent.
+pub(super) async fn claims(
+    run: &mut Run<'_>,
+    question: &str,
+    focus: &str,
+    items: &[Item],
+    groups: &[Group],
+) -> Result<(Vec<Item>, (u64, u64)), AppError> {
+    let mut claims = Vec::new();
+    let mut spent = (0, 0);
+    for (group, batch) in batches(items, groups) {
+        let (found, used) =
+            map(run, Phase::Read, question, focus, group.as_deref(), &batch).await?;
+        spent.0 += used.0;
+        spent.1 += used.1;
+        claims.extend(found);
+    }
+    Ok((claims, spent))
+}
+
+/// One request over one batch, reserved first; a batch that does not fit
+/// the purse is left unread and says so by returning no claims.
+pub(super) async fn map(
+    run: &mut Run<'_>,
+    phase: Phase,
+    question: &str,
+    focus: &str,
+    group: Option<&str>,
+    batch: &[&Item],
+) -> Result<(Vec<Item>, (u64, u64)), AppError> {
+    let Some(model) = run.model else {
+        return Ok((Vec::new(), (0, 0)));
+    };
+    let reserved = tokens(characters(batch), REPLY) * 2;
+    if !run.purse.reserve(phase, reserved) {
+        return Ok((Vec::new(), (0, 0)));
+    }
+    let shown = Shown {
+        question,
+        focus,
+        group,
+        items: batch
+            .iter()
+            .map(|item| ShownItem {
+                handle: &item.handle,
+                kind: &item.kind,
+                text: super::run::clip(&item.text, ITEM),
+                quote: item.quote.as_deref(),
+            })
+            .collect(),
+    };
+    let input = serde_json::to_string(&shown).map_err(|_| AppError::internal("encode a batch"))?;
+    let limits = crate::model::Limits {
+        max_tokens: REPLY,
+        timeout: std::time::Duration::from_secs(120),
+        max_request: 512 * 1024,
+        max_response: 512 * 1024,
+    };
+    let endpoint = model.strong_endpoint();
+    let written = crate::model::exchange(
+        &endpoint,
+        limits,
+        (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
+        input,
+        |draft: Draft| check(draft, batch),
+    )
+    .await;
+    let written = match written {
+        Ok(written) => written,
+        Err(failed) => {
+            run.purse.settle(phase, reserved, None, None, 1);
+            return Err(failed.error);
+        }
+    };
+    run.purse.settle(
+        phase,
+        reserved,
+        written.input_tokens,
+        written.output_tokens,
+        written.requests,
+    );
+    let used = (
+        written.input_tokens.unwrap_or(0),
+        written.output_tokens.unwrap_or(0),
+    );
+    let drafted = written.outcome.map_err(AppError::configuration)?;
+    let mut claims = Vec::new();
+    for (statement, cites) in drafted {
+        let first = batch.iter().find(|item| cites.contains(&item.handle));
+        let claim = run.item(Item {
+            kind: "claim".into(),
+            value: group.map(str::to_owned),
+            text: statement,
+            source_id: first.map_or_else(String::new, |item| item.source_id.clone()),
+            node: first.and_then(|item| item.node.clone()),
+            chat_id: first.and_then(|item| item.chat_id.clone()),
+            message_id: first.and_then(|item| item.message_id.clone()),
+            quote: first.and_then(|item| item.quote.clone()),
+            cites,
+            ..super::lookups::blank()
+        });
+        claims.push(claim);
+    }
+    Ok((claims, used))
+}
+
+/// The claims, or what is wrong with them.
+fn check(draft: Draft, batch: &[&Item]) -> Result<Vec<(String, Vec<String>)>, String> {
+    let mut problems = Vec::new();
+    let mut claims = Vec::new();
+    for (index, claim) in draft.claims.into_iter().enumerate() {
+        let cited: Vec<&&Item> = batch
+            .iter()
+            .filter(|item| claim.cites.contains(&item.handle))
+            .collect();
+        if claim.cites.is_empty() || cited.len() != claim.cites.len() {
+            problems.push(format!(
+                "claims[{index}].cites: cite only the handles you were given"
+            ));
+            continue;
+        }
+        let said: Vec<String> = cited
+            .iter()
+            .flat_map(|item| [Some(item.text.clone()), item.quote.clone()])
+            .flatten()
+            .collect();
+        for number in super::compose::numbers(&claim.statement) {
+            if !said.iter().any(|text| text.contains(&number)) {
+                problems.push(format!(
+                    "claims[{index}].statement: {number} is in no cited item; leave numbers to the items"
+                ));
+            }
+        }
+        if claim.statement.trim().is_empty() || claim.statement.chars().count() > 300 {
+            problems.push(format!("claims[{index}].statement: 1 to 300 characters"));
+        }
+        claims.push((claim.statement, claim.cites));
+    }
+    if problems.is_empty() {
+        Ok(claims)
+    } else {
+        Err(problems.join("\n"))
+    }
+}

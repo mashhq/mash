@@ -1,6 +1,8 @@
 //! A question the asking machine answered in steps, reported to the usage
-//! log: its words (masked, like any logged query), its plan's steps, time
-//! and model cost, and the chats it cites so a forget removes the event.
+//! log: its plan's shape and steps, time and model cost, and the chats it
+//! cites so a forget removes the event; never its words. And the person's
+//! word that an answer was wrong, which keeps the question's words (masked,
+//! like any logged query) as a candidate for the evaluation's bank.
 use super::usage::{Asking, Read};
 use super::{ApiError, App, Identity};
 use axum::{
@@ -8,7 +10,7 @@ use axum::{
     extract::{Extension, State, rejection::JsonRejection},
 };
 use mash_app::service_usage::{Operation, Outcome, Reference};
-use mash_app::shared::protocol::questions::{Outcome as Answered, QuestionLog};
+use mash_app::shared::protocol::questions::{Feedback, Outcome as Answered, QuestionLog};
 
 /// What the log took.
 #[derive(serde::Serialize, serde::Deserialize, schemars::JsonSchema)]
@@ -29,7 +31,6 @@ pub(super) async fn log(
     })?;
     log.validate()?;
     let mut read = Read::new(Operation::Question);
-    read.query = Some(log.question.clone());
     read.named = log
         .chats
         .iter()
@@ -41,6 +42,9 @@ pub(super) async fn log(
         .collect();
     read.parameters = serde_json::json!({
         "kind": "question",
+        "shape": log.shape,
+        "top_rung": log.top_rung,
+        "not_modelled": log.not_modelled,
         "surface": log.surface,
         "planned_by": log.planned_by,
         "answered": log.outcome,
@@ -52,9 +56,42 @@ pub(super) async fn log(
     });
     let outcome = match log.outcome {
         Answered::Failed => Outcome::Error,
-        Answered::Answered | Answered::Waiting => Outcome::Ok,
+        Answered::Answered | Answered::Waiting | Answered::Clarify | Answered::Unanswerable => {
+            Outcome::Ok
+        }
     };
     let rows = log.steps.iter().map(|step| step.items + step.figures).sum();
     asking.reported(&app, &identity, read, log.elapsed_ms, outcome, Some(rows));
+    Ok(Json(Logged {}))
+}
+
+pub(super) async fn feedback(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    asking: Asking,
+    input: Result<Json<Feedback>, JsonRejection>,
+) -> Result<Json<Logged>, ApiError> {
+    let Json(feedback) = input.map_err(|rejection| {
+        ApiError(
+            axum::http::StatusCode::BAD_REQUEST,
+            mash_model::AppError::usage(format!(
+                "invalid question feedback: {}",
+                rejection.body_text()
+            )),
+        )
+    })?;
+    feedback.validate()?;
+    let mut read = Read::new(Operation::QuestionFeedback);
+    read.query = Some(feedback.question.clone());
+    read.parameters = serde_json::json!({
+        "kind": "question_feedback",
+        "verdict": "wrong",
+        "shape": feedback.shape,
+        "interpretation": feedback.interpretation,
+        "note": feedback.note,
+        "surface": feedback.surface,
+        "plan": feedback.plan,
+    });
+    asking.reported(&app, &identity, read, 0, Outcome::Ok, None);
     Ok(Json(Logged {}))
 }

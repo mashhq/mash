@@ -32,6 +32,10 @@ pub(super) async fn model() -> String {
                 super::questions::planned()
             } else if system.contains("answer a person's question") {
                 super::questions::answered(&input)
+            } else if system.contains("extract claims") {
+                super::questions::extracted(&input)
+            } else if system.contains("decide which parts") {
+                super::questions::judged(&input)
             } else if system.contains("note of one chapter") {
                 let line = input["lines"]
                     .as_array()

@@ -1,10 +1,12 @@
-//! Rungs 3 and 4 with a model: the configured model reads what the steps
-//! found (and, when approved, the chats' own lines) and writes the answer
-//! in parts, each citing the items and figures it rests on. Mash checks
-//! every handle, keeps every number to a cited figure or cited words, and
-//! allows one correction; output is untrusted text.
-use super::answer::{Citation, Figure, Item, Part, Spend, StepResult};
-use super::plan::{Method, Plan};
+//! The reduce: one request in which the stronger configured model writes
+//! the answer in parts from what the steps found, each part citing the
+//! items, claims and figures it rests on. When steps extracted claims, the
+//! reduce sees the claims and the counts only, and may only combine them.
+//! Mash checks every handle, resolves a claim to the messages it cites,
+//! keeps every number to a cited figure or cited words, and allows one
+//! correction; output is untrusted text.
+use super::answer::{Citation, Figure, Item, Part, StepResult};
+use super::purse::{Phase, tokens};
 use crate::AppError;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -21,8 +23,10 @@ grouping, and, when the person approved it, lines of the chats themselves. Answe
 Write a few short parts, each a sentence or two. Every part cites the items (handles like e12) or figures \
 (handles like f3) it rests on; a claim about the person's tendencies cites the messages that show it. Use a number \
 only when it is the value of a figure the part cites, as given; never compute a new number, percentage or total. \
-When a step measured a proxy, say so in the part that uses it. When the evidence does not answer part of the \
-question, say what is missing in `unrecorded` rather than guessing. Describe; do not judge, score or compare the person.";
+When a step measured a proxy, say so in the part that uses it. When claims (kind claim) are given, combine only \
+those claims and the figures: add nothing no claim states. What a chapter search found shows that something happened \
+in at least that many chats, never how often. When the evidence does not answer part of the question, say what is \
+missing in `unrecorded` rather than guessing. Describe; do not judge, score or compare the person.";
 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -64,6 +68,8 @@ struct Shown<'a> {
     #[serde(skip_serializing_if = "Option::is_none")]
     failed: Option<&'a str>,
     figures: &'a [Figure],
+    #[serde(skip_serializing_if = "Option::is_none")]
+    search: Option<String>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     groups: Vec<(&'a str, &'a [String])>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
@@ -71,19 +77,34 @@ struct Shown<'a> {
     items: Vec<BTreeMap<&'static str, &'a str>>,
 }
 
-/// What a model is given; `read` names the steps it reads in full.
+/// Whether steps extracted claims, which the reduce then reads alone.
+fn claimed(steps: &[StepResult]) -> bool {
+    steps
+        .iter()
+        .any(|step| step.items.iter().any(|item| item.kind == "claim"))
+}
+
+/// What a model is given: the claims and counts when steps extracted
+/// claims, else a sample of each step's items with its counts.
 pub(super) fn evidence<'a>(
     question: &'a str,
     steps: &'a [StepResult],
-    read: &[String],
     unrecorded: &'a [String],
 ) -> Evidence<'a> {
     let mut left = MAX_ITEMS;
+    let claims_only = claimed(steps);
     let shown = steps
         .iter()
         .map(|step| {
-            let whole = read.contains(&step.id) || step.method == "read_chats";
-            let take = if whole { left } else { SAMPLE_ITEMS.min(left) };
+            let take = if claims_only {
+                if step.items.iter().any(|item| item.kind == "claim") {
+                    left
+                } else {
+                    0
+                }
+            } else {
+                SAMPLE_ITEMS.min(left)
+            };
             let items: Vec<_> = step.items.iter().take(take).map(item_fields).collect();
             left -= items.len();
             Shown {
@@ -96,6 +117,7 @@ pub(super) fn evidence<'a>(
                     .as_deref()
                     .filter(|_| step.state == super::answer::StepState::Failed),
                 figures: &step.figures,
+                search: step.search.as_ref().map(super::search::line),
                 groups: step
                     .groups
                     .iter()
@@ -176,14 +198,20 @@ pub(super) fn check(
                     rung = rung.max(step_rung);
                     words.push(found.text.clone());
                     words.extend(found.quote.clone());
-                    citations.push(Citation {
-                        source_id: found.source_id.clone(),
-                        node: found.node.clone(),
-                        chat_id: found.chat_id.clone(),
-                        message_id: found.message_id.clone(),
-                        record_id: found.record_id.clone(),
-                        quote: found.quote.clone(),
-                    });
+                    // A claim stands for the items it was extracted from.
+                    let sources: Vec<&Item> = if found.cites.is_empty() {
+                        vec![found]
+                    } else {
+                        found
+                            .cites
+                            .iter()
+                            .filter_map(|cited| item(cited).map(|(_, source)| source))
+                            .collect()
+                    };
+                    for source in sources {
+                        words.push(source.text.clone());
+                        citations.push(cite(source));
+                    }
                 }
                 None => problems.push(format!("{at}.cites: {handle} is no item")),
             }
@@ -231,6 +259,17 @@ pub(super) fn check(
     }
 }
 
+fn cite(item: &Item) -> Citation {
+    Citation {
+        source_id: item.source_id.clone(),
+        node: item.node.clone(),
+        chat_id: item.chat_id.clone(),
+        message_id: item.message_id.clone(),
+        record_id: item.record_id.clone(),
+        quote: item.quote.clone(),
+    }
+}
+
 /// The numbers written in `text`: runs of digits, with a decimal point or
 /// thousands separators inside. Digits within a word (`e12`, `v4`, `md5`)
 /// are part of a name, not a number.
@@ -271,42 +310,78 @@ fn matches(written: &str, value: f64) -> bool {
     (number - value).abs() <= step / 2.0 + 1e-9
 }
 
-/// Have the model read the evidence and write the answer, checked.
-pub(super) async fn write(
-    model: &super::Model,
-    question: &str,
-    plan: &Plan,
-    ran: &mut super::run::Ran,
-    spend: &mut Spend,
-) -> Result<Vec<Part>, AppError> {
-    let read: Vec<String> = plan
-        .steps
+/// Reply tokens the reduce is allowed.
+const REPLY: u32 = 6_000;
+/// Instructions, schema and framing, in characters.
+const OVERHEAD: usize = 8_000;
+
+/// The most the reduce over `steps` can take, in tokens.
+pub(super) fn price(steps: &[StepResult]) -> u64 {
+    let characters: usize = steps
         .iter()
-        .flat_map(|step| match &step.method {
-            Method::Read { of } => of.clone(),
-            _ => Vec::new(),
+        .flat_map(|step| step.items.iter().take(SAMPLE_ITEMS))
+        .map(|item| {
+            item.text.chars().count()
+                + item.quote.as_ref().map_or(0, |quote| quote.chars().count())
+                + 60
         })
-        .collect();
-    let input = serde_json::to_string(&evidence(question, &ran.steps, &read, &ran.unrecorded))
+        .chain(
+            steps
+                .iter()
+                .flat_map(|step| &step.figures)
+                .map(|figure| figure.label.len() + 60),
+        )
+        .sum();
+    tokens(OVERHEAD + characters.max(40_000), REPLY) * 2
+}
+
+/// Have the stronger model read the evidence and write the answer,
+/// reserved against the purse, checked, and corrected once.
+pub(super) async fn write(
+    run: &mut super::run::Run<'_>,
+    question: &str,
+    ran: &mut super::steps::Ran,
+) -> Result<Vec<Part>, AppError> {
+    let Some(model) = run.model else {
+        return Ok(Vec::new());
+    };
+    let input = serde_json::to_string(&evidence(question, &ran.steps, &ran.unrecorded))
         .map_err(|_| AppError::internal("encode the question's evidence"))?;
+    let reserved = tokens(input.len() + OVERHEAD, REPLY) * 2;
+    if !run.purse.reserve(Phase::Reduce, reserved) {
+        return Err(AppError::configuration(
+            "The answer would pass the approved budget; nothing more was sent.",
+        ));
+    }
     let limits = crate::model::Limits {
-        max_tokens: super::reading::REPLY_TOKENS,
+        max_tokens: REPLY,
         timeout: std::time::Duration::from_secs(150),
         max_request: 1024 * 1024,
         max_response: 1024 * 1024,
     };
     let steps = &ran.steps;
     let written = crate::model::exchange(
-        &model.endpoint(),
+        &model.strong_endpoint(),
         limits,
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft| check(draft, question, steps),
     )
-    .await?;
-    spend.input_tokens += written.input_tokens.unwrap_or(0);
-    spend.output_tokens += written.output_tokens.unwrap_or(0);
-    spend.requests += written.requests;
+    .await;
+    let written = match written {
+        Ok(written) => written,
+        Err(failed) => {
+            run.purse.settle(Phase::Reduce, reserved, None, None, 1);
+            return Err(failed.error);
+        }
+    };
+    run.purse.settle(
+        Phase::Reduce,
+        reserved,
+        written.input_tokens,
+        written.output_tokens,
+        written.requests,
+    );
     let (parts, unrecorded) = written.outcome.map_err(AppError::configuration)?;
     ran.unrecorded.extend(unrecorded);
     Ok(parts)

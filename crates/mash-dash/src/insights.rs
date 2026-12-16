@@ -2,6 +2,7 @@
 mod builder;
 mod documents;
 mod interpret;
+mod questions;
 mod reflection;
 use crate::{AppError, Dash};
 use aide::axum::{
@@ -15,42 +16,45 @@ use axum::{
 };
 pub(crate) use interpret::assistant;
 use mash_app::core::{self, Operation, insights};
+pub(crate) use questions::model;
 pub(crate) use reflection::Writings;
 use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     use crate::contract::{changes, reads};
-    let router = documents::routes(builder::routes(interpret::routes(router)))
-        .api_route(
-            "/api/insights/chats",
-            get_with(
-                chats,
-                reads::<insights::Catalog>(
-                    "/api/insights/chats",
-                    "Canonical chat identities for selecting analytical history.",
-                ),
+    let router = questions::routes(documents::routes(builder::routes(interpret::routes(
+        router,
+    ))))
+    .api_route(
+        "/api/insights/chats",
+        get_with(
+            chats,
+            reads::<insights::Catalog>(
+                "/api/insights/chats",
+                "Canonical chat identities for selecting analytical history.",
             ),
-        )
-        .api_route(
-            "/api/insights/analysis",
-            post_with(
-                analysis,
-                changes::<insights::analysis::Result>(
-                    "/api/insights/analysis",
-                    "Discover themes and related chats from canonical silver dialogue.",
-                ),
+        ),
+    )
+    .api_route(
+        "/api/insights/analysis",
+        post_with(
+            analysis,
+            changes::<insights::analysis::Result>(
+                "/api/insights/analysis",
+                "Discover themes and related chats from canonical silver dialogue.",
             ),
-        )
-        .api_route(
-            "/api/insights/reports",
-            post_with(
-                reports,
-                changes::<insights::reports::Reports>(
-                    "/api/insights/reports",
-                    "Read and manage saved analytical report definitions.",
-                ),
+        ),
+    )
+    .api_route(
+        "/api/insights/reports",
+        post_with(
+            reports,
+            changes::<insights::reports::Reports>(
+                "/api/insights/reports",
+                "Read and manage saved analytical report definitions.",
             ),
-        );
+        ),
+    );
     reflection::routes(router)
         .api_route(
             "/api/insights/status",

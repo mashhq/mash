@@ -178,29 +178,6 @@ pub(super) async fn topics(run: &mut Run<'_>, words: &[String]) -> Result<Found,
     Ok(found)
 }
 
-/// The scope's most recently updated chats.
-pub(super) async fn latest_chats(run: &mut Run<'_>, count: u32) -> Result<Vec<ChatRef>, AppError> {
-    let scope = run.scope.clone();
-    let result = run
-        .query(
-            statements::LATEST_CHATS.into(),
-            BTreeMap::new(),
-            Some(scope),
-            count,
-        )
-        .await?;
-    Ok(result
-        .rows
-        .iter()
-        .filter_map(|row| {
-            Some(ChatRef {
-                source_id: text(&result, row, "source_id")?,
-                chat_id: text(&result, row, "id")?,
-            })
-        })
-        .collect())
-}
-
 pub(super) fn query_of(
     nodes: Option<Vec<String>>,
     sql: String,
@@ -221,7 +198,7 @@ pub(super) fn query_of(
     }
 }
 
-fn found(result: &ResultSet) -> Found {
+pub(super) fn found(result: &ResultSet) -> Found {
     Found {
         truncated: result.truncated,
         coverage: result.provenance.coverage.clone(),
@@ -244,6 +221,7 @@ pub(super) fn blank() -> Item {
         record_id: None,
         at: None,
         state: None,
+        cites: Vec::new(),
     }
 }
 

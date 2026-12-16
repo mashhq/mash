@@ -46,14 +46,42 @@ pub(super) fn answered(input: &Value) -> Value {
     })
 }
 
-/// The model's plan: the example plan for where the person got stuck, with
-/// goals instead of friction, which the fixture has none of.
+/// The model's plan: goals, and claims extracted from them.
 pub(super) fn planned() -> Value {
-    json!({"steps": [
+    json!({"interpretation": "What each chat set out to do", "outcome": "answer",
+        "slots": {"since": null, "until": null, "projects": [], "agents": [], "machines": []},
+        "saved": null, "alternatives": [], "not_modelled": [], "subqueries": [], "reason": null, "nearest": [],
+        "steps": [
         {"id": "goals", "need": "what each chat set out to do", "proxy": null,
          "method": {"kind": "facts", "facet": "goal", "value": null, "words": [], "chats_from": null}},
-        {"id": "reading", "need": "the answer", "proxy": null, "method": {"kind": "read", "of": ["goals"]}}
+        {"id": "claims", "need": "the answer", "proxy": null, "method": {"kind": "extract", "of": ["goals"], "focus": "what the person set out to do"}}
     ]})
+}
+
+/// The model's claims over a batch: one, citing its first item.
+pub(super) fn extracted(input: &Value) -> Value {
+    let first = input["items"][0]["handle"].clone();
+    json!({"claims": [{"statement": "The person had the fixture parser repaired.", "cites": [first]}]})
+}
+
+/// The relevance test: every part with text passes, citing its start.
+pub(super) fn judged(input: &Value) -> Value {
+    let verdicts: Vec<Value> = input["parts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|part| {
+            let text = part["text"].as_str().unwrap_or_default();
+            let line: String = text.chars().take(12).collect();
+            json!({"n": part["n"], "relevant": !line.trim().is_empty(), "line": line})
+        })
+        .collect();
+    json!({"verdicts": verdicts})
+}
+
+/// A plan answering with `steps`.
+fn steps(steps: &Value) -> Plan {
+    plan(json!({"interpretation": "what is counted", "outcome": "answer", "steps": steps}))
 }
 
 fn plan(json: Value) -> Plan {
@@ -193,37 +221,66 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
     let _ = dash.wait();
 
     let configuration = mash_app::config::load(Some(&config)).unwrap();
-    let agent = || Asked {
+    asked(&configuration, &base, &node).await;
+    searched(&configuration, &base).await;
+    logged(&configuration, began).await;
+    service.cleanup().await;
+}
+
+fn agent() -> Asked {
+    Asked {
         surface: Surface::Agent,
-        keep: None,
-    };
-    // An agent's plan: notes, topics and time, grouped, then its own reading.
+        kept_at: None,
+    }
+}
+
+fn model(base: &str) -> Reader {
+    Reader::Model(questions::Model {
+        base_url: base.to_owned(),
+        token: "fixture-key".into(),
+        model: "fixture/model".into(),
+        strong: "fixture/model".into(),
+        reasoning_effort: None,
+    })
+}
+
+fn request(question: &str, plan: Option<Plan>) -> Request {
+    Request {
+        question: question.into(),
+        nodes: None,
+        scope: QueryScope::default(),
+        time_zone: Some("Europe/Berlin".into()),
+        plan,
+        approved: None,
+    }
+}
+
+/// An agent's plan, the model's answer and plan, and saved questions.
+#[expect(clippy::too_many_lines, reason = "one path up the ladder, in order")]
+async fn asked(configuration: &mash_app::config::ResolvedConfig, base: &str, node: &str) {
     let found = questions::answer(
-        &configuration,
-        Request {
-            question: "What did I work on, and how long did it take?".into(),
-            nodes: None,
-            scope: QueryScope::default(),
-            time_zone: Some("Europe/Berlin".into()),
-            plan: Some(plan(json!({"steps": [
+        configuration,
+        request(
+            "What did I work on, and how long did it take?",
+            Some(steps(&json!([
                 {"id": "saved", "need": "saved notes", "method": {"kind": "memory", "words": ["fixture"]}},
                 {"id": "goals", "need": "what each chat set out to do", "method": {"kind": "facts", "facet": "goal", "words": []}},
-                {"id": "topics", "need": "what the chats were about", "method": {"kind": "topics", "words": []}},
+                {"id": "topics", "need": "what the chats were about", "method": {"kind": "tally", "facet": "topic", "words": []}},
                 {"id": "notes", "need": "what each chapter did", "method": {"kind": "notes", "note": "sentence", "words": ["fixture"], "chats_from": "goals"}},
                 {"id": "time", "need": "active time", "proxy": "time between a session's first and last message", "method": {"kind": "measure", "grain": null, "measures": ["sessions", "active_minutes"], "aggregates": [], "group_by": ["agent"], "per": null, "filters": [], "limit": 5}},
-                {"id": "kinds", "need": "the kinds of work", "method": {"kind": "group", "of": "topics"}},
-                {"id": "reading", "need": "the answer", "method": {"kind": "read", "of": ["goals", "notes", "kinds"]}},
+                {"id": "chats", "need": "chats with goals and notes", "method": {"kind": "filter_chats", "of": ["goals", "notes"], "keep": "all", "limit": 10}},
+                {"id": "kinds", "need": "the kinds of work", "method": {"kind": "group_and_name", "of": "notes"}},
+                {"id": "claims", "need": "the answer", "method": {"kind": "extract", "of": ["goals", "kinds"], "focus": "what was worked on"}},
                 {"id": "outside", "need": "work outside the chats", "method": {"kind": "unrecorded", "what": "meetings"}}
-            ]}))),
-            approved: None,
-        },
+            ]))),
+        ),
         &Reader::Caller,
         agent(),
     )
     .await
     .unwrap();
     let step = |id: &str| found.steps.iter().find(|step| step.id == id).unwrap();
-    for id in ["goals", "topics", "notes", "time", "kinds"] {
+    for id in ["goals", "topics", "notes", "time", "chats", "kinds"] {
         assert_eq!(
             step(id).state,
             StepState::Done,
@@ -231,57 +288,49 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
             step(id).reason
         );
     }
-    assert_eq!(step("reading").state, StepState::Yours);
+    assert_eq!(step("claims").state, StepState::Yours);
     let goal = &step("goals").items[0];
     assert_eq!(goal.chat_id.as_deref(), Some("thread"));
-    assert!(goal.message_id.is_some() && goal.node.as_deref() == Some(node.as_str()));
+    assert!(goal.message_id.is_some() && goal.node.as_deref() == Some(node));
     assert_eq!(
         step("topics").figures.len(),
         2,
         "{:?}",
         step("topics").figures
     );
-    assert_ne!(step("notes").items.len(), 0);
+    assert_ne!(step("chats").items.len(), 0);
     assert!(
         step("time")
             .figures
             .iter()
             .any(|figure| figure.unit == "minutes")
     );
-    assert!(step("time").proxy.is_some());
     assert_eq!(found.unrecorded, ["meetings"]);
-    let annotations = found
-        .coverage
-        .iter()
-        .find(|field| field.field == "annotations")
-        .unwrap();
-    assert_eq!((annotations.chats, annotations.current), (1, 1));
+    assert_eq!(
+        found.header.coverage.as_deref(),
+        Some("Notes cover 1 of 1 chat")
+    );
     assert!(found.parts.is_empty() && found.source_revision.is_some());
-    assert!(found.how.iter().any(|line| line.rung == 1 && line.proxy));
+    assert!(
+        found
+            .header
+            .pieces
+            .iter()
+            .any(|piece| piece.rung == 1 && piece.proxy)
+    );
 
-    // The configured model writes the answer, cited, its number a figure's.
-    let model = || {
-        Reader::Model(questions::Model {
-            base_url: base.clone(),
-            token: "fixture-key".into(),
-            model: "fixture/model".into(),
-            reasoning_effort: None,
-        })
-    };
+    // The model extracts claims and the reduce combines only those.
     let written = questions::answer(
-        &configuration,
-        Request {
-            question: "How long did the fixture work take?".into(),
-            nodes: None,
-            scope: QueryScope::default(),
-            time_zone: None,
-            plan: Some(plan(json!({"steps": [
+        configuration,
+        request(
+            "How long did the fixture work take?",
+            Some(steps(&json!([
                 {"id": "time", "need": "active time", "method": {"kind": "measure", "grain": null, "measures": ["active_minutes"], "aggregates": [], "group_by": [], "per": null, "filters": [], "limit": 1}},
-                {"id": "goals", "need": "the goal", "method": {"kind": "facts", "facet": "goal", "words": []}}
-            ]}))),
-            approved: None,
-        },
-        &model(),
+                {"id": "goals", "need": "the goal", "method": {"kind": "facts", "facet": "goal", "words": []}},
+                {"id": "claims", "need": "what was done", "method": {"kind": "extract", "of": ["goals"], "focus": "the work done"}}
+            ]))),
+        ),
+        &model(base),
         agent(),
     )
     .await
@@ -291,94 +340,127 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
         written.parts[0].citations[0].chat_id.as_deref(),
         Some("thread")
     );
-    assert_eq!(written.spend.requests, 1);
-    assert_eq!(
-        written.how.last().unwrap().label,
-        "Worded by a model from the evidence above"
-    );
+    assert_eq!(written.spend.requests, 2);
+    assert!(written.header.cost.is_some());
 
     // Without a plan, the configured model writes one, checked like any other.
+    let question = "What did I set out to do?";
     let drafted = questions::answer(
-        &configuration,
-        Request {
-            question: "What did I set out to do?".into(),
-            nodes: None,
-            scope: QueryScope::default(),
-            time_zone: None,
-            plan: None,
-            approved: None,
-        },
-        &model(),
-        Asked {
-            surface: Surface::Mashy,
-            keep: None,
-        },
+        configuration,
+        request(question, None),
+        &model(base),
+        agent(),
     )
     .await
     .unwrap();
     assert_eq!(drafted.plan, plan(planned()));
-    assert_eq!(drafted.spend.requests, 2);
-    assert_eq!(drafted.parts.len(), 1);
+    assert_eq!(drafted.spend.requests, 3);
+    assert!(drafted.header.saved.is_none());
 
-    // Reading chats waits for the person's approval of exactly what is read.
-    let reading = || Request {
-        question: "What exactly did I ask for in the fixture chat?".into(),
-        nodes: None,
-        scope: QueryScope::default(),
-        time_zone: None,
-        plan: Some(plan(json!({"steps": [
-            {"id": "goals", "need": "the chat", "method": {"kind": "facts", "facet": "goal", "words": []}},
-            {"id": "lines", "need": "the person's own words", "method": {"kind": "read_chats", "chats_from": "goals", "chats": 1}}
-        ]}))),
-        approved: None,
-    };
-    let waiting = questions::answer(&configuration, reading(), &model(), agent())
+    // Saved, it runs as a method with its slots filled and says so; the
+    // planner is not asked. Another question is not that saved one.
+    let saved = questions::saved::save(
+        configuration,
+        question,
+        &drafted.plan,
+        questions::saved::SavedBy::Person,
+    )
+    .await
+    .unwrap();
+    let again = questions::answer(
+        configuration,
+        request("what did I set out to do", None),
+        &model(base),
+        agent(),
+    )
+    .await
+    .unwrap();
+    let matched = again.header.saved.clone().expect("the saved question");
+    assert_eq!(
+        (matched.id.as_str(), matched.phrasing.as_str()),
+        (saved.id.as_str(), question)
+    );
+    assert!(again.header.pieces[0].label.starts_with("Saved method ("));
+    assert_eq!(again.spend.requests, 2, "no plan is written");
+    let other = questions::answer(
+        configuration,
+        request("What did I set out to do in December?", None),
+        &model(base),
+        agent(),
+    )
+    .await
+    .unwrap();
+    assert!(other.header.saved.is_none());
+}
+
+/// Reading chats: a pinned read and a budgeted search, each waiting for the
+/// person's approval of a budget first.
+async fn searched(configuration: &mash_app::config::ResolvedConfig, base: &str) {
+    for method in [
+        json!({"kind": "read_chats", "chats_from": "goals", "chats": 1}),
+        json!({"kind": "read_search", "words": ["fixture"], "facets": ["choice"], "chats_from": null, "focus": "what was asked for", "sample": false}),
+    ] {
+        let reading = || {
+            request(
+                "What exactly did I ask for in the fixture chat?",
+                Some(steps(&json!([
+                    {"id": "goals", "need": "the chat", "method": {"kind": "facts", "facet": "goal", "words": []}},
+                    {"id": "lines", "need": "the person's own words", "method": method.clone()}
+                ]))),
+            )
+        };
+        let waiting = questions::answer(configuration, reading(), &model(base), agent())
+            .await
+            .unwrap();
+        let budget = waiting.pending.clone().expect("a budget");
+        assert!(
+            budget.candidates >= 1 && budget.max_tokens > 0,
+            "{budget:?}"
+        );
+        assert!(waiting.parts.is_empty() && waiting.spend.requests == 0);
+        let read = questions::answer(
+            configuration,
+            Request {
+                approved: Some(budget.token.clone()),
+                ..reading()
+            },
+            &model(base),
+            agent(),
+        )
         .await
         .unwrap();
-    let estimate = waiting.pending.clone().expect("an estimate");
-    assert_eq!(estimate.chats, 1);
-    assert!(waiting.parts.is_empty() && waiting.spend.requests == 0);
-    let read = questions::answer(
-        &configuration,
-        Request {
-            approved: Some(estimate.token.clone()),
-            ..reading()
-        },
-        &model(),
-        agent(),
-    )
-    .await
-    .unwrap();
-    assert!(read.pending.is_none());
-    let lines = &read.steps[1].items;
-    assert!(
-        lines
-            .iter()
-            .any(|line| line.value.as_deref() == Some("person"))
-    );
-    assert_eq!(read.parts.len(), 1);
-    // A token for other words is no approval.
-    let refused = questions::answer(
-        &configuration,
-        Request {
-            approved: Some("0".repeat(64)),
-            ..reading()
-        },
-        &model(),
-        agent(),
-    )
-    .await
-    .unwrap();
-    assert!(refused.pending.is_some());
+        assert!(read.pending.is_none(), "{method}");
+        let found = &read.steps[1];
+        let report = found.search.as_ref().expect("a search report");
+        assert!(report.read >= 1, "{report:?}");
+        assert!(found.items.iter().any(|item| item.kind == "claim"));
+        assert_eq!(read.parts.len(), 1);
+        // A token for another budget is no approval.
+        let refused = questions::answer(
+            configuration,
+            Request {
+                approved: Some("0".repeat(64)),
+                ..reading()
+            },
+            &model(base),
+            agent(),
+        )
+        .await
+        .unwrap();
+        assert!(refused.pending.is_some());
+    }
+}
 
-    // Each question is in the service's usage log with its steps.
-    let logged = loop {
+/// Every question is in the usage log by its shape, never its words; a
+/// shape asked again is recurring; and "wrong" keeps the question.
+async fn logged(configuration: &mash_app::config::ResolvedConfig, began: Instant) {
+    let rows = loop {
         let rows = mash_app::core::insights::run(
-            &configuration,
+            configuration,
             mash_app::core::insights::Request::Query(mash_app::core::insights::Query {
                 nodes: None,
                 selection: None,
-                sql: "SELECT parameters FROM usage WHERE operation = 'question'".into(),
+                sql: "SELECT query, parameters FROM usage WHERE operation = 'question'".into(),
                 parameters: std::collections::BTreeMap::default(),
                 limits: mash_app::core::insights::Limits::default(),
                 chart: None,
@@ -389,19 +471,40 @@ async fn questions_climb_the_ladder_cite_their_messages_and_are_logged() {
         let mash_app::core::insights::Response::Query(rows) = rows else {
             panic!("rows");
         };
-        if rows.rows.len() >= 6 {
+        if rows.rows.len() >= 9 {
             break rows;
         }
         assert!(
-            began.elapsed() < Duration::from_secs(180),
+            began.elapsed() < Duration::from_secs(240),
             "questions were not logged"
         );
         tokio::time::sleep(Duration::from_millis(200)).await;
     };
-    let text = serde_json::to_string(&logged.rows).unwrap();
+    let text = serde_json::to_string(&rows.rows).unwrap();
     assert!(
-        text.contains("read_chats") && text.contains("waiting") && text.contains("model"),
+        text.contains("read_search") && text.contains("waiting") && text.contains("shape"),
         "{text}"
     );
-    service.cleanup().await;
+    assert!(
+        !text.contains("fixture chat"),
+        "a question's words are not logged"
+    );
+    let recurring = questions::shapes::recurring(configuration).await.unwrap();
+    assert!(
+        recurring
+            .iter()
+            .any(|shape| shape.methods.contains(&"read_search".to_owned()))
+    );
+    let plan = steps(
+        &json!([{"id": "goals", "need": "x", "method": {"kind": "facts", "facet": "goal", "words": []}}]),
+    );
+    questions::shapes::wrong(
+        configuration,
+        "Which goals did I have?",
+        &plan,
+        Some("missed one".into()),
+        Surface::Report,
+    )
+    .await
+    .unwrap();
 }

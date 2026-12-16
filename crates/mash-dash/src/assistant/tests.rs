@@ -255,23 +255,7 @@ async fn a_question_is_answered_from_lookups_the_model_asks_for_and_nothing_else
         .iter()
         .map(|tool| tool["function"]["name"].as_str().unwrap())
         .collect();
-    assert_eq!(
-        offered,
-        [
-            "search",
-            "chats",
-            "activity",
-            "read_chat",
-            "read_message",
-            "status",
-            "docs",
-            "memories",
-            "notes",
-            "chapter_notes",
-            "time",
-            "coverage"
-        ]
-    );
+    assert_eq!(offered, super::lookups::NAMES);
     let system = &first["messages"][0]["content"];
     assert!(
         system
@@ -707,7 +691,8 @@ fn the_lookups_are_a_fixed_read_only_list() {
             "notes",
             "chapter_notes",
             "time",
-            "coverage"
+            "coverage",
+            "ask"
         ]
     );
 }

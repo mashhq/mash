@@ -1,79 +1,177 @@
-//! The checks a plan passes before anything runs: the ladder's order, the
-//! steps it may read, the fixed lookups' words and the caps.
+//! The checks a plan passes before anything runs: its outcome agrees with
+//! what it holds, steps come cheapest first and read only earlier steps of
+//! a kind they can use, and every word list, size and count is capped.
 use super::plan::{
-    AggregateOp, MAX_READ_CHATS, MAX_STEPS, MAX_WORDS, Measure, Method, Plan, valid_id,
+    AggregateOp, MAX_ALTERNATIVES, MAX_STEPS, MAX_SUBQUERIES, Measure, Method, Outcome, Plan,
+    Slots, Step, valid_id,
 };
 use crate::AppError;
 
+/// Words one lookup matches.
+pub const MAX_WORDS: usize = 12;
+/// Chats a model may read in one `read_chats` step.
+pub const MAX_READ_CHATS: u32 = 12;
 /// Measures, aggregates, groupings and filters of one measure step.
 const MAX_MEASURE_PARTS: usize = 4;
+/// Characters of a model-written SELECT.
+const MAX_SQL: usize = 4000;
 
 impl Plan {
-    /// Check the plan against the ladder and its caps; the measure steps'
-    /// fields are checked again by the service when they compile.
+    /// Check the plan, its alternatives and their steps. Measure steps'
+    /// fields are compiled against the catalogue by `planner::checked`.
     pub fn validate(&self) -> Result<(), AppError> {
-        let fail = |message: String| Err(AppError::usage(format!("question plan: {message}")));
-        if self.steps.is_empty() || self.steps.len() > MAX_STEPS {
-            return fail(format!("a plan has 1 to {MAX_STEPS} steps"));
+        self.problems()
+            .map_err(|problem| AppError::usage(format!("question plan: {problem}")))
+    }
+
+    fn problems(&self) -> Result<(), String> {
+        if !short(&self.interpretation, 300) {
+            return Err("interpretation: one sentence of at most 300 characters".into());
         }
-        let mut rung = 0;
-        let mut seen: Vec<(&str, &Method)> = Vec::new();
-        for step in &self.steps {
-            let id = step.id.as_str();
-            if !valid_id(id) {
-                return fail(format!(
-                    "step id {id:?} must be 1 to 32 lowercase letters, digits or underscores, starting with a letter"
-                ));
-            }
-            if seen.iter().any(|(other, _)| *other == id) {
-                return fail(format!("step id {id:?} is used twice"));
-            }
-            if !short(&step.need, 200) || step.proxy.as_ref().is_some_and(|p| !short(p, 300)) {
-                return fail(format!(
-                    "step {id}: need is 1 to 200 characters, proxy at most 300"
-                ));
-            }
-            let this = step.method.rung();
-            if this != 5 {
-                if this < rung {
-                    return fail(format!(
-                        "step {id} is rung {this} after rung {rung}; list steps cheapest first"
-                    ));
+        check_slots(&self.slots)?;
+        match self.outcome {
+            Outcome::Answer if self.saved.is_some() => {
+                if !self.steps.is_empty() {
+                    return Err("a saved method brings its own steps: leave steps empty".into());
                 }
-                rung = this;
             }
-            for read in step.method.reads() {
-                let Some((_, earlier)) = seen.iter().find(|(other, _)| *other == read) else {
-                    return fail(format!(
-                        "step {id} reads {read:?}, which is not an earlier step"
-                    ));
-                };
-                check_reads(id, &step.method, earlier).or_else(fail)?;
+            Outcome::Answer => check_steps(&self.steps)?,
+            Outcome::Clarify => {
+                if self.alternatives.len() < 2 && self.steps.is_empty() {
+                    return Err("clarify offers the readings to choose from".into());
+                }
+                if !self.steps.is_empty() {
+                    check_steps(&self.steps)?;
+                }
             }
-            check_method(id, &step.method).or_else(fail)?;
-            seen.push((id, &step.method));
+            Outcome::Unanswerable => {
+                if !self.steps.is_empty() || self.saved.is_some() {
+                    return Err("an unanswerable question has no steps".into());
+                }
+                if !self
+                    .reason
+                    .as_deref()
+                    .is_some_and(|reason| short(reason, 300))
+                {
+                    return Err("unanswerable: say why in at most 300 characters".into());
+                }
+            }
         }
-        let count = |name: &str| {
-            self.steps
-                .iter()
-                .filter(|s| s.method.name() == name)
-                .count()
-        };
-        if count("read_chats") > 1 || count("read") > 2 {
-            return fail(
-                "a plan reads chats with a model once and its findings at most twice".into(),
-            );
+        if self.alternatives.len() > MAX_ALTERNATIVES
+            || self.nearest.len() > MAX_ALTERNATIVES
+            || self.subqueries.len() > MAX_SUBQUERIES
+            || self.not_modelled.len() > 5
+        {
+            return Err(format!(
+                "at most {MAX_ALTERNATIVES} alternatives and nearest questions, {MAX_SUBQUERIES} subqueries and 5 gaps"
+            ));
+        }
+        for (index, alternative) in self.alternatives.iter().enumerate() {
+            if !short(&alternative.interpretation, 300) {
+                return Err(format!(
+                    "alternatives[{index}]: one sentence of interpretation"
+                ));
+            }
+            check_slots(&alternative.slots)
+                .map_err(|problem| format!("alternatives[{index}]: {problem}"))?;
+            check_steps(&alternative.steps)
+                .map_err(|problem| format!("alternatives[{index}]: {problem}"))?;
+        }
+        let texts = self
+            .nearest
+            .iter()
+            .chain(&self.subqueries)
+            .chain(&self.not_modelled);
+        if texts.into_iter().any(|text| !short(text, 200)) {
+            return Err("nearest questions, subqueries and gaps are 1 to 200 characters".into());
         }
         Ok(())
     }
 }
 
+fn check_slots(slots: &Slots) -> Result<(), String> {
+    for day in slots.since.iter().chain(&slots.until) {
+        if jiff::civil::Date::strptime("%Y-%m-%d", day).is_err() {
+            return Err(format!("slots: {day:?} is not a YYYY-MM-DD day"));
+        }
+    }
+    let names = slots
+        .projects
+        .iter()
+        .chain(&slots.agents)
+        .chain(&slots.machines);
+    if slots.projects.len() > 8 || slots.agents.len() > 8 || slots.machines.len() > 8 {
+        return Err("slots: at most 8 projects, agents and machines".into());
+    }
+    if names.into_iter().any(|name| !short(name, 200)) {
+        return Err("slots: names are 1 to 200 characters".into());
+    }
+    Ok(())
+}
+
+/// Check one list of steps against the ladder and its caps.
+pub(super) fn check_steps(steps: &[Step]) -> Result<(), String> {
+    if steps.is_empty() || steps.len() > MAX_STEPS {
+        return Err(format!("a plan has 1 to {MAX_STEPS} steps"));
+    }
+    let mut rung = 0;
+    let mut seen: Vec<(&str, &Method)> = Vec::new();
+    for step in steps {
+        let id = step.id.as_str();
+        if !valid_id(id) {
+            return Err(format!(
+                "step id {id:?} must be 1 to 32 lowercase letters, digits or underscores, starting with a letter"
+            ));
+        }
+        if seen.iter().any(|(other, _)| *other == id) {
+            return Err(format!("step id {id:?} is used twice"));
+        }
+        if !short(&step.need, 200) || step.proxy.as_ref().is_some_and(|p| !short(p, 300)) {
+            return Err(format!(
+                "step {id}: need is 1 to 200 characters, proxy at most 300"
+            ));
+        }
+        let this = step.method.rung();
+        if this != 5 {
+            if this < rung {
+                return Err(format!(
+                    "step {id} is rung {this} after rung {rung}; list steps cheapest first"
+                ));
+            }
+            rung = this;
+        }
+        for read in step.method.reads() {
+            let Some((_, earlier)) = seen.iter().find(|(other, _)| *other == read) else {
+                return Err(format!(
+                    "step {id} reads {read:?}, which is not an earlier step"
+                ));
+            };
+            check_reads(id, &step.method, earlier)?;
+        }
+        check_method(id, &step.method)?;
+        seen.push((id, &step.method));
+    }
+    let count = |rung: u8| steps.iter().filter(|s| s.method.rung() == rung).count();
+    if count(4) > 1 || count(3) > 3 {
+        return Err(
+            "a plan reads chats with a model once and extracts claims at most three times".into(),
+        );
+    }
+    Ok(())
+}
+
 fn check_reads(id: &str, method: &Method, earlier: &Method) -> Result<(), String> {
     let fits = match method {
-        Method::Group { .. } => earlier.finds_text() || matches!(earlier, Method::Topics { .. }),
+        Method::GroupAndName { .. } => earlier.finds_text(),
         Method::Sequence { .. } => matches!(earlier, Method::Notes { .. } | Method::Facts { .. }),
-        Method::Read { .. } => !matches!(earlier, Method::Unrecorded { .. }),
-        _ => earlier.finds_text(),
+        Method::Extract { .. } => {
+            earlier.finds_text()
+                || matches!(
+                    earlier,
+                    Method::GroupAndName { .. } | Method::Sequence { .. }
+                )
+        }
+        _ => earlier.finds_chats(),
     };
     if fits {
         Ok(())
@@ -93,9 +191,12 @@ fn check_method(id: &str, method: &Method) -> Result<(), String> {
     match method {
         Method::Memory { words }
         | Method::Facts { words, .. }
+        | Method::Tally { words, .. }
         | Method::Notes { words, .. }
         | Method::Summaries { words, .. }
         | Method::Topics { words }
+        | Method::References { words, .. }
+        | Method::ReadSearch { words, .. }
         | Method::Sequence { anchor: words, .. }
             if !words_ok(words) =>
         {
@@ -105,16 +206,34 @@ fn check_method(id: &str, method: &Method) -> Result<(), String> {
         }
         Method::Facts {
             value: Some(value), ..
+        }
+        | Method::Tally {
+            value: Some(value), ..
+        }
+        | Method::References {
+            reference: Some(value),
+            ..
         } if !short(value, 40) => Err(format!("step {id}: a value is 1 to 40 characters")),
         Method::Sequence { anchor, .. } if anchor.is_empty() => Err(format!(
             "step {id}: a sequence names the words of what its steps lead to"
         )),
-        Method::Read { of } if of.is_empty() => {
-            Err(format!("step {id}: read names the steps it reads"))
+        Method::FilterChats { of, limit, .. } if of.is_empty() || !(1..=500).contains(limit) => {
+            Err(format!(
+                "step {id}: filter_chats reads at least one step and keeps 1 to 500 chats"
+            ))
         }
+        Method::Extract { of, focus } if of.is_empty() || !short(focus, 200) => Err(format!(
+            "step {id}: extract reads at least one step, with a focus of 1 to 200 characters"
+        )),
+        Method::ReadSearch { focus, .. } if !short(focus, 200) => Err(format!(
+            "step {id}: say what to extract in 1 to 200 characters"
+        )),
         Method::ReadChats { chats, .. } if !(1..=MAX_READ_CHATS).contains(chats) => Err(format!(
             "step {id}: a model reads 1 to {MAX_READ_CHATS} chats"
         )),
+        Method::Sql { sql } if !short(sql, MAX_SQL) => {
+            Err(format!("step {id}: a SELECT of 1 to {MAX_SQL} characters"))
+        }
         Method::Unrecorded { what } if !short(what, 300) => Err(format!(
             "step {id}: say what is not recorded in 1 to 300 characters"
         )),

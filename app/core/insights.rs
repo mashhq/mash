@@ -305,15 +305,15 @@ pub(crate) async fn question_patterns(
     .await
 }
 
-/// Keep, read or find a person's kept answers, in the runtime's report
-/// storage.
-pub(crate) async fn question_answers(
+/// List, save, delete or find the person's saved questions, in the
+/// runtime's report storage.
+pub(crate) async fn question_methods(
     configuration: &ResolvedConfig,
     request: crate::core::questions::saved::Action,
-) -> Result<crate::core::questions::saved::Answers, AppError> {
+) -> Result<crate::core::questions::saved::Methods, AppError> {
     runtime::invoke(
         configuration,
-        types::ProcessRequest::QuestionAnswers { request },
+        types::ProcessRequest::QuestionMethods { request },
         30_000,
     )
     .await

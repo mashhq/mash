@@ -13036,9 +13036,99 @@
         ],
         "type": "string"
       },
+      "QuestionAlternative": {
+        "additionalProperties": false,
+        "description": "Another reading of the question, with its own plan.",
+        "properties": {
+          "interpretation": {
+            "type": "string"
+          },
+          "slots": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSlots"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "machines": [],
+              "projects": [],
+              "since": null,
+              "until": null
+            }
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "interpretation",
+          "steps"
+        ],
+        "type": "object"
+      },
+      "QuestionAnnotateChat": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "chat_id"
+        ],
+        "type": "object"
+      },
+      "QuestionAnnotateOffer": {
+        "additionalProperties": false,
+        "description": "What annotating chats would cost, offered beside a search.",
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionAnnotateChat"
+            },
+            "type": "array"
+          },
+          "cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "chats",
+          "tokens"
+        ],
+        "type": "object"
+      },
       "QuestionAnswer": {
         "additionalProperties": false,
         "properties": {
+          "annotate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionAnnotateOffer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Annotating the chats a search found would make the next such\nquestion cheap: what it would cost."
+          },
           "coverage": {
             "description": "What the derived fields the steps read cover of the scope's chats.",
             "items": {
@@ -13051,15 +13141,16 @@
             "minimum": 0,
             "type": "integer"
           },
-          "how": {
-            "description": "How the answer was made, one line per rung it rests on, cheapest\nfirst, such as \"Counted from 41 chats\" or \"A model's reading of 12\nchats\".",
-            "items": {
-              "$ref": "#/components/schemas/QuestionHow"
-            },
-            "type": "array"
+          "header": {
+            "$ref": "#/components/schemas/QuestionHeader"
+          },
+          "offer_save": {
+            "default": false,
+            "description": "The same method has been asked before: offer to save it.",
+            "type": "boolean"
           },
           "parts": {
-            "description": "The written answer, each part citing what it rests on; empty when\nthe caller reads the evidence itself, or nothing has run yet.",
+            "description": "The written answer, each part citing what it rests on; empty when\nthe caller reads the evidence itself, or nothing has run.",
             "items": {
               "$ref": "#/components/schemas/QuestionPart"
             },
@@ -13068,27 +13159,32 @@
           "pending": {
             "anyOf": [
               {
-                "$ref": "#/components/schemas/QuestionEstimate"
+                "$ref": "#/components/schemas/QuestionBudget"
               },
               {
                 "type": "null"
               }
             ],
-            "description": "Reading chats with a model is waiting for the person to approve this\nestimate; nothing a model would read has been sent."
+            "description": "Reading chats waits for the person to approve this budget; nothing\na model would read has been sent."
           },
           "plan": {
-            "$ref": "#/components/schemas/QuestionPlan"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionPlan"
+              }
+            ],
+            "description": "The plan that ran, or was offered; its alternatives are the other\nreadings to re-ask by."
           },
           "question": {
             "type": "string"
           },
-          "reused": {
-            "default": false,
-            "description": "A kept answer to the same question over the same scope, reused\nbecause history has not changed since; nothing ran.",
-            "type": "boolean"
-          },
           "scope": {
-            "$ref": "#/components/schemas/QueryScope"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              }
+            ],
+            "description": "The scope, with the plan's slots resolved into it."
           },
           "source_revision": {
             "description": "The history revision the lookups read.",
@@ -13116,15 +13212,85 @@
         },
         "required": [
           "question",
+          "header",
           "plan",
           "scope",
-          "how",
           "parts",
           "steps",
           "coverage",
           "unrecorded",
           "spend",
           "elapsed_ms"
+        ],
+        "type": "object"
+      },
+      "QuestionBudget": {
+        "additionalProperties": false,
+        "description": "What reading chats would take, for the person to approve: a ceiling,\nnot a list of chats.",
+        "properties": {
+          "candidate_chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "candidates": {
+            "description": "Candidate chapters, and the chats they are in.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "chapters": {
+            "description": "The most chapters it will read.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "likely_cost_usd": {
+            "description": "US dollars, where the model service lists its prices.",
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "likely_tokens": {
+            "description": "Tokens: the likely spend, and the ceiling it never passes.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "max_cost_usd": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "max_tokens": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "seeds": {
+            "description": "Where the candidates came from, such as \"search\", \"notes\", \"topics\".",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "token": {
+            "description": "Approve by sending it back with the same question, scope and plan.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "candidates",
+          "candidate_chats",
+          "seeds",
+          "chapters",
+          "likely_tokens",
+          "max_tokens",
+          "token"
         ],
         "type": "object"
       },
@@ -13172,52 +13338,6 @@
         ],
         "type": "object"
       },
-      "QuestionEstimate": {
-        "additionalProperties": false,
-        "description": "What reading chats with a model would take, before it is approved.",
-        "properties": {
-          "characters": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "chats": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "cost_usd": {
-            "description": "US dollars, where the model service lists its prices.",
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          },
-          "input_tokens": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "output_tokens": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "token": {
-            "description": "Approve by sending it back with the same question, scope and plan.",
-            "type": "string"
-          }
-        },
-        "required": [
-          "chats",
-          "characters",
-          "input_tokens",
-          "output_tokens",
-          "token"
-        ],
-        "type": "object"
-      },
       "QuestionFacet": {
         "enum": [
           "goal",
@@ -13235,7 +13355,7 @@
             "type": "string"
           },
           "values": {
-            "description": "The values kept; a value ending in `*` keeps those starting with it.",
+            "description": "The values kept, exactly.",
             "items": {
               "type": "string"
             },
@@ -13307,36 +13427,78 @@
         ],
         "type": "object"
       },
-      "QuestionHow": {
+      "QuestionHeader": {
         "additionalProperties": false,
+        "description": "The one header the dashboard, Mashy and agents show for an answer.",
         "properties": {
-          "chats": {
-            "description": "The distinct chats this rung's evidence comes from.",
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
+          "cost": {
+            "description": "What the model requests cost, such as \"2 model requests, 4,580\ntokens, about US$0.01\"; none when no model was asked.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
-          "label": {
+          "coverage": {
+            "description": "What the notes cover, such as \"Notes cover 40 of 61 chats (3 stale)\".",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "interpretation": {
+            "description": "What was counted or read, in one sentence.",
             "type": "string"
           },
-          "proxy": {
-            "description": "Whether it stands in for what was asked; see the steps' `proxy`.",
-            "type": "boolean"
+          "not_modelled": {
+            "default": [],
+            "description": "Pieces no step could express.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
-          "rung": {
-            "format": "uint8",
-            "maximum": 255,
-            "minimum": 0,
-            "type": "integer"
+          "pieces": {
+            "description": "How each piece was made, cheapest first.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionPiece"
+            },
+            "type": "array"
+          },
+          "saved": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSavedMatch"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The saved method that ran with only its slots filled."
+          },
+          "state": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionHeaderState"
+              }
+            ],
+            "description": "`answered`, `waiting` for approval, `clarify` before answering, or\n`unanswerable`."
           }
         },
         "required": [
-          "rung",
-          "label",
-          "chats",
-          "proxy"
+          "interpretation",
+          "state",
+          "pieces"
         ],
         "type": "object"
+      },
+      "QuestionHeaderState": {
+        "enum": [
+          "answered",
+          "waiting",
+          "clarify",
+          "unanswerable"
+        ],
+        "type": "string"
       },
       "QuestionItem": {
         "additionalProperties": false,
@@ -13354,12 +13516,19 @@
               "null"
             ]
           },
+          "cites": {
+            "description": "A claim's sources: the items it was extracted from, by handle.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "handle": {
             "description": "How an answer cites it, such as `e12`.",
             "type": "string"
           },
           "kind": {
-            "description": "What it is: a facet, a note kind, summary, memory or line.",
+            "description": "What it is: a facet, a note kind, summary, memory, line or claim.",
             "type": "string"
           },
           "message_id": {
@@ -13415,12 +13584,19 @@
         ],
         "type": "object"
       },
+      "QuestionKeep": {
+        "enum": [
+          "all",
+          "any"
+        ],
+        "type": "string"
+      },
       "QuestionMethod": {
-        "description": "One lookup from the fixed set.",
+        "description": "One step from the fixed set.",
         "oneOf": [
           {
             "additionalProperties": false,
-            "description": "Rung 0: saved memory records (decisions, preferences, notes) whose\ntext holds any of the words.",
+            "description": "Rung 0: memory records holding any of the words; the person's own\nstatements of decisions and preferences, never conclusions.",
             "properties": {
               "kind": {
                 "const": "memory",
@@ -13558,7 +13734,39 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 1: chapter notes: summary sentences, friction and choices, each\nciting a message.",
+            "description": "Rung 1: claims counted by what they are about: how many chats chose\neach subject (a technology, a design rule) or hit each kind of\nfriction, largest first, with a few cited examples of each. The\nfirst step for any question about tendencies.",
+            "properties": {
+              "facet": {
+                "$ref": "#/components/schemas/QuestionFacet"
+              },
+              "kind": {
+                "const": "tally",
+                "type": "string"
+              },
+              "value": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "facet",
+              "words"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rung 1: chapter notes (summary sentences, friction, choices), each\nciting a message, in the order each chat went.",
             "properties": {
               "chats_from": {
                 "default": null,
@@ -13646,10 +13854,87 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 2: similar phrases an earlier step found, grouped.",
+            "description": "Rung 1: references (files, issues, pull requests, commits, URLs)\ncounted by key, largest first.",
             "properties": {
               "kind": {
-                "const": "group",
+                "const": "references",
+                "type": "string"
+              },
+              "reference": {
+                "default": null,
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "words": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "words"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rung 1b: a SELECT the planner wrote over the documented analytical\nviews, for what no typed step expresses. Checked and run by the\nservice with its read-only login, and shown with its answer.",
+            "properties": {
+              "kind": {
+                "const": "sql",
+                "type": "string"
+              },
+              "sql": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "sql"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rung 2: the chats of earlier steps, combined: in all of them\n(`all`), or in any (`any`), at most `limit`.",
+            "properties": {
+              "keep": {
+                "$ref": "#/components/schemas/QuestionKeep"
+              },
+              "kind": {
+                "const": "filter_chats",
+                "type": "string"
+              },
+              "limit": {
+                "format": "uint32",
+                "minimum": 0,
+                "type": "integer"
+              },
+              "of": {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "of",
+              "keep",
+              "limit"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rung 2: similar phrases an earlier step found, grouped and named by\nthe words they share.",
+            "properties": {
+              "kind": {
+                "const": "group_and_name",
                 "type": "string"
               },
               "of": {
@@ -13664,7 +13949,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 2: the steps that recur, in order, across the chats an earlier\nnotes step found; with anchor words, the ones that come before\nwhatever matches them.",
+            "description": "Rung 2: the steps that recur in order across the chats an earlier\nnotes or facts step found, before whatever matches the anchor words.",
             "properties": {
               "anchor": {
                 "items": {
@@ -13689,10 +13974,13 @@
           },
           {
             "additionalProperties": false,
-            "description": "Rung 3: a model reads what earlier steps found.",
+            "description": "Rung 3: a model extracts claims about `focus` from what earlier\nsteps found, each citing the items it rests on; from groups, per\ngroup, largest first.",
             "properties": {
+              "focus": {
+                "type": "string"
+              },
               "kind": {
-                "const": "read",
+                "const": "extract",
                 "type": "string"
               },
               "of": {
@@ -13704,13 +13992,14 @@
             },
             "required": [
               "kind",
-              "of"
+              "of",
+              "focus"
             ],
             "type": "object"
           },
           {
             "additionalProperties": false,
-            "description": "Rung 4: a model reads chats themselves, after the person approves\nthe estimate. Chats from an earlier step, else the scope's latest.",
+            "description": "Rung 4: a model reads the chats an earlier step pinned down, up to\n`chats`, after the person approves the budget.",
             "properties": {
               "chats": {
                 "format": "uint32",
@@ -13732,6 +14021,54 @@
             "required": [
               "kind",
               "chats"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "description": "Rung 4: a budgeted search over chapters: candidates seeded by\nsearch, notes and topics, a cheap relevance test over their notes,\nand the stronger model reading those that pass, within a budget the\nperson approves. Finds that something happened, never how often.",
+            "properties": {
+              "chats_from": {
+                "default": null,
+                "description": "Only chats an earlier step found.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "facets": {
+                "default": [],
+                "description": "Facets of stored claims that seed chapters.",
+                "items": {
+                  "$ref": "#/components/schemas/QuestionFacet"
+                },
+                "type": "array"
+              },
+              "focus": {
+                "description": "What to extract from the chapters that pass.",
+                "type": "string"
+              },
+              "kind": {
+                "const": "read_search",
+                "type": "string"
+              },
+              "sample": {
+                "default": false,
+                "description": "For how-often questions: test a uniform random sample of the\nscope's chats instead, and report the share with its interval.",
+                "type": "boolean"
+              },
+              "words": {
+                "description": "Words a chapter's notes or facts should hold to seed it.",
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            },
+            "required": [
+              "kind",
+              "words",
+              "focus"
             ],
             "type": "object"
           },
@@ -13762,6 +14099,25 @@
           "choice"
         ],
         "type": "string"
+      },
+      "QuestionOutcome": {
+        "oneOf": [
+          {
+            "const": "answer",
+            "description": "Answer the stated interpretation; alternatives are offered as re-asks.",
+            "type": "string"
+          },
+          {
+            "const": "clarify",
+            "description": "The readings differ enough in method or cost to ask first.",
+            "type": "string"
+          },
+          {
+            "const": "unanswerable",
+            "description": "History cannot answer it: say why and offer nearer questions.",
+            "type": "string"
+          }
+        ]
       },
       "QuestionPart": {
         "additionalProperties": false,
@@ -13833,20 +14189,245 @@
         ],
         "type": "object"
       },
+      "QuestionPiece": {
+        "additionalProperties": false,
+        "properties": {
+          "chats": {
+            "description": "The distinct chats its evidence comes from.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "label": {
+            "description": "Such as \"Counted from history\", \"Clustered from 12 chats\", \"A\nmodel's reading of 30 notes\", \"Read raw chats: 18 of 230 chapters\".",
+            "type": "string"
+          },
+          "proxy": {
+            "description": "Whether it stands in for what was asked; see the steps' `proxy`.",
+            "type": "boolean"
+          },
+          "rung": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rung",
+          "label",
+          "chats",
+          "proxy"
+        ],
+        "type": "object"
+      },
       "QuestionPlan": {
         "additionalProperties": false,
         "properties": {
+          "alternatives": {
+            "default": [],
+            "description": "Other readings of the question, each a whole plan of its own.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionAlternative"
+            },
+            "type": "array"
+          },
+          "interpretation": {
+            "description": "One sentence saying what will be counted or read to answer the\nquestion, in the person's terms.",
+            "type": "string"
+          },
+          "nearest": {
+            "default": [],
+            "description": "When unanswerable: up to three nearest questions Mash can answer.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "not_modelled": {
+            "default": [],
+            "description": "Pieces of the question no step can express, each in a few words.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/QuestionOutcome"
+          },
+          "reason": {
+            "default": null,
+            "description": "When unanswerable: why, in a sentence.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "saved": {
+            "default": null,
+            "description": "The saved method this question is, by id, run with only its slots\nfilled; its steps are the saved ones, so `steps` stays empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "slots": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSlots"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "machines": [],
+              "projects": [],
+              "since": null,
+              "until": null
+            },
+            "description": "Narrowing of the scope the question names: dates, projects, agents,\nmachines. Mash resolves each name against the history's own values."
+          },
           "steps": {
-            "description": "The pieces of evidence the question needs, in ladder order: each\nfrom the cheapest rung that can supply it, a later step reading what\nearlier ones found.",
+            "description": "The evidence, cheapest first; empty when the question is not\nanswerable or a saved method is used.",
             "items": {
               "$ref": "#/components/schemas/QuestionStep"
+            },
+            "type": "array"
+          },
+          "subqueries": {
+            "default": [],
+            "description": "Up to five short rephrasings of the question, used to search for\ncandidate chapters when chats are read.",
+            "items": {
+              "type": "string"
             },
             "type": "array"
           }
         },
         "required": [
+          "interpretation",
+          "outcome",
           "steps"
         ],
+        "type": "object"
+      },
+      "QuestionSavedMatch": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "phrasing": {
+            "description": "The saved phrasing the question matched.",
+            "type": "string"
+          },
+          "saved_at": {
+            "description": "When it was saved, RFC 3339.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "phrasing",
+          "saved_at"
+        ],
+        "type": "object"
+      },
+      "QuestionSearchReport": {
+        "additionalProperties": false,
+        "description": "How a chapter search went.",
+        "properties": {
+          "candidates": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "read": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "relevant": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "relevant_chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "stopped": {
+            "description": "budget, exhausted, misses, failed or cap.",
+            "type": "string"
+          },
+          "tested": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tests": {
+            "description": "Each tested chapter, in the order tested, with why it was a\ncandidate and whether it passed.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionTested"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "candidates",
+          "tested",
+          "relevant",
+          "relevant_chats",
+          "read",
+          "stopped",
+          "tests"
+        ],
+        "type": "object"
+      },
+      "QuestionSlots": {
+        "additionalProperties": false,
+        "description": "The typed parameters a question, or a saved method, is run with.",
+        "properties": {
+          "agents": {
+            "default": [],
+            "description": "Agent names as the person said them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "machines": {
+            "default": [],
+            "description": "Machine names as the person said them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "description": "Project names or addresses as the person said them.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "since": {
+            "default": null,
+            "description": "The first day, YYYY-MM-DD in the person's time zone.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "until": {
+            "default": null,
+            "description": "The last day, included.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "QuestionSpend": {
@@ -13868,6 +14449,11 @@
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
+          },
+          "plan_corrected": {
+            "default": false,
+            "description": "Whether the plan passed Mash's checks without a correction.",
+            "type": "boolean"
           },
           "requests": {
             "description": "Model requests sent.",
@@ -13950,7 +14536,7 @@
             "type": "integer"
           },
           "items": {
-            "description": "Rows of text, each with a handle an answer cites it by.",
+            "description": "Rows of text and claims, each with a handle an answer cites it by.",
             "items": {
               "$ref": "#/components/schemas/QuestionItem"
             },
@@ -13989,6 +14575,24 @@
             "minimum": 0,
             "type": "integer"
           },
+          "search": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionSearchReport"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "How a chapter search went (rung 4)."
+          },
+          "sql": {
+            "description": "A model-written SELECT (rung 1b), shown as it ran.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "state": {
             "$ref": "#/components/schemas/QuestionStepState"
           },
@@ -14023,15 +14627,52 @@
           },
           {
             "const": "waiting",
-            "description": "Waiting for the person's approval of the estimate.",
+            "description": "Waiting for the person's approval of the budget.",
             "type": "string"
           },
           {
             "const": "yours",
             "description": "Left for the calling agent to do with what earlier steps found.",
             "type": "string"
+          },
+          {
+            "const": "skipped",
+            "description": "Not run: the budget or an earlier failure stopped the plan first.",
+            "type": "string"
           }
         ]
+      },
+      "QuestionTested": {
+        "additionalProperties": false,
+        "properties": {
+          "chapter": {
+            "description": "The chapter's first message.",
+            "type": "string"
+          },
+          "chat_id": {
+            "type": "string"
+          },
+          "relevant": {
+            "type": "boolean"
+          },
+          "seeds": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "chapter",
+          "seeds",
+          "relevant"
+        ],
+        "type": "object"
       },
       "QueueParams": {
         "additionalProperties": false,
@@ -15566,35 +16207,20 @@
         "type": "object"
       },
       "ReportQuestionAnswer": {
-        "description": "A question section's answer and where it stands.",
+        "description": "A question section's answer, and the report's revision after it.",
         "properties": {
           "answer": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/QuestionAnswer"
-              },
-              {
-                "type": "null"
-              }
-            ]
+            "$ref": "#/components/schemas/QuestionAnswer"
           },
           "revision": {
-            "description": "The report's revision now: one more when the plan was just kept.",
+            "description": "One more than before when the plan was just kept.",
             "format": "uint64",
             "minimum": 0,
             "type": "integer"
-          },
-          "state": {
-            "allOf": [
-              {
-                "$ref": "#/components/schemas/ReportQuestionState"
-              }
-            ],
-            "description": "`none` before it is first answered; `stale` when the question, plan\nor history changed since."
           }
         },
         "required": [
-          "state",
+          "answer",
           "revision"
         ],
         "type": "object"
@@ -15602,8 +16228,19 @@
       "ReportQuestionRequest": {
         "additionalProperties": false,
         "properties": {
+          "alternative": {
+            "default": null,
+            "description": "Re-ask by the kept plan's other reading, by its place.",
+            "format": "uint",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "approved": {
-            "description": "The token of the estimate the person approved for reading chats.",
+            "default": null,
+            "description": "The token of the budget the person approved for reading chats.",
             "type": [
               "string",
               "null"
@@ -15624,10 +16261,6 @@
           "id": {
             "type": "string"
           },
-          "run": {
-            "description": "False reads the kept answer; true answers the question now.",
-            "type": "boolean"
-          },
           "section_id": {
             "type": "string"
           }
@@ -15637,18 +16270,9 @@
           "expected_revision",
           "expected_scope_key",
           "section_id",
-          "run",
           "consent"
         ],
         "type": "object"
-      },
-      "ReportQuestionState": {
-        "enum": [
-          "none",
-          "current",
-          "stale"
-        ],
-        "type": "string"
       },
       "ReportResult": {
         "anyOf": [
@@ -15832,6 +16456,13 @@
                   {
                     "type": "null"
                   }
+                ]
+              },
+              "planned_at": {
+                "description": "When the plan was kept, RFC 3339.",
+                "type": [
+                  "string",
+                  "null"
                 ]
               },
               "question": {
@@ -17353,6 +17984,22 @@
         ],
         "type": "object"
       },
+      "SaveQuestionRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "plan": {
+            "$ref": "#/components/schemas/QuestionPlan"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "plan"
+        ],
+        "type": "object"
+      },
       "Saved": {
         "additionalProperties": false,
         "properties": {
@@ -17438,6 +18085,117 @@
           "definition"
         ],
         "type": "object"
+      },
+      "SavedQuestion": {
+        "properties": {
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "id": {
+            "type": "string"
+          },
+          "interpretation": {
+            "type": "string"
+          },
+          "phrasing_digests": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "phrasings": {
+            "description": "The phrasings that name it, as asked.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "saved_at": {
+            "type": "string"
+          },
+          "saved_by": {
+            "$ref": "#/components/schemas/SavedQuestionBy"
+          },
+          "shape": {
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionStep"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "format_version",
+          "id",
+          "phrasings",
+          "phrasing_digests",
+          "interpretation",
+          "steps",
+          "shape",
+          "saved_at",
+          "saved_by"
+        ],
+        "type": "object"
+      },
+      "SavedQuestionBy": {
+        "description": "Who saved a question.",
+        "enum": [
+          "person",
+          "agent"
+        ],
+        "type": "string"
+      },
+      "SavedQuestions": {
+        "properties": {
+          "questions": {
+            "items": {
+              "$ref": "#/components/schemas/SavedQuestion"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "questions"
+        ],
+        "type": "object"
+      },
+      "SavedQuestionsRequest": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "list",
+                "type": "string"
+              }
+            },
+            "required": [
+              "action"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "delete",
+                "type": "string"
+              },
+              "id": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "action",
+              "id"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "SavedReportSection": {
         "additionalProperties": false,
@@ -20968,6 +21726,32 @@
           "stale"
         ],
         "type": "string"
+      },
+      "WrongAnswerNoted": {
+        "type": "object"
+      },
+      "WrongAnswerRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "$ref": "#/components/schemas/QuestionPlan"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "question",
+          "plan"
+        ],
+        "type": "object"
       }
     }
   },
@@ -22737,7 +23521,7 @@
                 }
               }
             },
-            "description": "A question section's answer and where it stands."
+            "description": "A question section's answer, and the report's revision after it."
           },
           "400": {
             "content": {
@@ -22780,7 +23564,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Read or answer a report's own-question section within its scope and period. Reading calls no model. Answering needs consent, plans with the configured model once and keeps the plan in the report, runs the cheapest steps that can answer, and waits for an approved estimate before any model reads chats."
+        "summary": "Answer a report's own-question section within its scope and period, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept."
       }
     },
     "/api/insights/documents/read": {
@@ -23053,6 +23837,210 @@
           }
         },
         "summary": "Run bounded read-only SQL over canonical silver."
+      }
+    },
+    "/api/insights/questions/save": {
+      "post": {
+        "operationId": "postApiInsightsQuestionsSave",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQuestion"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Save a question's method, at the person's request. A method of the same shape gains the phrasing instead. Saves no answer."
+      }
+    },
+    "/api/insights/questions/saved": {
+      "post": {
+        "operationId": "postApiInsightsQuestionsSaved",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavedQuestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedQuestions"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "List the saved questions, or delete one by id."
+      }
+    },
+    "/api/insights/questions/wrong": {
+      "post": {
+        "operationId": "postApiInsightsQuestionsWrong",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrongAnswerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrongAnswerNoted"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Note that an answer was wrong, for the evaluation's question bank. Changes no prompt, plan or saved question."
       }
     },
     "/api/insights/reflection": {

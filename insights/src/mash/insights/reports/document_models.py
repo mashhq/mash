@@ -65,6 +65,7 @@ class QuestionSection(Record):
     id: SectionId
     question: Annotated[str, Field(min_length=1, max_length=500)]
     plan: dict[str, Any] | None = None
+    planned_at: str | None = None
     enabled: bool = True
     width: Literal["normal", "wide"] = "normal"
 

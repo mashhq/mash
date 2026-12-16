@@ -1,23 +1,23 @@
 """Rung 2 of the question ladder: grouping phrases and recurring ordered steps."""
 
+import hashlib
 from pathlib import Path
 
 import orjson
 
 from mash.insights.__main__ import respond
-from mash.insights.models import ChatRef
 from mash.insights.questions.models import (
-    AnswersRequest,
-    FindAnswers,
-    GetAnswer,
+    DeleteMethod,
+    FindMethod,
+    ListMethods,
+    MethodsRequest,
     PatternItem,
     PatternsRequest,
-    RecordRef,
-    SaveAnswer,
-    SavedAnswer,
+    SavedMethod,
+    SaveMethod,
 )
 from mash.insights.questions.patterns import contains, execute
-from mash.insights.questions.store import AnswerStore, forget
+from mash.insights.questions.store import MethodStore
 from mash.insights.questions.store import execute as keep
 
 DIGEST = "a" * 64
@@ -86,45 +86,50 @@ def test_contains_reads_order() -> None:
     assert not contains(("a", "b", "c"), ("c", "a"))
 
 
-def saved(key: str, chat: str = "c1", record: str = "r1") -> SavedAnswer:
-    return SavedAnswer(
-        key=key,
-        question_digest=DIGEST,
-        scope_digest=DIGEST,
-        plan_digest=DIGEST,
-        source_revision="rev",
+def method(identifier: str, phrasing: str, shape: str) -> SavedMethod:
+    return SavedMethod(
+        id=identifier,
+        phrasings=[phrasing],
+        phrasing_digests=[hashlib.sha256(phrasing.encode()).hexdigest()],
+        interpretation="Friction moments, grouped",
+        steps=[{"id": "friction", "need": "snags", "method": {"kind": "facts"}}],
+        shape=shape,
         saved_at="2026-12-15T10:00:00Z",
-        chats=[ChatRef(source_id="s", chat_id=chat)],
-        records=[RecordRef(source_id="s", record_id=record)],
-        answer={"question": "Where did I get stuck?"},
+        saved_by="person",
     )
 
 
-def test_kept_answers_are_found_and_forgotten(tmp_path: Path) -> None:
-    store = AnswerStore(tmp_path)
-    store.save(saved("1" * 64))
-    store.save(saved("2" * 64, chat="c2", record="r2"))
+def test_saved_methods_merge_by_shape_and_are_found_by_phrasing(
+    tmp_path: Path,
+) -> None:
+    store = MethodStore(tmp_path)
+    store.save(method("1" * 32, "Where did I get stuck?", DIGEST))
+    merged = store.save(method("2" * 32, "What held me up?", DIGEST))
+    assert merged.id == "1" * 32
+    assert merged.phrasings == ["Where did I get stuck?", "What held me up?"]
+    store.save(method("3" * 32, "What stacks do I use?", "b" * 64))
+    digest = hashlib.sha256(b"What held me up?").hexdigest()
     found = keep(
-        AnswersRequest(
-            operation="question_answers",
-            request=FindAnswers(
-                action="find", question_digest=DIGEST, scope_digest=DIGEST
-            ),
+        MethodsRequest(
+            operation="question_methods",
+            request=FindMethod(action="find", phrasing_digest=digest),
         ),
         tmp_path,
     )
-    assert len(found.answers) == 2
-    assert forget(tmp_path, {"c1"}, set()) == 1
-    assert store.get("1" * 64) is None
-    assert forget(tmp_path, set(), {"r2"}) == 1
-    got = keep(
-        AnswersRequest(
-            operation="question_answers",
-            request=GetAnswer(action="get", key="2" * 64),
+    assert [held.id for held in found.methods] == ["1" * 32]
+    listed = keep(
+        MethodsRequest(operation="question_methods", request=ListMethods(action="list")),
+        tmp_path,
+    )
+    assert len(listed.methods) == 2
+    keep(
+        MethodsRequest(
+            operation="question_methods",
+            request=DeleteMethod(action="delete", id="3" * 32),
         ),
         tmp_path,
     )
-    assert got.answers == []
+    assert [held.id for held in store.all()] == ["1" * 32]
 
 
 def test_the_process_answers_both_operations(tmp_path: Path) -> None:
@@ -137,12 +142,12 @@ def test_the_process_answers_both_operations(tmp_path: Path) -> None:
     )
     answer = orjson.loads(respond(raw, tmp_path))
     assert answer["ok"] is True
-    request = AnswersRequest(
-        operation="question_answers",
-        request=SaveAnswer(action="save", saved=saved("3" * 64)),
+    request = MethodsRequest(
+        operation="question_methods",
+        request=SaveMethod(action="save", method=method("4" * 32, "q", DIGEST)),
     )
     answer = orjson.loads(
         respond(orjson.dumps(request.model_dump(mode="json")), tmp_path)
     )
     assert answer["ok"] is True
-    assert answer["result"]["answers"][0]["key"] == "3" * 64
+    assert answer["result"]["methods"][0]["id"] == "4" * 32

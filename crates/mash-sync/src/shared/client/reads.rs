@@ -165,3 +165,14 @@ pub async fn log_question(
     let _: Logged = post(config, Endpoint::UsageQuestion, log).await?;
     Ok(())
 }
+
+/// Report that the person said an answer was wrong.
+pub async fn question_feedback(
+    config: &SharedConfig,
+    feedback: &protocol::questions::Feedback,
+) -> Result<(), AppError> {
+    #[derive(serde::Deserialize)]
+    struct Logged {}
+    let _: Logged = post(config, Endpoint::UsageQuestionFeedback, feedback).await?;
+    Ok(())
+}

@@ -43,6 +43,8 @@ pub enum Operation {
     /// A question answered by a plan of steps, as the asking machine
     /// reported it: the steps, time and model cost.
     Question,
+    /// The person said an answer was wrong.
+    QuestionFeedback,
 }
 
 impl Operation {
@@ -60,6 +62,7 @@ impl Operation {
             Self::AnalyticsQuery => "analytics_query",
             Self::AnalyticsSource => "analytics_source",
             Self::Question => "question",
+            Self::QuestionFeedback => "question_feedback",
         }
     }
 }

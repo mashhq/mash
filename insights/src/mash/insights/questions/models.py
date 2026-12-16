@@ -1,10 +1,10 @@
-"""The process contract for question patterns and kept answers."""
+"""The process contract for question patterns and saved questions."""
 
 from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from ..models import ChatRef, Record
+from ..models import Record
 
 MAX_ITEMS = 600
 MAX_TEXT = 2000
@@ -50,47 +50,50 @@ class PatternsResult(Record):
     anchored_chats: int = 0
 
 
-class RecordRef(Record):
-    source_id: str
-    record_id: str
+class SavedMethod(Record):
+    """A saved question: the method that answers it, never an answer."""
 
-
-class SavedAnswer(Record):
     format_version: Literal[1] = 1
-    key: Digest
-    question_digest: Digest
-    scope_digest: Digest
-    plan_digest: Digest
-    source_revision: str | None
+    id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+    phrasings: Annotated[
+        list[Annotated[str, Field(min_length=1, max_length=500)]],
+        Field(min_length=1, max_length=7),
+    ]
+    phrasing_digests: Annotated[list[Digest], Field(min_length=1, max_length=7)]
+    interpretation: Annotated[str, Field(min_length=1, max_length=300)]
+    # The plan's steps as the host checked them; kept, never interpreted.
+    steps: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=10)]
+    shape: Digest
     saved_at: str
-    chats: Annotated[list[ChatRef], Field(max_length=10_000)]
-    records: Annotated[list[RecordRef], Field(max_length=10_000)]
-    # The answer as the host made and checked it; kept, never interpreted.
-    answer: dict[str, Any]
+    saved_by: Literal["person", "agent"]
 
 
-class GetAnswer(Record):
-    action: Literal["get"]
-    key: Digest
+class ListMethods(Record):
+    action: Literal["list"]
 
 
-class SaveAnswer(Record):
+class SaveMethod(Record):
     action: Literal["save"]
-    saved: SavedAnswer
+    method: SavedMethod
 
 
-class FindAnswers(Record):
+class DeleteMethod(Record):
+    action: Literal["delete"]
+    id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+
+
+class FindMethod(Record):
     action: Literal["find"]
-    question_digest: Digest
-    scope_digest: Digest
+    phrasing_digest: Digest
 
 
-class AnswersRequest(Record):
-    operation: Literal["question_answers"]
+class MethodsRequest(Record):
+    operation: Literal["question_methods"]
     request: Annotated[
-        GetAnswer | SaveAnswer | FindAnswers, Field(discriminator="action")
+        ListMethods | SaveMethod | DeleteMethod | FindMethod,
+        Field(discriminator="action"),
     ]
 
 
-class AnswersResult(Record):
-    answers: list[SavedAnswer]
+class MethodsResult(Record):
+    methods: list[SavedMethod]

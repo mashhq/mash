@@ -8088,6 +8088,42 @@
         },
         "type": "object"
       },
+      "QuestionFeedback": {
+        "additionalProperties": false,
+        "description": "The person said an answer is wrong: kept, with the question's words,\nas a candidate for the evaluation's question bank.",
+        "properties": {
+          "interpretation": {
+            "type": "string"
+          },
+          "note": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "plan": {
+            "description": "The plan that ran, as JSON.",
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          },
+          "shape": {
+            "type": "string"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/QuestionSurface"
+          }
+        },
+        "required": [
+          "question",
+          "interpretation",
+          "shape",
+          "plan",
+          "surface"
+        ],
+        "type": "object"
+      },
       "QuestionLog": {
         "additionalProperties": false,
         "properties": {
@@ -8116,8 +8152,16 @@
             "minimum": 0,
             "type": "integer"
           },
+          "not_modelled": {
+            "default": [],
+            "description": "Pieces no step could express, in a few words each; a recurring gap\nis a candidate for a new measure.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
           "outcome": {
-            "$ref": "#/components/schemas/QuestionOutcome"
+            "$ref": "#/components/schemas/QuestionLogOutcome"
           },
           "output_tokens": {
             "format": "uint64",
@@ -8127,19 +8171,20 @@
           "planned_by": {
             "allOf": [
               {
-                "$ref": "#/components/schemas/QuestionPlanner"
+                "$ref": "#/components/schemas/QuestionLogPlanner"
               }
             ],
             "description": "Who wrote the plan."
-          },
-          "question": {
-            "type": "string"
           },
           "requests": {
             "description": "Model requests sent.",
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
+          },
+          "shape": {
+            "description": "The plan's shape: a digest of its steps' methods.",
+            "type": "string"
           },
           "steps": {
             "items": {
@@ -8154,13 +8199,21 @@
               }
             ],
             "description": "Where it was asked: a report section, Mashy or an agent."
+          },
+          "top_rung": {
+            "description": "The highest rung its steps stood on.",
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
           }
         },
         "required": [
-          "question",
+          "shape",
           "surface",
           "planned_by",
           "outcome",
+          "top_rung",
           "steps",
           "elapsed_ms",
           "input_tokens",
@@ -8168,6 +8221,60 @@
           "requests"
         ],
         "type": "object"
+      },
+      "QuestionLogOutcome": {
+        "oneOf": [
+          {
+            "enum": [
+              "answered"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "waiting",
+            "description": "Waiting for the person to approve reading chats.",
+            "type": "string"
+          },
+          {
+            "const": "clarify",
+            "description": "Asked the person which reading they meant.",
+            "type": "string"
+          },
+          {
+            "const": "unanswerable",
+            "description": "Said what history does not record.",
+            "type": "string"
+          },
+          {
+            "const": "failed",
+            "description": "No plan, or no answer, passed Mash's checks.",
+            "type": "string"
+          }
+        ]
+      },
+      "QuestionLogPlanner": {
+        "oneOf": [
+          {
+            "const": "caller",
+            "description": "The calling agent brought the plan.",
+            "type": "string"
+          },
+          {
+            "const": "model",
+            "description": "The configured model wrote it.",
+            "type": "string"
+          },
+          {
+            "const": "kept",
+            "description": "A report section kept it from an earlier run.",
+            "type": "string"
+          },
+          {
+            "const": "saved",
+            "description": "A saved question's method ran with only its slots filled.",
+            "type": "string"
+          }
+        ]
       },
       "QuestionLogged": {
         "description": "What the log took.",
@@ -8240,50 +8347,6 @@
           "proxy"
         ],
         "type": "object"
-      },
-      "QuestionOutcome": {
-        "oneOf": [
-          {
-            "enum": [
-              "answered"
-            ],
-            "type": "string"
-          },
-          {
-            "const": "waiting",
-            "description": "Waiting for the person to approve reading chats.",
-            "type": "string"
-          },
-          {
-            "const": "failed",
-            "description": "No plan, or no answer, passed Mash's checks.",
-            "type": "string"
-          }
-        ]
-      },
-      "QuestionPlanner": {
-        "oneOf": [
-          {
-            "const": "caller",
-            "description": "The calling agent brought the plan.",
-            "type": "string"
-          },
-          {
-            "const": "model",
-            "description": "The configured model wrote it.",
-            "type": "string"
-          },
-          {
-            "const": "kept",
-            "description": "A report section kept it from an earlier run.",
-            "type": "string"
-          },
-          {
-            "const": "reused",
-            "description": "A kept answer was reused; nothing ran.",
-            "type": "string"
-          }
-        ]
       },
       "QuestionSurface": {
         "enum": [
@@ -14568,6 +14631,63 @@
               }
             }
           },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionLogged"
+                }
+              }
+            },
+            "description": "What the log took."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/usage/question/feedback": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuestionFeedback"
+              }
+            }
+          },
+          "description": "The person said an answer is wrong: kept, with the question's words,\nas a candidate for the evaluation's question bank.",
           "required": true
         },
         "responses": {

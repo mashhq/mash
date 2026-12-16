@@ -1,34 +1,116 @@
-//! A question's plan: the evidence it needs, each piece from the cheapest
-//! rung of the ladder that can supply it. A plan is data, written by the
-//! calling agent or by the configured model, and checked here against a
-//! fixed set of lookups and caps before anything runs: it names lookups
-//! and words, never SQL.
+//! A question's plan: how the question was understood, whether it can be
+//! answered as asked, and the evidence it needs, each piece from the
+//! cheapest rung of the ladder that can supply it. A plan is data, written
+//! by the calling agent or by the configured model and checked in code
+//! (`checks.rs`) against the fixed set of steps (`methods.rs`) before
+//! anything runs: it names lookups, operators and words, never SQL, except
+//! for a labelled `sql` step that is shown with its answer.
 //!
-//! The ladder, cheapest first: 0 saved memory; 1 lookups and measures over
-//! the analytical views, stored annotations and chapter notes included; 2
-//! classical analysis in the Insights runtime (grouping phrases, ordered
-//! steps); 3 a model reading what earlier steps found; 4 a model reading
-//! chats themselves, only after the person approved its estimate; 5 what
-//! history does not record.
-
+//! The ladder, cheapest first: 0 saved memory (a saved method is run
+//! whole); 1 lookups and measures over the analytical views, stored notes
+//! included (1b, model-written SQL, is labelled); 2 classical operators on
+//! what was found (filtering chat sets, grouping and naming phrases,
+//! ordered steps); 3 a model extracting cited claims from what was found;
+//! 4 a model reading chats, after the person approved a budget; 5 what
+//! history does not record. The answer is one reduce over the claims,
+//! counts and items, which may only combine what it was given.
+pub use super::checks::{MAX_READ_CHATS, MAX_WORDS};
+pub use super::methods::*;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 /// Steps in one plan.
-pub const MAX_STEPS: usize = 8;
-/// Words one lookup matches.
-pub const MAX_WORDS: usize = 12;
-/// Chats a model may read in one plan.
-pub const MAX_READ_CHATS: u32 = 12;
+pub const MAX_STEPS: usize = 10;
+/// Alternative readings, nearest answerable questions and subqueries.
+pub const MAX_ALTERNATIVES: usize = 3;
+pub const MAX_SUBQUERIES: usize = 5;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "QuestionPlan")]
 pub struct Plan {
-    /// The pieces of evidence the question needs, in ladder order: each
-    /// from the cheapest rung that can supply it, a later step reading what
-    /// earlier ones found.
+    /// One sentence saying what will be counted or read to answer the
+    /// question, in the person's terms.
+    pub interpretation: String,
+    pub outcome: Outcome,
+    /// Narrowing of the scope the question names: dates, projects, agents,
+    /// machines. Mash resolves each name against the history's own values.
+    #[serde(default)]
+    pub slots: Slots,
+    /// The saved method this question is, by id, run with only its slots
+    /// filled; its steps are the saved ones, so `steps` stays empty.
+    #[serde(default)]
+    pub saved: Option<String>,
+    /// The evidence, cheapest first; empty when the question is not
+    /// answerable or a saved method is used.
     pub steps: Vec<Step>,
+    /// Other readings of the question, each a whole plan of its own.
+    #[serde(default)]
+    pub alternatives: Vec<Alternative>,
+    /// Pieces of the question no step can express, each in a few words.
+    #[serde(default)]
+    pub not_modelled: Vec<String>,
+    /// Up to five short rephrasings of the question, used to search for
+    /// candidate chapters when chats are read.
+    #[serde(default)]
+    pub subqueries: Vec<String>,
+    /// When unanswerable: why, in a sentence.
+    #[serde(default)]
+    pub reason: Option<String>,
+    /// When unanswerable: up to three nearest questions Mash can answer.
+    #[serde(default)]
+    pub nearest: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "QuestionOutcome")]
+pub enum Outcome {
+    /// Answer the stated interpretation; alternatives are offered as re-asks.
+    Answer,
+    /// The readings differ enough in method or cost to ask first.
+    Clarify,
+    /// History cannot answer it: say why and offer nearer questions.
+    Unanswerable,
+}
+
+/// Another reading of the question, with its own plan.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionAlternative")]
+pub struct Alternative {
+    pub interpretation: String,
+    #[serde(default)]
+    pub slots: Slots,
+    pub steps: Vec<Step>,
+}
+
+/// The typed parameters a question, or a saved method, is run with.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+#[schemars(rename = "QuestionSlots")]
+pub struct Slots {
+    /// The first day, YYYY-MM-DD in the person's time zone.
+    #[serde(default)]
+    pub since: Option<String>,
+    /// The last day, included.
+    #[serde(default)]
+    pub until: Option<String>,
+    /// Project names or addresses as the person said them.
+    #[serde(default)]
+    pub projects: Vec<String>,
+    /// Agent names as the person said them.
+    #[serde(default)]
+    pub agents: Vec<String>,
+    /// Machine names as the person said them.
+    #[serde(default)]
+    pub machines: Vec<String>,
+}
+
+impl Slots {
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
@@ -48,233 +130,80 @@ pub struct Step {
     pub method: Method,
 }
 
-/// One lookup from the fixed set.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
-#[schemars(rename = "QuestionMethod")]
-pub enum Method {
-    /// Rung 0: saved memory records (decisions, preferences, notes) whose
-    /// text holds any of the words.
-    Memory { words: Vec<String> },
-    /// Rung 1: a number from the analytics builder's catalogue.
-    Measure(Measure),
-    /// Rung 1: claims stored annotations make, each citing a message:
-    /// goals, outcomes, friction, the person's choices (value design,
-    /// technology or process) and topics.
-    Facts {
-        facet: Facet,
-        /// A goal category, an outcome, or a choice's kind; null for any.
-        #[serde(default)]
-        value: Option<String>,
-        words: Vec<String>,
-        /// Only the chats an earlier step found.
-        #[serde(default)]
-        chats_from: Option<String>,
-    },
-    /// Rung 1: chapter notes: summary sentences, friction and choices, each
-    /// citing a message.
-    Notes {
-        #[serde(default)]
-        note: Option<NoteKind>,
-        words: Vec<String>,
-        #[serde(default)]
-        chats_from: Option<String>,
-    },
-    /// Rung 1: the summaries written of whole chats.
-    Summaries {
-        words: Vec<String>,
-        #[serde(default)]
-        chats_from: Option<String>,
-    },
-    /// Rung 1: topics and how many chats each covers.
-    Topics { words: Vec<String> },
-    /// Rung 2: similar phrases an earlier step found, grouped.
-    Group { of: String },
-    /// Rung 2: the steps that recur, in order, across the chats an earlier
-    /// notes step found; with anchor words, the ones that come before
-    /// whatever matches them.
-    Sequence { of: String, anchor: Vec<String> },
-    /// Rung 3: a model reads what earlier steps found.
-    Read { of: Vec<String> },
-    /// Rung 4: a model reads chats themselves, after the person approves
-    /// the estimate. Chats from an earlier step, else the scope's latest.
-    ReadChats {
-        #[serde(default)]
-        chats_from: Option<String>,
-        chats: u32,
-    },
-    /// Rung 5: something the question needs that history does not record.
-    Unrecorded { what: String },
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "QuestionFacet")]
-pub enum Facet {
-    Goal,
-    Outcome,
-    Friction,
-    Choice,
-    Topic,
-}
-
-impl Facet {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Goal => "goal",
-            Self::Outcome => "outcome",
-            Self::Friction => "friction",
-            Self::Choice => "choice",
-            Self::Topic => "topic",
-        }
-    }
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "QuestionNoteKind")]
-pub enum NoteKind {
-    Sentence,
-    Friction,
-    Choice,
-}
-
-impl NoteKind {
-    pub const fn name(self) -> &'static str {
-        match self {
-            Self::Sentence => "sentence",
-            Self::Friction => "friction",
-            Self::Choice => "choice",
-        }
-    }
-}
-
-/// A builder request in a small typed shape: catalogue measures or
-/// aggregates of a grain's fields, grouped and filtered by its fields.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "QuestionMeasure")]
-pub struct Measure {
-    /// The grain; null for the measures' own.
-    #[serde(default)]
-    pub grain: Option<crate::analytics::builder::Grain>,
-    /// Catalogue measure names.
-    pub measures: Vec<String>,
-    pub aggregates: Vec<Aggregate>,
-    /// Fields to group by.
-    pub group_by: Vec<String>,
-    /// Group by day, week or month of the grain's time; null for none.
-    #[serde(default)]
-    pub per: Option<crate::analytics::builder::TimeBucket>,
-    /// Each keeps rows whose field is one of the values.
-    pub filters: Vec<FieldFilter>,
-    /// Rows kept, largest first by the first measure; at most 50.
-    pub limit: u32,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "QuestionAggregate")]
-pub struct Aggregate {
-    pub op: AggregateOp,
-    /// The field; null to count rows.
-    #[serde(default)]
-    pub field: Option<String>,
-    pub alias: String,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "QuestionAggregateOp")]
-pub enum AggregateOp {
-    Count,
-    CountDistinct,
-    Sum,
-    Mean,
-    Max,
-    Min,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[schemars(rename = "QuestionFieldFilter")]
-pub struct FieldFilter {
-    pub field: String,
-    /// The values kept; a value ending in `*` keeps those starting with it.
-    pub values: Vec<String>,
-}
-
-/// The rung a method stands on.
-impl Method {
-    pub const fn rung(&self) -> u8 {
-        match self {
-            Self::Memory { .. } => 0,
-            Self::Measure(_)
-            | Self::Facts { .. }
-            | Self::Notes { .. }
-            | Self::Summaries { .. }
-            | Self::Topics { .. } => 1,
-            Self::Group { .. } | Self::Sequence { .. } => 2,
-            Self::Read { .. } => 3,
-            Self::ReadChats { .. } => 4,
-            Self::Unrecorded { .. } => 5,
-        }
-    }
-
-    pub const fn name(&self) -> &'static str {
-        match self {
-            Self::Memory { .. } => "memory",
-            Self::Measure(_) => "measure",
-            Self::Facts { .. } => "facts",
-            Self::Notes { .. } => "notes",
-            Self::Summaries { .. } => "summaries",
-            Self::Topics { .. } => "topics",
-            Self::Group { .. } => "group",
-            Self::Sequence { .. } => "sequence",
-            Self::Read { .. } => "read",
-            Self::ReadChats { .. } => "read_chats",
-            Self::Unrecorded { .. } => "unrecorded",
-        }
-    }
-
-    /// Whether its results are rows of text that cite chats.
-    pub(super) const fn finds_text(&self) -> bool {
-        matches!(
-            self,
-            Self::Memory { .. } | Self::Facts { .. } | Self::Notes { .. } | Self::Summaries { .. }
-        )
-    }
-
-    /// The earlier steps it reads.
-    pub fn reads(&self) -> Vec<&str> {
-        match self {
-            Self::Facts { chats_from, .. }
-            | Self::Notes { chats_from, .. }
-            | Self::Summaries { chats_from, .. }
-            | Self::ReadChats { chats_from, .. } => chats_from.iter().map(String::as_str).collect(),
-            Self::Group { of } | Self::Sequence { of, .. } => vec![of.as_str()],
-            Self::Read { of } => of.iter().map(String::as_str).collect(),
-            Self::Memory { .. }
-            | Self::Measure(_)
-            | Self::Topics { .. }
-            | Self::Unrecorded { .. } => Vec::new(),
-        }
-    }
-}
-
 impl Plan {
+    /// A plan that answers with these steps, for tests and examples.
+    pub fn answering(interpretation: &str, steps: Vec<Step>) -> Self {
+        Self {
+            interpretation: interpretation.into(),
+            outcome: Outcome::Answer,
+            slots: Slots::default(),
+            saved: None,
+            steps,
+            alternatives: Vec::new(),
+            not_modelled: Vec::new(),
+            subqueries: Vec::new(),
+            reason: None,
+            nearest: Vec::new(),
+        }
+    }
+
+    /// The plan an alternative reading runs as.
+    pub fn alternative(&self, index: usize) -> Option<Self> {
+        let chosen = self.alternatives.get(index)?;
+        Some(Self {
+            interpretation: chosen.interpretation.clone(),
+            slots: chosen.slots.clone(),
+            steps: chosen.steps.clone(),
+            subqueries: self.subqueries.clone(),
+            ..Self::answering("", Vec::new())
+        })
+    }
+
     /// Whether a step reads chats with a model, which needs approval.
     pub fn reads_chats(&self) -> bool {
-        self.steps
-            .iter()
-            .any(|step| matches!(step.method, Method::ReadChats { .. }))
+        self.steps.iter().any(|step| step.method.rung() == 4)
     }
 
-    /// A digest of the plan, which an approval names.
+    /// The highest rung `steps` stand on, `unrecorded` aside.
+    pub fn top_rung(steps: &[Step]) -> u8 {
+        steps
+            .iter()
+            .map(|step| step.method.rung())
+            .filter(|rung| *rung < 5)
+            .max()
+            .unwrap_or(0)
+    }
+
+    /// A digest of the whole plan, which an approval names.
     pub fn digest(&self) -> String {
         let bytes = serde_json::to_vec(self).unwrap_or_default();
         blake3::hash(&bytes).to_hex().to_string()
     }
+
+    /// The plan's shape: its steps' methods with step names replaced by
+    /// their positions, and nothing else. Slot values, wording and the
+    /// question itself are left out, so the same method asked again over
+    /// another period or project has the same shape.
+    pub fn shape(&self) -> String {
+        shape_of(&self.steps)
+    }
+}
+
+/// The shape of `steps`; see [`Plan::shape`].
+pub fn shape_of(steps: &[Step]) -> String {
+    let names: Vec<&str> = steps.iter().map(|step| step.id.as_str()).collect();
+    let position = |name: &str| {
+        names
+            .iter()
+            .position(|known| *known == name)
+            .map_or_else(|| name.to_owned(), |at| format!("#{at}"))
+    };
+    let methods: Vec<Method> = steps
+        .iter()
+        .map(|step| step.method.renamed(&position))
+        .collect();
+    let bytes = serde_json::to_vec(&methods).unwrap_or_default();
+    blake3::hash(&bytes).to_hex().to_string()
 }
 
 pub(super) fn valid_id(id: &str) -> bool {

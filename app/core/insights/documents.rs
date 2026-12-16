@@ -168,7 +168,10 @@ pub enum ReportSection {
         id: String,
         question: String,
         #[serde(default, skip_serializing_if = "Option::is_none")]
-        plan: Option<crate::core::questions::Plan>,
+        plan: Option<Box<crate::core::questions::Plan>>,
+        /// When the plan was kept, RFC 3339.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        planned_at: Option<String>,
         #[serde(default = "enabled")]
         enabled: bool,
         #[serde(default)]

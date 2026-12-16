@@ -1,164 +1,176 @@
-//! Rung 0's saved answers: the answers a person kept as their own report
-//! questions, in the Insights runtime's report storage, removed there when
-//! a chat or memory they cite is forgotten. An answer is reused only for
-//! the same question over the same scope, and only while the history it
-//! read is unchanged.
-use super::answer::Answer;
+//! Saved questions: methods, never answers. A saved question is a checked
+//! plan's steps with the phrasings that name it, kept in the Insights
+//! runtime's report storage. A question whose words match a saved
+//! phrasing runs that method with only its slots (period, projects,
+//! agents, machines, chats) filled, and its answer says so; a plan that
+//! changes a measure, grouping or step is a new method and says nothing
+//! of a saved one. Nothing is saved but at the person's request, and
+//! nothing about the person is kept: the method runs again over history
+//! as it is.
+use super::plan::{Plan, Step};
 use crate::AppError;
-use crate::analytics::{ChatRef, QueryScope};
 use crate::config::ResolvedConfig;
+use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(tag = "action", rename_all = "snake_case")]
 pub(crate) enum Action {
-    Get {
-        key: String,
-    },
-    Save {
-        saved: Box<Kept>,
-    },
-    Find {
-        question_digest: String,
-        scope_digest: String,
-    },
+    List,
+    Save { method: Box<SavedMethod> },
+    Delete { id: String },
+    Find { phrasing_digest: String },
 }
 
 #[derive(Debug, Clone, Deserialize)]
-pub(crate) struct Answers {
-    answers: Vec<Kept>,
+pub(crate) struct Methods {
+    methods: Vec<SavedMethod>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub(crate) struct Kept {
-    format_version: u32,
-    key: String,
-    question_digest: String,
-    scope_digest: String,
-    plan_digest: String,
-    source_revision: Option<String>,
-    saved_at: String,
-    chats: Vec<ChatRef>,
-    records: Vec<RecordRef>,
-    answer: Answer,
+/// Who saved a question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+#[schemars(rename = "SavedQuestionBy")]
+pub enum SavedBy {
+    Person,
+    Agent,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
-struct RecordRef {
-    source_id: String,
-    record_id: String,
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
+#[schemars(rename = "SavedQuestion")]
+pub struct SavedMethod {
+    pub format_version: u32,
+    pub id: String,
+    /// The phrasings that name it, as asked.
+    pub phrasings: Vec<String>,
+    pub phrasing_digests: Vec<String>,
+    pub interpretation: String,
+    pub steps: Vec<Step>,
+    pub shape: String,
+    pub saved_at: String,
+    pub saved_by: SavedBy,
 }
 
-/// The words of a question as compared: trimmed, lowercase, single spaces.
-pub(super) fn question_digest(question: &str) -> String {
+/// The words of a question as compared: lowercase, single spaces, without
+/// trailing punctuation.
+pub(super) fn phrasing_digest(question: &str) -> String {
     let normal = question
         .split_whitespace()
         .collect::<Vec<_>>()
         .join(" ")
         .to_lowercase();
+    let normal = normal.trim_end_matches(['?', '.', '!', ' ']);
     blake3::hash(normal.as_bytes()).to_hex().to_string()
 }
 
-pub(super) fn scope_digest(nodes: Option<&Vec<String>>, scope: &QueryScope) -> String {
-    let bytes = serde_json::to_vec(&(nodes, scope)).unwrap_or_default();
-    blake3::hash(&bytes).to_hex().to_string()
+async fn ask(configuration: &ResolvedConfig, action: Action) -> Result<Vec<SavedMethod>, AppError> {
+    Ok(
+        crate::core::insights::question_methods(configuration, action)
+            .await?
+            .methods,
+    )
 }
 
-/// The key a report section's answer is kept under.
-pub fn section_key(scope_key: &str, section_id: &str) -> String {
-    blake3::hash(format!("{scope_key}\n{section_id}").as_bytes())
-        .to_hex()
-        .to_string()
+/// Every saved question, newest first.
+pub async fn list(configuration: &ResolvedConfig) -> Result<Vec<SavedMethod>, AppError> {
+    ask(configuration, Action::List).await
 }
 
-/// The answer kept under `key`, if any.
-pub(super) async fn get(
-    configuration: &ResolvedConfig,
-    key: &str,
-) -> Result<Option<Answer>, AppError> {
-    let found =
-        crate::core::insights::question_answers(configuration, Action::Get { key: key.into() })
-            .await?;
-    Ok(found.answers.into_iter().next().map(|kept| kept.answer))
-}
-
-/// A kept answer to the same question over the same scope, whatever report
-/// it was kept in, if its history revision is `revision`.
-pub(super) async fn find(
+/// The saved question one of whose phrasings `question` is, if any.
+pub(super) async fn matching(
     configuration: &ResolvedConfig,
     question: &str,
-    nodes: Option<&Vec<String>>,
-    scope: &QueryScope,
-    revision: &str,
-) -> Result<Option<Answer>, AppError> {
-    let found = crate::core::insights::question_answers(
+) -> Option<(SavedMethod, String)> {
+    let digest = phrasing_digest(question);
+    let found = ask(
         configuration,
         Action::Find {
-            question_digest: question_digest(question),
-            scope_digest: scope_digest(nodes, scope),
+            phrasing_digest: digest.clone(),
         },
     )
-    .await?;
-    Ok(found
-        .answers
-        .into_iter()
-        .find(|kept| {
-            kept.source_revision.as_deref() == Some(revision) && kept.answer.pending.is_none()
-        })
-        .map(|kept| kept.answer))
+    .await
+    .ok()?
+    .into_iter()
+    .next()?;
+    let phrasing = found
+        .phrasing_digests
+        .iter()
+        .position(|held| *held == digest)
+        .and_then(|at| found.phrasings.get(at).cloned())
+        .unwrap_or_else(|| question.to_owned());
+    Some((found, phrasing))
 }
 
-/// Keep `answer` under `key`, naming every chat and record it cites so a
-/// forget removes it.
-pub(super) async fn keep(
+/// Save `plan`'s method under `question`; a method of the same shape
+/// gains the phrasing instead.
+pub async fn save(
     configuration: &ResolvedConfig,
-    key: String,
-    nodes: Option<&Vec<String>>,
-    answer: &Answer,
-) -> Result<(), AppError> {
-    let mut chats = Vec::new();
-    let mut records = Vec::new();
-    for step in &answer.steps {
-        for item in &step.items {
-            if let Some(chat_id) = &item.chat_id {
-                chats.push(ChatRef {
-                    source_id: item.source_id.clone(),
-                    chat_id: chat_id.clone(),
-                });
-            }
-            if let Some(record_id) = &item.record_id {
-                records.push(RecordRef {
-                    source_id: item.source_id.clone(),
-                    record_id: record_id.clone(),
-                });
-            }
-        }
+    question: &str,
+    plan: &Plan,
+    by: SavedBy,
+) -> Result<SavedMethod, AppError> {
+    plan.validate()?;
+    if plan.steps.is_empty() {
+        return Err(AppError::usage(
+            "only a question answered by its own steps can be saved",
+        ));
     }
-    chats.sort_by(|a, b| (&a.source_id, &a.chat_id).cmp(&(&b.source_id, &b.chat_id)));
-    chats.dedup();
-    records.sort();
-    records.dedup();
-    let kept = Kept {
+    let id = blake3::hash(format!("{}\n{}", plan.shape(), phrasing_digest(question)).as_bytes())
+        .to_hex()[..32]
+        .to_string();
+    let method = SavedMethod {
         format_version: 1,
-        key,
-        question_digest: question_digest(&answer.question),
-        scope_digest: scope_digest(nodes, &answer.scope),
-        plan_digest: answer.plan.digest(),
-        source_revision: answer.source_revision.clone(),
+        id,
+        phrasings: vec![question.trim().chars().take(super::MAX_QUESTION).collect()],
+        phrasing_digests: vec![phrasing_digest(question)],
+        interpretation: plan.interpretation.clone(),
+        steps: plan.steps.clone(),
+        shape: plan.shape(),
         saved_at: jiff::Timestamp::now()
             .round(jiff::Unit::Second)
             .unwrap_or_else(|_| jiff::Timestamp::now())
             .to_string(),
-        chats,
-        records,
-        answer: answer.clone(),
+        saved_by: by,
     };
-    crate::core::insights::question_answers(
+    ask(
         configuration,
         Action::Save {
-            saved: Box::new(kept),
+            method: Box::new(method),
         },
     )
-    .await?;
+    .await?
+    .into_iter()
+    .next()
+    .ok_or_else(|| AppError::internal("the question was not saved"))
+}
+
+pub async fn delete(configuration: &ResolvedConfig, id: &str) -> Result<(), AppError> {
+    if id.len() != 32 || !id.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        return Err(AppError::usage("name a saved question by its id"));
+    }
+    ask(configuration, Action::Delete { id: id.to_owned() }).await?;
     Ok(())
+}
+
+/// The saved questions a planner may use: id, phrasings, interpretation.
+pub(super) async fn offered(configuration: &ResolvedConfig) -> Vec<(String, Vec<String>, String)> {
+    list(configuration)
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .take(40)
+        .map(|method| (method.id, method.phrasings, method.interpretation))
+        .collect()
+}
+
+/// A saved method, by id.
+pub(super) async fn by_id(
+    configuration: &ResolvedConfig,
+    id: &str,
+) -> Result<SavedMethod, AppError> {
+    list(configuration)
+        .await?
+        .into_iter()
+        .find(|method| method.id == id)
+        .ok_or_else(|| AppError::usage(format!("no saved question has the id {id}")))
 }

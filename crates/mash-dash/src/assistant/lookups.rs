@@ -11,7 +11,7 @@ mod notes;
 mod paging;
 use super::{Dash, Function};
 use crate::core::{self, Operation};
-pub(super) use definitions::tools;
+pub(super) use definitions::{NAMES, tools};
 use futures_util::TryStreamExt;
 use paging::pages;
 use serde_json::{Value, json};
@@ -30,21 +30,6 @@ const PAGE: u32 = 400;
 const OUTLINE: u32 = 2_500;
 /// Chats one listing shows.
 const LISTED: usize = 60;
-
-pub(super) const NAMES: [&str; 12] = [
-    "search",
-    "chats",
-    "activity",
-    "read_chat",
-    "read_message",
-    "status",
-    "docs",
-    "memories",
-    "notes",
-    "chapter_notes",
-    "time",
-    "coverage",
-];
 
 /// What the lookups know about the reader, and what they have shown them.
 pub(super) struct Reader {
@@ -336,7 +321,7 @@ pub(super) async fn run(state: &Dash, reader: &mut Reader, call: &Function) -> S
         "read_chat" => read_chat(state, reader, &call.arguments).await,
         "read_message" => read_message(state, reader, &call.arguments).await,
         "memories" => memories(state, reader, &call.arguments).await,
-        "notes" | "chapter_notes" | "time" | "coverage" => {
+        "notes" | "chapter_notes" | "time" | "coverage" | "ask" => {
             notes::run(state, reader, &call.name, &call.arguments).await
         }
         "status" => status(state, reader).await,

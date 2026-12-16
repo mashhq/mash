@@ -389,8 +389,8 @@ pub(super) enum ProcessRequest {
     },
     /// Rung 2 of a question: phrases grouped, or ordered steps found.
     QuestionPatterns(crate::core::questions::patterns::Input),
-    /// The answers a person kept to their own report questions.
-    QuestionAnswers {
+    /// The questions a person saved: methods, never answers.
+    QuestionMethods {
         request: crate::core::questions::saved::Action,
     },
     ReflectionForget {

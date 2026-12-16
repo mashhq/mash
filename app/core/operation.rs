@@ -29,7 +29,7 @@ impl Operation {
             Self::Chapters { .. } => "chapters",
             Self::KeepChapterNames(_) => "chapter_names",
             Self::Annotations(_) => "annotations",
-            Self::Question(_) => "question",
+            Self::Questions(_) => "question",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
@@ -70,6 +70,7 @@ impl Operation {
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
             Self::Annotations(request) => request.writes(),
+            Self::Questions(action) => action.writes(),
             Self::Analytics(
                 super::insights::Request::ReflectionSave(_)
                 | super::insights::Request::DocumentSection(_),
@@ -111,7 +112,6 @@ impl Operation {
             | Self::Installation { .. }
             | Self::Analytics(_)
             | Self::Query { .. }
-            | Self::Question(_)
             | Self::ListAttachments { .. }
             | Self::GetAttachment { .. }
             | Self::ChatAttachment(_) => false,

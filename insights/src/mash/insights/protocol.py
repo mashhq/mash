@@ -10,8 +10,8 @@ from .analysis.models import AnalysisRequest
 from .analysis.results import AnalysisResult
 from .models import ChartSpec, Failure, Limits, Record, SchemaRequest
 from .questions.models import (
-    AnswersRequest,
-    AnswersResult,
+    MethodsRequest,
+    MethodsResult,
     PatternsRequest,
     PatternsResult,
 )
@@ -108,9 +108,9 @@ class PatternsSuccess(Record):
     result: PatternsResult
 
 
-class AnswersSuccess(Record):
+class MethodsSuccess(Record):
     ok: Literal[True] = True
-    result: AnswersResult
+    result: MethodsResult
 
 
 ProcessRequest = Annotated[
@@ -128,7 +128,7 @@ ProcessRequest = Annotated[
     | ReflectionPromptsRequest
     | ReflectionForgetRequest
     | PatternsRequest
-    | AnswersRequest,
+    | MethodsRequest,
     Field(discriminator="operation"),
 ]
 Response = (
@@ -145,7 +145,7 @@ Response = (
     | ReflectionPromptsSuccess
     | ReflectionForgetSuccess
     | PatternsSuccess
-    | AnswersSuccess
+    | MethodsSuccess
     | Failure
 )
 

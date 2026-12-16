@@ -81,3 +81,10 @@ slow-timeout = { period = "60s", terminate-after = 2 }
 # each of several labelled chats; it is ignored in ordinary runs.
 filter = 'test(=summaries::eval::summarize_labelled_chats_with_the_configured_service)'
 slow-timeout = { period = "60s", terminate-after = 20 }
+
+[[profile.default.overrides]]
+# Indexing, an annotation run, a Python runtime started through uv for each
+# grouping, and two chat searches with their relevance tests and reads,
+# against disposable services; ignored by default.
+filter = 'test(=questions::questions_climb_the_ladder_cite_their_messages_and_are_logged)'
+slow-timeout = { period = "60s", terminate-after = 5 }

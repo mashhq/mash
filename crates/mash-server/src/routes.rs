@@ -69,6 +69,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             }),
         )
         .api_route(
+            "/v1/usage/question/feedback",
+            post_with(super::questions::feedback, |operation| {
+                operation.input::<Json<mash_app::shared::protocol::questions::Feedback>>()
+            }),
+        )
+        .api_route(
             "/v1/forget",
             post_with(super::mutations::forget, |operation| {
                 operation.input::<Json<protocol::Forget>>()
