@@ -1,5 +1,6 @@
 //! `NumPy`'s contiguous f64 reduction order, including its 128-element blocks.
 //! Source: numpy v2.5.5 `numpy/_core/src/umath/loops_utils.h.src` (`pairwise_sum`).
+//! Retained license and source mapping: `../THIRD_PARTY_NOTICES.txt`.
 use super::{Result, Work};
 
 pub(super) fn sum(values: &[f64], work: &Work<'_>) -> Result<f64> {
