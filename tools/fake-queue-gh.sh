@@ -45,7 +45,11 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 field() { cat "$state/prs/$1/$2" 2> /dev/null || true; }
-row() { local IFS=$'\t'; printf '%s\n' "$*"; }
+row() {
+    local IFS=$'\t' source
+    source=$(field "$number" head)
+    printf '%s\t%s\n' "$*" "${source:--}"
+}
 
 # GitHub's rebase merge: the branch's commits again on top of main, with
 # GitHub as their committer, so none keeps its name.

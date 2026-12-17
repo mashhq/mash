@@ -18,6 +18,10 @@
 # an "invalid merge commit", which it does to a pull request queued again on
 # the same base after a failed attempt, `wait` closes and reopens it and
 # queues it again, twice at most, before giving up with the way out.
+# A failed queue run gets one additional retry per PR source revision only
+# when every failure matches the recorded fixture startup signatures. The
+# durable claim and aggregate Beads note precede queueing; unknown failures
+# and uncertain recording or queueing outcomes require inspection.
 #
 # Run it inside the repository. MASH_GH names another `gh`, MASH_ARTIFACT_REPO
 # another repository (OWNER/NAME), MASH_QUEUE_POLL the seconds between looks
@@ -56,12 +60,14 @@ repository() {
 # state, merged commit, queue state, queue position, the queue's commit for it,
 # whether auto-merge is set on it, the required checks
 # of its own that failed ("name  address; ..."), when it last entered and last
-# left the queue, the commit it had in the queue when it left, and why it left.
+# left the queue, the commit it had in the queue when it left, why it left,
+# and its source head (observed together with the queue commit).
 query='
 query($owner: String!, $name: String!, $number: Int!) {
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       state
+      headRefOid
       mergeCommit { oid }
       mergeQueueEntry { state position headCommit { oid } }
       autoMergeRequest { enabledAt }
@@ -85,7 +91,8 @@ fields='.data.repository.pullRequest | [
   ([.commits.nodes[0].commit.statusCheckRollup.contexts.nodes[]? | select(.isRequired)
     | select((.conclusion // .state) as $result | ["FAILURE", "CANCELLED", "TIMED_OUT", "ACTION_REQUIRED", "ERROR"] | index($result))
     | "\(.name // .context)  \(.detailsUrl // .targetUrl)"] | join("; ") | if . == "" then null else . end),
-  .added.nodes[0].createdAt, .removed.nodes[0].createdAt, .removed.nodes[0].beforeCommit.oid, .removed.nodes[0].reason
+  .added.nodes[0].createdAt, .removed.nodes[0].createdAt, .removed.nodes[0].beforeCommit.oid, .removed.nodes[0].reason,
+  .headRefOid
 ] | map(. // "-" | tostring | gsub("[\t\n]"; " ")) | join("\t")'
 pull_request_state() {
     local name
@@ -116,7 +123,7 @@ report_failed_checks() {
 command_wait() {
     [[ $# -ge 1 && $# -le 2 && $1 =~ ^[0-9]+$ ]] || usage
     local number=$1 since=${2:-} started=$SECONDS deadline=$((SECONDS + patience)) last='' unqueued=0 unread=0 queued_commit=- requeued=0
-    local line state merged queue position queue_commit _ failed added removed removed_commit reason note
+    local line state merged queue position queue_commit _ failed added removed removed_commit reason note source queued_source=-
     while :; do
         (( SECONDS < deadline )) || die "pull request #$number has not merged after ${patience}s; follow it with: tools/merge-queue.sh wait $number"
         # One unanswered question to GitHub must not end a long wait.
@@ -127,8 +134,16 @@ command_wait() {
             continue
         fi
         unread=0
-        IFS=$'\t' read -r state merged queue position queue_commit _ failed added removed removed_commit reason <<< "$line"
-        [[ $queue_commit == - ]] || queued_commit=$queue_commit
+        IFS=$'\t' read -r state merged queue position queue_commit _ failed added removed removed_commit reason source <<< "$line"
+        if [[ $queue_commit != - ]]; then
+            if [[ $queued_commit != "$queue_commit" ]]; then
+                queued_source=${source:--}
+            elif [[ $queued_source != "${source:--}" ]]; then
+                # Never rebind an already observed queue commit to a new source.
+                queued_source=-
+            fi
+            queued_commit=$queue_commit
+        fi
         case "$state" in
             MERGED)
                 settle "$number" "$queued_commit" "$merged" > /dev/null
@@ -161,6 +176,14 @@ command_wait() {
             fi
             [[ $queued_commit != - ]] || queued_commit=$removed_commit
             report_failed_checks "$queued_commit"
+            if [[ ${reason,,} == failed_checks && $queued_source =~ ^[0-9a-f]{40}$ &&
+                $queued_commit == "$removed_commit" ]] &&
+                python3 -B "$(dirname "${BASH_SOURCE[0]}")/queue_flake_retry.py" \
+                    "$(repository)" "$number" "$queued_commit" "$queued_source"; then
+                enter "$number" "https://github.com/$(repository)/pull/$number" "$queued_source"
+                since=$removed queued_commit=- queued_source=- unqueued=0 last=''
+                continue
+            fi
             say 'Fix it on the branch, then land again.'
             return 1
         elif [[ $failed != - ]]; then
@@ -231,12 +254,18 @@ requeue() {
 # (Auto-merge is not used: `gh pr merge --auto` set it, and GitHub then left
 # pull requests with passing checks out of the queue.)
 enter() {
-    local number=$1 url=$2 name id deadline=$((SECONDS + entering)) answer told=no line state queue failed _
+    local number=$1 url=$2 expected=${3:-} name id deadline=$((SECONDS + entering)) answer told=no line state queue failed _
+    local mutation='mutation($id: ID!) { enqueuePullRequest(input: {pullRequestId: $id}) { mergeQueueEntry { state } } }' extra=()
+    if [[ -n $expected ]]; then
+        mutation='mutation($id: ID!, $head: GitObjectID!) { enqueuePullRequest(input: {pullRequestId: $id, expectedHeadOid: $head}) { mergeQueueEntry { state } } }'
+        extra=(-f "head=$expected")
+    fi
     name=$(repository)
     id=$("$gh" pr view "$number" --repo "$name" --json id --jq .id) || die "could not read pull request #$number"
     # shellcheck disable=SC2016 # GraphQL's own variable
-    while ! answer=$("$gh" api graphql -f "id=$id" --jq .data.enqueuePullRequest.mergeQueueEntry.state \
-        -f 'query=mutation($id: ID!) { enqueuePullRequest(input: {pullRequestId: $id}) { mergeQueueEntry { state } } }' 2>&1); do
+    while ! answer=$("$gh" api graphql -f "id=$id" "${extra[@]}" --jq .data.enqueuePullRequest.mergeQueueEntry.state \
+        -f "query=$mutation" 2>&1); do
+        [[ -z $expected ]] || die "GitHub did not accept the recorded retry for source $expected; inspect pull request #$number before queueing it again"
         if line=$(pull_request_state "$number"); then
             IFS=$'\t' read -r state _ queue _ _ _ failed _ <<< "$line"
             [[ $state != MERGED && $queue == - ]] || return 0
