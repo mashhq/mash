@@ -1,5 +1,6 @@
 //! Offline Python3.12/sklearn1.9.1 oracle comparisons; no Python runtime in Rust tests.
 mod fixtures;
+mod initialization;
 use super::{
     Error, Work,
     matrix::{Csr, Dense},
