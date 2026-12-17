@@ -32,7 +32,7 @@ use pool::{Chapter, Pool};
 
 /// Bumped when how candidates are seeded, tested or read changes: an
 /// approval names it.
-const VERSION: u32 = 2;
+const VERSION: u32 = 3;
 /// Relevance tests one search runs at most, and chapters it reads.
 const MAX_TESTS: usize = 160;
 const MAX_READ: usize = 24;

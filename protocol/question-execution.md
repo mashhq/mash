@@ -21,6 +21,16 @@ gate in `app/core/questions/run/admission.rs` bounds requests across steps and
 nested batches, checks the stop before and after waiting, and keeps each
 permit through the admitted exchange and its one possible correction.
 `extract.rs` and `search/chapters.rs` use bounded streams of nested work.
+Chapter retrieval runs first, preserving candidate order. The selected
+dialogue is then packed across chapter boundaries, at most four chapters and
+24,000 dialogue characters per batch. Short chapters share one extraction;
+independent batches run up to four at once under the same model gate. Each
+item retains its source/chat identity and its citation handle. Admission
+counts the serialized extraction input, including those source labels. A
+refused batch counts none of its chapters as read; empty chapters need no
+model request. Search version3 binds approval to this changed reading recipe.
+The eight-claim reply bound is shared by the batch, so fewer calls still
+require a quality comparison on real questions, not just throughput tests.
 They drain admitted exchanges after an error, so their Meters settle before
 the owning step returns. Candidate order is restored after completion;
 the shared gate, rather than a separate budget for each stream, bounds

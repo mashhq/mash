@@ -65,6 +65,9 @@ struct Shown<'a> {
 struct ShownItem<'a> {
     handle: &'a str,
     kind: &'a str,
+    source_id: &'a str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    chat_id: Option<&'a str>,
     text: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     quote: Option<&'a str>,
@@ -207,23 +210,6 @@ pub(super) async fn map(
     let Some(model) = run.model else {
         return Ok(Mapped::default());
     };
-    let Some(_slot) = run.model_slot().await else {
-        return Ok(Mapped::default());
-    };
-    let likely = characters(batch) as u64 / CHARACTERS_PER_TOKEN
-        + run
-            .calibration
-            .reply(super::estimate::EXTRACT_REPLY)
-            .min(u64::from(REPLY));
-    let Some(_reservation) = run.purse.reserve(likely, false) else {
-        return Ok(Mapped::default());
-    };
-    if !run
-        .purse
-        .has_room(phase, tokens(characters(batch), REPLY) * 2)
-    {
-        return Ok(Mapped::default());
-    }
     let shown = Shown {
         question,
         focus,
@@ -233,12 +219,32 @@ pub(super) async fn map(
             .map(|item| ShownItem {
                 handle: &item.handle,
                 kind: &item.kind,
+                source_id: &item.source_id,
+                chat_id: item.chat_id.as_deref(),
                 text: super::run::clip(&item.text, ITEM),
                 quote: item.quote.as_deref(),
             })
             .collect(),
     };
     let input = serde_json::to_string(&shown).map_err(|_| AppError::internal("encode a batch"))?;
+    // Include serialization, question and source labels in admission, rather
+    // than counting just the evidence's text. Batched chapters retain their
+    // own source identifiers and every citation still resolves to its item.
+    let characters = OVERHEAD + input.chars().count();
+    let Some(_slot) = run.model_slot().await else {
+        return Ok(Mapped::default());
+    };
+    let likely = characters as u64 / CHARACTERS_PER_TOKEN
+        + run
+            .calibration
+            .reply(super::estimate::EXTRACT_REPLY)
+            .min(u64::from(REPLY));
+    let Some(_reservation) = run.purse.reserve(likely, false) else {
+        return Ok(Mapped::default());
+    };
+    if !run.purse.has_room(phase, tokens(characters, REPLY) * 2) {
+        return Ok(Mapped::default());
+    }
     let limits = crate::model::Limits {
         max_tokens: REPLY,
         timeout: std::time::Duration::from_secs(120),
