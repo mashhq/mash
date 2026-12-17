@@ -39,6 +39,7 @@ cp "$repository/tools/worktree.sh" "$repository/tools/pre-push.sh" "$repository/
     "$repository/tools/check_file_lines.py" "$repository/tools/file_growth.py" "$main/tools/"
 cp "$repository/tools/worktree-preview.sh" "$repository/tools/storybook-serve.sh" "$repository/tools/merge-queue.sh" \
     "$repository/tools/target-dir.sh" "$main/tools/"
+cp "$repository/tools/queue_flake_retry.py" "$repository/tools/land_migrations.py" "$main/tools/"
 cp "$repository/.githooks/pre-push" "$main/.githooks/"
 : > "$main/tools/file-lines-baseline.txt"
 printf 'one\n' > "$main/notes.md"
