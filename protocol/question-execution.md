@@ -32,7 +32,10 @@ model request. Search version 4 binds approval to this changed reading recipe.
 Each chapter retains eight claims and 1,500 reply tokens of allowance: a
 four-chapter batch can return 32 claims within 6,000 reply tokens. The request
 schema, response validation, likely reservation and maximum Meter check use
-that batch's allowance. Ordinary extraction still allows eight claims. This
+that batch's allowance. Ordinary extraction still allows eight claims. Only
+the source lines a returned claim cites accompany the claims in the step
+result, so a cross-chat claim resolves to every cited message. The reduce
+is shown the claims and counts, not those retained source lines. This
 preserves output headroom, not proof of equivalent extraction quality; fewer
 calls still require a quality comparison on real questions.
 They drain admitted exchanges after an error, so their Meters settle before

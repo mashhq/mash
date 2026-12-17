@@ -96,6 +96,7 @@ pub(super) async fn read(
         }
     }
     // Settle already admitted siblings; a failure stops subsequent admissions.
+    drop(work);
     if let Some(error) = failed {
         return Err(error);
     }
@@ -109,8 +110,26 @@ pub(super) async fn read(
             read.read += chapters as u64;
         }
     }
+    keep_sources(&mut read, lines);
     Ok(read)
 }
 
 #[cfg(test)]
 mod tests;
+
+fn keep_sources(read: &mut Collected, lines: Vec<Vec<Item>>) {
+    // Keep the source items a claim actually cites, including sources from
+    // other chats in its batch. The reduce sees claims only, while citation
+    // resolution can follow every handle back to its original message.
+    let cited: std::collections::BTreeSet<_> = read
+        .items
+        .iter()
+        .flat_map(|claim| claim.cites.iter().cloned())
+        .collect();
+    read.items.extend(
+        lines
+            .into_iter()
+            .flatten()
+            .filter(|item| cited.contains(&item.handle)),
+    );
+}

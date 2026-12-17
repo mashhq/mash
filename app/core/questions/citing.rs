@@ -195,8 +195,8 @@ pub(super) fn check(
                         words.push(found.text.clone());
                         words.extend(found.quote.clone());
                         // A claim stands for the items it was extracted
-                        // from; one read from chat lines no step keeps
-                        // stands for itself, holding its first line's place.
+                        // from. An item without retained source handles
+                        // stands for its own location.
                         let mut sources: Vec<&Item> =
                             found.cites.iter().filter_map(|cited| item(cited)).collect();
                         if sources.is_empty() {

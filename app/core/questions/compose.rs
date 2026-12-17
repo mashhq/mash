@@ -91,7 +91,13 @@ pub(super) fn evidence<'a>(
             } else {
                 SAMPLE_ITEMS.min(left)
             };
-            let items: Vec<_> = step.items.iter().take(take).map(item_fields).collect();
+            let items: Vec<_> = step
+                .items
+                .iter()
+                .filter(|item| !claims_only || item.kind == "claim")
+                .take(take)
+                .map(item_fields)
+                .collect();
             left -= items.len();
             Shown {
                 step: &step.id,

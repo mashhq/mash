@@ -45,7 +45,7 @@ async fn model(State(arrived): State<Arrived>, Json(body): Json<Value>) -> Json<
     let (release, wait) = oneshot::channel();
     arrived.send((items.len(), release)).unwrap();
     wait.await.unwrap();
-    let claims: Vec<_> = items
+    let mut claims: Vec<_> = items
         .iter()
         .map(|item| {
             json!({
@@ -53,6 +53,8 @@ async fn model(State(arrived): State<Arrived>, Json(body): Json<Value>) -> Json<
             })
         })
         .collect();
+    claims.push(json!({"statement":"The work had related evidence.",
+        "cites":[items.first().unwrap()["handle"], items.last().unwrap()["handle"]]}));
     Json(json!({
         "id":"test","object":"chat.completion","created":0,"model":"fixture",
         "choices":[{"index":0,"message":{"role":"assistant",
@@ -100,7 +102,7 @@ async fn chapter_batches_reduce_calls_overlap_and_preserve_every_citation() {
             chat_id: format!("chat{index}"),
             message_id: format!("message{index}"),
             first: 0,
-            last: 1,
+            last: 2,
             seeds: vec!["pinned".into()],
             score: 0.0,
         })
@@ -130,16 +132,8 @@ async fn chapter_batches_reduce_calls_overlap_and_preserve_every_citation() {
     .expect("all six batched calls settle");
     let found = result.unwrap();
     assert_eq!(found.read, 22);
-    assert_eq!(found.items.len(), 66);
     assert_eq!(run.purse.spent().requests, 6);
-    assert_eq!(found.tokens, (72, 24));
-    for (index, item) in found.items.iter().enumerate() {
-        let chat = index / 3;
-        let label = ["alpha", "beta", "gamma"][index % 3];
-        assert_eq!(item.chat_id, Some(format!("chat{chat}")));
-        assert_eq!(item.message_id, Some(format!("message-chat{chat}-{label}")));
-        assert_eq!(item.cites.len(), 1);
-    }
+    assert_citations(found);
     assert!(arrivals.try_recv().is_err());
     // A refused batch is not counted as read and sends no extra model call.
     run.purse = Purse::priced(0);
@@ -150,4 +144,63 @@ async fn chapter_batches_reduce_calls_overlap_and_preserve_every_citation() {
     assert_eq!(run.purse.spent().requests, 0);
     assert!(arrivals.try_recv().is_err());
     server.abort();
+}
+
+fn assert_citations(found: Collected) {
+    let claims: Vec<_> = found
+        .items
+        .iter()
+        .filter(|item| item.kind == "claim")
+        .collect();
+    assert_eq!(claims.len(), 72);
+    assert_eq!(
+        found
+            .items
+            .iter()
+            .filter(|item| item.kind == "line")
+            .count(),
+        66
+    );
+    assert_eq!(found.tokens, (72, 24));
+    for (index, item) in claims
+        .iter()
+        .filter(|item| item.cites.len() == 1)
+        .enumerate()
+    {
+        let chat = index / 3;
+        let label = ["alpha", "beta", "gamma"][index % 3];
+        assert_eq!(item.chat_id, Some(format!("chat{chat}")));
+        assert_eq!(item.message_id, Some(format!("message-chat{chat}-{label}")));
+        assert_eq!(item.cites.len(), 1);
+    }
+    let combined = claims.iter().find(|item| item.cites.len() == 2).unwrap();
+    let draft = serde_json::from_value(json!({"parts":[{
+        "text":combined.text,"cites":[combined.handle],"figures":[]
+    }],"unrecorded":[]}))
+    .unwrap();
+    let step = crate::core::questions::plan::Step {
+        id: "read".into(),
+        need: "Evidence".into(),
+        proxy: None,
+        method: crate::core::questions::plan::Method::ReadChats {
+            chats_from: None,
+            chats: 12,
+        },
+    };
+    let mut result = crate::core::questions::steps::begun(&step);
+    result.items = found.items;
+    let steps = [result];
+    let (parts, _) =
+        crate::core::questions::citing::check(draft, "What happened?", &steps).unwrap();
+    assert_eq!(parts[0].citations.len(), 2);
+    assert_ne!(parts[0].citations[0].chat_id, parts[0].citations[1].chat_id);
+    let shown =
+        serde_json::to_value(crate::core::questions::compose::evidence("q", &steps, &[])).unwrap();
+    assert!(
+        shown["steps"][0]["items"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|item| item["kind"] == "claim")
+    );
 }
