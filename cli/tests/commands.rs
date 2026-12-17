@@ -3,20 +3,29 @@ use super::*;
 #[cfg(unix)]
 #[test]
 fn native_deployment_preflight_dispatches_without_extending_public_commands() {
-    let output = mash_command().arg("__service-preflight").output().unwrap();
-    assert!(!output.status.success());
-    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
-    assert_eq!(
-        error["error"]["message"],
-        "internal service preflight requires DIRECTORY CANDIDATE_SERVER"
-    );
     let help = mash_command().arg("--help").output().unwrap();
     assert!(help.status.success());
-    assert!(
-        !String::from_utf8(help.stdout)
-            .unwrap()
-            .contains("__service-preflight")
-    );
+    let help = String::from_utf8(help.stdout).unwrap();
+    for (argument, message) in [
+        (
+            "__service-preflight",
+            "internal service preflight requires DIRECTORY CANDIDATE_SERVER",
+        ),
+        (
+            "__service-checkpoint",
+            "internal service checkpoint requires DIRECTORY",
+        ),
+        (
+            "__service-rehearse",
+            "internal service rehearsal requires DIRECTORY CANDIDATE_SERVER NEW_JOB_DIRECTORY",
+        ),
+    ] {
+        let output = mash_command().arg(argument).output().unwrap();
+        assert!(!output.status.success());
+        let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+        assert_eq!(error["error"]["message"], message);
+        assert!(!help.contains(argument));
+    }
 }
 
 #[test]

@@ -553,6 +553,20 @@ subprocess effects after loss of ownership are deliberately permitted.
 
 ### Supervisor actions
 
+`NativeRehearsal` maps the fresh-clone lifecycle in
+`crates/mash-host/src/native/deployment/rehearsal.rs`. A new private job directory
+and a durable `creating` receipt precede CREATE DATABASE. PostgreSQL may commit
+that create before the helper receives its acknowledgement. Only an acknowledged
+create permits automatic DROP, including after restore or migration failure;
+an uncertain create leaves its receipt for inspection. Reusing the job directory
+fails before a second create. The model checks receipt ordering, no blind retry,
+and acknowledged ownership before deletion. Its two deliberate variants must
+violate `DropOnlyAcknowledged` and `NoBlindRetry`; matching tool-boundary tests
+cover create failure and cleanup after restore failure. The model assumes unique
+random database names and successful durable filesystem writes, abstracts dump
+contents, and does not claim cleanup after a crash or an unacknowledged mutation.
+Those outcomes require inspection of the retained private receipt.
+
 `NativeShutdown` models the Linux native owner's graceful PostgreSQL stop
 in `crates/mash-host/src/native/owner.rs` and the systemd definition in
 `native/launch.rs`. The observation deadline may pass while a checkpoint

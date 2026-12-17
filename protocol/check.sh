@@ -48,7 +48,7 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports FleetJobs ServiceControl NativeShutdown CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordLocks RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta ParserCache)
+models=(AnalyticalReports FleetJobs ServiceControl NativeShutdown NativeRehearsal CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordLocks RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta ParserCache)
 positive=true
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -169,6 +169,10 @@ for model in "${models[@]}"; do
             ;;
         NativeShutdown)
             check NativeShutdown NativeShutdownForceKill NeverKillCheckpoint
+            ;;
+        NativeRehearsal)
+            check NativeRehearsal NativeRehearsalDropUnknown DropOnlyAcknowledged
+            check NativeRehearsal NativeRehearsalRetryUnknown NoBlindRetry
             ;;
         MutationAdmission)
             check MutationAdmission MutationAdmissionReleaseWorker WorkOwnsCapacity

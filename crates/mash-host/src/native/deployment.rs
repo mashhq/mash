@@ -7,6 +7,73 @@ use mash_protocol::shared::server::deployment::DatabasePreflight;
 use std::{ffi::OsString, path::Path, time::Duration};
 
 pub(super) const ARGUMENT: &str = "__service-preflight";
+pub(super) const CHECKPOINT: &str = "__service-checkpoint";
+mod maintenance;
+mod rehearsal;
+pub(super) const REHEARSE: &str = "__service-rehearse";
+
+pub(super) fn rehearsal_entry(arguments: &[OsString]) -> i32 {
+    let result = if let [directory, candidate, job] = arguments {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| AppError::internal("failed to start rehearsal runtime"))
+            .and_then(|runtime| {
+                runtime.block_on(rehearsal::run(
+                    Path::new(directory),
+                    Path::new(candidate),
+                    Path::new(job),
+                ))
+            })
+    } else {
+        Err(AppError::usage(
+            "internal service rehearsal requires DIRECTORY CANDIDATE_SERVER NEW_JOB_DIRECTORY",
+        ))
+    };
+    match result {
+        Ok(report) => {
+            mash_model::output::write_json(&mut std::io::stdout(), &report).map_or(1, |()| 0)
+        }
+        Err(error) => {
+            let _ = mash_model::output::write_json(&mut std::io::stderr(), &error);
+            error.code
+        }
+    }
+}
+
+#[derive(Clone, Copy)]
+enum DatabaseOperation {
+    Inspect,
+    Rehearse,
+}
+
+pub(super) fn checkpoint_entry(arguments: &[OsString]) -> i32 {
+    let result = if let [directory] = arguments {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| AppError::internal("failed to start checkpoint runtime"))
+            .and_then(|runtime| runtime.block_on(maintenance::checkpoint(Path::new(directory))))
+    } else {
+        Err(AppError::usage(
+            "internal service checkpoint requires DIRECTORY",
+        ))
+    };
+    match result {
+        Ok(()) => {
+            #[derive(serde::Serialize)]
+            struct Completed {
+                checkpoint: bool,
+            }
+            mash_model::output::write_json(&mut std::io::stdout(), &Completed { checkpoint: true })
+                .map_or(1, |()| 0)
+        }
+        Err(error) => {
+            let _ = mash_model::output::write_json(&mut std::io::stderr(), &error);
+            error.code
+        }
+    }
+}
 
 pub(super) fn entry(arguments: &[OsString]) -> i32 {
     let result = if let [directory, candidate] = arguments {
@@ -32,6 +99,15 @@ pub(super) fn entry(arguments: &[OsString]) -> i32 {
 }
 
 async fn check(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, AppError> {
+    run_candidate(directory, candidate, None, DatabaseOperation::Inspect).await
+}
+
+async fn run_candidate(
+    directory: &Path,
+    candidate: &Path,
+    database: Option<&str>,
+    operation: DatabaseOperation,
+) -> Result<DatabasePreflight, AppError> {
     let settings =
         std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(AppError::io)?;
     if setting(&settings, "MASH_RUNTIME") != Some("native") {
@@ -58,11 +134,25 @@ async fn check(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, 
         &[],
         env!("CARGO_PKG_VERSION"),
     )?;
-    let server = plan
+    let mut server = plan
         .launches
         .into_iter()
         .find(|launch| launch.child == Child::Server)
         .ok_or_else(|| AppError::internal("the native launch plan has no server"))?;
+    if let Some(database) = database {
+        for (name, value) in &mut server.environment {
+            if name == "MASH_DATABASE_URL" || name == "MASH_ANALYTICS_DATABASE_URL" {
+                let mut url = reqwest::Url::parse(value)
+                    .map_err(|_| AppError::internal("invalid native database address"))?;
+                url.set_path(database);
+                *value = url.into();
+            }
+        }
+    }
+    let (flag, bound) = match operation {
+        DatabaseOperation::Inspect => ("--preflight-database", Duration::from_secs(30)),
+        DatabaseOperation::Rehearse => ("--rehearse-database", Duration::from_mins(30)),
+    };
     let environment: Vec<_> = server
         .environment
         .iter()
@@ -73,10 +163,10 @@ async fn check(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, 
         &[
             "--server-config".into(),
             layout.server_config().into(),
-            "--preflight-database".into(),
+            flag.into(),
         ],
         Vec::new(),
-        Duration::from_secs(30),
+        bound,
         64 * 1024,
         &environment,
     )

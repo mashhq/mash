@@ -22,6 +22,7 @@ const OUTPUT: u64 = 1024 * 1024;
 pub(super) enum Purpose {
     Prepare,
     Upgrade,
+    Deployment,
 }
 
 /// One unpacked `PostgreSQL` build and the log its tools write to.
@@ -45,14 +46,21 @@ impl Tools<'_> {
 
     pub(super) fn failed(&self, what: &str) -> AppError {
         let log = self.log.display();
-        AppError::shared(match self.purpose {
+        let mut error = AppError::shared(match self.purpose {
             Purpose::Prepare => format!(
                 "The history database was not prepared: {what}. What PostgreSQL said is in {log}. Nothing else was changed; run the command again once the cause is put right."
             ),
             Purpose::Upgrade => format!(
                 "The history database was not upgraded: {what}. What PostgreSQL said is in {log}. Nothing was deleted. Run `mash services start` again once the cause is put right: it carries on from where this stopped, or puts the earlier database back if the upgraded one never started."
             ),
-        })
+            Purpose::Deployment => format!(
+                "The deployment database operation failed: {what}. PostgreSQL's private output is in {log}. The deployment must stop; do not retry an uncertain mutation automatically."
+            ),
+        });
+        if self.purpose == Purpose::Deployment {
+            error.error.retryable = false;
+        }
+        error
     }
 
     pub(super) fn command(&self, name: &str) -> tokio::process::Command {

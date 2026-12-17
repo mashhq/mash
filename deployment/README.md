@@ -362,6 +362,22 @@ or putting them in shell arguments, checks the bounded response against the
 shared report schema, and returns that report. It does not install binaries
 or change the running service. Artifact verification must precede this step.
 
+The internal native hook `__service-rehearse SERVICE_DIRECTORY CANDIDATE_SERVER
+NEW_JOB_DIRECTORY` captures a fresh private PostgreSQL dump while the old service
+serves, restores it into a uniquely named disposable database, verifies that its
+ledger matches the source check, and runs the candidate's migration rehearsal.
+It records a dump digest and durable phase receipts, removes the acknowledged
+clone and dump on completion, and refuses to reuse a job directory. Failed
+restores or migrations also clean up an acknowledged clone. An uncertain CREATE
+or DROP stops deployment and leaves the receipt for inspection; it is never
+retried automatically. Do not treat that receipt as a successful rehearsal.
+
+After the watcher stops, `__service-checkpoint SERVICE_DIRECTORY` invokes the
+service's installed PostgreSQL `psql` with a ten-minute bound. It issues CHECKPOINT
+without stopping the database; a failure blocks the subsequent shutdown. Both
+hooks use the native service's credentials without printing them or putting
+them on the command line. They do not download programs.
+
 `mash-server --server-config CLONE_CONFIG --rehearse-database` runs the real
 startup migrations and backfills against an existing disposable clone, then
 checks its resulting ledger. Its configured database name must be
