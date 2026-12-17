@@ -1,6 +1,30 @@
 use super::super::tests::{Service, until};
 use super::*;
 
+#[tokio::test]
+async fn shutdown_records_failed_children_as_stopped_without_losing_their_error() {
+    let refusal = serde_json::to_string(&AppError::schema("unsupported fixture schema")).unwrap();
+    for body in ["exit 1".to_owned(), format!("echo '{refusal}' >&2\nexit 7")] {
+        let service = Service::new();
+        let plan = service.plan_of(vec![(Child::Server, body)]);
+        let (stop, owner) = super::super::tests::run(plan, super::super::tests::QUICK);
+        until("the server is given up on", || {
+            service.phase(Child::Server) == Some(Phase::Failed)
+        })
+        .await;
+        let failed = State::read(&service.layout).unwrap();
+        let failed = failed.child(Child::Server).unwrap();
+        assert!(failed.last_error.is_some());
+        stop.send(()).unwrap();
+        owner.await.unwrap().unwrap();
+        let stopped = State::read(&service.layout).unwrap();
+        let stopped = stopped.child(Child::Server).unwrap();
+        assert_eq!((stopped.phase, stopped.pid), (Phase::Stopped, None));
+        assert_eq!(stopped.last_error, failed.last_error);
+        assert_eq!(stopped.restarts, failed.restarts);
+    }
+}
+
 async fn child(body: &str, grace: Duration) -> (Service, Launch, tokio::process::Child) {
     let service = Service::new();
     let mut plan = service.plan_of(vec![(Child::Postgres, body.to_owned())]);

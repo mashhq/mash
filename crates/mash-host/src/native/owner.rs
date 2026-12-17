@@ -224,6 +224,7 @@ async fn supervise(
             );
             give_up(&board, child, error);
             told(&mut stopping).await;
+            board.update(child, |entry| entry.phase = Phase::Stopped);
             return;
         }
         if exits.len() >= policy.limit {
@@ -235,6 +236,7 @@ async fn supervise(
             );
             give_up(&board, child, error);
             told(&mut stopping).await;
+            board.update(child, |entry| entry.phase = Phase::Stopped);
             return;
         }
         eprintln!(
