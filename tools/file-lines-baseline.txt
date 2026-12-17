@@ -4,11 +4,11 @@
 585 app/core/installation.rs
 507 app/core/installation/clients.rs
 774 app/remote.rs
-715 crates/mash-dash/src/assistant.rs
+700 crates/mash-dash/src/assistant.rs
 1045 crates/mash-dash/src/assistant/lookups.rs
 522 crates/mash-fleet/src/inventory.rs
 547 crates/mash-ingest/src/opencode.rs
-641 crates/mash-mcp/src/lib.rs
+626 crates/mash-mcp/src/lib.rs
 501 crates/mash-search/src/views/materialize.rs
 1117 crates/mash-search/src/views/qdrant/api.rs
 650 tools/ux-session.py

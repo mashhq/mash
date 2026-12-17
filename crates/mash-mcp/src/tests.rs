@@ -13,6 +13,7 @@ mod guidance;
 mod incomplete;
 mod output;
 mod paging;
+mod question_progress;
 mod rebuild;
 mod record_progress;
 mod records;

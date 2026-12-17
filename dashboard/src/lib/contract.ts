@@ -566,6 +566,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/documents/question/stream": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Answer a report question with replacement progress snapshots and citation-checked parts, followed by its complete answer or failure. Uses the same consent, scope, revision and spending checks as the question route. No automatic retry. */
+        post: operations["postApiInsightsDocumentsQuestionStream"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/insights/documents/read": {
         parameters: {
             query?: never;
@@ -3873,6 +3890,10 @@ export interface components {
             /** @constant */
             type: "searching";
         } | {
+            snapshot: components["schemas"]["QuestionProgress"];
+            /** @constant */
+            type: "question_progress";
+        } | {
             delta: string;
             /** @constant */
             type: "text";
@@ -6147,6 +6168,8 @@ export interface components {
          * @enum {string}
          */
         QuestionPeriod: "report" | "all_history";
+        /** @enum {string} */
+        QuestionPhase: "planning" | "running" | "writing" | "finished" | "failed";
         QuestionPiece: {
             /**
              * Format: uint64
@@ -6219,6 +6242,18 @@ export interface components {
              * @default []
              */
             subqueries: string[];
+        };
+        QuestionProgress: {
+            estimate?: components["schemas"]["QuestionEstimate"] | null;
+            interpretation: string;
+            /**
+             * @description A replacement, never a delta. Correction or failure clears these.
+             *     These parts have passed citation checks; the complete answer still
+             *     has to pass schema and whole-draft validation before it is saved.
+             */
+            parts: components["schemas"]["QuestionPart"][];
+            phase: components["schemas"]["QuestionPhase"];
+            steps: components["schemas"]["QuestionStepProgress"][];
         };
         QuestionSavedMatch: {
             id: string;
@@ -6315,6 +6350,22 @@ export interface components {
              * @default null
              */
             proxy: string | null;
+        };
+        QuestionStepProgress: {
+            id: string;
+            method: string;
+            state: components["schemas"]["QuestionStepProgressState"];
+        };
+        QuestionStepProgressState: {
+            /** @constant */
+            state: "queued";
+        } | {
+            /** @constant */
+            state: "running";
+        } | {
+            result: components["schemas"]["QuestionStepState"];
+            /** @constant */
+            state: "finished";
         };
         QuestionStepResult: {
             /**
@@ -6941,6 +6992,19 @@ export interface components {
              * @description One more than before when the plan was just kept.
              */
             revision: number;
+        };
+        ReportQuestionEvent: {
+            snapshot: components["schemas"]["QuestionProgress"];
+            /** @constant */
+            type: "progress";
+        } | {
+            answered: components["schemas"]["ReportQuestionAnswer"];
+            /** @constant */
+            type: "done";
+        } | {
+            message: string;
+            /** @constant */
+            type: "failed";
         };
         ReportQuestionRequest: {
             /**
@@ -10189,6 +10253,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReportQuestionAnswer"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsDocumentsQuestionStream: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportQuestionRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/event-stream": components["schemas"]["ReportQuestionEvent"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

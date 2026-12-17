@@ -7,6 +7,20 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use tokio::sync::watch;
 
+tokio::task_local! {
+    static CURRENT: Progress;
+}
+
+/// Carry a question sink through the typed operation facade. It is local
+/// to the polled request, never shared with another concurrent tool call.
+pub async fn scope<T>(progress: Progress, work: impl std::future::Future<Output = T>) -> T {
+    CURRENT.scope(progress, work).await
+}
+
+pub(super) fn current() -> Progress {
+    CURRENT.try_with(Clone::clone).unwrap_or_default()
+}
+
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 #[schemars(rename = "QuestionPhase")]
@@ -28,7 +42,7 @@ pub enum State {
     Finished { result: StepState },
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "QuestionStepProgress")]
 pub struct Step {
@@ -37,7 +51,7 @@ pub struct Step {
     pub state: State,
 }
 
-#[derive(Debug, Clone, Default, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "QuestionProgress")]
 pub struct Snapshot {

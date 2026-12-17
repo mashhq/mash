@@ -26,7 +26,7 @@ pub async fn answer(
         request,
         reader,
         asked,
-        super::progress::Progress::default(),
+        super::progress::current(),
     )
     .await
 }

@@ -7859,6 +7859,22 @@
           },
           {
             "properties": {
+              "snapshot": {
+                "$ref": "#/components/schemas/QuestionProgress"
+              },
+              "type": {
+                "const": "question_progress",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "snapshot"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
               "delta": {
                 "type": "string"
               },
@@ -14779,6 +14795,16 @@
         ],
         "type": "string"
       },
+      "QuestionPhase": {
+        "enum": [
+          "planning",
+          "running",
+          "writing",
+          "finished",
+          "failed"
+        ],
+        "type": "string"
+      },
       "QuestionPiece": {
         "additionalProperties": false,
         "properties": {
@@ -14896,6 +14922,47 @@
           "interpretation",
           "outcome",
           "steps"
+        ],
+        "type": "object"
+      },
+      "QuestionProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "estimate": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QuestionEstimate"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "interpretation": {
+            "type": "string"
+          },
+          "parts": {
+            "description": "A replacement, never a delta. Correction or failure clears these.\nThese parts have passed citation checks; the complete answer still\nhas to pass schema and whole-draft validation before it is saved.",
+            "items": {
+              "$ref": "#/components/schemas/QuestionPart"
+            },
+            "type": "array"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/QuestionPhase"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/QuestionStepProgress"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "phase",
+          "interpretation",
+          "steps",
+          "parts"
         ],
         "type": "object"
       },
@@ -15093,6 +15160,73 @@
           "method"
         ],
         "type": "object"
+      },
+      "QuestionStepProgress": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "method": {
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/QuestionStepProgressState"
+          }
+        },
+        "required": [
+          "id",
+          "method",
+          "state"
+        ],
+        "type": "object"
+      },
+      "QuestionStepProgressState": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "queued",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "running",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "result": {
+                "$ref": "#/components/schemas/QuestionStepState"
+              },
+              "state": {
+                "const": "finished",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "result"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "QuestionStepResult": {
         "additionalProperties": false,
@@ -16819,6 +16953,58 @@
           "revision"
         ],
         "type": "object"
+      },
+      "ReportQuestionEvent": {
+        "oneOf": [
+          {
+            "properties": {
+              "snapshot": {
+                "$ref": "#/components/schemas/QuestionProgress"
+              },
+              "type": {
+                "const": "progress",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "snapshot"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "answered": {
+                "$ref": "#/components/schemas/ReportQuestionAnswer"
+              },
+              "type": {
+                "const": "done",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "answered"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "type": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
       },
       "ReportQuestionRequest": {
         "additionalProperties": false,
@@ -24333,6 +24519,74 @@
           }
         },
         "summary": "Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept."
+      }
+    },
+    "/api/insights/documents/question/stream": {
+      "post": {
+        "operationId": "postApiInsightsDocumentsQuestionStream",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportQuestionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "text/event-stream": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportQuestionEvent"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Answer a report question with replacement progress snapshots and citation-checked parts, followed by its complete answer or failure. Uses the same consent, scope, revision and spending checks as the question route. No automatic retry."
       }
     },
     "/api/insights/documents/read": {

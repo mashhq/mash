@@ -90,7 +90,11 @@ impl Mash {
         annotations(read_only_hint = false, destructive_hint = false),
         description = "Answer a free-form question about the person's history (tendencies, habits, where they got stuck, how time went) by the cheapest method that can, and say how. ask with just the question gives the ladder and example plans; ask with question, scope and plan runs it and returns the answer header (interpretation, how each piece was made, coverage, the estimate of the model work left to do, which is your own reading when you read the findings, and the cost, the saved question it ran), each step's items (each citing a message), figures (numbers from queries), groups and patterns, and other readings to re-ask by. Write the answer yourself from those. A plan that reads chats first returns `pending`, a budget for the person to approve. save keeps a question's method (never an answer) and saved, delete manage them, only when the person asks; recurring lists question shapes asked again and again; wrong records the person's word that an answer was wrong. Answer about the person's tendencies only when asked; never score or compare people."
     )]
-    async fn ask_history(&self, Parameters(input): Parameters<Ask>) -> CallToolResult {
+    async fn ask_history(
+        &self,
+        Parameters(input): Parameters<Ask>,
+        context: rmcp::service::RequestContext<rmcp::RoleServer>,
+    ) -> CallToolResult {
         let missing = |field: &str| {
             crate::tool_result(Err(mash_model::AppError::usage(format!(
                 "ask_history needs {field}"
@@ -149,7 +153,8 @@ impl Mash {
         if action.writes() {
             self.perform(Operation::Questions(Box::new(action))).await
         } else {
-            self.execute(Operation::Questions(Box::new(action))).await
+            self.execute_with_progress(Operation::Questions(Box::new(action)), Some(context))
+                .await
         }
     }
 }

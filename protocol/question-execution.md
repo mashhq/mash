@@ -63,6 +63,30 @@ request clears the parts. The complete response remains authoritative and
 must pass the full draft check. These properties are tested in Rust, outside
 the TLA model; the model does not certify streaming content or UI behavior.
 
+MCP `ask_history` opts into snapshots when its call carries a progress token.
+The request-local sink passes through the ordinary typed operation facade;
+notifications use that token and increasing sequence numbers, with the
+snapshot in `_meta["io.getmash/question-progress"]`. They are not indexing
+events. A notification timeout stops notifications, not the admitted tool
+call; the final tool result remains authoritative. Caller-mode questions
+return evidence for the calling agent to write from, so their progress shows
+steps and estimates, without claiming to stream that agent's later prose.
+
+The report's `/api/insights/documents/question/stream` POST uses the same
+answer handler as its JSON route, behind the same origin and consent checks.
+SSE events are `progress` replacement snapshots, then `done` with the complete
+answer and report revision, or `failed`, which clears provisional content.
+The response owns the work and drops it on disconnect; it never retries a
+request. Keeping the plan still happens only after a successful answer and
+against the revision read before execution.
+
+Mashy scopes the same sink around its `ask` lookup and sends
+`question_progress` events on its existing SSE response. The lookup's normal
+result still goes back to the outer conversation. Its later text is the final
+reply; question parts are provisional and must be cleared on a failed event
+or replaced when the outer reply arrives. Other lookups do not create a
+question sink, and neither path approves reading chats automatically.
+
 `QuestionExecutionNoHolds` deliberately omits outstanding reservations from
 admission and must violate `WithinBudget`. `QuestionExecutionNoInputs` starts
 a dependent job before its inputs finish and must violate `InputsFinished`.

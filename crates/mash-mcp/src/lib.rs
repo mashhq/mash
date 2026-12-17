@@ -162,21 +162,6 @@ impl Mash {
         .unwrap_or_else(|_| CallToolResult::error(vec![ContentBlock::text("tool worker failed")]))
     }
 
-    async fn perform_streamed(
-        &self,
-        operation: Operation,
-        context: rmcp::service::RequestContext<rmcp::RoleServer>,
-    ) -> CallToolResult {
-        let Some(token) = context.meta.get_progress_token() else {
-            return self.perform(operation).await;
-        };
-        notify::with_progress(&context, token, async {
-            crate::progress::phase(crate::progress::Phase::WaitingForIndex, 0);
-            self.perform(operation).await
-        })
-        .await
-    }
-
     async fn perform(&self, operation: Operation) -> CallToolResult {
         tool_result(self.perform_response(operation).await)
     }

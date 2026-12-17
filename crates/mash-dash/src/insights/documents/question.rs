@@ -18,6 +18,8 @@ use mash_app::core::questions::{self, Answer, Plan, plan::Outcome};
 use mash_app::shared::protocol::questions::Surface;
 use std::sync::Arc;
 
+mod streaming;
+
 const PATH: &str = "/api/insights/documents/question";
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -49,7 +51,7 @@ struct Answered {
 }
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
-    router.api_route(
+    streaming::routes(router).api_route(
         PATH,
         post_with(
             handle,
@@ -68,13 +70,13 @@ async fn handle(
     let Ok(Json(request)) = input else {
         return crate::json_result(Err(AppError::usage("Invalid report question request.")));
     };
-    match answer(&state, request).await {
+    match answer(&state, request, questions::progress::Progress::default()).await {
         Ok(answered) => Json(answered).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
 }
 
-async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
+fn allowed(state: &Dash, request: &Request) -> Result<(), AppError> {
     if !state.loopback && !state.services.managed() {
         return Err(AppError::configuration(
             "Answering a report question requires a local dashboard or configured services access.",
@@ -85,6 +87,15 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
             "Confirm sending this question and what Mash finds to your configured model service.",
         ));
     }
+    Ok(())
+}
+
+async fn answer(
+    state: &Dash,
+    request: Request,
+    progress: questions::progress::Progress,
+) -> Result<Answered, AppError> {
+    allowed(state, &request)?;
     let prepared = prepare(
         state,
         ReadRequest {
@@ -115,7 +126,7 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
     let _permit = super::super::interpret::permit(state)?;
     let (configuration, assistant, token) = super::super::interpret::assistant(state).await?;
     let definition = &prepared.report.definition;
-    let found = questions::answer(
+    let found = questions::answer_with_progress(
         &configuration,
         questions::Request {
             question: section.text,
@@ -132,6 +143,7 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
             surface: Surface::Report,
             kept_at,
         },
+        progress,
     )
     .await?;
     let revision = if first && found.plan.outcome == Outcome::Answer && !found.plan.steps.is_empty()

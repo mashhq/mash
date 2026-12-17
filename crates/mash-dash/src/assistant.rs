@@ -110,11 +110,14 @@ pub(super) enum Reason {
 }
 
 /// One step of an answer, as the browser reads it.
-#[derive(Debug, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, PartialEq, serde::Serialize, schemars::JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(super) enum Event {
     /// History is being read; no text has arrived for this step yet.
     Searching,
+    QuestionProgress {
+        snapshot: Box<mash_app::core::questions::progress::Snapshot>,
+    },
     Text {
         delta: String,
     },
@@ -458,7 +461,7 @@ async fn converse(
                 refused = true;
                 "No more lookups for this question.".to_owned()
             } else {
-                lookup(state, &mut reader, &call.function).await
+                question::lookup(state, &mut reader, &call.function, events).await
             };
             messages.push(Message {
                 role: "tool",
@@ -473,25 +476,6 @@ async fn converse(
             messages.push(Message::text("user", ANSWER_NOW.to_owned()));
         }
     }
-}
-
-/// Runs one lookup, and records which one and how much it returned.
-async fn lookup(state: &Dash, reader: &mut Reader, call: &Function) -> String {
-    let started = std::time::Instant::now();
-    // Only a lookup on the list is named; the model can write anything.
-    let name = lookups::NAMES
-        .iter()
-        .find(|name| **name == call.name)
-        .copied()
-        .unwrap_or("unknown");
-    let result = lookups::run(state, reader, call).await;
-    tracing::info!(
-        name,
-        result_chars = result.chars().count(),
-        elapsed_ms = crate::progress::milliseconds(started),
-        "assistant_lookup"
-    );
-    result
 }
 
 /// A memory's short id written out in the text, where it means nothing to
@@ -709,6 +693,7 @@ fn turned_down(status: u16) -> Option<Stop> {
 mod answer;
 mod docs;
 pub(crate) mod lookups;
+mod question;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
 pub(crate) use mash_app::model::{Call, Completion, Definition, Function, Message, Tool};

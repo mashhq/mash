@@ -117,7 +117,7 @@ pub struct SavedMatch {
     pub saved_at: String,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 #[schemars(rename = "QuestionPart")]
 pub struct Part {

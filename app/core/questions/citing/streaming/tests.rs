@@ -1,4 +1,5 @@
 use super::*;
+use crate::core::questions::answer::Part;
 
 fn evidence() -> StepResult {
     super::super::tests::evidence()
@@ -16,7 +17,7 @@ fn complete_cited_part_arrives_before_the_rest_of_the_reply() {
     let first = part("The build passed.", "e1");
     reading.observe(Some("{\"parts\":["));
     reading.observe(Some(&first[..first.len() - 1]));
-    assert!(receiver.borrow().parts.is_empty());
+    assert_eq!(receiver.borrow().parts, Vec::<Part>::new());
     reading.observe(Some("}"));
     let snapshot = receiver.borrow().clone();
     assert_eq!(snapshot.parts.len(), 1);
@@ -52,7 +53,7 @@ fn unknown_handles_and_unsupported_numbers_never_reach_progress() {
         let (progress, receiver) = Progress::channel();
         let mut reading = Reading::new("What happened?", &steps, &progress);
         reading.observe(Some(&format!("{{\"parts\":[{invalid}")));
-        assert!(receiver.borrow().parts.is_empty());
+        assert_eq!(receiver.borrow().parts, Vec::<Part>::new());
         assert!(reading.failed);
     }
 }
@@ -66,12 +67,12 @@ fn correction_replaces_the_draft_and_failure_clears_all_parts() {
     reading.observe(Some(&prefix));
     assert_eq!(receiver.borrow().parts.len(), 1);
     reading.observe(Some(&format!(",{}", part("99 builds passed.", "e1"))));
-    assert!(receiver.borrow().parts.is_empty());
+    assert_eq!(receiver.borrow().parts, Vec::<Part>::new());
     reading.observe(None);
     reading.observe(Some(&prefix));
     assert_eq!(receiver.borrow().parts.len(), 1);
     reading.observe(None);
-    assert!(receiver.borrow().parts.is_empty());
+    assert_eq!(receiver.borrow().parts, Vec::<Part>::new());
 }
 
 #[test]
@@ -96,7 +97,7 @@ fn malformed_schema_trailing_text_and_oversize_responses_clear_the_draft() {
     let mut reading = Reading::new("What happened?", &steps, &progress);
     reading.observe(Some(&prefix));
     reading.observe(Some(&" ".repeat(MAX_BYTES)));
-    assert!(receiver.borrow().parts.is_empty());
+    assert_eq!(receiver.borrow().parts, Vec::<Part>::new());
     assert_eq!(reading.text, "");
 }
 
@@ -111,7 +112,7 @@ fn slow_reader_sees_the_latest_replacement_including_a_reset() {
     )));
     reading.observe(None);
     assert!(receiver.has_changed().unwrap());
-    assert!(receiver.borrow_and_update().parts.is_empty());
+    assert_eq!(receiver.borrow_and_update().parts, Vec::<Part>::new());
     progress.finish(false);
     assert_eq!(
         receiver.borrow().phase,
