@@ -108,6 +108,12 @@ chats() { mash list-chats 2> /dev/null | python3 -c 'import json, sys; print(len
 mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search did not find \"$expected\""
 echo "2 chats listed; search finds \"$expected\""
 
+if [ "$(uname -s)" = Linux ]; then
+  echo "== real native deployment rollback and admission"
+  deployment=$(cd "$(dirname "${BASH_SOURCE[0]}")/../deployment" && pwd)
+  PYTHONPATH="$deployment" PYTHONDONTWRITEBYTECODE=1 python3 -m native.check "$mash_binary" "$work" "$query" "$expected"
+fi
+
 echo "== query, which the server answers through the analytics reader role"
 if mash query --sql 'SELECT count(*) AS n FROM messages' > "$work/query.out" 2> "$work/query.err"; then
   echo "query answered: $(cut -c1-80 "$work/query.out")"

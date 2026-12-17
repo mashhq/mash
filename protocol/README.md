@@ -42,7 +42,8 @@ same lifecycle locks before durably removing the blocker. Partial-restore
 recovery still requires inspection. `deployment/native/rollout.py`, invoked by
 the canonical Ansible playbook, now orders these hooks and resolves admission
 before rollback. Its stand-in acceptance tests cover ordering and lost replies;
-real PostgreSQL/Qdrant rollout acceptance remains required.
+`just native-check` exercises database-change rollback and HTTP admission with
+real PostgreSQL, Qdrant and Mash, using only supervisor-command stand-ins.
 Completed checkpoint and backup failures recover the unchanged old service
 before candidate staging. Those paths do not change the model's candidate,
 snapshot or promotion transitions; their restart conditions are checked by

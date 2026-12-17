@@ -425,9 +425,11 @@ the backup and old pointer, finalizes, starts the previous service and restores
 the previously active supervisors. It reports the deployment as failed even
 when rollback succeeds. Stop and preparation may take longer than the health
 window; the controller never restores underneath them. An uncertain operation
-stops the workflow with its private logs retained for inspection. This path is
-implemented but still requires real PostgreSQL/Qdrant rollout acceptance before
-production use; controller stand-ins alone do not certify it.
+stops the workflow with its private logs retained for inspection. Run
+`just native-check` before production use: its disposable PostgreSQL/Qdrant
+stack exercises a candidate that changes the database and fails, verifies
+restoration of schema, history and search, then checks HTTP admission and
+successful promotion. Only supervisor commands are stand-ins.
 
 The final MCP probe checks the machine named by its authenticated connection:
 metadata and word-search artifacts must be ready, and dense artifacts must be
