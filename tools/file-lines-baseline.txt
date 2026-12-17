@@ -6,7 +6,7 @@
 774 app/remote.rs
 697 crates/mash-dash/src/assistant.rs
 1045 crates/mash-dash/src/assistant/lookups.rs
-522 crates/mash-fleet/src/inventory.rs
+521 crates/mash-fleet/src/inventory.rs
 547 crates/mash-ingest/src/opencode.rs
 626 crates/mash-mcp/src/lib.rs
 501 crates/mash-search/src/views/materialize.rs

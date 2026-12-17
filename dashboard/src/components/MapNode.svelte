@@ -1,17 +1,16 @@
 <script lang="ts">
 import ClockIcon from "phosphor-svelte/lib/ClockIcon";
 import Icon from "$lib/components/Icon.svelte";
-import { type Card, cardHealth, cardTone, tone } from "../lib/mapBand";
+import { type Card, tone } from "../lib/mapBand";
 import { publishWords, staleWords } from "../lib/serverStatus";
 import { dotTone } from "../lib/tone";
-import { type Place, placeHref } from "../lib/topology";
+import { type Place } from "../lib/topology";
 import MachineIcon from "./MachineIcon.svelte";
 import { placeIcon } from "./ServicesMap.svelte";
 import ToneIcon from "./ToneIcon.svelte";
 
 // One box on the services map: a place on the chosen machine, which links to
-// its details, or another machine, which opens that machine's own map. A
-// machine only the Mash server knows of has no map, so it is not a link.
+// its details, or a read-only history publication report for another machine.
 let {
   place,
   card,
@@ -37,11 +36,10 @@ let {
   <MachineIcon machine={card.id} size={16} />
   <span class="nt">
     <strong>{card.id}</strong>
-    {#if card.fleet}<small class="tone-{dotTone(cardTone(card))}"><ToneIcon tone={dotTone(cardTone(card))} size={12} /><span>{cardHealth(card)}</span></small>{/if}
     {#if card.reported}
       {@const stale = staleWords(card.reported, now)}
       {#if stale}<span class="pill warn stale" title={publishWords(card.reported, now)}><Icon icon={ClockIcon} size={11} />{stale}</span>{:else}<small class="pub">{publishWords(card.reported, now)}</small>{/if}
-    {:else if !card.fleet}<small>Not reported</small>{/if}
+    {:else}<small>Not reported</small>{/if}
   </span>
 {/snippet}
 
@@ -51,8 +49,6 @@ let {
     <Icon icon={Glyph} size={17} />
     <span class="nt"><strong>{place.label}</strong><small title={status} class={place.state === null ? "" : `tone-${dotTone(tone(place.state))}`}>{#if place.state !== null}<ToneIcon tone={dotTone(tone(place.state))} size={12} />{/if}<span>{status}</span></small></span>
   </a>
-{:else if card?.fleet}
-  <a class="node small {cardTone(card)}" class:spot href={placeHref(card.id)}>{@render cardBody(card)}</a>
 {:else if card}
   <div class="node small neutral" class:spot>{@render cardBody(card)}</div>
 {/if}

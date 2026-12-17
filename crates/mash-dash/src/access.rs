@@ -176,7 +176,6 @@ pub(super) fn takes_post(path: &str) -> bool {
     matches!(
         path,
         "/api/services/action"
-            | "/api/services/fleet/jobs"
             | "/api/services/settings"
             | "/api/services/assistant"
             | "/api/services/setup"

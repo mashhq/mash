@@ -117,15 +117,6 @@ export const serviceAccessOptions = queryOptions({
     return { localNode: row.local_node };
   },
 });
-/** What fleet control this dashboard offers, once service access is known. */
-export function fleetCatalogOptions(enabled: boolean) {
-  return queryOptions({
-    ...stableRead,
-    queryKey: ["fleet-catalog"],
-    enabled,
-    queryFn: ({ signal }) => fleetCatalog(signal),
-  });
-}
 export function serviceOptions(enabled: boolean) {
   return queryOptions({
     ...stableRead,
@@ -230,7 +221,7 @@ export async function serviceAction(
 const pluginTarget = "agent-plugins";
 /**
  * Starts `mash init --yes --no-index` on a machine, through the same route,
- * token and forwarding as a service action. It answers at once; the run's
+ * token and origin checks as a service action. It answers at once; the run's
  * outcome appears in that machine's service history under `requestId`.
  */
 export async function reinstallPlugin(
@@ -256,62 +247,4 @@ export function serviceRequestId(): string {
   bytes[8] = ((bytes[8] ?? 0) & 63) | 128;
   const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
-}
-
-export type FleetAction = Wire["FleetAction"];
-export interface FleetRequest {
-  id: string;
-  action: FleetAction;
-  targets: string[];
-  revision: string;
-}
-export const fleetActionLabel: Record<FleetAction, string> = {
-  status: "Check machines",
-  preflight: "Check deployment readiness",
-  deploy: "Deploy Mash",
-  sync: "Upload histories",
-  "replay-views": "Rebuild search index",
-  "watch-start": "Set up and start watchers",
-  "watch-stop": "Stop watchers",
-  "watch-status": "Check watchers",
-  "watch-logs": "Collect watcher logs",
-};
-export function parseFleetCatalog(row: Answer<"/api/services/fleet">) {
-  const revision = row.revision ?? null;
-  if (row.enabled && !revision) throw new Error("Fleet configuration revision is missing.");
-  // `services` are targets that are a Mash server on a machine; every other target is a machine.
-  return {
-    enabled: row.enabled,
-    revision,
-    actions: row.actions,
-    services: row.services,
-    // Machines whose dashboard a deploy restarts on the release it installs.
-    dashboardRestarts: row.dashboard_restarts,
-  };
-}
-export type FleetJob = ReturnType<typeof parseFleetJob>;
-export function parseFleetJob(row: Wire["Job"]) {
-  return {
-    request: row.request satisfies FleetRequest,
-    requested_at: row.requested_at,
-    completed_at: row.completed_at ?? null,
-    outcome: row.outcome,
-    targets: row.targets.map((target) => ({
-      id: target.id,
-      state: target.state,
-      detail: target.detail ?? null,
-      progress: target.progress
-        ? { progress: target.progress.progress, total: target.progress.total ?? null }
-        : null,
-    })),
-  };
-}
-async function fleetCatalog(signal: AbortSignal) {
-  return parseFleetCatalog(await get("/api/services/fleet", signal));
-}
-export async function fleetHistory(signal: AbortSignal) {
-  return (await get("/api/services/fleet/jobs", signal)).map(parseFleetJob);
-}
-export async function submitFleetJob(submitted: FleetRequest) {
-  return parseFleetJob(await post("/api/services/fleet/jobs", submitted));
 }

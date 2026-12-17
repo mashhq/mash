@@ -7,9 +7,12 @@ use clap::{Args, Parser, Subcommand, ValueEnum};
 use std::{path::PathBuf, process::ExitCode};
 
 #[derive(Parser)]
-#[command(version, about = "Manage Mash across configured machines")]
+#[command(
+    version,
+    about = "Developer fleet orchestration through tools/fleet.sh"
+)]
 struct Cli {
-    /// Shared TOML inventory used by the dashboard and fleet CLI.
+    /// Private developer TOML inventory for the fleet helper.
     #[arg(long, global = true)]
     fleet_config: Option<PathBuf>,
     #[command(subcommand)]

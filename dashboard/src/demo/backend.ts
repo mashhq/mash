@@ -13,7 +13,7 @@ import { records } from "./records";
 import { demoReferences, matches } from "./references";
 import { demoTimeZone, reflectionDemo } from "./reflection";
 import { messageMatcher, searchSnippet, terms } from "./search";
-import { firstRun, fleet, fleetJobs, machine, server, settings, status } from "./system";
+import { firstRun, machine, server, settings, status } from "./system";
 import tools from "./tools.json";
 import type { DemoChat, DemoMessage } from "./writing";
 
@@ -285,8 +285,6 @@ const reads: { readonly [P in ReadPath]: Read<P> } = {
   "/api/services/settings": settings,
   "/api/projects/choices": () => ({ pinned: [], hidden: [], editable: false }), // the demo changes nothing
   "/api/services/setup": firstRun,
-  "/api/services/fleet": fleet,
-  "/api/services/fleet/jobs": fleetJobs,
   "/api/services/operations": () => [],
   "/api/services/log": () => refuse(404, "No configured log source for this service"),
   "/api/services/installation": () => ({

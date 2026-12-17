@@ -18,7 +18,7 @@ pub(super) struct Failure {
     error: crate::ErrorBody,
 }
 
-/// `/api/services/fleet/jobs` read by GET is `getApiServicesFleetJobs`.
+/// `/api/services/operations` read by GET is `getApiServicesOperations`.
 fn operation_id(method: &str, path: &str) -> String {
     let mut id = method.to_owned();
     for word in path.split(['/', '-', '_']).filter(|word| !word.is_empty()) {

@@ -1,20 +1,12 @@
-//! The service action route and the history it leaves, on this machine or
-//! forwarded to the peer the request names.
-//!
-//! A forwarded action is trusted only when the peer echoes the exact request
-//! back; otherwise its outcome is reported as unverified rather than retried.
-//! Locally, a plugin reinstall runs from the Mash executable on disk and is
-//! remembered in memory, while a supervisor action is guarded by a durable
-//! receipt, so the history merges both, newest first.
-use super::{MachineSelection, decode, error, model, operations, plugin};
+//! Local service actions and their operation receipts.
+use super::{MachineSelection, error, model, operations, plugin};
 use axum::extract::{Query, State};
-use axum::http::{HeaderMap, StatusCode};
+use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
 use std::sync::Arc;
 
 pub(super) async fn action(
     State(state): State<Arc<super::super::Dash>>,
-    headers: HeaderMap,
     input: Result<axum::Json<operations::ActionRequest>, axum::extract::rejection::JsonRejection>,
 ) -> Response {
     let Ok(axum::Json(request)) = input else {
@@ -24,41 +16,10 @@ pub(super) async fn action(
         return error(StatusCode::BAD_REQUEST, "Invalid operation request ID");
     }
     if request.machine != state.services.local_id() {
-        if headers.contains_key("x-mash-service-forwarded") {
-            return error(StatusCode::CONFLICT, "Remote machine identity mismatch");
-        }
-        let Some(peer) = state
-            .services
-            .peers
-            .iter()
-            .find(|p| p.id == request.machine)
-        else {
-            return error(StatusCode::NOT_FOUND, "Unknown machine");
-        };
-        let mut call = state
-            .services
-            .client
-            .post(format!("{}/api/services/action", peer.url))
-            .header("x-mash-service-forwarded", "1");
-        if let Some(token) = &peer.token {
-            call = call.bearer_auth(token);
-        }
-        let result = call.json(&request).send().await;
-        return match result {
-            Ok(response) => match decode::<operations::Operation>(response).await {
-                Ok(operation) if operation.request == request => {
-                    axum::Json(operation).into_response()
-                }
-                _ => error(
-                    StatusCode::BAD_GATEWAY,
-                    "Remote action outcome could not be verified. Check operation history and status; do not retry blindly.",
-                ),
-            },
-            Err(_) => error(
-                StatusCode::BAD_GATEWAY,
-                "Remote action outcome is unknown. Check operation history and status; do not retry blindly.",
-            ),
-        };
+        return error(
+            StatusCode::NOT_FOUND,
+            "This dashboard manages only its own machine",
+        );
     }
     if request.action == model::Action::ReinstallPlugin {
         return plugin::reinstall(&state, request);
@@ -96,33 +57,13 @@ pub(super) async fn action(
 
 pub(super) async fn history(
     State(state): State<Arc<super::super::Dash>>,
-    headers: HeaderMap,
     Query(selection): Query<MachineSelection>,
 ) -> Response {
     if selection.machine != state.services.local_id() {
-        if headers.contains_key("x-mash-service-forwarded") {
-            return error(StatusCode::CONFLICT, "Remote machine identity mismatch");
-        }
-        let Some(peer) = state
-            .services
-            .peers
-            .iter()
-            .find(|p| p.id == selection.machine)
-        else {
-            return error(StatusCode::NOT_FOUND, "Unknown machine");
-        };
-        return match state
-            .services
-            .remote::<Vec<operations::Operation>>(
-                peer,
-                "/api/services/operations",
-                &[("machine", &selection.machine)],
-            )
-            .await
-        {
-            Ok(records) => axum::Json(records).into_response(),
-            Err(message) => error(StatusCode::BAD_GATEWAY, &message),
-        };
+        return error(
+            StatusCode::NOT_FOUND,
+            "This dashboard manages only its own machine",
+        );
     }
     let mut records = state.services.plugin_runs.history();
     if let Some(directory) = state.services.directory.clone() {

@@ -217,7 +217,6 @@
   --tile-machines: transparent;
   --tile-projects: transparent;
   --tile-services: transparent;
-  --tile-fleet: transparent;
   --tile-icon: #b3ac9f;
   /* Agents: each agent's tile colour; the logo on it is white, or dark on a light tile. */
   --agent-tile-bg: #23211d;

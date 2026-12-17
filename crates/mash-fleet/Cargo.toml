@@ -2,7 +2,8 @@
 name = "mash-fleet"
 version = "0.2.0"
 edition = "2024"
-description = "Mash fleet management through Ansible and MCP"
+description = "Developer fleet orchestration through tools/fleet.sh"
+publish = false
 autobins = false
 license = "MIT OR Apache-2.0"
 
@@ -16,7 +17,6 @@ rmcp = { version = "3.4.0", default-features = false, features = ["client", "tra
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "sync", "time"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-schemars = "1.2"
 toml = "1.1"
 blake3 = "1.8.5"
 tempfile = "3.27.0"

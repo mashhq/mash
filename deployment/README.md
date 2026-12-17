@@ -1,23 +1,22 @@
-# Mash fleet deployment
+# Developer fleet deployment
 
 Start the history service with the [Docker Compose stack](compose/README.md).
 It runs Mash, PostgreSQL and Qdrant with separate credentials,
-health checks and persistent volumes. Fleet operations manage the clients that
-upload history and the explicitly configured server targets.
+health checks and persistent volumes. The developer fleet tools manage the
+clients that upload history and the explicitly configured server targets.
 
 Ansible owns fleet selection, platform builds, API-first installation, required
 service updates and readiness checks. `mash-fleet` is the Rust command-line
 entry point; its internal MCP probe checks installed history and performs
 explicitly requested refreshes. It delegates orchestration to these playbooks.
 
-For dashboard fleet controls, use the canonical private TOML inventory shown in
-[fleet.example.toml](fleet.example.toml). Pass it to both
-`mash-fleet --fleet-config /private/mash-fleet.toml status --all` and
-`mash dash --fleet-config /private/mash-fleet.toml`. The runner generates its
-Ansible JSON inventory from that file; do not maintain a second YAML inventory
-for the same setup. The legacy YAML workflow below remains available separately.
-See [dashboard fleet management](../docs/services.md#manage-the-fleet-from-one-inventory)
-for peer setup, authentication, confirmations, and job recovery.
+The developer controller uses the canonical private TOML inventory shown in
+[fleet.example.toml](fleet.example.toml), passed with
+`mash-fleet --fleet-config /private/mash-fleet.toml status --all`. The runner
+generates its Ansible JSON inventory from that file; do not maintain a second
+YAML inventory for the same setup. The YAML workflow below remains available
+separately. The dashboard's services configuration controls only the computer
+where it runs; developer fleet operations stay in these command-line tools.
 
 In the TOML inventory every `[[machines]]` entry is a computer. A shared server
 is declared as one of its machine's `[[machines.services]]` (`kind = "server"`);
@@ -259,7 +258,7 @@ mash_artifacts:
 The controller needs `gh`, signed in with access to the repository. The
 artifacts hold `mash` and `mash-server` only: after changing the `mash-fleet`
 crate, rebuild the controller's probe with `cargo build --release -p mash-fleet`.
-The typed TOML inventory used by `mash-fleet` and the dashboard has no
+The typed TOML inventory used by the developer `mash-fleet` controller has no
 `artifacts` table yet, so deployments started there still compile.
 
 After a history machine's install and readiness check, the deployment looks

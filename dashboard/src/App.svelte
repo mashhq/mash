@@ -8,7 +8,6 @@ import BrowseTiles from "./components/BrowseTiles.svelte";
 import ChatTracePage from "./components/ChatTracePage.svelte";
 import Console from "./components/Console.svelte";
 import ContextMenu from "./components/ContextMenu.svelte";
-import Fleet from "./components/Fleet.svelte";
 import GraphExplorer from "./components/GraphExplorer.svelte";
 import History from "./components/History.svelte";
 import Insights from "./components/Insights.svelte";
@@ -126,7 +125,6 @@ $effect(() => {
 const narrow = $derived(
   route.page === "record" ||
     route.page === "review" ||
-    (route.page === "fleet" && !!route.action) ||
     (route.page === "services" && new URLSearchParams(route.params).has("service")),
 );
 let railOpen = $state(false);
@@ -266,8 +264,6 @@ function skip(event: MouseEvent): void {
         {/key}
       {:else if route.page === "services"}
         <ServicesView params={route.params} />
-      {:else if route.page === "fleet"}
-        <Fleet action={route.action} />
       {:else if route.page === "console"}
         <Console />
       {:else if route.page === "settings"}

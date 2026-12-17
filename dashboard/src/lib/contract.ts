@@ -1050,7 +1050,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** This machine and its configured peers, with their services. */
+        /** This machine and its services. */
         get: operations["getApiServices"];
         put?: never;
         post?: never;
@@ -1105,41 +1105,6 @@ export interface paths {
         put?: never;
         /** Point Mashy at a model service and save its API key on this machine. */
         post: operations["postApiServicesAssistant"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/services/fleet": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** The fleet actions this dashboard may submit. */
-        get: operations["getApiServicesFleet"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/services/fleet/jobs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Recent fleet jobs. */
-        get: operations["getApiServicesFleetJobs"];
-        put?: never;
-        /** Submit one fleet action. */
-        post: operations["postApiServicesFleetJobs"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2290,10 +2255,6 @@ export interface components {
         AutomationKind: "agents_md_rule" | "skill" | "hook" | "script" | "memory";
         /** @enum {string} */
         Availability: "not_uploaded" | "retained" | "missing" | "not_allowed" | "too_large" | "invalid" | "external";
-        AvailableAction: {
-            action: components["schemas"]["FleetAction"];
-            targets: string[];
-        };
         BackgroundAnnotation: {
             /** Format: uint64 */
             active: number;
@@ -2587,18 +2548,6 @@ export interface components {
             total: number;
         };
         Catalog: {
-            actions: components["schemas"]["AvailableAction"][];
-            /**
-             * @description Machines whose running dashboard a deploy restarts on the release it
-             *     installed, so it answers for that release once the job is done.
-             */
-            dashboard_restarts: string[];
-            enabled: boolean;
-            revision?: string | null;
-            /** @description Targets not listed here are machines. */
-            services: components["schemas"]["ServerTarget"][];
-        };
-        Catalog2: {
             chats: components["schemas"]["Chat2"][];
             sources: components["schemas"]["Source2"][];
             truncated: boolean;
@@ -4159,8 +4108,6 @@ export interface components {
             icon?: components["schemas"]["TopicIcon"] | null;
             title: string;
         };
-        /** @enum {string} */
-        FleetAction: "status" | "preflight" | "deploy" | "sync" | "replay-views" | "watch-start" | "watch-stop" | "watch-status" | "watch-logs";
         Focus: {
             description: string;
             /** Format: double */
@@ -4678,23 +4625,6 @@ export interface components {
             chats: number;
             /** Format: uint64 */
             count: number;
-        };
-        Job: {
-            /** Format: uint64 */
-            completed_at?: number | null;
-            outcome: components["schemas"]["JobOutcome"];
-            request: components["schemas"]["JobRequest"];
-            /** Format: uint64 */
-            requested_at: number;
-            targets: components["schemas"]["Target"][];
-        };
-        /** @enum {string} */
-        JobOutcome: "running" | "succeeded" | "partial" | "failed" | "unknown";
-        JobRequest: {
-            action: components["schemas"]["FleetAction"];
-            id: string;
-            revision: string;
-            targets: string[];
         };
         /** @description A new join string, shown once. */
         JoinAnswer: {
@@ -5320,12 +5250,6 @@ export interface components {
             /** @description A filename inside this exporter's inbox, never source text or a full path. */
             file: string;
             reason: string;
-        };
-        Progress: {
-            /** Format: double */
-            progress: number;
-            /** Format: double */
-            total?: number | null;
         };
         /** @description One of the period's largest repositories, with its own habits' facts. */
         Project: {
@@ -7243,12 +7167,6 @@ export interface components {
             state: components["schemas"]["ConnectionState"];
             url: string;
         };
-        /** @description A Mash server target managed on one machine. */
-        ServerTarget: {
-            id: string;
-            machine: string;
-            name: string;
-        };
         /** @description The Mash server as this machine sees it. */
         ServerView: {
             /** @description An admin key is saved on this machine. */
@@ -7635,19 +7553,6 @@ export interface components {
             description: string;
             name: string;
         };
-        Target: {
-            /**
-             * @description One line on what the operation found or why it failed. These are the
-             *     fixed sentences the probe and playbooks write, never command output.
-             * @default null
-             */
-            detail: string | null;
-            id: string;
-            progress?: components["schemas"]["Progress"] | null;
-            state: components["schemas"]["TargetState"];
-        };
-        /** @enum {string} */
-        TargetState: "waiting" | "running" | "succeeded" | "failed" | "skipped" | "unknown";
         /** @enum {string} */
         TermAggregation: "support_weighted_stored_terms";
         /** @enum {string} */
@@ -9297,7 +9202,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Catalog2"];
+                    "application/json": components["schemas"]["Catalog"];
                 };
             };
             /** @description What a failed request answers with, whatever the route. */
@@ -11229,121 +11134,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    getApiServicesFleet: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Catalog"];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    getApiServicesFleetJobs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"][];
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiServicesFleetJobs: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["JobRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

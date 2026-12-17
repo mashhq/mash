@@ -14,17 +14,6 @@ pub(super) struct Configuration {
     pub token_env: Option<String>,
     #[serde(default)]
     pub services: Vec<Service>,
-    #[serde(default)]
-    pub machines: Vec<Machine>,
-}
-
-#[derive(Debug, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Machine {
-    pub id: String,
-    pub url: String,
-    #[serde(default)]
-    pub token_env: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -108,43 +97,6 @@ pub(super) fn token(name: &str) -> Result<String, AppError> {
 }
 
 impl Configuration {
-    pub(super) fn from_fleet(
-        inventory: &mash_fleet::inventory::Inventory,
-        node: Option<&str>,
-    ) -> Result<Self, AppError> {
-        let node = node.unwrap_or(&inventory.controller.node);
-        let machine = inventory
-            .machines
-            .iter()
-            .find(|machine| machine.id == node)
-            .ok_or_else(|| {
-                AppError::configuration("dashboard machine is absent from fleet inventory")
-            })?;
-        let config = Self {
-            node: node.into(),
-            token_env: machine.token_env.clone(),
-            services: machine
-                .managed_services()
-                .into_iter()
-                .map(Service::from)
-                .collect(),
-            machines: inventory
-                .machines
-                .iter()
-                .filter(|peer| node == inventory.controller.node && peer.id != node)
-                .filter_map(|peer| {
-                    peer.dashboard_url.as_ref().map(|url| Machine {
-                        id: peer.id.clone(),
-                        url: url.clone(),
-                        token_env: peer.token_env.clone(),
-                    })
-                })
-                .collect(),
-        };
-        config.validate()?;
-        Ok(config)
-    }
-
     pub fn load(path: &Path) -> Result<Self, AppError> {
         let mut text = String::new();
         std::fs::File::open(path)
@@ -167,7 +119,7 @@ impl Configuration {
                 "invalid services inventory: use unique identifiers, explicit manager units and absolute file paths",
             )
         };
-        if !identifier(&self.node) || self.services.len() > 16 || self.machines.len() > 32 {
+        if !identifier(&self.node) || self.services.len() > 16 {
             return Err(invalid());
         }
         let mut ids = HashSet::new();
@@ -190,104 +142,23 @@ impl Configuration {
                 return Err(invalid());
             }
         }
-        let mut machines = HashSet::from([self.node.as_str()]);
-        for machine in &self.machines {
-            if !identifier(&machine.id) || !machines.insert(machine.id.as_str()) {
-                return Err(invalid());
-            }
-            let url = reqwest::Url::parse(&machine.url).map_err(|_| invalid())?;
-            if !matches!(url.scheme(), "http" | "https")
-                || url.host_str().is_none()
-                || !url.username().is_empty()
-                || url.password().is_some()
-                || url.query().is_some()
-                || url.fragment().is_some()
-                || url.path() != "/"
-            {
-                return Err(invalid());
-            }
-        }
         Ok(())
     }
-}
-
-impl From<mash_fleet::inventory::Service> for Service {
-    fn from(service: mash_fleet::inventory::Service) -> Self {
-        use mash_fleet::inventory::{Manager as FleetManager, ServiceKind};
-        Self {
-            #[cfg(test)]
-            interrupt_after_command: false,
-            id: service.id,
-            name: service.name,
-            kind: match service.kind {
-                ServiceKind::Watcher => Kind::Watcher,
-                ServiceKind::Qdrant => Kind::Qdrant,
-                ServiceKind::Server => Kind::Server,
-                ServiceKind::Dashboard => Kind::Dashboard,
-            },
-            manager: match service.manager {
-                FleetManager::SystemdUser => Manager::SystemdUser,
-                FleetManager::SystemdSystem => Manager::SystemdSystem,
-                FleetManager::Launchd => Manager::Launchd,
-                FleetManager::WindowsService => Manager::WindowsService,
-                FleetManager::WindowsTask => Manager::WindowsTask,
-            },
-            unit: service.unit,
-            plist: service.plist,
-            log: service.log,
-            allow_control: service.allow_control,
-        }
-    }
-}
-
-#[cfg(test)]
-#[test]
-fn fleet_projection_shares_watcher_identity_and_limits_peer_credentials() {
-    // The example describes Linux and macOS machines, and a dashboard projects
-    // only the machine it runs on, whose paths must be absolute on its host. On
-    // a Windows test host, the same machines are given drive-absolute paths.
-    let host = |path: &str| {
-        if cfg!(windows) {
-            format!("C:{path}")
-        } else {
-            path.to_owned()
-        }
-    };
-    let example = include_str!("../../../../deployment/fleet.example.toml");
-    let example = if cfg!(windows) {
-        example.replace("\"/", "\"C:/")
-    } else {
-        example.to_owned()
-    };
-    let inventory: mash_fleet::inventory::Inventory = toml::from_str(&example).unwrap();
-    let controller = Configuration::from_fleet(&inventory, None).unwrap();
-    assert_eq!(controller.node, "workstation");
-    assert_eq!(controller.machines.len(), 1);
-    assert_eq!(controller.machines[0].id, "macbook");
-    // The shared server is one of the controller's services, beside its watcher.
-    assert_eq!(controller.services[0].unit, "mash-shared.service");
-    assert_eq!(controller.services[1].unit, "mash-index-watch.service");
-    let peer = Configuration::from_fleet(&inventory, Some("macbook")).unwrap();
-    assert!(peer.machines.is_empty());
-    assert_eq!(
-        peer.token_env.as_deref(),
-        Some("MASH_MACBOOK_SERVICES_TOKEN")
-    );
-    // Its declared dashboard comes first, then the fleet-owned watcher.
-    assert_eq!(peer.services[0].unit, "dev.mash.dash");
-    assert_eq!(peer.services[1].unit, "dev.mash.index-watch");
-    assert_eq!(
-        peer.services[1].plist.as_deref(),
-        Some(Path::new(&host(
-            "/Users/operator/Library/LaunchAgents/dev.mash.index-watch.plist"
-        )))
-    );
-    assert!(Configuration::from_fleet(&inventory, Some("missing")).is_err());
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn services_inventory_rejects_peer_configuration() {
+        assert!(
+            toml::from_str::<Configuration>(
+                "node = 'local'\n[[machines]]\nid='other'\nurl='http://127.0.0.1:8790'\n"
+            )
+            .is_err()
+        );
+    }
 
     #[test]
     fn services_inventory_allows_missing_authentication_tokens() {

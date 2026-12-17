@@ -76,12 +76,13 @@ field an older client refuses). Raise the number only to branch on it; see
 Embedding uses the fastest engine available: Core ML inside Mash on Apple
 Silicon and DirectML inside Mash on a Windows GPU (the defaults there;
 DirectML falls back to the CPU before indexing starts when no usable GPU is
-found, and `[embeddings] accelerated = false` turns it off), a configured GPU
+found, and `[embeddings] accelerated = false` turns it off), a configured remote
 worker elsewhere, and the CPU last. Reranking defaults to the CPU everywhere,
 with a remote worker when configured. The Core ML and DirectML reranking
-workers and the NVIDIA workers in `deployment/` are experimental and off unless
-configured: say so wherever they are documented, and do not make them a
-default.
+workers are experimental and off unless configured: say so wherever they are
+documented, and do not make them a default. Mash does not ship CUDA embedding
+or reranking workers, their containers or their dependency stacks. Keep the
+CPU, Core ML and DirectML paths and their typed inference contracts.
 `mash-server --reranking-worker ADDRESS` serves the reranking worker contract
 (`deployment/reranking/openapi.json`) on loopback instead of the history service:
 Core ML on Apple Silicon, DirectML on a Windows GPU, CPU elsewhere. GPU
@@ -230,6 +231,12 @@ this to another agent.
   on a period; measures, SQL, themes, clusters and saved reports are the
   evidence behind it (the tabs after it in the dashboard), and agents keep the
   question-answering tools (`/mash:analyze`, `query_analytics`).
+  The Insights migration (`mash-477u`) moves its implementation into the Rust
+  service and removes both its Python runtime and its Python SDK. Do not keep
+  `from mash import insights` as another client API. The independent history
+  exporter SDK stays. Preserve the underlying analytical behavior and migrate
+  saved reports and paid work. The Python runtime rules below describe the
+  current implementation and apply only until that cutover.
   Mash Insights uses PostgreSQL analytical queries and the Python SDK in
   `insights/`, installed as `mash-insights` and imported with `from mash import insights`.
   PostgreSQL analytical queries execute through the service over versioned
@@ -388,17 +395,18 @@ appropriate guide linked from `docs/README.md`.
 
 ## Dashboard front end
 
+Fleet management is developer tooling only: keep the canonical
+`tools/fleet.sh` Ansible workflow and its private inventory under development
+tooling. Do not ship fleet configuration, multi-machine controls or fleet API
+routes in the product or dashboard. Keep single-computer service setup,
+start/stop, status/doctor and local service management.
+
 Service management uses `mash dash --services-config PATH` with strict TOML,
-an explicit machine/service allowlist and bearer authentication. Permit only
+an explicit local service allowlist and bearer authentication. Permit only
 configured OS-supervisor targets; never accept command strings from browsers,
 control agent-owned MCPs or mutate canonical history through supervisor routes.
-Opt-in dashboard fleet operations use `--fleet-config` and the same private
-typed inventory as `mash-fleet`. Only the configured controller can submit
-allowlisted actions against explicit machine IDs. Fleet watcher start may
-install its configured user supervisor job through the existing Ansible
-workflow. Persist revision-bound request receipts before launching work,
-never resubmit an ambiguous request, and keep command output and credentials
-on the controller. Peer dashboards expose their local services only.
+Persist revision-bound request receipts before launching work, never resubmit
+an ambiguous request, and keep command output and credentials server-side.
 The settings page may rewrite only the node configuration's typed, offered
 fields (indexed agents, history range, memory capture, credential
 masking, Insights' home time zone as a validated IANA name, and the

@@ -424,7 +424,7 @@ and the crates under `crates/`. These default commands cover all of them.
 | Crate | Holds | Depends on |
 | --- | --- | --- |
 | `mash-query` | Pure query validation and literal matching | nothing of ours |
-| `mash-fleet` | Fleet CLI and readiness probe | nothing of ours |
+| `mash-fleet` | Developer fleet CLI and readiness probe | nothing of ours |
 | `mash-model` | Vocabulary every layer shares: roles, providers, tool activity, attachments, credential masking, platform helpers, the typed error | nothing of ours |
 | `mash-ingest` | The provider-independent chat model and the native history adapters: discovery, parsing, reconciliation inputs. Never opens the index | `mash-model` |
 | `mash-storage` | Common memory models and the search filter, result and catalog types shared by the layers above | `mash-query`, `mash-model`, `mash-ingest` |
@@ -436,7 +436,7 @@ and the crates under `crates/`. These default commands cover all of them.
 | `mash-app` (`app/`) | The application library: the indexing pipeline, the typed core the CLI, MCP and dashboard call, watching, runtime leases and service setup | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-llm`, `mash-host` |
 | `mash-server` | The authenticated HTTP service and its program's process arguments (`cli`), typed routes, authorization, native ingestion, annotation, topics and the model gateway | `mash-model`, `mash-ingest`, `mash-storage`, `mash-search`, `mash-protocol`, `mash-history`, `mash-llm` |
 | `mash-mcp` | The stdio MCP server, its tool contract, the dashboard's console and the generated history skill | `mash-app`, `mash-model`, `mash-ingest` |
-| `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-fleet`, `mash-model`, `mash-ingest` |
+| `mash-dash` | The local web dashboard served by `mash dash`, and the build script that embeds its front end | `mash-app`, `mash-mcp`, `mash-model`, `mash-ingest` |
 | `mash-cli` (`cli/`) | The `mash` command line: argument parsing and output | `mash-app`, `mash-mcp`, `mash-dash`, `mash-model` |
 | `mash-integration` | Tests only, no library code: native ingestion, tracing and the synthetic relevance matrix through `mash-app`'s core against a real Mash server | (tests) `mash-app`, `mash-server`, `mash-model`, `mash-ingest`, `mash-protocol`, `mash-search` |
 | `mash` (the root; `build.rs`, `cli/main.rs`, `cli/server_main.rs`, `cli/tests/`) | Both executables, `mash` a few lines over `mash-cli` and `mash-server` a few lines over `mash-server`'s own process arguments (`cli.rs` there), the commit stamped into them, the Windows delay-load hook, and the CLI contract tests. Each program links only its own crate, so `mash` has no service or SQLx in it | `mash-cli`, `mash-server`, `mash-model` |
@@ -1270,7 +1270,8 @@ them:
 | The dashboard | `mash-dash`, `mash-cli`, `mash` |
 | `mash-cli` | `mash-cli`, `mash` |
 | `mash-server` | `mash-server`, `mash-cli`, `mash` |
-| `mash-mcp` or `mash-fleet` | That crate, `mash-dash`, `mash-cli`, `mash` |
+| `mash-mcp` | That crate, `mash-dash`, `mash-cli`, `mash` |
+| `mash-fleet` | The standalone developer controller |
 | `mash-app` | `mash-app`, `mash-mcp`, `mash-server`, `mash-dash`, `mash-cli`, `mash` |
 | A crate near the bottom (`mash-model`, `mash-ingest`, `mash-query`, `mash-storage`) | Nearly every crate of ours; no dependency |
 | `Cargo.lock` | The changed dependencies and every crate of ours |

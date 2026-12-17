@@ -1,32 +1,24 @@
-// The services map's top band: the Mash server and the other machines.
-//
-// A machine card comes from this dashboard's own service checks (its health,
-// and a map to open), from the Mash server's report (when it published), or
-// from both. Health is said only where this dashboard checked it; when it
-// published, only where the server reported it. Nothing is inferred.
+// Other machines in the local services map come only from the history server report.
 import type { ServerMachine, ServerReport } from "./serverStatus";
 import { publishWords, reported } from "./serverStatus";
-import { type Machine, machineState, type ServiceState, stateLabel } from "./services.svelte";
+import type { ServiceState } from "./services.svelte";
 
 /** A machine in the band. */
 export interface Card {
   readonly id: string;
-  /** This dashboard's check of it; without one there is no map to open. */
-  readonly fleet: Machine | undefined;
   /** The Mash server's report of it. */
   readonly reported: ServerMachine | undefined;
 }
 
-/** Every machine but the one whose map is open, from either source, by name. */
-export function bandCards(others: readonly Machine[], report: ServerReport, open: string): Card[] {
-  const ids = new Set(others.map((machine) => machine.id));
+/** Server-reported machines other than this computer, ordered by name. */
+export function bandCards(report: ServerReport, open: string): Card[] {
+  const ids = new Set<string>();
   if (report.kind === "reported")
     for (const machine of report.machines) if (machine.id !== open) ids.add(machine.id);
   return [...ids]
     .sort((a, b) => a.localeCompare(b))
     .map((name) => ({
       id: name,
-      fleet: others.find((machine) => machine.id === name),
       reported: reported(report, name),
     }));
 }
@@ -53,22 +45,9 @@ export function tone(state: ServiceState | null): string {
   return "warn";
 }
 
-export function cardTone(card: Card): string {
-  if (!card.fleet) return "neutral";
-  return card.fleet.reachable ? tone(machineState(card.fleet)) : "unknown";
-}
-
-/** Its health where this dashboard checks it; empty otherwise. */
-export function cardHealth(card: Card): string {
-  if (!card.fleet) return "";
-  return card.fleet.reachable ? stateLabel[machineState(card.fleet)] : "Did not answer";
-}
-
-/** A card publishes into the server when the server says it published, or,
- * without a report of it, when this dashboard sees a server service on it. */
+/** Only the history server can attest publication by another computer. */
 export function publishes(card: Card): boolean {
-  if (card.reported) return card.reported.publishedAt !== null && !card.reported.removed;
-  return !!card.fleet?.reachable && card.fleet.services.some((entry) => entry.kind === "server");
+  return !!card.reported && card.reported.publishedAt !== null && !card.reported.removed;
 }
 
 /** "publishes · 12m ago" for the open machine's own connection to the server. */

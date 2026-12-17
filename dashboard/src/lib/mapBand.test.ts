@@ -1,23 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { bandCards, bandWords, cardHealth, cardTone, publishes, publishVerb } from "./mapBand";
+import { bandCards, bandWords, publishes, publishVerb } from "./mapBand";
 import type { Machine as SharedMachine } from "./server";
 import { serverReport } from "./serverStatus";
-import type { Machine, Service } from "./services.svelte";
 
 const NOW = 1_800_000_000;
-const sharedService = { id: "shared-server", kind: "server", state: "healthy" } as Service;
-const fleetMachine = (
-  id: string,
-  reachable = true,
-  services: Service[] = [sharedService],
-): Machine => ({
-  id,
-  platform: "linux",
-  checked_at: 1,
-  reachable,
-  services: reachable ? services : [],
-  warnings: [],
-});
 const joined = (node: string, uploadedAgo?: number): SharedMachine =>
   ({
     group_id: "harbor",
@@ -57,37 +43,12 @@ function card(cards: ReturnType<typeof bandCards>, id: string) {
 }
 
 describe("the services map's shared band", () => {
-  it("joins this dashboard's machines with the server's, leaving out the open one", () => {
-    const cards = bandCards(
-      [fleetMachine("workstation"), fleetMachine("build-box", false)],
-      report,
-      "laptop",
-    );
-    expect(cards.map((card) => card.id)).toEqual(["build-box", "studio", "workstation"]);
-    const buildBox = card(cards, "build-box");
-    const studio = card(cards, "studio");
-    const workstation = card(cards, "workstation");
-    // Health only where this dashboard checked; publishing only where the server reported.
-    expect(cardHealth(workstation)).toBe("Healthy");
-    expect(cardHealth(buildBox)).toBe("Did not answer");
-    expect(cardTone(buildBox)).toBe("unknown");
-    expect(cardHealth(studio)).toBe("");
-    expect(cardTone(studio)).toBe("neutral");
-    expect(studio.fleet).toBeUndefined();
-  });
-
-  it("draws a machine's connection to the server only when it uploaded", () => {
-    const cards = bandCards([fleetMachine("workstation")], report, "laptop");
+  it("shows server-reported publication without remote service controls", () => {
+    const cards = bandCards(report, "laptop");
+    expect(cards.map((entry) => entry.id)).toEqual(["studio", "workstation"]);
     expect(publishes(card(cards, "workstation"))).toBe(true);
-    // The server knows studio, but it never uploaded.
     expect(publishes(card(cards, "studio"))).toBe(false);
-    // Without a report, a reachable machine with a shared-server service counts.
-    const unreported = bandCards(
-      [fleetMachine("a"), fleetMachine("b", true, [])],
-      { kind: "none" },
-      "laptop",
-    );
-    expect(unreported.map(publishes)).toEqual([true, false]);
+    expect(bandCards({ kind: "none" }, "laptop")).toEqual([]);
   });
 
   it("says what it knows of the server and of this machine's last upload", () => {

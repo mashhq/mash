@@ -111,9 +111,9 @@ The left rail is the way around. On a phone it opens from the menu button.
 - **graph:** the links Mash keeps between projects, chats, topics, choices,
   files and memories, grown from one of them a step at a time. See
   [Explore links](#explore-links).
-- **services** and **fleet manager:** process and database checks, each
-  machine's agent setup, and fleet actions. The fleet manager appears only
-  where fleet control is set up. See [services](services.md).
+- **services:** process and database checks, agent setup, and explicitly
+  configured service controls for the computer running the dashboard.
+  See [services](services.md).
 - **tool explorer:** every tool your agents can call on Mash, with its
   parameters. Run a read-only tool to see the reply as an agent receives it.
   Tools that change data are listed but cannot be run here.

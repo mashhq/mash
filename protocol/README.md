@@ -594,27 +594,6 @@ specified. It does not establish power-loss durability or the freshness of a ser
 edits, delayed refresh after deletion, interruption before replacement, and
 definition-only persistence.
 
-### Fleet jobs
-
-`FleetJobs` covers dashboard fleet admission in
-`crates/mash-fleet/src/jobs.rs`. `Reserve` is create-new request-directory
-admission and acquisition of its worker lock. `Record` is the atomic receipt
-publication after file sync, followed by directory sync on Unix. `Launch` is
-the single awaited subprocess launch; `ChildExit` is its exit, and `Finish`
-is publication of a completed result. `LoseOwner` covers worker interruption
-or timeout: the child may keep running, and the retained directory prevents
-another admission using that ID. An incomplete reservation fails closed;
-it does not authorize retry. Repeated IDs and browser disconnects stutter.
-Different IDs remain different operations. The model does not establish
-exclusion between distinct requests, supervisor readiness, command success,
-or power-loss durability. Preparation failure and uncertain results are
-conservatively represented by loss of ownership without a successful result.
-It checks receipt-before-launch and at-most-once submission for two IDs; the
-missing-receipt variant must violate `LaunchRecorded`. Rust regressions cover
-simultaneous admission, lost workers, corrupt receipts, request binding,
-and refusing to report success without per-machine evidence. External
-subprocess effects after loss of ownership are deliberately permitted.
-
 ### Supervisor actions
 
 `WatcherShutdown` refines the completed `StopWatcher` boundary in
@@ -1001,6 +980,7 @@ replacement contracts remain explicit in the current suite.
 
 | Retired models | Current boundary |
 | --- | --- |
+| `FleetJobs` | Dashboard fleet requests and their unused job-admission API were removed. Developer orchestration stays in `tools/fleet.sh` and `mash-fleet`; local supervisor action receipts remain covered by `ServiceControl`. |
 | `Publication`, `BackfillOrdering`, `BackfillReceipts`, `BackfillTarget`, `SyncTransfer`, `ProgressiveBackfill` | `SourceIngestion` and `RejectedSourceDelivery` cover the sealed source queue, machine-scoped sequence and atomic receipts. `SourceCoverage` covers completed scan scope. |
 | `NativeSilver` | `SourceIngestion` and `IngestionForgetting` cover digest-bound retries, commit visibility and tombstone dominance. |
 | `RetryViews` | `SourceIngestionChangedRetry` rejects altered retries. `ServiceViewsLostDeletion` checks retained canonical membership before certification. |

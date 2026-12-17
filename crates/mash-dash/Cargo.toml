@@ -9,7 +9,6 @@ build = "build.rs"
 
 [dependencies]
 mash-app = { path = "../../app" }
-mash-fleet = { path = "../mash-fleet" }
 mash-mcp = { path = "../mash-mcp" }
 mash-model = { path = "../mash-model" }
 mash-ingest = { path = "../mash-ingest" }

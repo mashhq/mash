@@ -1,4 +1,4 @@
-//! One private, typed inventory for deployment and dashboard service access.
+//! The private developer inventory for Ansible deployment.
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::io::Read;
@@ -27,9 +27,8 @@ pub struct Controller {
     pub allow_actions: Vec<Action>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "kebab-case")]
-#[schemars(rename = "FleetAction")]
 pub enum Action {
     Status,
     Preflight,

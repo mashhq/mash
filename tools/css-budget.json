@@ -10,9 +10,9 @@
   },
   "files": {
     "dashboard/src/components/reading.css": 360,
-    "dashboard/src/kit.css": 1197,
+    "dashboard/src/kit.css": 1147,
     "dashboard/src/semantics.css": 192,
-    "dashboard/src/terminal.css": 4284,
+    "dashboard/src/terminal.css": 4186,
     "site/src/styles/custom.css": 461,
     "site/src/styles/docs.css": 852,
     "site/src/styles/theme.css": 227,

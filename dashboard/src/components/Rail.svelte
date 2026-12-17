@@ -22,7 +22,6 @@ import PushPinIcon from "phosphor-svelte/lib/PushPinIcon";
 import RobotIcon from "phosphor-svelte/lib/RobotIcon";
 import SquaresFourIcon from "phosphor-svelte/lib/SquaresFourIcon";
 import UploadSimpleIcon from "phosphor-svelte/lib/UploadSimpleIcon";
-import WrenchIcon from "phosphor-svelte/lib/WrenchIcon";
 import XIcon from "phosphor-svelte/lib/XIcon";
 import Icon from "$lib/components/Icon.svelte";
 import { asset } from "../lib/asset";
@@ -33,7 +32,6 @@ import { catalogOptions } from "../lib/queries";
 import { queueCountOptions } from "../lib/reviewQueue";
 import { projectHref, router } from "../lib/route.svelte";
 import { createScoped } from "../lib/scoped.svelte";
-import { fleetCatalogOptions, serviceAccessOptions } from "../lib/services.svelte";
 import { toolCountOptions } from "../lib/toolCount";
 import MachineFilter from "./MachineFilter.svelte";
 import RailFoot from "./RailFoot.svelte";
@@ -92,19 +90,10 @@ const main: readonly Row[] = [
 const manage: readonly Row[] = [
   { id: "console", label: "Tools", href: "#/console", icon: PlugIcon },
   { id: "export", label: "Export", href: "#/export", icon: UploadSimpleIcon },
-  { id: "fleet", label: "Fleet manager", href: "#/fleet", icon: WrenchIcon },
 ];
 
 const route = $derived(router.current);
-// The fleet manager is offered only where fleet control is set up. Its page
-// still explains the setup to anyone who opens it directly.
-const access = createQuery(() => serviceAccessOptions);
-const fleet = createQuery(() => fleetCatalogOptions(access.data !== undefined));
-const managed = $derived(
-  manage.filter(
-    (row) => row.id !== "fleet" || fleet.data?.enabled === true || route.page === "fleet",
-  ),
-);
+const managed = manage;
 const query = $derived(
   route.page === "search" ? (new URLSearchParams(route.params).get("q") ?? "") : "",
 );

@@ -296,14 +296,8 @@ pub(super) enum Command {
         /// every visitor signs in with.
         #[arg(long, value_name = "NAME")]
         access_token_env: Option<String>,
-        /// Explicit service inventory and authentication (TOML). Enables fleet management.
+        /// Local service allowlist and authentication (TOML).
         #[arg(long, value_name = "PATH")]
         services_config: Option<PathBuf>,
-        /// Shared machine/service inventory used by mash-fleet (TOML).
-        #[arg(long, value_name = "PATH", conflicts_with = "services_config")]
-        fleet_config: Option<PathBuf>,
-        /// This dashboard's machine ID; defaults to the inventory controller.
-        #[arg(long, requires = "fleet_config")]
-        fleet_node: Option<String>,
     },
 }

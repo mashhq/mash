@@ -2964,24 +2964,6 @@
         ],
         "type": "string"
       },
-      "AvailableAction": {
-        "properties": {
-          "action": {
-            "$ref": "#/components/schemas/FleetAction"
-          },
-          "targets": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "action",
-          "targets"
-        ],
-        "type": "object"
-      },
       "BackgroundAnnotation": {
         "properties": {
           "active": {
@@ -3757,46 +3739,6 @@
         "type": "object"
       },
       "Catalog": {
-        "properties": {
-          "actions": {
-            "items": {
-              "$ref": "#/components/schemas/AvailableAction"
-            },
-            "type": "array"
-          },
-          "dashboard_restarts": {
-            "description": "Machines whose running dashboard a deploy restarts on the release it\ninstalled, so it answers for that release once the job is done.",
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          },
-          "enabled": {
-            "type": "boolean"
-          },
-          "revision": {
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "services": {
-            "description": "Targets not listed here are machines.",
-            "items": {
-              "$ref": "#/components/schemas/ServerTarget"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "enabled",
-          "actions",
-          "services",
-          "dashboard_restarts"
-        ],
-        "type": "object"
-      },
-      "Catalog2": {
         "additionalProperties": false,
         "properties": {
           "chats": {
@@ -8776,20 +8718,6 @@
         ],
         "type": "object"
       },
-      "FleetAction": {
-        "enum": [
-          "status",
-          "preflight",
-          "deploy",
-          "sync",
-          "replay-views",
-          "watch-start",
-          "watch-stop",
-          "watch-status",
-          "watch-logs"
-        ],
-        "type": "string"
-      },
       "Focus": {
         "additionalProperties": false,
         "properties": {
@@ -10396,79 +10324,6 @@
         "required": [
           "count",
           "chats"
-        ],
-        "type": "object"
-      },
-      "Job": {
-        "properties": {
-          "completed_at": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": [
-              "integer",
-              "null"
-            ]
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/JobOutcome"
-          },
-          "request": {
-            "$ref": "#/components/schemas/JobRequest"
-          },
-          "requested_at": {
-            "format": "uint64",
-            "minimum": 0,
-            "type": "integer"
-          },
-          "targets": {
-            "items": {
-              "$ref": "#/components/schemas/Target"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "request",
-          "requested_at",
-          "outcome",
-          "targets"
-        ],
-        "type": "object"
-      },
-      "JobOutcome": {
-        "enum": [
-          "running",
-          "succeeded",
-          "partial",
-          "failed",
-          "unknown"
-        ],
-        "type": "string"
-      },
-      "JobRequest": {
-        "additionalProperties": false,
-        "properties": {
-          "action": {
-            "$ref": "#/components/schemas/FleetAction"
-          },
-          "id": {
-            "type": "string"
-          },
-          "revision": {
-            "type": "string"
-          },
-          "targets": {
-            "items": {
-              "type": "string"
-            },
-            "type": "array"
-          }
-        },
-        "required": [
-          "id",
-          "action",
-          "targets",
-          "revision"
         ],
         "type": "object"
       },
@@ -12334,25 +12189,6 @@
         "required": [
           "file",
           "reason"
-        ],
-        "type": "object"
-      },
-      "Progress": {
-        "properties": {
-          "progress": {
-            "format": "double",
-            "type": "number"
-          },
-          "total": {
-            "format": "double",
-            "type": [
-              "number",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "progress"
         ],
         "type": "object"
       },
@@ -18258,26 +18094,6 @@
         ],
         "type": "object"
       },
-      "ServerTarget": {
-        "description": "A Mash server target managed on one machine.",
-        "properties": {
-          "id": {
-            "type": "string"
-          },
-          "machine": {
-            "type": "string"
-          },
-          "name": {
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "name",
-          "machine"
-        ],
-        "type": "object"
-      },
       "ServerView": {
         "description": "The Mash server as this machine sees it.",
         "properties": {
@@ -19604,50 +19420,6 @@
           "columns"
         ],
         "type": "object"
-      },
-      "Target": {
-        "properties": {
-          "detail": {
-            "default": null,
-            "description": "One line on what the operation found or why it failed. These are the\nfixed sentences the probe and playbooks write, never command output.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
-          "id": {
-            "type": "string"
-          },
-          "progress": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Progress"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "state": {
-            "$ref": "#/components/schemas/TargetState"
-          }
-        },
-        "required": [
-          "id",
-          "state"
-        ],
-        "type": "object"
-      },
-      "TargetState": {
-        "enum": [
-          "waiting",
-          "running",
-          "succeeded",
-          "failed",
-          "skipped",
-          "unknown"
-        ],
-        "type": "string"
       },
       "TermAggregation": {
         "enum": [
@@ -22571,7 +22343,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/Catalog2"
+                  "$ref": "#/components/schemas/Catalog"
                 }
               }
             },
@@ -24917,7 +24689,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "This machine and its configured peers, with their services."
+        "summary": "This machine and its services."
       }
     },
     "/api/services/access": {
@@ -25083,131 +24855,6 @@
           }
         },
         "summary": "Point Mashy at a model service and save its API key on this machine."
-      }
-    },
-    "/api/services/fleet": {
-      "get": {
-        "operationId": "getApiServicesFleet",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Catalog"
-                }
-              }
-            },
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "The fleet actions this dashboard may submit."
-      }
-    },
-    "/api/services/fleet/jobs": {
-      "get": {
-        "operationId": "getApiServicesFleetJobs",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/Job"
-                  },
-                  "type": "array"
-                }
-              }
-            },
-            "description": ""
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Recent fleet jobs."
-      },
-      "post": {
-        "operationId": "postApiServicesFleetJobs",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/JobRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Job"
-                }
-              }
-            },
-            "description": ""
-          },
-          "400": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to parse the request body as JSON"
-          },
-          "415": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Expected request with `Content-Type: application/json`"
-          },
-          "422": {
-            "content": {
-              "text/plain": {
-                "schema": {
-                  "type": "string"
-                }
-              }
-            },
-            "description": "Failed to deserialize the JSON body into the target type"
-          },
-          "default": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Failure"
-                }
-              }
-            },
-            "description": "What a failed request answers with, whatever the route."
-          }
-        },
-        "summary": "Submit one fleet action."
       }
     },
     "/api/services/installation": {

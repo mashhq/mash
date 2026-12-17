@@ -22,23 +22,17 @@ export const placeIcon: Record<PlaceId, typeof DatabaseIcon> = {
 import MapNode from "./MapNode.svelte";
 import { bandCards, bandWords, publishes, publishVerb } from "../lib/mapBand";
 import { reported, type ServerReport } from "../lib/serverStatus";
-import type { Machine } from "../lib/services.svelte";
 import ToneIcon from "./ToneIcon.svelte";
 import { type Edge, type MachineMap, type Place, placeHref, placeLabel } from "../lib/topology";
 
-// Every machine's services as one picture: the chosen machine's pipeline in
-// full, the Mash server above it, and the other machines as small cards
-// that open their own map. Each place is a link to its details. The server
-// report adds its address, its machines and when each uploaded;
-// a machine only the server knows of has a card but no map to open.
+// This computer's services, with read-only publication evidence for other
+// computers from the Mash server. Only local places link to service details.
 let {
   map,
-  others,
   selected,
   report = { kind: "none" },
 }: {
   map: MachineMap;
-  others: readonly Machine[];
   selected: string;
   report?: ServerReport;
 } = $props();
@@ -50,7 +44,7 @@ const readers = $derived((["mcp", "dashboard"] as const).filter((reader) => plac
 const serverSearch = $derived(places.get("search"));
 const now = $derived(report.kind === "reported" ? report.now : Math.floor(Date.now() / 1000));
 
-const cards = $derived(bandCards(others, report, id));
+const cards = $derived(bandCards(report, id));
 const serverSummary = $derived(bandWords(report));
 const ownPublish = $derived(reported(report, id));
 

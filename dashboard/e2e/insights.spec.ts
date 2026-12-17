@@ -194,8 +194,6 @@ async function fixture(page: Page, vegaSix = false): Promise<void> {
     if (path === "/api/setup") return route.fulfill({ status: 404 });
     if (path === "/api/chats")
       return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
-    if (path === "/api/services/fleet")
-      return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
     return route.fulfill({ json: {} });
   });
 }

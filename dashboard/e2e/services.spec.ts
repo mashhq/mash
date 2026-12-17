@@ -59,14 +59,6 @@ for (const width of [390, 1440]) {
             },
           ],
         },
-        {
-          id: "macbook",
-          platform: "unknown",
-          checked_at: 1794140000,
-          reachable: false,
-          warnings: ["Machine could not be reached"],
-          services: [],
-        },
       ],
     });
     await page.route("**/api/**", async (route) => {
@@ -150,11 +142,9 @@ for (const width of [390, 1440]) {
     await page.goto("/#/services");
     await expect(page.getByRole("heading", { name: "Services", exact: true })).toBeVisible();
     await expect(page.getByLabel("Services access token")).toHaveCount(0);
-    // The map shows the local machine in full and the others as cards.
+    // The map controls only services on this computer.
     const map = page.getByRole("region", { name: "How your services connect" });
-    await expect(map.getByRole("link", { name: /macbook.*Did not answer/ })).toBeVisible();
     const attention = page.getByRole("region", { name: "Needs attention" });
-    await expect(attention).toContainText("macbook could not be reached.");
     await expect(map.getByRole("link", { name: /Automatic indexing/ })).toBeVisible();
     // Each fault is listed with what to do about it and, where one exists, its control.
     await expect(attention).toContainText("Mash MCP · PID 10 on xenia: Running · older build.");
@@ -187,14 +177,6 @@ for (const width of [390, 1440]) {
     await page.getByRole("link", { name: "Back to services" }).click();
     await expect(page).toHaveURL(/#\/services\?machine=xenia$/);
     await expect(setup.getByText("Codex has not approved the Mash hooks")).toBeVisible();
-    // A machine's card opens its own map; its faults stay listed.
-    await map.getByRole("link", { name: /macbook/ }).click();
-    await expect(page).toHaveURL(/machine=macbook/);
-    await expect(page.getByRole("region", { name: "Needs attention" })).toContainText(
-      "macbook could not be reached.",
-    );
-    await expect(map.getByRole("link", { name: /Automatic indexing/ })).toHaveCount(0);
-    await map.getByRole("link", { name: /xenia/ }).click();
     await map.getByRole("link", { name: /Automatic indexing/ }).click();
     await page
       .getByRole("complementary", { name: "Automatic indexing details" })

@@ -1,7 +1,6 @@
 //! Optional, authenticated service inspection and allowlisted supervisor control.
 mod actions;
 mod config;
-pub(super) mod fleet_jobs;
 mod manager;
 mod model;
 mod operations;
@@ -13,7 +12,6 @@ mod tests;
 use axum::extract::{Query, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
-use futures_util::{StreamExt, stream};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -21,36 +19,17 @@ use std::sync::Arc;
 pub(super) struct Services {
     config: Option<config::Configuration>,
     token_hash: Option<blake3::Hash>,
-    peers: Vec<Peer>,
     directory: Option<PathBuf>,
-    client: reqwest::Client,
-    fleet_path: Option<PathBuf>,
     plugin_runs: plugin::Runs,
     /// Where a plugin reinstall looks for agent CLIs instead of where a
     /// shell would; only tests set it, to stand in for real agents.
     agent_path: Option<std::ffi::OsString>,
 }
 
-#[derive(Clone)]
-struct Peer {
-    id: String,
-    url: String,
-    token: Option<String>,
-}
-
 impl Services {
     pub(super) fn load(path: Option<&Path>) -> Result<Self, crate::AppError> {
         let config = path.map(config::Configuration::load).transpose()?;
         Self::configured(path, config)
-    }
-
-    pub(super) fn load_fleet(path: &Path, node: Option<&str>) -> Result<Self, crate::AppError> {
-        let inventory =
-            mash_fleet::inventory::Inventory::load(path).map_err(crate::AppError::configuration)?;
-        let config = config::Configuration::from_fleet(&inventory, node)?;
-        let mut services = Self::configured(Some(path), Some(config))?;
-        services.fleet_path = Some(path.to_path_buf());
-        Ok(services)
     }
 
     fn configured(
@@ -62,16 +41,6 @@ impl Services {
             .and_then(|c| c.token_env.as_deref())
             .map(|name| config::token(name).map(|s| blake3::hash(s.as_bytes())))
             .transpose()?;
-        let mut peers = Vec::new();
-        if let Some(config) = &config {
-            for peer in &config.machines {
-                peers.push(Peer {
-                    id: peer.id.clone(),
-                    url: peer.url.trim_end_matches('/').into(),
-                    token: peer.token_env.as_deref().map(config::token).transpose()?,
-                });
-            }
-        }
         let directory = path.map(|path| {
             let mut value = path.as_os_str().to_owned();
             value.push(".operations");
@@ -90,28 +59,16 @@ impl Services {
                     })?;
             }
         }
-        let client = reqwest::Client::builder()
-            .redirect(reqwest::redirect::Policy::none())
-            // Peers are on a private network where a live machine connects at
-            // once; a longer wait only delays the report for one that is away.
-            .connect_timeout(std::time::Duration::from_millis(1500))
-            .timeout(std::time::Duration::from_secs(45))
-            .build()
-            .map_err(|_| crate::AppError::internal("build services HTTP client"))?;
         Ok(Self {
             config,
             token_hash,
-            peers,
             directory,
-            client,
-            fleet_path: None,
             plugin_runs: plugin::Runs::default(),
             agent_path: None,
         })
     }
 
-    /// Whether service routes have a token of their own, which other
-    /// dashboards present instead of signing in.
+    /// Whether local service routes require their configured bearer token.
     pub(super) fn has_token(&self) -> bool {
         self.token_hash.is_some()
     }
@@ -136,52 +93,6 @@ impl Services {
     fn local_id(&self) -> &str {
         self.config.as_ref().map_or("local", |c| c.node.as_str())
     }
-
-    async fn remote<T: serde::de::DeserializeOwned>(
-        &self,
-        peer: &Peer,
-        path: &str,
-        query: &[(&str, &str)],
-    ) -> Result<T, String> {
-        let mut request = self
-            .client
-            .get(format!("{}{path}", peer.url))
-            .header("x-mash-service-forwarded", "1")
-            .query(query);
-        if let Some(token) = &peer.token {
-            request = request.bearer_auth(token);
-        }
-        let response = request
-            .send()
-            .await
-            .map_err(|_| "Machine could not be reached".to_owned())?;
-        decode(response).await
-    }
-}
-
-async fn decode<T: serde::de::DeserializeOwned>(
-    mut response: reqwest::Response,
-) -> Result<T, String> {
-    if !response.status().is_success() {
-        return Err(format!(
-            "Service endpoint returned HTTP {}",
-            response.status().as_u16()
-        ));
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| "Could not read service response")?
-    {
-        if bytes.len() + chunk.len() > 2_097_152 {
-            return Err("Service response exceeds its limit".into());
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    serde_json::from_slice(&bytes).map_err(|_| {
-        "Service response is incompatible; update the dashboard on that machine".into()
-    })
 }
 
 fn error(status: StatusCode, message: &str) -> Response {
@@ -211,37 +122,12 @@ pub(super) async fn local(State(state): State<Arc<super::Dash>>) -> Response {
     axum::Json(probe::local(state.services.config.as_ref(), &state.paths).await).into_response()
 }
 
-pub(super) async fn fleet(State(state): State<Arc<super::Dash>>) -> Response {
-    let local = probe::local(state.services.config.as_ref(), &state.paths);
-    let remotes = stream::iter(state.services.peers.clone())
-        .map(|peer| {
-            let state = state.clone();
-            async move {
-                match state
-                    .services
-                    .remote::<model::Machine>(&peer, "/api/services/local", &[])
-                    .await
-                {
-                    Ok(machine) if machine.id == peer.id => machine,
-                    result => model::Machine {
-                        id: peer.id.clone(),
-                        platform: "unknown".into(),
-                        checked_at: model::now(),
-                        reachable: false,
-                        services: vec![],
-                        warnings: vec![match result {
-                            Ok(_) => "Remote machine identity does not match configuration".into(),
-                            Err(message) => message,
-                        }],
-                    },
-                }
-            }
-        })
-        .buffered(32)
-        .collect::<Vec<_>>();
-    let (local, mut machines) = tokio::join!(local, remotes);
-    machines.insert(0, local);
-    axum::Json(Machines { machines }).into_response()
+pub(super) async fn machines(State(state): State<Arc<super::Dash>>) -> Response {
+    let machine = probe::local(state.services.config.as_ref(), &state.paths).await;
+    axum::Json(Machines {
+        machines: vec![machine],
+    })
+    .into_response()
 }
 
 #[derive(Deserialize, schemars::JsonSchema)]
@@ -253,36 +139,13 @@ pub(super) struct Selection {
 
 pub(super) async fn logs(
     State(state): State<Arc<super::Dash>>,
-    headers: HeaderMap,
     Query(selection): Query<Selection>,
 ) -> Response {
     if selection.machine != state.services.local_id() {
-        if headers.contains_key("x-mash-service-forwarded") {
-            return error(StatusCode::CONFLICT, "Remote machine identity mismatch");
-        }
-        let Some(peer) = state
-            .services
-            .peers
-            .iter()
-            .find(|p| p.id == selection.machine)
-        else {
-            return error(StatusCode::NOT_FOUND, "Unknown machine");
-        };
-        return match state
-            .services
-            .remote::<Log>(
-                peer,
-                "/api/services/log",
-                &[
-                    ("machine", &selection.machine),
-                    ("service", &selection.service),
-                ],
-            )
-            .await
-        {
-            Ok(log) => axum::Json(log).into_response(),
-            Err(message) => error(StatusCode::BAD_GATEWAY, &message),
-        };
+        return error(
+            StatusCode::NOT_FOUND,
+            "This dashboard manages only its own machine",
+        );
     }
     let Some(service) = state.services.config.as_ref().and_then(|c| {
         c.services
@@ -316,38 +179,18 @@ pub(super) struct MachineSelection {
     machine: String,
 }
 
-/// One machine's agent setup. A peer answers only for itself, and the
-/// inspection launches nothing: no agent command, MCP server or hook runs.
+/// This computer's agent setup. Inspection launches nothing: no agent
+/// command, MCP server or hook runs.
 pub(super) async fn installation(
     State(state): State<Arc<super::Dash>>,
-    headers: HeaderMap,
     Query(selection): Query<MachineSelection>,
 ) -> Response {
-    use crate::core::installation::{Setup, setup};
+    use crate::core::installation::setup;
     if selection.machine != state.services.local_id() {
-        if headers.contains_key("x-mash-service-forwarded") {
-            return error(StatusCode::CONFLICT, "Remote machine identity mismatch");
-        }
-        let Some(peer) = state
-            .services
-            .peers
-            .iter()
-            .find(|p| p.id == selection.machine)
-        else {
-            return error(StatusCode::NOT_FOUND, "Unknown machine");
-        };
-        return match state
-            .services
-            .remote::<Setup>(
-                peer,
-                "/api/services/installation",
-                &[("machine", &selection.machine)],
-            )
-            .await
-        {
-            Ok(setup) => axum::Json(setup).into_response(),
-            Err(message) => error(StatusCode::BAD_GATEWAY, &message),
-        };
+        return error(
+            StatusCode::NOT_FOUND,
+            "This dashboard manages only its own machine",
+        );
     }
     let paths = state.paths.clone();
     match tokio::task::spawn_blocking(move || setup(&paths)).await {
@@ -379,11 +222,8 @@ pub(super) fn routes(
         .api_route(
             "/api/services",
             get_with(
-                fleet,
-                reads::<Machines>(
-                    "/api/services",
-                    "This machine and its configured peers, with their services.",
-                ),
+                machines,
+                reads::<Machines>("/api/services", "This machine and its services."),
             ),
         )
         .api_route(
@@ -391,33 +231,6 @@ pub(super) fn routes(
             get_with(
                 local,
                 reads::<model::Machine>("/api/services/local", "This machine's services."),
-            ),
-        )
-        .api_route(
-            "/api/services/fleet",
-            get_with(
-                fleet_jobs::catalog,
-                reads::<fleet_jobs::Catalog>(
-                    "/api/services/fleet",
-                    "The fleet actions this dashboard may submit.",
-                ),
-            ),
-        )
-        .api_route(
-            "/api/services/fleet/jobs",
-            get_with(
-                fleet_jobs::history,
-                reads::<Vec<mash_fleet::jobs::Job>>(
-                    "/api/services/fleet/jobs",
-                    "Recent fleet jobs.",
-                ),
-            )
-            .post_with(
-                fleet_jobs::submit,
-                changes::<mash_fleet::jobs::Job>(
-                    "/api/services/fleet/jobs",
-                    "Submit one fleet action.",
-                ),
             ),
         )
         .api_route(

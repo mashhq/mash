@@ -32,7 +32,7 @@ const issues = $derived(machine ? serviceIssues([machine]) : []);
   <h2 class="h2"><Icon icon={HardDrivesIcon} size={15} />Services</h2>
   {#if fleet.isPending && enabled}<p class="meta" role="status">Checking services…</p>{/if}
   {#if fleet.error}<p class="meta" role="alert">{fleet.error.message}</p>{/if}
-  {#if fleet.data && !machine}<p class="meta">This machine is not in the dashboard's services configuration, so its services and agent setup are not reported.</p>{/if}
+  {#if fleet.data && !machine}<p class="meta">Open the dashboard on this computer to inspect its local services and agent setup.</p>{/if}
   {#each issues as issue (issue.id)}<IssueCard {issue} />{/each}
   {#if machine?.reachable}
     {#if !issues.length}<p class="meta mx-ok"><ToneIcon tone="ok" size={13} />Nothing needs attention.</p>{/if}

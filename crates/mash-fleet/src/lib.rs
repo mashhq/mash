@@ -1,6 +1,5 @@
-//! Shared fleet configuration and orchestration contracts for CLI and dashboard.
+//! Developer fleet configuration and orchestration for tools/fleet.sh.
 pub mod ansible;
 pub mod dashboard;
 pub mod inventory;
-pub mod jobs;
 pub mod runner;

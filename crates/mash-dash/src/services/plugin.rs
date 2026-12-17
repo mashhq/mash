@@ -3,7 +3,7 @@
 //! code inside the dashboard rather than as a command.
 //!
 //! The request arrives through the service action route, so it carries that
-//! route's token, origin and forwarding rules, and a machine only ever runs it
+//! route's token and origin rules, and a machine only ever runs it
 //! for itself. Agents are found where a shell would find them, not only on
 //! the dashboard's own PATH, which a desktop app or service manager keeps
 //! short. Setup speaks for the build running it (it judges the plugin
@@ -65,8 +65,8 @@ impl Runs {
 /// Answer a reinstall request addressed to this machine.
 pub(super) fn reinstall(state: &Arc<super::super::Dash>, request: ActionRequest) -> Response {
     // The same machines that may run first-run setup, which is `mash init`
-    // too: the machine itself, or a dashboard started with a services
-    // configuration, which is how a controller reaches its peers.
+    // too: the machine itself, or its dashboard explicitly enabled for
+    // local service management.
     if !state.loopback && !state.services.managed() {
         return super::error(
             StatusCode::FORBIDDEN,

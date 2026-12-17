@@ -65,7 +65,6 @@
       "src/components/MachineIcon.svelte"
     ],
     "services": ["src/components/ServicesView.svelte"],
-    "fleet": ["src/components/Fleet.svelte"],
     "console": ["src/components/Console.svelte"],
     "settings": ["src/components/Settings.svelte"],
     "setup": ["src/components/Setup.svelte"],
@@ -115,7 +114,6 @@
       "records",
       "chat"
     ],
-    "fleet.spec.ts": ["fleet"],
     "floating.spec.ts": ["chat", "assistant"],
     "frame.spec.ts": ["overview", "chat"],
     "highlight.spec.ts": ["chat"],
@@ -137,7 +135,6 @@
       "agents",
       "machines",
       "services",
-      "fleet",
       "console",
       "settings",
       "records",

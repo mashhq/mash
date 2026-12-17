@@ -19,8 +19,6 @@ export type Route =
   | { readonly page: "machines" }
   | { readonly page: "machine"; readonly id: string }
   | { readonly page: "services"; readonly params: string }
-  /** An empty action is the list of fleet actions. */
-  | { readonly page: "fleet"; readonly action: string }
   | { readonly page: "console" }
   /** A section, such as "assistant", is scrolled into view. */
   | { readonly page: "settings"; readonly section?: string }
@@ -59,7 +57,6 @@ const plain = {
   "#/settings": { page: "settings" },
   "#/setup": { page: "setup" },
   "#/quick": { page: "quick" },
-  "#/fleet": { page: "fleet", action: "" },
   "#/records/review": { page: "review" },
   // Earlier dashboards linked these; they now live on other pages.
   "#/status": { page: "services", params: "" },
@@ -101,8 +98,6 @@ export function parseRoute(address: string): Route {
     if (agent) return { page: "agent", agent };
     const machine = segment(hash, "#/machine/");
     if (machine) return { page: "machine", id: machine };
-    const action = segment(hash, "#/fleet/");
-    if (action) return { page: "fleet", action };
     const params = query(hash);
     const record = segment(hash, "#/record/");
     if (record) {
@@ -164,9 +159,6 @@ export function agentHref(agent: string): string {
 }
 export function machineHref(id: string): string {
   return `#/machine/${encodeURIComponent(id)}`;
-}
-export function fleetHref(action = ""): string {
-  return action ? `#/fleet/${encodeURIComponent(action)}` : "#/fleet";
 }
 export function recordsHref(params = new URLSearchParams()): string {
   return `#/records?${params}`;

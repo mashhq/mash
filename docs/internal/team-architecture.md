@@ -56,7 +56,7 @@ choice about what a new member brings.
 |---|---|---|
 | Workspace | One group on one server | Membership and rules |
 | Person | An account in the workspace | Ownership and visibility |
-| Machine | A host | Services, indexing, fleet actions |
+| Machine | A host | Service status and indexing |
 | Node | One person's Mash install on one machine | Publishing and authentication |
 | Automation | A person-like account for CI or scheduled agents | Attribution without a human |
 
@@ -165,9 +165,9 @@ exact. The choice is stored as the person's project rules and a start date.
   new typed, allowlisted mutations, separate from history routes, which stay
   read-only.
 - Visibility cannot be changed while the server is unreachable.
-- Services and fleet actions stay scoped to the user's own machines. A
-  teammate's machine appears read-only. Workspace-wide fleet control for admins
-  is out of scope.
+- Service controls apply to the computer running the dashboard. Other machines
+  contribute history through the shared API. Fleet orchestration remains
+  developer tooling, outside this proposed product.
 
 ## Rules in AGENTS.md that would change
 

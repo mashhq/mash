@@ -191,7 +191,6 @@ const shots: readonly Shot[] = [
   { name: "settings", route: "#/settings", shows: "Agent histories" },
   { name: "tools", route: "#/console", shows: "Tool explorer" },
   { name: "export", route: "#/export", shows: "Export chats" },
-  { name: "fleet", route: "#/fleet", shows: "Fleet manager" },
   { name: "history", route: "#/history", shows: "Viewing history" },
   { name: "setup-review", route: "#/setup", shows: "Step 4 of 4" },
   { name: "quick-empty", route: "#/quick", shows: "Suggestions" },

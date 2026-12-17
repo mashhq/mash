@@ -95,8 +95,6 @@ async function serve(
     if (url.pathname === "/api/setup") return route.fulfill({ status: 404 });
     if (url.pathname === "/api/chats")
       return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
-    if (url.pathname === "/api/services/fleet")
-      return route.fulfill({ json: { enabled: false, revision: null, actions: [], services: [] } });
     return route.fulfill({ json: {} });
   });
   return sent;

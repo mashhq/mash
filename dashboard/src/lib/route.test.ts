@@ -3,7 +3,6 @@ import { describe, expect, it } from "vitest";
 import {
   agentHref,
   chatHref,
-  fleetHref,
   machineHref,
   parseRoute,
   projectHref,
@@ -21,6 +20,10 @@ const raycast = JSON.parse(
 ) as { links: { name: string; route: string; page: string }[] };
 
 describe("routes", () => {
+  it("refuses retired fleet addresses", () => {
+    expect(parseRoute("#/fleet")).toEqual({ page: "missing" });
+    expect(parseRoute("#/fleet/deploy")).toEqual({ page: "missing" });
+  });
   // The Raycast extension is released on its own and opens these routes
   // through mash:// links; raycast/contract.json lists them.
   it("opens every route the Raycast extension links to on its page", () => {
@@ -119,8 +122,6 @@ describe("browse pages", () => {
     });
     expect(parseRoute(machineHref("dev mac/1"))).toEqual({ page: "machine", id: "dev mac/1" });
     expect(parseRoute(agentHref("claude-code"))).toEqual({ page: "agent", agent: "claude-code" });
-    expect(parseRoute(fleetHref())).toEqual({ page: "fleet", action: "" });
-    expect(parseRoute(fleetHref("watch-start"))).toEqual({ page: "fleet", action: "watch-start" });
   });
   it("keeps a search in its address", () => {
     expect(parseRoute(searchHref())).toEqual({ page: "search", params: "" });

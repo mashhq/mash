@@ -30,7 +30,7 @@
  *   .card.note       a short note from Mashy
  *   .card.quote      a quoted message on butter, with who said it
  *   .rev             one revision in a memory's history card
- *   .card.opc        a fleet action; .card.tick a choice with a tick box
+ *   .card.tick a choice with a tick box
  *   .disclose        a fold whose control is a text link
  *   #main.narrow     a detail page at a reading measure (976px)
  *
@@ -492,7 +492,7 @@ a.mt.chip:hover {
 }
 
 /* ---- Phase two: pages about agents, machines, projects, memory, services,
-   the fleet, the tool explorer, settings and setup. ---- */
+   the tool explorer, settings and setup. ---- */
 
 /* A small upper-case label over a value or a column. */
 .eyebrow {
@@ -676,7 +676,7 @@ a.card.sum:hover {
 }
 /* A tile that stands for a part of Mash takes that part's colour from the
    rail, so a machine or a project looks the same wherever it appears. */
-.ico:is(.chats, .machines, .projects, .services, .fleet) {
+.ico:is(.chats, .machines, .projects, .services) {
   border: var(--border-fill);
   color: var(--tile-icon);
 }
@@ -691,9 +691,6 @@ a.card.sum:hover {
 }
 .ico.services {
   background: var(--tile-services);
-}
-.ico.fleet {
-  background: var(--tile-fleet);
 }
 .ico.lg {
   width: 44px;
@@ -861,7 +858,7 @@ a.lrow:hover {
 .card.note code {
   font: 12px var(--type-mono);
 }
-/* A detail page (a memory, a service, a fleet action) at a reading measure. */
+/* A detail page (a memory or a service) at a reading measure. */
 #main.narrow > * {
   max-width: 976px;
 }
@@ -1015,53 +1012,6 @@ a.lrow:hover {
   overflow-wrap: anywhere;
 }
 
-/* A fleet action as a card: an icon tile, its name, what it does. */
-.card.opc {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 14px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  color: var(--text-muted);
-}
-.card.opc > .ico {
-  margin-bottom: 8px;
-}
-.opc-off {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  margin-top: auto;
-  padding-top: 6px;
-}
-.card.opc > b {
-  font-size: 14px;
-  font-weight: var(--weight-strong);
-  color: var(--text-strong);
-}
-a.card.opc:hover {
-  color: var(--text-body);
-  background: var(--surface-hover);
-}
-.card.opc.off {
-  border-color: var(--line-divider);
-  background: var(--surface-muted);
-  box-shadow: none;
-  color: var(--text-muted);
-}
-.card.opc.off .pill {
-  border-color: transparent;
-  background: var(--selected-soft-bg);
-  color: var(--text-muted);
-  font-weight: var(--weight-label);
-}
-.card.opc.off > :is(b, .ico) {
-  color: var(--text-muted);
-  border-color: var(--line-divider);
-}
 /* A choice with a tick box, drawn as a card; butter once chosen. */
 .card.tick {
   display: flex;

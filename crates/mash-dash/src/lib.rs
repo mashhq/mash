@@ -166,14 +166,14 @@ async fn guard(
     let service_path = path == "/api/services" || path.starts_with("/api/services/");
     let session_path = matches!(path, "/api/session" | "/api/session/end");
     // The page and its assets say nothing about history; everything under
-    // /api does, except the build stamp and signing in. Another dashboard presents
-    // the services token instead, for service routes.
-    let peer =
+    // /api does, except the build stamp and signing in. Local service routes
+    // also accept their explicitly configured bearer token.
+    let service_token =
         service_path && state.services.has_token() && state.services.authorized(request.headers());
     if path.starts_with("/api/")
         && path != "/api/health"
         && !session_path
-        && !peer
+        && !service_token
         && !state.access.signed_in(request.headers())
     {
         return (
@@ -312,6 +312,9 @@ async fn sign_out(State(state): State<Arc<Dash>>, headers: axum::http::HeaderMap
 use usage::json_result;
 
 async fn asset(uri: Uri) -> Response {
+    if uri.path().starts_with("/api/") {
+        return StatusCode::NOT_FOUND.into_response();
+    }
     let path = match uri.path() {
         "/" => "/index.html",
         other => other,

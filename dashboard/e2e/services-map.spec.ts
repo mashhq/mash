@@ -41,17 +41,6 @@ function laptop(searchStopped: boolean) {
     ],
   };
 }
-function publisher(id: string, reachable = true) {
-  return {
-    id,
-    platform: "linux",
-    checked_at: 1794140000,
-    reachable,
-    warnings: reachable ? [] : ["Machine could not be reached"],
-    services: reachable ? [service("server", "Mash server endpoint", "server")] : [],
-  };
-}
-
 const NOW = 1794140000;
 const iso = (secondsAgo: number) => new Date((NOW - secondsAgo) * 1000).toISOString();
 const publishedAgo = (node: string, secondsAgo: number, documents = "ready") => ({
@@ -114,10 +103,19 @@ async function mock(
   problem: boolean,
   report = false,
   uploadError: string | null = null,
-): Promise<{ actions: () => number }> {
+): Promise<{ actions: () => number; foreignReads: () => number }> {
   let actions = 0;
+  let foreignReads = 0;
   await page.route("**/api/**", (route) => {
     const url = new URL(route.request().url());
+    if (
+      url.pathname.startsWith("/api/services/") &&
+      url.searchParams.has("machine") &&
+      url.searchParams.get("machine") !== "laptop"
+    ) {
+      foreignReads++;
+      return route.fulfill({ status: 404 });
+    }
     if (url.pathname === "/api/status") return route.fulfill({ json: status(uploadError) });
     if (url.pathname === "/api/server")
       return route.fulfill({ json: report ? serverView : { admin_key: false, may_change: false } });
@@ -126,7 +124,7 @@ async function mock(
     if (url.pathname === "/api/services")
       return route.fulfill({
         json: {
-          machines: [laptop(problem), publisher("workstation", !problem), publisher("build-box")],
+          machines: [laptop(problem)],
         },
       });
     if (url.pathname === "/api/services/operations") return route.fulfill({ json: [] });
@@ -138,7 +136,7 @@ async function mock(
     }
     return route.fulfill({ json: { local_node: "laptop", chats: [], truncated: false } });
   });
-  return { actions: () => actions };
+  return { actions: () => actions, foreignReads: () => foreignReads };
 }
 
 async function shoot(page: Page, name: string): Promise<void> {
@@ -156,7 +154,7 @@ async function shoot(page: Page, name: string): Promise<void> {
 test.describe("at 1440px", () => {
   test.use({ viewport: { width: 1440, height: 1000 } });
 
-  test("the map shows each machine's services and how they connect", async ({ page }) => {
+  test("the map shows local services and how they connect", async ({ page }) => {
     await mock(page, false);
     await page.goto("/#/services");
     const map = page.getByRole("region", { name: "How your services connect" });
@@ -172,11 +170,7 @@ test.describe("at 1440px", () => {
     ])
       await expect(map.getByRole("link", { name: new RegExp(name) })).toBeVisible();
     await expect(map.getByRole("link", { name: /Mash MCP.*2 sessions/ })).toBeVisible();
-    // Other machines are cards that open their own map.
-    await expect(map.getByRole("link", { name: /workstation.*Healthy/ })).toHaveAttribute(
-      "href",
-      "#/services?machine=workstation",
-    );
+    await expect(map.getByRole("link", { name: /workstation/ })).toHaveCount(0);
     // The connections are there in words too.
     await expect(map.getByRole("list", { name: "Connections" })).toContainText(
       "Automatic indexing uploads Mash server: working",
@@ -212,10 +206,6 @@ test.describe("at 1440px", () => {
     await expect(map.getByRole("link", { name: /Mash MCP.*mash server is down/ })).toBeVisible();
     await expect(map.getByRole("list", { name: "Connections" })).toContainText(
       "Mash MCP queries Mash server: broken",
-    );
-    await expect(map.getByRole("link", { name: /workstation.*Did not answer/ })).toBeVisible();
-    await expect(page.getByRole("region", { name: "Needs attention" })).toContainText(
-      "workstation could not be reached.",
     );
     const panel = page.getByRole("complementary", { name: "Mash server details" });
     await expect(panel).toContainText("What this stops");
@@ -254,9 +244,11 @@ test.describe("with the Mash server's report", () => {
         "Mash server builds Search index: not confirmed",
       );
       await expect(
-        map.getByRole("link", { name: /workstation.*Healthy.*uploaded 28m ago/ }),
-      ).toHaveAttribute("href", "#/services?machine=workstation");
-      await expect(map.getByRole("link", { name: /build-box.*5 days old/ })).toBeVisible();
+        map.getByText("uploaded 28m ago").filter({ visible: true }).first(),
+      ).toBeVisible();
+      await expect(map.getByText("5 days old").filter({ visible: true }).first()).toBeVisible();
+      for (const name of ["workstation", "build-box", "studio"])
+        await expect(map.locator(`a[href*="machine=${name}"]`)).toHaveCount(0);
       // A machine only the server knows of has a card but no map to open.
       await expect(
         map.getByText("nothing uploaded yet").filter({ visible: true }).first(),
@@ -284,14 +276,18 @@ test.describe("with the Mash server's report", () => {
   test("a queue inspection error belongs to its machine", async ({ page }) => {
     const refused =
       "The watcher's publications have been refused for 5 hours: set MASH_NODE_TOKEN to this node's API token";
-    await mock(page, false, true, refused);
+    const fixture = await mock(page, false, true, refused);
     await page.goto("/#/services?machine=laptop&place=server");
     const panel = page.getByRole("complementary", { name: "Mash server details" });
     await expect(panel.getByRole("alert")).toContainText("set MASH_NODE_TOKEN");
     await page.goto("/#/services?machine=workstation&place=server");
-    await expect(
-      page.getByRole("complementary", { name: "Mash server details" }),
-    ).not.toContainText("aren't reaching the server");
+    await expect(page.getByRole("alert")).toContainText("Open the dashboard on this computer");
+    await expect(page.getByRole("complementary", { name: "Mash server details" })).toHaveCount(0);
+    await expect(page.getByText("This computer is healthy", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Recent activity on workstation/)).toHaveCount(0);
+    await page.getByRole("button", { name: "Check again", exact: true }).click();
+    await expect(page.getByRole("button", { name: "Check again", exact: true })).toBeEnabled();
+    expect(fixture.foreignReads()).toBe(0);
   });
 
   test("without a report the band says what is not reported", async ({ page }) => {

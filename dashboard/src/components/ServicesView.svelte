@@ -65,9 +65,7 @@ const selectedId = $derived(machineId || access.data?.localNode || "");
 const status = createQuery(() => statusOptions);
 const uploadStatus = $derived(selectedId === access.data?.localNode ? status.data : undefined);
 const machine = $derived(fleet.data?.find((machine) => machine.id === selectedId));
-const healthy = $derived(
-  (fleet.data ?? []).filter((machine) => machineState(machine) === "healthy").length,
-);
+const localMachine = $derived(fleet.data?.find((machine) => machine.id === access.data?.localNode));
 const service = $derived(machine?.services.find((service) => service.id === serviceId));
 // The Mash server as it reports this machine's group: its address, its
 // machines and when each published. It speaks for the machine it was read
@@ -84,18 +82,17 @@ const map = $derived(
 );
 const placeId = $derived((selection.get("place") ?? "") as PlaceId | "");
 const place = $derived(placeId ? map?.places.get(placeId) : undefined);
-const others = $derived((fleet.data ?? []).filter((candidate) => candidate.id !== selectedId));
 const history = createQuery(() => ({
   ...stableRead,
   queryKey: ["service-history", selectedId],
-  enabled: enabled && !!selectedId,
+  enabled: enabled && selectedId === access.data?.localNode,
   queryFn: ({ signal }) => serviceHistory(selectedId, signal),
 }));
 let showLog = $state(false);
 const log = createQuery(() => ({
   ...stableRead,
   queryKey: ["service-log", selectedId, serviceId],
-  enabled: enabled && showLog && !!serviceId,
+  enabled: enabled && selectedId === access.data?.localNode && showLog && !!serviceId,
   queryFn: ({ signal }) => serviceLog(selectedId, serviceId, signal),
 }));
 interface Target {
@@ -106,8 +103,7 @@ interface Target {
   from?: "panel" | "list";
 }
 let confirm = $state<Target | null>(null);
-// Faults are shown with the machine they belong to, not across the fleet.
-// The list shows every machine; choosing one in the table narrows it to that one.
+// Only this computer reports service checks; foreign service URLs are unavailable.
 const shown = $derived(
   (fleet.data ?? []).filter((candidate) => !machineId || candidate.id === machineId),
 );
@@ -128,11 +124,11 @@ async function refresh(): Promise<void> {
   const refreshed = await fleet.refetch();
   if (!refreshed.error) actionError = "";
   await queryClient.invalidateQueries({ queryKey: ["service-setup"] });
-  if (selectedId) await history.refetch();
-  if (showLog && serviceId) await log.refetch();
+  if (selectedId === access.data?.localNode) await history.refetch();
+  if (selectedId === access.data?.localNode && showLog && serviceId) await log.refetch();
 }
 // The rail's Check for updates also clears a stale action error and rereads
-// every machine's setup, not only the ones on screen.
+// this computer's setup, even when its details are folded away.
 const serviceKeys: readonly unknown[] = [
   "services",
   "service-history",
@@ -185,7 +181,7 @@ const blocked = $derived(pending || !!fleet.error || !!actionError);
 const activityItems = $derived(
   history.data?.filter((item) => !serviceId || item.request.service === serviceId) ?? [],
 );
-const allHealthy = $derived(!!fleet.data && healthy === fleet.data.length);
+const allHealthy = $derived(!!localMachine && machineState(localMachine) === "healthy");
 // The latest check of any machine, said in the page's subtitle.
 const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.checked_at)));
 </script>
@@ -224,7 +220,7 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
     {/if}
 {/snippet}
 {#snippet attention()}
-  <!-- The map shows every machine, so every machine's faults are listed, worst first, alike ones merged. -->
+  <!-- Local faults are listed worst first, with alike ones merged. -->
   {@const issues = serviceIssues(fleet.data ?? [])}
   {#if issues.length}
     <section class="sec" aria-label="Needs attention">
@@ -243,7 +239,7 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
   <div class="hd">
     <div><h1 class="h1">Services</h1><p class="meta">Statuses are from the last check{checked ? `, ${agoLabel(checked * 1000, Date.now())}` : ""}. This page does not refresh on its own.</p></div>
     <span class="acts">
-      <span role="status">{#if fleet.data}<span class="pill svc-health st tone-{allHealthy ? 'ok' : 'warn'}"><ToneIcon tone={allHealthy ? "ok" : "warn"} size={12} />{healthy} of {fleet.data.length} machine{fleet.data.length === 1 ? "" : "s"} healthy</span>{:else if enabled}<span class="meta">checking machines…</span>{/if}</span>
+      <span role="status">{#if fleet.data}<span class="pill svc-health st tone-{allHealthy ? 'ok' : 'warn'}"><ToneIcon tone={allHealthy ? "ok" : "warn"} size={12} />{allHealthy ? "This computer is healthy" : "This computer needs attention"}</span>{:else if enabled}<span class="meta">checking this computer…</span>{/if}</span>
       {#if enabled}<button class="btn" type="button" disabled={fleet.isFetching || pending} onclick={refresh}><Icon icon={ArrowsClockwiseIcon} size={15} />Check again</button>{/if}
     </span>
   </div>
@@ -257,7 +253,7 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
 {#if result}<p class="ok" role="status" style:font-size="13.5px"><strong>{actionLabel[result.request.action]} on {result.request.machine}: {result.outcome}.</strong> {result.message}</p>{/if}
 
 {#if enabled && fleet.data && serviceId}
-  {#if !machine}<div class="state-c"><p role="alert">This machine is not in the configured inventory.</p></div>{/if}
+  {#if !machine}<div class="state-c"><p role="alert">Open the dashboard on this computer to inspect its local services.</p></div>{/if}
   {#if machine && !service}<div class="state-c"><p role="alert">This service was not reported by the latest check.</p></div>{/if}
   {#if machine && service}
     {@const compatibility = service.compatibility}
@@ -302,11 +298,11 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
     </section>
   {/if}
 {:else if enabled && fleet.data}
-  {#if machineId && !machine}<div class="state-c"><p role="alert">This machine is not in the configured inventory.</p></div>{/if}
+  {#if machineId && !machine}<div class="state-c"><p role="alert">Open the dashboard on this computer to inspect its local services.</p></div>{/if}
   <div class="cols map-side">
     <div class="c-main stack">
-      {@render attention()}
-      {#if map}<ServicesMap {map} {others} selected={placeId} {report} />{/if}
+      {#if machine}{@render attention()}{/if}
+      {#if map}<ServicesMap {map} selected={placeId} {report} />{/if}
       {#if machine}
         <MoreDetails label="Every service on {machine.id}">
           <ServiceList {machine} disabled={blocked} ask={(entry, action) => machine && (confirm = { machine, service: entry, action, from: "list" })} confirmation={listConfirmation} />
@@ -321,11 +317,11 @@ const checked = $derived(Math.max(0, ...(fleet.data ?? []).map((entry) => entry.
     </div>
     <div class="c-side">
       {#if map && place}<MapPanel {map} {place} {report} uploads={uploadStatus?.uploads ?? null} uploadError={uploadStatus?.uploadError ?? null} controls={serviceControls} />{/if}
-      {#if selectedId}{@render activity()}{/if}
+      {#if machine}{@render activity()}{/if}
     </div>
   </div>
 {/if}
-{#if enabled && selectedId && serviceId}{@render activity()}{/if}
+{#if enabled && machine && serviceId}{@render activity()}{/if}
 
 <style>
   .svc-health {

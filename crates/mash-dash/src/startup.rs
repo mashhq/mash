@@ -25,18 +25,14 @@ pub fn run(
     paths: Paths,
     reach: Reach,
     services_config: Option<std::path::PathBuf>,
-    fleet_config: Option<std::path::PathBuf>,
-    fleet_node: Option<String>,
 ) -> BoxFuture<'static, Result<(), AppError>> {
-    serve(paths, reach, services_config, fleet_config, fleet_node).boxed()
+    serve(paths, reach, services_config).boxed()
 }
 
 async fn serve(
     paths: Paths,
     reach: Reach,
     services_config: Option<std::path::PathBuf>,
-    fleet_config: Option<std::path::PathBuf>,
-    fleet_node: Option<String>,
 ) -> Result<(), AppError> {
     let Reach {
         listen,
@@ -50,15 +46,10 @@ async fn serve(
             "--allow-host makes the dashboard reachable from other devices; set --access-token-env as well",
         ));
     }
-    let services = tokio::task::spawn_blocking(move || {
-        if let Some(path) = fleet_config {
-            services::Services::load_fleet(&path, fleet_node.as_deref())
-        } else {
-            services::Services::load(services_config.as_deref())
-        }
-    })
-    .await
-    .map_err(|_| AppError::internal("load services configuration"))??;
+    let services =
+        tokio::task::spawn_blocking(move || services::Services::load(services_config.as_deref()))
+            .await
+            .map_err(|_| AppError::internal("load services configuration"))??;
     let listener = tokio::net::TcpListener::bind(listen)
         .await
         .map_err(|error| bind_error(listen, &error))?;

@@ -1,29 +1,17 @@
 <script lang="ts">
-import { createQuery, useQueryClient } from "@tanstack/svelte-query";
+import { useQueryClient } from "@tanstack/svelte-query";
 import ArrowClockwiseIcon from "phosphor-svelte/lib/ArrowClockwiseIcon";
 import ArrowsClockwiseIcon from "phosphor-svelte/lib/ArrowsClockwiseIcon";
 import CheckIcon from "phosphor-svelte/lib/CheckIcon";
-import DownloadSimpleIcon from "phosphor-svelte/lib/DownloadSimpleIcon";
 import WarningIcon from "phosphor-svelte/lib/WarningIcon";
 import WrenchIcon from "phosphor-svelte/lib/WrenchIcon";
 import { onDestroy } from "svelte";
 import Icon from "$lib/components/Icon.svelte";
-import { setupBuild } from "../lib/agentSetup";
 import { type RepairResult, type RepairStage, repairPlugin } from "../lib/pluginRepair";
-import {
-  fleetCatalogOptions,
-  fleetHistory,
-  reinstallPlugin,
-  serviceHistory,
-  serviceRequestId,
-  submitFleetJob,
-} from "../lib/services.svelte";
+import { reinstallPlugin, serviceHistory, serviceRequestId } from "../lib/services.svelte";
 import ToneIcon from "./ToneIcon.svelte";
 
-// The button that does the plugin fix on the machine: update Mash there when
-// Fleet manager may, reinstall the plugin, then say the one step left, which
-// is restarting the agent. The result is the page's, so it outlives the
-// warning once a check finds the plugin current.
+// Reinstall on this dashboard’s computer; restarting the agent remains the person’s step.
 let {
   machineId,
   build,
@@ -38,17 +26,6 @@ let {
   onresult: (result: RepairResult | undefined) => void;
 } = $props();
 const client = useQueryClient();
-const catalog = createQuery(() => fleetCatalogOptions(true));
-const deployRevision = $derived(
-  catalog.data?.enabled &&
-    catalog.data.actions.some(
-      (item) => item.action === "deploy" && item.targets.includes(machineId),
-    )
-    ? catalog.data.revision
-    : null,
-);
-const restartsDashboard = $derived(!!catalog.data?.dashboardRestarts.includes(machineId));
-let confirming = $state(false);
 let stage = $state<RepairStage | null>(null);
 const controller = new AbortController();
 onDestroy(() => controller.abort());
@@ -63,16 +40,12 @@ function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 async function run(): Promise<void> {
-  confirming = false;
   onresult(undefined);
   const outcome = await repairPlugin(
-    { machine: machineId, deployRevision, build, restartsDashboard },
+    { machine: machineId, build },
     {
-      submitFleetJob,
-      fleetHistory,
       reinstall: reinstallPlugin,
       serviceHistory,
-      setupBuild,
       requestId: serviceRequestId,
       sleep,
     },
@@ -85,8 +58,7 @@ async function run(): Promise<void> {
   onresult(outcome);
 }
 function start(): void {
-  if (deployRevision) confirming = true;
-  else void run();
+  void run();
 }
 // After a fix, the setup is read again to see whether the plugin is current.
 let checking = $state(false);
@@ -100,15 +72,6 @@ async function checkAgain(): Promise<void> {
 }
 
 type Mark = "todo" | "running" | "done" | "failed";
-const updateMark = $derived<Mark>(
-  stage?.stage === "updating"
-    ? "running"
-    : result?.failed === "update"
-      ? "failed"
-      : stage?.stage === "reinstalling" || result?.ok || result?.failed === "reinstall"
-        ? "done"
-        : "todo",
-);
 const reinstallMark = $derived<Mark>(
   stage?.stage === "reinstalling"
     ? "running"
@@ -138,19 +101,13 @@ const busy = $derived(stage !== null);
   <!-- The steps are said once the fix starts; before that, one line says what the button does. -->
   {#if stage || result}
     <ol>
-      {#if deployRevision}
-        <li>
-          <span>Update Mash on {machineId} through Fleet manager. {@render mark(updateMark)}</span>
-          {#if stage?.stage === "updating" && stage.detail}<span class="meta rp-detail">{stage.detail}</span>{/if}
-        </li>
-      {/if}
       <li><span>Reinstall the plugin there, as <code>mash init --yes --no-index</code> does. {@render mark(reinstallMark)}</span></li>
       <li>
         <span class:rp-left={result?.ok}>Restart {agentName} on {machineId}. {#if result?.ok}<strong>This one is yours:</strong> {agentName} loads its plugins when it starts, so Mash cannot do it for you.{:else}You do this one: Mash cannot restart it.{/if}</span>
       </li>
     </ol>
-  {:else if !confirming}
-    <p class="meta rp-note">{#if deployRevision}Updates Mash on {machineId} and reinstalls the plugin; restarting the agent afterwards is up to you.{:else}This dashboard cannot update Mash on {machineId}. The button reinstalls the plugin; restarting the agent afterwards is up to you.{/if}</p>
+  {:else}
+    <p class="meta rp-note">Update Mash first if needed, then reinstall the plugin on this computer. Restarting the agent afterwards is up to you.</p>
   {/if}
   {#if result?.ok}
     <p class="ok rp-out" role="status"><Icon icon={CheckIcon} size={16} /><span><strong>Plugin reinstalled on {machineId}.</strong> {result.message}</span></p>
@@ -158,15 +115,9 @@ const busy = $derived(stage !== null);
   {:else if result}
     <p class="warn rp-out" role="alert"><Icon icon={WarningIcon} size={16} state="strong" /><span>{result.message} You can also do it by hand: see the steps below.</span></p>
     <div class="rp-acts"><button class="btn sm" type="button" onclick={start}><Icon icon={ArrowClockwiseIcon} size={14} />Try again</button></div>
-  {:else if confirming}
-    <div class="card tight confirm rp-confirm" role="group" aria-label="Confirm plugin fix">
-      <span>Deploy Mash to {machineId}, then reinstall the plugin there? Deploying builds and installs Mash, and services there can be interrupted while it runs.{#if restartsDashboard} Its dashboard restarts on the new release.{/if}</span>
-      <button class="btn p" type="button" onclick={run}><Icon icon={DownloadSimpleIcon} size={14} state="strong" />Update and reinstall</button>
-      <button class="btn" type="button" onclick={() => (confirming = false)}>Cancel</button>
-    </div>
   {:else}
     <div class="rp-acts">
-      <button class="btn p" type="button" disabled={busy} onclick={start}><Icon icon={WrenchIcon} size={15} state="strong" />{deployRevision ? "Update Mash and the plugin" : "Reinstall the plugin"}</button>
+      <button class="btn p" type="button" disabled={busy} onclick={start}><Icon icon={WrenchIcon} size={15} state="strong" />Reinstall the plugin</button>
     </div>
   {/if}
 </div>
@@ -240,22 +191,5 @@ const busy = $derived(stage !== null);
     display: inline-flex;
     align-items: center;
     gap: 6px;
-  }
-  /* Asking before a deploy: a raised card with a butter ring, as every
-     confirmation of a change on another machine is. */
-  .rp-confirm {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 12px 10px;
-    padding: 16px;
-    border-color: transparent;
-    border-radius: var(--radius-8);
-    box-shadow:
-      0 0 0 1px var(--memory-ring),
-      var(--memory-glow);
-  }
-  .rp-confirm span {
-    flex: 1 1 100%;
   }
 </style>

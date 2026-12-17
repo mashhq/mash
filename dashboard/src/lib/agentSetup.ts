@@ -145,8 +145,3 @@ export function setupOptions(machine: string, enabled: boolean) {
       parseSetup(await get("/api/services/installation", signal, { machine })),
   });
 }
-
-/** The build a machine's dashboard runs, read fresh from its setup check. */
-export async function setupBuild(machine: string, signal: AbortSignal): Promise<string> {
-  return parseSetup(await get("/api/services/installation", signal, { machine })).build;
-}

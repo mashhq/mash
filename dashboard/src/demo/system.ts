@@ -1,4 +1,4 @@
-// Read-only system, setup, and fleet state for the browser demo.
+// Read-only system and setup state for the browser demo.
 import type { Answer } from "../lib/routes";
 import { chats, localMachine } from "./history";
 import { demoTimeZone } from "./reflection";
@@ -232,53 +232,4 @@ export function machine(now: number): Answer<"/api/services/local"> {
       process("dashboard", "Dashboard", "dashboard", "Running · serving this request", 48090),
     ],
   };
-}
-
-// The fleet manager is shown as a controller would see it: every machine in
-// the history is a target and a few runs have finished. Starting one is a
-// change, which the demo refuses like any other.
-const fleetMachines = [...new Set(chats.map((chat) => chat.machine))].sort();
-const fleetRevision = "demo";
-const fleetActions = [
-  "status",
-  "preflight",
-  "deploy",
-  "sync",
-  "watch-start",
-  "watch-stop",
-  "watch-status",
-  "watch-logs",
-] as const;
-export function fleet(): Answer<"/api/services/fleet"> {
-  return {
-    enabled: true,
-    revision: fleetRevision,
-    actions: fleetActions.map((action) => ({ action, targets: fleetMachines })),
-    services: [],
-    dashboard_restarts: [],
-  };
-}
-export function fleetJobs(_: URLSearchParams, now: number): Answer<"/api/services/fleet/jobs"> {
-  const seconds = Math.round(now / 1000);
-  const finished = (
-    id: string,
-    action: (typeof fleetActions)[number],
-    hoursAgo: number,
-    took: number,
-  ) => ({
-    request: { id, action, targets: fleetMachines, revision: fleetRevision },
-    requested_at: seconds - hoursAgo * 3600,
-    completed_at: seconds - hoursAgo * 3600 + took,
-    outcome: "succeeded" as const,
-    targets: fleetMachines.map((machine) => ({
-      id: machine,
-      state: "succeeded" as const,
-      detail: null,
-    })),
-  });
-  return [
-    finished("demo-status", "status", 3, 9),
-    finished("demo-sync", "sync", 26, 148),
-    finished("demo-deploy", "deploy", 50, 412),
-  ];
 }

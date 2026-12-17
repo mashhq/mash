@@ -29,8 +29,6 @@ pub(super) fn dash(
             allow_host,
             access_token_env,
             services_config,
-            fleet_config,
-            fleet_node,
         } => runtime.block_on(crate::dash::run(
             paths,
             crate::dash::Reach {
@@ -39,8 +37,6 @@ pub(super) fn dash(
                 access_token_env,
             },
             services_config,
-            fleet_config,
-            fleet_node,
         )),
         _ => Err(AppError::internal("not a dashboard command")),
     }
@@ -56,5 +52,20 @@ fn remote_action(code: bool, qr: bool, remove: bool) -> crate::remote::Action {
         RemoteAction::Qr
     } else {
         RemoteAction::Setup
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::Cli;
+    use clap::Parser;
+
+    #[test]
+    fn dashboard_accepts_local_services_and_refuses_fleet_options() {
+        assert!(Cli::try_parse_from(["mash", "dash", "--services-config", "local.toml"]).is_ok());
+        assert!(Cli::try_parse_from(["mash", "dash", "remote", "--port", "8790"]).is_ok());
+        for flag in ["--fleet-config", "--fleet-node"] {
+            assert!(Cli::try_parse_from(["mash", "dash", flag, "value"]).is_err());
+        }
     }
 }
