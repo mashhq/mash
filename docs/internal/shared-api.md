@@ -442,7 +442,9 @@ The gateway accepts exactly the top-level fields Mash's client sends
 (`assistant/request.rs`), a configured model, at most 200 messages, a 2 MiB
 body, the lookups in `protocol::assistant::LOOKUPS` and the section writer's
 `lookup` and no other, and a reply allowance up to `reflection_max_tokens`
-(at least 16,000); it sets the configured reasoning effort. Before sending
+(at least 16,000); it sets the configured reasoning effort, unless the
+client turns reasoning off (a question's extract, read and answer do), which
+it sends to OpenRouter, or elsewhere when reasoning is configured. Before sending
 it holds the body's tokens and the allowance against the group's
 `monthly_token_limit` and, at listed prices, `monthly_cost_limit_usd`, with
 what requests in flight hold, and refuses with 429 when they would pass;

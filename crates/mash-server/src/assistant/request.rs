@@ -6,11 +6,12 @@
 //! roles, every lookup offered or called, the reply allowance and the
 //! reasoning, which the service's configuration sets: a client's
 //! `reasoning_effort` or `OpenRouter` `reasoning` is replaced by what the
-//! configuration names, in the field the upstream takes, or removed.
+//! configuration names, in the field the upstream takes, or removed; a
+//! client may only turn it off.
 use mash_model::AppError;
 use mash_protocol::shared::protocol::assistant::{Dialect, offered};
 use mash_protocol::shared::server::configuration::Assistant;
-use mash_search::config::ReasoningEffort;
+use mash_search::config::{Reasoning, ReasoningEffort};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -224,10 +225,29 @@ impl Completion {
                 ));
             }
         }
+        // A client may turn reasoning off, which only lowers what a request
+        // spends (a question's extract and answer do); it never raises it.
+        // Off is sent where the upstream reads it: to OpenRouter always,
+        // elsewhere only when the configuration names reasoning, since a
+        // model configured without it may refuse the field.
+        let off = completion.reasoning_effort == Some(ReasoningEffort::None)
+            || completion
+                .reasoning
+                .as_ref()
+                .is_some_and(|asked| asked.effort == Some(ReasoningEffort::None));
         completion.reasoning_effort = None;
         completion.reasoning = None;
         let openrouter = config.dialect() == Dialect::Openrouter;
-        for (field, value) in config.reasoning().fields(openrouter) {
+        let configured = config.reasoning();
+        let reasoning = if off && (openrouter || configured != Reasoning::default()) {
+            Reasoning {
+                effort: Some(ReasoningEffort::None),
+                max_tokens: None,
+            }
+        } else {
+            configured
+        };
+        for (field, value) in reasoning.fields(openrouter) {
             let unencoded = || AppError::internal("encode the configured reasoning");
             match field.as_str() {
                 "reasoning" => {

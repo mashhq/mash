@@ -63,6 +63,19 @@ fn a_request_as_mash_sends_it_passes_with_the_services_reasoning() {
     budgeted["reasoning"] = json!({"max_tokens": 30_000});
     let forwarded = serde_json::to_value(checked(&budgeted).unwrap()).unwrap();
     assert_eq!(forwarded["reasoning"], json!({"effort": "high"}));
+    // A client may turn reasoning off, in either field, but not raise it.
+    for off in [
+        json!({"reasoning_effort": "none"}),
+        json!({"reasoning": {"effort": "none"}}),
+    ] {
+        let mut asked = mashy();
+        asked.as_object_mut().unwrap().remove("reasoning_effort");
+        for (key, value) in off.as_object().unwrap() {
+            asked[key] = value.clone();
+        }
+        let forwarded = serde_json::to_value(checked(&asked).unwrap()).unwrap();
+        assert_eq!(forwarded["reasoning"], json!({"effort": "none"}), "{off}");
+    }
     // A configured budget is sent as OpenRouter's, and never with an effort.
     let budget: Assistant = toml::from_str(
         "base_url='https://openrouter.ai/api/v1'\ntoken_env='K'\nmodel='fixture/chat'\nmax_reasoning_tokens=2000\ngroups={}\n",
@@ -91,7 +104,27 @@ fn a_request_as_mash_sends_it_passes_with_the_services_reasoning() {
             effort,
             "{table}"
         );
+        // Off reaches a service whose configuration names reasoning.
+        let mut asked = mashy();
+        asked["reasoning_effort"] = json!("none");
+        let forwarded = Completion::checked(&serde_json::to_vec(&asked).unwrap(), &openai).unwrap();
+        let forwarded = serde_json::to_value(forwarded).unwrap();
+        assert_eq!(forwarded["reasoning_effort"], json!("none"), "{table}");
     }
+    // One configured without reasoning is sent none, off or not.
+    let plain: Assistant = toml::from_str(
+        "base_url='http://127.0.0.1:9/v1'\ntoken_env='K'\nmodel='fixture/chat'\ngroups={}\n",
+    )
+    .unwrap();
+    let mut asked = mashy();
+    asked["reasoning_effort"] = json!("none");
+    let forwarded = Completion::checked(&serde_json::to_vec(&asked).unwrap(), &plain).unwrap();
+    assert!(
+        serde_json::to_value(forwarded)
+            .unwrap()
+            .get("reasoning_effort")
+            .is_none()
+    );
     // A report section: the reflection model, a schema and the one lookup.
     let section = json!({
         "model": "fixture/writer",
