@@ -189,8 +189,7 @@ async fn probe(context: &Context) -> Result<(), AppError> {
     let mut probe_token = reqwest::header::HeaderValue::from_str(&context.receipt.probe_token)
         .map_err(|_| AppError::configuration("invalid deployment probe token"))?;
     probe_token.set_sensitive(true);
-    let mut response = client
-        .get(&context.url)
+    let mut response = mash_protocol::shared::client::window::stamp(client.get(&context.url))
         .bearer_auth(&context.token)
         .header("x-mash-deployment-probe", probe_token)
         .header("x-mash-group", crate::GROUP)

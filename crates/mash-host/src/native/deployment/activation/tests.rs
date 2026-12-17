@@ -48,6 +48,14 @@ async fn server(response: String) -> (u16, tokio::task::JoinHandle<()>) {
         let request = std::str::from_utf8(&bytes[..size]).unwrap();
         assert!(request.contains("authorization: Bearer machine-secret"));
         assert!(request.contains(&format!("x-mash-deployment-probe: {}", "c".repeat(64))));
+        assert!(request.contains(&format!(
+            "x-mash-protocol: {}\r\n",
+            mash_model::service_protocol::PROTOCOL
+        )));
+        assert!(request.contains(&format!(
+            "x-mash-version: {}\r\n",
+            mash_protocol::shared::client::window::VERSION
+        )));
         assert!(request.starts_with("GET /v1/freshness "));
         socket.write_all(response.as_bytes()).await.unwrap();
     });

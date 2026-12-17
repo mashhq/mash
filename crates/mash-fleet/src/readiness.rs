@@ -63,7 +63,6 @@ pub fn help(result: &CallToolResult, expected: &Stamp) -> Result<(), String> {
 
 #[derive(Deserialize)]
 pub struct Status {
-    ready: bool,
     server: Option<Server>,
     history: Option<Freshness>,
     uploads: Option<Uploads>,
@@ -96,25 +95,28 @@ struct Member {
     node_id: String,
     lexical_current: bool,
     views_current: bool,
+    artifacts: Artifacts,
 }
 
 #[derive(Deserialize)]
-struct Views {
-    build: Build,
+struct Artifacts {
+    metadata: Artifact,
+    lexical: Artifact,
+    dense: Artifact,
 }
 
 #[derive(Deserialize)]
-struct Build {
-    #[serde(default)]
-    representations: Representations,
-}
+struct Views {}
 
-#[derive(Default, Deserialize, PartialEq, Eq)]
+#[derive(Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "kebab-case")]
-enum Representations {
-    #[default]
-    LexicalAndDense,
-    LexicalOnly,
+enum Artifact {
+    Missing,
+    Stale,
+    Ready,
+    Disabled,
+    #[serde(other)]
+    Unknown,
 }
 
 #[derive(Deserialize)]
@@ -124,11 +126,18 @@ struct Uploads {
 }
 
 impl Status {
-    pub fn semantic(&self) -> bool {
+    fn member(&self) -> Option<&Member> {
+        let node = &self.server.as_ref()?.node;
         self.history
-            .as_ref()
-            .and_then(|history| history.group_views.as_ref())
-            .is_some_and(|views| views.build.representations == Representations::LexicalAndDense)
+            .as_ref()?
+            .nodes
+            .iter()
+            .find(|member| &member.node_id == node)
+    }
+
+    pub fn semantic(&self) -> bool {
+        self.member()
+            .is_some_and(|member| member.artifacts.dense == Artifact::Ready)
     }
 
     /// What a passed check established about the release named by `stamp`.
@@ -143,7 +152,7 @@ impl Status {
         } else {
             "word"
         };
-        format!("Build {build} installed; service history current; {search} search ready")
+        format!("Build {build} installed; this machine's history current; {search} search ready")
     }
 }
 
@@ -178,7 +187,7 @@ pub fn status(result: &CallToolResult) -> Result<Status, String> {
         .server
         .as_ref()
         .ok_or("configure this machine's Mash service")?;
-    if !status.ready || server.state != Connection::Ready || server.message.is_some() {
+    if server.state != Connection::Ready || server.message.is_some() {
         return Err(
             "history service is not ready; inspect status and restore its connection".into(),
         );
@@ -190,14 +199,14 @@ pub fn status(result: &CallToolResult) -> Result<Status, String> {
     if history.group_views.is_none() {
         return Err("service search recipe is missing".into());
     }
-    if !history
-        .nodes
-        .iter()
-        .any(|member| member.node_id == server.node)
-        || history
-            .nodes
-            .iter()
-            .any(|member| !member.lexical_current || (status.semantic() && !member.views_current))
+    let member = status
+        .member()
+        .ok_or("this machine's service history is missing")?;
+    if !member.lexical_current
+        || member.artifacts.metadata != Artifact::Ready
+        || member.artifacts.lexical != Artifact::Ready
+        || !matches!(member.artifacts.dense, Artifact::Ready | Artifact::Disabled)
+        || (status.semantic() && !member.views_current)
     {
         return Err("service search views are missing or stale; refresh explicitly before declaring them ready".into());
     }
@@ -249,8 +258,9 @@ mod tests {
             "ready": true,
             "server": {"node": "one", "state": "ready", "message": null},
             "history": {
-                "group_views": {"build": {"representations": "lexical-and-dense"}},
-                "nodes": [{"node_id": "one", "lexical_current": true, "views_current": true}]
+                "group_views": {"build": {"embedding_text": "dialogue"}},
+                "nodes": [{"node_id": "one", "lexical_current": true, "views_current": true,
+                    "artifacts": {"metadata": "ready", "lexical": "ready", "dense": "ready"}}]
             },
             "uploads": {"pending_commands": 0, "pending_sources": 0},
             "runtime": {"build_revision": "revision", "contract_fingerprint": "current", "contract_matches": true}
@@ -281,10 +291,9 @@ mod tests {
         assert!(current.semantic());
         assert_eq!(
             current.summary(&expected),
-            "Build revision installed; service history current; word and semantic search ready"
+            "Build revision installed; this machine's history current; word and semantic search ready"
         );
         for (pointer, value) in [
-            ("/ready", json!(false)),
             ("/server", serde_json::Value::Null),
             ("/server/state", json!("unavailable")),
             ("/server/message", json!("offline")),
@@ -293,6 +302,11 @@ mod tests {
             ("/history/group_views", serde_json::Value::Null),
             ("/history/nodes/0/lexical_current", json!(false)),
             ("/history/nodes/0/views_current", json!(false)),
+            ("/history/nodes/0/artifacts", serde_json::Value::Null),
+            ("/history/nodes/0/artifacts/metadata", json!("stale")),
+            ("/history/nodes/0/artifacts/lexical", json!("missing")),
+            ("/history/nodes/0/artifacts/dense", json!("stale")),
+            ("/history/nodes/0/artifacts/dense", json!("future-state")),
             ("/uploads/pending_commands", json!(1)),
             ("/uploads/pending_sources", json!(1)),
         ] {
@@ -307,14 +321,30 @@ mod tests {
         changed["upload_error"] = json!("invalid upload queue");
         assert!(status(&CallToolResult::structured(changed)).is_err());
         let mut lexical = fixture;
-        lexical["history"]["group_views"]["build"]["representations"] = json!("lexical-only");
+        lexical["history"]["nodes"][0]["artifacts"]["dense"] = json!("disabled");
         lexical["history"]["nodes"][0]["views_current"] = json!(false);
         let current = status(&CallToolResult::structured(lexical)).unwrap();
         assert!(!current.semantic());
         assert_eq!(
             current.summary(&expected),
-            "Build revision installed; service history current; word search ready"
+            "Build revision installed; this machine's history current; word search ready"
         );
+    }
+
+    #[test]
+    fn deployment_checks_the_selected_machine_while_another_machine_is_stale() {
+        let mut current = fixture();
+        current["ready"] = json!(false);
+        current["history"]["nodes"]
+            .as_array_mut()
+            .unwrap()
+            .push(json!({
+                "node_id": "other", "lexical_current": false, "views_current": false,
+                "artifacts": {"metadata": "ready", "lexical": "stale", "dense": "stale"}
+            }));
+        assert!(status(&CallToolResult::structured(current.clone())).is_ok());
+        current["server"]["node"] = json!("other");
+        assert!(status(&CallToolResult::structured(current)).is_err());
     }
 
     #[test]
