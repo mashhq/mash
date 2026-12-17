@@ -384,6 +384,27 @@ must be inspected before considering rollback: an active decision forbids
 restoring the older snapshot. These hooks do not implement fleet orchestration
 or its overall one-minute deadline.
 
+`mash __service-backup-deployment SERVICE_DIRECTORY NEW_JOB_DIRECTORY
+PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` makes the cold rollback copy
+after the old service stops, before staging the candidate. Both revisions must
+be full lowercase commit IDs. It holds the native start, deployment and owner
+locks, refuses a pending earlier deployment, and copies the whole service into
+a new private job outside that service. PostgreSQL, Qdrant, server and Insights
+state, configuration and installed dependency programs are included. Mash's own
+binaries and the release pointer live outside this tree and remain the
+controller's responsibility. The three live lock
+files are excluded: restoration must preserve their inodes.
+
+The hook checks free space with 64 MiB of headroom, rejects special files and
+storage links outside the data tree, and bounds traversal depth and entry count.
+It copies links without following them, preserves executable permissions, and
+flushes copied files and directories. A BLAKE3 inventory covers paths, file
+types, permissions, lengths, contents and link targets; the copied tree is read
+again and compared before `backup.json` changes from `copying` to `ready`.
+An existing job is never overwritten, and a failed copy stays private with its
+unfinished receipt. This hook does not restore files or switch binaries;
+restoration and fleet rollback orchestration are still pending.
+
 Back up PostgreSQL and Mash's service-state volume before replacing the server.
 Startup applies the embedded PostgreSQL migrations. Health checks read readiness
 without changing database schemas. The `postgres_schema` field in

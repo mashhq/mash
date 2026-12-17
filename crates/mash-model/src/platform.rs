@@ -11,6 +11,8 @@ pub mod daemon;
 pub mod durable;
 pub mod launcher;
 pub mod process;
+#[cfg(unix)]
+pub mod snapshot;
 pub mod time_zone;
 
 /// Temporary directories readable only by the current user where the

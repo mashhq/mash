@@ -10,6 +10,7 @@ pub(super) const ARGUMENT: &str = "__service-preflight";
 pub(super) const CHECKPOINT: &str = "__service-checkpoint";
 pub(super) mod activation;
 pub(super) mod admission;
+pub(super) mod backup;
 mod maintenance;
 mod rehearsal;
 mod stopped;

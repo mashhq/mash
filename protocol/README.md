@@ -29,7 +29,10 @@ copies.
 `deployment/activation.rs` validates the candidate through its authenticated
 freshness route and durably promotes the receipt under a deployment lock.
 Inspection recovers the decision without a new probe, including after a lost
-promotion reply. The fleet controller and cold snapshot/restore remain pending.
+promotion reply. `deployment/backup.rs` takes the stopped guard and writes a
+private verified cold copy through `mash-model/src/platform/snapshot.rs`, with
+live lock files excluded and a ready receipt only after verification. The fleet
+controller and restoration remain pending.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`
