@@ -14,8 +14,13 @@ SMOKE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(SMOKE)
 
 
+class WindowsPermissionError(PermissionError):
+    # Linux's typing stubs omit the Windows-only OSError field.
+    winerror: int
+
+
 def permission(code: int) -> PermissionError:
-    error = PermissionError("synthetic Windows lock")
+    error = WindowsPermissionError("synthetic Windows lock")
     error.winerror = code
     return error
 
