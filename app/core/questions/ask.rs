@@ -33,7 +33,17 @@ pub async fn answer(
     if let Reader::Model(model) = reader {
         run.model = Some(model);
     }
-    let names = values::read(&run).await.unwrap_or_default();
+    let (names, planning_model) = tokio::join!(values::read(&run), async {
+        match reader {
+            Reader::Model(model) => {
+                crate::model::pricing::model_listed(&model.base_url, &model.token, &model.model)
+                    .await
+            }
+            Reader::Caller => crate::model::pricing::Model::default(),
+        }
+    });
+    let names = names.unwrap_or_default();
+    run.planning_reasons = planning_model.reasoning;
     let mut spend = Spend::default();
     let (mut plan, planned_by, mut matched) =
         match planned(&mut run, &request, reader, &asked, &names, &mut spend).await {
@@ -51,6 +61,7 @@ pub async fn answer(
         };
     use_saved(configuration, &mut plan, &mut matched).await?;
     let listed = match reader {
+        Reader::Model(model) if model.model == model.strong => planning_model,
         Reader::Model(model) => {
             crate::model::pricing::model_listed(&model.base_url, &model.token, &model.strong).await
         }
@@ -327,7 +338,13 @@ async fn planned(
             "write a plan for the question: call without a plan for the ladder and examples",
         ));
     };
-    let written = planner::plan(run, &model.endpoint(), &request.question, names).await?;
+    let written = planner::plan(
+        run,
+        &model.endpoint(run.planning_reasons),
+        &request.question,
+        names,
+    )
+    .await?;
     spend.input_tokens += written.input_tokens;
     spend.output_tokens += written.output_tokens;
     spend.requests += written.requests;

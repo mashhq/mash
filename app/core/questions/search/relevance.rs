@@ -3,7 +3,7 @@
 //! stored notes or, when it has none, the person's own lines; a yes cites
 //! a line of what it was shown. One request per batch, reserved first,
 //! sent once; a reply that fails Mash's checks after one correction
-//! counts every chapter in the batch as a no.
+//! fails the step instead of treating an invalid reply as negative evidence.
 use super::super::purse::{Phase, tokens};
 use super::super::run::Run;
 use super::pool::Chapter;
@@ -88,7 +88,7 @@ pub(super) async fn test(
     };
     let texts: Vec<&str> = batch.iter().map(|(_, text)| text.as_str()).collect();
     let written = crate::model::exchange(
-        &model.endpoint(),
+        &model.endpoint(run.planning_reasons),
         limits,
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,

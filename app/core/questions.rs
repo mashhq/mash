@@ -29,6 +29,8 @@ mod lookups;
 mod measure;
 mod measured;
 mod methods;
+#[cfg(test)]
+mod model_tests;
 pub(crate) mod patterns;
 pub mod plan;
 mod planner;
@@ -101,29 +103,31 @@ pub struct Model {
     pub token: String,
     pub model: String,
     pub strong: String,
+    /// The service's general setting; bounded question calls disable it.
     pub reasoning: crate::config::Reasoning,
 }
 
 impl Model {
-    fn endpoint(&self) -> crate::model::Endpoint<'_> {
+    fn endpoint(&self, reasons: Option<bool>) -> crate::model::Endpoint<'_> {
         crate::model::Endpoint {
             base_url: &self.base_url,
             token: &self.token,
             model: &self.model,
-            reasoning: self.reasoning,
-        }
-    }
-
-    fn strong_endpoint(&self) -> crate::model::Endpoint<'_> {
-        crate::model::Endpoint {
-            model: &self.strong,
-            ..self.endpoint()
+            reasoning: if reasons == Some(false) {
+                crate::config::Reasoning::default()
+            } else {
+                crate::config::Reasoning {
+                    effort: Some(crate::config::ReasoningEffort::None),
+                    max_tokens: None,
+                }
+            },
         }
     }
 
     /// The strong model as extracting claims, reading chats and writing the
     /// answer ask it: with reasoning off, as annotation runs, whatever
-    /// `reasoning_effort` says for planning and Mashy. Their replies are
+    /// `reasoning_effort` says for Mashy. Planning and relevance use the same
+    /// policy. Their replies are
     /// held to a reply's room, which reasoning would spend (an extract at
     /// effort `low` reasoned through its whole allowance). On the planted
     /// questions reasoning off answered as well as `low` with reasoning
@@ -131,17 +135,9 @@ impl Model {
     /// budgets. A model the service lists as taking no reasoning parameter
     /// is sent none.
     fn reading_endpoint(&self, reasons: Option<bool>) -> crate::model::Endpoint<'_> {
-        let reasoning = if reasons == Some(false) {
-            crate::config::Reasoning::default()
-        } else {
-            crate::config::Reasoning {
-                effort: Some(crate::config::ReasoningEffort::None),
-                max_tokens: None,
-            }
-        };
         crate::model::Endpoint {
-            reasoning,
-            ..self.strong_endpoint()
+            model: &self.strong,
+            ..self.endpoint(reasons)
         }
     }
 }

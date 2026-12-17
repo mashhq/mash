@@ -299,7 +299,15 @@ pub(super) async fn map(
 fn check(draft: Draft, batch: &[&Item]) -> Result<Vec<(String, Vec<String>)>, String> {
     let mut problems = Vec::new();
     let mut claims = Vec::new();
-    for (index, claim) in draft.claims.into_iter().enumerate() {
+    for (index, mut claim) in draft.claims.into_iter().enumerate() {
+        for handle in &mut claim.cites {
+            if !batch.iter().any(|item| item.handle == *handle)
+                && let Some(normalized) = super::citing::canonical(handle)
+                && batch.iter().any(|item| item.handle == normalized)
+            {
+                *handle = normalized;
+            }
+        }
         let cited: Vec<&&Item> = batch
             .iter()
             .filter(|item| claim.cites.contains(&item.handle))
@@ -331,5 +339,29 @@ fn check(draft: Draft, batch: &[&Item]) -> Result<Vec<(String, Vec<String>)>, St
         Ok(claims)
     } else {
         Err(problems.join("\n"))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_repaired_extraction_cites_only_its_own_batch() {
+        let item = Item {
+            handle: "e1".into(),
+            text: "The build passed.".into(),
+            ..crate::core::questions::lookups::blank()
+        };
+        let draft = |text: &str, handle: &str| Draft {
+            claims: vec![DraftClaim {
+                statement: text.into(),
+                cites: vec![handle.into()],
+            }],
+        };
+        let claims = check(draft("The build passed.", "`[E1]`"), &[&item]).unwrap();
+        assert_eq!(claims[0].1, ["e1"]);
+        assert!(check(draft("The build passed.", "[E2]"), &[&item]).is_err());
+        assert!(check(draft("99 builds passed.", "[E1]"), &[&item]).is_err());
     }
 }

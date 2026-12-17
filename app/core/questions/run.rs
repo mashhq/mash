@@ -37,6 +37,8 @@ pub(crate) struct Run<'a> {
     /// Whether the service lists the reading model as taking a reasoning
     /// parameter; unknown when it does not say.
     pub reasons: Option<bool>,
+    /// The same capability for the planning/relevance model, which may differ.
+    pub planning_reasons: Option<bool>,
     items: Arc<AtomicU32>,
     figures: Arc<AtomicU32>,
     model_work: Arc<admission::Work>,
@@ -63,6 +65,7 @@ impl<'a> Run<'a> {
             planning: crate::model::spend::Spent::default(),
             calibration: super::estimate::Calibration::default(),
             reasons: None,
+            planning_reasons: None,
             items: Arc::default(),
             figures: Arc::default(),
             model_work: Arc::default(),
@@ -84,6 +87,7 @@ impl<'a> Run<'a> {
             planning: self.planning,
             calibration: self.calibration,
             reasons: self.reasons,
+            planning_reasons: self.planning_reasons,
             items: Arc::clone(&self.items),
             figures: Arc::clone(&self.figures),
             model_work: Arc::clone(&self.model_work),

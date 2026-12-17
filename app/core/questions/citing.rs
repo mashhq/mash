@@ -8,6 +8,9 @@
 use super::answer::{Citation, Figure, Item, Part, StepResult};
 use serde::Deserialize;
 
+#[cfg(test)]
+mod tests;
+
 /// The most items, or figures, a step's name may stand for.
 const STEP_HANDLES: usize = 3;
 /// Handles a correction lists.
@@ -46,6 +49,45 @@ enum Cited<'a> {
 }
 
 fn find<'a>(steps: &'a [StepResult], handle: &str) -> Cited<'a> {
+    let exact = find_exact(steps, handle);
+    if !matches!(exact, Cited::Unknown) {
+        return exact;
+    }
+    if let Some(normalized) = canonical(handle)
+        && steps.iter().any(|step| {
+            step.items.iter().any(|item| item.handle == normalized)
+                || step
+                    .figures
+                    .iter()
+                    .any(|figure| figure.handle == normalized)
+        })
+    {
+        return find_exact(steps, &normalized);
+    }
+    Cited::Unknown
+}
+
+/// Repair only presentation around a single evidence handle. Callers must
+/// still find that exact handle in the evidence supplied to this request.
+/// Never infer a number, a missing handle, or a step name from prose.
+pub(super) fn canonical(handle: &str) -> Option<String> {
+    let mut value = handle.trim();
+    for (open, close) in [('`', '`'), ('[', ']')] {
+        if let Some(inner) = value.strip_prefix(open).and_then(|v| v.strip_suffix(close)) {
+            value = inner.trim();
+        }
+    }
+    let mut characters = value.chars();
+    let first = characters.next()?.to_ascii_lowercase();
+    let rest = characters.as_str();
+    if matches!(first, 'e' | 'f') && !rest.is_empty() && rest.bytes().all(|b| b.is_ascii_digit()) {
+        Some(format!("{first}{rest}"))
+    } else {
+        None
+    }
+}
+
+fn find_exact<'a>(steps: &'a [StepResult], handle: &str) -> Cited<'a> {
     for step in steps {
         if let Some(item) = step.items.iter().find(|item| item.handle == handle) {
             return Cited::Items(step.rung, vec![item]);
