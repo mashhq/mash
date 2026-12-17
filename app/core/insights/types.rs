@@ -90,7 +90,7 @@ pub struct Query {
 }
 
 pub use mash_protocol::insights::{
-    Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation,
+    Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation, Provenance, ResultSet,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -98,25 +98,6 @@ pub use mash_protocol::insights::{
 pub struct Status {
     pub available: bool,
     pub message: String,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct ResultSet {
-    pub columns: Vec<Column>,
-    pub rows: Vec<Vec<Scalar>>,
-    pub truncated: bool,
-    pub provenance: Provenance,
-    pub visualization: Option<Chart>,
-    pub warnings: Vec<String>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-#[serde(untagged)]
-pub enum Provenance {
-    Query(Box<QueryProvenance>),
-    Analysis(Box<super::analysis::Provenance>),
 }
 
 #[derive(Serialize)]
