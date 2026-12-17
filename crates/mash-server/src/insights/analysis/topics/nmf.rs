@@ -10,6 +10,12 @@ pub(super) struct Fit {
     pub violations: Vec<f64>,
 }
 
+/// Genuine initialized NMF entry, private until the canonical service dispatcher owns it.
+pub(super) fn initialized(matrix: &Csr, k: usize, seed: u32, work: &Work<'_>) -> Result<Fit> {
+    let (weights, components) = super::initialize::factors(matrix, k, seed, work)?;
+    fit(matrix, weights, components, 500, 1e-4, work)
+}
+
 /// Private supplied-factor kernel for the pending initialized `NNDSVDa` entry.
 pub(super) fn fit(
     matrix: &Csr,
