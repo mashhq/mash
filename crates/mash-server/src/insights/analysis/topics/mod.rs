@@ -1,6 +1,7 @@
 //! Genuine NMF numerical pipeline, pending the authorized service dispatcher.
 //! The supplied-factor kernel is private; it is not an alternate public analysis API.
 mod decompose;
+pub(super) mod discover;
 mod initialize;
 mod lda;
 #[path = "../matrix.rs"]
