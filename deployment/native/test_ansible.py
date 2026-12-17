@@ -8,6 +8,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import yaml
+
 
 class AnsibleTests(unittest.TestCase):
     def test_native_task_passes_exact_artifacts_and_records_failure(self):
@@ -19,6 +21,10 @@ class AnsibleTests(unittest.TestCase):
         task = (
             Path(__file__).resolve().parents[1] / "playbooks/tasks/native-rollout.yml"
         )
+        # Exercise the actual production fact-gathering task without running its
+        # subsequent writes against this account's real service configuration.
+        gather_home = yaml.safe_load(task.read_text())[0]
+        self.assertIn("ansible.builtin.setup", gather_home)
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "deployment").mkdir()
@@ -47,7 +53,6 @@ class AnsibleTests(unittest.TestCase):
                 "mash_job_directory": str(job),
                 "mash_repository": str(root),
                 "mash_platform": "linux",
-                "ansible_facts": {"user_dir": str(home)},
                 "mash_native_rollout": {
                     "service": "/synthetic/service",
                     "launch": "/synthetic/mash",
@@ -73,7 +78,29 @@ class AnsibleTests(unittest.TestCase):
                             "tasks": [
                                 {
                                     "ansible.builtin.set_fact": {
-                                        "mash_revision": {"stdout": "b" * 40}
+                                        "mash_revision": {"stdout": "b" * 40},
+                                    }
+                                },
+                                {
+                                    "ansible.builtin.assert": {
+                                        "that": "ansible_facts.user_dir is not defined"
+                                    }
+                                },
+                                gather_home,
+                                {
+                                    "ansible.builtin.assert": {
+                                        "that": [
+                                            "ansible_facts.user_dir is defined",
+                                            "ansible_facts.user_dir == expected_home",
+                                        ]
+                                    },
+                                    "vars": {"expected_home": str(Path.home())},
+                                },
+                                # All policy writes and supervisor calls remain
+                                # confined to the existing isolated fixture.
+                                {
+                                    "ansible.builtin.set_fact": {
+                                        "ansible_facts": {"user_dir": str(home)}
                                     }
                                 },
                                 {"ansible.builtin.include_tasks": str(task)},
@@ -86,7 +113,9 @@ class AnsibleTests(unittest.TestCase):
             result = subprocess.run(
                 arguments, capture_output=True, timeout=60, check=False
             )
-            self.assertEqual(result.returncode, 0, result.stdout.decode())
+            self.assertEqual(
+                result.returncode, 0, (result.stdout + result.stderr).decode()
+            )
             captured = json.loads((job / "localhost.native.captured").read_bytes())
             self.assertEqual(captured["revision"], "b" * 40)
             self.assertEqual(captured["artifact_server"], "/artifacts/mash-server")

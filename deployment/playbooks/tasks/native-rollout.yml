@@ -1,5 +1,11 @@
 # This controller runs locally on the explicitly selected native Linux host.
 # Ordinary remote/client-only installs retain their existing installation path.
+- name: Read the target account's home before preparing watcher shutdown
+  ansible.builtin.setup:
+    gather_subset: ['!all', '!min', user]
+    filter: [ansible_user_dir]
+  when: ansible_facts.user_dir is not defined
+
 - name: Prepare the installed watcher's graceful stop policy
   ansible.builtin.include_tasks: watch-stop-policy.yml
   vars:
