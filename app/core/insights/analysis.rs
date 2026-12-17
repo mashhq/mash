@@ -1,20 +1,12 @@
 //! Canonical selection, isolated inference and source-freshness checks for Themes.
-#[path = "analysis_controls.rs"]
-mod controls;
-#[path = "analysis_metadata.rs"]
-mod metadata;
-#[path = "analysis_timeline.rs"]
-mod timeline;
 #[path = "analysis_timeline_validation.rs"]
 mod timeline_validation;
 #[path = "analysis_types.rs"]
 mod types;
 use super::{embeddings, runtime, types::ProcessRequest};
 use crate::{AppError, config::ResolvedConfig};
-pub use controls::*;
-pub use metadata::*;
+pub use mash_protocol::insights::analysis::*;
 use std::path::Path;
-pub use timeline::*;
 pub use types::*;
 
 pub(super) async fn run(

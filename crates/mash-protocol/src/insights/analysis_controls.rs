@@ -155,7 +155,7 @@ impl Default for Controls {
 }
 
 impl Controls {
-    pub(super) fn requires_embeddings(&self, action: Action) -> bool {
+    pub fn requires_embeddings(&self, action: Action) -> bool {
         action == Action::Clusters
             || (action == Action::Topics
                 && (self.topic_algorithm == TopicAlgorithm::Bertopic
@@ -163,7 +163,7 @@ impl Controls {
                     || !self.categories.is_empty()))
     }
 
-    pub(super) fn validate(&self, action: Action, count: &GroupCount) -> Result<(), AppError> {
+    pub fn validate(&self, action: Action, count: &GroupCount) -> Result<(), AppError> {
         let qualification = &self.qualification;
         if !valid_terms(&self.exclude_terms) || !valid_terms(&self.label_exclude_terms) {
             return Err(AppError::usage(
@@ -251,7 +251,7 @@ fn threshold(value: f64) -> bool {
     value.is_finite() && (0.0..=1.0).contains(&value)
 }
 
-pub(super) fn bounded_text(value: &str, maximum: usize) -> bool {
+fn bounded_text(value: &str, maximum: usize) -> bool {
     !value.trim().is_empty() && value.chars().count() <= maximum
 }
 

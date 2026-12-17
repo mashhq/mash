@@ -36,34 +36,6 @@ const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruption
      AND content LIKE '[Request interrupted by user%' GROUP BY source_id, chat_id";
 const MAX_INTERRUPTED_CHATS: u32 = 10_000;
 
-impl analysis::Action {
-    /// Whether this action is a reflection, answered by its own runtime operation.
-    pub const fn reflects(self) -> bool {
-        matches!(self, Self::Reflection)
-    }
-}
-
-impl analysis::Options {
-    /// A reflection with every other setting at its default; set the period.
-    pub fn reflection() -> Self {
-        Self {
-            action: analysis::Action::Reflection,
-            unit: analysis::Unit::default(),
-            text: analysis::Text::default(),
-            selection: analysis::Selection::default(),
-            sample_size: None,
-            seed: 0,
-            limits: analysis::Limits::default(),
-            topic_count: analysis::topic_count(),
-            group_count: analysis::GroupCount::default(),
-            embeddings: analysis::Embeddings::default(),
-            controls: analysis::Controls::default(),
-            timeline: None,
-            time_zone: None,
-        }
-    }
-}
-
 /// The period's facts and its saved writeup, if any.
 pub(super) async fn run(
     configuration: &ResolvedConfig,
