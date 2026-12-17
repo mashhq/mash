@@ -345,6 +345,25 @@ without changing database schemas. The `postgres_schema` field in
 `mash --version-info` and `mash-server --version-info` identifies the schema
 supported by that build.
 
+Run the candidate `mash-server --server-config PATH --preflight-database`
+with the service's configured environment before stopping the installed build.
+It checks the existing migration ledger in a bounded read-only transaction,
+rejecting unsupported versions, missing entries, unfinished migrations and
+checksum mismatches. Its JSON lists the installed and candidate schemas and
+pending migration versions. It does not apply or rehearse those migrations;
+pending versions still need rehearsal against a fresh disposable database clone.
+This command requires an existing installation, rather than provisioning an
+empty database, and cannot be combined with startup mutations.
+
+`mash-server --server-config CLONE_CONFIG --rehearse-database` runs the real
+startup migrations and backfills against an existing disposable clone, then
+checks its resulting ledger. Its configured database name must be
+`mash_deploy_rehearsal_` followed by 24 hexadecimal characters. That name is a
+guard against accidentally targeting an ordinary installation, not proof of
+the clone's provenance: deployment must create a fresh clone of the intended
+live database and supply its address. The command does not create or remove
+the clone. Keep the clone and any dump private and remove them after rehearsal.
+
 Keep PostgreSQL major-version upgrades separate from Mash binary updates.
 Retain the previous backup and migration logs until the new service passes
 authenticated history, search and analytical queries. Once a new binary has

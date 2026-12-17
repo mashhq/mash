@@ -148,6 +148,15 @@ struct Arguments {
         conflicts_with_all = ["add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"]
     )]
     top_statements: Option<i64>,
+    /// Check the live migration ledger against this build, then exit without
+    /// serving or changing the database. Pending migrations require rehearsal
+    /// on a disposable clone before deployment.
+    #[arg(long, conflicts_with_all = ["reranking_worker", "top_statements", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"])]
+    preflight_database: bool,
+    /// Apply startup migrations to a disposable deployment clone, then exit.
+    /// Refuses database names outside the deployment rehearsal namespace.
+    #[arg(long, conflicts_with_all = ["preflight_database", "reranking_worker", "top_statements", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"])]
+    rehearse_database: bool,
 }
 
 #[derive(Serialize)]
@@ -205,6 +214,14 @@ where
     let server_config = args
         .server_config
         .ok_or_else(|| AppError::usage("--server-config is required"))?;
+    if args.preflight_database {
+        runtime.block_on(server::preflight_database(&server_config))?;
+        return Ok(None);
+    }
+    if args.rehearse_database {
+        runtime.block_on(server::rehearse_database(&server_config))?;
+        return Ok(None);
+    }
     if let Some(count) = args.top_statements {
         runtime.block_on(server::top_statements(&server_config, count))?;
         return Ok(None);
@@ -241,4 +258,42 @@ where
         args.replay_views,
     ))?;
     Ok(None)
+}
+
+#[cfg(test)]
+mod preflight_tests {
+    use super::Arguments;
+    use clap::Parser;
+
+    #[test]
+    fn database_preflight_is_exclusive_with_startup_mutations() {
+        let base = [
+            "mash-server",
+            "--server-config",
+            "server.toml",
+            "--preflight-database",
+        ];
+        assert!(Arguments::try_parse_from(base).unwrap().preflight_database);
+        assert!(
+            Arguments::try_parse_from(base.into_iter().chain(["--rehearse-database"])).is_err()
+        );
+        for operation in [
+            "--activate-views",
+            "--activate-query",
+            "--activate-memory",
+            "--replay-views",
+        ] {
+            assert!(Arguments::try_parse_from(base.into_iter().chain([operation])).is_err());
+        }
+        for operation in [
+            "--add-node",
+            "--retire-node",
+            "--add-admin",
+            "--revoke-admin",
+            "--top-statements",
+        ] {
+            assert!(Arguments::try_parse_from(base.into_iter().chain([operation, "1"])).is_err());
+        }
+        assert!(Arguments::try_parse_from(["mash-server", "--preflight-database"]).is_err());
+    }
 }
