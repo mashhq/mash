@@ -69,7 +69,16 @@ pub(super) async fn read(
                         ..extract::Mapped::default()
                     })
                 } else {
-                    extract::map(&mut run, Phase::Read, question, focus, None, &batch.items).await
+                    extract::map(
+                        &mut run,
+                        Phase::Read,
+                        question,
+                        focus,
+                        None,
+                        &batch.items,
+                        batch.chapters,
+                    )
+                    .await
                 };
                 (index, batch.chapters, result)
             }

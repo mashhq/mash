@@ -1,6 +1,6 @@
 //! Keep source chapters intact while sharing extraction requests. The text
 //! allowance is three full chapters; at most four short chapters share the
-//! eight-claim reply, so one tiny chapter cannot admit an unbounded pool.
+//! reply, with the original eight-claim allowance for each chapter.
 use super::super::super::{answer::Item, reading::CHAPTER_BUDGET};
 
 const CHARACTERS: usize = CHAPTER_BUDGET * 3;

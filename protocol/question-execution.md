@@ -28,9 +28,13 @@ independent batches run up to four at once under the same model gate. Each
 item retains its source/chat identity and its citation handle. Admission
 counts the serialized extraction input, including those source labels. A
 refused batch counts none of its chapters as read; empty chapters need no
-model request. Search version3 binds approval to this changed reading recipe.
-The eight-claim reply bound is shared by the batch, so fewer calls still
-require a quality comparison on real questions, not just throughput tests.
+model request. Search version 4 binds approval to this changed reading recipe.
+Each chapter retains eight claims and 1,500 reply tokens of allowance: a
+four-chapter batch can return 32 claims within 6,000 reply tokens. The request
+schema, response validation, likely reservation and maximum Meter check use
+that batch's allowance. Ordinary extraction still allows eight claims. This
+preserves output headroom, not proof of equivalent extraction quality; fewer
+calls still require a quality comparison on real questions.
 They drain admitted exchanges after an error, so their Meters settle before
 the owning step returns. Candidate order is restored after completion;
 the shared gate, rather than a separate budget for each stream, bounds

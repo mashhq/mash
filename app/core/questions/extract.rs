@@ -12,7 +12,9 @@ use super::run::Run;
 use crate::AppError;
 use futures_util::{StreamExt, stream};
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
+
+mod request;
 
 /// Items one request reads, and characters of each.
 const BATCH: usize = 60;
@@ -39,7 +41,7 @@ pub(super) const INSTRUCTIONS: &str = "You read notes and lines from a person's 
 #[derive(Debug, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub(super) struct Draft {
-    #[schemars(length(max = 8))]
+    #[schemars(length(max = 32))]
     claims: Vec<DraftClaim>,
 }
 
@@ -50,27 +52,6 @@ struct DraftClaim {
     statement: String,
     #[schemars(length(min = 1, max = 8))]
     cites: Vec<String>,
-}
-
-#[derive(Serialize)]
-struct Shown<'a> {
-    question: &'a str,
-    focus: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    group: Option<&'a str>,
-    items: Vec<ShownItem<'a>>,
-}
-
-#[derive(Serialize)]
-struct ShownItem<'a> {
-    handle: &'a str,
-    kind: &'a str,
-    source_id: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    chat_id: Option<&'a str>,
-    text: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    quote: Option<&'a str>,
 }
 
 /// The batches a step reads: one per group, largest first, else the items
@@ -161,6 +142,7 @@ pub(super) async fn claims(
                         focus,
                         group.as_deref(),
                         &batch,
+                        1,
                     )
                     .await,
                 )
@@ -206,27 +188,20 @@ pub(super) async fn map(
     focus: &str,
     group: Option<&str>,
     batch: &[&Item],
+    chapters: usize,
 ) -> Result<Mapped, AppError> {
     let Some(model) = run.model else {
         return Ok(Mapped::default());
     };
-    let shown = Shown {
-        question,
-        focus,
-        group,
-        items: batch
-            .iter()
-            .map(|item| ShownItem {
-                handle: &item.handle,
-                kind: &item.kind,
-                source_id: &item.source_id,
-                chat_id: item.chat_id.as_deref(),
-                text: super::run::clip(&item.text, ITEM),
-                quote: item.quote.as_deref(),
-            })
-            .collect(),
-    };
-    let input = serde_json::to_string(&shown).map_err(|_| AppError::internal("encode a batch"))?;
+    let count = u32::try_from(chapters)
+        .ok()
+        .filter(|count| (1..=4).contains(count))
+        .ok_or_else(|| {
+            AppError::internal("an extraction batch must contain one to four chapters")
+        })?;
+    let reply = REPLY * count;
+    let max_claims = 8 * chapters;
+    let input = request::input(question, focus, group, batch, max_claims)?;
     // Include serialization, question and source labels in admission, rather
     // than counting just the evidence's text. Batched chapters retain their
     // own source identifiers and every citation still resolves to its item.
@@ -238,15 +213,16 @@ pub(super) async fn map(
         + run
             .calibration
             .reply(super::estimate::EXTRACT_REPLY)
-            .min(u64::from(REPLY));
+            .min(u64::from(REPLY))
+            * u64::from(count);
     let Some(_reservation) = run.purse.reserve(likely, false) else {
         return Ok(Mapped::default());
     };
-    if !run.purse.has_room(phase, tokens(characters, REPLY) * 2) {
+    if !run.purse.has_room(phase, tokens(characters, reply) * 2) {
         return Ok(Mapped::default());
     }
     let limits = crate::model::Limits {
-        max_tokens: REPLY,
+        max_tokens: reply,
         timeout: std::time::Duration::from_secs(120),
         max_request: 512 * 1024,
         max_response: 512 * 1024,
@@ -255,9 +231,9 @@ pub(super) async fn map(
     let written = crate::model::exchange(
         &endpoint,
         limits,
-        (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
+        (INSTRUCTIONS, request::schema(max_claims)?),
         input,
-        |draft: Draft| check(draft, batch),
+        |draft: Draft| check(draft, batch, max_claims),
         Some(run.purse.meter(phase)),
     )
     .await;
@@ -302,7 +278,16 @@ pub(super) async fn map(
 }
 
 /// The claims, or what is wrong with them.
-fn check(draft: Draft, batch: &[&Item]) -> Result<Vec<(String, Vec<String>)>, String> {
+fn check(
+    draft: Draft,
+    batch: &[&Item],
+    max_claims: usize,
+) -> Result<Vec<(String, Vec<String>)>, String> {
+    if draft.claims.len() > max_claims {
+        return Err(format!(
+            "claims: at most {max_claims} claims for this batch"
+        ));
+    }
     let mut problems = Vec::new();
     let mut claims = Vec::new();
     for (index, mut claim) in draft.claims.into_iter().enumerate() {
@@ -353,6 +338,26 @@ mod tests {
     use super::*;
 
     #[test]
+    fn reply_allowance_is_enforced_even_when_the_model_ignores_its_schema() {
+        let item = Item {
+            handle: "e1".into(),
+            text: "The build passed.".into(),
+            ..crate::core::questions::lookups::blank()
+        };
+        let draft = |count| Draft {
+            claims: (0..count)
+                .map(|_| DraftClaim {
+                    statement: "The build passed.".into(),
+                    cites: vec!["e1".into()],
+                })
+                .collect(),
+        };
+        assert!(check(draft(9), &[&item], 8).is_err());
+        assert_eq!(check(draft(32), &[&item], 32).unwrap().len(), 32);
+        assert!(check(draft(33), &[&item], 32).is_err());
+    }
+
+    #[test]
     fn a_repaired_extraction_cites_only_its_own_batch() {
         let item = Item {
             handle: "e1".into(),
@@ -365,9 +370,9 @@ mod tests {
                 cites: vec![handle.into()],
             }],
         };
-        let claims = check(draft("The build passed.", "`[E1]`"), &[&item]).unwrap();
+        let claims = check(draft("The build passed.", "`[E1]`"), &[&item], 8).unwrap();
         assert_eq!(claims[0].1, ["e1"]);
-        assert!(check(draft("The build passed.", "[E2]"), &[&item]).is_err());
-        assert!(check(draft("99 builds passed.", "[E1]"), &[&item]).is_err());
+        assert!(check(draft("The build passed.", "[E2]"), &[&item], 8).is_err());
+        assert!(check(draft("99 builds passed.", "[E1]"), &[&item], 8).is_err());
     }
 }

@@ -15,7 +15,11 @@ async fn query(Json(query): Json<Query>) -> Json<Value> {
             {"name":"role","type":"text"}, {"name":"dialogue_text","type":"text"},
             {"name":"id","type":"text"}, {"name":"ordinal","type":"integer"}
         ],
-        "rows":[["user",format!("Evidence from {chat}"),format!("message-{chat}"),0]],
+        "rows":[
+            ["user",format!("Evidence alpha from {chat}"),format!("message-{chat}-alpha"),0],
+            ["user",format!("Evidence beta from {chat}"),format!("message-{chat}-beta"),1],
+            ["user",format!("Evidence gamma from {chat}"),format!("message-{chat}-gamma"),2]
+        ],
         "truncated":false,"warnings":[],
         "provenance":{"source_revision":"fixture","sources":[],"sql":query.sql,
             "parameters":{},"executed_at":"now","scope":null,"excluded_undated_messages":0}
@@ -31,6 +35,13 @@ async fn model(State(arrived): State<Arrived>, Json(body): Json<Value>) -> Json<
     let input: Value = serde_json::from_str(user["content"].as_str().unwrap()).unwrap();
     let items = input["items"].as_array().unwrap();
     assert!(items.iter().all(|item| item["chat_id"].as_str().is_some()));
+    let chapters = items.len() / 3;
+    assert_eq!(input["max_claims"], chapters * 8);
+    assert_eq!(body["max_tokens"], chapters * 1500);
+    assert_eq!(
+        body["response_format"]["json_schema"]["schema"]["properties"]["claims"]["maxItems"],
+        chapters * 8
+    );
     let (release, wait) = oneshot::channel();
     arrived.send((items.len(), release)).unwrap();
     wait.await.unwrap();
@@ -99,7 +110,7 @@ async fn chapter_batches_reduce_calls_overlap_and_preserve_every_citation() {
         for _ in 0..4 {
             held.push(next(&mut arrivals).await);
         }
-        assert!(held.iter().all(|(size, _)| *size == 4));
+        assert!(held.iter().all(|(size, _)| *size == 12));
         assert!(
             arrivals.try_recv().is_err(),
             "at most four admitted model requests"
@@ -119,12 +130,14 @@ async fn chapter_batches_reduce_calls_overlap_and_preserve_every_citation() {
     .expect("all six batched calls settle");
     let found = result.unwrap();
     assert_eq!(found.read, 22);
-    assert_eq!(found.items.len(), 22);
+    assert_eq!(found.items.len(), 66);
     assert_eq!(run.purse.spent().requests, 6);
     assert_eq!(found.tokens, (72, 24));
     for (index, item) in found.items.iter().enumerate() {
-        assert_eq!(item.chat_id, Some(format!("chat{index}")));
-        assert_eq!(item.message_id, Some(format!("message-chat{index}")));
+        let chat = index / 3;
+        let label = ["alpha", "beta", "gamma"][index % 3];
+        assert_eq!(item.chat_id, Some(format!("chat{chat}")));
+        assert_eq!(item.message_id, Some(format!("message-chat{chat}-{label}")));
         assert_eq!(item.cites.len(), 1);
     }
     assert!(arrivals.try_recv().is_err());
