@@ -19,6 +19,7 @@ use std::time::Instant;
 /// What the steps came to, before the answer is written.
 #[derive(Default)]
 pub(super) struct Ran {
+    pub early_parts: Option<Vec<super::answer::Part>>,
     pub steps: Vec<StepResult>,
     pub coverage: Vec<FieldCoverage>,
     pub revision: Option<String>,
@@ -46,6 +47,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
     let mut ran = Ran::default();
     let steps = &ask.plan.steps;
     execution::run(run, ask, &mut ran, Pass::Lookups).await;
+    let early = super::early::eligible(run, ask, &ran);
     let costly: Vec<&Step> = steps
         .iter()
         .filter(|step| matches!(step.method.rung(), 3 | 4))
@@ -61,7 +63,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         .iter()
         .map(|items| super::extract::price(items))
         .sum::<u64>()
-        + super::compose::price(&ran.steps);
+        + super::compose::price(&ran.steps) * if early { 2 } else { 1 };
     let estimated = |ran: &mut Ran, run: &Run<'_>, reading: Option<&Budget>| {
         let planned = estimate::planned(
             run.calibration,
@@ -70,6 +72,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
             &extracts,
             &ran.steps,
             reading,
+            early,
         );
         ran.estimate = Some(planned.estimate);
         if let Some(estimate) = &ran.estimate {
@@ -83,18 +86,24 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         order(&mut ran.steps, steps);
         return ran;
     }
+    if early && Box::pin(super::early::finish(run, ask, &mut ran, &costly)).await {
+        order(&mut ran.steps, steps);
+        return ran;
+    }
     if let Some(step) = costly.iter().find(|step| step.method.rung() == 4) {
         match super::search::budget(run, ask, step, &ran.steps).await {
             Ok(budget) if budget.candidates == 0 || ask.approved == Some(budget.token.as_str()) => {
                 estimated(&mut ran, run, Some(&budget));
                 ceiling += budget.max_tokens;
-                run.purse = if matches!(step.method, Method::ReadChats { .. }) {
-                    // Fixed reads do no relevance testing. Their approved
-                    // ceiling is reading plus reduction, not 20/65/15 shares.
-                    Purse::priced(ceiling)
-                } else {
-                    Purse::phased(ceiling)
-                };
+                if budget.candidates != 0 {
+                    run.purse = if matches!(step.method, Method::ReadChats { .. }) {
+                        // Fixed reads do no relevance testing. Their approved
+                        // ceiling is reading plus reduction, not 20/65/15 shares.
+                        Purse::priced(ceiling)
+                    } else {
+                        Purse::phased(ceiling)
+                    };
+                }
             }
             Ok(budget) => {
                 estimated(&mut ran, run, Some(&budget));

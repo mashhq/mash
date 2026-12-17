@@ -197,7 +197,9 @@ async fn carried_out(
         Reader::Model(_) if ran.pending.is_some() => Reading::Pending,
         Reader::Model(_) => Reading::Written,
     };
-    if reading == Reading::Written {
+    if let Some(parts) = ran.early_parts.take() {
+        answer.parts = parts;
+    } else if reading == Reading::Written {
         match super::compose::write(run, &request.question, &mut ran).await {
             Ok(parts) => answer.parts = parts,
             Err(error) => {

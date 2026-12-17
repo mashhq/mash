@@ -93,8 +93,8 @@ Mash then answers by the cheapest method that can, step by step:
    check test them (over their notes, or your own lines where a chat has
    none) and reads the ones that pass. The budget shows how many chats or
    candidates, how many chapters it may read, and a likely and a largest
-   cost; it never spends more. Nothing is sent until you press **Approve and
-   read**. The answer says what it read (and for a wider search, what it
+   cost; it never spends more. This reading step waits until you press
+   **Approve and read**. The answer says what it read (and for a wider search, what it
    tested and why it stopped), and shows that something happened in at
    least so many chats, never how often. How-often
    questions are counted from notes instead, or tested on a random sample
@@ -116,6 +116,13 @@ in for what you asked (time running test commands for time spent on tests) as
 requests cost. **How this was answered** lists the steps.
 If search fails while finding chats to read, the reading step shows the
 failure and its reason. Resolve the search problem before asking again.
+
+Before extracting more claims or asking to read chats, Mash may try writing
+the answer from the evidence already collected. It keeps that answer only
+when the model judges every planned need answered and the citations pass
+the usual checks. Otherwise it discards the draft and continues the plan;
+the attempt still counts toward the estimate and actual cost. This judgment
+can be wrong, so follow the citations when the exact detail matters.
 
 Every answer a model helps with also shows its estimate: once the steps that
 need no model have run, Mash prices the rest from what they found (planning,

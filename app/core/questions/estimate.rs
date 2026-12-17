@@ -115,6 +115,7 @@ pub(super) fn planned(
     extracts: &[Vec<Item>],
     steps: &[StepResult],
     reading: Option<&Budget>,
+    early: bool,
 ) -> Planned {
     let mut likely = Tokens::default();
     let mut most = Tokens::default();
@@ -130,6 +131,10 @@ pub(super) fn planned(
     let (reduce, largest) = super::compose::estimate(steps, calibration.reply(REDUCE_REPLY));
     likely = likely.plus(reduce);
     most = most.plus(largest);
+    if early {
+        likely = likely.plus(reduce);
+        most = most.plus(largest);
+    }
     let cap = spend::with_margin(likely.total(), calibration.margin_percent);
     let likely = likely.plus(planning);
     let most = most.plus(planning);
@@ -224,6 +229,30 @@ mod tests {
     }
 
     #[test]
+    fn early_composition_is_priced_without_holding_the_final_answer_twice() {
+        let price = |early| {
+            planned(
+                Calibration::default(),
+                None,
+                Tokens::default(),
+                &[],
+                &[],
+                None,
+                early,
+            )
+        };
+        let plain = price(false);
+        let early = price(true);
+        assert_eq!(
+            early.estimate.likely_tokens,
+            plain.estimate.likely_tokens * 2
+        );
+        assert_eq!(early.estimate.max_tokens, plain.estimate.max_tokens * 2);
+        assert_eq!(early.cap, plain.cap * 2);
+        assert_eq!(early.held, plain.held);
+    }
+
+    #[test]
     fn a_plan_is_priced_from_what_its_cheap_steps_found_with_its_margin() {
         let pricing = Some(Pricing {
             prompt: 0.000_001,
@@ -242,6 +271,7 @@ mod tests {
             std::slice::from_ref(&items),
             &[],
             None,
+            false,
         );
         // Two batches of extract and the reduce, planning as spent.
         let estimate = &plain.estimate;
@@ -267,6 +297,7 @@ mod tests {
             &[items],
             &[],
             None,
+            false,
         );
         assert_eq!(
             measured.estimate.likely_tokens - estimate.likely_tokens,

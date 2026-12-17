@@ -19,6 +19,7 @@ mod ask;
 mod checks;
 mod citing;
 mod compose;
+mod early;
 mod estimate;
 pub mod examples;
 mod execution;

@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 mod tests;
 
 /// Items of a step that is not read in full, sent for citing.
-const SAMPLE_ITEMS: usize = 40;
+pub(super) const SAMPLE_ITEMS: usize = 40;
 /// Items sent in all.
 const MAX_ITEMS: usize = 900;
 
@@ -161,9 +161,9 @@ pub(super) fn citable(steps: &[StepResult]) -> bool {
 }
 
 /// Reply tokens the reduce is allowed.
-const REPLY: u32 = 6_000;
+pub(super) const REPLY: u32 = 6_000;
 /// Instructions, schema and framing, in characters.
-const OVERHEAD: usize = 8_000;
+pub(super) const OVERHEAD: usize = 8_000;
 
 /// The most the reduce over `steps` can take, in tokens.
 pub(super) fn price(steps: &[StepResult]) -> u64 {

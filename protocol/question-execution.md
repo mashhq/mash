@@ -69,6 +69,18 @@ because they perform no relevance tests; searches retain their three phase
 shares. Rust tests check selection failures, narrowing and overlapping chapter
 retrieval; the TLA ceiling does not establish those content properties.
 
+Before unapproved extraction or reading, `early.rs` can compose from
+complete cheap-step results. It requires the model to identify every planned
+need as satisfied, no missing evidence, and valid citations and numbers.
+This is a model sufficiency judgment, not a proof of semantic completeness.
+Incomplete drafts are discarded without publishing their parts. Complete
+drafts replace the final composition and mark the remaining steps skipped.
+The attempt shares the model gate and Meter, is included in the estimate,
+and retains only one final composition reservation. An empty reading pool
+does not replace that spent Meter. Approved reading requests and caller-mode
+requests skip the attempt. Rust tests check these transitions; the TLA model
+does not model the sufficiency decision or the content of evidence.
+
 Question progress is a bounded latest-state watch channel, shared by Run
 forks. Each snapshot replaces the previous one, including its answer parts:
 a slow reader cannot lose a reset while retaining an earlier draft. The
