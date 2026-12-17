@@ -18,6 +18,7 @@ from .operations import (
     replace,
     stage,
 )
+from .supervisors import require_persistent
 
 
 @dataclass(frozen=True)
@@ -213,6 +214,7 @@ class Rollout:
                 }
             ).encode(),
         )
+        require_persistent(self.io, (config.watcher, *config.dashboards))
         preflight = self.io.report(
             "preflight",
             self.hook("preflight", str(self.candidate.with_name("mash-server"))),
