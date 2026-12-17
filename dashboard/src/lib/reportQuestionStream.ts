@@ -16,103 +16,78 @@ const list = (value: unknown, valid: (value: unknown) => boolean) =>
   Array.isArray(value) && value.every(valid);
 const strings = (value: unknown) => list(value, text);
 
-function header(value: unknown): boolean {
+function citation(value: unknown): boolean {
   return (
     object(value) &&
-    text(value.interpretation) &&
-    ["answered", "waiting", "clarify", "unanswerable"].includes(String(value.state)) &&
-    strings(value.not_modelled) &&
-    ["cost", "coverage", "estimate"].every((key) => optional(value[key], text)) &&
-    list(
-      value.pieces,
-      (piece) =>
-        object(piece) &&
-        text(piece.label) &&
-        number(piece.rung) &&
-        typeof piece.proxy === "boolean",
-    ) &&
-    optional(value.saved, (saved) => object(saved) && text(saved.phrasing))
-  );
-}
-
-function step(value: unknown): boolean {
-  return (
-    object(value) &&
-    text(value.id) &&
-    text(value.method) &&
-    ["done", "failed", "waiting", "yours", "skipped"].includes(String(value.state)) &&
-    Array.isArray(value.items) &&
-    Array.isArray(value.figures) &&
-    number(value.chats) &&
-    typeof value.truncated === "boolean" &&
-    ["proxy", "reason", "sql"].every((key) => optional(value[key], text)) &&
-    optional(
-      value.search,
-      (search) =>
-        object(search) &&
-        text(search.stopped) &&
-        ["tested", "candidates", "relevant", "relevant_chats", "read"].every((key) =>
-          number(search[key]),
-        ),
+    text(value.handle) &&
+    ["source_id", "chat_id", "message_id", "node", "record_id"].every((key) =>
+      optional(value[key], text),
     )
   );
 }
 
-function budget(value: unknown): boolean {
-  return (
-    object(value) &&
-    text(value.token) &&
-    strings(value.seeds) &&
-    ["candidates", "candidate_chats", "chapters", "likely_tokens", "max_tokens"].every((key) =>
-      number(value[key]),
-    ) &&
-    ["likely_cost_usd", "max_cost_usd"].every((key) => optional(value[key], number))
-  );
+function lookup(value: unknown): boolean {
+  if (!object(value) || !text(value.handle) || !object(value.result)) return false;
+  const { kind, data } = value.result;
+  if (!object(data) || typeof data.truncated !== "boolean") return false;
+  if (kind === "dialogue") return Array.isArray(data.messages);
+  if (kind === "evidence")
+    return (
+      Array.isArray(data.items) &&
+      list(
+        data.figures,
+        (figure) =>
+          object(figure) &&
+          text(figure.handle) &&
+          text(figure.label) &&
+          number(figure.value) &&
+          text(figure.unit),
+      ) &&
+      list(
+        data.coverage,
+        (coverage) =>
+          object(coverage) &&
+          text(coverage.field) &&
+          ["current", "stale", "missing"].every((key) => number(coverage[key])),
+      )
+    );
+  if (kind === "query")
+    return (
+      object(data.provenance) &&
+      text(data.provenance.sql) &&
+      list(data.columns, (column) => object(column) && text(column.name)) &&
+      list(data.rows, (row) =>
+        list(
+          row,
+          (cell) => cell == null || text(cell) || number(cell) || typeof cell === "boolean",
+        ),
+      )
+    );
+  return false;
 }
 
-/** Validate the envelope and fields used by the renderer. The kept plan and
- * unused evidence remain the server's contract, revalidated there on save. */
+/** Validate every field rendered from the streamed answer. */
 function completed(value: unknown): ReportQuestion {
   if (!object(value) || !Number.isSafeInteger(value.revision) || !object(value.answer))
     throw new Error("Mash sent an invalid completed answer.");
   const answer = value.answer;
+  const spend = answer.spend;
   if (
-    !object(answer.header) ||
-    !header(answer.header) ||
-    !object(answer.plan) ||
-    !list(answer.steps, step) ||
-    typeof answer.offer_save !== "boolean" ||
-    !optional(answer.pending, budget) ||
-    !optional(
-      answer.annotate,
-      (offer) =>
-        object(offer) &&
-        optional(offer.cost_usd, number) &&
-        list(
-          offer.chats,
-          (chat) => object(chat) && text(chat.chat_id) && optional(chat.node, text),
-        ),
-    ) ||
-    !Array.isArray(answer.unrecorded) ||
-    !answer.unrecorded.every((item) => typeof item === "string") ||
-    !parseQuestionProgress({
-      phase: "finished",
-      interpretation: answer.header.interpretation,
-      steps: [],
-      parts: answer.parts,
-    }) ||
-    !Array.isArray(answer.header.pieces) ||
-    !Array.isArray(answer.header.not_modelled) ||
-    !strings(answer.plan.nearest) ||
-    !optional(answer.plan.reason, text) ||
+    !text(answer.question) ||
+    !["answered", "clarify", "unanswerable"].includes(String(answer.state)) ||
+    !object(answer.scope) ||
     !list(
-      answer.plan.alternatives,
-      (alternative) => object(alternative) && text(alternative.interpretation),
-    )
+      answer.parts,
+      (part) => object(part) && text(part.text) && list(part.citations, citation),
+    ) ||
+    !list(answer.lookups, lookup) ||
+    !strings(answer.limitations) ||
+    !object(spend) ||
+    !number(spend.requests) ||
+    !["input_tokens", "output_tokens", "cost_usd"].every((key) => optional(spend[key], number)) ||
+    !number(answer.elapsed_ms)
   )
     throw new Error("Mash sent an invalid completed answer.");
-  // Remaining plan/evidence fields keep the same generated contract as the
-  // JSON route; the service revalidates the plan on save or re-ask.
   return value as ReportQuestion;
 }
 

@@ -11,15 +11,11 @@ const request = {
   expected_scope_key: "scope",
   section_id: "question",
   consent: true,
-  approved: null,
-  alternative: null,
 };
 const answered = { answer: demoQuestionAnswer("Demo question"), revision: 2 };
 const snapshot = {
-  phase: "writing",
-  interpretation: "Demo question",
-  steps: [],
-  parts: answered.answer.parts,
+  phase: "looking",
+  lookups: 2,
 };
 
 function wire(events: unknown[], closed = true) {
@@ -52,22 +48,22 @@ function wire(events: unknown[], closed = true) {
 }
 
 describe("a streamed report question", () => {
-  it("shows replacement parts before completion and returns only the terminal answer", async () => {
+  it("shows activity before completion and returns only the terminal answer", async () => {
     const source = wire([{ type: "progress", snapshot }], false);
     const parts: number[] = [];
     const work = reportQuestionStream(request, new AbortController().signal, (value) =>
-      parts.push(value.parts.length),
+      parts.push(value.lookups),
     );
-    await expect.poll(() => parts).toEqual([answered.answer.parts.length]);
-    source.send({ type: "progress", snapshot: { ...snapshot, parts: [] } });
-    await expect.poll(() => parts).toEqual([answered.answer.parts.length, 0]);
+    await expect.poll(() => parts).toEqual([2]);
+    source.send({ type: "progress", snapshot: { phase: "answering", lookups: 3 } });
+    await expect.poll(() => parts).toEqual([2, 3]);
     source.send({ type: "done", answered });
     await expect(work).resolves.toEqual(answered);
     expect(source.cancelled()).toBe(true);
   });
 
-  it("keeps a budget as a terminal answer without approving it", async () => {
-    const waiting = { answer: demoQuestionAnswer("Demo question", "waiting"), revision: 1 };
+  it("accepts a clarification as a terminal answer", async () => {
+    const waiting = { answer: demoQuestionAnswer("Demo question", "clarify"), revision: 1 };
     wire([{ type: "done", answered: waiting }]);
     await expect(
       reportQuestionStream(request, new AbortController().signal, () => {}),
@@ -94,12 +90,11 @@ describe("a streamed report question", () => {
   });
 
   it.each([
-    { header: { ...answered.answer.header, pieces: [null] } },
-    { steps: [{ ...answered.answer.steps[0], search: { stopped: "done" } }] },
-    { pending: { token: "approval", seeds: [], max_tokens: "unbounded" } },
-    { annotate: { chats: [{ chat_id: null }] } },
-    { plan: { ...answered.answer.plan, alternatives: [null] } },
-    { parts: [{ text: "Unverified", citations: [null], figures: [], rung: 0 }] },
+    { state: "unknown" },
+    { lookups: [{ handle: "r1", result: { kind: "query", data: {} } }] },
+    { spend: { requests: "unbounded" } },
+    { limitations: [null] },
+    { parts: [{ text: "Unverified", citations: [null] }] },
   ])("rejects malformed nested fields before rendering or caching", async (invalid) => {
     wire([{ type: "done", answered: { ...answered, answer: { ...answered.answer, ...invalid } } }]);
     await expect(

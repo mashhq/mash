@@ -290,32 +290,15 @@ fn validate_schema(schema: Schema) -> Result<Schema, AppError> {
     Ok(schema)
 }
 
-/// Rung 2 of a question, in the runtime.
-pub(crate) async fn question_patterns(
-    configuration: &ResolvedConfig,
-    input: crate::core::questions::patterns::Input,
-) -> Result<crate::core::questions::patterns::Output, AppError> {
-    let _permit = CAPACITY
-        .acquire()
-        .await
-        .map_err(|_| AppError::internal("analytics capacity unavailable"))?;
-    runtime::invoke(
-        configuration,
-        types::ProcessRequest::QuestionPatterns(input),
-        60_000,
-    )
-    .await
-}
-
-/// List, save, delete or find the person's saved questions, in the
+/// List, save or delete the person's saved question wording, in the
 /// runtime's report storage.
-pub(crate) async fn question_methods(
+pub(crate) async fn saved_questions(
     configuration: &ResolvedConfig,
-    request: crate::core::questions::saved::Action,
-) -> Result<crate::core::questions::saved::Methods, AppError> {
+    request: crate::core::saved_questions::Action,
+) -> Result<crate::core::saved_questions::Questions, AppError> {
     runtime::invoke(
         configuration,
-        types::ProcessRequest::QuestionMethods { request },
+        types::ProcessRequest::SavedQuestions { request },
         30_000,
     )
     .await

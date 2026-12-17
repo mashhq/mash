@@ -230,10 +230,8 @@ streaming.
   ([what annotation costs](insights.md#what-annotation-costs)).
 - `reasoning_effort` (optional) accepts `"none"`, `"low"`, `"medium"` or `"high"` for
   services and models that support it. It applies to chat, reflections,
-  summaries, Insights interpretation and planning a question, but not to
-  annotation, which has its own setting below, nor to a question's later
-  requests (extracting claims, reading chats, writing the answer), which
-  ask for reasoning off as annotation does. For example, add
+  summaries, Insights interpretation and report questions. Annotation has
+  its own setting below. For example, add
   `reasoning_effort = "low"` when a reasoning model spends too much of its
   reply allowance thinking. Effort levels are preferences, not hard reasoning
   budgets; use `"none"` to disable reasoning when the model supports it.

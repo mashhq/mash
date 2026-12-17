@@ -1,11 +1,4 @@
-"""Saved questions: validated methods, never answers.
-
-A saved question is the method that answers it (its plan's steps, checked
-by the host) with the phrasings that name it. It holds no history, so a
-forget has nothing to remove here: running the method again reads history
-as it is then. Saving a method whose shape is already saved adds the
-phrasing to that one instead of keeping a near-duplicate.
-"""
+"""Saved wording, never execution plans or answers."""
 
 from pathlib import Path
 
@@ -16,20 +9,22 @@ from pydantic import ValidationError
 from ..errors import AnalyticsError
 from ..reports.store import sync_directory, write_atomically
 from .models import (
-    DeleteMethod,
-    FindMethod,
-    MethodsRequest,
-    MethodsResult,
-    SavedMethod,
-    SaveMethod,
+    DeleteQuestion,
+    QuestionsRequest,
+    QuestionsResult,
+    SavedQuestion,
+    SaveQuestion,
 )
 
 MAX_BYTES = 512 * 1024
-MAX_METHODS = 500
-MAX_PHRASINGS = 7
+MAX_QUESTIONS = 500
 
 
-class MethodStore:
+def normalized(question: str) -> str:
+    return " ".join(question.split()).lower().rstrip("?.! ")
+
+
+class QuestionStore:
     def __init__(self, reports_directory: Path):
         self.directory = reports_directory / "questions"
         self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
@@ -38,7 +33,7 @@ class MethodStore:
     def path(self, identifier: str) -> Path:
         return self.directory / f"{identifier}.json"
 
-    def all(self) -> list[SavedMethod]:
+    def all(self) -> list[SavedQuestion]:
         found = []
         for path in sorted(self.directory.glob("*.json")):
             try:
@@ -50,58 +45,48 @@ class MethodStore:
         found.sort(key=lambda saved: saved.saved_at, reverse=True)
         return found
 
-    def save(self, method: SavedMethod) -> SavedMethod:
+    def save(self, question: SavedQuestion) -> SavedQuestion:
         with self.lock:
+            words = {normalized(phrase) for phrase in question.phrasings}
             same = next(
-                (held for held in self.all() if held.shape == method.shape), None
+                (
+                    held
+                    for held in self.all()
+                    if words <= {normalized(phrase) for phrase in held.phrasings}
+                ),
+                None,
             )
             if same is not None:
-                phrasings = list(same.phrasings)
-                digests = list(same.phrasing_digests)
-                for phrasing, digest in zip(
-                    method.phrasings, method.phrasing_digests, strict=True
-                ):
-                    if digest not in digests and len(digests) < MAX_PHRASINGS:
-                        phrasings.append(phrasing)
-                        digests.append(digest)
-                method = same.model_copy(
-                    update={"phrasings": phrasings, "phrasing_digests": digests}
-                )
-            elif len(list(self.directory.glob("*.json"))) >= MAX_METHODS:
-                raise AnalyticsError("report_limit", "Too many questions are saved.")
-            raw = orjson.dumps(method.model_dump(mode="json"))
-            if len(raw) > MAX_BYTES:
+                return same
+            if self.path(question.id).exists():
                 raise AnalyticsError(
-                    "report_limit", "This method is too large to save."
+                    "question_conflict", "This question ID is already saved."
                 )
-            write_atomically(self.directory, self.path(method.id), raw)
-        return method
+            if len(list(self.directory.glob("*.json"))) >= MAX_QUESTIONS:
+                raise AnalyticsError("report_limit", "Too many questions are saved.")
+            raw = orjson.dumps(question.model_dump(mode="json"))
+            write_atomically(self.directory, self.path(question.id), raw)
+        return question
 
     def delete(self, identifier: str) -> None:
         with self.lock:
             self.path(identifier).unlink(missing_ok=True)
             sync_directory(self.directory)
 
-    def find(self, digest: str) -> list[SavedMethod]:
-        with self.lock:
-            return [held for held in self.all() if digest in held.phrasing_digests]
 
-
-def execute(request: MethodsRequest, reports_dir: Path) -> MethodsResult:
-    store = MethodStore(reports_dir)
+def execute(request: QuestionsRequest, reports_dir: Path) -> QuestionsResult:
+    store = QuestionStore(reports_dir)
     action = request.request
-    if isinstance(action, SaveMethod):
-        return MethodsResult(methods=[store.save(action.method)])
-    if isinstance(action, DeleteMethod):
+    if isinstance(action, SaveQuestion):
+        return QuestionsResult(questions=[store.save(action.question)])
+    if isinstance(action, DeleteQuestion):
         store.delete(action.id)
-        return MethodsResult(methods=[])
-    if isinstance(action, FindMethod):
-        return MethodsResult(methods=store.find(action.phrasing_digest))
+        return QuestionsResult(questions=[])
     with store.lock:
-        return MethodsResult(methods=store.all())
+        return QuestionsResult(questions=store.all())
 
 
-def read(path: Path) -> SavedMethod | None:
+def read(path: Path) -> SavedQuestion | None:
     if path.is_symlink():
         raise AnalyticsError("invalid_report", "A saved question cannot be a link.")
     try:
@@ -114,7 +99,12 @@ def read(path: Path) -> SavedMethod | None:
             "invalid_report", "A saved question exceeds its size limit."
         )
     try:
-        return SavedMethod.model_validate_json(raw)
+        saved = SavedQuestion.model_validate_json(raw)
+        if saved.id != path.stem:
+            raise AnalyticsError(
+                "invalid_report", "The saved question ID does not match its file."
+            )
+        return saved
     except ValidationError as error:
         raise AnalyticsError(
             "invalid_report", "A saved question cannot be read."

@@ -42,6 +42,32 @@ def test_legacy_questions_keep_their_wire_shape_after_runtime_upgrade(tmp_path):
     assert prepared["result"]["prepared"]["report"] == report
 
 
+def test_reading_old_plan_preserves_file_until_revision_bound_save(tmp_path):
+    store = DocumentStore(tmp_path)
+    saved = store.save(definition("all_history"))
+    path = store.directory / f"{saved.id}.json"
+    document = orjson.loads(path.read_bytes())
+    section = document["definition"]["sections"][0]
+    section.update(plan={"steps": [{"method": "retired"}]}, planned_at=saved.created_at)
+    original = orjson.dumps(document)
+    path.write_bytes(original)
+
+    loaded = store.get(saved.id, saved.revision)
+    assert loaded == saved
+    assert store.list() == [saved]
+    assert path.read_bytes() == original
+
+    revised = store.save(
+        loaded.definition, identifier=loaded.id, expected_revision=loaded.revision
+    )
+    assert revised.id == saved.id
+    assert revised.revision == saved.revision + 1
+    persisted = orjson.loads(path.read_bytes())["definition"]["sections"][0]
+    assert persisted["question"] == section["question"]
+    assert persisted["period"] == "all_history"
+    assert "plan" not in persisted and "planned_at" not in persisted
+
+
 @pytest.mark.parametrize("action", ["list", "get", "prepare", "save", "duplicate"])
 def test_legacy_access_to_all_history_requires_upgrade_and_changes_nothing(
     tmp_path, action

@@ -29,7 +29,6 @@ impl Operation {
             Self::Chapters { .. } => "chapters",
             Self::Annotations(_) => "annotations",
             Self::Graph(_) => "graph",
-            Self::Questions(_) => "question",
             Self::Status { .. } | Self::Installation { .. } => "status",
             Self::Doctor => "doctor",
             Self::Forget { .. } => "forget",
@@ -70,7 +69,6 @@ impl Operation {
             // Without a confirm a move only previews.
             Self::RecordMove(request) => request.confirm.is_some(),
             Self::Annotations(request) => request.writes(),
-            Self::Questions(action) => action.writes(),
             Self::Analytics(
                 super::insights::Request::ReflectionSave(_)
                 | super::insights::Request::DocumentSection(_),

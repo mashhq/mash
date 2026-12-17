@@ -18,6 +18,26 @@ from mash.insights.reports.document_scope import (
 )
 
 
+def test_question_discards_retired_plan_but_keeps_scope_and_wording():
+    saved = {
+        "type": "question",
+        "id": "storage",
+        "question": "What storage choices did we discuss?",
+        "period": "all_history",
+        "plan": {"steps": [{"method": "retired"}]},
+        "planned_at": "2026-12-01T00:00:00Z",
+        "enabled": False,
+        "width": "wide",
+    }
+    section = QuestionSection.model_validate(saved)
+    assert section.model_dump() == {
+        key: value for key, value in saved.items() if key not in {"plan", "planned_at"}
+    }
+    assert "plan" in saved  # Reading does not mutate the caller's document.
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        QuestionSection.model_validate({**saved, "unexpected": True})
+
+
 def test_month_uses_local_calendar_and_crosses_dst():
     period = resolve(
         CalendarMonth(), "America/New_York", datetime(2026, 12, 1, 5, tzinfo=UTC)

@@ -45,120 +45,37 @@ can narrow that selection further, but cannot expand it.
 ## Ask your own question
 
 Under **Contents**, type a question under **Your own question** and press
-**Add question**: "What tech stacks do I lean towards?", "Where did I get stuck
-this month?", "What steps do I go through before a public release?" or "How
-much agent time went to tests last week?". Each question starts with **Report
-period**. Choose **All history** beside it for questions such as "Did I ever
-consider MongoDB?"; the report's project, agent, machine and other filters
-still apply. Changing that choice clears the question's saved method so it
-can plan for the new range. The report's other sections keep their own period.
+**Add question**: “What tech stacks do I lean towards?” or “Where did I get
+stuck this month?” Each question starts with **Report period**. Choose
+**All history** beside it for a question such as “Did I ever consider
+MongoDB?” The report's project, agent, machine and other filters still apply.
+The report's other sections keep their own period.
 
-Press **Answer** to use [Mashy's](mashy.md)
-model: its `model` plans and runs quick relevance checks, and its
-`reflection_model`, when set, reads and writes.
-Dates named in a question can narrow its range further. Reading limits and
-spending budgets still apply to all-history questions.
+Press **Answer** to send the question and retrieved evidence to
+[Mashy's configured model](mashy.md). The same model chooses evidence
+lookups and writes the answer in one conversation. It can search history,
+read bounded chat excerpts, inspect existing notes and measurements, and
+run read-only analytical queries. Independent lookups can run together.
+Opening the report does not ask the model anything.
 
-Mash first says how it read the question ("Read as: ..."). When the
-question has other readings, they appear as buttons that ask again that
-way. When readings would differ in method or cost, Mash asks which you meant
-before answering. When your history cannot answer it (work outside your
-agents' chats, a profile of you, a comparison with other people), Mash says
-so and offers nearer questions it can answer. Projects, agents, machines and
-days the question names are matched against your history's own names; a
-name that matches nothing is reported with the nearest ones instead of
-guessed.
+The answer links to its evidence and states limitations. Open **Evidence and
+usage** to inspect what was returned and the usage reported by the model
+service. Search results and excerpts are samples, not counts of everything
+that happened; existing notes may cover only some chats. Follow the source
+links when an exact detail matters. If the evidence is insufficient, the
+model can ask for clarification or say it cannot answer.
 
-Mash then answers by the cheapest method that can, step by step:
+While a question runs, the activity shows evidence lookups or answer
+writing. **Stop** cancels the request. **Answer again** starts a fresh
+conversation over current history. Requests have limits on tool calls,
+output size and duration; there is no separate reading-plan approval.
 
-1. memory you saved;
-2. counts and lookups over your history, including the
-   [notes](#annotate-chats) a model already wrote of your chats (goals,
-   outcomes, where work got stuck, your design, technology and process
-   choices, topics) and their chapters, and the topics and subjects grouped
-   from them. Questions about your tendencies start by counting: how many
-   chats chose each technology or hit each kind of snag, with the spellings
-   of one technology ("pg", "Postgres") counted as one subject, and how many
-   chats fall under each topic;
-3. grouping similar notes and finding the steps that recur in order, with no
-   model;
-4. a model extracting cited claims from what those steps found, the largest
-   groups first; the answer may only combine those claims;
-5. a model reading chats themselves, after you approve a budget. Usually it
-   reads every chapter of up to 12 chats: those an earlier step found, or
-   else the ones search ranks first for your question. When the answer may
-   lie further afield, the plan can instead search more widely: Mash picks
-   candidate chapters by search, by your notes and by topic (moving on to
-   the topics beside and above those when they hold nothing), has a quick
-   check test them (over their notes, or your own lines where a chat has
-   none) and reads the ones that pass. The budget shows how many chats or
-   candidates, how many chapters it may read, and a likely and a largest
-   cost; it never spends more. This reading step waits until you press
-   **Approve and read**. The answer says what it read (and for a wider search, what it
-   tested and why it stopped), and shows that something happened in at
-   least so many chats, never how often. How-often
-   questions are counted from notes instead, or tested on a random sample
-   with a range. Beside a search, Mash offers to annotate those chats so the
-   next such question counts from notes;
-6. saying what your history does not record.
-
-The model only writes a plan of these steps; Mash checks it against a fixed
-set of lookups and limits, prices the model work before sending anything,
-and runs every lookup itself. A piece no lookup can express is named under
-**Not modelled**; a query a model writes is used only as a last resort and is
-shown. Each part of the answer links to the messages it rests on, and its
-numbers come only from Mash's counts. Above the answer, a line for each step
-says how it was made (**Counted from history**, **From notes a model wrote
-earlier of 41 chats**, **Clustered from 12 chats**, **A model's reading of 30
-notes**, **Read raw chats: 18 of 230 chapters**), marks a count that stands
-in for what you asked (time running test commands for time spent on tests) as
-**a proxy**, says how many of the period's chats have notes and what the model
-requests cost. **How this was answered** lists the steps.
-If search fails while finding chats to read, the reading step shows the
-failure and its reason. Resolve the search problem before asking again.
-
-Before extracting more claims or asking to read chats, Mash may try writing
-the answer from the evidence already collected. It keeps that answer only
-when the model judges every planned need answered and the citations pass
-the usual checks. Otherwise it discards the draft and continues the plan;
-the attempt still counts toward the estimate and actual cost. This judgment
-can be wrong, so follow the citations when the exact detail matters.
-
-Every answer a model helps with also shows its estimate: once the steps that
-need no model have run, Mash prices the rest from what they found (planning,
-which is already spent, extracting claims, reading chats and writing the
-answer), the way it estimates [annotation](#annotate-chats): four characters
-to a token, and replies as long as such replies run, or as long as this
-model's replies to annotation measured where that is more. The line says the
-likely tokens and the most they could come to, in dollars where the model
-service lists its prices, then what the work actually cost. Only reading
-chats asks first; anything else runs on its estimate, and stops sending once
-it would pass the likely estimate by the margin your annotation settings
-allow (`estimate_margin_percent`, 20% unless set), keeping what it found and
-saying it stopped.
-
-While a question runs, its header shows which steps are running and which
-have finished. Checked answer passages appear as they arrive; they can change
-before the answer finishes. **Stop** cancels the request and clears those
-unfinished passages. Asking again starts a new request.
-
-Answers are never kept. The report keeps the plan the first time the
-question is answered, so **Answer again** runs the same method over history
-as it is then and says **Saved method (DATE), run now**. When you ask the same
-kind of question again, an answer offers **Save this question**: Mash keeps
-the method and your wording, never the answer, and a later question in the
-same words, over any period or project, runs that method and shows the
-saved wording it matched. A question that counts or groups differently is a
-new question. Saved questions are listed in the report editor, where you can
-add one to a report or remove it. **This answer is wrong** keeps the
-question for testing how Mash answers and changes nothing else. Mash never
-builds a standing profile of you, and never scores or compares people.
-
-Each question is recorded in the [service's usage log](privacy.md#the-services-log-of-history-reads)
-by the shape of its plan (its steps, without your words, dates or projects),
-with how long it took and what the model cost, as `operation` `question`, so
-the questions asked again and again at high cost can be turned into stored
-counts.
+Answers stay only in the current dashboard session. **Save question**
+keeps its wording for reuse in other reports, without an answer or execution
+instructions. Saved questions appear in the report editor, where you can add
+one to a report using that report's filters, or remove it. Questions saved by
+older versions retain their wording; old execution plans are no longer used.
+Mash never builds a standing profile of you, and never scores or compares people.
 
 Choose **Save and read** to open the report. Saving, changing its title, moving
 sections and changing widths do not call a model. Measured sections and charts
@@ -1608,12 +1525,12 @@ can discover the schema and run bounded queries through `describe_analytics`
 and `query_analytics`, or find themes and related chats with `analyze_history`.
 It returns data and a chart hint that the host draws with its own tools. Open Insights to explore the chart interactively.
 
-For a free-form question, an agent calls `ask_history`: it gets the same
-ladder and example plans, writes a plan for the question, and Mash checks and
-runs it and returns the same header and what each step found, cited; the
-agent writes the answer from that, and asks you before approving a budget for
-reading chats. At your request it can save a question's method, list or
-remove saved ones, and list the question shapes asked most often.
+For a free-form question, the agent chooses Mash's tools directly: search
+and read the relevant messages, recall saved decisions, or query the
+analytical views for counts. It reads the results and answers in the same
+conversation, citing the messages behind its claims. No question plan is
+required. Keep project, machine and period filters on each lookup, and
+distinguish stored annotation claims from the original dialogue.
 
 An agent can read [your month](#your-month), its facts and Mashy's writeup,
 with `analyze_history` (`action: "reflection"`); Mashy writes it in the

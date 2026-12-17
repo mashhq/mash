@@ -419,28 +419,7 @@ export {
 
 /** A made-up answer to a report's own question, in one of its states. */
 export function storyQuestionAnswer(
-  options: { readonly variant?: DemoVariant; readonly proxy?: boolean } = {},
+  options: { readonly variant?: DemoVariant } = {},
 ): QuestionAnswer {
-  const answer = demoQuestionAnswer("Where did I get stuck this month?", options.variant);
-  if (!options.proxy) return answer;
-  return {
-    ...answer,
-    question: "How much agent time went to tests last week?",
-    header: {
-      ...answer.header,
-      interpretation: "Time tool calls spent running test programs last week",
-      pieces: [{ rung: 1, label: "Counted from history", chats: 0, proxy: true }],
-      coverage: null,
-    },
-    parts: [
-      {
-        text: "Test commands ran for 41.5 minutes across 37 runs.",
-        citations: [],
-        figures: ["f1", "f2"],
-        rung: 1,
-      },
-    ],
-    unrecorded: [],
-    annotate: null,
-  };
+  return demoQuestionAnswer("Where did I get stuck this month?", options.variant);
 }

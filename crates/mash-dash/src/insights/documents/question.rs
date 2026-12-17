@@ -1,10 +1,5 @@
-//! A report's "your own question" section: the person's question answered
-//! within the report's filters and its own time range through the question ladder, with
-//! Mashy's configured model planning and reading. The plan is kept in the
-//! report the first time it answers, so running it again is cheap and
-//! repeatable and says the saved method ran; answers are never kept.
-//! Another reading of the question is a re-ask that runs without changing
-//! the report. Reading chats waits for the person to approve a budget.
+//! A report question answered through direct tools in one bounded conversation.
+//! Answering does not change the report or store executable instructions.
 use super::{ReadRequest, prepare};
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
@@ -13,12 +8,15 @@ use axum::{
     extract::rejection::JsonRejection,
     response::{IntoResponse, Response},
 };
-use mash_app::core::insights::{self, documents};
-use mash_app::core::questions::{self, Answer, Plan, plan::Outcome};
-use mash_app::shared::protocol::questions::Surface;
+use mash_app::core::insights::documents;
 use std::sync::Arc;
+use types::Answer;
 
+mod conversation;
+mod progress;
 mod streaming;
+mod tools;
+mod types;
 
 const PATH: &str = "/api/insights/documents/question";
 
@@ -30,15 +28,9 @@ struct Request {
     expected_revision: u64,
     expected_scope_key: String,
     section_id: String,
-    /// The person agreed to send the question and what the steps find to
+    /// The person agreed to send the question and retrieved evidence to
     /// their configured model service.
     consent: bool,
-    /// The token of the budget the person approved for reading chats.
-    #[serde(default)]
-    approved: Option<String>,
-    /// Re-ask by the kept plan's other reading, by its place.
-    #[serde(default)]
-    alternative: Option<usize>,
 }
 
 /// A question section's answer, and the report's revision after it.
@@ -46,7 +38,7 @@ struct Request {
 #[schemars(rename = "ReportQuestionAnswer")]
 struct Answered {
     answer: Answer,
-    /// One more than before when the plan was just kept.
+    /// The revision read; answering never modifies the report.
     revision: u64,
 }
 
@@ -57,7 +49,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             handle,
             crate::contract::changes::<Answered>(
                 PATH,
-                "Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept.",
+                "Answer a report question with scoped read-only tools in one bounded model conversation. Requires consent and the report's current revision and scope. No automatic retries or saved execution plans.",
             ),
         ),
     )
@@ -70,7 +62,7 @@ async fn handle(
     let Ok(Json(request)) = input else {
         return crate::json_result(Err(AppError::usage("Invalid report question request.")));
     };
-    match answer(&state, request, questions::progress::Progress::default()).await {
+    match answer(&state, request, progress::Progress::default()).await {
         Ok(answered) => Json(answered).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
@@ -93,7 +85,7 @@ fn allowed(state: &Dash, request: &Request) -> Result<(), AppError> {
 async fn answer(
     state: &Dash,
     request: Request,
-    progress: questions::progress::Progress,
+    progress: progress::Progress,
 ) -> Result<Answered, AppError> {
     allowed(state, &request)?;
     let prepared = prepare(
@@ -107,65 +99,36 @@ async fn answer(
     .await?;
     super::charts::check_scope(&prepared, &request.expected_scope_key)?;
     let section = section(&prepared, &request.section_id)?;
-    let (plan, kept_at) = match (request.alternative, section.plan) {
-        (Some(index), Some(kept)) => (
-            Some(
-                kept.alternative(index)
-                    .ok_or_else(|| AppError::usage("This question has no such reading."))?,
-            ),
-            None,
-        ),
-        (Some(_), None) => {
-            return Err(AppError::usage(
-                "Answer the question before choosing another reading.",
-            ));
-        }
-        (None, kept) => (kept, section.planned_at),
-    };
-    let first = plan.is_none();
     let _permit = super::super::interpret::permit(state)?;
     let (configuration, assistant, token) = super::super::interpret::assistant(state).await?;
     let definition = &prepared.report.definition;
-    let found = questions::answer_with_progress(
-        &configuration,
-        questions::Request {
-            question: section.text,
+    let found = conversation::answer(
+        tools::Scope {
+            configuration: &configuration,
             nodes: definition.scope.nodes.clone(),
-            scope: definition
+            selection: definition
                 .scope
                 .question_scope(&prepared.period, section.period)?,
-            time_zone: Some(definition.time_zone.clone()),
-            plan,
-            approved: request.approved,
+            time_zone: definition.time_zone.clone(),
         },
-        &questions::Reader::Model(super::super::model(&assistant, token)),
-        questions::Asked {
-            surface: Surface::Report,
-            kept_at,
-        },
+        &assistant,
+        &token,
+        section.text,
         progress,
     )
     .await?;
-    let revision = if first && found.plan.outcome == Outcome::Answer && !found.plan.steps.is_empty()
-    {
-        keep_plan(state, &prepared, &request.section_id, &found.plan).await?
-    } else {
-        prepared.report.revision
-    };
     Ok(Answered {
         answer: found,
-        revision,
+        revision: prepared.report.revision,
     })
 }
 
 struct Question {
     text: String,
-    plan: Option<Plan>,
-    planned_at: Option<String>,
     period: documents::QuestionPeriod,
 }
 
-/// The enabled question's words, time range and kept plan.
+/// The enabled question's words and time range.
 fn section(prepared: &documents::PreparedDocument, section_id: &str) -> Result<Question, AppError> {
     prepared
         .report
@@ -177,59 +140,13 @@ fn section(prepared: &documents::PreparedDocument, section_id: &str) -> Result<Q
                 id,
                 question,
                 period,
-                plan,
-                planned_at,
                 enabled: true,
                 ..
             } if id == section_id => Some(Question {
                 text: question.clone(),
-                plan: plan.as_deref().cloned(),
-                planned_at: planned_at.clone(),
                 period: *period,
             }),
             _ => None,
         })
         .ok_or_else(|| AppError::usage("Choose an enabled question section in this report."))
-}
-
-/// Keep the plan in the report, against the revision it was read at.
-async fn keep_plan(
-    state: &Dash,
-    prepared: &documents::PreparedDocument,
-    section_id: &str,
-    written: &Plan,
-) -> Result<u64, AppError> {
-    let mut definition = prepared.report.definition.clone();
-    let now = jiff::Timestamp::now().to_string();
-    for section in &mut definition.sections {
-        if let documents::ReportSection::Question {
-            id,
-            plan,
-            planned_at,
-            ..
-        } = section
-            && id == section_id
-        {
-            *plan = Some(Box::new(written.clone()));
-            *planned_at = Some(now.clone());
-        }
-    }
-    let response = super::execute(
-        state,
-        insights::Request::Document(documents::Action::Save {
-            definition: Box::new(definition),
-            id: Some(prepared.report.id.clone()),
-            expected_revision: Some(prepared.report.revision),
-        }),
-    )
-    .await?;
-    let insights::Response::Document(saved) = response else {
-        return Err(AppError::internal("unexpected report answer"));
-    };
-    saved
-        .reports
-        .iter()
-        .find(|report| report.id == prepared.report.id)
-        .map(|report| report.revision)
-        .ok_or_else(|| AppError::internal("the report was not kept"))
 }

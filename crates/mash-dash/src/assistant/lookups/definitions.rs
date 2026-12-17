@@ -5,7 +5,20 @@ use serde_json::{Value, json};
 
 /// Every lookup's name, in the order the model is offered them: the list the
 /// service's gateway holds every request to.
-pub(in crate::assistant) const NAMES: [&str; 13] = mash_app::shared::protocol::assistant::LOOKUPS;
+pub(in crate::assistant) const NAMES: [&str; 12] = [
+    "search",
+    "chats",
+    "activity",
+    "read_chat",
+    "read_message",
+    "status",
+    "docs",
+    "memories",
+    "notes",
+    "chapter_notes",
+    "time",
+    "coverage",
+];
 
 /// One lookup the model may ask for.
 fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) -> Tool {
@@ -161,16 +174,6 @@ fn derived(day: &str) -> Vec<Tool> {
                 "to": {"type": "string", "description": format!("The last day, included. {day}")}
             }),
             &[],
-        ),
-        tool(
-            "ask",
-            "Ask Mash's question ladder a question about the reader's habits, tendencies, where work got stuck or how time went, when the other lookups would take many steps. Mash plans it, counts and reads stored notes, and answers with how each piece was made, what the notes cover and what it cost. It never reads chats themselves from here: when that is needed it says what it would cost, and the reader can add the question to a report to approve it.",
-            &json!({
-                "question": {"type": "string", "description": "The reader's question, in their words."},
-                "from": {"type": "string", "description": format!("The first day it is about. Omit from and to for all history, including questions about whether something ever happened. {day}")},
-                "to": {"type": "string", "description": format!("The last day, included. Omit from and to for all history. {day}")}
-            }),
-            &["question"],
         ),
     ]
 }

@@ -10,8 +10,6 @@ use mash_model::progress;
 use rmcp::{RoleServer, model::ProgressToken, service::RequestContext};
 use std::future::Future;
 
-pub(crate) mod question;
-
 impl crate::Mash {
     pub(super) async fn perform_streamed(
         &self,
@@ -21,16 +19,6 @@ impl crate::Mash {
         let Some(token) = context.meta.get_progress_token() else {
             return self.perform(operation).await;
         };
-        if let crate::Operation::Questions(action) = &operation {
-            return if matches!(
-                action.as_ref(),
-                mash_app::core::questions::actions::Action::Ask(_)
-            ) {
-                question::with_progress(&context, token, self.perform(operation)).await
-            } else {
-                self.perform(operation).await
-            };
-        }
         with_progress(&context, token, async {
             crate::progress::phase(crate::progress::Phase::WaitingForIndex, 0);
             self.perform(operation).await

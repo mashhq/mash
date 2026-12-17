@@ -388,11 +388,9 @@ pub(super) enum ProcessRequest {
         nodes: Option<Vec<String>>,
         fingerprint: String,
     },
-    /// Rung 2 of a question: phrases grouped, or ordered steps found.
-    QuestionPatterns(crate::core::questions::patterns::Input),
-    /// The questions a person saved: methods, never answers.
-    QuestionMethods {
-        request: crate::core::questions::saved::Action,
+    /// Reusable question wording, without execution instructions.
+    SavedQuestions {
+        request: crate::core::saved_questions::Action,
     },
     ReflectionForget(mash_protocol::insights::forget::Request),
 }

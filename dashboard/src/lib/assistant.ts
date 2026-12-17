@@ -4,7 +4,6 @@
 
 import { answerStream } from "./answerStream";
 import { read } from "./api";
-import { parseQuestionProgress, type QuestionProgress } from "./questionProgress";
 import {
   agentHref,
   chatHref,
@@ -28,7 +27,6 @@ export interface OpenChat {
 type Reason = "unreachable" | "refused" | "limited" | "failed";
 export type AssistantEvent =
   | { readonly type: "searching" }
-  | { readonly type: "question_progress"; readonly snapshot: QuestionProgress }
   | { readonly type: "text"; readonly delta: string }
   | { readonly type: "done"; readonly partial: boolean }
   | { readonly type: "failed"; readonly reason: Reason; readonly message: string };
@@ -46,11 +44,6 @@ export function parseEvent(data: string): AssistantEvent | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const event = body as Record<string, unknown>;
   switch (event.type) {
-    case "question_progress": {
-      const snapshot = parseQuestionProgress(event.snapshot);
-      if (!snapshot) throw new Error("Mash sent invalid question progress.");
-      return { type: "question_progress", snapshot };
-    }
     case "searching":
       return { type: "searching" };
     case "text":

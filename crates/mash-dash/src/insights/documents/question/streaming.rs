@@ -1,6 +1,7 @@
 //! The same report question as a bounded stream. The response owns the
 //! work: closing it drops the request, never starts a detached retry, and
-//! the plan is kept only after the normal answer path succeeds.
+//! no report mutation or detached work survives the response.
+use super::progress::{Progress, Snapshot};
 use super::{Answered, Request, allowed, answer};
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
@@ -13,7 +14,6 @@ use axum::{
     },
 };
 use futures_util::StreamExt;
-use mash_app::core::questions::progress::{Progress, Snapshot};
 use std::{convert::Infallible, future::Future, sync::Arc, time::Duration};
 
 const PATH: &str = "/api/insights/documents/question/stream";
@@ -29,7 +29,7 @@ enum Update {
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     router.api_route(PATH, post_with(handle, crate::contract::changes::<Update>(
-        PATH, "Answer a report question with replacement progress snapshots and citation-checked parts, followed by its complete answer or failure. Uses the same consent, scope, revision and spending checks as the question route. No automatic retry.",
+        PATH, "Answer a report question with lookup activity updates, followed by its citation-checked answer or failure. Uses the same consent, scope, revision and request limits as the question route. No automatic retry.",
     )))
 }
 
@@ -64,8 +64,7 @@ fn updates(
         loop {
             tokio::select! {
                 result = &mut work => {
-                    // The final answer replaces all provisional parts. Errors
-                    // also replace them, including failures while keeping a plan.
+                    // Only the final citation-checked answer is published.
                     yield match result {
                         Ok(answered) => Update::Done { answered: Box::new(answered) },
                         Err(error) => Update::Failed { message: error.error.message },

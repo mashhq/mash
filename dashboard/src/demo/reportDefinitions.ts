@@ -117,12 +117,10 @@ export function definition(
       const question = text(item.question);
       if (!question.trim() || question.length > 500)
         throw new Error("Write a question of at most 500 characters.");
-      const plan = item.plan == null ? null : (object(item.plan) as Wire["QuestionPlan"]);
-      const planned_at = item.planned_at == null ? null : text(item.planned_at);
       const period = item.period ?? "report";
       if (period !== "report" && period !== "all_history")
         throw new Error("Choose the report period or all history for a question.");
-      return { ...base, type: "question", question, period, ...(plan ? { plan, planned_at } : {}) };
+      return { ...base, type: "question", question, period };
     }
     const kind = kinds.find((kind) => kind === item.kind);
     if (item.type !== "builtin" || !kind) throw new Error("Choose a known report section.");

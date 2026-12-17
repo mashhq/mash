@@ -143,27 +143,6 @@ history.
 
 ## Analyze history
 
-<details class="mash-tool write" id="tool-ask_history">
-<summary><span class="badge">WRITE</span><code>ask_history</code><span class="about">Answer a free-form question about the person's history (tendencies, habits, where they got stuck, how time went) by the cheapest method that can, and say how. ask with just the question gives the ladder and example plans; ask with question, scope and plan runs it and returns the answer header (interpretation, how each piece was made, coverage, the estimate of the model work left to do, which is your own reading when you read the findings, and the cost, the saved question it ran), each step's items (each citing a message), figures (numbers from queries), groups and patterns, and other readings to re-ask by.</span></summary>
-<ul>
-<li>Write the answer yourself from those.</li>
-<li>A plan that reads chats first returns <code>pending</code>, a budget for the person to approve. save keeps a question's method (never an answer) and saved, delete manage them, only when the person asks; recurring lists question shapes asked again and again; wrong records the person's word that an answer was wrong.</li>
-<li>Answer about the person's tendencies only when asked; never score or compare people.</li>
-</ul>
-<h4>Parameters</h4>
-<div class="params">
-<div class="param"><span class="name"><code>action</code><small>one of <code>ask</code>, <code>save</code>, <code>saved</code>, <code>delete</code>, <code>recurring</code>, <code>wrong</code></small></span><span class="about">ask: Answer <code>question</code> by <code>plan</code>; without a plan, the ladder and examples. save: Save the question's method (its plan), when the person asked to. saved: The saved questions. delete: Delete a saved question, when the person asked to. recurring: Question shapes asked again and again, ranked by repeats, cost and rung: candidates for a saved question or a new stored measure. wrong: The person said the answer to <code>question</code> by <code>plan</code> was wrong. <small>Default <code>ask</code>.</small></span></div>
-<div class="param"><span class="name"><code>approved</code><small>text</small></span><span class="about">ask: the token of the budget the person approved for reading chats.</span></div>
-<div class="param"><span class="name"><code>id</code><small>text</small></span><span class="about">delete: the saved question's id.</span></div>
-<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">ask: machines to read.</span></div>
-<div class="param"><span class="name"><code>note</code><small>text</small></span><span class="about">wrong: what was wrong, in the person's words.</span></div>
-<div class="param"><span class="name"><code>plan</code><small>object</small></span><span class="about">ask, save, wrong: the plan.</span></div>
-<div class="param"><span class="name"><code>question</code><small>text</small></span><span class="about">ask, save, wrong: the question as the person asked it.</span></div>
-<div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">ask: projects, agents and optional dates (epoch ms). Omit start and end for all history; questions have no 366-day report-period cap.</span></div>
-<div class="param"><span class="name"><code>time_zone</code><small>text</small></span><span class="about">ask: IANA time zone for days.</span></div>
-</div>
-</details>
-
 <details class="mash-tool read" id="tool-describe_analytics_builder">
 <summary><span class="badge">READ</span><code>describe_analytics_builder</code><span class="about">Discover the structured analytics builder's measures, fields, row grains, units, missing-data behavior and supported aggregations.</span></summary>
 <ul>

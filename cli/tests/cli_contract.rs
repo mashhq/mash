@@ -19,7 +19,6 @@ mod index_destinations;
 mod indexing;
 mod init;
 mod installation;
-mod questions;
 mod raycast;
 mod readiness;
 mod real_models;

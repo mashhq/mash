@@ -1,17 +1,11 @@
 //! The lookups over what Mash derived and stored: notes a model wrote of
 //! chats and their chapters, measured time, and how far notes cover a
-//! period. Each runs through the question ladder's own checked lookups,
+//! period. Each runs a direct, scoped query over stored evidence,
 //! read-only and capped, and answers in lines that cite messages.
-#[path = "ask.rs"]
-mod ask;
 use super::{Dash, Reader, clip, line, parse};
 use mash_app::analytics::QueryScope;
 use mash_app::analytics::builder::{Grain, TimeBucket};
-use mash_app::core::questions::{
-    self,
-    answer::StepResult,
-    plan::{Facet, Measure, Method},
-};
+use mash_app::core::evidence::{self, Evidence, Facet, Lookup, Measure};
 use std::fmt::Write as _;
 
 /// Notes one answer lists.
@@ -41,9 +35,6 @@ pub(super) async fn run(
     name: &str,
     arguments: &str,
 ) -> Result<String, String> {
-    if name == "ask" {
-        return ask::run(state, reader, arguments).await;
-    }
     let input: Notes = parse(arguments)?;
     let period = reader.period(
         input.from.as_deref(),
@@ -66,7 +57,7 @@ pub(super) async fn run(
         .filter(|chat| !chat.trim().is_empty())
     {
         // A chat named by the model is looked for on this machine.
-        let source = questions::source_of(&configuration, &reader.node)
+        let source = evidence::source_of(&configuration, &reader.node)
             .await
             .map_err(|error| clip(&error.error.message, 300))?
             .ok_or_else(|| "This machine's chats are not in the history database.".to_owned())?;
@@ -81,40 +72,43 @@ pub(super) async fn run(
         .unwrap_or_default()
         .split_whitespace()
         .filter(|word| word.chars().count() >= 2)
-        .take(questions::plan::MAX_WORDS)
+        .take(evidence::MAX_WORDS)
         .map(|word| clip(word, 40).trim_end_matches('…').to_owned())
         .collect();
     let method = match name {
-        "notes" => Method::Facts {
+        "notes" => Lookup::Facts {
             facet: facet(input.kind.as_deref())?,
             value: input
                 .choice_kind
                 .filter(|_| input.kind.as_deref() == Some("choice")),
             words,
-            chats_from: None,
         },
-        "chapter_notes" => Method::Notes {
-            note: None,
-            words,
-            chats_from: None,
-        },
+        "chapter_notes" => Lookup::Notes { note: None, words },
         "time" => {
             let Some(by) = input.by.as_deref() else {
                 return Err("Say what to break the time down by.".to_owned());
             };
-            Method::Measure(time(by)?)
+            Lookup::Measure(time(by)?)
         }
         _ => {
-            let counts = questions::coverage(&configuration, scope)
+            let counts = evidence::coverage(&configuration, scope)
                 .await
                 .map_err(|error| clip(&error.error.message, 300))?;
             return Ok(covered(&counts));
         }
     };
-    let (step, coverage) = questions::look_up(&configuration, scope, zone(reader), method)
-        .await
-        .map_err(|error| clip(&error.error.message, 300))?;
-    Ok(shown(reader, &step, &coverage))
+    let found = evidence::lookup(
+        &configuration,
+        evidence::Request {
+            nodes: None,
+            scope,
+            time_zone: zone(reader),
+            lookup: method,
+        },
+    )
+    .await
+    .map_err(|error| clip(&error.error.message, 300))?;
+    Ok(shown(reader, &found))
 }
 
 fn facet(kind: Option<&str>) -> Result<Facet, String> {
@@ -154,13 +148,13 @@ fn time(by: &str) -> Result<Measure, String> {
             grain: Some(Grain::ToolCalls),
             measures: Vec::new(),
             aggregates: vec![
-                questions::plan::Aggregate {
-                    op: questions::plan::AggregateOp::Sum,
+                evidence::Aggregate {
+                    op: evidence::AggregateOp::Sum,
                     field: Some("duration_ms".into()),
                     alias: "running_ms".into(),
                 },
-                questions::plan::Aggregate {
-                    op: questions::plan::AggregateOp::Count,
+                evidence::Aggregate {
+                    op: evidence::AggregateOp::Count,
                     field: None,
                     alias: "runs".into(),
                 },
@@ -184,13 +178,9 @@ pub(super) fn zone(reader: &Reader) -> Option<String> {
     Some(format!("Etc/GMT{:+}", -seconds / 3600))
 }
 
-fn shown(
-    reader: &mut Reader,
-    step: &StepResult,
-    coverage: &[mash_app::analytics::FieldCoverage],
-) -> String {
+fn shown(reader: &mut Reader, step: &Evidence) -> String {
     let mut out = String::new();
-    for field in coverage {
+    for field in &step.coverage {
         let _ = writeln!(
             out,
             "{}: {} of {} chats in this period have current notes ({} old, {} none, {} failed).",
@@ -199,9 +189,6 @@ fn shown(
     }
     for figure in &step.figures {
         let _ = writeln!(out, "- {}: {} {}", figure.label, figure.value, figure.unit);
-    }
-    if let Some(proxy) = &step.proxy {
-        let _ = writeln!(out, "This stands in for: {proxy}");
     }
     for item in step.items.iter().take(SHOWN) {
         let chat = item.chat_id.as_deref().unwrap_or_default();
@@ -258,17 +245,15 @@ mod tests {
     #[test]
     fn every_time_breakdown_compiles_and_a_reader_zone_is_an_iana_name() {
         for by in ["agent", "project", "day", "program"] {
-            let plan = questions::Plan::answering(
-                "time",
-                vec![questions::plan::Step {
-                    id: "time".into(),
-                    need: "time".into(),
-                    proxy: None,
-                    method: Method::Measure(time(by).unwrap()),
-                }],
-            );
-            questions::check(plan, &QueryScope::default(), "Etc/GMT-2")
-                .unwrap_or_else(|problem| panic!("{by}: {problem}"));
+            let request = evidence::Request {
+                nodes: None,
+                scope: QueryScope::default(),
+                time_zone: Some("Etc/GMT-2".into()),
+                lookup: Lookup::Measure(time(by).unwrap()),
+            };
+            request
+                .validate()
+                .unwrap_or_else(|problem| panic!("{by}: {problem:?}"));
         }
         assert!(time("mood").is_err());
         assert!(facet(Some("vibe")).is_err());

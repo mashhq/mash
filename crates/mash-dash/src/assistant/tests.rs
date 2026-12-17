@@ -732,7 +732,6 @@ fn the_lookups_are_a_fixed_read_only_list() {
             "chapter_notes",
             "time",
             "coverage",
-            "ask"
         ]
     );
 }

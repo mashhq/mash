@@ -138,9 +138,6 @@ pub enum Operation {
         id: String,
     },
     Analytics(super::insights::Request),
-    /// A question answered by a plan the calling agent wrote; the agent
-    /// reads what the steps found.
-    Questions(Box<super::questions::actions::Action>),
     /// A declarative history query, scoped to one authorized machine.
     Query {
         request: crate::history_query::Request,
@@ -221,7 +218,6 @@ pub enum Response {
     Search(SearchResponse),
     View(ViewResponse),
     Chapters(crate::shared::protocol::chapters::ChatChapters),
-    Questions(Box<super::questions::actions::Outcome>),
     Annotations(super::annotations::Response),
     Graph(super::graph::Response),
     Status(Box<StatusResponse>),

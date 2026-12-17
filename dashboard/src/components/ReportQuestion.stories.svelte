@@ -5,7 +5,6 @@ import { reflectionContext } from "../demo/reflection";
 import { reportPage } from "../demo/reportPage";
 import type { QuestionSection } from "../lib/reportDocuments";
 import { install } from "../lib/transport";
-import { storyQuestionAnswer } from "../stories/fixtures";
 import ReportQuestion from "./ReportQuestion.svelte";
 
 const period = { start: "2026-11-01T00:00:00Z", end: "2026-12-01T00:00:00Z", time_zone: "UTC" };
@@ -31,17 +30,8 @@ const live = {
                     `data: ${JSON.stringify({
                       type: "progress",
                       snapshot: {
-                        phase: "writing",
-                        interpretation: section.question,
-                        steps: [
-                          {
-                            id: "notes",
-                            method: "facts",
-                            state: { state: "finished", result: "done" },
-                          },
-                          { id: "claims", method: "extract", state: { state: "running" } },
-                        ],
-                        parts: storyQuestionAnswer().parts,
+                        phase: "looking",
+                        lookups: 2,
                       },
                     })}\n\n`,
                   ),
@@ -62,7 +52,7 @@ const { Story } = defineMeta({
 const start = async ({ canvasElement }: { canvasElement: HTMLElement }) => {
   const canvas = within(canvasElement);
   await userEvent.click(canvas.getByRole("button", { name: "Answer" }));
-  await expect(canvas.getByLabelText("Question steps")).toHaveTextContent(/extract · running/);
+  await expect(canvas.getByLabelText("Answer progress")).toHaveTextContent("Reading the evidence");
   await expect(canvas.getByRole("button", { name: "Stop" })).toBeVisible();
 };
 </script>

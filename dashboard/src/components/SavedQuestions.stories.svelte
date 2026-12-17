@@ -1,6 +1,5 @@
 <script module lang="ts">
 import { defineMeta } from "@storybook/addon-svelte-csf";
-import { demoPlan } from "../demo/questionAnswer";
 import { questionDemo } from "../demo/reportDocuments";
 import SavedQuestions from "./SavedQuestions.svelte";
 
@@ -15,11 +14,9 @@ const { Story } = defineMeta({
 function saveTwo(): void {
   questionDemo("/api/insights/questions/save", {
     question: "Where did I get stuck this month?",
-    plan: demoPlan,
   });
   questionDemo("/api/insights/questions/save", {
     question: "What tech stacks do I lean towards?",
-    plan: demoPlan,
   });
 }
 </script>

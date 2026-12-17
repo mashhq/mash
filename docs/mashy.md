@@ -16,17 +16,12 @@ made, Mashy reads the [notes](insights.md#annotate-chats) a model already
 wrote of your chats and their chapters, and says how many of the period's chats
 they cover. For time spent, it reads measured sessions and tool activity; it
 calls the time a program such as `cargo` ran a stand-in for what that program
-does. For a question that needs several of these, Mashy asks the
-[question ladder](insights.md#ask-your-own-question) and answers with the
-same header: how it read the question, how each piece was made, what its
-model work was estimated to take and what it cost. From Mashy, chats themselves are never read by a model; when that is
-needed, add the question to a report to approve a budget.
+does. Mashy chooses its lookups directly, reads their results in the same
+conversation, and answers with links to the supporting messages. It can
+search and read bounded excerpts of chats when notes are not enough.
 
-While the question ladder runs, Mashy shows which steps are waiting, running
-or finished. Parts of the answer can appear under **Answer in progress**
-after their citations pass checks. They can change during correction and
-are replaced by Mashy's final reply. Stopping or losing the connection clears
-these provisional parts.
+While a lookup runs, Mashy shows **Searching your history…**. Its answer
+appears as it is written. Choose **Stop** to end a pending answer.
 
 “Yesterday” and other dates use your browser’s clock. For a period such as
 last week, Mashy looks at messages from that period. If it reads only part
@@ -122,9 +117,9 @@ configured model service. Writing a month sends its measured facts, its
 chat titles and first prompts, a bounded sample of its messages and what up
 to ten lookups read. **Summarize** annotates that one chat, and sends what
 [annotation sends](insights.md#annotate-chats), only after you confirm its
-estimate. Answering a report's own question
-sends the question and what Mash's steps found (notes, counts, groups), and
-the notes and lines of chats only after you approve a budget for reading them. By default, Mash
+estimate. Pressing **Answer** on a report question sends the question and
+the evidence its model requests, including notes, counts and chat excerpts.
+By default, Mash
 masks recognizable credentials in lookup results and excerpts. [When history can leave your machine](privacy.md#when-history-can-leave-your-machine).
 
 Mash keeps your Mashy conversation in the current tab while you move between

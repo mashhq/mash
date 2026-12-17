@@ -82,7 +82,7 @@ let question = $state("");
   <form class="question-picker" onsubmit={(event) => { event.preventDefault(); if (question.trim()) { onchange(insertQuestion(definition, question)); question = ""; } }}>
     <label>Your own question<input maxlength="500" placeholder="Where did I get stuck this month?" bind:value={question} /></label>
     <button class="btn" type="submit" disabled={!question.trim() || definition.sections.length >= 40}>Add question</button>
-    <p>Each question can use the report period or all history, keeping the report’s other filters. A model reads chats only after you approve a budget.</p>
+    <p>Each question can use the report period or all history, keeping the report’s other filters. Press Answer in the report to send the question and retrieved evidence to your configured model.</p>
   </form>
   <SavedQuestions onadd={(asked) => onchange(insertQuestion(definition, asked))} />
   <div class="chart-picker">

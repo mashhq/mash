@@ -10,6 +10,7 @@ pub mod assistant;
 mod chats;
 pub mod coverage;
 pub mod doctor;
+pub mod evidence;
 pub mod graph;
 pub mod icons;
 mod indexing;
@@ -23,7 +24,7 @@ mod operation;
 pub mod output;
 mod projects;
 mod query;
-pub mod questions;
+pub mod saved_questions;
 pub mod search;
 #[cfg(test)]
 mod service_tests;
@@ -389,9 +390,6 @@ async fn dispatch(
         Operation::Chapters { chat_id, node } => inspection::chapters(configuration, chat_id, node)
             .await
             .map(Response::Chapters),
-        Operation::Questions(action) => questions::actions::execute(configuration, *action)
-            .await
-            .map(|outcome| Response::Questions(Box::new(outcome))),
         Operation::Annotations(request) => annotations::execute(configuration, request)
             .await
             .map(Response::Annotations),

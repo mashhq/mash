@@ -214,12 +214,9 @@ export function moveSection(
 export type QuestionSection = Extract<ReportSection, { type: "question" }>;
 export type QuestionPeriod = NonNullable<QuestionSection["period"]>;
 export type ReportQuestion = Wire["ReportQuestionAnswer"];
-export type QuestionAnswer = Wire["QuestionAnswer"];
-export type QuestionBudget = Wire["QuestionBudget"];
-export type QuestionPlan = Wire["QuestionPlan"];
-export type SavedQuestion = Wire["SavedQuestion"];
+export type QuestionAnswer = Wire["DirectQuestionAnswer"];
 
-/** A new question section; its plan is written the first time it is answered. */
+/** A new saved question section. Answers are never persisted with it. */
 export function insertQuestion(definition: ReportDefinition, question: string): ReportDefinition {
   return {
     ...definition,
@@ -237,7 +234,7 @@ export function insertQuestion(definition: ReportDefinition, question: string): 
   };
 }
 
-/** A different time range needs a fresh plan, including fresh date slots. */
+/** A different time range changes the evidence scope for the next answer. */
 export function changeQuestionPeriod(
   definition: ReportDefinition,
   id: string,
@@ -252,23 +249,16 @@ export function changeQuestionPeriod(
         (section.period ?? "report") === period
       )
         return section;
-      const changed = { ...section, period };
-      delete changed.plan;
-      delete changed.planned_at;
-      return changed;
+      return { ...section, period };
     }),
   };
 }
 
-/** Only on the person's press: plans once, runs the cheapest steps and has
- * the model read them, which can take minutes. `approved` is a budget's
- * token; `alternative` re-asks by the kept plan's other reading. */
+/** One consented direct-tool conversation, on the person's press. */
 export async function answerQuestion(
   page: ReportPage,
   sectionId: string,
   options: {
-    approved?: string;
-    alternative?: number;
     signal: AbortSignal;
     progress: (value: QuestionProgress) => void;
   },
@@ -280,17 +270,15 @@ export async function answerQuestion(
       expected_scope_key: page.prepared.scope_key,
       section_id: sectionId,
       consent: true,
-      approved: options.approved ?? null,
-      alternative: options.alternative ?? null,
     },
     options.signal,
     options.progress,
   );
 }
 
-/** Save the question's method, never its answer. */
-export function saveQuestion(question: string, plan: QuestionPlan): Promise<SavedQuestion> {
-  return request("/api/insights/questions/save", { question, plan }, new AbortController().signal);
+/** Save wording for reuse in other reports, without an answer or execution plan. */
+export function saveQuestion(question: string) {
+  return request("/api/insights/questions/save", { question }, new AbortController().signal);
 }
 
 /** The saved questions; with `remove`, after deleting that one. */
@@ -300,32 +288,4 @@ export function savedQuestions(signal: AbortSignal, remove?: string) {
     remove ? { action: "delete", id: remove } : { action: "list" },
     signal,
   );
-}
-
-/** The person says the answer was wrong; kept for the evaluation only. */
-export function answerWasWrong(question: string, plan: QuestionPlan, note: string | null) {
-  return request(
-    "/api/insights/questions/wrong",
-    { question, plan, note },
-    new AbortController().signal,
-  );
-}
-
-function money(value: number | null | undefined): string | null {
-  if (value == null) return null;
-  return value < 0.01 ? "under one cent" : `about US$${value.toFixed(2)}`;
-}
-
-/** What reading chats would take, in a line. */
-export function budgetLine(budget: QuestionBudget): string {
-  const count = (value: number, noun: string) =>
-    `${value.toLocaleString()} ${noun}${value === 1 ? "" : "s"}`;
-  const likely = money(budget.likely_cost_usd);
-  const most = money(budget.max_cost_usd);
-  const spend =
-    likely && most
-      ? `likely ${likely}, at most ${most}`
-      : `likely ${budget.likely_tokens.toLocaleString()} tokens, at most ${budget.max_tokens.toLocaleString()}`;
-  const reading = budget.chapters > 0 ? ` and read up to ${count(budget.chapters, "chapter")}` : "";
-  return `A model would test ${count(budget.candidates, "candidate chapter")} in ${count(budget.candidate_chats, "chat")} (from ${budget.seeds.join(", ")})${reading}: ${spend}.`;
 }

@@ -16,7 +16,6 @@ use axum::{
 };
 pub(crate) use interpret::assistant;
 use mash_app::core::{self, Operation, insights};
-pub(crate) use questions::model;
 pub(crate) use reflection::Writings;
 use std::sync::Arc;
 

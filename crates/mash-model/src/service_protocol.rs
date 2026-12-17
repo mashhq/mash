@@ -21,7 +21,9 @@ use serde::{Deserialize, Serialize};
 /// 5: optional custom-agent chat and message provenance.
 /// 6: report requests opt in to per-question periods; older readers receive
 /// only the legacy shape or an upgrade error for an all-history report.
-pub const PROTOCOL: u32 = 6;
+/// 7: reusable question wording uses the `saved_questions` runtime operation;
+/// retired planning operations return upgrade guidance without changing files.
+pub const PROTOCOL: u32 = 7;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

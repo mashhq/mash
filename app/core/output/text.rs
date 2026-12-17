@@ -203,7 +203,6 @@ pub fn render(
         Response::RecordMutation(value) => json(&mut out, "Record operation", value)?,
         Response::Records(value) => super::memory::text(&mut out, value)?,
         Response::Record(value) => json(&mut out, "Record", value)?,
-        Response::Questions(value) => json(&mut out, "Question", value)?,
         Response::RecallRecords(value) => json(&mut out, "Record recall", value)?,
         Response::RecordQueue(_) => json(&mut out, "Records that need the person", structured)?,
         Response::RecordCapture(value) => json(&mut out, "Memory capture", value)?,

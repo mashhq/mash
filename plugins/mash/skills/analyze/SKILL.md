@@ -1,6 +1,6 @@
 ---
 name: analyze
-description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts, and answer free-form questions about it cheapest method first. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
+description: Analyse indexed agent history with Mash Insights measures, query builder, SQL, annotations, themes, evidence and charts. Use /mash:analyze or ask for activity trends, agent or machine usage, model usage, response length, session durations, slow tools, how chats ended, where work got stuck, the person's design or technology choices, recurring subjects, groups of similar chats or a reproducible analysis of past chats.
 ---
 
 # Analyze indexed agent history
@@ -14,45 +14,27 @@ cover prompt share, agent–machine rankings, model usage, response length,
 session distributions, slow tools, filtered custom aggregates and saved
 memory: which agents save it, what changed each week and what needs review.
 
-## Free-form questions: cheapest method first
+## Free-form questions
 
 For a question that is not one measure ("What tech stacks do I lean
 towards?", "Where did I get stuck this month?", "What steps do I go through
-before a release?", "How much agent time went to tests last week?"), split it
-into the evidence it needs and get each piece from the cheapest rung that can
-supply it:
+before a release?", "How much agent time went to tests last week?"), choose
+tools directly and answer from their results in this conversation. Use
+`recall_records` for saved decisions, `search` and `view` for dialogue, and
+the builder or analytical queries for counts, annotation facts, chapter
+notes and topics. There is no plan to submit or fixed order of operations.
+Batch independent queries where supported and run independent lookups in
+parallel. Read enough evidence to answer, then stop.
 
-0. saved memory records;
-1. SQL and builder measures over the analytics views, including stored
-   annotations (`annotation_facts`), chapter notes and topics;
-2. grouping similar phrases and finding steps that recur in order;
-3. your reading of what those steps found: cited claims, largest groups
-   first, combined into the answer with nothing added;
-4. reading the chats themselves, only after the person approves a budget;
-   a search finds what happened, never how often;
-5. saying what history does not record.
-
-For tendencies, count first (`tally`, `topics`, a measure), then read the
-largest groups. For how often, count over annotations, or test a random
-sample and give the range.
-
-`ask_history` does this through Mash's own checked steps: call it with the
-question alone for the ladder and example plans, then with the question, a
-scope and a plan. A plan starts with an interpretation (what will be counted
-or read) and an outcome: answer, with other readings as alternatives; clarify,
-only when readings differ in method or cost; or unanswerable, with the reason
-and nearer questions. Put dates, projects, agents and machines the question
-names in slots; Mash resolves them. Name what no step expresses in
-`not_modelled` rather than writing SQL. The tool returns the answer header
-(show it with your answer, with its estimate of the reading left to do),
-each step's items (each citing a message), figures, groups and patterns. Write the answer from those: numbers only from
-figures, a cited message behind every claim about the person, a proxy named
-as a proxy, and the coverage stated. A `read_chats` or `read_search` step
-answers with `pending`, a budget: show it to the person and repeat the call
-with `approved` set to its token only if they agree. When the person asks,
-`save` keeps the question's method (never its answer), and `wrong` records
-that an answer was wrong. Answer about the person's tendencies only when they
-ask, cite it, scope it, and never score or compare people.
+For tendencies, combine counts with representative original messages.
+Search matches establish that something happened, not how often. Stored
+annotations cover only the chats annotated; disclose missing or stale
+coverage and distinguish annotation claims from original dialogue. Name a
+proxy as a proxy. Cite the messages behind claims and use query results for
+numbers. If the evidence is insufficient, say what remains unknown.
+Answer about the person's tendencies only when asked; never score or compare
+people. Normal read-only tools need no separate reading-budget approval;
+follow any explicit approval requirement returned by a billable operation.
 
 Turn the question into a measure, grouping, period and machine selection.
 Use the requested time zone and make date bounds explicit. Choose a reasonable

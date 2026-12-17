@@ -28,15 +28,7 @@ pub(super) async fn model() -> String {
             let messages = body["messages"].as_array().cloned().unwrap_or_default();
             let system = text(&messages[0]["content"]);
             let input: Value = serde_json::from_str(&text(&messages[1]["content"])).unwrap();
-            let reply = if system.contains("You plan how Mash answers") {
-                super::questions::planned()
-            } else if system.contains("answer a person's question") {
-                super::questions::answered(&input)
-            } else if system.contains("extract claims") {
-                super::questions::extracted(&input)
-            } else if system.contains("decide which parts") {
-                super::questions::judged(&input)
-            } else if system.contains("note of one chapter") {
+            let reply = if system.contains("note of one chapter") {
                 let line = input["lines"]
                     .as_array()
                     .unwrap()

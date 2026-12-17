@@ -115,9 +115,6 @@ pub(super) enum Reason {
 pub(super) enum Event {
     /// History is being read; no text has arrived for this step yet.
     Searching,
-    QuestionProgress {
-        snapshot: Box<mash_app::core::questions::progress::Snapshot>,
-    },
     Text {
         delta: String,
     },
@@ -461,7 +458,7 @@ async fn converse(
                 refused = true;
                 "No more lookups for this question.".to_owned()
             } else {
-                question::lookup(state, &mut reader, &call.function, events).await
+                lookup::run(state, &mut reader, &call.function).await
             };
             messages.push(Message {
                 role: "tool",
@@ -692,8 +689,8 @@ fn turned_down(status: u16) -> Option<Stop> {
 
 mod answer;
 mod docs;
+mod lookup;
 pub(crate) mod lookups;
-mod question;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
 pub(crate) use mash_app::model::{Call, Completion, Definition, Function, Message, Tool};

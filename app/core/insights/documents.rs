@@ -182,18 +182,19 @@ pub enum ReportSection {
         width: ReportSectionWidth,
     },
     /// The person's own question, using the report's filters and its
-    /// chosen time range. Its plan is kept once written, so running it again is cheap
-    /// and repeatable; a changed question is planned anew.
+    /// chosen time range. Each run uses the agent's direct evidence tools.
     Question {
         id: String,
         question: String,
         #[serde(default, skip_serializing_if = "QuestionPeriod::is_report")]
         period: QuestionPeriod,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        plan: Option<Box<crate::core::questions::Plan>>,
-        /// When the plan was kept, RFC 3339.
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        planned_at: Option<String>,
+        // Accept older runtime responses without keeping executable plans.
+        #[serde(default, skip_serializing)]
+        #[schemars(skip)]
+        plan: Option<serde::de::IgnoredAny>,
+        #[serde(default, skip_serializing)]
+        #[schemars(skip)]
+        planned_at: Option<serde::de::IgnoredAny>,
         #[serde(default = "enabled")]
         enabled: bool,
         #[serde(default)]
@@ -375,6 +376,10 @@ impl Scope {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "documents/retired_tests.rs"]
+mod retired_tests;
 
 #[cfg(test)]
 mod tests {

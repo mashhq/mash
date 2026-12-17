@@ -4,9 +4,7 @@ import { stableRead } from "../lib/queries";
 import { savedQuestions } from "../lib/reportDocuments";
 import QueryError from "./QueryError.svelte";
 
-// The questions the person saved: methods, never answers. Each runs again
-// over history as it is when asked in those words; removing one forgets
-// only the method. `onadd` puts one in the report being edited.
+// Reusable question wording. Adding one to a report uses that report's filters.
 let { onadd = undefined }: { onadd?: ((question: string) => void) | undefined } = $props();
 const client = useQueryClient();
 const key = ["insights", "saved-questions"];
@@ -31,12 +29,12 @@ async function remove(id: string): Promise<void> {
   <h3 id="saved-questions-heading">Saved questions</h3>
   <QueryError title="Could not list saved questions" query={listed} />
   {#if listed.data && !listed.data.questions.length}
-    <p>None yet. After you ask the same question again, an answer offers to save it; only the way it was answered is kept.</p>
+    <p>No saved questions yet.</p>
   {/if}
   <ul>
     {#each listed.data?.questions ?? [] as saved (saved.id)}
       <li>
-        <span>{saved.phrasings[0]}<small>{saved.interpretation} · saved {saved.saved_at.slice(0, 10)}{saved.phrasings.length > 1 ? ` · ${saved.phrasings.length} phrasings` : ""}</small></span>
+        <span>{saved.phrasings[0]}<small>Saved {saved.saved_at.slice(0, 10)}{saved.phrasings.length > 1 ? ` · ${saved.phrasings.length} phrasings` : ""}</small></span>
         <div class="controls">
           {#if onadd}<button type="button" class="btn" onclick={() => onadd?.(saved.phrasings[0] ?? "")}>Add to report</button>{/if}
           <button type="button" class="btn" disabled={removing === saved.id} aria-label={`Remove saved question ${saved.phrasings[0]}`} onclick={() => void remove(saved.id)}>Remove</button>

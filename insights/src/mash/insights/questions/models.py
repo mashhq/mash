@@ -1,99 +1,67 @@
-"""The process contract for question patterns and saved questions."""
+"""Reusable question wording; answering belongs to the calling agent."""
 
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
-from pydantic import Field
+from pydantic import ConfigDict, Field, field_validator, model_validator
 
 from ..models import Record
 
-MAX_ITEMS = 600
-MAX_TEXT = 2000
-Handle = Annotated[str, Field(pattern=r"^[a-z][a-z0-9]{0,15}$")]
-Digest = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+QuestionId = Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+Phrasing = Annotated[str, Field(min_length=1, max_length=500)]
 
 
-class PatternItem(Record):
-    """One phrase an earlier step found, in the order its chat went."""
-
-    handle: Handle
-    text: Annotated[str, Field(max_length=MAX_TEXT)]
-    chat: Annotated[str, Field(min_length=1, max_length=512)]
-
-
-class PatternsRequest(Record):
-    operation: Literal["question_patterns"]
-    kind: Literal["group", "sequence"]
-    items: Annotated[list[PatternItem], Field(max_length=MAX_ITEMS)]
-    # A sequence's steps lead to an item holding any of these words.
-    anchor: Annotated[
-        list[Annotated[str, Field(min_length=2, max_length=40)]],
-        Field(max_length=12),
-    ] = []
-
-
-class PatternGroup(Record):
-    label: str
-    items: list[Handle]
-    chats: int
-
-
-class PatternSequence(Record):
-    steps: list[str]
-    example: list[Handle]
-    chats: int
-
-
-class PatternsResult(Record):
-    groups: list[PatternGroup]
-    patterns: list[PatternSequence]
-    # Chats whose items matched the anchor; zero without one.
-    anchored_chats: int = 0
-
-
-class SavedMethod(Record):
-    """A saved question: the method that answers it, never an answer."""
-
+class SavedQuestion(Record):
     format_version: Literal[1] = 1
-    id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
-    phrasings: Annotated[
-        list[Annotated[str, Field(min_length=1, max_length=500)]],
-        Field(min_length=1, max_length=7),
-    ]
-    phrasing_digests: Annotated[list[Digest], Field(min_length=1, max_length=7)]
-    interpretation: Annotated[str, Field(min_length=1, max_length=300)]
-    # The plan's steps as the host checked them; kept, never interpreted.
-    steps: Annotated[list[dict[str, Any]], Field(min_length=1, max_length=10)]
-    shape: Digest
+    id: QuestionId
+    phrasings: Annotated[list[Phrasing], Field(min_length=1, max_length=7)]
     saved_at: str
     saved_by: Literal["person", "agent"]
 
+    @model_validator(mode="before")
+    @classmethod
+    def discard_retired_method(cls, value: object) -> object:
+        # Read old files without retaining execution instructions or rewriting
+        # them. IDs and every original phrasing survive.
+        if isinstance(value, dict):
+            retired = {"phrasing_digests", "interpretation", "steps", "shape"}
+            return {key: item for key, item in value.items() if key not in retired}
+        return value
 
-class ListMethods(Record):
+    @field_validator("phrasings")
+    @classmethod
+    def nonblank(cls, values: list[str]) -> list[str]:
+        if any(not value.strip() for value in values):
+            raise ValueError("Write the question.")
+        return values
+
+
+class ListQuestions(Record):
     action: Literal["list"]
 
 
-class SaveMethod(Record):
+class SaveQuestion(Record):
     action: Literal["save"]
-    method: SavedMethod
+    question: SavedQuestion
 
 
-class DeleteMethod(Record):
+class DeleteQuestion(Record):
     action: Literal["delete"]
-    id: Annotated[str, Field(pattern=r"^[0-9a-f]{32}$")]
+    id: QuestionId
 
 
-class FindMethod(Record):
-    action: Literal["find"]
-    phrasing_digest: Digest
-
-
-class MethodsRequest(Record):
-    operation: Literal["question_methods"]
+class QuestionsRequest(Record):
+    operation: Literal["saved_questions"]
     request: Annotated[
-        ListMethods | SaveMethod | DeleteMethod | FindMethod,
-        Field(discriminator="action"),
+        ListQuestions | SaveQuestion | DeleteQuestion, Field(discriminator="action")
     ]
 
 
-class MethodsResult(Record):
-    methods: list[SavedMethod]
+class QuestionsResult(Record):
+    questions: list[SavedQuestion]
+
+
+class RetiredQuestionsRequest(Record):
+    """Older clients get upgrade guidance; their plan payload is discarded."""
+
+    model_config = ConfigDict(extra="ignore")
+    operation: Literal["question_methods", "question_patterns"]

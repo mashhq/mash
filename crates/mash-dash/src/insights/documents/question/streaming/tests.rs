@@ -1,5 +1,5 @@
+use super::super::progress::Phase;
 use super::*;
-use mash_app::core::questions::progress::Phase;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 #[tokio::test]
@@ -7,17 +7,17 @@ async fn report_question_stream_delivers_progress_before_completion_and_ends_on_
     let (sender, receiver) = tokio::sync::watch::channel(Snapshot::default());
     let release = tokio::sync::Notify::new();
     let work = async {
-        sender.send_modify(|snapshot| snapshot.phase = Phase::Running);
+        sender.send_modify(|snapshot| snapshot.phase = Phase::Looking);
         release.notified().await;
         Err(AppError::configuration("fixture failure"))
     };
     let stream = updates(work, receiver);
     tokio::pin!(stream);
     assert!(
-        matches!(stream.next().await, Some(Update::Progress { snapshot }) if snapshot.phase == Phase::Planning)
+        matches!(stream.next().await, Some(Update::Progress { snapshot }) if snapshot.phase == Phase::Answering)
     );
     assert!(
-        matches!(stream.next().await, Some(Update::Progress { snapshot }) if snapshot.phase == Phase::Running)
+        matches!(stream.next().await, Some(Update::Progress { snapshot }) if snapshot.phase == Phase::Looking)
     );
     release.notify_one();
     assert!(
@@ -41,7 +41,7 @@ async fn closing_a_report_question_stream_drops_its_in_flight_work() {
     let (sender, receiver) = tokio::sync::watch::channel(Snapshot::default());
     let work = async move {
         let _guard = guard;
-        sender.send_modify(|snapshot| snapshot.phase = Phase::Running);
+        sender.send_modify(|snapshot| snapshot.phase = Phase::Looking);
         std::future::pending::<Result<Answered, AppError>>().await
     };
     let mut stream = Box::pin(updates(work, receiver));

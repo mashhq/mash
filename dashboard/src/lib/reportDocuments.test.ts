@@ -1,7 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoPlan } from "../demo/questionAnswer";
 import {
-  budgetLine,
   changeQuestionPeriod,
   insertChart,
   insertQuestion,
@@ -73,7 +71,7 @@ describe("report contents", () => {
 });
 
 describe("own questions", () => {
-  it("changes only the question period and discards date-specific plans", () => {
+  it("changes only the question period while preserving its words and report filters", () => {
     const definition: ReportDefinition = {
       ...monthDefinition("UTC"),
       sections: [
@@ -84,8 +82,6 @@ describe("own questions", () => {
           period: "report",
           enabled: true,
           width: "wide",
-          plan: demoPlan,
-          planned_at: "2026-12-01T00:00:00Z",
         },
       ],
     };
@@ -97,10 +93,10 @@ describe("own questions", () => {
     expect(changed.sections[0]).toMatchObject({ period: "all_history" });
     expect(changed.sections[0]).not.toHaveProperty("plan");
     expect(changed.sections[0]).not.toHaveProperty("planned_at");
-    expect(definition.sections[0]).toHaveProperty("plan");
+    expect(changed.sections[0]).toMatchObject({ question: "Did we ever discuss storage?" });
   });
 
-  it("adds a wide question section with a fresh id and no plan yet", () => {
+  it("adds a wide question section with a fresh id", () => {
     const definition = insertQuestion(
       monthDefinition("UTC"),
       "  What tech stacks do I lean towards? ",
@@ -114,26 +110,5 @@ describe("own questions", () => {
     });
     expect(added?.id).toMatch(/^question-[0-9a-f]{32}$/);
     expect(added && "plan" in added).toBe(false);
-  });
-
-  it("says what reading chats would test, read and cost at most", () => {
-    const budget = {
-      candidates: 230,
-      candidate_chats: 61,
-      seeds: ["notes", "search"],
-      chapters: 24,
-      likely_tokens: 84_000,
-      max_tokens: 340_000,
-      likely_cost_usd: 0.004,
-      max_cost_usd: 0.12,
-      token: "t",
-    };
-    expect(budgetLine(budget)).toBe(
-      "A model would test 230 candidate chapters in 61 chats (from notes, search) and read up to 24 chapters: likely under one cent, at most about US$0.12.",
-    );
-    expect(budgetLine({ ...budget, likely_cost_usd: null, max_cost_usd: null })).toContain(
-      `at most ${(340_000).toLocaleString()}`,
-    );
-    expect(budgetLine({ ...budget, chapters: 0 })).not.toContain("read up to");
   });
 });

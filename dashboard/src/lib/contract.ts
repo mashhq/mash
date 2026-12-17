@@ -558,7 +558,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept. */
+        /** Answer a report question with scoped read-only tools in one bounded model conversation. Requires consent and the report's current revision and scope. No automatic retries or saved execution plans. */
         post: operations["postApiInsightsDocumentsQuestion"];
         delete?: never;
         options?: never;
@@ -575,7 +575,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer a report question with replacement progress snapshots and citation-checked parts, followed by its complete answer or failure. Uses the same consent, scope, revision and spending checks as the question route. No automatic retry. */
+        /** Answer a report question with lookup activity updates, followed by its citation-checked answer or failure. Uses the same consent, scope, revision and request limits as the question route. No automatic retry. */
         post: operations["postApiInsightsDocumentsQuestionStream"];
         delete?: never;
         options?: never;
@@ -660,7 +660,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Save a question's method, at the person's request. A method of the same shape gains the phrasing instead. Saves no answer. */
+        /** Save reusable question wording at the person's request. Saves no answer. */
         post: operations["postApiInsightsQuestionsSave"];
         delete?: never;
         options?: never;
@@ -679,23 +679,6 @@ export interface paths {
         put?: never;
         /** List the saved questions, or delete one by id. */
         post: operations["postApiInsightsQuestionsSaved"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/insights/questions/wrong": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** Note that an answer was wrong, for the evaluation's question bank. Changes no prompt, plan or saved question. */
-        post: operations["postApiInsightsQuestionsWrong"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3750,6 +3733,65 @@ export interface components {
         };
         /** @enum {string} */
         DiagnosticsScope: "local" | "shared" | "combined";
+        DirectQuestionAnswer: {
+            /** Format: uint64 */
+            elapsed_ms: number;
+            limitations: string[];
+            lookups: components["schemas"]["DirectQuestionObservation"][];
+            parts: components["schemas"]["DirectQuestionPart"][];
+            question: string;
+            scope: components["schemas"]["QueryScope"];
+            spend: components["schemas"]["DirectQuestionSpend"];
+            state: components["schemas"]["DirectQuestionState"];
+        };
+        DirectQuestionCitation: {
+            chat_id?: string | null;
+            handle: string;
+            message_id?: string | null;
+            node?: string | null;
+            record_id?: string | null;
+            source_id?: string | null;
+        };
+        DirectQuestionFinding: {
+            data: components["schemas"]["Found"];
+            /** @constant */
+            kind: "evidence";
+        } | {
+            data: components["schemas"]["EvidenceDialoguePage"];
+            /** @constant */
+            kind: "dialogue";
+        } | {
+            data: components["schemas"]["ResultSet2"];
+            /** @constant */
+            kind: "query";
+        };
+        DirectQuestionObservation: {
+            handle: string;
+            result: components["schemas"]["DirectQuestionFinding"];
+        };
+        DirectQuestionPart: {
+            citations: components["schemas"]["DirectQuestionCitation"][];
+            text: string;
+        };
+        /** @enum {string} */
+        DirectQuestionPhase: "looking" | "answering";
+        DirectQuestionProgress: {
+            /** Format: uint */
+            lookups: number;
+            phase: components["schemas"]["DirectQuestionPhase"];
+        };
+        DirectQuestionSpend: {
+            /** Format: double */
+            cost_usd?: number | null;
+            /** Format: uint64 */
+            input_tokens?: number | null;
+            /** Format: uint64 */
+            output_tokens?: number | null;
+            /** Format: uint32 */
+            requests: number;
+        };
+        /** @enum {string} */
+        DirectQuestionState: "answered" | "clarify" | "unanswerable";
         DisplayLabel: {
             label: string;
             signature: string;
@@ -3890,10 +3932,6 @@ export interface components {
             /** @constant */
             type: "searching";
         } | {
-            snapshot: components["schemas"]["QuestionProgress"];
-            /** @constant */
-            type: "question_progress";
-        } | {
             delta: string;
             /** @constant */
             type: "text";
@@ -3907,6 +3945,31 @@ export interface components {
             /** @constant */
             type: "failed";
         };
+        EvidenceDialogueMessage: {
+            at?: string | null;
+            chat_id: string;
+            message_id: string;
+            node?: string | null;
+            /** Format: uint32 */
+            ordinal: number;
+            role: components["schemas"]["EvidenceDialogueRole"];
+            source_id: string;
+            text: string;
+            text_truncated: boolean;
+        };
+        EvidenceDialoguePage: {
+            messages: components["schemas"]["EvidenceDialogueMessage"][];
+            /**
+             * Format: uint32
+             * @description Some only when another page exists. Does not recover clipped message text.
+             */
+            next_after?: number | null;
+            provenance: components["schemas"]["Provenance2"];
+            truncated: boolean;
+            warnings: string[];
+        };
+        /** @enum {string} */
+        EvidenceDialogueRole: "user" | "assistant";
         EvidenceUse: ("context" | "report") | "endorsement";
         /**
          * @description The provider's execution fields for this invocation. Millisecond precision
@@ -4116,6 +4179,14 @@ export interface components {
             member: components["schemas"]["Member2"];
             /** Format: double */
             similarity: number;
+        };
+        /** @description What one lookup found. */
+        Found: {
+            coverage: components["schemas"]["FieldCoverage"][];
+            figures: components["schemas"]["QuestionFigure"][];
+            items: components["schemas"]["QuestionItem"][];
+            revision?: string | null;
+            truncated: boolean;
         };
         Freshness: {
             activity?: components["schemas"]["ActivityReport"] | null;
@@ -5756,176 +5827,6 @@ export interface components {
             prompt: string;
             text: string;
         };
-        QuestionAggregate: {
-            alias: string;
-            /**
-             * @description The field; null to count rows.
-             * @default null
-             */
-            field: string | null;
-            op: components["schemas"]["QuestionAggregateOp"];
-        };
-        /** @enum {string} */
-        QuestionAggregateOp: "count" | "count_distinct" | "sum" | "mean" | "max" | "min";
-        /** @description Another reading of the question, with its own plan. */
-        QuestionAlternative: {
-            interpretation: string;
-            /**
-             * @default {
-             *       "agents": [],
-             *       "machines": [],
-             *       "projects": [],
-             *       "since": null,
-             *       "until": null
-             *     }
-             */
-            slots: components["schemas"]["QuestionSlots"];
-            steps: components["schemas"]["QuestionStep"][];
-        };
-        QuestionAnnotateChat: {
-            chat_id: string;
-            node: string;
-        };
-        /** @description What annotating chats would cost, offered beside a search. */
-        QuestionAnnotateOffer: {
-            chats: components["schemas"]["QuestionAnnotateChat"][];
-            /** Format: double */
-            cost_usd?: number | null;
-            /** Format: uint64 */
-            tokens: number;
-        };
-        QuestionAnswer: {
-            /**
-             * @description Annotating the chats a search found would make the next such
-             *     question cheap: what it would cost.
-             */
-            annotate?: components["schemas"]["QuestionAnnotateOffer"] | null;
-            /** @description What the derived fields the steps read cover of the scope's chats. */
-            coverage: components["schemas"]["FieldCoverage"][];
-            /** Format: uint64 */
-            elapsed_ms: number;
-            /**
-             * @description What the model work was estimated to take once the cheap steps had
-             *     run, planning included: Mash's model's, or, when the calling agent
-             *     reads the findings, its own reading's in tokens; none when the
-             *     question was not run.
-             */
-            estimate?: components["schemas"]["QuestionEstimate"] | null;
-            header: components["schemas"]["QuestionHeader"];
-            /**
-             * @description The same method has been asked before: offer to save it.
-             * @default false
-             */
-            offer_save: boolean;
-            /**
-             * @description The written answer, each part citing what it rests on; empty when
-             *     the caller reads the evidence itself, or nothing has run.
-             */
-            parts: components["schemas"]["QuestionPart"][];
-            /**
-             * @description Reading chats waits for the person to approve this budget; nothing
-             *     a model would read has been sent.
-             */
-            pending?: components["schemas"]["QuestionBudget"] | null;
-            /**
-             * @description The plan that ran, or was offered; its alternatives are the other
-             *     readings to re-ask by.
-             */
-            plan: components["schemas"]["QuestionPlan"];
-            question: string;
-            /** @description The scope, with the plan's slots resolved into it. */
-            scope: components["schemas"]["QueryScope"];
-            /** @description The history revision the lookups read. */
-            source_revision?: string | null;
-            spend: components["schemas"]["QuestionSpend"];
-            steps: components["schemas"]["QuestionStepResult"][];
-            /** @description What the question needs that history does not record. */
-            unrecorded: string[];
-        };
-        /**
-         * @description What reading chats would take, for the person to approve: a ceiling,
-         *     not a list of chats.
-         */
-        QuestionBudget: {
-            /** Format: uint64 */
-            candidate_chats: number;
-            /**
-             * Format: uint64
-             * @description Candidate chapters, and the chats they are in.
-             */
-            candidates: number;
-            /**
-             * Format: uint64
-             * @description The most chapters it will read.
-             */
-            chapters: number;
-            /**
-             * Format: double
-             * @description US dollars, where the model service lists its prices.
-             */
-            likely_cost_usd?: number | null;
-            /**
-             * Format: uint64
-             * @description Tokens: the likely spend, and the ceiling it never passes.
-             */
-            likely_tokens: number;
-            /** Format: double */
-            max_cost_usd?: number | null;
-            /** Format: uint64 */
-            max_tokens: number;
-            /** @description Where the candidates came from, such as "search", "notes", "topics". */
-            seeds: string[];
-            /** @description Approve by sending it back with the same question, scope and plan. */
-            token: string;
-        };
-        /** @description A message, or a memory record, an answer rests on. */
-        QuestionCitation: {
-            chat_id?: string | null;
-            message_id?: string | null;
-            /** @description The machine that holds it, to open it. */
-            node?: string | null;
-            quote?: string | null;
-            record_id?: string | null;
-            source_id: string;
-        };
-        /** @description What a question's model work was estimated to take, before it was sent. */
-        QuestionEstimate: {
-            /**
-             * Format: double
-             * @description US dollars, where the service lists its prices.
-             */
-            likely_cost_usd?: number | null;
-            /** Format: uint64 */
-            likely_tokens: number;
-            /**
-             * Format: uint32
-             * @description Per cent past the likely estimate the work may spend before it stops
-             *     (an approved budget for reading chats is its own limit).
-             */
-            margin_percent: number;
-            /** Format: double */
-            max_cost_usd?: number | null;
-            /** Format: uint64 */
-            max_tokens: number;
-            /**
-             * Format: uint64
-             * @description Output tokens per request the estimate counts on, when earlier
-             *     replies of the model measured more than a reply alone.
-             */
-            output_per_request?: number | null;
-            /**
-             * Format: uint64
-             * @description Tokens planning took, already spent and included below.
-             */
-            planning_tokens: number;
-        };
-        /** @enum {string} */
-        QuestionFacet: "goal" | "outcome" | "friction" | "choice" | "topic";
-        QuestionFieldFilter: {
-            field: string;
-            /** @description The values kept, exactly. */
-            values: string[];
-        };
         QuestionFigure: {
             /** @description How an answer cites it, such as `f3`. */
             handle: string;
@@ -5935,56 +5836,10 @@ export interface components {
             /** Format: double */
             value: number;
         };
-        QuestionGroup: {
-            /** Format: uint64 */
-            chats: number;
-            /** @description The figure that holds its size in chats. */
-            figure: string;
-            /** @description The handles of its items, most typical first. */
-            items: string[];
-            /** @description Words the group's phrases share most. */
-            label: string;
-        };
-        /** @description The one header the dashboard, Mashy and agents show for an answer. */
-        QuestionHeader: {
-            /**
-             * @description What the model requests cost, such as "2 model requests, 4,580
-             *     tokens, about US$0.01"; none when no model was asked.
-             */
-            cost?: string | null;
-            /** @description What the notes cover, such as "Notes cover 40 of 61 chats (3 stale)". */
-            coverage?: string | null;
-            /**
-             * @description What the model work was estimated to take, such as "Estimated 14,200
-             *     tokens (under one cent), at most 38,000 (about US$0.02), planning
-             *     included", and whether it stopped there.
-             */
-            estimate?: string | null;
-            /** @description What was counted or read, in one sentence. */
-            interpretation: string;
-            /**
-             * @description Pieces no step could express.
-             * @default []
-             */
-            not_modelled: string[];
-            /** @description How each piece was made, cheapest first. */
-            pieces: components["schemas"]["QuestionPiece"][];
-            /** @description The saved method that ran with only its slots filled. */
-            saved?: components["schemas"]["QuestionSavedMatch"] | null;
-            /**
-             * @description `answered`, `waiting` for approval, `clarify` before answering, or
-             *     `unanswerable`.
-             */
-            state: components["schemas"]["QuestionHeaderState"];
-        };
-        /** @enum {string} */
-        QuestionHeaderState: "answered" | "waiting" | "clarify" | "unanswerable";
         QuestionItem: {
             /** @description When it was written or said, as the view gives it. */
             at?: string | null;
             chat_id?: string | null;
-            /** @description A claim's sources: the items it was extracted from, by handle. */
-            cites?: string[];
             /** @description How an answer cites it, such as `e12`. */
             handle: string;
             /** @description What it is: a facet, a note kind, summary, memory, line or claim. */
@@ -6000,416 +5855,12 @@ export interface components {
             text: string;
             value?: string | null;
         };
-        /** @enum {string} */
-        QuestionKeep: "all" | "any";
-        /** @description One step from the fixed set. */
-        QuestionMethod: {
-            /** @constant */
-            kind: "memory";
-            words: string[];
-        } | {
-            aggregates: components["schemas"]["QuestionAggregate"][];
-            /** @description Each keeps rows whose field is one of the values. */
-            filters: components["schemas"]["QuestionFieldFilter"][];
-            /**
-             * @description The grain; null for the measures' own.
-             * @default null
-             */
-            grain: components["schemas"]["AnalyticsBuilderGrain"] | null;
-            /** @description Fields to group by. */
-            group_by: string[];
-            /** @constant */
-            kind: "measure";
-            /**
-             * Format: uint32
-             * @description Rows kept, largest first by the first measure; at most 50.
-             */
-            limit: number;
-            /** @description Catalogue measure names. */
-            measures: string[];
-            /**
-             * @description Group by day, week or month of the grain's time; null for none.
-             * @default null
-             */
-            per: components["schemas"]["AnalyticsBuilderTimeBucket"] | null;
-        } | {
-            /**
-             * @description Only the chats an earlier step found.
-             * @default null
-             */
-            chats_from: string | null;
-            facet: components["schemas"]["QuestionFacet"];
-            /** @constant */
-            kind: "facts";
-            /**
-             * @description A goal category, an outcome, or a choice's kind; null for any.
-             * @default null
-             */
-            value: string | null;
-            words: string[];
-        } | {
-            facet: components["schemas"]["QuestionFacet"];
-            /** @constant */
-            kind: "tally";
-            /** @default null */
-            value: string | null;
-            words: string[];
-        } | {
-            /** @default null */
-            chats_from: string | null;
-            /** @constant */
-            kind: "notes";
-            /** @default null */
-            note: components["schemas"]["QuestionNoteKind"] | null;
-            words: string[];
-        } | {
-            /** @default null */
-            chats_from: string | null;
-            /** @constant */
-            kind: "summaries";
-            words: string[];
-        } | {
-            /** @constant */
-            kind: "topics";
-            words: string[];
-        } | {
-            /** @constant */
-            kind: "references";
-            /** @default null */
-            reference: string | null;
-            words: string[];
-        } | {
-            /** @constant */
-            kind: "sql";
-            sql: string;
-        } | {
-            keep: components["schemas"]["QuestionKeep"];
-            /** @constant */
-            kind: "filter_chats";
-            /** Format: uint32 */
-            limit: number;
-            of: string[];
-        } | {
-            /** @constant */
-            kind: "group_and_name";
-            of: string;
-        } | {
-            anchor: string[];
-            /** @constant */
-            kind: "sequence";
-            of: string;
-        } | {
-            focus: string;
-            /** @constant */
-            kind: "extract";
-            of: string[];
-        } | {
-            /** Format: uint32 */
-            chats: number;
-            /** @default null */
-            chats_from: string | null;
-            /** @constant */
-            kind: "read_chats";
-        } | {
-            /**
-             * @description Only chats an earlier step found.
-             * @default null
-             */
-            chats_from: string | null;
-            /**
-             * @description Facets of stored claims that seed chapters.
-             * @default []
-             */
-            facets: components["schemas"]["QuestionFacet"][];
-            /** @description What to extract from the chapters that pass. */
-            focus: string;
-            /** @constant */
-            kind: "read_search";
-            /**
-             * @description For how-often questions: test a uniform random sample of the
-             *     scope's chats instead, and report the share with its interval.
-             * @default false
-             */
-            sample: boolean;
-            /** @description Words a chapter's notes or facts should hold to seed it. */
-            words: string[];
-        } | {
-            /** @constant */
-            kind: "unrecorded";
-            what: string;
-        };
-        /** @enum {string} */
-        QuestionNoteKind: "sentence" | "friction" | "choice";
-        QuestionOutcome: "answer" | "clarify" | "unanswerable";
-        QuestionPart: {
-            citations: components["schemas"]["QuestionCitation"][];
-            /** @description The figures, by handle, its numbers come from. */
-            figures: string[];
-            /**
-             * Format: uint8
-             * @description The highest rung of what it cites.
-             */
-            rung: number;
-            text: string;
-        };
-        QuestionPattern: {
-            /** Format: uint64 */
-            chats: number;
-            /** @description Items that show it, one per step, from one chat. */
-            example: string[];
-            /** @description The figure that holds how many chats show it. */
-            figure: string;
-            /** @description The groups' labels, in the order they recur. */
-            steps: string[];
-        };
         /**
          * @description A question may read beyond the report's calendar period while keeping
          *     its project, agent, machine and other history filters.
          * @enum {string}
          */
         QuestionPeriod: "report" | "all_history";
-        /** @enum {string} */
-        QuestionPhase: "planning" | "running" | "writing" | "finished" | "failed";
-        QuestionPiece: {
-            /**
-             * Format: uint64
-             * @description The distinct chats its evidence comes from.
-             */
-            chats: number;
-            /**
-             * @description Such as "Counted from history", "Clustered from 12 chats", "A
-             *     model's reading of 30 notes", "Read raw chats: 18 of 230 chapters".
-             */
-            label: string;
-            /** @description Whether it stands in for what was asked; see the steps' `proxy`. */
-            proxy: boolean;
-            /** Format: uint8 */
-            rung: number;
-        };
-        QuestionPlan: {
-            /**
-             * @description Other readings of the question, each a whole plan of its own.
-             * @default []
-             */
-            alternatives: components["schemas"]["QuestionAlternative"][];
-            /**
-             * @description One sentence saying what will be counted or read to answer the
-             *     question, in the person's terms.
-             */
-            interpretation: string;
-            /**
-             * @description When unanswerable: up to three nearest questions Mash can answer.
-             * @default []
-             */
-            nearest: string[];
-            /**
-             * @description Pieces of the question no step can express, each in a few words.
-             * @default []
-             */
-            not_modelled: string[];
-            outcome: components["schemas"]["QuestionOutcome"];
-            /**
-             * @description When unanswerable: why, in a sentence.
-             * @default null
-             */
-            reason: string | null;
-            /**
-             * @description The saved method this question is, by id, run with only its slots
-             *     filled; its steps are the saved ones, so `steps` stays empty.
-             * @default null
-             */
-            saved: string | null;
-            /**
-             * @description Narrowing of the scope the question names: dates, projects, agents,
-             *     machines. Mash resolves each name against the history's own values.
-             * @default {
-             *       "agents": [],
-             *       "machines": [],
-             *       "projects": [],
-             *       "since": null,
-             *       "until": null
-             *     }
-             */
-            slots: components["schemas"]["QuestionSlots"];
-            /**
-             * @description The evidence, cheapest first; empty when the question is not
-             *     answerable or a saved method is used.
-             */
-            steps: components["schemas"]["QuestionStep"][];
-            /**
-             * @description Up to five short rephrasings of the question, used to search for
-             *     candidate chapters when chats are read.
-             * @default []
-             */
-            subqueries: string[];
-        };
-        QuestionProgress: {
-            estimate?: components["schemas"]["QuestionEstimate"] | null;
-            interpretation: string;
-            /**
-             * @description A replacement, never a delta. Correction or failure clears these.
-             *     These parts have passed citation checks; the complete answer still
-             *     has to pass schema and whole-draft validation before it is saved.
-             */
-            parts: components["schemas"]["QuestionPart"][];
-            phase: components["schemas"]["QuestionPhase"];
-            steps: components["schemas"]["QuestionStepProgress"][];
-        };
-        QuestionSavedMatch: {
-            id: string;
-            /** @description The saved phrasing the question matched. */
-            phrasing: string;
-            /** @description When it was saved, RFC 3339. */
-            saved_at: string;
-        };
-        /** @description How a chapter search went. */
-        QuestionSearchReport: {
-            /** Format: uint64 */
-            candidates: number;
-            /** Format: uint64 */
-            read: number;
-            /** Format: uint64 */
-            relevant: number;
-            /** Format: uint64 */
-            relevant_chats: number;
-            /** @description budget, exhausted, misses, failed or cap. */
-            stopped: string;
-            /** Format: uint64 */
-            tested: number;
-            /**
-             * @description Each tested chapter, in the order tested, with why it was a
-             *     candidate and whether it passed.
-             */
-            tests: components["schemas"]["QuestionTested"][];
-        };
-        /** @description The typed parameters a question, or a saved method, is run with. */
-        QuestionSlots: {
-            /**
-             * @description Agent names as the person said them.
-             * @default []
-             */
-            agents: string[];
-            /**
-             * @description Machine names as the person said them.
-             * @default []
-             */
-            machines: string[];
-            /**
-             * @description Project names or addresses as the person said them.
-             * @default []
-             */
-            projects: string[];
-            /**
-             * @description The first day, YYYY-MM-DD in the person's time zone.
-             * @default null
-             */
-            since: string | null;
-            /**
-             * @description The last day, included.
-             * @default null
-             */
-            until: string | null;
-        };
-        QuestionSpend: {
-            /** Format: double */
-            cost_usd?: number | null;
-            /** Format: uint64 */
-            input_tokens: number;
-            /** Format: uint64 */
-            output_tokens: number;
-            /**
-             * @description Whether the model work stopped at its estimate plus the margin,
-             *     keeping what it had.
-             * @default false
-             */
-            over_estimate: boolean;
-            /**
-             * @description Whether the plan passed Mash's checks without a correction.
-             * @default false
-             */
-            plan_corrected: boolean;
-            /**
-             * Format: uint32
-             * @description Model requests sent.
-             */
-            requests: number;
-        };
-        QuestionStep: {
-            /**
-             * @description A short name later steps refer to: lowercase letters, digits and
-             *     underscores, starting with a letter.
-             */
-            id: string;
-            method: components["schemas"]["QuestionMethod"];
-            /** @description The piece of evidence this step supplies, in a few words. */
-            need: string;
-            /**
-             * @description When what is measured stands in for what was asked (time running
-             *     test commands for time spent on tests), what it stands in for and
-             *     how; null when it measures the thing itself.
-             * @default null
-             */
-            proxy: string | null;
-        };
-        QuestionStepProgress: {
-            id: string;
-            method: string;
-            state: components["schemas"]["QuestionStepProgressState"];
-        };
-        QuestionStepProgressState: {
-            /** @constant */
-            state: "queued";
-        } | {
-            /** @constant */
-            state: "running";
-        } | {
-            result: components["schemas"]["QuestionStepState"];
-            /** @constant */
-            state: "finished";
-        };
-        QuestionStepResult: {
-            /**
-             * Format: uint64
-             * @description The distinct chats its results come from.
-             */
-            chats: number;
-            /** Format: uint64 */
-            elapsed_ms: number;
-            /** @description Numbers, each from a query, with a handle. */
-            figures: components["schemas"]["QuestionFigure"][];
-            /** @description Groups of similar phrases (rung 2). */
-            groups?: components["schemas"]["QuestionGroup"][];
-            id: string;
-            /** Format: uint64 */
-            input_tokens: number;
-            /** @description Rows of text and claims, each with a handle an answer cites it by. */
-            items: components["schemas"]["QuestionItem"][];
-            method: string;
-            /** Format: uint64 */
-            output_tokens: number;
-            /** @description Ordered steps that recur (rung 2). */
-            patterns?: components["schemas"]["QuestionPattern"][];
-            proxy?: string | null;
-            reason?: string | null;
-            /** Format: uint8 */
-            rung: number;
-            /** @description How a chapter search went (rung 4). */
-            search?: components["schemas"]["QuestionSearchReport"] | null;
-            /** @description A model-written SELECT (rung 1b), shown as it ran. */
-            sql?: string | null;
-            state: components["schemas"]["QuestionStepState"];
-            /** @description Whether a cap cut what was found. */
-            truncated: boolean;
-        };
-        QuestionStepState: ("done" | "failed") | "waiting" | "yours" | "skipped";
-        QuestionTested: {
-            /** @description The chapter's first message. */
-            chapter: string;
-            chat_id: string;
-            relevant: boolean;
-            seeds: string[];
-            source_id: string;
-        };
         QueueParams: {
             /**
              * @description Only how many there are, without the records.
@@ -6986,15 +6437,15 @@ export interface components {
         };
         /** @description A question section's answer, and the report's revision after it. */
         ReportQuestionAnswer: {
-            answer: components["schemas"]["QuestionAnswer"];
+            answer: components["schemas"]["DirectQuestionAnswer"];
             /**
              * Format: uint64
-             * @description One more than before when the plan was just kept.
+             * @description The revision read; answering never modifies the report.
              */
             revision: number;
         };
         ReportQuestionEvent: {
-            snapshot: components["schemas"]["QuestionProgress"];
+            snapshot: components["schemas"]["DirectQuestionProgress"];
             /** @constant */
             type: "progress";
         } | {
@@ -7008,18 +6459,7 @@ export interface components {
         };
         ReportQuestionRequest: {
             /**
-             * Format: uint
-             * @description Re-ask by the kept plan's other reading, by its place.
-             * @default null
-             */
-            alternative: number | null;
-            /**
-             * @description The token of the budget the person approved for reading chats.
-             * @default null
-             */
-            approved: string | null;
-            /**
-             * @description The person agreed to send the question and what the steps find to
+             * @description The person agreed to send the question and retrieved evidence to
              *     their configured model service.
              */
             consent: boolean;
@@ -7069,9 +6509,6 @@ export interface components {
             enabled: boolean;
             id: string;
             period?: components["schemas"]["QuestionPeriod"];
-            plan?: components["schemas"]["QuestionPlan"] | null;
-            /** @description When the plan was kept, RFC 3339. */
-            planned_at?: string | null;
             question: string;
             /** @constant */
             type: "question";
@@ -7460,6 +6897,13 @@ export interface components {
             visualization?: components["schemas"]["Chart"] | null;
             warnings: string[];
         };
+        ResultSet2: {
+            columns: components["schemas"]["Column"][];
+            provenance: components["schemas"]["Provenance2"];
+            rows: components["schemas"]["Scalar"][][];
+            truncated: boolean;
+            warnings: string[];
+        };
         Results: components["schemas"]["ChatHit"][] | components["schemas"]["SearchHit"][];
         Retained: {
             /** Format: uint64 */
@@ -7533,7 +6977,6 @@ export interface components {
             truncated: boolean;
         };
         SaveQuestionRequest: {
-            plan: components["schemas"]["QuestionPlan"];
             question: string;
         };
         Saved: {
@@ -7562,14 +7005,10 @@ export interface components {
             /** Format: uint32 */
             format_version: number;
             id: string;
-            interpretation: string;
-            phrasing_digests: string[];
             /** @description The phrasings that name it, as asked. */
             phrasings: string[];
             saved_at: string;
             saved_by: components["schemas"]["SavedQuestionBy"];
-            shape: string;
-            steps: components["schemas"]["QuestionStep"][];
         };
         /**
          * @description Who saved a question.
@@ -8681,13 +8120,6 @@ export interface components {
         WriteupKind: "reflection";
         /** @enum {string} */
         WriteupState: "none" | "current" | "stale";
-        WrongAnswerNoted: Record<string, never>;
-        WrongAnswerRequest: {
-            /** @default null */
-            note: string | null;
-            plan: components["schemas"]["QuestionPlan"];
-            question: string;
-        };
     };
     responses: never;
     parameters: never;
@@ -10666,65 +10098,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SavedQuestions"];
-                };
-            };
-            /** @description Failed to parse the request body as JSON */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Expected request with `Content-Type: application/json` */
-            415: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description Failed to deserialize the JSON body into the target type */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": string;
-                };
-            };
-            /** @description What a failed request answers with, whatever the route. */
-            default: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Failure"];
-                };
-            };
-        };
-    };
-    postApiInsightsQuestionsWrong: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WrongAnswerRequest"];
-            };
-        };
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["WrongAnswerNoted"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

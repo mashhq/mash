@@ -63,7 +63,6 @@ const empty = $derived(!mashy.turns.length && !mashy.busy && !mashy.note);
 // Keep the newest words in view while they arrive, for a reader who is there.
 $effect(() => {
   void mashy.answer;
-  void mashy.progress;
   void mashy.turns.length;
   void mashy.phase;
   void mashy.note;
@@ -399,7 +398,7 @@ function followed(event: MouseEvent): void {
       {/each}
       {#if mashy.answer}<div class="mashy-a" use:chips><MessageBody inApp text={linkify(answer(mashy.answer).body)} /></div>{/if}
       {#if mashy.phase === "searching"}
-        <MashyProgress progress={mashy.progress} />
+        <MashyProgress />
       {/if}
       {#if mashy.note}
         <div class="mashy-note" class:bad={mashy.note.kind === "error"} role={mashy.note.kind === "error" ? "alert" : "status"}>

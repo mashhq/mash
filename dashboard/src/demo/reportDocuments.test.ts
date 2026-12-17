@@ -180,7 +180,7 @@ describe("saved demo reports", () => {
 });
 
 describe("a demo report's own question", () => {
-  it("answers on consent, keeps the plan once, and re-asks by another reading", () => {
+  it("answers on consent without changing the saved report or its scope", () => {
     const report = save({
       ...base,
       sections: [
@@ -204,30 +204,27 @@ describe("a demo report's own question", () => {
         expected_scope_key: scope_key,
         section_id: "q1",
         consent: true,
-        approved: null,
-        alternative: null,
         ...extra,
       });
     expect(ask(report.revision, { consent: false }).status).toBe(400);
-    expect(ask(report.revision, { alternative: 0 }).status).toBe(400);
     const first = object(ask(report.revision).body);
-    expect(first.revision).toBe(Number(report.revision) + 1);
+    expect(first.revision).toBe(report.revision);
     expect(list(object(first.answer).parts).length).toBeGreaterThan(0);
     expect(object(object(first.answer).scope)).toMatchObject({ start: null, end: null });
     const again = object(ask(first.revision).body);
     expect(again.revision).toBe(first.revision);
-    expect(object(object(again.answer).header).saved).toBeTruthy();
-    const other = object(object(ask(first.revision, { alternative: 0 }).body).answer);
-    expect(object(other.pending).token).toBe("demo-approval");
+    expect(again.answer).not.toHaveProperty("header");
+    expect(again.answer).not.toHaveProperty("pending");
     const definition = object(read({ id: report.id, revision: first.revision }).prepared);
     const sections = list(object(object(definition.report).definition).sections).map(object);
-    expect(sections.find((section) => section.id === "q1")?.plan).toBeTruthy();
+    expect(sections.find((section) => section.id === "q1")).not.toHaveProperty("plan");
     expect(sections.find((section) => section.id === "q1")?.period).toBe("all_history");
   });
 
-  it("saves, lists and deletes questions, as methods", () => {
-    const plan = { interpretation: "Friction, grouped", steps: [] };
-    const kept = object(call("questions/save", { question: "Where did I get stuck?", plan }).body);
+  it("saves, lists and deletes reusable wording", () => {
+    const kept = object(call("questions/save", { question: "Where did I get stuck?" }).body);
+    expect(kept.phrasings).toEqual(["Where did I get stuck?"]);
+    expect(kept).not.toHaveProperty("steps");
     expect(list(object(call("questions/saved", { action: "list" }).body).questions)).toHaveLength(
       1,
     );

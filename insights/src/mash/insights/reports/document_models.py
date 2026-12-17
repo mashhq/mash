@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import hashlib
 from datetime import date
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 import orjson
 from pydantic import Field, field_validator, model_validator
@@ -56,11 +56,7 @@ class ChartSection(Record):
 
 
 class QuestionSection(Record):
-    """The person's question, with report filters and its chosen time range.
-
-    The host checks and keeps its plan once written, so it runs again the same
-    way; the runtime stores it unread.
-    """
+    """Reusable question wording with report filters and a chosen time range."""
 
     type: Literal["question"] = "question"
     id: SectionId
@@ -68,10 +64,21 @@ class QuestionSection(Record):
     period: Literal["report", "all_history"] = Field(
         default="report", exclude_if=lambda value: value == "report"
     )
-    plan: dict[str, Any] | None = None
-    planned_at: str | None = None
     enabled: bool = True
     width: Literal["normal", "wide"] = "normal"
+
+    @model_validator(mode="before")
+    @classmethod
+    def discard_retired_plan(cls, value: object) -> object:
+        # Older saved reports and clients carry these fields. Drop only these
+        # known fields; unrelated unknown input must still fail validation.
+        if isinstance(value, dict):
+            return {
+                key: item
+                for key, item in value.items()
+                if key not in {"plan", "planned_at"}
+            }
+        return value
 
     @field_validator("question")
     @classmethod

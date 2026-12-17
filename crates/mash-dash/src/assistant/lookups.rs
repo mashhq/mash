@@ -321,7 +321,7 @@ pub(super) async fn run(state: &Dash, reader: &mut Reader, call: &Function) -> S
         "read_chat" => read_chat(state, reader, &call.arguments).await,
         "read_message" => read_message(state, reader, &call.arguments).await,
         "memories" => memories(state, reader, &call.arguments).await,
-        "notes" | "chapter_notes" | "time" | "coverage" | "ask" => {
+        "notes" | "chapter_notes" | "time" | "coverage" => {
             notes::run(state, reader, &call.name, &call.arguments).await
         }
         "status" => status(state, reader).await,

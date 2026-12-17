@@ -112,6 +112,13 @@ protocol 0, a Mash from before protocol versions.
   definition, with the save check under the report lock. The server still
   forwards the runtime body unread. A configured local runtime executable
   must be upgraded with its client too.
+  Protocol 7 adds the Insights runtime's `saved_questions` operation for
+  reusable wording. The service and runtime must upgrade before clients send
+  it. Retired `question_methods` and `question_patterns` requests return
+  upgrade guidance without writing files or executing plans. Existing saved
+  questions retain their IDs and all phrasings; report questions retain their
+  filters and period. Legacy plan fields are discarded on read and omitted
+  from subsequent explicit saves. Loading an old file never rewrites it.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against

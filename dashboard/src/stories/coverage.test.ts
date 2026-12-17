@@ -61,7 +61,6 @@ const blocks = [
   "ProjectTimelineDetails",
   "ProjectTimelineList",
   "QuestionAnswer",
-  "QuestionHeader",
   "QuestionProgress",
   "ReportQuestion",
   "MashyProgress",

@@ -18,9 +18,8 @@ from .chart_validation import validate_hint
 from .errors import AnalyticsError
 from .models import Error, Failure
 from .protocol import ChartRequest, ProcessRequest
-from .questions.models import MethodsRequest, PatternsRequest
-from .questions.patterns import execute as find_patterns
-from .questions.store import execute as keep_methods
+from .questions.models import QuestionsRequest, RetiredQuestionsRequest
+from .questions.store import execute as keep_questions
 from .reflection.service import cached as cached_reflection
 from .reflection.service import execute as run_reflection
 from .reflection.service import prompts as reflection_prompts
@@ -51,18 +50,23 @@ REQUEST = TypeAdapter(ProcessRequest)
 
 
 def execute(request: ProcessRequest, reports_dir: Path | None = None) -> dict:
+    if isinstance(request, RetiredQuestionsRequest):
+        raise AnalyticsError(
+            "upgrade_required",
+            "Question plans have been retired. Update Mash on this computer "
+            "to use direct evidence tools and saved question wording. "
+            "Your saved questions have not been changed.",
+        )
     if isinstance(request, LookupRequest):
         return {"ok": True, "result": lookup_document(request).model_dump(mode="json")}
-    if isinstance(request, PatternsRequest):
-        return {"ok": True, "result": find_patterns(request).model_dump(mode="json")}
-    if isinstance(request, MethodsRequest):
+    if isinstance(request, QuestionsRequest):
         if reports_dir is None:
             raise AnalyticsError(
                 "reports_unavailable", "Saved report storage is not configured."
             )
         return {
             "ok": True,
-            "result": keep_methods(request, reports_dir).model_dump(mode="json"),
+            "result": keep_questions(request, reports_dir).model_dump(mode="json"),
         }
     if isinstance(request, AnalysisRequest):
         # The Rust host owns the deadline of this single process. SDK callers use

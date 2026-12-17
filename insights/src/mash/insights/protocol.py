@@ -9,12 +9,7 @@ from pydantic import Field, TypeAdapter
 from .analysis.models import AnalysisRequest
 from .analysis.results import AnalysisResult
 from .models import ChartSpec, Failure, Limits, Record, SchemaRequest
-from .questions.models import (
-    MethodsRequest,
-    MethodsResult,
-    PatternsRequest,
-    PatternsResult,
-)
+from .questions.models import QuestionsRequest, QuestionsResult, RetiredQuestionsRequest
 from .reflection.writeup_models import (
     ReflectionFactsRequest,
     ReflectionForgetRequest,
@@ -103,14 +98,9 @@ class ReflectionForgetSuccess(Record):
     result: ReflectionForgetResult
 
 
-class PatternsSuccess(Record):
+class QuestionsSuccess(Record):
     ok: Literal[True] = True
-    result: PatternsResult
-
-
-class MethodsSuccess(Record):
-    ok: Literal[True] = True
-    result: MethodsResult
+    result: QuestionsResult
 
 
 ProcessRequest = Annotated[
@@ -127,8 +117,8 @@ ProcessRequest = Annotated[
     | ReflectionFactsRequest
     | ReflectionPromptsRequest
     | ReflectionForgetRequest
-    | PatternsRequest
-    | MethodsRequest,
+    | QuestionsRequest
+    | RetiredQuestionsRequest,
     Field(discriminator="operation"),
 ]
 Response = (
@@ -144,8 +134,7 @@ Response = (
     | ReflectionFactsSuccess
     | ReflectionPromptsSuccess
     | ReflectionForgetSuccess
-    | PatternsSuccess
-    | MethodsSuccess
+    | QuestionsSuccess
     | Failure
 )
 
