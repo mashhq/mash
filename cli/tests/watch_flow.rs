@@ -242,6 +242,8 @@ async fn qdrant_sigterm_stops_watcher_with_a_completed_response() {
         );
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
+    drop(watcher);
+    fixture.cleanup().await;
 }
 
 // Bounding the write burst needs SIGSTOP/SIGCONT, which Windows lacks.
