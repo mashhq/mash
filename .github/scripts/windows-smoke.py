@@ -24,6 +24,31 @@ from pathlib import Path
 HOOKS = Path(__file__).resolve().parents[2] / "plugins" / "mash" / "hooks"
 
 
+def replace_installed(replacement: Path, installed: Path) -> None:
+    """Keep the upgrade assertion, allowing bounded Windows file-lock contention.
+
+    A copied executable may be opened briefly by a scanner. A persistent
+    process-image lock still fails; unrelated errors are never retried.
+    """
+    deadline = time.monotonic() + 5
+    attempts = 0
+    while True:
+        attempts += 1
+        try:
+            os.replace(replacement, installed)
+            return
+        except PermissionError as error:
+            if (
+                getattr(error, "winerror", None) not in (5, 32, 33)
+                or not replacement.is_file()
+                or time.monotonic() >= deadline
+            ):
+                raise
+            if attempts == 1:
+                print("upgrade: Windows file lock; retrying for at most five seconds")
+            time.sleep(0.05)
+
+
 def request(process: subprocess.Popen, message: dict) -> dict:
     assert process.stdin is not None and process.stdout is not None
     process.stdin.write(json.dumps(message) + "\n")
@@ -73,9 +98,17 @@ def mcp_and_upgrade(binary: Path, root: Path) -> None:
         assert {"search", "view", "status"} <= names, names
         # An upgrade replaces the installed file while the agent is connected;
         # mash moved its running image aside, so the installed one is free.
+        running = installed.parent / f".mash-running-{process.pid}.exe"
+        assert running.is_file(), (
+            "the MCP front did not release its installed executable",
+            sorted(path.name for path in installed.parent.iterdir()),
+        )
         replacement = root / "replacement.exe"
         shutil.copy2(binary, replacement)
-        os.replace(replacement, installed)
+        replace_installed(replacement, installed)
+        assert process.poll() is None, "MCP must stay connected during the upgrade"
+        after = request(process, {"jsonrpc": "2.0", "id": 3, "method": "tools/list"})
+        assert "result" in after, after
         print("installed mash.exe replaced while mcp was running")
     finally:
         if process.stdin is not None:
