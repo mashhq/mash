@@ -18,8 +18,15 @@ use std::collections::BTreeMap;
 const SAMPLE: usize = 60;
 const POPULATION: u32 = 5_000;
 
-pub(super) async fn pool(run: &mut Run<'_>, ask: &Ask<'_>) -> Result<Pool, AppError> {
-    let scope = run.scope.clone();
+pub(super) async fn pool(
+    run: &mut Run<'_>,
+    ask: &Ask<'_>,
+    pinned: Option<Vec<crate::analytics::ChatRef>>,
+) -> Result<Pool, AppError> {
+    let mut scope = run.scope.clone();
+    if let Some(chats) = pinned {
+        scope.chats = Some(chats);
+    }
     let chats = run
         .query(
             super::super::statements::LATEST_CHATS.into(),

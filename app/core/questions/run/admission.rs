@@ -22,12 +22,16 @@ impl Default for Work {
 }
 
 impl Work {
+    pub fn stopped(&self) -> bool {
+        self.stopped.load(Ordering::Acquire)
+    }
+
     pub async fn admit(&self) -> Option<OwnedSemaphorePermit> {
-        if self.stopped.load(Ordering::Acquire) {
+        if self.stopped() {
             return None;
         }
         let permit = Arc::clone(&self.slots).acquire_owned().await.ok()?;
-        if self.stopped.load(Ordering::Acquire) {
+        if self.stopped() {
             return None;
         }
         Some(permit)

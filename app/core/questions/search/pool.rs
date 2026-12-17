@@ -47,6 +47,7 @@ pub(in crate::core::questions) struct Chapter {
 }
 
 /// The pool, ranked, and the history revision it was read at.
+#[derive(Clone)]
 pub(in crate::core::questions) struct Pool {
     pub chapters: Vec<Chapter>,
     pub revision: Option<String>,
@@ -85,6 +86,7 @@ pub(in crate::core::questions) async fn build(
     subqueries: &[String],
     method: &Method,
     pinned: Option<Vec<ChatRef>>,
+    chat_limit: usize,
 ) -> Result<Pool, AppError> {
     let sources = sources(run).await?;
     let mut lists: Vec<List> = Vec::new();
@@ -123,7 +125,7 @@ pub(in crate::core::questions) async fn build(
         }
     }
     let mut chapters = Vec::new();
-    for (key, node) in chats.into_iter().take(chats_read(method)) {
+    for (key, node) in chats.into_iter().take(chat_limit) {
         let node = node.or_else(|| {
             sources
                 .iter()

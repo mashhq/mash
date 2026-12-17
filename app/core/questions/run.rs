@@ -40,6 +40,9 @@ pub(crate) struct Run<'a> {
     items: Arc<AtomicU32>,
     figures: Arc<AtomicU32>,
     model_work: Arc<admission::Work>,
+    /// There is at most one chat-reading step in a validated plan. Its
+    /// approval and execution use the same bounded candidate snapshot.
+    pub(super) reading_pool: Arc<tokio::sync::OnceCell<super::search::pool::Pool>>,
     pub(super) output: crate::redaction::Policy,
 }
 
@@ -63,6 +66,7 @@ impl<'a> Run<'a> {
             items: Arc::default(),
             figures: Arc::default(),
             model_work: Arc::default(),
+            reading_pool: Arc::default(),
             output: configuration.redaction.output(),
         }
     }
@@ -83,6 +87,7 @@ impl<'a> Run<'a> {
             items: Arc::clone(&self.items),
             figures: Arc::clone(&self.figures),
             model_work: Arc::clone(&self.model_work),
+            reading_pool: Arc::clone(&self.reading_pool),
             output: self.configuration.redaction.output(),
         }
     }
@@ -93,6 +98,10 @@ impl<'a> Run<'a> {
 
     pub(super) fn stop_model(&self) {
         self.model_work.stop();
+    }
+
+    pub(super) fn model_stopped(&self) -> bool {
+        self.model_work.stopped()
     }
 
     /// The item with its handle, its text masked and cut short.

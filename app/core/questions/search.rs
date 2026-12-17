@@ -16,22 +16,23 @@
 //! list: the token binds the question, plan, scope, budget, search version
 //! and the pool's history revision, and every request is reserved against
 //! the ceiling before it is sent.
+mod chapters;
 pub(in crate::core::questions) mod pool;
 mod relevance;
 mod sample;
+mod selection;
 
 use super::answer::{AnnotateChat, AnnotateOffer, Budget, Item, SearchReport, StepResult, Tested};
 use super::plan::{Method, Step};
-use super::purse::Phase;
 use super::run::Run;
-use super::steps::{Ask, chats_of};
+use super::steps::Ask;
 use crate::AppError;
 use crate::analytics::FieldCoverage;
 use pool::{Chapter, Pool};
 
 /// Bumped when how candidates are seeded, tested or read changes: an
 /// approval names it.
-const VERSION: u32 = 1;
+const VERSION: u32 = 2;
 /// Relevance tests one search runs at most, and chapters it reads.
 const MAX_TESTS: usize = 160;
 const MAX_READ: usize = 24;
@@ -56,35 +57,6 @@ fn read_price() -> u64 {
     super::extract::price_of(super::reading::CHAPTER_BUDGET)
 }
 
-async fn pool_for(
-    run: &mut Run<'_>,
-    ask: &Ask<'_>,
-    step: &Step,
-    done: &[StepResult],
-) -> Result<Pool, AppError> {
-    let (pinned, chats_from) = match &step.method {
-        Method::ReadChats { chats_from, chats } => {
-            let pinned = chats_of(done, chats_from.as_ref())
-                .map(|found| found.into_iter().take(*chats as usize).collect());
-            (pinned, chats_from.is_some())
-        }
-        Method::ReadSearch { chats_from, .. } => (chats_of(done, chats_from.as_ref()), false),
-        _ => (None, false),
-    };
-    if let Method::ReadSearch { sample: true, .. } = &step.method {
-        return sample::pool(run, ask).await;
-    }
-    let _ = chats_from;
-    pool::build(
-        run,
-        ask.question,
-        &ask.plan.subqueries,
-        &step.method,
-        pinned,
-    )
-    .await
-}
-
 /// The budget to approve for a rung 4 step: the pool it would test, the
 /// most it reads, and what that would cost at most and likely.
 pub(super) async fn budget(
@@ -93,7 +65,7 @@ pub(super) async fn budget(
     step: &Step,
     done: &[StepResult],
 ) -> Result<Budget, AppError> {
-    let pool = pool_for(run, ask, step, done).await?;
+    let pool = selection::pool(run, ask, step, done, true).await?;
     let pinned = matches!(step.method, Method::ReadChats { .. });
     let sampling = matches!(step.method, Method::ReadSearch { sample: true, .. });
     let candidates = pool.chapters.len();
@@ -163,7 +135,7 @@ pub(super) async fn read(
     step: &Step,
     done: &[StepResult],
 ) -> Result<Read, AppError> {
-    let pool = pool_for(run, ask, step, done).await?;
+    let pool = selection::pool(run, ask, step, done, false).await?;
     let focus = match &step.method {
         Method::ReadSearch { focus, .. } => focus.as_str(),
         _ => ask.plan.interpretation.as_str(),
@@ -181,7 +153,7 @@ pub(super) async fn read(
         stopped: "exhausted".into(),
         tests: Vec::new(),
     };
-    let passing: Vec<Chapter> = if pinned || run.model.is_none() {
+    let mut passing: Vec<Chapter> = if pinned || run.model.is_none() {
         let cap = if pinned { MAX_PINNED } else { MAX_READ };
         pool.chapters.iter().take(cap).cloned().collect()
     } else {
@@ -193,37 +165,23 @@ pub(super) async fn read(
         .map(|chapter| (&chapter.source_id, &chapter.chat_id))
         .collect::<std::collections::BTreeSet<_>>()
         .len() as u64;
-    let mut items = Vec::new();
-    let mut spent = (0, 0);
-    for chapter in passing
-        .iter()
-        .take(if pinned { MAX_PINNED } else { MAX_READ })
-    {
-        if run.model.is_some() && !run.purse.has_room(Phase::Read, read_price()) {
-            report.stopped = "budget".into();
-            break;
+    passing.truncate(if pinned { MAX_PINNED } else { MAX_READ });
+    let found = chapters::read(run, ask.question, focus, &passing).await?;
+    report.read = found.read;
+    if found.read < passing.len() as u64 {
+        report.stopped = if run.model_stopped() {
+            "failed"
+        } else {
+            "budget"
         }
-        let lines = super::reading::chapter(run, chapter).await?;
-        report.read += 1;
-        if run.model.is_none() {
-            items.extend(lines);
-            continue;
-        }
-        let batch: Vec<&Item> = lines.iter().collect();
-        let (claims, used) =
-            super::extract::map(run, Phase::Read, ask.question, focus, None, &batch)
-                .await
-                .inspect_err(|_| report.stopped = "failed".into())?;
-        spent.0 += used.0;
-        spent.1 += used.1;
-        items.extend(claims);
+        .into();
     }
     let annotate = offer(run, &pool).await;
     Ok(Read {
-        items,
+        items: found.items,
         figures: Vec::new(),
         report,
-        tokens: spent,
+        tokens: found.tokens,
         annotate,
         coverage: Vec::new(),
     })

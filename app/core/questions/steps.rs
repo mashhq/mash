@@ -74,18 +74,24 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         ran.estimate = Some(planned.estimate);
         (planned.cap, planned.held)
     };
+    let (cap, held) = estimated(&mut ran, run, None);
+    run.purse = Purse::priced(ceiling).capped(cap, held);
     if costly.is_empty() {
-        let (cap, held) = estimated(&mut ran, run, None);
-        run.purse = Purse::priced(ceiling).capped(cap, held);
         order(&mut ran.steps, steps);
         return ran;
     }
     if let Some(step) = costly.iter().find(|step| step.method.rung() == 4) {
         match super::search::budget(run, ask, step, &ran.steps).await {
-            Ok(budget) if ask.approved == Some(budget.token.as_str()) => {
+            Ok(budget) if budget.candidates == 0 || ask.approved == Some(budget.token.as_str()) => {
                 estimated(&mut ran, run, Some(&budget));
                 ceiling += budget.max_tokens;
-                run.purse = Purse::phased(ceiling);
+                run.purse = if matches!(step.method, Method::ReadChats { .. }) {
+                    // Fixed reads do no relevance testing. Their approved
+                    // ceiling is reading plus reduction, not 20/65/15 shares.
+                    Purse::priced(ceiling)
+                } else {
+                    Purse::phased(ceiling)
+                };
             }
             Ok(budget) => {
                 estimated(&mut ran, run, Some(&budget));
@@ -108,9 +114,6 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
                 ran.steps.push(result);
             }
         }
-    } else {
-        let (cap, held) = estimated(&mut ran, run, None);
-        run.purse = Purse::priced(ceiling).capped(cap, held);
     }
     execution::run(run, ask, &mut ran, Pass::Model).await;
     order(&mut ran.steps, steps);
@@ -270,10 +273,10 @@ pub(super) async fn costly_step(
                 result.state = StepState::Yours;
                 return Ok(());
             }
-            let (claims, tokens) =
-                super::extract::claims(run, ask.question, focus, &items, &groups).await?;
-            result.items = claims;
-            (result.input_tokens, result.output_tokens) = tokens;
+            let found = super::extract::claims(run, ask.question, focus, &items, &groups).await?;
+            result.items = found.items;
+            result.truncated |= !found.read;
+            (result.input_tokens, result.output_tokens) = found.tokens;
         }
         Method::ReadChats { .. } | Method::ReadSearch { .. } => {
             let read = super::search::read(run, ask, step, &ran.steps).await?;

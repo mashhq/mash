@@ -10,6 +10,7 @@ use super::estimate::Tokens;
 use super::purse::{CHARACTERS_PER_TOKEN, Phase, tokens};
 use super::run::Run;
 use crate::AppError;
+use futures_util::{StreamExt, stream};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -22,6 +23,16 @@ pub(super) const REPLY: u32 = 1_500;
 const OVERHEAD: usize = 3_000;
 /// Batches one extract step reads at most.
 const BATCHES: usize = 6;
+
+/// A checked extraction, including whether the input was actually read.
+/// An admitted model can legitimately return no claims; that is distinct
+/// from leaving a batch unread because admission stopped or the budget ran out.
+#[derive(Default)]
+pub(super) struct Mapped {
+    pub items: Vec<Item>,
+    pub tokens: (u64, u64),
+    pub read: bool,
+}
 
 pub(super) const INSTRUCTIONS: &str = "You read notes and lines from a person's past chats with coding agents and extract claims about the focus you are given, for answering their question. Each claim is one short sentence stating what the items show, and cites the items (handles like e12) it rests on; cite only items you were given, and never state what no item shows. Give a number only when a cited item states it. Return no claim when nothing bears on the focus. Describe; do not judge the person.";
 
@@ -131,17 +142,56 @@ pub(super) async fn claims(
     focus: &str,
     items: &[Item],
     groups: &[Group],
-) -> Result<(Vec<Item>, (u64, u64)), AppError> {
-    let mut claims = Vec::new();
-    let mut spent = (0, 0);
-    for (group, batch) in batches(items, groups) {
-        let (found, used) =
-            map(run, Phase::Read, question, focus, group.as_deref(), &batch).await?;
-        spent.0 += used.0;
-        spent.1 += used.1;
-        claims.extend(found);
+) -> Result<Mapped, AppError> {
+    let pending: Vec<_> = batches(items, groups)
+        .into_iter()
+        .enumerate()
+        .map(|(index, (group, batch))| {
+            let mut run = run.fork();
+            async move {
+                (
+                    index,
+                    map(
+                        &mut run,
+                        Phase::Read,
+                        question,
+                        focus,
+                        group.as_deref(),
+                        &batch,
+                    )
+                    .await,
+                )
+            }
+        })
+        .collect();
+    let mut work = stream::iter(pending).buffer_unordered(4);
+    let mut finished = Vec::new();
+    let mut failed = None;
+    while let Some((index, result)) = work.next().await {
+        match result {
+            Ok(found) => finished.push((index, found)),
+            Err(error) => {
+                failed.get_or_insert(error);
+            }
+        }
     }
-    Ok((claims, spent))
+    // Drain admitted exchanges even after failure so their usage is settled.
+    // The shared gate prevents queued batches from sending another request.
+    if let Some(error) = failed {
+        return Err(error);
+    }
+    finished.sort_by_key(|(index, _)| *index);
+    let mut result = Mapped {
+        read: true,
+        ..Mapped::default()
+    };
+    for (_, found) in finished {
+        result.items.extend(found.items);
+        result.tokens.0 += found.tokens.0;
+        result.tokens.1 += found.tokens.1;
+        result.read &= found.read;
+    }
+    Ok(result)
 }
 
 /// One request over one batch, reserved first; a batch that does not fit
@@ -153,12 +203,12 @@ pub(super) async fn map(
     focus: &str,
     group: Option<&str>,
     batch: &[&Item],
-) -> Result<(Vec<Item>, (u64, u64)), AppError> {
+) -> Result<Mapped, AppError> {
     let Some(model) = run.model else {
-        return Ok((Vec::new(), (0, 0)));
+        return Ok(Mapped::default());
     };
     let Some(_slot) = run.model_slot().await else {
-        return Ok((Vec::new(), (0, 0)));
+        return Ok(Mapped::default());
     };
     let likely = characters(batch) as u64 / CHARACTERS_PER_TOKEN
         + run
@@ -166,13 +216,13 @@ pub(super) async fn map(
             .reply(super::estimate::EXTRACT_REPLY)
             .min(u64::from(REPLY));
     let Some(_reservation) = run.purse.reserve(likely, false) else {
-        return Ok((Vec::new(), (0, 0)));
+        return Ok(Mapped::default());
     };
     if !run
         .purse
         .has_room(phase, tokens(characters(batch), REPLY) * 2)
     {
-        return Ok((Vec::new(), (0, 0)));
+        return Ok(Mapped::default());
     }
     let shown = Shown {
         question,
@@ -207,7 +257,7 @@ pub(super) async fn map(
     .await;
     let written = match written {
         Ok(written) => written,
-        Err(failed) if super::purse::unsent(&failed) => return Ok((Vec::new(), (0, 0))),
+        Err(failed) if super::purse::unsent(&failed) => return Ok(Mapped::default()),
         Err(failed) => {
             run.stop_model();
             return Err(failed.error);
@@ -238,7 +288,11 @@ pub(super) async fn map(
         });
         claims.push(claim);
     }
-    Ok((claims, used))
+    Ok(Mapped {
+        items: claims,
+        tokens: used,
+        read: true,
+    })
 }
 
 /// The claims, or what is wrong with them.

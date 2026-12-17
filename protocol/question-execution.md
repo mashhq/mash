@@ -20,6 +20,12 @@ share the meters and estimate state rather than copying budgets.
 gate in `app/core/questions/run/admission.rs` bounds requests across steps and
 nested batches, checks the stop before and after waiting, and keeps each
 permit through the admitted exchange and its one possible correction.
+`extract.rs` and `search/chapters.rs` use bounded streams of nested work.
+They drain admitted exchanges after an error, so their Meters settle before
+the owning step returns. Candidate order is restored after completion;
+the shared gate, rather than a separate budget for each stream, bounds
+model requests across all nested and top-level work. This uses the same
+modeled admission/settlement transitions and does not change the TLA actions.
 The model charges
 the whole reservation for an ambiguous failed response. Rust may have no
 reported charge for that response, and must not interpret that as a free
@@ -37,6 +43,14 @@ duplicate-method caching and UI events. It establishes bounded safety only,
 not network liveness or a proof of the Rust implementation. Nested model
 requests must obey the same reservations; focused Rust tests cover the
 concrete holds and failure paths.
+
+Reading selection and phase allocation are deliberately outside this model.
+`search/selection.rs` prices an unresolved extraction from its possible input
+chats; execution requires its completed selection. Only a resolved pool is
+reused. Fixed chat reads share one ceiling with extraction and reduction,
+because they perform no relevance tests; searches retain their three phase
+shares. Rust tests check selection failures, narrowing and overlapping chapter
+retrieval; the TLA ceiling does not establish those content properties.
 
 `QuestionExecutionNoHolds` deliberately omits outstanding reservations from
 admission and must violate `WithinBudget`. `QuestionExecutionNoInputs` starts

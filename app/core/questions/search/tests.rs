@@ -1,6 +1,8 @@
 use super::pool::Chapter;
 use super::sample::wilson;
 
+mod concurrent;
+
 fn chapter(chat: &str, first: i64, seeds: &[&str]) -> Chapter {
     Chapter {
         source_id: "s".into(),
@@ -127,7 +129,15 @@ async fn failed_search_is_not_an_empty_question_reading_pool() {
         );
         // An invalid query fails before inference, without depending on
         // installed models or an external search service.
-        let result = super::pool::build(&mut run, "", &[], &method, None).await;
+        let result = super::pool::build(
+            &mut run,
+            "",
+            &[],
+            &method,
+            None,
+            super::pool::chats_read(&method),
+        )
+        .await;
         let Err(error) = result else {
             panic!("a search failure was returned as an empty candidate pool");
         };
