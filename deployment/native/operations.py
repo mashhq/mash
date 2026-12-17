@@ -18,6 +18,10 @@ class StartFailed(Failure):
     """The candidate's start process was definitely not created."""
 
 
+class CommandFailed(Failure):
+    """A command returned an unsuccessful exit code, not a timeout or signal."""
+
+
 def sync_directory(path: Path) -> None:
     descriptor = os.open(path, os.O_RDONLY | os.O_DIRECTORY)
     try:
@@ -91,7 +95,9 @@ class Operations:
         )
         self.record(step, "succeeded" if result.returncode == 0 else "failed")
         if check and result.returncode != 0:
-            raise Failure(f"{step} failed; inspect the retained job")
+            if result.returncode < 0:
+                raise Failure(f"{step} was interrupted; inspect the retained job")
+            raise CommandFailed(f"{step} failed; inspect the retained job")
         return result
 
     def report(

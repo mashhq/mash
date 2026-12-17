@@ -9,7 +9,15 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Config
-from .operations import Failure, Operations, StartFailed, point, replace, stage
+from .operations import (
+    CommandFailed,
+    Failure,
+    Operations,
+    StartFailed,
+    point,
+    replace,
+    stage,
+)
 
 
 @dataclass(frozen=True)
@@ -98,6 +106,26 @@ class Rollout:
         for unit in units:
             self.io.command(f"unit-{action}", ["systemctl", "--user", action, unit])
 
+    def keep_previous(self, active: list[str], *, stopped: bool) -> None:
+        # Only checkpoint and backup failures use this path: neither changes
+        # history, admission, binaries or the launch pointer. Never use it to
+        # recover a failed stop, staging, activation or restoration operation.
+        if self.config.launch.resolve(strict=True) != self.old_program:
+            raise Failure("previous launch pointer changed; inspect before recovery")
+        identity = Identity.read(
+            self.io.report(
+                "recovery-identity", [str(self.config.launch), "--version-info"], 10
+            )
+        )
+        if identity.build != self.previous:
+            raise Failure("previous executable changed; inspect before recovery")
+        if stopped:
+            self.io.command(
+                "recovery-start", [str(self.config.launch), "services", "start"], 660
+            )
+        self.supervisors("start", active)
+        self.io.record("rollout", "previous_kept")
+
     def run(self) -> None:
         config = self.config
         if config.service.resolve() != (Path.home() / ".mash/service").resolve():
@@ -170,21 +198,33 @@ class Rollout:
         replace(self.io.job / "supervisors.json", json.dumps(active).encode())
         # Watcher is first in this ordered list. No ingest occurs during rollout.
         self.supervisors("stop", active)
-        self.io.report("checkpoint", self.hook("checkpoint"), 660)
+        try:
+            self.io.report("checkpoint", self.hook("checkpoint"), 660)
+        except CommandFailed as cause:
+            self.keep_previous(active, stopped=False)
+            raise Failure(
+                "checkpoint failed; previous service and supervisors were kept"
+            ) from cause
         self.io.command("old-stop", [str(config.launch), "services", "stop"], 1800)
         backup = self.io.job / "backup"
-        self.io.report(
-            "backup",
-            self.hook(
-                "backup-deployment",
-                str(backup),
-                str(config.launch),
-                self.previous,
-                config.revision,
-                self.operation,
-            ),
-            3600,
-        )
+        try:
+            self.io.report(
+                "backup",
+                self.hook(
+                    "backup-deployment",
+                    str(backup),
+                    str(config.launch),
+                    self.previous,
+                    config.revision,
+                    self.operation,
+                ),
+                3600,
+            )
+        except CommandFailed as cause:
+            self.keep_previous(active, stopped=True)
+            raise Failure(
+                "backup failed; previous service and supervisors were restarted"
+            ) from cause
         self.io.report(
             "stage", self.hook("stage-deployment", config.revision, self.operation)
         )

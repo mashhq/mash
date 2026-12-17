@@ -7,8 +7,8 @@ failures stop. These are manually maintained abstractions, not generated Rust
 specifications or proofs of the backing services.
 
 `NativeRollout` specifies the pending native deployment controller's rollback
-boundary. **The controller is not implemented yet; passing this model does not
-certify the current deployment scripts.** The server's `deployment.rs` gate
+boundary. **Passing this model does not certify the deployment controller or
+the backing services.** The server's `deployment.rs` gate
 holds HTTP admission, annotations, usage workers and roster updates until its
 matching private receipt says `active`. It requires a
 completed candidate preflight/rehearsal, watcher-first stop, a drained old
@@ -43,6 +43,11 @@ recovery still requires inspection. `deployment/native/rollout.py`, invoked by
 the canonical Ansible playbook, now orders these hooks and resolves admission
 before rollback. Its stand-in acceptance tests cover ordering and lost replies;
 real PostgreSQL/Qdrant rollout acceptance remains required.
+Completed checkpoint and backup failures recover the unchanged old service
+before candidate staging. Those paths do not change the model's candidate,
+snapshot or promotion transitions; their restart conditions are checked by
+controller failure-injection tests. Interrupted or uncertain commands do not
+take those recovery paths.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`
@@ -640,6 +645,10 @@ host remain alive and abstracts the other children's ordered shutdown;
 external kills, power failure, launchd behavior and eventual checkpoint
 completion are outside its safety claims. It claims no bounded shutdown
 liveness when the database or disk never finishes.
+The model abstracts frontend crash-loop and schema-refusal states. The owner
+records those already-exited children as stopped when shutdown is requested,
+retaining their error and restart count. A Rust boundary regression covers
+both cases; real native rollback acceptance exposed the missing transition.
 
 `ServiceControl` models dashboard supervisor actions in
 `crates/mash-dash/src/services/operations.rs`. `Acquire` is the OS-held per-service lock;

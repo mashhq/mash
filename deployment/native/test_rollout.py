@@ -8,7 +8,14 @@ from pathlib import Path
 from unittest.mock import patch
 
 from native.config import Config
-from native.operations import Failure, Operations, StartFailed, point, stage
+from native.operations import (
+    CommandFailed,
+    Failure,
+    Operations,
+    StartFailed,
+    point,
+    stage,
+)
 from native.rollout import Rollout
 
 
@@ -18,21 +25,26 @@ class StandIn(Operations):
         self.calls: list[str] = []
         self.phase = "pending"
         self.fail: str | None = None
+        self.rejected: str | None = None
         self.lost_activation = False
         self.pending = [57]
 
     def command(self, step, arguments, timeout=600, *, check=True):
         self.calls.append(step)
+        if self.rejected == step:
+            raise CommandFailed("injected command error")
         if self.fail == step:
             raise Failure("injected failure")
         return subprocess.CompletedProcess(arguments, 0, b"", b"")
 
     def report(self, step, arguments, timeout=600):
         self.calls.append(step)
+        if self.rejected == step:
+            raise CommandFailed("injected command error")
         if self.fail == step:
             raise Failure("injected failure")
         if step.endswith("identity"):
-            return {"build": ("a" if step == "previous-identity" else "b") * 40}
+            return {"build": ("b" if step == "candidate-identity" else "a") * 40}
         if step == "preflight":
             return {"pending_migrations": self.pending}
         if step == "activate":
@@ -160,6 +172,42 @@ class RolloutTests(unittest.TestCase):
         self.assertNotIn("unit-stop", self.io.calls)
         self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
 
+    def test_known_checkpoint_failure_resumes_units_without_restarting_service(self):
+        self.io.rejected = "checkpoint"
+        with self.assertRaisesRegex(Failure, "supervisors were kept"):
+            self.run_rollout(False)
+        self.assertIn("unit-start", self.io.calls)
+        self.assertNotIn("old-stop", self.io.calls)
+        self.assertNotIn("recovery-start", self.io.calls)
+
+    def test_known_backup_failure_restarts_unchanged_previous_service(self):
+        self.io.rejected = "backup"
+        with self.assertRaisesRegex(Failure, "supervisors were restarted"):
+            self.run_rollout(False)
+        self.assertLess(
+            self.io.calls.index("old-stop"), self.io.calls.index("recovery-start")
+        )
+        self.assertLess(
+            self.io.calls.index("recovery-start"), self.io.calls.index("unit-start")
+        )
+        self.assertNotIn("stage", self.io.calls)
+        self.assertNotIn("restore", self.io.calls)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_unknown_backup_failure_does_not_restart_anything(self):
+        self.io.fail = "backup"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        self.assertNotIn("recovery-start", self.io.calls)
+        self.assertNotIn("unit-start", self.io.calls)
+
+    def test_failed_old_stop_requires_inspection_even_with_a_known_exit(self):
+        self.io.rejected = "old-stop"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        self.assertNotIn("recovery-start", self.io.calls)
+        self.assertNotIn("unit-start", self.io.calls)
+
     def test_expired_health_deadline_performs_no_more_probes(self):
         with patch("native.rollout.time.monotonic", return_value=60):
             self.assertFalse(self.rollout.healthy(60))
@@ -223,7 +271,7 @@ class RolloutTests(unittest.TestCase):
 
     def test_process_failure_is_logged_and_job_is_never_reused(self):
         operations = Operations(self.root / "process-job")
-        with self.assertRaises(Failure):
+        with self.assertRaises(CommandFailed):
             operations.command(
                 "rejected", ["sh", "-c", "printf private-failure >&2; exit 7"]
             )
@@ -235,6 +283,13 @@ class RolloutTests(unittest.TestCase):
         )
         with self.assertRaises(FileExistsError):
             Operations(operations.job)
+
+    def test_interrupted_process_is_not_a_completed_command_failure(self):
+        operations = Operations(self.root / "interrupted-job")
+        with self.assertRaises(Failure) as raised:
+            operations.command("interrupted", ["sh", "-c", "kill -TERM $$"])
+        self.assertNotIsInstance(raised.exception, CommandFailed)
+        self.assertIn("was interrupted", str(raised.exception))
 
 
 if __name__ == "__main__":

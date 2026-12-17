@@ -413,6 +413,12 @@ health window; only a verified durable activation permits normal traffic and
 background work. A lost activation reply is resolved from the receipt, never
 by assuming rollback is safe.
 
+A completed checkpoint failure restores the previously active supervisors while
+the old service keeps running. A completed backup failure restarts that same
+service and its supervisors, after checking the original launch pointer and
+build. A timeout, interrupted command or failed stop leaves recovery for
+inspection because the controller cannot establish a safe restart point.
+
 An uncommitted unhealthy candidate is stopped and its preparation is allowed
 to drain before restoration. The controller checks admission again, restores
 the backup and old pointer, finalizes, starts the previous service and restores
@@ -422,6 +428,12 @@ window; the controller never restores underneath them. An uncertain operation
 stops the workflow with its private logs retained for inspection. This path is
 implemented but still requires real PostgreSQL/Qdrant rollout acceptance before
 production use; controller stand-ins alone do not certify it.
+
+The final MCP probe checks the machine named by its authenticated connection:
+metadata and word-search artifacts must be ready, and dense artifacts must be
+ready or explicitly disabled. It also checks upload delivery, the installed
+contract and build, and smoke searches. Another machine's stale history does
+not reject this machine's deployment; it remains visible in ordinary status.
 
 `mash __service-backup-deployment SERVICE_DIRECTORY NEW_JOB_DIRECTORY
 PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` makes the cold rollback copy
