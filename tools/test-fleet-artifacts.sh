@@ -36,10 +36,11 @@ set -euo pipefail
 echo "$*" >> "$FAKE_GH/calls"
 area=$1 action=$2
 shift 2
-subject='' directory='' name='' workflow='' commit='' patterns=()
+subject='' directory='' name='' workflow='' commit='' query='' patterns=()
 while [[ $# -gt 0 ]]; do
     case "$1" in
-        --repo | --json | --jq | --status | --limit) shift 2 ;;
+        --repo | --json | --status | --limit) shift 2 ;;
+        --jq) query=$2; shift 2 ;;
         --dir) directory=$2; shift 2 ;;
         --pattern) patterns+=("$2"); shift 2 ;;
         --name) name=$2; shift 2 ;;
@@ -52,7 +53,25 @@ case "$area $action" in
     'release view') ls "$FAKE_GH/release/$subject" ;;
     'release download')
         for pattern in "${patterns[@]}"; do cp "$FAKE_GH/release/$subject/$pattern" "$directory/"; done ;;
-    'run list') cat "$FAKE_GH/runs/$workflow/$commit" 2>/dev/null || true ;;
+    'run list')
+        if [[ $workflow == ci.yml ]]; then
+            cat "$FAKE_GH/runs/$workflow/$commit" 2>/dev/null || true
+        elif [[ -f $FAKE_GH/runs/$workflow/$commit ]]; then
+            jq -Rsc --arg sha "$commit" 'split("\n") | map(select(length > 0) | {databaseId:tonumber,headSha:$sha})' \
+                "$FAKE_GH/runs/$workflow/$commit" | jq -r "$query"
+        fi ;;
+    'run view')
+        if [[ -f $FAKE_GH/jobs/$subject.json ]]; then
+            jq -r "$query" "$FAKE_GH/jobs/$subject.json"
+        else
+            for entry in "$FAKE_GH"/runs/dev-artifacts.yml/*; do
+                if grep -qxF "$subject" "$entry"; then commit=${entry##*/}; break; fi
+            done
+            jq -nc --arg sha "$commit" '{headSha:$sha,jobs:[
+                {name:"build / build (x86_64-unknown-linux-gnu)",conclusion:"success"},
+                {name:"build / build (x86_64-pc-windows-msvc)",conclusion:"success"},
+                {name:"build / build (aarch64-apple-darwin)",conclusion:""}]}' | jq -r "$query"
+        fi ;;
     'run download') cp "$FAKE_GH/artifacts/$subject/$name"/* "$directory/" ;;
     *) echo "unexpected gh $area $action" >&2; exit 2 ;;
 esac
@@ -135,22 +154,41 @@ grep -q "v9.9.10 is commit ${later:0:12}" "$scratch/report"
 expect 1 fetch release:v0.0.1 "$platform"
 [[ ! -s "$FAKE_GH/calls" ]]
 
-# CI's build of this commit: needs a finished artifact run and a passed CI run.
+# CI's build of this commit: needs this platform's success and passed CI.
 mkdir -p "$FAKE_GH/runs/dev-artifacts.yml" "$FAKE_GH/runs/ci.yml"
 expect 3 fetch commit "$platform" "$scratch/report"
-grep -q "no finished artifact build for ${head:0:12}" "$scratch/report"
+grep -q "no artifact build for ${head:0:12}" "$scratch/report"
 echo 4242 > "$FAKE_GH/runs/dev-artifacts.yml/$head"
 expect 3 fetch commit "$platform" "$scratch/report"
 grep -q 'CI has not passed' "$scratch/report"
 echo success > "$FAKE_GH/runs/ci.yml/$head"
 expect 3 fetch commit "$platform" "$scratch/report"
-grep -q 'kept no mash-' "$scratch/report"
+grep -q 'kept no successful platform artifact mash-' "$scratch/report"
 kept="$FAKE_GH/artifacts/4242/mash-$linux-$head"
 archive "$kept" "$linux" built
 (cd "$kept" && sha256sum "mash-$linux.tar.gz" > "mash-$linux.tar.gz.sha256")
 expect 0 fetch commit "$platform" "$scratch/report"
 grep -q 'built mash$' "$out/mash"
 grep -q "using CI build 4242 of ${head:0:12}" "$scratch/report"
+! grep 'run list .*dev-artifacts.yml' "$FAKE_GH/calls" | grep -q -- '--status success'
+# Linux remains usable while the Mac sibling is queued. A failed, cancelled,
+# queued or skipped Linux job cannot lend trust to its uploaded files, and a
+# job for another source SHA cannot either, even with a matching artifact name.
+mkdir -p "$FAKE_GH/jobs"
+for conclusion in failure cancelled '' skipped; do
+    jq -nc --arg sha "$head" --arg conclusion "$conclusion" '{headSha:$sha,jobs:[{name:"build / build (x86_64-unknown-linux-gnu)",conclusion:$conclusion}]}' > "$FAKE_GH/jobs/4242.json"
+    rm -rf "$out"
+    expect 3 fetch commit "$platform" "$scratch/report"
+    [[ ! -e $out/mash ]]
+done
+jq -nc --arg sha "$later" '{headSha:$sha,jobs:[{name:"build / build (x86_64-unknown-linux-gnu)",conclusion:"success"}]}' > "$FAKE_GH/jobs/4242.json"
+expect 3 fetch commit "$platform"
+rm "$FAKE_GH/jobs/4242.json"
+# An expired newer run does not hide an earlier successful exact-SHA build.
+printf '4243\n4242\n' > "$FAKE_GH/runs/dev-artifacts.yml/$head"
+expect 0 fetch commit "$platform" "$scratch/report"
+grep -q 'using CI build 4242' "$scratch/report"
+echo 4242 > "$FAKE_GH/runs/dev-artifacts.yml/$head"
 rm -rf "$out"
 sed -i 's/^..../0000/' "$kept/mash-$linux.tar.gz.sha256"
 expect 1 fetch commit "$platform"
@@ -195,7 +233,7 @@ grep -q 'built mash.exe$' "$FAKE_GH/staged/mash.exe"
 grep -qF 'scp winbox:C:/mash-src/target/release/mash-server.exe' "$FAKE_GH/remote"
 [[ $(tail -n 1 "$FAKE_GH/remote") == *"mash.revision' -Value '$head'"* ]]
 rm "$scratch/bin/ssh" "$scratch/bin/scp"
-echo 'Artifact downloads: checksum refusal, missing-asset fallback, release identity and placement passed.'
+echo 'Artifact downloads: platform success without sibling waits, exact SHA, retained-run fallback, checksum refusal, release identity and placement passed.'
 
 # --- The deployment, through real Ansible and the launcher. ---
 revision=$(git -C "$repository" rev-parse HEAD)
@@ -255,7 +293,7 @@ deploy() {
 rm -rf "$FAKE_GH/runs" "$FAKE_GH/artifacts"
 deploy api one || fail 'A deployment without artifacts did not fall back to the source build.'
 [[ $(grep -c '^build$' "$scratch/actions") == 1 && $(cat "$installed/mash") == compiled ]]
-grep -q "Binaries: $linux: CI has no finished artifact build for ${revision:0:12}; building from source." "$scratch/notes"
+grep -q "Binaries: $linux: CI has no artifact build for ${revision:0:12}; building from source." "$scratch/notes"
 grep -q 'Binaries: other: the inventory has no mash_artifacts entry' "$scratch/notes"
 # CI kept this commit's build: nothing compiles for that platform, and the
 # installer the inventory already names installs the download.

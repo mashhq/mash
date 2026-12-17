@@ -1,37 +1,57 @@
 name: Dev artifacts
 
-# Keeps installable release-profile builds of each main commit for two weeks,
+# Builds installable release-profile binaries while a commit is in the queue,
+# under the exact SHA the queue later puts on main, and keeps them for two weeks,
 # so `tools/fleet.sh deploy` can install them instead of compiling on every
 # machine (see deployment/README.md). The builds are the release's own steps,
-# unsigned, except that they start from what the last build on main compiled
+# unsigned, except that they start from what the last main cache warm compiled
 # (`cache: true`) where a release compiles everything. Each artifact is named
 # mash-<target>-<commit> and holds the archive with its .sha256.
 #
-# A commit that changes only the documentation, the website or the Raycast
-# extension builds nothing; a deployment of such a commit compiles from source.
+# Ordinary main pushes do not build the same binaries again. A daily main run
+# warms caches for every target; dependency/compiler/profile changes warm them
+# immediately. A manual run can rebuild an expired or missing exact-SHA artifact.
 on:
+  merge_group:
   push:
     branches: [main]
-    paths-ignore:
-      - docs/**
-      - site/**
-      - raycast/**
+    paths:
+      - '**/Cargo.toml'
+      - Cargo.lock
+      - rust-toolchain.toml
+      - .cargo/**
+      - .github/workflows/build-binaries.yml
+      - .github/workflows/dev-artifacts.yml
+      - .github/actions/rust-toolchain/**
+  schedule:
+    - cron: '10 1 * * *'
   workflow_dispatch:
 
 permissions:
   contents: read
+  actions: read
 
-# One build at a time. While one runs, only the newest waiting commit is kept,
-# so a burst of landed commits builds the first and the last of them and the
-# head of main always gets its artifacts. Each build starts from the compiled
-# crates the one before it saved, which is why they do not run side by side:
-# two at once would both start from the older cache and save over each other.
-concurrency:
-  group: dev-artifacts-${{ github.ref }}
-  cancel-in-progress: false
+# build-binaries.yml serializes main's cache warms per platform. A queued Mac
+# must not hold up the next Linux build. Queue branches read main's caches
+# independently, without writing ephemeral branch caches.
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      build: ${{ github.event_name != 'merge_group' || steps.changes.outputs.rust == 'true' || steps.changes.outputs.dashboard == 'true' }}
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - id: changes
+        if: github.event_name == 'merge_group'
+        uses: ./.github/actions/changes
+        with:
+          workflow: dev-artifacts.yml
+
   build:
+    needs: changes
+    if: needs.changes.outputs.build == 'true'
     uses: ./.github/workflows/build-binaries.yml
     with:
       targets: >-
@@ -42,7 +62,7 @@ jobs:
       retention-days: 14
       cache: true
 
-  # Every build saves this repository's compiled crates under its own commit,
+  # Every main cache warm saves this repository's crates under its own commit,
   # and a change to Cargo.lock saves the dependencies under a new key, here, in
   # queue-caches.yml and in windows.yml's `warm` job. Only the newest of each
   # is ever read again. The older ones are deleted here, so the
