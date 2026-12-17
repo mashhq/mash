@@ -4,6 +4,10 @@
 //! saved reports the request may touch, and passes the request through
 //! unread; the worker's answer goes back the same way.
 use super::{ApiError, App, Identity};
+// WIP only: remove when the authorized typed analysis dispatcher owns this module.
+#[cfg(test)]
+#[path = "insights/analysis/topics/mod.rs"]
+mod numerical;
 use axum::{
     extract::{Extension, Request, State},
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
