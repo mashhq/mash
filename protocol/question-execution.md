@@ -87,6 +87,13 @@ reply; question parts are provisional and must be cleared on a failed event
 or replaced when the outer reply arrives. Other lookups do not create a
 question sink, and neither path approves reading chats automatically.
 
+The browser validates the progress fields it renders, and treats each snapshot
+as a replacement. Its bounded SSE reader owns cancellation and rejects EOF
+without a terminal event. Mashy's provisional parts are held separately from
+conversation turns, cleared on correction, stop or failure, and replaced by
+the outer model's text; they are never sent back as a previous assistant turn.
+Browser tests hold the stream open while checking those transitions.
+
 `QuestionExecutionNoHolds` deliberately omits outstanding reservations from
 admission and must violate `WithinBudget`. `QuestionExecutionNoInputs` starts
 a dependent job before its inputs finish and must violate `InputsFinished`.

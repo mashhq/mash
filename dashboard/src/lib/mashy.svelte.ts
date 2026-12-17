@@ -1,6 +1,7 @@
 // The conversation with Mashy. It belongs to this tab: it survives moving
 // between pages, is never saved, and is not part of the indexed history.
 import { type AssistantEvent, answer, ask, type OpenChat, type Turn } from "./assistant";
+import type { QuestionProgress } from "./questionProgress";
 import { settingsHref } from "./route.svelte";
 
 interface Note {
@@ -41,6 +42,7 @@ class Conversation {
   turns = $state<readonly ShownTurn[]>([]);
   /** The answer being written, before it joins `turns`. */
   answer = $state("");
+  progress = $state<QuestionProgress | null>(null);
   phase = $state<"idle" | "searching" | "answering">("idle");
   note = $state<Note | null>(null);
   /** An answer arrived while the chat was closed. */
@@ -112,6 +114,7 @@ class Conversation {
   private async answerLast(): Promise<void> {
     this.note = null;
     this.answer = "";
+    this.progress = null;
     this.phase = "searching";
     const controller = new AbortController();
     this.controller = controller;
@@ -121,7 +124,11 @@ class Conversation {
         // Words that came before a lookup were the model's notes to itself.
         this.phase = "searching";
         this.answer = "";
+        this.progress = null;
+      } else if (event.type === "question_progress") {
+        this.progress = event.snapshot;
       } else if (event.type === "text") {
+        this.progress = null;
         this.phase = "answering";
         this.answer += event.delta;
       } else if (event.type === "done") {
@@ -172,6 +179,7 @@ class Conversation {
           retry: true,
         };
     } finally {
+      this.progress = null;
       // Whatever was written is kept, including an answer the reader stopped.
       if (this.answer) {
         this.turns = [...this.turns, { role: "assistant", content: this.answer }];

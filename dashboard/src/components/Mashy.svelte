@@ -16,9 +16,9 @@ import { plainTitle } from "../lib/markdown";
 import { clipPassage, mashy, PASSAGE_QUESTIONS } from "../lib/mashy.svelte";
 import { catalogOptions } from "../lib/queries";
 import { router } from "../lib/route.svelte";
-import { WAITING_INTERVAL, waitingPhrase } from "../lib/waiting";
 import MashyButton from "./MashyButton.svelte";
 import MashyPassage from "./MashyPassage.svelte";
+import MashyProgress from "./MashyProgress.svelte";
 import MashyUnset from "./MashyUnset.svelte";
 import MessageBody from "./MessageBody.svelte";
 
@@ -42,16 +42,6 @@ const openChat = $derived.by((): OpenChat | undefined => {
     ...(title ? { title: plainTitle(title) } : {}),
   };
 });
-// While Mashy looks things up, what it says changes every few seconds.
-let waited = $state(0);
-$effect(() => {
-  if (mashy.phase !== "searching") return;
-  waited = 0;
-  const timer = setInterval(() => {
-    waited += 1;
-  }, WAITING_INTERVAL);
-  return () => clearInterval(timer);
-});
 const suggestions = $derived(
   mashy.passage
     ? PASSAGE_QUESTIONS
@@ -73,6 +63,7 @@ const empty = $derived(!mashy.turns.length && !mashy.busy && !mashy.note);
 // Keep the newest words in view while they arrive, for a reader who is there.
 $effect(() => {
   void mashy.answer;
+  void mashy.progress;
   void mashy.turns.length;
   void mashy.phase;
   void mashy.note;
@@ -408,11 +399,7 @@ function followed(event: MouseEvent): void {
       {/each}
       {#if mashy.answer}<div class="mashy-a" use:chips><MessageBody inApp text={linkify(answer(mashy.answer).body)} /></div>{/if}
       {#if mashy.phase === "searching"}
-        <p class="mashy-wait">
-          <span class="sr-only" role="status">Searching your history…</span>
-          <span class="mashy-ring" aria-hidden="true"></span>
-          {#key waited}<span class="mashy-phrase" aria-hidden="true">{waitingPhrase(waited)}</span>{/key}
-        </p>
+        <MashyProgress progress={mashy.progress} />
       {/if}
       {#if mashy.note}
         <div class="mashy-note" class:bad={mashy.note.kind === "error"} role={mashy.note.kind === "error" ? "alert" : "status"}>

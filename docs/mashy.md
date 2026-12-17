@@ -22,6 +22,12 @@ same header: how it read the question, how each piece was made, what its
 model work was estimated to take and what it cost. From Mashy, chats themselves are never read by a model; when that is
 needed, add the question to a report to approve a budget.
 
+While the question ladder runs, Mashy shows which steps are waiting, running
+or finished. Parts of the answer can appear under **Answer in progress**
+after their citations pass checks. They can change during correction and
+are replaced by Mashy's final reply. Stopping or losing the connection clears
+these provisional parts.
+
 “Yesterday” and other dates use your browser’s clock. For a period such as
 last week, Mashy looks at messages from that period. If it reads only part
 of a long chat, check what the answer covers and ask a narrower question

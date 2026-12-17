@@ -1,7 +1,10 @@
 // Mashy, the dashboard's assistant: the conversation with `/api/assistant`.
 // The dashboard server talks to the model; this side sends the conversation
 // and reads the answer as a stream of events. Nothing here holds a key.
+
+import { answerStream } from "./answerStream";
 import { read } from "./api";
+import { parseQuestionProgress, type QuestionProgress } from "./questionProgress";
 import {
   agentHref,
   chatHref,
@@ -25,6 +28,7 @@ export interface OpenChat {
 type Reason = "unreachable" | "refused" | "limited" | "failed";
 export type AssistantEvent =
   | { readonly type: "searching" }
+  | { readonly type: "question_progress"; readonly snapshot: QuestionProgress }
   | { readonly type: "text"; readonly delta: string }
   | { readonly type: "done"; readonly partial: boolean }
   | { readonly type: "failed"; readonly reason: Reason; readonly message: string };
@@ -42,6 +46,11 @@ export function parseEvent(data: string): AssistantEvent | undefined {
   if (typeof body !== "object" || body === null) return undefined;
   const event = body as Record<string, unknown>;
   switch (event.type) {
+    case "question_progress": {
+      const snapshot = parseQuestionProgress(event.snapshot);
+      if (!snapshot) throw new Error("Mash sent invalid question progress.");
+      return { type: "question_progress", snapshot };
+    }
     case "searching":
       return { type: "searching" };
     case "text":
@@ -115,23 +124,11 @@ export async function ask(
     }
     throw new Error(detail);
   }
-  const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
-  let pending = "";
-  for (;;) {
-    const { value, done } = await reader.read();
-    if (done) return;
-    pending += value;
-    let end = pending.indexOf("\n");
-    while (end >= 0) {
-      const line = pending.slice(0, end);
-      pending = pending.slice(end + 1);
-      if (line.startsWith("data:")) {
-        const event = parseEvent(line.slice(5).trim());
-        if (event) heard(event);
-      }
-      end = pending.indexOf("\n");
-    }
-  }
+  await answerStream(response.body, signal, (data) => {
+    const event = parseEvent(data);
+    if (event) heard(event);
+    return event?.type === "done" || event?.type === "failed";
+  });
 }
 
 /** The most of a selected passage that is sent with a question. */
