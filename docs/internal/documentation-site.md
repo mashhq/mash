@@ -241,11 +241,11 @@ The homepage is the hero (`site/src/components/Hero.astro`), the agents' marks
   element at a 1440 px viewport); capture it again when that picture changes. `site/public/og.png`, the social preview, is the top of the
   landing page at 1440 by 756 with a Mac user agent,
   scaled to 1200 by 630; capture it again when the hero changes. Use fictional history from the demo.
-- **The performance figures** are four measurements, four to a row on a wide
-  screen and two below 62rem, with their conditions folded
-  under them (“How these were measured”). The GPU figures come from the README and
-  `docs/configuration.md`; DirectML on Windows is on by default, the NVIDIA
-  worker and GPU reranking are experimental and opt-in, and the page says which. The 66 ms search was one exact-phrase search timed
+- **The performance figures** are three measurements, three to a row on a wide
+  screen and one below 62rem, with their conditions folded
+  under them (“How these were measured”). The GPU figure describes DirectML
+  indexing on Windows, which is on by default; GPU reranking
+  is experimental and opt-in, and the page says which. The 66 ms search was one exact-phrase search timed
   by Mash's own diagnostics on a development machine on 2026-11-20 (1,137
   chats, about 103,000 searchable messages); a common word took 0.8 to 1 s
   there. The 20 MB is the resident memory of idle `mash mcp` processes on the
@@ -456,7 +456,7 @@ bodies are binary frames, so the document is written out in
 `crates/mash-search/src/semantic/remote_reranker/worker.rs` from the same
 constants the code uses; `committed_worker_contract_matches_the_code` fails
 when it is out of date and rewrites it with `MASH_WRITE_CONTRACT=1`. The
-Python workers' tests check their limits, route and statuses against it.
+Rust worker/client tests check their limits, route and statuses against it.
 
 Several types share a short name, such as `Request` and `Scope`, and the MCP
 tools publish them under those names. `crates/mash-protocol/src/openapi.rs` gives each a distinct

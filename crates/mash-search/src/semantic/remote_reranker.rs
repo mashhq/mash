@@ -7,8 +7,8 @@ use crate::observability::retrieval::RerankerFallback;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-// Shared with deployment/reranking/contract.py. The recipe pins the model
-// revision Mash installs, so remote and CPU logits are interchangeable.
+// The recipe pins the model revision Mash installs, so remote and CPU logits
+// are interchangeable; deployment/reranking/openapi.json publishes the contract.
 pub const REVISION: &str = "b8c14f4e723d9e0aab4732a7b7b93741eeeb77c2";
 pub const RECIPE: &str = "jina-reranker-v1-turbo-en:b8c14f4e723d9e0aab4732a7b7b93741eeeb77c2:onnx-f32:pair-512-longest-first:logit0:v1";
 const _: () = assert!(RECIPE.len() > REVISION.len());
@@ -24,7 +24,7 @@ const SCORE_BYTES: usize = 4 + 4;
 const MAX_RESPONSE_BYTES: usize = RESPONSE_HEADER_BYTES + MAX_DOCUMENTS * SCORE_BYTES;
 const COMPRESSION_THRESHOLD: usize = 1024;
 const COMPRESSION_LEVEL: i32 = 3;
-/// A warm-up waits out a cold start (container, CUDA and model load) so the
+/// A warm-up waits out a cold start and model load so the
 /// worker is ready when a search follows; searches never wait this long.
 pub const WARM_UP_TIMEOUT: Duration = Duration::from_secs(120);
 /// Idle connections outlive the gap between a warm-up and the first search,

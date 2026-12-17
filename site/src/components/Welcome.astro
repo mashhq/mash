@@ -248,12 +248,6 @@ const quick: {
           <dd>embedding throughput on a Windows GPU</dd>
           <p class="bars" aria-hidden="true"><span>CPU</span><i style="--part: 20%"></i><span>GPU</span><i class="lead"></i></p>
         </div>
-        <div>
-          <span class="ico"><LineIcon name="rocket" /></span>
-          <dt><b>9</b><small>×</small></dt>
-          <dd>embedding throughput with an experimental NVIDIA worker</dd>
-          <p class="bars" aria-hidden="true"><span>CPU</span><i style="--part: 11.1%"></i><span>GPU</span><i class="lead"></i></p>
-        </div>
       </dl>
       <details class="measured">
         <summary>How these were measured</summary>
@@ -264,13 +258,13 @@ const quick: {
               <dd>One exact-phrase search across 1,137 chats and about 103,000 searchable messages in one index on one Linux machine. A common word took up to a second there.</dd>
             </div>
             <div>
-              <dt>5× and 9×</dt>
-              <dd>Embedding throughput while indexing, on a Tesla T4 against four CPU cores. DirectML on Windows processed about 90 messages a second versus 17 on CPU. The experimental NVIDIA worker processed about 155 versus 18 on CPU.</dd>
+              <dt>5×</dt>
+              <dd>Embedding throughput while indexing on a Windows machine with a Tesla T4 and four CPU cores. DirectML processed about 90 messages a second versus 17 on CPU.</dd>
             </div>
           </dl>
           <p>
-            The NVIDIA worker and GPU reranking are experimental and off until
-            you <a href="/configuration/">turn them on</a>.
+            DirectML embedding is on by default on Windows. GPU reranking is
+            experimental and off until you <a href="/configuration/">turn it on</a>.
           </p>
         </div>
       </details>
@@ -553,6 +547,7 @@ const quick: {
   /* The figures are one panel lit from above, ruled into cells, where the
      privacy band after it is separate tiles. A number fades down its height. */
   .stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 0;
     overflow: hidden;
     border-radius: var(--radius-9);
@@ -564,6 +559,11 @@ const quick: {
       ),
       linear-gradient(180deg, var(--surface-muted), var(--surface-raised) 55%);
     box-shadow: var(--shadow-card);
+  }
+  @media (width < 62rem) {
+    .stats {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
   .stats > div {
     padding: 2rem 1.75rem 2.25rem;

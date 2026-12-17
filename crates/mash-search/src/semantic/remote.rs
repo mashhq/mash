@@ -8,18 +8,17 @@ pub const RECIPE: &str =
 const DIMENSIONS: usize = 384;
 const MAX_INPUT_BYTES: usize = 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
-// The worker's request limit, shared with deployment/embeddings/contract.py.
+// Request frame limit published in deployment/embeddings/openapi.json.
 const MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 pub const MAX_INPUTS: usize = 256;
-/// Requests kept in flight together. The worker serializes GPU inference but
-/// can receive and reply concurrently, hiding proxy round-trip latency.
+/// Requests kept in flight together to bound remote inference work.
 pub const REQUEST_CONCURRENCY: usize = 4;
 /// Small bodies gain nothing from framing overhead, so only compress requests
 /// whose text is large enough to pay for the zstd frame.
 const COMPRESSION_THRESHOLD: usize = 1024;
 const COMPRESSION_LEVEL: i32 = 3;
 
-// Versioned binary frames shared with deployment/embeddings/contract.py.
+// Versioned binary frames published in deployment/embeddings/openapi.json.
 const REQUEST_MAGIC: &[u8; 4] = b"MSH1";
 const RESPONSE_MAGIC: &[u8; 4] = b"MSR1";
 const REQUEST_ID_BYTES: usize = 32;
@@ -363,9 +362,7 @@ async fn send(
     Ok(result)
 }
 
-/// The worker contract as an `OpenAPI` document. The workers in
-/// `deployment/embeddings` and this client answer to it; the committed copy
-/// is `deployment/embeddings/openapi.json`.
+/// The remote inference contract, committed at `deployment/embeddings/openapi.json`.
 pub fn document() -> serde_json::Value {
     let refusal = |description: &str| {
         serde_json::json!({

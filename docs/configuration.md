@@ -104,17 +104,15 @@ The service owns indexing inference. Its `[embeddings]` settings belong in
    and needs no setting.
 2. On Windows, your GPU through DirectML, inside Mash. This is the default
    there too; see [below](#gpu-embedding-on-windows).
-3. A GPU worker, when you configure one: on Modal, or, experimentally, on
-   your own Linux or Windows machine with an NVIDIA card. On Linux, Mash
-   cannot use an NVIDIA card without that worker.
-4. Otherwise, your CPU.
+3. Otherwise, your CPU.
 
-To send indexing batches to an authenticated Mash embedding worker, add:
+An explicitly configured remote endpoint may implement Mash's bounded embedding
+contract. Mash does not ship a remote embedding server. To use one, add:
 
 ```toml
 [embeddings]
 backend = "remote"
-url = "https://YOUR-WORKER.modal.run"
+url = "https://embedding-worker.example/embed"
 token_env = "MASH_EMBEDDING_TOKEN"
 timeout_seconds = 120
 ```
@@ -124,12 +122,11 @@ conversation content. The worker gets no database access. Search-query
 embeddings stay local, so semantic search still needs `mash models install`.
 
 - Set the variable named by `token_env` in the Mash service environment.
-  Use a Modal proxy token in
-  `TOKEN_ID.TOKEN_SECRET` form, not your Modal account API key. The value is
-  never written to configuration or status.
+  The endpoint must accept that credential as a bearer token. Its value is never
+  written to configuration or status.
 - `url` must be HTTPS unless the worker is on loopback.
 - A failed request returns an error; Mash neither retries it nor switches to
-  local inference. A timed-out request may still have incurred GPU cost, so
+  local inference. A timed-out request may still have incurred inference cost, so
   check the worker before retrying indexing. Existing matching vectors are
   reused.
 - To return to local inference, remove the table or set only
@@ -137,14 +134,12 @@ embeddings stay local, so semantic search still needs `mash models install`.
 
 The worker must implement Mash's model-specific contract; an arbitrary
 embedding API is not interchangeable. Changing the embedding recipe can require
-rebuilding search data. The worker runs on Modal. Running it on your own
-Linux or Windows machine with an NVIDIA card is experimental. Instructions are
-in `deployment/embeddings/README.md` in the source repository. In one test on
-a Tesla T4, a worker embedded about 155 messages a second, where the same
-machine's four CPU cores managed about 18.
+rebuilding search data. The contract is described in
+`deployment/embeddings/README.md` in the source repository. The CUDA/Modal worker
+packages are no longer shipped; local Core ML, DirectML and CPU inference remain
+available.
 
-An idle worker can take minutes to start. To keep routine refreshes quick, add
-`local_below` to the table:
+To keep small refreshes local, add `local_below` to the table:
 
 ```toml
 local_below = 256
@@ -418,9 +413,6 @@ accelerated = true
 - On a Mac, the first start ever compiles the model, which takes a minute or
   two and keeps about 2 GB beside the models. While running, the worker holds
   about 1 GB of memory.
-- On Windows the gain is smaller than on a Mac or with an NVIDIA worker: in
-  one test on a Tesla T4, a search's reranking took 0.2 to 0.6 seconds, where
-  the same machine's four CPU cores took 0.4 to 1.1.
 - `mash search --diagnostics` reports `reranker_engine` as `remote` when the
   worker answered and `cpu` while it is not up.
 - If the GPU cannot be used, searches stay on the CPU and Mash tries again
@@ -435,24 +427,23 @@ To score candidates on an authenticated Mash reranking worker elsewhere, add:
 ```toml
 [reranking]
 backend = "remote"
-url = "https://YOUR-RERANKING-WORKER.modal.run"
+url = "https://reranking-worker.example/rerank"
 token_env = "MASH_RERANKING_TOKEN"
 timeout_milliseconds = 1500
 ```
 
-This sends the query and the excerpts being ranked to the worker. The worker
-runs on Modal. Running it yourself is experimental: on a Linux or Windows
-machine with an NVIDIA card, or on an Apple Silicon Mac with
-`mash-server --reranking-worker 127.0.0.1:8000`. See
+This sends the query and the excerpts being ranked to the worker. Start it with
+`mash-server --reranking-worker 127.0.0.1:8000`: it uses Core ML on Apple Silicon,
+DirectML on Windows with a usable GPU, and CPU elsewhere. Accelerated workers
+remain experimental. See
 `deployment/reranking/README.md` in the source repository. A worker on the
 same machine uses a loopback address such as
-`url = "http://127.0.0.1:8000/rerank"`, with the port you started it on. In
-one test on a Tesla T4, a worker reranked a search in 30 to 130 milliseconds,
-where the same machine's four CPU cores took 0.5 to 2 seconds.
+`url = "http://127.0.0.1:8000/rerank"`, with the port you started it on. To reach
+the worker from another machine, put its loopback listener behind HTTPS.
 
 - Set the variable named by `token_env` in every process that searches: MCP
-  servers, the dashboard and your shell. A Modal proxy token for the embedding
-  worker also works here.
+  servers, the dashboard and your shell, and use that same bearer token for the
+  worker.
 - `timeout_milliseconds` accepts 100 to 10000. A cold worker takes much longer
   than that.
 - Keep `mash models install` in place. When the worker does not answer in time

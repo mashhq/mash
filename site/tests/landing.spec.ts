@@ -88,7 +88,7 @@ test("the landing page says what Mash is and which agents it reads", async ({ pa
   const measured = page.locator(".mash-welcome .measured");
   await expect(measured.locator("p")).toBeHidden();
   await measured.locator("summary").click();
-  await expect(measured.locator("dt")).toHaveText(["66 ms and 103k", "5× and 9×"]);
+  await expect(measured.locator("dt")).toHaveText(["66 ms and 103k", "5×"]);
   await expect(measured.locator("p")).toContainText("experimental and off until you");
   await expect(page.getByRole("navigation", { name: "Footer" }).getByRole("link")).toHaveText([
     "Download",
@@ -237,10 +237,10 @@ test("on a phone the landing header is the logo alone, and the download leads th
 });
 
 for (const [name, viewport, columns] of [
-  ["a phone", { width: 390, height: 844 }, 2],
-  ["a wide screen", { width: 1440, height: 900 }, 4],
+  ["a phone", { width: 390, height: 844 }, 1],
+  ["a wide screen", { width: 1440, height: 900 }, 3],
 ] as const) {
-  test(`on ${name} the performance band shows its four figures, ${columns} to a row`, async ({
+  test(`on ${name} the performance band shows its three figures, ${columns} to a row`, async ({
     page,
   }) => {
     await page.setViewportSize(viewport);
@@ -251,16 +251,15 @@ for (const [name, viewport, columns] of [
       "for an exact-phrase search, at its quickest",
       "messages from 1,137 chats, searched in one index on one machine",
       "embedding throughput on a Windows GPU",
-      "embedding throughput with an experimental NVIDIA worker",
     ]);
-    await expect(figures.locator("dt")).toHaveText(["66 ms", "103k", "5×", "9×"]);
-    await expect(figures.locator(".ico svg")).toHaveCount(4);
+    await expect(figures.locator("dt")).toHaveText(["66 ms", "103k", "5×"]);
+    await expect(figures.locator(".ico svg")).toHaveCount(3);
     // Cards of one width in rows that fill the band, and no card wider than its text allows.
     const boxes = await figures.evaluateAll((all) =>
       all.map((figure) => figure.getBoundingClientRect().toJSON()),
     );
     const row = await band.locator(".stats").boundingBox();
-    expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(4 / columns);
+    expect(new Set(boxes.map((box) => Math.round(box.y))).size).toBe(3 / columns);
     for (const box of boxes) expect(box.width).toBeCloseTo(boxes[0].width, 0);
     expect(boxes[0].x).toBeCloseTo(row?.x ?? -1, 0);
     const last = boxes[columns - 1];
@@ -269,7 +268,7 @@ for (const [name, viewport, columns] of [
       expect(await figure.evaluate((card) => card.scrollWidth <= card.clientWidth)).toBe(true);
     // What the figures were measured on, the GPU ones included.
     await band.locator(".measured summary").click();
-    await expect(band.locator(".measurement-copy dt")).toHaveText(["66 ms and 103k", "5× and 9×"]);
+    await expect(band.locator(".measurement-copy dt")).toHaveText(["66 ms and 103k", "5×"]);
   });
 }
 
@@ -531,7 +530,7 @@ for (const [name, viewport] of [
     // The agents, the figures, Mashy's first answer and the closing card.
     for (const agent of await welcome.locator(".mash-agents li").all())
       await expect(agent).toHaveCSS("opacity", "1");
-    await expect(welcome.locator(".stats dt b")).toHaveText(["66", "103", "5", "9"]);
+    await expect(welcome.locator(".stats dt b")).toHaveText(["66", "103", "5"]);
     await expect(welcome.locator('.example[data-example="1"] .answer p').first()).toHaveText(
       "A database migration locked the orders table for about four minutes. Claude Code described the lock on the build box:",
     );
@@ -647,7 +646,7 @@ test("the welcome page shows everything without scripting", async ({ browser }) 
     await expect(part).toBeVisible();
     await expect(part).toHaveCSS("opacity", "1");
   }
-  await expect(welcome.locator(".stats dt b")).toHaveText(["66", "103", "5", "9"]);
+  await expect(welcome.locator(".stats dt b")).toHaveText(["66", "103", "5"]);
   // Ferris is served drawn: no stroke waits on a script.
   const crab = welcome.locator("#welcome-rust svg.ferris");
   await expect(crab).toBeVisible();

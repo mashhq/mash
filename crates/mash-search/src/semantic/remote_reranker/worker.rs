@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const TOKEN_ENV: &str = "MASH_RERANKING_TOKEN";
-// Shared with deployment/reranking/contract.py.
+// Published in deployment/reranking/openapi.json.
 const MAX_BODY_BYTES: usize = 2 * 1024 * 1024;
 const BATCH: usize = 4;
 
@@ -416,8 +416,7 @@ fn encode_reply(
     Some(bytes)
 }
 
-/// The worker contract as an `OpenAPI` document. Every worker (this one and the
-/// Python ones in `deployment/reranking`) and the client answer to it; the
+/// The worker contract as an `OpenAPI` document. The worker and client answer to it; the
 /// committed copy is `deployment/reranking/openapi.json`.
 pub fn document() -> serde_json::Value {
     let refusal = |description: &str| {
