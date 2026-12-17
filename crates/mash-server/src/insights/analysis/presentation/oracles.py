@@ -204,6 +204,11 @@ def generate() -> dict[str, Any]:
     chat.unit = "chat"
     chat.provenance.request.unit = "chat"
     add("chat-unit-labels", chat, None)
+    signed = base()
+    signed.score_kind = "cosine_similarity"
+    signed.topic_weights["b"] = [-0.2, 0.3, -1.0, 0.0]
+    signed.topics[0].matched_units = 0
+    add("negative-cosines-are-not-matches", signed, None)
     for zone in (None, "America/New_York", "Etc/GMT+12"):
         edge = base()
         edge.provenance.request.time_zone = zone
