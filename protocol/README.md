@@ -6,6 +6,35 @@ configured finite model, checking safety and, where stated, progress after
 failures stop. These are manually maintained abstractions, not generated Rust
 specifications or proofs of the backing services.
 
+`NativeRollout` specifies the pending native deployment controller's rollback
+boundary. **The controller and validation gate are not implemented yet; passing
+this model does not certify the current deployment scripts.** It requires a
+completed candidate preflight/rehearsal, watcher-first stop, a drained old
+service, a cold snapshot, candidate validation with external work held, and
+durable promotion before accepting work. A lost promotion reply keeps the
+durable decision: it cannot authorize rollback. A failed candidate must stop
+before restoring the snapshot and starting the old executable.
+
+The implementation boundaries being reviewed are `mash-server/src/serve.rs`
+(startup, background annotation and usage recording), `mash-server/src/lib.rs`
+(HTTP admission), `mash-host/src/native/owner.rs` (child shutdown), and
+`mash-host/src/native/deployment.rs` (preflight, checkpoint and clone rehearsal),
+all under `crates/`. The remaining controller must bind these to the fleet
+rollout. Ordinary reads can have usage-log side effects; holding only ingestion
+is insufficient. Paid background work must also wait for promotion.
+
+The finite model has two acknowledged writes and one deployment attempt. A
+snapshot abstracts the entire stopped service state, including PostgreSQL,
+Qdrant and configuration, not just an earlier online database dump. Acknowledged
+writes must survive rollback; restoration must never run beside live children;
+the old binary requires the old schema; and a committed rollout cannot be
+restored. Four negative configurations demonstrate early snapshots, early
+candidate work, restoration under a live process, and forgetting an unacknowledged
+promotion. The model assumes atomic durable promotion and complete, validated
+snapshot restoration. Filesystem failures, partial restore recovery, disk space,
+process identity, probe authentication and the real one-minute health deadline
+need implementation tests; the model checks neither timing nor liveness.
+
 `AnalyticsAuthorization` checks PostgreSQL analytical reader sessions, including
 transaction identity, deadlines, cancellation and delayed cleanup. Its source
 mapping, assumptions and expected counterexamples are documented in
