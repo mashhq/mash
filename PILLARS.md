@@ -11,9 +11,11 @@ OpenCode, GitHub Copilot, Cursor, Antigravity, and others through the exporter
 SDK) into one history behind one query interface, so you take your knowledge
 with you wherever you go: across agents, machines and sessions.
 
-This covers carrying context from one agent or machine to the next, recalling
-what you solved before, and not repeating decisions and corrections to your
-agents.
+Memory and search are part of this pillar: search across every conversation,
+by meaning and by words, and a memory of decisions, preferences and notes that
+cites the messages it rests on and follows you into new sessions. This covers
+carrying context from one agent or machine to the next, recalling what you
+solved before, and not repeating decisions and corrections to your agents.
 
 ## 2. Understanding how you and your team use agents
 
