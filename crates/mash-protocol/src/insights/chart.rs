@@ -1,6 +1,9 @@
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+#[path = "chart_rows.rs"]
+mod rows;
+
 /// Renderer-neutral chart hint: which result columns to draw and how.
 ///
 /// Mash returns the data and this hint; each surface draws it with its own
