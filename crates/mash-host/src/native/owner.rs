@@ -347,7 +347,7 @@ fn set_aside_large_logs(layout: &Layout) {
 /// Run the service until `stopped` completes. Fails at once when another
 /// owner already runs it.
 pub(super) async fn run(
-    plan: Plan,
+    mut plan: Plan,
     policy: Policy,
     stopped: impl Future<Output = ()>,
 ) -> Result<(), AppError> {
@@ -362,6 +362,7 @@ pub(super) async fn run(
             plan.layout.lock().display()
         )));
     };
+    super::deployment::admission::bind(&mut plan)?;
     let previous = State::read(&plan.layout);
     stop_leftovers(&plan, previous.as_ref()).await?;
     set_aside_large_logs(&plan.layout);

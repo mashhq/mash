@@ -21,6 +21,36 @@ fn deployment_gate_is_checked_before_server_configuration_or_storage() {
     assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
 }
 
+#[test]
+fn pending_deployment_refuses_paid_search_replay_before_opening_storage() {
+    let directory = tempfile::tempdir().unwrap();
+    let gate = directory.path().join("gate.json");
+    let receipt = serde_json::json!({
+        "revision": env!("MASH_BUILD_REVISION"),
+        "operation": "b".repeat(32),
+        "probe_token": "c".repeat(64),
+        "phase": "pending"
+    });
+    std::fs::write(&gate, serde_json::to_vec(&receipt).unwrap()).unwrap();
+    let output = Command::cargo_bin("mash-server")
+        .unwrap()
+        .arg("--server-config")
+        .arg(directory.path().join("missing.toml"))
+        .arg("--deployment-gate")
+        .arg(&gate)
+        .arg("--replay-views")
+        .env_remove("MASH_TRACE")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(
+        error["error"]["message"],
+        "search replay requires an activated deployment"
+    );
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
 #[cfg(unix)]
 #[test]
 fn native_deployment_preflight_dispatches_without_extending_public_commands() {
@@ -28,6 +58,10 @@ fn native_deployment_preflight_dispatches_without_extending_public_commands() {
     assert!(help.status.success());
     let help = String::from_utf8(help.stdout).unwrap();
     for (argument, message) in [
+        (
+            "__service-stage-deployment",
+            "internal deployment stage requires DIRECTORY REVISION OPERATION",
+        ),
         (
             "__service-preflight",
             "internal service preflight requires DIRECTORY CANDIDATE_SERVER",

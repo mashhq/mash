@@ -355,6 +355,18 @@ again. A lost promotion reply must therefore be resolved from that receipt,
 never by restoring a pre-promotion snapshot. This hook alone does not implement
 the cold backup, one-minute health deadline or automatic rollback.
 
+Native controllers stage that receipt with `mash __service-stage-deployment
+SERVICE_DIRECTORY FULL_REVISION OPERATION_ID` after stopping and backing up the
+service. The operation ID is 32 lowercase hexadecimal characters. Staging holds
+the owner's lock, requires a valid stopped state for the owner and every child,
+and refuses to overwrite an unresolved deployment or repeat its current operation ID.
+It generates the probe token privately; its response never contains that token.
+The persistent `native/deployment` directory makes every subsequent owner pass
+the gate path, including after a restart. A directory without a valid receipt
+fails closed. The hook neither starts nor activates the candidate; normal
+`services start` readiness remains unavailable while validation is pending.
+Pending candidates also refuse search replay, which can incur embedding costs.
+
 Back up PostgreSQL and Mash's service-state volume before replacing the server.
 Startup applies the embedded PostgreSQL migrations. Health checks read readiness
 without changing database schemas. The `postgres_schema` field in

@@ -74,6 +74,11 @@ async fn serve(
         mash_model::build::revision(),
     )
     .await?;
+    if replay && !deployment.active().await {
+        return Err(AppError::configuration(
+            "search replay requires an activated deployment",
+        ));
+    }
     let config = configuration::load(path).await?;
     let identities = configuration::identities(&config)?;
     let members = configuration::members(&config);

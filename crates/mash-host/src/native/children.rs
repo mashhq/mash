@@ -152,6 +152,7 @@ pub(super) fn plan(
     once: &[OsString],
     version: &str,
 ) -> Result<Plan, AppError> {
+    let gate_arguments = super::deployment::admission::arguments(layout)?;
     let ports = ports(settings, insights.is_some())?;
     let programs = layout.programs();
     let password = required(settings, "MASH_POSTGRES_PASSWORD")?;
@@ -230,6 +231,7 @@ pub(super) fn plan(
                     arguments: ["--server-config".into(), layout.server_config().into()]
                         .into_iter()
                         .chain(search.arguments(settings, layout))
+                        .chain(gate_arguments.clone())
                         .collect(),
                     once: once.to_vec(),
                     environment: vec![

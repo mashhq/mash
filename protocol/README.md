@@ -17,6 +17,12 @@ durable promotion before accepting work. A lost promotion reply keeps the
 durable decision: it cannot authorize rollback. A failed candidate must stop
 before restoring the snapshot and starting the old executable.
 
+Native staging in `mash-host/src/native/deployment/admission.rs` holds the
+start and owner locks, requires recorded stopped children, and refuses an
+unresolved earlier receipt. `owner.rs` binds the gate again after taking its
+lifetime lock, so a launch plan built before staging cannot bypass it.
+The fleet controller, cold snapshot/restore and promotion are still pending.
+
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`
 (HTTP admission), `mash-host/src/native/owner.rs` (child shutdown), and
