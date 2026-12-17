@@ -18,6 +18,47 @@ fn cases() -> Vec<Case> {
     serde_json::from_str(include_str!("oracles.json")).unwrap()
 }
 
+#[test]
+fn topic_signatures_preserve_python_rounding_json_escaping_and_reference_order() {
+    #[derive(serde::Deserialize)]
+    struct SignatureCase {
+        references: Vec<UnitRef>,
+        weights_bits: Vec<u64>,
+        expected: String,
+    }
+    #[derive(serde::Deserialize)]
+    struct Signatures {
+        algorithm: String,
+        cases: Vec<SignatureCase>,
+    }
+    let fixtures: Signatures = serde_json::from_str(include_str!("signatures.json")).unwrap();
+    let cancelled = AtomicBool::new(false);
+    let work = work(&cancelled);
+    assert_eq!(fixtures.cases.len(), 64);
+    for (index, case) in fixtures.cases.into_iter().enumerate() {
+        // JSON's ordinary float parser need not preserve an exact midpoint's
+        // adjacent binary value. The oracle names the actual source input bits.
+        let weights: Vec<_> = case.weights_bits.into_iter().map(f64::from_bits).collect();
+        let value =
+            signature(&fixtures.algorithm, case.references.iter(), &weights, &work).unwrap();
+        assert_eq!(value, case.expected, "signature case {index}");
+        let reversed: Vec<_> = case.references.into_iter().rev().collect();
+        let weights: Vec<_> = weights.into_iter().rev().collect();
+        assert_eq!(
+            signature(&fixtures.algorithm, reversed.iter(), &weights, &work).unwrap(),
+            value
+        );
+        assert!(matches!(
+            signature("", reversed.iter(), &[f64::NAN; 4], &work),
+            Err(Error::Invalid(_))
+        ));
+        assert!(matches!(
+            signature("", reversed.iter(), &[], &work),
+            Err(Error::Invalid(_))
+        ));
+    }
+}
+
 fn work(cancelled: &AtomicBool) -> Work<'_> {
     Work {
         deadline: Instant::now() + Duration::from_secs(30),
