@@ -35,7 +35,6 @@ from __future__ import annotations
 import argparse
 import json
 import random
-import subprocess
 import sys
 import time
 import urllib.request
@@ -195,9 +194,11 @@ def rung4(dash: Dash, out: Path, truth_path: Path, zone: str, mash: str) -> None
 
 
 def faithful(out: Path, mash: str) -> None:
-    def query(sql: str) -> list[dict]:
-        done = subprocess.run([mash, "query", "--json", "--sql", sql, "--limit", "10"], capture_output=True, text=True, check=False)
-        return json.loads(done.stdout or "{}").get("rows", []) if done.returncode == 0 else []
+    import annotation_eval
+
+    # The CLI returns column names beside positional rows. Share its decoder,
+    # and propagate query failures instead of calling missing evidence false.
+    query = annotation_eval.mash_query(mash)
 
     checks = []
     for path in sorted((out / "runs").glob("*/run-*.json")):
