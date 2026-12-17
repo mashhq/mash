@@ -6,7 +6,7 @@ use crate::native::{
     tests::SETTINGS_TEXT,
 };
 
-fn fixture() -> (tempfile::TempDir, PathBuf, Layout) {
+pub(in crate::native::deployment) fn fixture() -> (tempfile::TempDir, PathBuf, Layout) {
     let directory = tempfile::tempdir().unwrap();
     let service = directory.path().join("service");
     let layout = Layout::new(&service);

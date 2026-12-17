@@ -31,8 +31,13 @@ freshness route and durably promotes the receipt under a deployment lock.
 Inspection recovers the decision without a new probe, including after a lost
 promotion reply. `deployment/backup.rs` takes the stopped guard and writes a
 private verified cold copy through `mash-model/src/platform/snapshot.rs`, with
-live lock files excluded and a ready receipt only after verification. The fleet
-controller and restoration remain pending.
+live lock files excluded and a ready receipt only after verification.
+`deployment/restore.rs` requires the stopped guard, matching pending candidate
+and verified backup, persists a startup blocker, and restores through the
+snapshot helper without replacing lock inodes. Successful restoration leaves
+the blocker in place until the previous executables can be verified. Startup
+refuses even a malformed blocker. Finalization, partial-restore recovery and the
+fleet controller remain pending.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`

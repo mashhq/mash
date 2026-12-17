@@ -14,7 +14,8 @@ use crate::platform::daemon::Signal;
 use crate::service::Supervisor;
 use sha2::Digest as _;
 use std::os::unix::fs::PermissionsExt;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 /// The programs of a service with no Insights runtime installed.
 const THREE: [Child; 3] = [Child::Postgres, Child::Qdrant, Child::Server];

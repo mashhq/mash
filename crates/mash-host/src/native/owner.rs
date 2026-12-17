@@ -350,7 +350,7 @@ pub(super) fn claim(layout: &Layout) -> Result<FileLock, AppError> {
     options.create(true).truncate(false).read(true).write(true);
     crate::platform::private_file(&mut options);
     let file = options.open(layout.lock()).map_err(AppError::io)?;
-    FileLock::try_exclusive(file)
+    let lock = FileLock::try_exclusive(file)
         .map_err(AppError::io)?
         .ok_or_else(|| {
             AppError::conflict(format!(
@@ -358,7 +358,9 @@ pub(super) fn claim(layout: &Layout) -> Result<FileLock, AppError> {
                 layout.root.display(),
                 layout.lock().display()
             ))
-        })
+        })?;
+    super::deployment::restore::unblocked(layout)?;
+    Ok(lock)
 }
 
 #[cfg(test)]

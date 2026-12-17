@@ -2,6 +2,32 @@ use super::*;
 
 #[cfg(unix)]
 #[test]
+fn native_owner_refuses_partial_restore_before_reading_settings() {
+    let directory = tempfile::tempdir().unwrap();
+    let native = directory.path().join("native");
+    std::fs::create_dir(&native).unwrap();
+    std::fs::write(native.join("restore.json"), b"interrupted receipt").unwrap();
+    let output = mash_command()
+        .arg("__service-owner")
+        .arg(directory.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        std::str::from_utf8(&output.stderr)
+            .unwrap()
+            .contains("rollback must be finalized")
+    );
+    assert!(!native.join("data").exists());
+    assert!(!native.join("programs").exists());
+    assert_eq!(
+        std::fs::read(native.join("restore.json")).unwrap(),
+        b"interrupted receipt"
+    );
+}
+
+#[cfg(unix)]
+#[test]
 fn native_owner_cannot_prepare_files_while_deployment_holds_its_lock() {
     let directory = tempfile::tempdir().unwrap();
     let native = directory.path().join("native");
@@ -91,6 +117,10 @@ fn native_deployment_preflight_dispatches_without_extending_public_commands() {
         (
             "__service-backup-deployment",
             "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
+        ),
+        (
+            "__service-restore-deployment",
+            "internal deployment restore requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
         ),
         (
             "__service-inspect-deployment",

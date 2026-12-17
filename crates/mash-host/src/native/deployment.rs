@@ -13,6 +13,7 @@ pub(super) mod admission;
 pub(super) mod backup;
 mod maintenance;
 mod rehearsal;
+pub(super) mod restore;
 mod stopped;
 pub(super) const REHEARSE: &str = "__service-rehearse";
 

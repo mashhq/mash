@@ -8,7 +8,7 @@ use std::{
 };
 
 pub(crate) const BACKUP: &str = "__service-backup-deployment";
-const SKIP: [&str; 3] = [
+pub(super) const SKIP: [&str; 3] = [
     "native/start.lock",
     "native/owner.lock",
     "native/deployment.lock",
@@ -171,5 +171,39 @@ fn write(job: &Path, receipt: &Receipt) -> Result<(), AppError> {
     platform::durable::replace(&job.join("backup.json"), &bytes).map_err(AppError::io)
 }
 
+pub(super) fn verified(
+    job: &Path,
+    service: &Path,
+    previous: &str,
+    candidate: &str,
+    operation: &str,
+) -> Result<platform::snapshot::Inventory, AppError> {
+    let bytes = platform::durable::read(&job.join("backup.json"), 8192).map_err(AppError::io)?;
+    let receipt: Receipt = serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::configuration("invalid cold backup receipt"))?;
+    if receipt.format != 1
+        || !matches!(receipt.phase, Phase::Ready)
+        || receipt.service != service
+        || receipt.previous_revision != previous
+        || receipt.candidate_revision != candidate
+        || receipt.operation != operation
+    {
+        return Err(AppError::conflict(
+            "cold backup does not match this deployment",
+        ));
+    }
+    let inventory = platform::snapshot::inspect(&job.join("service"), &SKIP.map(Path::new))
+        .map_err(AppError::io)?;
+    if receipt.bytes != inventory.bytes
+        || receipt.entries != inventory.entries
+        || receipt.digest.as_deref() != Some(inventory.digest.as_str())
+    {
+        return Err(AppError::configuration(
+            "cold backup inventory does not match its receipt",
+        ));
+    }
+    Ok(inventory)
+}
+
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;

@@ -402,8 +402,24 @@ flushes copied files and directories. A BLAKE3 inventory covers paths, file
 types, permissions, lengths, contents and link targets; the copied tree is read
 again and compared before `backup.json` changes from `copying` to `ready`.
 An existing job is never overwritten, and a failed copy stays private with its
-unfinished receipt. This hook does not restore files or switch binaries;
-restoration and fleet rollback orchestration are still pending.
+unfinished receipt.
+
+`mash __service-restore-deployment SERVICE_DIRECTORY JOB_DIRECTORY
+PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` restores that verified copy
+only while the candidate's matching deployment receipt is still pending and
+the entire native service is stopped. It holds the same three locks and checks
+the backup's original service path, revisions, operation and inventory before
+changing data. It writes `native/restore.json` before restoration and preserves
+that file and the lock inodes while replacing the service tree. The backup is
+retained. A failed or interrupted restore leaves startup blocked; a repeated
+restore is refused, rather than guessed safe.
+
+Successful restoration changes that receipt to `restored` but keeps startup
+blocked. The previous Mash executables and release pointer must be put back
+before finalization. Finalization and fleet rollback orchestration are still
+pending; these hooks are not yet a complete rollback procedure. The controller
+must keep supervisors stopped, including those running older binaries that
+predate the startup interlock.
 
 Back up PostgreSQL and Mash's service-state volume before replacing the server.
 Startup applies the embedded PostgreSQL migrations. Health checks read readiness
