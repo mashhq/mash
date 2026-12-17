@@ -115,6 +115,10 @@ fn native_deployment_preflight_dispatches_without_extending_public_commands() {
     let help = String::from_utf8(help.stdout).unwrap();
     for (argument, message) in [
         (
+            "__service-check-readiness",
+            "internal readiness check requires DIRECTORY",
+        ),
+        (
             "__service-backup-deployment",
             "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
         ),
