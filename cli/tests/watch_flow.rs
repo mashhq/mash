@@ -213,6 +213,37 @@ fn retained(fixture: &Fixture) -> String {
         .to_owned()
 }
 
+#[cfg(unix)]
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn qdrant_sigterm_stops_watcher_with_a_completed_response() {
+    let fixture = Fixture::new().await;
+    let sources = fixture.path().join("history");
+    std::fs::create_dir(&sources).unwrap();
+    history(&sources.join("session.jsonl"), "before termination");
+    configure(&fixture, &sources);
+    create_valid_model_marker(&fixture.path().join("models"));
+    let mut watcher = Watching::start(fixture.path(), &[]);
+    assert_eq!(watcher.next()["uploaded_sources"], 1);
+    mash_model::platform::daemon::signal(
+        watcher.child.id(),
+        mash_model::platform::daemon::Signal::Terminate,
+    )
+    .unwrap();
+    assert_eq!(watcher.next()["watching"], false);
+    let deadline = std::time::Instant::now() + HANG_GUARD;
+    loop {
+        if let Some(status) = watcher.child.try_wait().unwrap() {
+            assert!(status.success());
+            break;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "SIGTERM watcher exits after drain"
+        );
+        tokio::time::sleep(Duration::from_millis(10)).await;
+    }
+}
+
 // Bounding the write burst needs SIGSTOP/SIGCONT, which Windows lacks.
 #[cfg(unix)]
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

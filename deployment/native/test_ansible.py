@@ -1,6 +1,7 @@
 """Exercise the native Ansible task with a harmless stand-in controller."""
 
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -21,11 +22,24 @@ class AnsibleTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             (root / "deployment").mkdir()
+            home = root / "home"
+            home.mkdir()
+            binaries = root / "bin"
+            binaries.mkdir()
+            systemctl = binaries / "systemctl"
+            systemctl.write_text(
+                f"#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{root}/systemctl-calls'\n"
+            )
+            systemctl.chmod(0o700)
             job = root / "job"
             job.mkdir()
             script = root / "deployment/native_rollout.py"
+            policy = (
+                home
+                / ".config/systemd/user/fixture-watch.service.d/mash-graceful-stop.conf"
+            )
             script.write_text(
-                "import pathlib,sys\npathlib.Path(sys.argv[2] + '.captured').write_bytes(pathlib.Path(sys.argv[1]).read_bytes())\n"
+                f"import pathlib,sys\nassert pathlib.Path({str(policy)!r}).is_file()\nassert '--user daemon-reload' in pathlib.Path({str(root / 'systemctl-calls')!r}).read_text()\npathlib.Path(sys.argv[2] + '.captured').write_bytes(pathlib.Path(sys.argv[1]).read_bytes())\n"
             )
             playbook = root / "test.yml"
             # JSON is a YAML subset, so no additional serialization dependency.
@@ -33,9 +47,11 @@ class AnsibleTests(unittest.TestCase):
                 "mash_job_directory": str(job),
                 "mash_repository": str(root),
                 "mash_platform": "linux",
+                "ansible_facts": {"user_dir": str(home)},
                 "mash_native_rollout": {
                     "service": "/synthetic/service",
                     "launch": "/synthetic/mash",
+                    "watcher": "fixture-watch.service",
                 },
                 "mash_artifacts": {
                     "linux": {
@@ -50,6 +66,9 @@ class AnsibleTests(unittest.TestCase):
                         {
                             "hosts": "localhost",
                             "gather_facts": False,
+                            "environment": {
+                                "PATH": str(binaries) + os.pathsep + os.environ["PATH"]
+                            },
                             "vars": variables,
                             "tasks": [
                                 {
@@ -71,6 +90,17 @@ class AnsibleTests(unittest.TestCase):
             captured = json.loads((job / "localhost.native.captured").read_bytes())
             self.assertEqual(captured["revision"], "b" * 40)
             self.assertEqual(captured["artifact_server"], "/artifacts/mash-server")
+            policy = (
+                home
+                / ".config/systemd/user/fixture-watch.service.d/mash-graceful-stop.conf"
+            )
+            self.assertEqual(
+                policy.read_text(),
+                "[Service]\nKillSignal=SIGINT\nKillMode=mixed\nTimeoutStopSec=infinity\nSendSIGKILL=no\n",
+            )
+            self.assertIn(
+                "--user daemon-reload", (root / "systemctl-calls").read_text()
+            )
             script.write_text("raise SystemExit(7)\n")
             result = subprocess.run(
                 arguments, capture_output=True, timeout=60, check=False

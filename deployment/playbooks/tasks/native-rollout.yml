@@ -1,5 +1,10 @@
 # This controller runs locally on the explicitly selected native Linux host.
 # Ordinary remote/client-only installs retain their existing installation path.
+- name: Prepare the installed watcher's graceful stop policy
+  ansible.builtin.include_tasks: watch-stop-policy.yml
+  vars:
+    mash_watcher_stop_unit: "{{ mash_native_rollout.watcher }}"
+
 - name: Write the private native rollout request
   ansible.builtin.copy:
     dest: "{{ mash_job_directory }}/{{ inventory_hostname }}.native.json"

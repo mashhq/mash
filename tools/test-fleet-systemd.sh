@@ -58,7 +58,10 @@ uv run --project "$repository/deployment" --locked --no-sync ansible-playbook \
         tail -80 "$scratch/runner.log" >&2
         exit 1
     }
-[[ $(cat "$scratch/actions") == $'reload\nstart\nstop' ]]
+[[ $(grep -v '^reload$' "$scratch/actions") == $'start\nstop' ]]
+[[ $(head -n 1 "$scratch/actions") == reload ]]
 [[ ! -e "$scratch/running" && ! -e "$scratch/enabled" ]]
 grep -q '^Restart=on-failure$' "$scratch/home/.config/systemd/user/mash-index-watch.service"
+policy="$scratch/home/.config/systemd/user/mash-index-watch.service.d/mash-graceful-stop.conf"
+[[ $(cat "$policy") == $'[Service]\nKillSignal=SIGINT\nKillMode=mixed\nTimeoutStopSec=infinity\nSendSIGKILL=no' ]]
 echo 'Systemd start/stop idempotency and login-startup disabling passed (supervisor double).'

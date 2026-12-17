@@ -1,0 +1,27 @@
+# Existing binaries understand SIGINT only. Update the loaded stop policy
+# before asking either an old or a new watcher to drain its admitted pass.
+- name: Validate the watcher unit selected for graceful stop
+  ansible.builtin.assert:
+    that: mash_watcher_stop_unit is match('^[A-Za-z0-9][A-Za-z0-9_.@-]*\.service$')
+
+- name: Ensure watcher stop policy directory exists
+  ansible.builtin.file:
+    path: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ mash_watcher_stop_unit }}.d"
+    state: directory
+    mode: '0700'
+
+- name: Keep watcher shutdown graceful for existing and new binaries
+  ansible.builtin.copy:
+    dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ mash_watcher_stop_unit }}.d/mash-graceful-stop.conf"
+    mode: '0600'
+    content: |
+      [Service]
+      KillSignal=SIGINT
+      KillMode=mixed
+      TimeoutStopSec=infinity
+      SendSIGKILL=no
+
+- name: Reload the watcher stop policy before stopping it
+  ansible.builtin.command:
+    argv: [systemctl, --user, daemon-reload]
+  changed_when: false

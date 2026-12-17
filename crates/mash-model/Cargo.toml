@@ -29,7 +29,7 @@ serde_json = { version = "1.0.149", features = ["raw_value"] }
 tempfile = "3.27.0"
 # Disposable Qdrant containers for backend tests (test-support only).
 testcontainers = { version = "0.28.0", default-features = false, features = ["blocking"], optional = true }
-tokio = { version = "1", features = ["rt", "sync", "macros", "time", "net", "process", "io-util"] }
+tokio = { version = "1", features = ["rt", "sync", "macros", "time", "net", "process", "io-util", "signal"] }
 url = "2.5.8"
 
 # Signals and sessions for the processes of a service run without containers,

@@ -96,15 +96,53 @@ class Rollout:
                 15,
                 check=False,
             )
-            if result.returncode == 0:
+            try:
+                state = result.stdout.decode("utf-8").strip()
+            except UnicodeDecodeError as cause:
+                raise Failure("cannot read configured supervisor state") from cause
+            if result.returncode == 0 and state == "active":
                 active.append(unit)
-            elif result.returncode != 3:
-                raise Failure("cannot determine configured supervisor state")
+            elif result.returncode != 3 or state != "inactive":
+                # Deactivating also returns 3. An earlier timed-out observer
+                # can leave that watcher draining; never infer its admitted
+                # pass finished from the exit code or submit another stop.
+                raise Failure(
+                    "configured supervisor state is not stably active or inactive; inspect it before deployment"
+                )
         return active
 
     def supervisors(self, action: str, units: list[str]) -> None:
         for unit in units:
             self.io.command(f"unit-{action}", ["systemctl", "--user", action, unit])
+
+    def watcher_stop_policy(self) -> None:
+        expected = {
+            "KillSignal": "2",
+            "KillMode": "mixed",
+            "TimeoutStopUSec": "infinity",
+            "SendSIGKILL": "no",
+        }
+        result = self.io.command(
+            "watcher-stop-policy",
+            [
+                "systemctl",
+                "--user",
+                "show",
+                self.config.watcher,
+                "--no-pager",
+                *(f"--property={name}" for name in expected),
+            ],
+            15,
+        )
+        try:
+            lines = result.stdout.decode("utf-8").splitlines()
+            actual = dict(line.split("=", 1) for line in lines)
+        except (UnicodeDecodeError, ValueError) as cause:
+            raise Failure("cannot read effective watcher stop policy") from cause
+        if actual != expected or len(lines) != len(expected):
+            raise Failure(
+                "watcher stop policy is not graceful; reload the canonical unit before deployment"
+            )
 
     def keep_previous(self, active: list[str], *, stopped: bool) -> None:
         # Only checkpoint and backup failures use this path: neither changes
@@ -194,6 +232,7 @@ class Rollout:
                 ),
                 2400,
             )
+        self.watcher_stop_policy()
         active = self.units()
         replace(self.io.job / "supervisors.json", json.dumps(active).encode())
         # Watcher is first in this ordered list. No ingest occurs during rollout.

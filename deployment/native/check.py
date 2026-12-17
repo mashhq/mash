@@ -102,7 +102,7 @@ def check(binary: Path, work: Path, query: str, expected: str) -> None:
     systemctl.write_text(
         "#!/usr/bin/env python3\nimport json,sys\n"
         f"with open({str(root / 'units.jsonl')!r}, 'a') as log: log.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-        "print('active')\n"
+        "print('KillSignal=2\\nKillMode=mixed\\nTimeoutStopUSec=infinity\\nSendSIGKILL=no' if 'show' in sys.argv else 'active')\n"
     )
     systemctl.chmod(0o755)
     environment = {

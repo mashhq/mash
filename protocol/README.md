@@ -617,6 +617,35 @@ subprocess effects after loss of ownership are deliberately permitted.
 
 ### Supervisor actions
 
+`WatcherShutdown` refines the completed `StopWatcher` boundary in
+`NativeRollout` with one admitted watcher pass. `RequestStop` is systemd's
+SIGINT to the main watcher: canonical Ansible installs and reloads
+`watch-stop-policy.yml` before deployment, and `Rollout::watcher_stop_policy`
+checks the effective signal, mixed kill mode, infinite stop grace and disabled
+SIGKILL escalation. SIGINT preserves old binaries that only understood that
+signal. New watchers register both SIGINT and SIGTERM in
+`mash-model::platform::shutdown::ShutdownSignal` before admitting work;
+`cli/cli/watch.rs` forwards either into the watch channel. `Finish` maps to the
+awaited pass in `app/watch.rs::run_with_intervals`, which returns before its
+leadership lease is released. `Deadline` is the bounded controller timeout
+of its systemctl client. The supervised pass may finish later, but that
+uncertain rollout never checkpoints or stops the old service automatically.
+`Rollout::units` accepts only exact active and inactive states. In particular,
+is-active exit 3 with deactivating means an earlier watcher stop is still in
+flight, not that it is safe to skip waiting. `WatcherShutdownTransition`
+deliberately misreads that later observation and must violate
+`OldServiceUntilDrain`. The post-drain readiness check can only refuse this
+workflow; it does not permit an earlier stop or alter its durable transitions.
+
+The model does not assert indexing success or search certification; a drained
+pass can still fail, and readiness remains a separate requirement. It assumes
+systemd implements the validated stop policy and excludes outside operators
+killing processes. The wrong-signal and force-kill mutations must violate
+`AdmittedPassNeverKilled`; advancing before drain must violate
+`OldServiceUntilDrain`. Subprocess signal/drain tests and an expired systemctl
+observation regression exercise these source boundaries, without claiming
+that TLC proves the OS or services implement them.
+
 `NativeRehearsal` maps the fresh-clone lifecycle in
 `crates/mash-host/src/native/deployment/rehearsal.rs`. A new private job directory
 and a durable `creating` receipt precede CREATE DATABASE. PostgreSQL may commit

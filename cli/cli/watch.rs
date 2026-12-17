@@ -18,6 +18,8 @@ enum WatchRoleEvent {
 /// Run `index --watch` for `cli`, whose watch flag the caller has cleared so
 /// each pass is an ordinary index request.
 pub(super) async fn run(cli: Cli, debounce: u64) -> Result<Response, AppError> {
+    let mut shutdown_signal = mash_model::platform::shutdown::ShutdownSignal::new()
+        .map_err(|_| AppError::internal("register watcher shutdown signals"))?;
     let request = cli.into_request()?;
     let paths = request.paths.clone();
     let lease = std::sync::Arc::new(
@@ -32,7 +34,7 @@ pub(super) async fn run(cli: Cli, debounce: u64) -> Result<Response, AppError> {
         let mut interval = tokio::time::interval(std::time::Duration::from_secs(1));
         loop {
             tokio::select! {
-                _ = tokio::signal::ctrl_c() => break,
+                _ = shutdown_signal.receive() => break,
                 _ = interval.tick() => {
                     let lease = monitor.clone();
                     if crate::blocking(move || lease.ensure_current()).await.is_err() {
