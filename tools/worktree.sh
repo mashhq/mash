@@ -156,10 +156,15 @@ command_land() {
     [[ $(git -C "$tree" rev-parse --abbrev-ref HEAD) == "$branch" ]] || die "$tree is not on $branch"
     ! dirty "$tree" || die "$tree has uncommitted changes; commit them first"
     fetch
-    local before
+    local before migration_helper
+    migration_helper=$(cat "$(dirname "${BASH_SOURCE[0]}")/land_migrations.py")
     before=$(git -C "$tree" merge-base HEAD origin/main)
+    migration_tool prepare origin/main ||
+        die 'migration renumbering refused; inspect the branch migrations before landing'
     rebase_onto_main ||
         die "the rebase onto origin/main stopped; resolve it in $tree (git rebase --continue), then run land again"
+    migration_tool verify origin/main ||
+        die 'migration validation failed after rebase; inspect the migration files and pins'
     after_rebase "$before"
     local head
     head=$(git -C "$tree" rev-parse HEAD)
@@ -196,6 +201,9 @@ command_land() {
     fi
 }
 queue_tool() { bash "$(dirname "${BASH_SOURCE[0]}")/merge-queue.sh" "$@"; }
+# Keep the helper in memory: replaying a branch that introduced it temporarily
+# removes its file from the worktree until that commit is reached again.
+migration_tool() { (cd "$tree" && python3 -B -c "$migration_helper" "$@"); }
 
 # The generated contract files (tools/generate-contracts.sh --list), and the
 # release's service contracts, which a branch may have rewritten.
@@ -217,6 +225,8 @@ rebase_onto_main() {
                 git -C "$tree" checkout --theirs -- "$path" 2> /dev/null || return 1
             elif kept_contract "$path"; then
                 git -C "$tree" checkout --ours -- "$path" 2> /dev/null || return 1
+            elif [[ $path == crates/mash-history/released-migrations.sha384 ]]; then
+                migration_tool resolve || return 1
             else
                 return 1
             fi
