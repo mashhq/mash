@@ -6,7 +6,7 @@
 //! it cites, keeps every number to a cited figure or cited words, and
 //! allows one correction; output is untrusted text. When the steps found
 //! nothing to cite, no model is asked.
-use super::answer::{Figure, Item, Part, StepResult};
+use super::answer::{Figure, Item, Part, StepResult, StepState};
 use super::citing::{self, Draft};
 use super::estimate::Tokens;
 use super::purse::{CHARACTERS_PER_TOKEN, Phase, tokens};
@@ -33,7 +33,18 @@ compute a new number, percentage or total. When a step measured a proxy, say so 
 claims (kind claim) are given, combine only those claims and the figures: add nothing no claim states. What a \
 chapter search found shows that something happened in at least that many chats, never how often. When the \
 evidence does not answer part of the question, say what is missing in `unrecorded` rather than guessing; when it \
-holds nothing at all for the question, write no parts. Describe; do not judge, score or compare the person.";
+holds nothing at all for the question, write no parts. The scope and time_zone describe the enforced lookup \
+bounds. Step state, available_items, omitted_items, chats and truncated describe retrieval, not population \
+measurements to cite. Omitted items were deliberately left out of this prompt: an empty items array does not \
+mean a lookup found nothing when available_items is positive. Describe; do not judge, score or compare the person.";
+
+#[derive(Serialize)]
+struct ScopedEvidence<'a> {
+    scope: &'a crate::analytics::QueryScope,
+    time_zone: &'a str,
+    #[serde(flatten)]
+    evidence: Evidence<'a>,
+}
 
 /// The evidence as the model reads it.
 #[derive(Serialize)]
@@ -49,6 +60,11 @@ struct Shown<'a> {
     step: &'a str,
     method: &'a str,
     rung: u8,
+    state: StepState,
+    available_items: usize,
+    omitted_items: usize,
+    chats: u64,
+    truncated: bool,
     #[serde(skip_serializing_if = "Option::is_none")]
     proxy: Option<&'a str>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -103,6 +119,11 @@ pub(super) fn evidence<'a>(
                 step: &step.id,
                 method: &step.method,
                 rung: step.rung,
+                state: step.state,
+                available_items: step.items.len(),
+                omitted_items: step.items.len() - items.len(),
+                chats: step.chats,
+                truncated: step.truncated,
                 proxy: step.proxy.as_deref(),
                 failed: step
                     .reason
@@ -218,8 +239,12 @@ pub(super) async fn write(
     let Some(_slot) = run.model_slot().await else {
         return Ok(Vec::new());
     };
-    let input = serde_json::to_string(&evidence(question, &ran.steps, &ran.unrecorded))
-        .map_err(|_| AppError::internal("encode the question's evidence"))?;
+    let input = serde_json::to_string(&ScopedEvidence {
+        scope: &run.scope,
+        time_zone: &run.time_zone,
+        evidence: evidence(question, &ran.steps, &ran.unrecorded),
+    })
+    .map_err(|_| AppError::internal("encode the question's evidence"))?;
     let likely = (input.len() + OVERHEAD) as u64 / CHARACTERS_PER_TOKEN
         + run
             .calibration

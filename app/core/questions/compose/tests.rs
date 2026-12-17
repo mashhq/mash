@@ -38,6 +38,9 @@ async fn composition_emits_a_checked_citation_before_completion_and_settles_usag
         async move {
             assert_eq!(body["stream"], true);
             assert_eq!(body["response_format"]["type"], "json_schema");
+            let input: Value = serde_json::from_str(body["messages"][1]["content"].as_str().unwrap()).unwrap();
+            assert_eq!(input["time_zone"], "Europe/Berlin");
+            assert_eq!(input["scope"], serde_json::to_value(crate::analytics::QueryScope::default()).unwrap());
             Sse::new(async_stream::stream! {
                 yield Ok::<_, Infallible>(frame(r#"{"parts":[{"text":"The build passed.","cites":["e1"],"figures":[]}"#, None));
                 held.notified().await;
@@ -59,7 +62,7 @@ async fn composition_emits_a_checked_citation_before_completion_and_settles_usag
         &configuration,
         None,
         crate::analytics::QueryScope::default(),
-        "UTC".into(),
+        "Europe/Berlin".into(),
     );
     run.model = Some(&model);
     run.purse = Purse::priced(100_000);
@@ -93,4 +96,35 @@ async fn composition_emits_a_checked_citation_before_completion_and_settles_usag
     assert_eq!(spent.output_tokens, 4);
     assert_eq!(spent.cost(None).0, Some(0.002));
     server.abort();
+}
+
+#[test]
+fn omitted_selection_and_source_lines_are_not_presented_as_empty_lookups() {
+    let mut selected = citing::tests::evidence();
+    selected.id = "selected".into();
+    selected.items = vec![selected.items[0].clone(); 9];
+    selected.chats = 3;
+    selected.truncated = true;
+    let mut extracted = citing::tests::evidence();
+    extracted.id = "extracted".into();
+    let mut claim = extracted.items[0].clone();
+    claim.handle = "e2".into();
+    claim.kind = "claim".into();
+    claim.text = "The build passed after the configuration changed.".into();
+    claim.cites = vec![extracted.items[0].handle.clone()];
+    extracted.items.push(claim);
+    let steps = [selected, extracted];
+    let input = serde_json::to_value(evidence("What happened?", &steps, &[])).unwrap();
+    let selection = &input["steps"][0];
+    assert_eq!(selection["state"], "done");
+    assert_eq!(selection["available_items"], 9);
+    assert_eq!(selection["omitted_items"], 9);
+    assert_eq!(selection["chats"], 3);
+    assert_eq!(selection["truncated"], true);
+    assert_eq!(selection["items"], json!([]));
+    let extracted = &input["steps"][1];
+    assert_eq!(extracted["available_items"], 2);
+    assert_eq!(extracted["omitted_items"], 1);
+    assert_eq!(extracted["items"].as_array().unwrap().len(), 1);
+    assert_eq!(extracted["items"][0]["handle"], "e2");
 }
