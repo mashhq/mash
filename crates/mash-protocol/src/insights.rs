@@ -13,6 +13,8 @@ use std::time::Duration;
 pub mod analysis;
 mod chart;
 pub use chart::{Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation};
+mod result;
+pub use result::{Provenance, ResultSet};
 
 #[derive(Deserialize)]
 #[serde(untagged)]
