@@ -58,8 +58,13 @@ async fn server_with_proof(response: String, proof: bool) -> (u16, tokio::task::
         }
         assert!(request.contains(&format!(
             "x-mash-protocol: {}\r\n",
-            mash_model::service_protocol::PROTOCOL
+            if proof {
+                mash_model::service_protocol::PROTOCOL
+            } else {
+                mash_model::service_protocol::OLDEST_CLIENT
+            }
         )));
+        assert_eq!(request.matches("x-mash-protocol:").count(), 1);
         assert!(request.contains(&format!(
             "x-mash-version: {}\r\n",
             mash_protocol::shared::client::window::VERSION

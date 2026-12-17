@@ -56,7 +56,24 @@ impl Probe {
             .timeout(Duration::from_secs(5))
             .build()
             .map_err(|_| AppError::shared("configure deployment probe"))?;
-        let mut request = mash_protocol::shared::client::window::stamp(client.get(&self.url))
+        let request = client.get(&self.url);
+        let request = if receipt.is_some() {
+            mash_protocol::shared::client::window::stamp(request)
+        } else {
+            // The service upgrades first. Its previous release may still
+            // speak one protocol behind this candidate; freshness is a read
+            // whose shape remains compatible throughout that window.
+            request
+                .header(
+                    mash_model::service_protocol::PROTOCOL_HEADER,
+                    mash_model::service_protocol::OLDEST_CLIENT,
+                )
+                .header(
+                    mash_model::service_protocol::VERSION_HEADER,
+                    mash_protocol::shared::client::window::VERSION,
+                )
+        };
+        let mut request = request
             .bearer_auth(&self.token)
             .header("x-mash-group", crate::GROUP)
             .header("x-mash-node", crate::NODE);
