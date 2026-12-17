@@ -1,5 +1,35 @@
 use super::*;
 
+#[cfg(unix)]
+#[test]
+fn native_owner_cannot_prepare_files_while_deployment_holds_its_lock() {
+    let directory = tempfile::tempdir().unwrap();
+    let native = directory.path().join("native");
+    std::fs::create_dir(&native).unwrap();
+    let file = std::fs::OpenOptions::new()
+        .create_new(true)
+        .read(true)
+        .write(true)
+        .open(native.join("owner.lock"))
+        .unwrap();
+    let _held = mash_model::file_lock::FileLock::try_exclusive(file)
+        .unwrap()
+        .unwrap();
+    let output = mash_command()
+        .arg("__service-owner")
+        .arg(directory.path())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    assert!(
+        std::str::from_utf8(&output.stderr)
+            .unwrap()
+            .contains("already running")
+    );
+    assert_eq!(std::fs::read_dir(&native).unwrap().count(), 1);
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 1);
+}
+
 #[test]
 fn deployment_gate_is_checked_before_server_configuration_or_storage() {
     let directory = tempfile::tempdir().unwrap();

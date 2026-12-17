@@ -344,24 +344,40 @@ fn set_aside_large_logs(layout: &Layout) {
     }
 }
 
-/// Run the service until `stopped` completes. Fails at once when another
-/// owner already runs it.
-pub(super) async fn run(
-    mut plan: Plan,
-    policy: Policy,
-    stopped: impl Future<Output = ()>,
-) -> Result<(), AppError> {
+/// Claim the service before reading settings or writing any startup files.
+pub(super) fn claim(layout: &Layout) -> Result<FileLock, AppError> {
     let mut options = std::fs::OpenOptions::new();
     options.create(true).truncate(false).read(true).write(true);
     crate::platform::private_file(&mut options);
-    let file = options.open(plan.layout.lock()).map_err(AppError::io)?;
-    let Some(lock) = FileLock::try_exclusive(file).map_err(AppError::io)? else {
-        return Err(AppError::conflict(format!(
-            "The Mash service in {} is already running: another owner holds {}.",
-            plan.layout.root.display(),
-            plan.layout.lock().display()
-        )));
-    };
+    let file = options.open(layout.lock()).map_err(AppError::io)?;
+    FileLock::try_exclusive(file)
+        .map_err(AppError::io)?
+        .ok_or_else(|| {
+            AppError::conflict(format!(
+                "The Mash service in {} is already running: another owner holds {}.",
+                layout.root.display(),
+                layout.lock().display()
+            ))
+        })
+}
+
+#[cfg(test)]
+pub(super) async fn run(
+    plan: Plan,
+    policy: Policy,
+    stopped: impl Future<Output = ()>,
+) -> Result<(), AppError> {
+    let lock = claim(&plan.layout)?;
+    run_claimed(plan, policy, lock, stopped).await
+}
+
+/// Keep the lock acquired before preparation until every child stops.
+pub(super) async fn run_claimed(
+    mut plan: Plan,
+    policy: Policy,
+    lock: FileLock,
+    stopped: impl Future<Output = ()>,
+) -> Result<(), AppError> {
     super::deployment::admission::bind(&mut plan)?;
     let previous = State::read(&plan.layout);
     stop_leftovers(&plan, previous.as_ref()).await?;

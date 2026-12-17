@@ -12,6 +12,7 @@ pub(super) mod activation;
 pub(super) mod admission;
 mod maintenance;
 mod rehearsal;
+mod stopped;
 pub(super) const REHEARSE: &str = "__service-rehearse";
 
 pub(super) fn rehearsal_entry(arguments: &[OsString]) -> i32 {

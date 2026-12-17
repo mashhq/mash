@@ -1,5 +1,10 @@
 use super::*;
-use crate::native::{children, search::Search, state::Child, tests::SETTINGS_TEXT};
+use crate::native::{
+    children,
+    search::Search,
+    state::{Child, Phase, State},
+    tests::SETTINGS_TEXT,
+};
 
 fn stopped() -> (tempfile::TempDir, Layout, State) {
     let directory = tempfile::tempdir().unwrap();

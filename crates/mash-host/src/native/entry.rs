@@ -57,6 +57,9 @@ pub fn entry(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<i32> 
 /// The owner's whole life: read the settings, run the programs, and stop
 /// them when this process is told to stop.
 async fn own(directory: &Path) -> Result<(), AppError> {
+    let layout = Layout::new(directory);
+    crate::platform::durable::directory(&layout.root).map_err(AppError::io)?;
+    let lock = super::owner::claim(&layout)?;
     let settings = std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(|error| {
         AppError::configuration(format!(
             "The service's settings in {} could not be read ({error}). Run `mash services start`.",
@@ -72,7 +75,6 @@ async fn own(directory: &Path) -> Result<(), AppError> {
             server.display()
         )));
     }
-    let layout = Layout::new(directory);
     layout.create().map_err(AppError::io)?;
     // Refused here too: at login the owner starts without `services start`.
     super::database::existing(&layout)?;
@@ -115,5 +117,26 @@ async fn own(directory: &Path) -> Result<(), AppError> {
             _ = interrupt.recv() => {}
         }
     };
-    super::owner::run(plan, super::owner::Policy::default(), stopped).await
+    super::owner::run_claimed(plan, super::owner::Policy::default(), lock, stopped).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn owner_claim_precedes_configuration_reads_and_startup_writes() {
+        let directory = tempfile::tempdir().unwrap();
+        let layout = Layout::new(directory.path());
+        crate::platform::durable::directory(&layout.root).unwrap();
+        let held = super::super::owner::claim(&layout).unwrap();
+        // There is deliberately no settings file. Lock refusal must win,
+        // and no startup-created programs/data/configuration can appear.
+        let error = own(directory.path()).await.unwrap_err();
+        assert_eq!(error.error.kind, mash_model::ErrorKind::Conflict);
+        assert!(!layout.data().exists());
+        assert!(!layout.programs().exists());
+        assert!(!layout.server_config().exists());
+        drop(held);
+    }
 }

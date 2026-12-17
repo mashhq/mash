@@ -1,8 +1,5 @@
 //! Persistent native deployment admission, staged only after a complete stop.
-use super::super::{
-    layout::Layout,
-    state::{Phase, State},
-};
+use super::super::layout::Layout;
 use crate::{AppError, platform};
 use mash_protocol::shared::server::deployment::{DeploymentGate, DeploymentPhase};
 use std::{ffi::OsString, path::Path};
@@ -91,39 +88,7 @@ fn stage(directory: &Path, revision: &str, operation: &str) -> Result<Staged, Ap
         ));
     }
     let layout = Layout::new(directory);
-    let settings =
-        std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(AppError::io)?;
-    if crate::files::setting(&settings, "MASH_RUNTIME") != Some("native") {
-        return Err(AppError::configuration(
-            "deployment stage requires a native service",
-        ));
-    }
-    let _start = crate::native::start_lock(&layout)?;
-    let _deployment = platform::durable::lock(&layout.root.join("deployment.lock"))
-        .map_err(AppError::io)?
-        .ok_or_else(|| AppError::conflict("another deployment operation is in progress"))?;
-    let owner = std::fs::OpenOptions::new()
-        .read(true)
-        .write(true)
-        .open(layout.lock())
-        .map_err(AppError::io)?;
-    let _lock = mash_model::file_lock::FileLock::try_exclusive(owner)
-        .map_err(AppError::io)?
-        .ok_or_else(|| AppError::conflict("stop the native owner before staging deployment"))?;
-    let bytes = platform::durable::read(&layout.state(), 64 * 1024).map_err(AppError::io)?;
-    let state: State = serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::configuration("native stop state is invalid"))?;
-    if platform::daemon::alive(state.pid)
-        || state.children.is_empty()
-        || state
-            .children
-            .iter()
-            .any(|child| child.phase != Phase::Stopped || child.pid.is_some())
-    {
-        return Err(AppError::conflict(
-            "native owner and every child must be stopped before deployment",
-        ));
-    }
+    let _stopped = super::stopped::Stopped::acquire(directory)?;
     let gate_directory = layout.root.join("deployment");
     let gate_path = gate_directory.join("gate.json");
     if !arguments(&layout)?.is_empty() {

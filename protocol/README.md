@@ -21,6 +21,11 @@ Native staging in `mash-host/src/native/deployment/admission.rs` holds the
 start and owner locks, requires recorded stopped children, and refuses an
 unresolved earlier receipt. `owner.rs` binds the gate again after taking its
 lifetime lock, so a launch plan built before staging cannot bypass it.
+The production owner takes that lock before reading settings or writing any
+startup configuration. `deployment/stopped.rs` holds the start, deployment and
+owner locks together and validates the stopped state; filesystem restoration
+must preserve those lock-file inodes rather than replacing them with backup
+copies.
 `deployment/activation.rs` validates the candidate through its authenticated
 freshness route and durably promotes the receipt under a deployment lock.
 Inspection recovers the decision without a new probe, including after a lost
