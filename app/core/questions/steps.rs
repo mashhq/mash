@@ -72,6 +72,9 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
             reading,
         );
         ran.estimate = Some(planned.estimate);
+        if let Some(estimate) = &ran.estimate {
+            run.progress.estimate(estimate);
+        }
         (planned.cap, planned.held)
     };
     let (cap, held) = estimated(&mut ran, run, None);
@@ -102,6 +105,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
                     result.reason = Some(
                         "Waits for the person to approve the budget for reading chats.".into(),
                     );
+                    run.progress.completed(&result);
                     ran.steps.push(result);
                 }
                 order(&mut ran.steps, steps);
@@ -111,6 +115,7 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
                 let mut result = begun(step);
                 result.state = StepState::Failed;
                 result.reason = Some(error.error.message);
+                run.progress.completed(&result);
                 ran.steps.push(result);
             }
         }

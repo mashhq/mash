@@ -21,6 +21,37 @@ pub async fn answer(
     reader: &Reader,
     asked: Asked,
 ) -> Result<Answer, AppError> {
+    answer_with_progress(
+        configuration,
+        request,
+        reader,
+        asked,
+        super::progress::Progress::default(),
+    )
+    .await
+}
+
+/// Answer with bounded, replacement progress snapshots. The returned answer
+/// remains authoritative; a failed request clears any provisional parts.
+pub async fn answer_with_progress(
+    configuration: &ResolvedConfig,
+    request: Request,
+    reader: &Reader,
+    asked: Asked,
+    progress: super::progress::Progress,
+) -> Result<Answer, AppError> {
+    let result = answering(configuration, request, reader, asked, &progress).await;
+    progress.finish(result.is_ok());
+    result
+}
+
+async fn answering(
+    configuration: &ResolvedConfig,
+    request: Request,
+    reader: &Reader,
+    asked: Asked,
+    progress: &super::progress::Progress,
+) -> Result<Answer, AppError> {
     request.validate()?;
     let started = Instant::now();
     let time_zone = request.time_zone.clone().unwrap_or_else(|| "UTC".into());
@@ -30,6 +61,7 @@ pub async fn answer(
         request.scope.clone(),
         time_zone.clone(),
     );
+    run.progress = progress.clone();
     if let Reader::Model(model) = reader {
         run.model = Some(model);
     }
@@ -60,6 +92,7 @@ pub async fn answer(
             }
         };
     use_saved(configuration, &mut plan, &mut matched).await?;
+    progress.plan(&plan);
     let listed = match reader {
         Reader::Model(model) if model.model == model.strong => planning_model,
         Reader::Model(model) => {

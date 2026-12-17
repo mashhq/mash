@@ -89,7 +89,9 @@ pub(super) async fn run(run: &Run<'_>, ask: &Ask<'_>, ran: &mut Ran, pass: Pass)
                 None
             };
             if let Some(reason) = reason {
-                ran.steps.push(skipped(step, reason));
+                let result = skipped(step, reason);
+                run.progress.completed(&result);
+                ran.steps.push(result);
                 remaining.remove(&index);
                 continue;
             }
@@ -106,6 +108,7 @@ pub(super) async fn run(run: &Run<'_>, ask: &Ask<'_>, ran: &mut Ran, pass: Pass)
                     // This step reused evidence; it sent no additional tokens.
                     reused.input_tokens = 0;
                     reused.output_tokens = 0;
+                    run.progress.completed(&reused);
                     ran.steps.push(reused);
                     remaining.remove(&index);
                 }
@@ -136,8 +139,9 @@ pub(super) async fn run(run: &Run<'_>, ask: &Ask<'_>, ran: &mut Ran, pass: Pass)
             // Validation rejects cycles and missing inputs. Still fail closed
             // if a caller ever supplies an incomplete execution state.
             for index in std::mem::take(&mut remaining) {
-                ran.steps
-                    .push(skipped(&plan[index], "An input step is unavailable."));
+                let result = skipped(&plan[index], "An input step is unavailable.");
+                run.progress.completed(&result);
+                ran.steps.push(result);
             }
         }
     }
@@ -151,6 +155,7 @@ async fn one(
     pass: Pass,
 ) -> Ran {
     let started = Instant::now();
+    run.progress.step(&step.id, super::progress::State::Running);
     let mut found = Ran {
         steps: done,
         ..Ran::default()
@@ -165,6 +170,7 @@ async fn one(
         result.reason = Some(error.error.message);
     }
     steps::finish(&mut result, started);
+    run.progress.completed(&result);
     found.steps = vec![result];
     found
 }

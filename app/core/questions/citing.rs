@@ -8,8 +8,10 @@
 use super::answer::{Citation, Figure, Item, Part, StepResult};
 use serde::Deserialize;
 
+pub(super) mod streaming;
+
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 /// The most items, or figures, a step's name may stand for.
 const STEP_HANDLES: usize = 3;
@@ -146,12 +148,19 @@ fn listed(steps: &[StepResult]) -> String {
 }
 
 /// The draft's parts with their citations resolved, or what is wrong.
+#[expect(
+    clippy::too_many_lines,
+    reason = "Collect all draft field errors for one correction."
+)]
 pub(super) fn check(
     draft: Draft,
     question: &str,
     steps: &[StepResult],
 ) -> Result<(Vec<Part>, Vec<String>), String> {
     let mut problems = Vec::new();
+    if draft.parts.len() > 8 || draft.unrecorded.len() > 5 {
+        problems.push("at most eight parts and five unrecorded points".into());
+    }
     // Whether the correction should list the handles a part may cite.
     let mut handles_wrong = false;
     let item = |handle: &str| {

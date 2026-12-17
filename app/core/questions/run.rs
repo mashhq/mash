@@ -39,6 +39,7 @@ pub(crate) struct Run<'a> {
     pub reasons: Option<bool>,
     /// The same capability for the planning/relevance model, which may differ.
     pub planning_reasons: Option<bool>,
+    pub progress: super::progress::Progress,
     items: Arc<AtomicU32>,
     figures: Arc<AtomicU32>,
     model_work: Arc<admission::Work>,
@@ -66,6 +67,7 @@ impl<'a> Run<'a> {
             calibration: super::estimate::Calibration::default(),
             reasons: None,
             planning_reasons: None,
+            progress: super::progress::Progress::default(),
             items: Arc::default(),
             figures: Arc::default(),
             model_work: Arc::default(),
@@ -88,6 +90,7 @@ impl<'a> Run<'a> {
             calibration: self.calibration,
             reasons: self.reasons,
             planning_reasons: self.planning_reasons,
+            progress: self.progress.clone(),
             items: Arc::clone(&self.items),
             figures: Arc::clone(&self.figures),
             model_work: Arc::clone(&self.model_work),

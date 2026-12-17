@@ -50,7 +50,9 @@ async fn ready_lookups_overlap_and_a_free_slot_starts_work_before_the_wave_finis
         "version=1\nproviders={{}}\n[server]\napi_url=\"http://{address}\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n"
     )).unwrap();
     let configuration = crate::config::load(Some(&path)).unwrap();
-    let run = Run::new(&configuration, None, QueryScope::default(), "UTC".into());
+    let mut run = Run::new(&configuration, None, QueryScope::default(), "UTC".into());
+    let (progress, snapshots) = crate::core::questions::progress::Progress::channel();
+    run.progress = progress;
     let mut steps: Vec<Step> = (0..6)
         .map(|index| Step {
             id: format!("step{index}"),
@@ -67,14 +69,26 @@ async fn ready_lookups_overlap_and_a_free_slot_starts_work_before_the_wave_finis
     let mut plan = plan("[]");
     plan.steps = steps;
     plan.validate().unwrap();
+    run.progress.plan(&plan);
     let ask = ask(&plan);
     let mut ran = Ran::default();
     let drive = async {
+        use crate::core::questions::progress::State;
         let mut held = Vec::new();
         // The shared analytics client admits two HTTP requests at once.
         for _ in 0..2 {
             held.push(next(&mut arrivals).await);
         }
+        let current = snapshots.borrow().clone();
+        assert!(
+            current
+                .steps
+                .iter()
+                .filter(|step| step.state == State::Running)
+                .count()
+                >= 2
+        );
+        assert_eq!(current.steps.last().unwrap().state, State::Queued);
         held.pop().unwrap().send(()).unwrap();
         // Keep the first request blocked through all remaining arrivals. A
         // four-step wave cannot start the fifth; a serial runner cannot even
@@ -96,6 +110,12 @@ async fn ready_lookups_overlap_and_a_free_slot_starts_work_before_the_wave_finis
     .expect("all six unique queries finish without retrying the duplicate");
     assert_eq!(ran.steps.len(), 7);
     assert!(ran.steps.iter().all(|step| step.state == StepState::Done));
+    assert!(snapshots.borrow().steps.iter().all(|step| {
+        step.state
+            == crate::core::questions::progress::State::Finished {
+                result: StepState::Done,
+            }
+    }));
     assert!(
         arrivals.try_recv().is_err(),
         "the duplicate must not make another request"

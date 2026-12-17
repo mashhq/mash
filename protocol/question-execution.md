@@ -52,6 +52,17 @@ because they perform no relevance tests; searches retain their three phase
 shares. Rust tests check selection failures, narrowing and overlapping chapter
 retrieval; the TLA ceiling does not establish those content properties.
 
+Question progress is a bounded latest-state watch channel, shared by Run
+forks. Each snapshot replaces the previous one, including its answer parts:
+a slow reader cannot lose a reset while retaining an earlier draft. The
+optional `answer_with_progress` path streams the reduce through the same
+Meter and single-correction exchange. `citing/streaming.rs` parses complete
+parts from a bounded JSON prefix and runs the normal citation and numeric
+checks before publishing them. An invalid prefix, correction or failed
+request clears the parts. The complete response remains authoritative and
+must pass the full draft check. These properties are tested in Rust, outside
+the TLA model; the model does not certify streaming content or UI behavior.
+
 `QuestionExecutionNoHolds` deliberately omits outstanding reservations from
 admission and must violate `WithinBudget`. `QuestionExecutionNoInputs` starts
 a dependent job before its inputs finish and must violate `InputsFinished`.

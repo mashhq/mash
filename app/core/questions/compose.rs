@@ -14,6 +14,9 @@ use crate::AppError;
 use serde::Serialize;
 use std::collections::BTreeMap;
 
+#[cfg(test)]
+mod tests;
+
 /// Items of a step that is not read in full, sent for citing.
 const SAMPLE_ITEMS: usize = 40;
 /// Items sent in all.
@@ -237,15 +240,25 @@ pub(super) async fn write(
         max_response: 1024 * 1024,
     };
     let steps = &ran.steps;
-    let written = crate::model::exchange(
-        &model.reading_endpoint(run.reasons),
-        limits,
-        (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
-        input,
-        |draft: Draft| citing::check(draft, question, steps),
-        Some(run.purse.meter(Phase::Reduce)),
-    )
-    .await;
+    let endpoint = model.reading_endpoint(run.reasons);
+    let prompt = (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>());
+    let check = |draft: Draft| citing::check(draft, question, steps);
+    let meter = Some(run.purse.meter(Phase::Reduce));
+    let written = if run.progress.enabled() {
+        let mut reading = citing::streaming::Reading::new(question, steps, &run.progress);
+        crate::model::exchange_with_progress(
+            &endpoint,
+            limits,
+            prompt,
+            input,
+            check,
+            meter,
+            &mut |delta| reading.observe(delta),
+        )
+        .await
+    } else {
+        crate::model::exchange(&endpoint, limits, prompt, input, check, meter).await
+    };
     let written = match written {
         Ok(written) => written,
         Err(failed) if super::purse::unsent(&failed) => return Err(over_budget()),

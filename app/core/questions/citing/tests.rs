@@ -5,7 +5,7 @@ use crate::core::questions::{
     steps,
 };
 
-fn evidence() -> StepResult {
+pub(in crate::core::questions) fn evidence() -> StepResult {
     let mut found = steps::begun(&Step {
         id: "notes".into(),
         need: "a saved fact".into(),
