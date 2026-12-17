@@ -2,8 +2,11 @@
 //! what annotation asks of the configured service.
 use super::{Message, Used};
 use crate::{AppError, config::Reasoning};
-use rig_core::completion::{AssistantContent, CompletionRequest, FinishReason};
+use rig_core::completion::{AssistantContent, CompletionRequest, CompletionResponse, FinishReason};
 use std::time::Duration;
+
+mod streaming;
+pub use streaming::streamed;
 
 /// Why a request failed whose reply was cut off before any of it was
 /// written: the model spent its whole allowance reasoning.
@@ -122,9 +125,34 @@ async fn structured_inner(
     let accounting = transport.accounting.clone();
     let model =
         super::completion::model(endpoint.base_url, endpoint.token, endpoint.model, transport);
+    let response = model
+        .call(request(endpoint, messages, schema, limits, false).map_err(unanswered)?)
+        .await
+        .map_err(|error| failed(&error))?;
+    let accounting = accounting
+        .lock()
+        .ok()
+        .and_then(|kept| *kept)
+        .unwrap_or_default();
+    completed(&response, accounting)
+}
+
+fn request(
+    endpoint: &Endpoint<'_>,
+    messages: &[Message],
+    schema: schemars::Schema,
+    limits: Limits,
+    streaming: bool,
+) -> Result<CompletionRequest, AppError> {
     let openrouter = super::completion::is_openrouter(endpoint.base_url);
     let mut additional = endpoint.reasoning.fields(openrouter);
-    additional.insert("stream".to_owned(), false.into());
+    additional.insert("stream".to_owned(), streaming.into());
+    if streaming {
+        additional.insert(
+            "stream_options".to_owned(),
+            serde_json::json!({"include_usage":true}),
+        );
+    }
     if openrouter {
         additional.insert(
             "provider".to_owned(),
@@ -135,37 +163,43 @@ async fn structured_inner(
         .max_tokens(u64::from(limits.max_tokens))
         .output_schema(schema)
         .additional_params(serde_json::Value::Object(additional));
-    request.chat_history = super::completion::history(messages).map_err(unanswered)?;
-    let response = model.call(request).await.map_err(|error| {
-        let said = |failure, text: &str| (failure, AppError::configuration(text), None);
-        match error.provider_response_status().map(|status| status.as_u16()) {
-            Some(402) => said(
-                Failure::Credit,
-                "The model service needs more credits. Nothing was kept, and it was not retried.",
-            ),
-            Some(401 | 403) => said(
-                Failure::Refused,
-                "The model service refused the key. Nothing was kept, and it was not retried.",
-            ),
-            Some(400 | 404 | 422) => said(
-                Failure::Unsupported,
-                "The model service refused the request. It must support strict JSON Schema output for the configured model. Nothing was kept, and it was not retried.",
-            ),
-            Some(429) => said(
-                Failure::Limited,
-                "The model service is limiting requests. Nothing was kept, and it was not retried.",
-            ),
-            _ => said(
-                Failure::Unanswered,
-                "The model request failed. It was not retried.",
-            ),
-        }
-    })?;
-    let accounting = accounting
-        .lock()
-        .ok()
-        .and_then(|kept| *kept)
-        .unwrap_or_default();
+    request.chat_history = super::completion::history(messages)?;
+    Ok(request)
+}
+
+fn failed(error: &rig_core::error::ProviderError) -> (Failure, AppError, Option<Box<Used>>) {
+    let said = |failure, text: &str| (failure, AppError::configuration(text), None);
+    match error
+        .provider_response_status()
+        .map(|status| status.as_u16())
+    {
+        Some(402) => said(
+            Failure::Credit,
+            "The model service needs more credits. Nothing was kept, and it was not retried.",
+        ),
+        Some(401 | 403) => said(
+            Failure::Refused,
+            "The model service refused the key. Nothing was kept, and it was not retried.",
+        ),
+        Some(400 | 404 | 422) => said(
+            Failure::Unsupported,
+            "The model service refused the request. It must support strict JSON Schema output for the configured model. Nothing was kept, and it was not retried.",
+        ),
+        Some(429) => said(
+            Failure::Limited,
+            "The model service is limiting requests. Nothing was kept, and it was not retried.",
+        ),
+        _ => said(
+            Failure::Unanswered,
+            "The model request failed. It was not retried.",
+        ),
+    }
+}
+
+fn completed(
+    response: &CompletionResponse,
+    accounting: super::Accounting,
+) -> Result<Reply, (Failure, AppError, Option<Box<Used>>)> {
     if response.finish_reason() == Some(FinishReason::Length) {
         // A reply with no text was cut off while the model still reasoned.
         let reasoning = AssistantContent::concat_text(&response.choice)

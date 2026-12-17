@@ -25,9 +25,12 @@ mod structured;
 mod transport;
 mod wire;
 
-pub use checked::{Used, Written, exchange};
+pub use checked::{Observe, Used, Written, exchange, exchange_with_progress};
 pub use client::CLIENT;
 pub use completion::{section, stream, text};
-pub use structured::{Endpoint, Failed, Failure, Limits, REASONED_OUT, Reply, structured};
+pub use structured::{
+    Endpoint, Failed, Failure, Limits, REASONED_OUT, Reply, streamed as structured_stream,
+    structured,
+};
 pub use transport::{Accounting, Reported, reported};
 pub use wire::{Call, Completion, Definition, Function, Message, Tool};

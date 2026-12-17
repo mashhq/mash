@@ -8,6 +8,13 @@ use super::spend::{self, Meter, Spent, Worst};
 use super::{Accounting, Endpoint, Failed, Failure, Limits, Message, Reply, structured};
 use serde::de::DeserializeOwned;
 
+#[cfg(test)]
+mod stream_tests;
+
+/// Raw structured-output deltas. None starts/replaces a draft or clears a
+/// failed exchange. Consumers must check complete parts before rendering.
+pub type Observe<'a> = dyn FnMut(Option<&str>) + Send + 'a;
+
 /// What one exchange came to: what passed the checks, or why it did not
 /// after one correction; and the tokens the service reported.
 pub struct Written<T> {
@@ -48,6 +55,7 @@ async fn metered(
     schema: &schemars::Schema,
     limits: Limits,
     meter: Option<&Meter>,
+    observe: &mut Option<&mut Observe<'_>>,
 ) -> Result<Reply, Failed> {
     let ticket = match meter {
         Some(meter) => {
@@ -68,7 +76,15 @@ async fn metered(
         }
         None => None,
     };
-    let reply = structured(endpoint, messages, schema.clone(), limits).await;
+    let reply = if let Some(observe) = observe.as_mut() {
+        observe(None);
+        crate::structured_stream(endpoint, messages, schema.clone(), limits, &mut |text| {
+            observe(Some(text));
+        })
+        .await
+    } else {
+        structured(endpoint, messages, schema.clone(), limits).await
+    };
     if let Some(ticket) = ticket {
         let used = match &reply {
             Ok(reply) => Some(Used::of(reply)),
@@ -91,11 +107,60 @@ pub async fn exchange<D: DeserializeOwned, T>(
     check: impl Fn(D) -> Result<T, String>,
     meter: Option<&Meter>,
 ) -> Result<Written<T>, Failed> {
+    exchange_inner(
+        endpoint,
+        limits,
+        (instructions, schema),
+        input,
+        check,
+        meter,
+        None,
+    )
+    .await
+}
+
+/// The same checked, metered exchange with live structured text. A rejected
+/// first draft is cleared before the single correction, and an unsuccessful
+/// exchange clears any partial output before returning.
+pub async fn exchange_with_progress<D: DeserializeOwned, T>(
+    endpoint: &Endpoint<'_>,
+    limits: Limits,
+    prompt: (&str, schemars::Schema),
+    input: String,
+    check: impl Fn(D) -> Result<T, String>,
+    meter: Option<&Meter>,
+    observe: &mut Observe<'_>,
+) -> Result<Written<T>, Failed> {
+    let result = exchange_inner(
+        endpoint,
+        limits,
+        prompt,
+        input,
+        check,
+        meter,
+        Some(&mut *observe),
+    )
+    .await;
+    if !result.as_ref().is_ok_and(|written| written.outcome.is_ok()) {
+        observe(None);
+    }
+    result
+}
+
+async fn exchange_inner<D: DeserializeOwned, T>(
+    endpoint: &Endpoint<'_>,
+    limits: Limits,
+    (instructions, schema): (&str, schemars::Schema),
+    input: String,
+    check: impl Fn(D) -> Result<T, String>,
+    meter: Option<&Meter>,
+    mut observe: Option<&mut Observe<'_>>,
+) -> Result<Written<T>, Failed> {
     let mut messages = vec![
         Message::text("system", instructions.to_owned()),
         Message::text("user", input),
     ];
-    let reply = metered(endpoint, &messages, &schema, limits, meter).await?;
+    let reply = metered(endpoint, &messages, &schema, limits, meter, &mut observe).await?;
     let mut written = Written {
         outcome: Err(String::new()),
         input_tokens: reply.input_tokens,
@@ -117,7 +182,7 @@ pub async fn exchange<D: DeserializeOwned, T>(
             "Mash rejected these fields. Return the whole corrected JSON object only:\n{problems}"
         ),
     ));
-    let corrected = metered(endpoint, &messages, &schema, limits, meter).await?;
+    let corrected = metered(endpoint, &messages, &schema, limits, meter, &mut observe).await?;
     written.requests = 2;
     written.used.push(Used::of(&corrected));
     written.input_tokens = sum(written.input_tokens, corrected.input_tokens);
