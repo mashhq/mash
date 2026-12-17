@@ -206,6 +206,9 @@ pub(super) async fn write(
         ran.unrecorded.push(NOTHING_FOUND.into());
         return Ok(Vec::new());
     }
+    let Some(_slot) = run.model_slot().await else {
+        return Ok(Vec::new());
+    };
     let input = serde_json::to_string(&evidence(question, &ran.steps, &ran.unrecorded))
         .map_err(|_| AppError::internal("encode the question's evidence"))?;
     let likely = (input.len() + OVERHEAD) as u64 / CHARACTERS_PER_TOKEN
@@ -213,11 +216,11 @@ pub(super) async fn write(
             .calibration
             .reply(super::estimate::REDUCE_REPLY)
             .min(u64::from(REPLY));
-    if !run.purse.admits(likely, true) {
+    let Some(_reservation) = run.purse.reserve(likely, true) else {
         // Stopped at the estimate plus the margin: the steps' findings
         // stand without a written answer.
         return Ok(Vec::new());
-    }
+    };
     let over_budget = || {
         AppError::configuration("The answer would pass the approved budget; nothing more was sent.")
     };

@@ -6,6 +6,10 @@ configured finite model, checking safety and, where stated, progress after
 failures stop. These are manually maintained abstractions, not generated Rust
 specifications or proofs of the backing services.
 
+`QuestionExecution` checks a question's dependency-ready execution and shared
+budget reservations. Its source mapping, abstractions and deliberate
+counterexamples are in [Question execution](question-execution.md).
+
 `AnalyticsAuthorization` checks PostgreSQL analytical reader sessions, including
 transaction identity, deadlines, cancellation and delayed cleanup. Its source
 mapping, assumptions and expected counterexamples are documented in

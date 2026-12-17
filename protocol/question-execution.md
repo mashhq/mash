@@ -1,0 +1,44 @@
+# Question execution
+
+`QuestionExecution` checks four bounded jobs: two independent steps, one that
+reads the first, and a final reduce that reads the second and third. Two jobs
+may run together. Each holds two abstract tokens before sending; a successful
+reply charges one or two. The budget is five, with one token reserved for the
+reduce during earlier admissions.
+
+`Start` maps to the dependency check and bounded admission in
+`app/core/questions/execution.rs`, and to the estimate reservation in
+`app/core/questions/purse/reservation.rs`. The estimate mutex is acquired
+before reading settled Meter usage, and held until the new likely reservation
+is recorded. `Finish` separates the awaited request from settlement and
+reservation release: the Meter settles first, then the likely hold drops.
+The implementation briefly counts both during that interval; treating them
+as one atomic replacement is conservative for admission. Cloned Run contexts
+share the meters and estimate state rather than copying budgets.
+
+`Fail` prevents new jobs while admitted siblings finish. The shared admission
+gate in `app/core/questions/run/admission.rs` bounds requests across steps and
+nested batches, checks the stop before and after waiting, and keeps each
+permit through the admitted exchange and its one possible correction.
+The model charges
+the whole reservation for an ambiguous failed response. Rust may have no
+reported charge for that response, and must not interpret that as a free
+retry. `Cancel` abstracts stopping admissions, not durable recovery. A dropped
+question is never resumed automatically. `Skip` includes an unavailable input
+and a refused budget. The model checks no retries, completed inputs, bounded
+concurrency and reserved plus spent usage within the ceiling.
+
+The model uses a common upper bound for cost. Rust separately reserves worst
+case on `mash-llm`'s Meter and likely use against a calibrated estimate; actual
+use may exceed the likely estimate and stop later work. The modeled ceiling
+is the worst-case bound, not a claim that calibrated predictions are exact.
+It omits lookup contents, phase allocation, pricing, citation validation,
+duplicate-method caching and UI events. It establishes bounded safety only,
+not network liveness or a proof of the Rust implementation. Nested model
+requests must obey the same reservations; focused Rust tests cover the
+concrete holds and failure paths.
+
+`QuestionExecutionNoHolds` deliberately omits outstanding reservations from
+admission and must violate `WithinBudget`. `QuestionExecutionNoInputs` starts
+a dependent job before its inputs finish and must violate `InputsFinished`.
+Both run with the positive model through `just protocol-check`.

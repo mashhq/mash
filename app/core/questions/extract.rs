@@ -157,14 +157,17 @@ pub(super) async fn map(
     let Some(model) = run.model else {
         return Ok((Vec::new(), (0, 0)));
     };
+    let Some(_slot) = run.model_slot().await else {
+        return Ok((Vec::new(), (0, 0)));
+    };
     let likely = characters(batch) as u64 / CHARACTERS_PER_TOKEN
         + run
             .calibration
             .reply(super::estimate::EXTRACT_REPLY)
             .min(u64::from(REPLY));
-    if !run.purse.admits(likely, false) {
+    let Some(_reservation) = run.purse.reserve(likely, false) else {
         return Ok((Vec::new(), (0, 0)));
-    }
+    };
     if !run
         .purse
         .has_room(phase, tokens(characters(batch), REPLY) * 2)
@@ -205,13 +208,19 @@ pub(super) async fn map(
     let written = match written {
         Ok(written) => written,
         Err(failed) if super::purse::unsent(&failed) => return Ok((Vec::new(), (0, 0))),
-        Err(failed) => return Err(failed.error),
+        Err(failed) => {
+            run.stop_model();
+            return Err(failed.error);
+        }
     };
     let used = (
         written.input_tokens.unwrap_or(0),
         written.output_tokens.unwrap_or(0),
     );
-    let drafted = written.outcome.map_err(AppError::configuration)?;
+    let drafted = written.outcome.map_err(|problem| {
+        run.stop_model();
+        AppError::configuration(problem)
+    })?;
     let mut claims = Vec::new();
     for (statement, cites) in drafted {
         let first = batch.iter().find(|item| cites.contains(&item.handle));

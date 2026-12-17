@@ -10,6 +10,10 @@
 //! estimate plus the margin.
 use crate::model::Failed;
 use crate::model::spend::{Limit, Meter, Spent, Worst};
+use std::sync::{Arc, Mutex};
+
+mod reservation;
+use reservation::{Estimate, Reservation};
 
 pub(super) use crate::model::spend::CHARACTERS_PER_TOKEN;
 
@@ -47,16 +51,13 @@ impl Phase {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub(super) struct Purse {
     /// One meter for the whole ceiling, or one for each phase's share.
-    meters: Vec<Meter>,
+    meters: Vec<Arc<Meter>>,
     /// The likely estimate plus the margin, and the reduce's likely share
     /// of it, held back from the steps before it.
-    cap: Option<u64>,
-    held: u64,
-    /// Whether the work stopped at its estimate plus the margin.
-    pub(super) over_estimate: bool,
+    estimate: Arc<Estimate>,
 }
 
 impl Default for Purse {
@@ -66,8 +67,8 @@ impl Default for Purse {
     }
 }
 
-fn tokens_meter(limit: u64) -> Meter {
-    Meter::new(None, vec![Limit::Tokens(limit)])
+fn tokens_meter(limit: u64) -> Arc<Meter> {
+    Arc::new(Meter::new(None, vec![Limit::Tokens(limit)]))
 }
 
 impl Purse {
@@ -75,9 +76,7 @@ impl Purse {
     pub(super) fn priced(ceiling: u64) -> Self {
         Self {
             meters: vec![tokens_meter(ceiling)],
-            cap: None,
-            held: 0,
-            over_estimate: false,
+            estimate: Arc::new(Estimate::default()),
         }
     }
 
@@ -92,9 +91,12 @@ impl Purse {
     }
 
     /// This purse, also capped at `cap` with `held` kept for the reduce.
-    pub(super) const fn capped(mut self, cap: u64, held: u64) -> Self {
-        self.cap = Some(cap);
-        self.held = held;
+    pub(super) fn capped(mut self, cap: u64, held: u64) -> Self {
+        self.estimate = Arc::new(Estimate {
+            cap: Some(cap),
+            reduce: held,
+            tally: Mutex::default(),
+        });
         self
     }
 
@@ -117,20 +119,14 @@ impl Purse {
         spent
     }
 
-    /// Whether a request likely to use `likely` tokens may be sent: what
-    /// was spent, it, and unless it is the reduce what the reduce likely
-    /// needs, within the cap. One that may not marks the spend as stopped
-    /// at its estimate.
-    pub(super) fn admits(&mut self, likely: u64, reduce: bool) -> bool {
-        let Some(cap) = self.cap else {
-            return true;
-        };
-        let spent = self.spent();
-        let spent = spent.input_tokens + spent.output_tokens;
-        let held = if reduce { 0 } else { self.held };
-        let fits = spent + likely + held <= cap;
-        self.over_estimate |= !fits;
-        fits
+    /// Hold a request's likely use until its exchange (including a possible
+    /// correction) finishes. Cloned purses share this hold and all meters.
+    pub(super) fn reserve(&self, likely: u64, reduce: bool) -> Option<Reservation> {
+        self.estimate.reserve(likely, reduce, || self.spent())
+    }
+
+    pub(super) fn over_estimate(&self) -> bool {
+        self.estimate.over()
     }
 
     /// Whether `phase` has room for requests of at most `tokens` in all.
@@ -187,18 +183,37 @@ mod tests {
 
     #[test]
     fn work_on_its_estimate_stops_at_the_margin_keeping_room_for_the_answer() {
-        let mut purse = Purse::priced(100_000).capped(12_000, 3_000);
-        assert!(purse.admits(4_000, false));
+        let purse = Purse::priced(100_000).capped(12_000, 3_000);
+        assert!(purse.reserve(4_000, false).is_some());
         assert!(send(&purse, Phase::Read, 8_000, 4_500, 1_500));
         // 6,000 spent: another 4,000 would leave no room for the answer.
-        assert!(!purse.admits(4_000, false));
-        assert!(purse.over_estimate);
+        assert!(purse.reserve(4_000, false).is_none());
+        assert!(purse.over_estimate());
         // The answer itself still fits.
-        assert!(purse.admits(3_000, true));
-        assert!(!purse.admits(6_500, true));
+        assert!(purse.reserve(3_000, true).is_some());
+        assert!(purse.reserve(6_500, true).is_none());
         // Without a cap, an approved budget is the only limit.
-        let mut approved = Purse::phased(10_000);
-        assert!(approved.admits(1_000_000, false));
-        assert!(!approved.over_estimate);
+        let approved = Purse::phased(10_000);
+        assert!(approved.reserve(1_000_000, false).is_some());
+        assert!(!approved.over_estimate());
+    }
+
+    #[test]
+    fn concurrent_exchanges_share_likely_holds_and_actual_spend() {
+        let purse = Purse::priced(100_000).capped(12_000, 3_000);
+        let sibling = purse.clone();
+        let first = purse.reserve(4_000, false).unwrap();
+        let second = sibling.reserve(4_000, false).unwrap();
+        assert!(purse.reserve(2_000, false).is_none());
+        assert!(sibling.over_estimate());
+        assert!(send(&sibling, Phase::Read, 8_000, 3_000, 500));
+        drop(second);
+        assert_eq!(purse.spent().requests, 1);
+        // The outstanding hold still protects the first request. Releasing
+        // it does not erase the actual spend or the refusal of new steps.
+        assert!(purse.reserve(5_000, true).is_none());
+        drop(first);
+        assert!(purse.reserve(5_000, true).is_some());
+        assert!(purse.reserve(1, false).is_none());
     }
 }

@@ -5,6 +5,7 @@
 //! one failed model request stops the model work with what it has.
 use super::answer::{AnnotateOffer, Budget, Item, StepResult, StepState};
 use super::estimate::{self, Tokens};
+use super::execution::{self, Pass};
 use super::lookups::{self, Found};
 use super::patterns::{self, Kind};
 use super::plan::{Keep, Method, Plan, Step};
@@ -16,6 +17,7 @@ use std::collections::BTreeSet;
 use std::time::Instant;
 
 /// What the steps came to, before the answer is written.
+#[derive(Default)]
 pub(super) struct Ran {
     pub steps: Vec<StepResult>,
     pub coverage: Vec<FieldCoverage>,
@@ -40,34 +42,10 @@ pub(super) struct Ask<'b> {
     pub planning: Tokens,
 }
 
-#[expect(
-    clippy::too_many_lines,
-    reason = "the cheap steps, then pricing and approval, then the model work, in order"
-)]
 pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
-    let mut ran = Ran {
-        steps: Vec::new(),
-        coverage: Vec::new(),
-        revision: None,
-        unrecorded: Vec::new(),
-        pending: None,
-        annotate: None,
-        estimate: None,
-    };
+    let mut ran = Ran::default();
     let steps = &ask.plan.steps;
-    for step in steps
-        .iter()
-        .filter(|step| step.method.rung() <= 2 || step.method.rung() == 5)
-    {
-        let started = Instant::now();
-        let mut result = begun(step);
-        if let Err(error) = cheap(run, step, &mut ran, &mut result).await {
-            result.state = StepState::Failed;
-            result.reason = Some(error.error.message);
-        }
-        finish(&mut result, started);
-        ran.steps.push(result);
-    }
+    execution::run(run, ask, &mut ran, Pass::Lookups).await;
     let costly: Vec<&Step> = steps
         .iter()
         .filter(|step| matches!(step.method.rung(), 3 | 4))
@@ -134,29 +112,12 @@ pub(super) async fn run(run: &mut Run<'_>, ask: &Ask<'_>) -> Ran {
         let (cap, held) = estimated(&mut ran, run, None);
         run.purse = Purse::priced(ceiling).capped(cap, held);
     }
-    let mut stopped = false;
-    for step in costly {
-        if ran.steps.iter().any(|done| done.id == step.id) {
-            continue;
-        }
-        let started = Instant::now();
-        let mut result = begun(step);
-        if stopped {
-            result.state = StepState::Skipped;
-            result.reason = Some("An earlier model request failed; nothing was retried.".into());
-        } else if let Err(error) = costly_step(run, ask, step, &mut ran, &mut result).await {
-            result.state = StepState::Failed;
-            result.reason = Some(error.error.message);
-            stopped = run.model.is_some();
-        }
-        finish(&mut result, started);
-        ran.steps.push(result);
-    }
+    execution::run(run, ask, &mut ran, Pass::Model).await;
     order(&mut ran.steps, steps);
     ran
 }
 
-fn finish(result: &mut StepResult, started: Instant) {
+pub(super) fn finish(result: &mut StepResult, started: Instant) {
     result.chats = distinct_chats(&result.items);
     result.elapsed_ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
 }
@@ -206,7 +167,7 @@ pub(super) fn chats_of(done: &[StepResult], id: Option<&String>) -> Option<Vec<C
         .map(|step| chats(&step.items))
 }
 
-async fn cheap(
+pub(super) async fn cheap(
     run: &mut Run<'_>,
     step: &Step,
     ran: &mut Ran,
@@ -286,7 +247,7 @@ async fn cheap(
     Ok(())
 }
 
-async fn costly_step(
+pub(super) async fn costly_step(
     run: &mut Run<'_>,
     ask: &Ask<'_>,
     step: &Step,

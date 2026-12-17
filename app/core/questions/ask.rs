@@ -166,7 +166,7 @@ async fn carried_out(
     spend.input_tokens += purse.input_tokens;
     spend.output_tokens += purse.output_tokens;
     spend.requests += u32::try_from(purse.requests).unwrap_or(u32::MAX);
-    spend.over_estimate = run.purse.over_estimate;
+    spend.over_estimate = run.purse.over_estimate();
     // What the service charged where it says so, else listed prices.
     let mut spent = run.planning;
     spent.add(purse);

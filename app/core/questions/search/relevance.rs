@@ -64,6 +64,9 @@ pub(super) async fn test(
     let Some(model) = run.model else {
         return Ok(None);
     };
+    let Some(_slot) = run.model_slot().await else {
+        return Ok(None);
+    };
     if !run.purse.has_room(Phase::Test, price(batch.len())) {
         return Ok(None);
     }
@@ -96,11 +99,15 @@ pub(super) async fn test(
     let written = match written {
         Ok(written) => written,
         Err(failed) if super::super::purse::unsent(&failed) => return Ok(None),
-        Err(failed) => return Err(failed.error),
+        Err(failed) => {
+            run.stop_model();
+            return Err(failed.error);
+        }
     };
-    Ok(Some(
-        written.outcome.unwrap_or_else(|_| vec![false; batch.len()]),
-    ))
+    written.outcome.map(Some).map_err(|problem| {
+        run.stop_model();
+        AppError::configuration(problem)
+    })
 }
 
 /// One verdict per part, a yes citing a line of its text.

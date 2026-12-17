@@ -7,6 +7,12 @@ use crate::AppError;
 use crate::analytics::{ChatRef, FieldCoverage, QueryScope, ResultSet, Scalar};
 use crate::config::ResolvedConfig;
 use std::collections::{BTreeMap, BTreeSet};
+use std::sync::{
+    Arc,
+    atomic::{AtomicU32, Ordering},
+};
+
+mod admission;
 
 /// Characters of an item's text, and of its quote.
 const ITEM_TEXT: usize = 600;
@@ -31,8 +37,9 @@ pub(crate) struct Run<'a> {
     /// Whether the service lists the reading model as taking a reasoning
     /// parameter; unknown when it does not say.
     pub reasons: Option<bool>,
-    items: u32,
-    figures: u32,
+    items: Arc<AtomicU32>,
+    figures: Arc<AtomicU32>,
+    model_work: Arc<admission::Work>,
     pub(super) output: crate::redaction::Policy,
 }
 
@@ -53,16 +60,45 @@ impl<'a> Run<'a> {
             planning: crate::model::spend::Spent::default(),
             calibration: super::estimate::Calibration::default(),
             reasons: None,
-            items: 0,
-            figures: 0,
+            items: Arc::default(),
+            figures: Arc::default(),
+            model_work: Arc::default(),
             output: configuration.redaction.output(),
         }
     }
 
+    /// An independent step's context, sharing the question's evidence handles
+    /// and spending limits. No fork gets a new budget.
+    pub(super) fn fork(&self) -> Self {
+        Self {
+            configuration: self.configuration,
+            nodes: self.nodes.clone(),
+            scope: self.scope.clone(),
+            time_zone: self.time_zone.clone(),
+            model: self.model,
+            purse: self.purse.clone(),
+            planning: self.planning,
+            calibration: self.calibration,
+            reasons: self.reasons,
+            items: Arc::clone(&self.items),
+            figures: Arc::clone(&self.figures),
+            model_work: Arc::clone(&self.model_work),
+            output: self.configuration.redaction.output(),
+        }
+    }
+
+    pub(super) async fn model_slot(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.model_work.admit().await
+    }
+
+    pub(super) fn stop_model(&self) {
+        self.model_work.stop();
+    }
+
     /// The item with its handle, its text masked and cut short.
     pub(super) fn item(&mut self, mut item: Item) -> Item {
-        self.items += 1;
-        item.handle = format!("e{}", self.items);
+        let next = self.items.fetch_add(1, Ordering::Relaxed) + 1;
+        item.handle = format!("e{next}");
         item.text = clip(&self.output.text(&item.text), ITEM_TEXT);
         item.quote = item
             .quote
@@ -72,9 +108,9 @@ impl<'a> Run<'a> {
     }
 
     pub(super) fn figure(&mut self, label: &str, value: f64, unit: &str) -> Figure {
-        self.figures += 1;
+        let next = self.figures.fetch_add(1, Ordering::Relaxed) + 1;
         Figure {
-            handle: format!("f{}", self.figures),
+            handle: format!("f{next}"),
             label: clip(&self.output.text(label), 300),
             value,
             unit: unit.to_owned(),

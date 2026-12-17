@@ -21,6 +21,7 @@ mod citing;
 mod compose;
 mod estimate;
 pub mod examples;
+mod execution;
 mod extract;
 mod glossary;
 pub mod header;
