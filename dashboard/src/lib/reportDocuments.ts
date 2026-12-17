@@ -1,5 +1,7 @@
 // Full reports compose prose and charts. Reads and layout edits never generate text.
 import { insightRequest } from "./insights";
+import type { QuestionProgress } from "./questionProgress";
+import { reportQuestionStream } from "./reportQuestionStream";
 import type { Changed, Sent, Wire, WritePath } from "./routes";
 import { serviceRequestId } from "./services.svelte";
 
@@ -264,11 +266,14 @@ export function changeQuestionPeriod(
 export async function answerQuestion(
   page: ReportPage,
   sectionId: string,
-  options: { approved?: string; alternative?: number } = {},
+  options: {
+    approved?: string;
+    alternative?: number;
+    signal: AbortSignal;
+    progress: (value: QuestionProgress) => void;
+  },
 ): Promise<ReportQuestion> {
-  return (await insightRequest(
-    "documents/question",
-    new AbortController().signal,
+  return reportQuestionStream(
     {
       id: page.prepared.report.id,
       expected_revision: page.prepared.report.revision,
@@ -278,9 +283,9 @@ export async function answerQuestion(
       approved: options.approved ?? null,
       alternative: options.alternative ?? null,
     },
-    "POST",
-    360_000,
-  )) as ReportQuestion;
+    options.signal,
+    options.progress,
+  );
 }
 
 /** Save the question's method, never its answer. */

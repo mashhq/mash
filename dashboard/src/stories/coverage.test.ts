@@ -63,6 +63,7 @@ const blocks = [
   "QuestionAnswer",
   "QuestionHeader",
   "QuestionProgress",
+  "ReportQuestion",
   "MashyProgress",
   "GraphCanvas",
   "GraphPanel",

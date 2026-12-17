@@ -360,18 +360,32 @@ function projectChanged(sent: Sent<"/api/projects/change">): Reply {
 export const transport: Transport = (path, init) => {
   const url = new URL(path, "http://demo.invalid");
   const sent = typeof init.body === "string" ? JSON.parse(init.body) : null;
+  const streaming =
+    init.method === "POST" && url.pathname === "/api/insights/documents/question/stream";
   const answer =
     init.method === "POST" && url.pathname === "/api/records/review"
       ? reviewed(sent)
       : init.method === "POST" && url.pathname === "/api/projects/change"
         ? projectChanged(sent)
         : init.method === "POST" && url.pathname.startsWith("/api/insights/")
-          ? insightDemo(url.pathname, sent, Date.now())
+          ? insightDemo(
+              streaming ? "/api/insights/documents/question" : url.pathname,
+              sent,
+              Date.now(),
+            )
           : respond(path, init.method ?? "GET", Date.now());
   return Promise.resolve(
-    new Response(JSON.stringify(answer.body), {
-      status: answer.status,
-      headers: { "Content-Type": "application/json" },
-    }),
+    new Response(
+      streaming && answer.status === 200
+        ? `data: ${JSON.stringify({ type: "done", answered: answer.body })}\n\n`
+        : JSON.stringify(answer.body),
+      {
+        status: answer.status,
+        headers: {
+          "Content-Type":
+            streaming && answer.status === 200 ? "text/event-stream" : "application/json",
+        },
+      },
+    ),
   );
 };

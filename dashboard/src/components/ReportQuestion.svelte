@@ -1,6 +1,7 @@
 <script lang="ts">
 import { useQueryClient } from "@tanstack/svelte-query";
-import { untrack } from "svelte";
+import { onDestroy, untrack } from "svelte";
+import type { QuestionProgress as Progress } from "../lib/questionProgress";
 import {
   type QuestionAnswer as Answer,
   answerQuestion,
@@ -10,6 +11,7 @@ import {
   saveQuestion,
 } from "../lib/reportDocuments";
 import QuestionAnswer from "./QuestionAnswer.svelte";
+import QuestionProgress from "./QuestionProgress.svelte";
 
 // A report's own-question section. Answers are never kept: pressing
 // Answer runs the section's method (written and kept in the report the
@@ -35,23 +37,42 @@ let working = $state(false);
 let refused = $state("");
 let saved = $state(false);
 let noted = $state(false);
+let progress = $state<Progress | null>(null);
+let controller: AbortController | undefined;
+onDestroy(() => controller?.abort());
 
 async function ask(options: { approved?: string; alternative?: number } = {}): Promise<void> {
   if (working) return;
   working = true;
   refused = "";
+  const request = new AbortController();
+  controller = request;
+  progress = { phase: "planning", interpretation: "", steps: [], parts: [] };
+  const answerKey = key;
   try {
-    const found = await answerQuestion(page, section.id, options);
+    const found = await answerQuestion(page, section.id, {
+      ...options,
+      signal: request.signal,
+      progress: (value) => {
+        progress = value;
+      },
+    });
     answer = found.answer;
-    client.setQueryData(key, found.answer);
+    client.setQueryData(answerKey, found.answer);
     saved = false;
     noted = false;
     // The plan was kept in the report: read its new revision.
     if (found.revision !== page.prepared.report.revision)
       await client.invalidateQueries({ queryKey: ["insights", "report-documents"] });
   } catch (error) {
-    refused = error instanceof Error ? error.message : "The question could not be answered.";
+    refused = request.signal.aborted
+      ? "Stopped."
+      : error instanceof Error
+        ? error.message
+        : "The question could not be answered.";
   } finally {
+    progress = null;
+    controller = undefined;
     working = false;
   }
 }
@@ -80,7 +101,9 @@ async function wrong(): Promise<void> {
 <section class="question" aria-label={section.question}>
   <h2>{section.question}</h2>
   <p class="muted">{section.period === "all_history" ? "All history · Report filters apply" : "Report period"}</p>
-  {#if answer}
+  {#if progress}
+    <QuestionProgress {progress} />
+  {:else if answer}
     <QuestionAnswer
       {answer}
       busy={working}
@@ -94,9 +117,9 @@ async function wrong(): Promise<void> {
   {:else}
     <p class="muted">Answers come from stored notes and counts first; a model reads chats only after you approve a budget. Answers are not kept: each press reads history as it is.</p>
   {/if}
-  {#if working}<p role="status" class="muted">Answering… This can take a minute; you can keep reading.</p>{/if}
   {#if refused}<p role="alert" class="muted">{refused}</p>{/if}
   <div class="controls">
+    {#if working}<button type="button" class="btn" onclick={() => controller?.abort()}>Stop</button>{/if}
     <button type="button" class="btn" disabled={!mashy || working} onclick={() => void ask()}>{answer ? "Answer again" : "Answer"}</button>
     {#if !mashy}<p class="muted"><a href="#/settings?section=assistant">Set up Mashy</a> to answer your own questions.</p>{/if}
   </div>

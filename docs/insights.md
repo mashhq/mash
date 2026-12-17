@@ -130,6 +130,11 @@ it would pass the likely estimate by the margin your annotation settings
 allow (`estimate_margin_percent`, 20% unless set), keeping what it found and
 saying it stopped.
 
+While a question runs, its header shows which steps are running and which
+have finished. Checked answer passages appear as they arrive; they can change
+before the answer finishes. **Stop** cancels the request and clears those
+unfinished passages. Asking again starts a new request.
+
 Answers are never kept. The report keeps the plan the first time the
 question is answered, so **Answer again** runs the same method over history
 as it is then and says **Saved method (DATE), run now**. When you ask the same

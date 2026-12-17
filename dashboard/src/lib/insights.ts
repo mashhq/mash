@@ -261,6 +261,17 @@ export async function insightRequest(
   method = "POST",
   timeoutMs = 120_000,
 ): Promise<unknown> {
+  return (await insightResponse(path, signal, body, method, timeoutMs)).json();
+}
+
+/** Shared transport and typed HTTP failures for JSON and streamed answers. */
+export async function insightResponse(
+  path: string,
+  signal: AbortSignal,
+  body?: unknown,
+  method = "POST",
+  timeoutMs = 120_000,
+): Promise<Response> {
   const response = await send(`/api/insights/${path}`, {
     signal: AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)]),
     cache: "no-store",
@@ -301,7 +312,7 @@ export async function insightRequest(
         })
       : new Error(detail);
   }
-  return response.json();
+  return response;
 }
 export const insightStatusOptions = queryOptions({
   ...stableRead,
