@@ -25,7 +25,7 @@ impl Default for TimelineOptions {
 }
 
 impl TimelineOptions {
-    pub(super) fn validate(&self, action: super::Action) -> std::result::Result<(), AppError> {
+    pub fn validate(&self, action: super::Action) -> std::result::Result<(), AppError> {
         if action != super::Action::Topics
             || !self.min_share.is_finite()
             || !(0.0..=1.0).contains(&self.min_share)
