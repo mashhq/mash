@@ -1,16 +1,17 @@
 //! Bounded authenticated validation and durable promotion of a staged candidate.
-use super::super::{layout::Layout, search::Search};
-use crate::{AppError, files::setting, platform};
+use super::super::layout::Layout;
+use crate::{AppError, platform};
 use mash_protocol::shared::{
     Freshness,
     server::deployment::{DeploymentGate, DeploymentPhase},
 };
-use mash_search::views::readiness::State;
 use std::{
     ffi::{OsStr, OsString},
     path::{Path, PathBuf},
-    time::Duration,
 };
+
+mod readiness;
+pub(crate) use readiness::{READINESS, entry as readiness_entry};
 
 #[derive(Clone, Copy)]
 pub(crate) enum Action {
@@ -40,9 +41,7 @@ struct Report {
 struct Context {
     path: PathBuf,
     receipt: DeploymentGate,
-    url: String,
-    token: String,
-    dense: bool,
+    probe: readiness::Probe,
     _lock: mash_model::file_lock::FileLock,
 }
 
@@ -100,40 +99,10 @@ fn context(directory: &Path, revision: &str, operation: &str) -> Result<Context,
             "deployment receipt does not match this operation",
         ));
     }
-    let settings =
-        std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(AppError::io)?;
-    let get = |name| {
-        setting(&settings, name)
-            .ok_or_else(|| AppError::configuration("native deployment settings are incomplete"))
-    };
-    if get("MASH_RUNTIME")? != "native" {
-        return Err(AppError::configuration(
-            "deployment operation requires a native service",
-        ));
-    }
-    let mut address: std::net::IpAddr = get("MASH_BIND_ADDRESS")?
-        .parse()
-        .map_err(|_| AppError::configuration("invalid native service address"))?;
-    if address.is_unspecified() {
-        address = if address.is_ipv4() {
-            std::net::Ipv4Addr::LOCALHOST.into()
-        } else {
-            std::net::Ipv6Addr::LOCALHOST.into()
-        };
-    }
-    let port = get("MASH_PORT")?
-        .parse()
-        .map_err(|_| AppError::configuration("invalid native service port"))?;
-    let url = format!(
-        "http://{}/v1/freshness",
-        std::net::SocketAddr::new(address, port)
-    );
     Ok(Context {
         path,
         receipt,
-        url,
-        token: get(crate::TOKEN)?.to_owned(),
-        dense: !matches!(Search::from_settings(&settings)?, Search::Words),
+        probe: readiness::Probe::load(directory)?,
         _lock: lock,
     })
 }
@@ -180,71 +149,33 @@ async fn run(
 }
 
 async fn probe(context: &Context) -> Result<(), AppError> {
-    let client = reqwest::Client::builder()
-        .no_proxy()
-        .redirect(reqwest::redirect::Policy::none())
-        .timeout(Duration::from_secs(5))
-        .build()
-        .map_err(|_| AppError::shared("configure deployment probe"))?;
-    let mut probe_token = reqwest::header::HeaderValue::from_str(&context.receipt.probe_token)
-        .map_err(|_| AppError::configuration("invalid deployment probe token"))?;
-    probe_token.set_sensitive(true);
-    let mut response = mash_protocol::shared::client::window::stamp(client.get(&context.url))
-        .bearer_auth(&context.token)
-        .header("x-mash-deployment-probe", probe_token)
-        .header("x-mash-group", crate::GROUP)
-        .header("x-mash-node", crate::NODE)
-        .send()
-        .await
-        .map_err(|_| AppError::shared("candidate deployment probe did not answer"))?;
-    if !response.status().is_success()
-        || response
-            .headers()
-            .get("x-mash-deployment-revision")
-            .and_then(|v| v.to_str().ok())
-            != Some(context.receipt.revision.as_str())
-        || response
-            .headers()
-            .get("x-mash-deployment-operation")
-            .and_then(|v| v.to_str().ok())
-            != Some(context.receipt.operation.as_str())
-    {
-        return Err(AppError::shared(
-            "candidate deployment identity or authentication failed",
-        ));
-    }
-    let mut bytes = Vec::new();
-    while let Some(chunk) = response
-        .chunk()
-        .await
-        .map_err(|_| AppError::shared("read deployment probe"))?
-    {
-        if chunk.len() > (1024 * 1024_usize).saturating_sub(bytes.len()) {
-            return Err(AppError::shared("deployment probe exceeds its byte limit"));
-        }
-        bytes.extend_from_slice(&chunk);
-    }
-    let freshness: Freshness = serde_json::from_slice(&bytes)
-        .map_err(|_| AppError::shared("invalid deployment probe response"))?;
-    let ready = freshness.group_id == crate::GROUP
-        && freshness.nodes.iter().any(|node| {
-            node.node_id == crate::NODE
-                && node.artifacts.as_ref().is_some_and(|artifacts| {
-                    artifacts.metadata == State::Ready
-                        && artifacts.lexical == State::Ready
-                        && if context.dense {
-                            artifacts.dense == State::Ready
-                        } else {
-                            matches!(artifacts.dense, State::Ready | State::Disabled)
-                        }
-                })
-        });
-    if !ready {
-        return Err(AppError::shared(
-            "candidate deployment artifacts are not ready",
-        ));
-    }
-    Ok(())
+    context.probe.check(Some(&context.receipt)).await
+}
+
+/// Only fixed labels, enum states and booleans leave the bounded response.
+/// Never include returned identifiers, manifests, history, credentials or URLs.
+fn readiness_error(freshness: &Freshness, dense: bool) -> AppError {
+    let node = freshness
+        .nodes
+        .iter()
+        .find(|node| node.node_id == crate::NODE);
+    let artifacts = node.and_then(|node| node.artifacts.as_ref());
+    AppError::shared(format!(
+        "candidate deployment artifacts are not ready: target={}/{}, \
+         group_matches={}, node_present={}, metadata={:?}, lexical={:?}, dense={:?}, \
+         dense_required={dense}, source_completeness={:?}, lexical_current={:?}, views_current={:?}",
+        crate::GROUP,
+        crate::NODE,
+        freshness.group_id == crate::GROUP,
+        node.is_some(),
+        artifacts.map(|artifacts| artifacts.metadata),
+        artifacts.map(|artifacts| artifacts.lexical),
+        artifacts.map(|artifacts| artifacts.dense),
+        node.and_then(|node| node.source_coverage.as_ref())
+            .map(|coverage| coverage.completeness),
+        node.map(|node| node.lexical_current),
+        node.map(|node| node.views_current),
+    ))
 }
 
 #[cfg(test)]

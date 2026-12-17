@@ -10,6 +10,11 @@ use std::path::Path;
 pub fn entry(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<i32> {
     let mut args = args.into_iter().skip(1);
     let command = args.next()?;
+    if command == super::deployment::activation::READINESS {
+        return Some(super::deployment::activation::readiness_entry(
+            &args.collect::<Vec<_>>(),
+        ));
+    }
     if command == super::deployment::restore::RESTORE
         || command == super::deployment::restore::FINALIZE
     {
