@@ -80,9 +80,12 @@ found, and `[embeddings] accelerated = false` turns it off), a configured remote
 worker elsewhere, and the CPU last. Reranking defaults to the CPU everywhere,
 with a remote worker when configured. The Core ML and DirectML reranking
 workers are experimental and off unless configured: say so wherever they are
-documented, and do not make them a default. Mash does not ship CUDA embedding
-or reranking workers, their containers or their dependency stacks. Keep the
-CPU, Core ML and DirectML paths and their typed inference contracts.
+documented, and do not make them a default. Do not ship locally hosted NVIDIA
+embedding/reranking services or their CUDA containers and dependency stacks.
+Keep optional remote Modal deployment support: CUDA and inference dependencies
+belong in its remote image, not the local install. Keep explicit opt-in,
+authenticated bounded requests, exact recipes and no automatic billable retries.
+Preserve CPU, Core ML and DirectML paths and their typed inference contracts.
 `mash-server --reranking-worker ADDRESS` serves the reranking worker contract
 (`deployment/reranking/openapi.json`) on loopback instead of the history service:
 Core ML on Apple Silicon, DirectML on a Windows GPU, CPU elsewhere. GPU
