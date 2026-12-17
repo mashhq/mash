@@ -12,9 +12,7 @@ use crate::{
     reason = "one canonical review sequence covers atomic extraction, capture, masked matches and bounded recall"
 )]
 async fn postgres_records_capture_extraction_matches_and_recall_use_current_history() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "review".into(),

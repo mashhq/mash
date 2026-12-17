@@ -63,11 +63,7 @@ async fn subject_and_topic(
     reason = "one group's links from writing through forgetting, in order"
 )]
 async fn postgres_graph_views_read_stored_links_scoped_and_forgotten() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "graph");
     store.admit(&identity).await.unwrap();
     let group = identity.group_id.clone();

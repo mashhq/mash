@@ -11,9 +11,7 @@ use records::{Body, Change, Details, Expected, Get, List, Mutation, NoteState, S
 
 /// A machine whose one chat, with Codex, has a message at 1000 and one at 4000.
 async fn machine() -> (HistoryStore, Identity) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "laptop".into(),

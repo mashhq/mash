@@ -68,11 +68,7 @@ async fn count(store: &HistoryStore, identity: &Identity) -> i64 {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and restricted analytics reader"]
 async fn postgres_references_are_atomic_scoped_rebuilt_backfilled_and_forgotten() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "references");
     store.admit(&identity).await.unwrap();
     let mut chat = chat();
@@ -141,7 +137,7 @@ async fn postgres_references_are_atomic_scoped_rebuilt_backfilled_and_forgotten(
         .execute(&store.pool)
         .await
         .unwrap();
-    let reopened = HistoryStore::open(&url).await.unwrap();
+    let reopened = store.reopen_for_test().await.unwrap();
     assert_eq!(count(&reopened, &identity).await, 2);
     backfill(&reopened).await.unwrap();
     assert_eq!(count(&reopened, &identity).await, 2);
@@ -170,9 +166,7 @@ async fn postgres_references_are_atomic_scoped_rebuilt_backfilled_and_forgotten(
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
 async fn postgres_references_import_rederives_and_file_suffixes_are_literal() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let source = crate::history::node_identity(&crate::history::token().unwrap(), "source");
     let target = crate::history::node_identity(&source.group_id, "target");
     store.admit(&source).await.unwrap();
@@ -244,9 +238,7 @@ async fn postgres_references_import_rederives_and_file_suffixes_are_literal() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
 async fn postgres_references_place_paths_in_checkouts_other_chats_recorded() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "places");
     store.admit(&identity).await.unwrap();
     // A chat started in the main checkout records the repository's folder.

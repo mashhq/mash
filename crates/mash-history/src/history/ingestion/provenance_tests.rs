@@ -7,9 +7,7 @@ use mash_ingest::ingestion::Command;
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_provenance_private_spans_are_not_staged() {
     use mash_model::provenance::{ChatOrigin, MessageSource, Participant};
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "private-source".into(),
@@ -77,9 +75,7 @@ async fn postgres_provenance_private_spans_are_not_staged() {
 )]
 async fn postgres_custom_provenance_survives_ingestion_and_archive() {
     use mash_model::provenance::{ChatOrigin, Conversation, MessageSource, Participant};
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let source = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "source".into(),

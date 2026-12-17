@@ -38,11 +38,7 @@ async fn shown(store: &HistoryStore, identity: &Identity) -> Annotation {
     reason = "one correction's whole life, in order"
 )]
 async fn postgres_corrections_win_until_the_chat_changes_and_follow_forget() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "corrected");
     store.admit(&identity).await.unwrap();
     let mut transaction = store.write(&identity).await.unwrap();

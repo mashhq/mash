@@ -12,8 +12,8 @@ use crate::role::Role;
 use std::time::{Duration, Instant};
 
 async fn store() -> (HistoryStore, Identity) {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "locked");
     store.admit(&identity).await.unwrap();
     (store, identity)

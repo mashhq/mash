@@ -15,9 +15,7 @@ const SECRET: &str = "API_KEY=\"zq9secretvalue77\"";
 
 /// A machine with one chat; each message's ID is also the start of its text.
 async fn machine(texts: &[(&str, &str)]) -> (HistoryStore, Identity) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "laptop".into(),

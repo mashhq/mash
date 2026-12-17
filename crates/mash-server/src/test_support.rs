@@ -101,7 +101,7 @@ impl Service {
         ))
         .unwrap();
         let members = configuration::members(&configuration);
-        let mut store = store::initialize(&configuration, &members, false, false, false)
+        let mut store = store::initialize_for_test(&configuration, &members)
             .await
             .unwrap()
             .with_response_redaction(policy);

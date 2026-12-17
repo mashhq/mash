@@ -102,11 +102,7 @@ const TOP: &str = "00000000000000ff";
     reason = "one group's topics through their whole life, in order"
 )]
 async fn postgres_topics_are_placed_read_scoped_and_forgotten() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "topical");
     store.admit(&identity).await.unwrap();
     let group = identity.group_id.clone();

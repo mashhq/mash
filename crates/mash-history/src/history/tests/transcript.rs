@@ -3,9 +3,7 @@ use super::*;
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_pages_preserve_exact_ids_and_omission_counts() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "pages".into(),
@@ -60,8 +58,8 @@ async fn postgres_history_pages_preserve_exact_ids_and_omission_counts() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_transactions_scope_and_derive_turns() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL");
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let group = crate::history::token().unwrap();
     let identity = Identity {
         group_id: group,

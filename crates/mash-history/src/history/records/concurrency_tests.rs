@@ -11,9 +11,7 @@ use records::{Change, Expected, Get, Mutation, Scope};
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_records_concurrent_retries_and_revision_conflicts() {
-    let history = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let history = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "memory-race".into(),

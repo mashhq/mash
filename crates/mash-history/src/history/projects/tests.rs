@@ -18,9 +18,7 @@ const MASHHQ: &str = "git@github.com:mashhq/mash.git";
 const OFF: Policy = Policy::new(false);
 
 async fn store() -> HistoryStore {
-    HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap()
+    HistoryStore::for_test().await.unwrap()
 }
 
 async fn machine(store: &HistoryStore, group: &str, node: &str) -> Identity {

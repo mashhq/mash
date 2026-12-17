@@ -11,7 +11,8 @@ fn history_startup_future_supports_multithreaded_runtime() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_migration_connections_close_after_success_and_failure() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let url = database.url().to_owned();
     HistoryStore::open(&url).await.unwrap().pool.close().await;
     let pool = PgPoolOptions::new()
         .max_connections(1)
@@ -56,7 +57,9 @@ async fn postgres_history_migration_connections_close_after_success_and_failure(
 #[ignore = "requires disposable PostgreSQL owned by mash via MASH_TEST_SCHEMA_OWNER_URL"]
 async fn postgres_history_reopen_keeps_migration_ledger_in_public() {
     let url = std::env::var("MASH_TEST_SCHEMA_OWNER_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let admin = std::env::var("MASH_TEST_POSTGRES_ADMIN_URL").unwrap();
+    let database = testing::Database::create(&url, &admin).await;
+    let store = database.open().await.unwrap();
     let owner: String = sqlx::query_scalar("SELECT current_user::text")
         .fetch_one(&store.pool)
         .await
@@ -80,7 +83,7 @@ async fn postgres_history_reopen_keeps_migration_ledger_in_public() {
     .unwrap();
     transaction.commit().await.unwrap();
     store.pool.close().await;
-    let reopened = HistoryStore::open(&url).await.unwrap();
+    let reopened = store.reopen_for_test().await.unwrap();
     assert_eq!(
         reopened
             .chat_messages(&identity, "chat")
@@ -190,11 +193,7 @@ mod usage_upgrade;
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_safe_columns_preserve_model_attribution() {
-    let store = HistoryStore::open(
-        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-    )
-    .await
-    .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),
@@ -237,9 +236,7 @@ async fn postgres_history_safe_columns_preserve_model_attribution() {
     reason = "one retained evidence fixture exercises content, role, quote and scope independently"
 )]
 async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "memory".into(),
@@ -347,8 +344,8 @@ async fn postgres_record_evidence_tracks_canonical_content_quote_and_role() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_tool_activity_preserves_branches_and_exact_durations() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL");
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "tools".into(),

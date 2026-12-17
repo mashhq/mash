@@ -153,6 +153,7 @@ impl Databases {
     pub(super) fn endpoints(&self) -> Endpoints {
         let postgres = self.postgres.port("5432");
         Endpoints {
+            _database: None,
             postgres: format!(
                 "postgresql://postgres:mash-restart-only@127.0.0.1:{postgres}/mash?sslmode=disable"
             ),

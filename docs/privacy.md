@@ -222,7 +222,8 @@ hand keeps its column and table names, though, so the text counts as history.
   database credential. No route serves it, and the restricted login that runs
   [read-only SQL](insights.md) cannot reach it.
 - **Forgetting:** `mash forget`, forgetting a memory, removing a machine and
-  `mash usage clear` reset all of it.
+  `mash usage clear` reset all of it for the history database. Other databases
+  on the same PostgreSQL server keep their statistics.
 
 ## Try a small local setup
 

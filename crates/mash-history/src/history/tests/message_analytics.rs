@@ -57,9 +57,7 @@ async fn assert_messages(store: &HistoryStore, identity: &Identity, expected: &[
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_message_analytics_replacement_correction_forget_and_retire_are_atomic() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "node".into(),
@@ -114,9 +112,7 @@ async fn postgres_message_analytics_replacement_correction_forget_and_retire_are
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_message_analytics_ingest_preserves_signed_milliseconds_and_cascades() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "boundaries".into(),
@@ -155,9 +151,7 @@ async fn postgres_message_analytics_ingest_preserves_signed_milliseconds_and_cas
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_message_analytics_failure_between_canonical_and_projection_rolls_back() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "rollback".into(),
@@ -416,12 +410,7 @@ async fn assert_reader_boundary(store: &HistoryStore, first: &Identity, second: 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_message_analytics_keeps_keys_checks_cascades_and_reader_boundary() {
-    let store = HistoryStore::open_with_analytics(
-        &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
-        &std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap(),
-    )
-    .await
-    .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let first = Identity {
         group_id: token().unwrap(),
         node_id: "first".into(),

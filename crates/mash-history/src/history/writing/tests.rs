@@ -344,11 +344,7 @@ async fn case(store: &HistoryStore, steps: &[Step], seen: &mut Seen) {
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 fn postgres_writing_by_difference_equals_writing_whole() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let store = runtime
-        .block_on(HistoryStore::open(
-            &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
-        ))
-        .unwrap();
+    let store = runtime.block_on(HistoryStore::for_test()).unwrap();
     let seen = std::cell::RefCell::new(Seen::default());
     // One known history first: a chat that grows keeps what it had.
     let known = [

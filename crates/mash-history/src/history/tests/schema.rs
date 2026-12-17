@@ -233,9 +233,7 @@ async fn postgres_history_writer_guard_fences_connections_of_another_schema() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_tool_activity_refuses_unknown_duration_and_pairing_vocabulary() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "vocabulary".into(),

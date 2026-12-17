@@ -121,11 +121,7 @@ pub(super) fn text(value: &str) -> Scalar {
     reason = "one annotation's whole life, in order"
 )]
 async fn postgres_annotations_are_kept_read_scoped_stale_and_forgotten() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "annotated");
     store.admit(&identity).await.unwrap();
     let mut ask = message("ask", 0, Role::User);

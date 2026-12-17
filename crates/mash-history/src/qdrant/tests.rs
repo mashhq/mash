@@ -64,11 +64,7 @@ impl Fixture {
         .await
         .unwrap();
         store.select_views(&identity, false).await.unwrap();
-        let history = HistoryStore::open(
-            &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-        )
-        .await
-        .unwrap();
+        let history = HistoryStore::for_test().await.unwrap();
         history.admit(&identity).await.unwrap();
         let models = crate::semantic::test_embeddings::Fixture::new(4);
         Self {

@@ -13,8 +13,8 @@ fn code(error: &sqlx::Error) -> Option<String> {
         .map(std::borrow::Cow::into_owned)
 }
 
-async fn listed(marker: &str) -> Vec<Statement> {
-    top_statements(&url(), TOP_LIMIT)
+async fn listed(store: &HistoryStore, marker: &str) -> Vec<Statement> {
+    top_statements(store.test_database_url(), TOP_LIMIT)
         .await
         .unwrap()
         .statements
@@ -31,7 +31,7 @@ async fn postgres_statement_statistics_hide_literals_from_the_reader_and_reset_o
     if kept(&mut connection).await.unwrap().is_none() {
         // A PostgreSQL that does not preload the module keeps nothing, and
         // the report says how to make it.
-        let report = top_statements(&url(), 5).await.unwrap();
+        let report = top_statements(store.test_database_url(), 5).await.unwrap();
         assert!(!report.kept && report.next.is_some());
         store.clear_usage(&identity.group_id).await.unwrap();
         return;
@@ -46,7 +46,7 @@ async fn postgres_statement_statistics_hide_literals_from_the_reader_and_reset_o
         .unwrap();
     }
     drop(connection);
-    let found = listed(&marker).await;
+    let found = listed(&store, &marker).await;
     assert_eq!(found.len(), 1);
     assert!(found[0].calls >= TOP_LIMIT);
     // PostgreSQL keeps the statement with its constants replaced.
@@ -72,7 +72,80 @@ async fn postgres_statement_statistics_hide_literals_from_the_reader_and_reset_o
     assert!(!readable);
 
     store.clear_usage(&identity.group_id).await.unwrap();
-    assert!(listed(&marker).await.is_empty());
+    assert!(listed(&store, &marker).await.is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL preloading pg_stat_statements"]
+async fn postgres_statement_statistics_clear_only_their_own_database() {
+    let (first, identity) = fixture().await;
+    let (second, other) = fixture().await;
+    let mut connection = first.pool.acquire().await.unwrap();
+    assert!(
+        kept(&mut connection).await.unwrap().is_some(),
+        "preload pg_stat_statements"
+    );
+    drop(connection);
+    let marker = format!("mash_marker_{}", &crate::history::token().unwrap()[..12]);
+    for store in [&first, &second] {
+        for _ in 0..TOP_LIMIT {
+            sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
+                "SELECT 'fixture-history'::text AS {marker}"
+            )))
+            .fetch_one(&store.pool)
+            .await
+            .unwrap();
+        }
+    }
+    let before = listed(&second, &marker).await;
+    let since = top_statements(second.test_database_url(), TOP_LIMIT)
+        .await
+        .unwrap()
+        .since;
+    assert!(since.is_some());
+    let first_since = top_statements(first.test_database_url(), TOP_LIMIT)
+        .await
+        .unwrap()
+        .since;
+    assert!(first_since.is_some());
+    assert_eq!(before.len(), 1);
+    assert_eq!(listed(&first, &marker).await[0].calls, before[0].calls);
+    first.clear_usage(&identity.group_id).await.unwrap();
+    assert!(listed(&first, &marker).await.is_empty());
+    assert_ne!(
+        top_statements(first.test_database_url(), TOP_LIMIT)
+            .await
+            .unwrap()
+            .since,
+        first_since
+    );
+    assert_eq!(listed(&second, &marker).await[0].calls, before[0].calls);
+    assert_eq!(
+        top_statements(second.test_database_url(), TOP_LIMIT)
+            .await
+            .unwrap()
+            .since,
+        since
+    );
+    sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(format!(
+        "SELECT 'fixture-history'::text AS {marker}"
+    )))
+    .fetch_one(&first.pool)
+    .await
+    .unwrap();
+    assert_eq!(listed(&first, &marker).await[0].calls, 1);
+    first.forget(&identity, "chat").await.unwrap();
+    assert!(listed(&first, &marker).await.is_empty());
+    assert_eq!(listed(&second, &marker).await[0].calls, before[0].calls);
+    assert_eq!(
+        top_statements(second.test_database_url(), TOP_LIMIT)
+            .await
+            .unwrap()
+            .since,
+        since
+    );
+    second.clear_usage(&other.group_id).await.unwrap();
+    assert!(listed(&second, &marker).await.is_empty());
 }
 
 #[tokio::test]

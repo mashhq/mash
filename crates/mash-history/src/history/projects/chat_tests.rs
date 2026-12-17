@@ -10,9 +10,7 @@ use crate::search_filter::Filter;
 use crate::{role::Role, shared::protocol::ChatRecord, shared::server::Identity};
 
 async fn store() -> HistoryStore {
-    HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap()
+    HistoryStore::for_test().await.unwrap()
 }
 
 async fn machine(store: &HistoryStore, group: &str, node: &str) -> Identity {

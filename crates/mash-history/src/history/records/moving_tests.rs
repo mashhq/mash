@@ -11,9 +11,7 @@ use crate::{role::Role, shared::protocol::ChatRecord};
 const OLD: &str = "/old/notes";
 
 async fn store() -> HistoryStore {
-    HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap()
+    HistoryStore::for_test().await.unwrap()
 }
 
 /// A machine with one chat in the old folder, where the person said things.

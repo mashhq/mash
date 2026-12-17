@@ -4,9 +4,7 @@ use crate::{message_context::MessageContext, provider::Provider, role::Role};
 use mash_ingest::ingestion::Command;
 
 async fn fixture(node: &str) -> (HistoryStore, Identity) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: node.into(),
@@ -254,9 +252,7 @@ async fn postgres_ingestion_claude_current_reading_replaces_old_copy_and_rejects
         u64::try_from(before.revision).unwrap()
     );
     sequence += 1;
-    let reopened = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let reopened = store.reopen_for_test().await.unwrap();
     assert_eq!(reopened.ingest(&identity, &command).await.unwrap(), receipt);
     let changed = upload(
         sequence,

@@ -23,11 +23,7 @@ async fn postgres_graph_reads_stay_fast_at_realistic_volume() {
         eprintln!("set MASH_TEST_GRAPH_VOLUME=1 to time the graph reads at volume");
         return;
     }
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "volume");
     store.admit(&identity).await.unwrap();
     let written = Instant::now();

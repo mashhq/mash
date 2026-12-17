@@ -21,6 +21,35 @@ pub async fn initialize(
     activate_query: bool,
     activate_memory: bool,
 ) -> Result<Store, AppError> {
+    with_history(
+        config,
+        members,
+        activate_views,
+        activate_query,
+        activate_memory,
+        None,
+    )
+    .await
+}
+
+/// A real service fixture whose canonical history belongs only to this test.
+#[cfg(any(test, feature = "test-support"))]
+pub async fn initialize_for_test(
+    config: &Configuration,
+    members: &[Identity],
+) -> Result<Store, AppError> {
+    let history = HistoryStore::for_test_with_analytics().await?;
+    with_history(config, members, false, false, false, Some(history)).await
+}
+
+async fn with_history(
+    config: &Configuration,
+    members: &[Identity],
+    activate_views: bool,
+    activate_query: bool,
+    activate_memory: bool,
+    fixture_history: Option<HistoryStore>,
+) -> Result<Store, AppError> {
     let groups: HashSet<_> = members.iter().map(|id| id.group_id.clone()).collect();
     let groups = groups.into_iter().collect::<Vec<_>>();
     let url = required_endpoint(config.qdrant_url_env.as_ref(), "qdrant_url_env", "HTTP")?;
@@ -37,12 +66,17 @@ pub async fn initialize(
         .transpose()?;
     let root = config.data_dir()?;
     let owner = crate::blocking(move || ownership::claim(&root)).await?;
-    let history = HistoryStore::open_for_service(
-        &config.database_url()?,
-        &config.analytics_database_url()?,
-        config.diagnostics.explain_analytics_over_ms,
-    )
-    .await?;
+    let history = match fixture_history {
+        Some(history) => history,
+        None => {
+            HistoryStore::open_for_service(
+                &config.database_url()?,
+                &config.analytics_database_url()?,
+                config.diagnostics.explain_analytics_over_ms,
+            )
+            .await?
+        }
+    };
     for identity in members {
         history.admit(identity).await?;
     }

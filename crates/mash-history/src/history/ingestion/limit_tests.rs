@@ -40,9 +40,7 @@ async fn commit(store: &HistoryStore, identity: &Identity, sequence: &mut u64, s
 /// A store with one admitted machine of a new group, whose chat writes and
 /// deletes are watched, holding the chat `commit` writes.
 async fn committed() -> (HistoryStore, Identity, u64) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: NODE.into(),
@@ -105,9 +103,7 @@ async fn postgres_retirement_deletes_history_under_the_bulk_statement_limit() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_bulk_limit_ends_with_its_transaction() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let mut connection = store.pool.acquire().await.unwrap();
     let settings = "SELECT current_setting('statement_timeout'),current_setting('lock_timeout')";
     let mut transaction = sqlx::Connection::begin(&mut *connection).await.unwrap();

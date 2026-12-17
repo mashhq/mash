@@ -34,9 +34,7 @@ pub(in crate::history) fn citation(id: &str) -> Citation {
     reason = "one transaction sequence checks durable receipts, revisions, confirmations, supersession and privacy deletion"
 )]
 async fn postgres_records_mutations_replay_scope_endorsement_and_forget() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "memory-writer".into(),

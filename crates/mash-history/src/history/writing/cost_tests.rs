@@ -77,9 +77,7 @@ async fn written_by(store: &HistoryStore, identity: &Identity, xid: &str) -> i64
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_a_long_chat_grown_by_three_messages_writes_only_them() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "long".into(),
@@ -129,9 +127,7 @@ async fn postgres_a_long_chat_grown_by_three_messages_writes_only_them() {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_rows_without_a_recorded_input_are_noted_once() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "noted".into(),

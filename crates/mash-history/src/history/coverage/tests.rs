@@ -16,9 +16,7 @@ use crate::{
     reason = "one corpus checks provider, time, machine and authenticated group boundaries"
 )]
 async fn postgres_coverage_preserves_scoped_counts_bounds_empty_chats_and_group_isolation() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let first = Identity {
         group_id: token().unwrap(),
         node_id: "first".into(),

@@ -40,6 +40,8 @@ pub use crate::shared::server::report::Published;
 mod ingestion;
 mod initialize;
 pub use initialize::initialize;
+#[cfg(any(test, feature = "test-support"))]
+pub use initialize::initialize_for_test;
 mod sync;
 
 /// Serializes publications per node while other nodes proceed.

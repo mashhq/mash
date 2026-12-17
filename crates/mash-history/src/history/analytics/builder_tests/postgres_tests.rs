@@ -234,10 +234,9 @@ async fn postgres_analytics_builder_time_zones_agree_with_the_database() {
     );
     // Every zone the bundled list accepts must be one the database knows,
     // or an accepted request would fail there instead.
-    let mut connection =
-        sqlx::PgConnection::connect(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-            .await
-            .unwrap();
+    let mut connection = sqlx::PgConnection::connect(store.test_database_url())
+        .await
+        .unwrap();
     let known: std::collections::BTreeSet<String> =
         sqlx::query_scalar("SELECT lower(name) FROM pg_timezone_names")
             .fetch_all(&mut connection)

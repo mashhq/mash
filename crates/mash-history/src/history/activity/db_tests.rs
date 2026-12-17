@@ -76,11 +76,7 @@ async fn rows(store: &HistoryStore, identity: &Identity) -> serde_json::Value {
     reason = "one history walks every stage of the derivation in order"
 )]
 async fn postgres_activity_is_derived_scoped_measured_backfilled_and_forgotten() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "activity");
     store.admit(&identity).await.unwrap();
     write(&store, &identity).await;
@@ -252,11 +248,7 @@ async fn postgres_activity_is_derived_scoped_measured_backfilled_and_forgotten()
     reason = "each state of each field is shown on one history in turn"
 )]
 async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "coverage");
     store.admit(&identity).await.unwrap();
     write(&store, &identity).await;
@@ -351,7 +343,7 @@ async fn postgres_coverage_counts_current_stale_and_missing_derivations() {
         .unwrap();
     assert_eq!(programs.provenance.coverage[0].missing, 1);
     // Opening the service records its own rule versions again.
-    let reopened = HistoryStore::open(&url).await.unwrap();
+    let reopened = store.reopen_for_test().await.unwrap();
     let version: i32 =
         sqlx::query_scalar("SELECT version FROM mash.derivation_versions WHERE name='sessions'")
             .fetch_one(&reopened.pool)

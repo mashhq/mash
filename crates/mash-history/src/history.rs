@@ -49,6 +49,8 @@ pub use topics::{
     HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicName, TopicRow,
     chat_key,
 };
+#[cfg(any(test, feature = "test-support"))]
+pub mod testing;
 mod transcript;
 mod turns;
 pub mod usage;
@@ -102,6 +104,8 @@ fn connection_options(url: &str) -> Result<PgConnectOptions, AppError> {
 pub struct HistoryStore {
     pool: PgPool,
     analytics_pool: Option<PgPool>,
+    #[cfg(any(test, feature = "test-support"))]
+    test_database: Option<std::sync::Arc<testing::Database>>,
 }
 
 /// Database failures omit server messages, SQL and row values because those can
@@ -189,6 +193,7 @@ impl HistoryStore {
     #[cfg(any(test, feature = "test-support"))]
     pub fn unavailable() -> Self {
         Self {
+            test_database: None,
             analytics_pool: None,
             pool: PgPoolOptions::new()
                 .acquire_timeout(Duration::from_millis(100))
@@ -212,6 +217,8 @@ impl HistoryStore {
         let store = Self {
             pool,
             analytics_pool: None,
+            #[cfg(any(test, feature = "test-support"))]
+            test_database: None,
         };
         activity::record_versions(&store.pool).await?;
         references::backfill(&store).await?;

@@ -17,16 +17,20 @@ pub(super) struct Endpoints {
     pub reader: String,
     pub qdrant: String,
     pub grpc: String,
+    pub _database: Option<std::sync::Arc<mash_history::history::testing::Database>>,
 }
 
 impl Endpoints {
     fn environment() -> Self {
+        let database = mash_history::history::testing::Database::blocking_from_env();
+        let reader =
+            std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").expect("disposable reader URL");
         Self {
-            postgres: std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-            reader: std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL")
-                .expect("disposable reader URL"),
+            postgres: database.url().to_owned(),
+            reader: database.login_url(&reader),
             qdrant: std::env::var("MASH_TEST_QDRANT_URL").expect("disposable Qdrant URL"),
             grpc: std::env::var("MASH_TEST_QDRANT_GRPC_URL").expect("disposable Qdrant gRPC URL"),
+            _database: Some(database),
         }
     }
 }

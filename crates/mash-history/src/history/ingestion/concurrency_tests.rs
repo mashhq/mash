@@ -9,9 +9,7 @@ use std::time::Duration;
     reason = "one concurrent sequence verifies receipts, independent machine locks and scoped deletion"
 )]
 async fn postgres_ingestion_concurrent_retries_and_machine_isolation() {
-    let history = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let history = HistoryStore::for_test().await.unwrap();
     let first = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),

@@ -1,12 +1,12 @@
+use super::Identity;
 use super::tests::{begin, message, start, upload};
-use super::{HistoryStore, Identity};
 use mash_ingest::ingestion::Command;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_ingestion_forgotten_source_observation_survives_reopen_and_removal() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "observed-forget".into(),
@@ -43,7 +43,7 @@ async fn postgres_ingestion_forgotten_source_observation_survives_reopen_and_rem
             .unwrap();
     }
     let forgotten = store.forget(&identity, "chat").await.unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let store = database.open().await.unwrap();
     let commands = [
         start("unchanged"),
         Command::ObserveSource {
@@ -107,8 +107,8 @@ async fn postgres_ingestion_forgotten_source_observation_survives_reopen_and_rem
     reason = "one durable sequence spans interrupted deletion, queued chunks, retries and later scans"
 )]
 async fn postgres_ingestion_forget_drains_queued_sources_without_resurrection() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "forget".into(),
@@ -155,7 +155,7 @@ async fn postgres_ingestion_forget_drains_queued_sources_without_resurrection() 
     assert!(result.forgotten);
     let same = store.forget(&identity, "chat").await.unwrap();
     assert_eq!(same.revision, result.revision);
-    let persisted = HistoryStore::open(&url).await.unwrap();
+    let persisted = store.reopen_for_test().await.unwrap();
     let mut next = message("private late chunk");
     next.id = "later".into();
     next.ordinal = 1;

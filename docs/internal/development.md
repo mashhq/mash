@@ -634,6 +634,26 @@ endpoints plus `MASH_TEST_MODELS_DIR`. See
 [service acceptance](verification.md#postgresql-and-qdrant-service-acceptance)
 for the current fixture setup.
 
+PostgreSQL test URLs name a disposable server, not a shared history fixture.
+Ordinary history, real-router and HTTP subprocess fixtures create a randomly
+named database for each test. `MASH_TEST_POSTGRES_ADMIN_URL` (or the owner URL
+when omitted) must permit `CREATE DATABASE` and dropping those databases;
+`MASH_TEST_ANALYTICS_POSTGRES_URL` still names the restricted reader login.
+`HistoryStore::for_test` and `for_test_with_analytics` retain the database owner
+across store clones; `reopen_for_test` reopens the same history. Tests that need
+several identities in one database pass their store explicitly. Migration tests
+keep their empty-database `Scratch::run` fixture.
+
+The last fixture owner drops only its generated database, including during
+panic unwinding and Tokio runtime teardown, with a separate bounded cleanup
+runtime. Cleanup failure fails the test. Destructors cannot run after `SIGKILL`
+or process abort, or confirm an interrupted database creation: the outer harness
+must still remove its owned disposable PostgreSQL container and disk volume after
+the run. Never point these test URLs at a Mash service's PostgreSQL. The deliberate
+panic regression needs the LLVM backend (`cargo nextest run`, as in CI), because
+the development Cranelift backend does not support cleanup during panic unwinding
+([upstream limitation](https://github.com/rust-lang/rustc_codegen_cranelift/issues/1567)).
+
 The August 2026 nightly could hit a [Clippy compiler crash](https://github.com/rust-lang/rust/issues/161495)
 when checking async code, so `just iterate` and `just validate-dev` still run
 Clippy with `-Znext-solver=no`. The pinned compiler passes without it, which

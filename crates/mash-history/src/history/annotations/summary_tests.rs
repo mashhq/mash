@@ -1,7 +1,6 @@
 //! A chat's summary written over chapter notes is kept sentence by sentence
 //! with the note items each rests on, replaced with its summary and
 //! forgotten with the chat.
-use super::*;
 use crate::history::{
     KeptNames, replace_chat,
     tests::{chat, message},
@@ -12,8 +11,8 @@ use crate::shared::protocol::annotations::SummarySentence;
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
 async fn postgres_a_cited_summary_is_kept_replaced_and_forgotten_with_its_chat() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "summary");
     store.admit(&identity).await.unwrap();
     let mut transaction = store.write(&identity).await.unwrap();

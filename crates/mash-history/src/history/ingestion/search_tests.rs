@@ -26,9 +26,7 @@ fn query() -> protocol::Search {
 }
 
 async fn fixture() -> (HistoryStore, Identity, qdrant::Store, Store) {
-    let history = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let history = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "search-recovery".into(),

@@ -14,9 +14,7 @@ mod index;
 mod index_signal;
 
 async fn store() -> HistoryStore {
-    HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap()
+    HistoryStore::for_test().await.unwrap()
 }
 
 /// A machine in `group` with one chat the person wrote in.

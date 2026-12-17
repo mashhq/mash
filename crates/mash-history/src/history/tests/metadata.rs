@@ -32,8 +32,8 @@ fn evidence() -> Evidence {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_history_metadata_parentage_and_enrichment_survive_reopen() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open(&url).await.unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let store = database.open().await.unwrap();
     let identity = Identity {
         group_id: token().unwrap(),
         node_id: "metadata".into(),
@@ -83,7 +83,7 @@ async fn postgres_history_metadata_parentage_and_enrichment_survive_reopen() {
     .unwrap();
     transaction.commit().await.unwrap();
     store.pool.close().await;
-    let reopened = HistoryStore::open(&url).await.unwrap();
+    let reopened = store.reopen_for_test().await.unwrap();
     let catalog = reopened.catalog(&identity).await.unwrap();
     let parent_row = catalog.iter().find(|row| row.chat_id == "chat").unwrap();
     assert_eq!(parent_row.subagents, 1);

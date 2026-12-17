@@ -36,7 +36,7 @@ async fn assert_forbidden_sql(store: &HistoryStore, group: &str, nodes: &[String
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_database_privileges_enforce_scope_without_query_guard() {
     let (store, identity) = fixture().await;
-    let (other, other_identity) = fixture().await;
+    let (other, other_identity) = super::tests::fixture_in(store.clone()).await;
     let another_node = crate::shared::server::Identity {
         node_id: "another-machine".into(),
         ..identity.clone()
@@ -212,9 +212,10 @@ async fn postgres_analytics_statement_admitted_before_expiry_remains_time_bounde
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_rejects_owner_login_and_missing_reader_configuration() {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
+    let database = crate::history::testing::Database::from_env().await;
+    let url = database.url().to_owned();
     assert!(HistoryStore::open_with_analytics(&url, &url).await.is_err());
-    let store = HistoryStore::open(&url).await.unwrap();
+    let store = database.open().await.unwrap();
     assert!(store.analytics_session("group", &[], 1000).await.is_err());
 }
 
@@ -222,7 +223,7 @@ async fn postgres_analytics_rejects_owner_login_and_missing_reader_configuration
 #[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
 async fn postgres_analytics_concurrent_sessions_keep_independent_authorization() {
     let (store, identity) = fixture().await;
-    let (other, other_identity) = fixture().await;
+    let (other, other_identity) = super::tests::fixture_in(store.clone()).await;
     let nodes = [identity.node_id.clone()];
     let (mut first, mut second) = tokio::try_join!(
         store.analytics_session(&identity.group_id, &nodes, 10_000),

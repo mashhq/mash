@@ -16,9 +16,7 @@ mod projects;
 mod sources;
 
 async fn fixture() -> (HistoryStore, Identity, Identity, tempfile::TempDir) {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let source = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "source".into(),

@@ -13,9 +13,7 @@ struct Fixture {
 
 impl Fixture {
     async fn new() -> Self {
-        let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-            .await
-            .unwrap();
+        let store = HistoryStore::for_test().await.unwrap();
         let identity = Identity {
             group_id: crate::history::token().unwrap(),
             node_id: "coverage".into(),

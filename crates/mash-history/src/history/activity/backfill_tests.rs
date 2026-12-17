@@ -81,9 +81,7 @@ async fn undo(store: &HistoryStore, identity: &Identity) {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_backfill_of_a_large_chat_lets_ingestion_commit_and_matches_a_write() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "backfill");
     store.admit(&identity).await.unwrap();
     // Writing the large chat holds the lock about as long as deriving it
@@ -116,9 +114,7 @@ async fn postgres_backfill_of_a_large_chat_lets_ingestion_commit_and_matches_a_w
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_backfill_leaves_a_chat_written_or_forgotten_meanwhile_to_that_write() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "backfill");
     store.admit(&identity).await.unwrap();
     write(&store, &identity, "large", MESSAGES).await;

@@ -127,7 +127,7 @@ async fn postgres_analytics_errors_explain_query_mistakes_in_the_query_s_terms()
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_analytics_errors_never_repeat_values_or_another_group_s_history() {
     let (store, identity) = fixture().await;
-    let (other, other_identity) = fixture().await;
+    let (other, other_identity) = super::tests::fixture_in(store.clone()).await;
     let mut chat = other.chat(&other_identity, "chat").await.unwrap().unwrap();
     chat.title = Some("other-group-secret".into());
     let messages = other.chat_messages(&other_identity, "chat").await.unwrap();

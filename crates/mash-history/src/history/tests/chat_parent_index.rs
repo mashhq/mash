@@ -15,9 +15,7 @@ fn identity(node: &str) -> Identity {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_chat_listing_counts_subagents_through_the_parent_index() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = identity("listing");
     store.admit(&identity).await.unwrap();
     sqlx::query(

@@ -10,11 +10,7 @@ use mash_ingest::{enrichment::Origin, ingestion::Command};
     reason = "one source follows exact native receipt, archive and analytical boundaries"
 )]
 async fn postgres_nul_history_survives_native_replay_archive_and_analytics() {
-    let owner = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&owner, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "nul-source".into(),

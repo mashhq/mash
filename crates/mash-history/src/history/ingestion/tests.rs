@@ -85,9 +85,7 @@ pub(super) fn start(scan: &str) -> Command {
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_ingestion_attachment_reads_require_current_message_and_machine() {
     use base64::Engine as _;
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "attachments".into(),
@@ -179,11 +177,7 @@ async fn postgres_ingestion_attachment_reads_require_current_message_and_machine
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_ingestion_empty_source_observation_after_scan_supersession() {
-    let store = HistoryStore::open(
-        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-    )
-    .await
-    .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),
@@ -254,11 +248,7 @@ async fn postgres_ingestion_empty_source_observation_after_scan_supersession() {
     reason = "one durable operation sequence verifies retries and rollback at the actual transaction boundary"
 )]
 async fn postgres_ingestion_receipts_and_interrupted_source_replacement() {
-    let store = HistoryStore::open(
-        &std::env::var("MASH_TEST_POSTGRES_URL").expect("disposable PostgreSQL URL"),
-    )
-    .await
-    .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "machine".into(),

@@ -17,11 +17,7 @@ use crate::shared::protocol::annotations::background::{Exclusion, ExclusionKind,
 const DIGEST: &str = "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd";
 
 async fn store() -> (HistoryStore, Identity) {
-    let url = std::env::var("MASH_TEST_POSTGRES_URL").unwrap();
-    let reader = std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap();
-    let store = HistoryStore::open_with_analytics(&url, &reader)
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = crate::history::node_identity(&crate::history::token().unwrap(), "quiet");
     store.admit(&identity).await.unwrap();
     let mut transaction = store.write(&identity).await.unwrap();

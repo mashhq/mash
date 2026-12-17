@@ -10,9 +10,7 @@ const REPOSITORY: &str = "repository\0東京";
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_memory_queries_and_duplicates_use_the_migrated_unicode_case_mapping() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "case".into(),
@@ -69,12 +67,7 @@ async fn postgres_memory_queries_and_duplicates_use_the_migrated_unicode_case_ma
 async fn postgres_memory_only_nul_discloses_analytical_projection_without_changing_canonical_body()
 {
     use crate::history::analytics::{Limits, Query, Scalar};
-    let store = HistoryStore::open_with_analytics(
-        &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
-        &std::env::var("MASH_TEST_ANALYTICS_POSTGRES_URL").unwrap(),
-    )
-    .await
-    .unwrap();
+    let store = HistoryStore::for_test_with_analytics().await.unwrap();
     let identity = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "memory".into(),
@@ -334,9 +327,7 @@ async fn extract(store: &HistoryStore, identity: &Identity) {
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 async fn postgres_memory_nul_text_preserves_scope_queries_receipts_and_archive() {
-    let store = HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-        .await
-        .unwrap();
+    let store = HistoryStore::for_test().await.unwrap();
     let source = Identity {
         group_id: crate::history::token().unwrap(),
         node_id: "source".into(),

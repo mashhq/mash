@@ -45,7 +45,13 @@ pub(super) async fn reset(pool: &PgPool) -> Result<(), AppError> {
     let mut connection = pool.acquire().await.map_err(database)?;
     if let Some(schema) = kept(&mut connection).await? {
         // A quoted identifier read from the catalog, never a request value.
-        let reset = format!("SELECT {schema}.pg_stat_statements_reset()::text");
+        // The module's shared statistics span the PostgreSQL server. A Mash
+        // forget clears this history database, never another database's log.
+        let reset = format!(
+            "SELECT {schema}.pg_stat_statements_reset(0::oid,
+             (SELECT oid FROM pg_catalog.pg_database
+              WHERE datname=pg_catalog.current_database()),0::bigint)::text"
+        );
         sqlx::query_scalar::<_, String>(sqlx::AssertSqlSafe(reset))
             .fetch_one(&mut *connection)
             .await
@@ -74,6 +80,7 @@ pub struct Statement {
 pub struct TopStatements {
     /// False where PostgreSQL does not keep them; `next` says how to.
     pub kept: bool,
+    /// Earliest start among this database's currently retained statements.
     pub since: Option<String>,
     pub statements: Vec<Statement>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -98,9 +105,11 @@ pub async fn top_statements(url: &str, limit: i64) -> Result<TopStatements, AppE
         });
     };
     let since: Option<String> = sqlx::query_scalar(sqlx::AssertSqlSafe(format!(
-        "SELECT stats_reset::text FROM {schema}.pg_stat_statements_info"
+        "SELECT min(stats_since)::text FROM {schema}.pg_stat_statements(true)
+         WHERE dbid=(SELECT oid FROM pg_catalog.pg_database
+                     WHERE datname=pg_catalog.current_database())"
     )))
-    .fetch_optional(&mut connection)
+    .fetch_one(&mut connection)
     .await
     .map_err(database)?;
     let statements: Vec<Statement> = sqlx::query_as(sqlx::AssertSqlSafe(format!(

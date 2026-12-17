@@ -333,11 +333,7 @@ async fn case(first: &HistoryStore, claude: bool, changes: &[Change], seen: &mut
     let mut base: Option<SourceBase> = None;
     for change in changes {
         if matches!(change, Change::Restart) {
-            restarted = Some(
-                HistoryStore::open(&std::env::var("MASH_TEST_POSTGRES_URL").unwrap())
-                    .await
-                    .unwrap(),
-            );
+            restarted = Some(store.reopen_for_test().await.unwrap());
         }
         let store = restarted.as_ref().unwrap_or(store);
         source.apply(change);
@@ -404,11 +400,7 @@ async fn case(first: &HistoryStore, claude: bool, changes: &[Change], seen: &mut
 #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
 fn postgres_a_source_sent_as_deltas_equals_it_sent_whole() {
     let runtime = tokio::runtime::Runtime::new().unwrap();
-    let store = runtime
-        .block_on(HistoryStore::open(
-            &std::env::var("MASH_TEST_POSTGRES_URL").unwrap(),
-        ))
-        .unwrap();
+    let store = runtime.block_on(HistoryStore::for_test()).unwrap();
     let seen = std::cell::RefCell::new(Seen::default());
     // One known history first: grow, lose the source to a scan, grow again.
     let known = [
