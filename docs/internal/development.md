@@ -227,8 +227,9 @@ To move the date:
    rename an unstable flag: `rustc -Zunstable-options --help -v | grep jobs`
    shows what the parallel front end's is called now (it was `-Zthreads`).
 4. Run `dev-artifacts.yml` and `desktop.yml` on the branch
-   (`gh workflow run ... --ref BRANCH`) and look at their smoke steps: the
-   merge queue builds only the Windows ARM binary in the release profile.
+   (`gh workflow run ... --ref BRANCH`) and look at their smoke steps before
+   queueing. The merge queue also builds all five binary platforms in the
+   release profile (four fleet artifacts and the Windows ARM check).
 5. Land it through the queue. That run compiles everything, and so does
    every cache below once: the dependencies of the per-commit builds (the
    first build on `main` compiles for 5 to 10 minutes for each target instead
@@ -1169,9 +1170,26 @@ report, kept for a week as the `dashboard-browser-report` artifact.
 
 ### The per-commit binary builds
 
-`dev-artifacts.yml` builds `mash` and `mash-server` for every push to `main`
-with the release's own steps (`build-binaries.yml`), and deployments wait for
-it. Those builds are cached; a release is not. `release.yml` calls the same
+`dev-artifacts.yml` builds `mash` and `mash-server` during the merge queue's
+checks, with the release's own steps (`build-binaries.yml`). The queue puts
+that exact SHA on `main`; the artifact name and the binaries' build stamps
+keep it unchanged. No artifact from a different SHA is relabelled or reused.
+Deployments require successful `ci.yml` for that SHA and a successful
+build/smoke/package job for the requested platform. A queued Mac build or a
+failed sibling platform does not delay a successful Linux artifact.
+
+Ordinary pushes to `main` do not compile the queue's binaries again. Main
+warms all four targets' caches daily and immediately when a Cargo manifest,
+lockfile, toolchain, Cargo configuration or artifact-build workflow changes.
+Queue branches read those caches without saving copies that disappear with
+their branches. The main warm also retains artifacts for its exact SHA.
+For a missing or expired artifact at main's current tip, run
+`gh workflow run dev-artifacts.yml --ref main`; it rebuilds and stamps that
+exact commit. An older commit without a retained artifact is built from
+source. Changes that affect neither Rust nor the dashboard skip queue
+artifact builds.
+
+Those builds are cached; a release is not. `release.yml` calls the same
 steps without `cache`, so a published binary is compiled from nothing and
 never depends on what an earlier run left behind.
 
@@ -1215,7 +1233,7 @@ saved, one pair for each target:
 | Cache | Holds | Replaced |
 |---|---|---|
 | `mash-artifacts-v1-<target>-release-…` (`Swatinem/rust-cache`) | The compiled dependencies and Cargo's downloads | When `Cargo.lock`, a manifest or the compiler changes |
-| `mash-artifacts-crates-v1-<target>-<inputs>-<commit>` | This repository's own compiled crates, with a record of the files they were compiled from. `<inputs>` is one hash of `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml` and `build-binaries.yml`, so another compiler, other flags or another profile start it again from nothing | By every build on `main` |
+| `mash-artifacts-crates-v1-<target>-<inputs>-<commit>` | This repository's own compiled crates, with a record of the files they were compiled from. `<inputs>` is one hash of `Cargo.lock`, `rust-toolchain.toml`, `.cargo/config.toml` and `build-binaries.yml`, so another compiler, other flags or another profile start it again from nothing | By each main cache warm |
 
 Cargo decides whether one of our crates is current by comparing file times,
 and a checkout stamps every file with the present, which on its own would

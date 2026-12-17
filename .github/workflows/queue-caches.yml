@@ -37,8 +37,9 @@ jobs:
   # windows.yml builds Windows on ARM with the release's steps
   # (build-binaries.yml) and `cache: true`, which reads the compiled
   # dependencies and this repository's own compiled crates as of the last
-  # commit. dev-artifacts.yml saves those for the four targets the fleet
-  # installs; this target is not one of them, so it is built here for every
+  # commit. dev-artifacts.yml warms those daily and on dependency/compiler
+  # changes for the four targets the fleet installs; this target is not one
+  # of them, so it is built here for every
   # commit, with the same exceptions.
   windows-arm64:
     if: github.event_name != 'schedule'

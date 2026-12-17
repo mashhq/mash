@@ -63,16 +63,28 @@ case "$source_kind" in
         origin="release $tag"
         ;;
     commit)
-        # The fleet installs what CI validated: the artifact build finished and
-        # the test workflow passed for this exact commit.
-        run=$("$gh" run list --repo "$repo" --workflow dev-artifacts.yml --commit "$revision" \
-            --status success --limit 1 --json databaseId --jq '.[0].databaseId // ""' 2>/dev/null) || run=''
-        [[ "$run" =~ ^[0-9]+$ ]] || unavailable "$asset: CI has no finished artifact build for ${revision:0:12}"
+        # A merge-group SHA becomes main unchanged. Accept only that exact
+        # source, with passed CI and a successful build/smoke/package job for
+        # this platform. Other platforms may still be queued or have failed.
+        runs=$("$gh" run list --repo "$repo" --workflow dev-artifacts.yml --commit "$revision" \
+            --limit 20 --json databaseId,headSha --jq ".[] | select(.headSha == \"$revision\") | .databaseId" 2>/dev/null) || runs=''
+        [[ -n $runs ]] || unavailable "$asset: CI has no artifact build for ${revision:0:12}"
         ci=$("$gh" run list --repo "$repo" --workflow ci.yml --commit "$revision" \
             --status success --limit 1 --json conclusion --jq '.[0].conclusion // ""' 2>/dev/null) || ci=''
         [[ $ci == success ]] || unavailable "$asset: CI has not passed for ${revision:0:12}, so its artifact is not trusted"
-        "$gh" run download "$run" --repo "$repo" --name "mash-$asset-$revision" --dir "$scratch/download" >/dev/null 2>&1 ||
-            unavailable "$asset: artifact build $run kept no mash-$asset-$revision (expired after 14 days, or not built for this platform)"
+        run=''
+        while read -r candidate; do
+            [[ $candidate =~ ^[0-9]+$ ]] || continue
+            passed=$("$gh" run view "$candidate" --repo "$repo" --json headSha,jobs \
+                --jq ".headSha == \"$revision\" and any(.jobs[]; .name == \"build / build ($asset)\" and .conclusion == \"success\")" 2>/dev/null) || passed=false
+            [[ $passed == true ]] || continue
+            rm -f -- "$scratch/download/$archive" "$scratch/download/$archive.sha256"
+            if "$gh" run download "$candidate" --repo "$repo" --name "mash-$asset-$revision" --dir "$scratch/download" >/dev/null 2>&1; then
+                run=$candidate
+                break
+            fi
+        done <<<"$runs"
+        [[ -n $run ]] || unavailable "$asset: CI kept no successful platform artifact mash-$asset-$revision (still building, expired after 14 days, or not built)"
         sums="$scratch/download/$archive.sha256"
         origin="CI build $run of ${revision:0:12}"
         ;;

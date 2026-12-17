@@ -207,30 +207,32 @@ the deployment checkout first; older landed commits can be selected for rollback
 
 - **A commit on main.** The `Dev artifacts` workflow builds `mash` and
   `mash-server` in the release profile for Linux x86_64 and aarch64, macOS
-  arm64 and Windows x64 on each push to main, with the release workflow's own
+  arm64 and Windows x64 while the commit is in the merge queue, with the release workflow's own
   build steps (`.github/workflows/build-binaries.yml`), unsigned, and keeps
   them for 14 days as `mash-<target>-<commit>`. `deploy` downloads the artifact
   for exactly the checkout's commit (`gh run download`) and checks it against
   the `.sha256` the same job wrote. It uses the artifact only when that
-  workflow run succeeded and `ci.yml` passed for the commit, since the
-  download replaces the local build gates. These builds start from what the
-  build before them compiled, so the artifacts are ready about 4 minutes after
-  a push that changes no Rust source, 6 after a dashboard change and about
-  13 after a change to a crate everything is built on; without the cache
-  every commit took 14 to 18. A release still compiles from nothing. See "The
+  platform's build, smoke checks and packaging succeeded and `ci.yml` passed
+  for the same SHA, since the download replaces the local build gates.
+  The queue lands that SHA unchanged: there is no mapping to another build
+  revision. Another platform may still be queued or have failed. Ordinary
+  main pushes do not repeat the builds; a daily main run and immediate runs
+  for dependency/compiler/profile changes keep the main-scoped caches warm.
+  A manual `dev-artifacts.yml` run on main can rebuild a missing artifact.
+  A release still compiles from nothing. See "The
   per-commit binary builds" in `docs/internal/development.md`.
 - **A release.** `--release vX.Y.Z` downloads `mash-<target>.tar.gz` or `.zip`
   from the GitHub release and checks it against the release's `SHA256SUMS`.
   The tag must be the checkout's commit, because the readiness check expects
   the installed build to be the commit being deployed: check out the tag in a
   clean tree first. Right after `tools/release.sh` the deploy tree already is.
-- **Falling back.** With no artifact (a commit that changed only `docs/`,
-  `site/` or `raycast/`, which builds none; a build still running, superseded
-  while it waited, or expired; CI not passed; a platform the workflow does not
+- **Falling back.** With no artifact (a commit that affects neither Rust nor
+  the dashboard; a platform build still running, superseded while it waited,
+  or expired; CI not passed; a platform the workflow does not
   build) the platform is compiled as before. The launcher says which happened
   for each platform on standard error, for example
   `Binaries: aarch64-apple-darwin: using CI build 123 of 0a1b2c3d4e5f` or
-  `Binaries: ...: CI has no finished artifact build for 0a1b2c3d4e5f; building from source.`
+  `Binaries: ...: CI has no artifact build for 0a1b2c3d4e5f; building from source.`
 - **Refusing.** A download that does not match its checksum, lists none, or is
   not a program for that platform stops the deployment before anything is
   installed. It never falls back to compiling over a bad download.
