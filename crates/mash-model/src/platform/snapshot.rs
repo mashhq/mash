@@ -9,6 +9,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
+mod restore;
+pub use restore::restore;
+
 #[derive(Debug, PartialEq, Eq)]
 pub struct Inventory {
     pub bytes: u64,
@@ -20,6 +23,7 @@ enum Mode<'a> {
     Measure,
     Inspect,
     Copy(&'a Path),
+    Restore(&'a Path),
 }
 struct Walk<'a> {
     mode: Mode<'a>,
@@ -118,7 +122,7 @@ impl Walk<'_> {
         let metadata = fs::symlink_metadata(&source)?;
         let kind = metadata.file_type();
         let destination = match self.mode {
-            Mode::Copy(target) => Some(target.join(relative)),
+            Mode::Copy(target) | Mode::Restore(target) => Some(target.join(relative)),
             _ => None,
         };
         self.field(relative.as_os_str().as_bytes());
@@ -140,7 +144,16 @@ impl Walk<'_> {
             if let Some(destination) = &destination {
                 let mut builder = fs::DirBuilder::new();
                 super::private_directory(&mut builder);
-                builder.create(destination)?;
+                if matches!(self.mode, Mode::Restore(_))
+                    && (relative.as_os_str().is_empty()
+                        || self.skip.iter().any(|path| path.starts_with(relative)))
+                {
+                    if !fs::symlink_metadata(destination)?.is_dir() {
+                        return Err(io::Error::other("restore ancestor is not a directory"));
+                    }
+                } else {
+                    builder.create(destination)?;
+                }
             }
             let remaining = usize::try_from(2_000_000 - self.entries)
                 .map_err(|_| io::Error::other("snapshot inventory overflow"))?;
