@@ -385,14 +385,18 @@ restoring the older snapshot. These hooks do not implement fleet orchestration
 or its overall one-minute deadline.
 
 `mash __service-backup-deployment SERVICE_DIRECTORY NEW_JOB_DIRECTORY
-PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` makes the cold rollback copy
+PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` makes the cold rollback copy
 after the old service stops, before staging the candidate. Both revisions must
 be full lowercase commit IDs. It holds the native start, deployment and owner
 locks, refuses a pending earlier deployment, and copies the whole service into
 a new private job outside that service. PostgreSQL, Qdrant, server and Insights
-state, configuration and installed dependency programs are included. Mash's own
-binaries and the release pointer live outside this tree and remain the
-controller's responsibility. The three live lock
+state, configuration and installed dependency programs are included. `PREVIOUS_MASH`
+names the existing launch path, such as the symlink in the user's `bin` directory.
+It must resolve to `mash` in a release directory containing only the two regular
+executable files `mash` and `mash-server`. The job retains a verified copy of
+that directory, its inventory and the launch path in its format-2 backup receipt.
+The controller restores the executable files and release pointer when needed;
+the restore hook below replaces only the service tree. The three live lock
 files are excluded: restoration must preserve their inodes.
 
 The hook checks free space with 64 MiB of headroom, rejects special files and
@@ -415,9 +419,20 @@ retained. A failed or interrupted restore leaves startup blocked; a repeated
 restore is refused, rather than guessed safe.
 
 Successful restoration changes that receipt to `restored` but keeps startup
-blocked. The previous Mash executables and release pointer must be put back
-before finalization. Finalization and fleet rollback orchestration are still
-pending; these hooks are not yet a complete rollback procedure. The controller
+blocked. After putting the previous executable pair and launch pointer back,
+the controller calls `mash __service-finalize-rollback SERVICE_DIRECTORY
+JOB_DIRECTORY PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID`. Under the
+same stopped-service locks it checks the restored receipt, retained backup,
+exact executable inventory, resolved launch pointer and unchanged restored
+service inventory before durably removing the blocker. It does not start the
+service. Failure leaves the blocker in place, except an uncertain filesystem
+flush after removal; inspect that outcome rather than blindly repeating it.
+The earlier development format-1 backups lack executable identity and are refused.
+Invoke these internal hooks through the staged candidate's absolute `mash`
+path, retained throughout rollback: after switching the launch pointer back,
+the previous binary may predate the finalization command.
+Partial-restore recovery and fleet orchestration remain pending; these hooks
+are not yet a complete rollback procedure. The controller
 must keep supervisors stopped, including those running older binaries that
 predate the startup interlock.
 

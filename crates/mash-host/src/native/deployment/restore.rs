@@ -8,6 +8,7 @@ use std::{
 };
 
 pub(crate) const RESTORE: &str = "__service-restore-deployment";
+pub(crate) const FINALIZE: &str = "__service-finalize-rollback";
 const BLOCKER: &str = "restore.json";
 
 /// Even a malformed or dangling blocker must refuse startup. Never infer that
@@ -22,14 +23,16 @@ pub(crate) fn unblocked(layout: &super::super::layout::Layout) -> Result<(), App
     }
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 enum Phase {
     Restoring,
     Restored,
+    Finalized,
 }
 
-#[derive(serde::Serialize)]
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Receipt {
     format: u8,
     job: PathBuf,
@@ -39,10 +42,11 @@ struct Receipt {
     phase: Phase,
 }
 
-pub(crate) fn entry(arguments: &[OsString]) -> i32 {
+pub(crate) fn entry(arguments: &[OsString], finalizing: bool) -> i32 {
+    let run = if finalizing { finalize } else { restore };
     let result = if let [service, job, previous, candidate, operation] = arguments {
         match (previous.to_str(), candidate.to_str(), operation.to_str()) {
-            (Some(previous), Some(candidate), Some(operation)) => restore(
+            (Some(previous), Some(candidate), Some(operation)) => run(
                 Path::new(service),
                 Path::new(job),
                 previous,
@@ -52,9 +56,11 @@ pub(crate) fn entry(arguments: &[OsString]) -> i32 {
             _ => Err(AppError::usage("deployment identifiers must be UTF-8")),
         }
     } else {
-        Err(AppError::usage(
-            "internal deployment restore requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
-        ))
+        Err(AppError::usage(if finalizing {
+            "internal rollback finalization requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION"
+        } else {
+            "internal deployment restore requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION"
+        }))
     };
     match result {
         Ok(report) => {
@@ -106,7 +112,7 @@ fn restore(
             "restore requires the matching uncommitted candidate",
         ));
     }
-    let inventory = backup::verified(&job, &service, previous, candidate, operation)?;
+    let verified = backup::verified(&job, &service, previous, candidate, operation)?;
     let mut receipt = Receipt {
         format: 1,
         job: job.clone(),
@@ -122,7 +128,7 @@ fn restore(
         Path::new(backup::SKIP[2]),
         Path::new("native/restore.json"),
     ];
-    platform::snapshot::restore(&job.join("service"), &service, &keep, &inventory)
+    platform::snapshot::restore(&job.join("service"), &service, &keep, &verified.inventory)
         .map_err(AppError::io)?;
     receipt.phase = Phase::Restored;
     write(&layout.root, &receipt)?;
@@ -135,6 +141,49 @@ fn write(native: &Path, receipt: &Receipt) -> Result<(), AppError> {
     let bytes =
         serde_json::to_vec(receipt).map_err(|_| AppError::internal("serialize restore receipt"))?;
     platform::durable::replace(&native.join(BLOCKER), &bytes).map_err(AppError::io)
+}
+
+fn finalize(
+    service: &Path,
+    job: &Path,
+    previous: &str,
+    candidate: &str,
+    operation: &str,
+) -> Result<Receipt, AppError> {
+    let service = service.canonicalize().map_err(AppError::io)?;
+    let job = job.canonicalize().map_err(AppError::io)?;
+    let _stopped = Stopped::after_restore(&service)?;
+    let blocker = service.join("native").join(BLOCKER);
+    let bytes = platform::durable::read(&blocker, 8192).map_err(AppError::io)?;
+    let mut receipt: Receipt = serde_json::from_slice(&bytes)
+        .map_err(|_| AppError::configuration("invalid rollback receipt"))?;
+    if receipt.format != 1
+        || !matches!(receipt.phase, Phase::Restored)
+        || receipt.job != job
+        || receipt.previous_revision != previous
+        || receipt.candidate_revision != candidate
+        || receipt.operation != operation
+    {
+        return Err(AppError::conflict(
+            "rollback is not a verified restoration of this deployment",
+        ));
+    }
+    let verified = backup::verified(&job, &service, previous, candidate, operation)?;
+    verified.release.installed(&job)?;
+    let keep = [
+        Path::new(backup::SKIP[0]),
+        Path::new(backup::SKIP[1]),
+        Path::new(backup::SKIP[2]),
+        Path::new("native/restore.json"),
+    ];
+    if platform::snapshot::inspect(&service, &keep).map_err(AppError::io)? != verified.inventory {
+        return Err(AppError::conflict(
+            "restored service changed before rollback finalization",
+        ));
+    }
+    platform::durable::remove_file(&blocker).map_err(AppError::io)?;
+    receipt.phase = Phase::Finalized;
+    Ok(receipt)
 }
 
 #[cfg(test)]

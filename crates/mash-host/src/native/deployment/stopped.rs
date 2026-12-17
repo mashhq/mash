@@ -16,6 +16,14 @@ pub(super) struct Stopped {
 
 impl Stopped {
     pub(super) fn acquire(directory: &Path) -> Result<Self, AppError> {
+        Self::locked(directory, false)
+    }
+
+    pub(super) fn after_restore(directory: &Path) -> Result<Self, AppError> {
+        Self::locked(directory, true)
+    }
+
+    fn locked(directory: &Path, restoring: bool) -> Result<Self, AppError> {
         let layout = Layout::new(directory);
         let settings =
             std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(AppError::io)?;
@@ -24,7 +32,11 @@ impl Stopped {
                 "deployment operation requires a native service",
             ));
         }
-        let start = crate::native::start_lock(&layout)?;
+        let start = if restoring {
+            crate::native::start_lock_unchecked(&layout)?
+        } else {
+            crate::native::start_lock(&layout)?
+        };
         let deployment = platform::durable::lock(&layout.root.join("deployment.lock"))
             .map_err(AppError::io)?
             .ok_or_else(|| AppError::conflict("another deployment operation is in progress"))?;

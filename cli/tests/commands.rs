@@ -116,11 +116,15 @@ fn native_deployment_preflight_dispatches_without_extending_public_commands() {
     for (argument, message) in [
         (
             "__service-backup-deployment",
-            "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
+            "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
         ),
         (
             "__service-restore-deployment",
             "internal deployment restore requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
+        ),
+        (
+            "__service-finalize-rollback",
+            "internal rollback finalization requires DIRECTORY JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
         ),
         (
             "__service-inspect-deployment",

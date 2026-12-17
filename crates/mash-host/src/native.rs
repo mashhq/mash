@@ -43,21 +43,26 @@ use state::State;
 const STEPS: u8 = 5;
 /// Only one start prepares the service at a time.
 fn start_lock(layout: &Layout) -> Result<mash_model::file_lock::FileLock, AppError> {
+    let lock = start_lock_unchecked(layout)?;
+    deployment::restore::unblocked(layout)?;
+    Ok(lock)
+}
+
+/// Rollback finalization checks the blocker while holding this same lock.
+fn start_lock_unchecked(layout: &Layout) -> Result<mash_model::file_lock::FileLock, AppError> {
     let mut options = std::fs::OpenOptions::new();
     options.create(true).truncate(false).read(true).write(true);
     crate::platform::private_file(&mut options);
     let file = options
         .open(layout.root.join("start.lock"))
         .map_err(AppError::io)?;
-    let lock = mash_model::file_lock::FileLock::try_exclusive(file)
+    mash_model::file_lock::FileLock::try_exclusive(file)
         .map_err(AppError::io)?
         .ok_or_else(|| {
             AppError::conflict(
                 "Another `mash services start` is setting the Mash service up on this computer. Wait for it to finish.",
             )
-        })?;
-    deployment::restore::unblocked(layout)?;
-    Ok(lock)
+        })
 }
 
 /// Set the service up if it is not, bring it to this release, and start it.

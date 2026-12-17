@@ -33,14 +33,24 @@ struct Receipt {
     bytes: u64,
     entries: u64,
     digest: Option<String>,
+    release: super::release_copy::Release,
 }
 
 pub(crate) fn entry(arguments: &[OsString]) -> i32 {
-    let result = if let [service, job, previous, candidate, operation] = arguments {
+    let result = if let [
+        service,
+        job,
+        previous_program,
+        previous,
+        candidate,
+        operation,
+    ] = arguments
+    {
         match (previous.to_str(), candidate.to_str(), operation.to_str()) {
             (Some(previous), Some(candidate), Some(operation)) => backup(
                 Path::new(service),
                 Path::new(job),
+                Path::new(previous_program),
                 previous,
                 candidate,
                 operation,
@@ -49,7 +59,7 @@ pub(crate) fn entry(arguments: &[OsString]) -> i32 {
         }
     } else {
         Err(AppError::usage(
-            "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
+            "internal deployment backup requires DIRECTORY NEW_JOB PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION",
         ))
     };
     match result {
@@ -67,6 +77,7 @@ pub(crate) fn entry(arguments: &[OsString]) -> i32 {
 fn backup(
     service: &Path,
     job: &Path,
+    previous_program: &Path,
     previous: &str,
     candidate: &str,
     operation: &str,
@@ -96,6 +107,7 @@ fn backup(
         return Err(AppError::usage("backup job must be outside the service"));
     }
     let _stopped = Stopped::acquire(&service)?;
+    let release = super::release_copy::Release::inspect(previous_program)?;
     if !std::fs::symlink_metadata(service.join("native"))
         .map_err(AppError::io)?
         .is_dir()
@@ -126,6 +138,8 @@ fn backup(
     let skip = SKIP.map(Path::new);
     let bytes = platform::snapshot::measure(&service, &skip).map_err(AppError::io)?;
     let required = bytes
+        .checked_add(release.bytes())
+        .ok_or_else(|| AppError::configuration("backup size overflow"))?
         .checked_add(64 * 1024 * 1024)
         .ok_or_else(|| AppError::configuration("backup size overflow"))?;
     if platform::available_space(&parent).map_err(AppError::io)? < required {
@@ -139,7 +153,7 @@ fn backup(
         .keep();
     platform::sync_directory(&parent).map_err(AppError::io)?;
     let mut receipt = Receipt {
-        format: 1,
+        format: 2,
         service: service.clone(),
         previous_revision: previous.to_owned(),
         candidate_revision: candidate.to_owned(),
@@ -148,8 +162,10 @@ fn backup(
         bytes,
         entries: 0,
         digest: None,
+        release,
     };
     write(&job, &receipt)?;
+    receipt.release.capture(&job)?;
     let tree = job.join("service");
     let copied = platform::snapshot::copy(&service, &tree, &skip).map_err(AppError::io)?;
     let verified = platform::snapshot::inspect(&tree, &skip).map_err(AppError::io)?;
@@ -177,11 +193,11 @@ pub(super) fn verified(
     previous: &str,
     candidate: &str,
     operation: &str,
-) -> Result<platform::snapshot::Inventory, AppError> {
+) -> Result<Verified, AppError> {
     let bytes = platform::durable::read(&job.join("backup.json"), 8192).map_err(AppError::io)?;
     let receipt: Receipt = serde_json::from_slice(&bytes)
         .map_err(|_| AppError::configuration("invalid cold backup receipt"))?;
-    if receipt.format != 1
+    if receipt.format != 2
         || !matches!(receipt.phase, Phase::Ready)
         || receipt.service != service
         || receipt.previous_revision != previous
@@ -202,7 +218,16 @@ pub(super) fn verified(
             "cold backup inventory does not match its receipt",
         ));
     }
-    Ok(inventory)
+    receipt.release.verify(job)?;
+    Ok(Verified {
+        inventory,
+        release: receipt.release,
+    })
+}
+
+pub(super) struct Verified {
+    pub(super) inventory: platform::snapshot::Inventory,
+    pub(super) release: super::release_copy::Release,
 }
 
 #[cfg(test)]

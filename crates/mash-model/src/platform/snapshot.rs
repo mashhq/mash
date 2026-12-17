@@ -12,7 +12,8 @@ use std::{
 mod restore;
 pub use restore::restore;
 
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Inventory {
     pub bytes: u64,
     pub entries: u64,

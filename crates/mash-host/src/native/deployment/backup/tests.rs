@@ -34,6 +34,17 @@ pub(in crate::native::deployment) fn fixture() -> (tempfile::TempDir, PathBuf, L
         .unwrap();
     }
     std::fs::write(layout.programs().join("program"), b"made up executable").unwrap();
+    let release = directory.path().join("release");
+    std::fs::create_dir(&release).unwrap();
+    for name in ["mash", "mash-server"] {
+        use std::os::unix::fs::PermissionsExt as _;
+        let path = release.join(name);
+        std::fs::write(&path, format!("old {name}")).unwrap();
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    }
+    let bin = directory.path().join("bin");
+    std::fs::create_dir(&bin).unwrap();
+    std::os::unix::fs::symlink(release.join("mash"), bin.join("mash")).unwrap();
     (directory, service, layout)
 }
 
@@ -44,6 +55,7 @@ fn cold_backup_preserves_complete_service_and_excludes_live_lock_inodes() {
     let report = backup(
         &service,
         &job,
+        &service.parent().unwrap().join("bin/mash"),
         &"a".repeat(40),
         &"b".repeat(40),
         &"c".repeat(32),
@@ -79,6 +91,7 @@ fn cold_backup_preserves_complete_service_and_excludes_live_lock_inodes() {
         backup(
             &service,
             &job,
+            &service.parent().unwrap().join("bin/mash"),
             &"a".repeat(40),
             &"b".repeat(40),
             &"c".repeat(32)
@@ -96,6 +109,7 @@ fn running_or_pending_services_and_external_storage_are_not_backed_up() {
         backup(
             &service,
             &job,
+            &service.parent().unwrap().join("bin/mash"),
             &"a".repeat(40),
             &"b".repeat(40),
             &"c".repeat(32)
@@ -118,6 +132,7 @@ fn running_or_pending_services_and_external_storage_are_not_backed_up() {
         backup(
             &service,
             &job,
+            &service.parent().unwrap().join("bin/mash"),
             &"a".repeat(40),
             &"b".repeat(40),
             &"c".repeat(32)
@@ -135,6 +150,7 @@ fn running_or_pending_services_and_external_storage_are_not_backed_up() {
         backup(
             &service,
             &job,
+            &service.parent().unwrap().join("bin/mash"),
             &"a".repeat(40),
             &"b".repeat(40),
             &"c".repeat(32)
@@ -151,6 +167,7 @@ fn backup_refuses_a_job_inside_the_service() {
         backup(
             &service,
             &service.join("backup"),
+            &service.parent().unwrap().join("bin/mash"),
             &"a".repeat(40),
             &"b".repeat(40),
             &"c".repeat(32)

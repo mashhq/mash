@@ -36,8 +36,10 @@ live lock files excluded and a ready receipt only after verification.
 and verified backup, persists a startup blocker, and restores through the
 snapshot helper without replacing lock inodes. Successful restoration leaves
 the blocker in place until the previous executables can be verified. Startup
-refuses even a malformed blocker. Finalization, partial-restore recovery and the
-fleet controller remain pending.
+refuses even a malformed blocker. Finalization verifies the retained executable
+pair and launch pointer, and the unchanged restored service inventory under the
+same lifecycle locks before durably removing the blocker. Partial-restore
+recovery and the fleet controller remain pending.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`
