@@ -1,8 +1,5 @@
-//! The server's own Mash Insights runtime: a private worker beside the server
-//! that draws charts and runs numerical analysis for machines that have no
-//! local runtime. The server authenticates the machine, names the group whose
-//! saved reports the request may touch, and passes the request through
-//! unread; the worker's answer goes back the same way.
+//! Chart checks in Rust and bounded forwarding to the private numerical worker.
+//! Authentication and shared admission precede every buffered request.
 use super::{ApiError, App, Identity};
 use axum::{
     extract::{Extension, Request, State},
@@ -14,6 +11,15 @@ use mash_protocol::insights::forget::Forgot;
 use mash_protocol::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
 use std::time::Duration;
 
+mod budget;
+mod chart;
+mod chart_metadata;
+mod chart_rows;
+mod chart_wire;
+mod dispatch;
+#[cfg(test)]
+mod http_tests;
+
 /// The largest request a runtime accepts, as for a local runtime's input.
 const REQUEST_BYTES: usize = 257 * 1024 * 1024;
 /// The longest a request may ask the runtime to work.
@@ -22,13 +28,16 @@ const DEFAULT_TIMEOUT_MS: u32 = 30_000;
 /// Requests held in the server's memory at once on their way to the runtime.
 const CONCURRENT: usize = 2;
 
+pub(super) fn capacity() -> std::sync::Arc<tokio::sync::Semaphore> {
+    std::sync::Arc::new(tokio::sync::Semaphore::new(CONCURRENT))
+}
+
 /// The worker's address and the bounded way to it.
 pub(super) struct Runtime {
     url: String,
     /// What a worker any local program can reach asks of every request.
     token: Option<String>,
     client: reqwest::Client,
-    capacity: tokio::sync::Semaphore,
 }
 
 impl Runtime {
@@ -38,12 +47,7 @@ impl Runtime {
             .connect_timeout(Duration::from_secs(5))
             .build()
             .map_err(|_| AppError::internal("could not configure the Insights client"))?;
-        Ok(Self {
-            url,
-            token,
-            client,
-            capacity: tokio::sync::Semaphore::new(CONCURRENT),
-        })
+        Ok(Self { url, token, client })
     }
 
     /// Sends one encoded request for `group` and returns the encoded answer.
@@ -153,12 +157,12 @@ pub(super) async fn run(
     Extension(identity): Extension<Identity>,
     request: Request,
 ) -> Result<Response, ApiError> {
-    let runtime = app.insights.as_ref().ok_or_else(unavailable)?;
     let timeout_ms = timeout(request.headers())?;
     // Capacity precedes buffering, so waiting requests hold no memory here.
-    let _permit = runtime
-        .capacity
-        .acquire()
+    let permit = app
+        .insights_capacity
+        .clone()
+        .acquire_owned()
         .await
         .map_err(|_| AppError::internal("Insights capacity unavailable"))?;
     let body = tokio::time::timeout(
@@ -170,9 +174,17 @@ pub(super) async fn run(
     .map_err(|_| {
         AppError::usage("Mash Insights request exceeds its body limit or could not be read")
     })?;
-    let answer = runtime
-        .forward(&identity.group_id, timeout_ms, body)
-        .await?;
+    let (answer, _permit) = dispatch::process(body, permit, timeout_ms).await?;
+    let answer = match answer {
+        dispatch::Answer::Complete(answer) => answer,
+        dispatch::Answer::Forward(body) => {
+            app.insights
+                .as_ref()
+                .ok_or_else(unavailable)?
+                .forward(&identity.group_id, timeout_ms, body)
+                .await?
+        }
+    };
     Ok(([(CONTENT_TYPE, "application/json")], answer).into_response())
 }
 
