@@ -94,7 +94,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # Keep Darwin ARM64 coverage on an explicit supported image.
+        os: [ubuntu-latest, windows-latest, macos-26]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     defaults:
@@ -512,14 +513,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
       - name: Require every job that ran to have passed
         env:
-          RESULTS: ${{ join(needs.*.result, ' ') }}
+          NEEDS: ${{ toJSON(needs) }}
         run: |
-          echo "changes, file-lines, exporter, protocol, dependencies, lint, rust, rust-postgres, rust-models, stable-source, tooling: $RESULTS"
-          case " $RESULTS " in
-            *" failure "*|*" cancelled "*) exit 1 ;;
-          esac
+          printf '%s' "$NEEDS" | python3 tools/ci_required.py
 
   deploy:
     needs: [lint, rust, rust-postgres, rust-models, tooling, protocol]
