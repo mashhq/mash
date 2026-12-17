@@ -13,6 +13,7 @@ use serde::de::DeserializeOwned;
 use std::time::Duration;
 
 pub mod analysis;
+pub mod analysis_result;
 mod chart;
 pub use chart::{Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation};
 mod result;

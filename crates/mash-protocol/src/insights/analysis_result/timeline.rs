@@ -1,5 +1,6 @@
 //! Cross-field checks for dated evidence at the isolated runtime boundary.
-use super::{ProjectPhase, ProjectTimeline, Provenance, Result};
+use super::super::analysis::{ProjectPhase, ProjectTimeline, Provenance};
+use super::Result;
 use crate::AppError;
 use jiff::civil::Date;
 use std::collections::{BTreeMap, HashSet};
@@ -121,7 +122,7 @@ fn gaps_valid(timeline: &ProjectTimeline, periods: &BTreeMap<Date, (Date, u64)>)
 }
 
 impl Result {
-    pub(in crate::core::insights) fn validate_timeline(&self) -> std::result::Result<(), AppError> {
+    pub fn validate_timeline(&self) -> std::result::Result<(), AppError> {
         let Self::Topics {
             phases: Some(timeline),
             run_id,

@@ -2,13 +2,6 @@ pub use crate::analytics::{
     Catalog, Column, Limits, Provenance as QueryProvenance, Scalar, Schema, Table,
 };
 
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "Serde skip predicates receive references"
-)]
-pub(super) fn is_zero(value: &u64) -> bool {
-    *value == 0
-}
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
