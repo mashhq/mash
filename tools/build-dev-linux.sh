@@ -18,6 +18,20 @@ case "${1:-}" in
     '') [[ $# == 0 ]] || exit 2 ;;
     *) echo 'usage: build-dev-linux.sh [--focused NEXTEST_FILTER [--all-targets] | --validate-only]' >&2; exit 2 ;;
 esac
+# Full gates run ordinary database/search integration tests. Refuse missing
+# fixture configuration before compilation, even when a gate receipt exists.
+# Focused tests may be entirely offline and retain their existing contract.
+if [[ $mode != focused ]]; then
+    missing_fixtures=()
+    for fixture_variable in MASH_TEST_POSTGRES_URL MASH_TEST_ANALYTICS_POSTGRES_URL \
+        MASH_TEST_QDRANT_URL MASH_TEST_QDRANT_GRPC_URL; do
+        [[ -n ${!fixture_variable:-} ]] || missing_fixtures+=("$fixture_variable")
+    done
+    if (( ${#missing_fixtures[@]} )); then
+        printf 'Full development validation requires disposable test fixtures. Set: %s\n' "${missing_fixtures[*]}" >&2
+        exit 2
+    fi
+fi
 # A slower shared disk can need fewer concurrent tests. Keep all tests and
 # the same profile; the value is part of the validation receipt's inputs.
 test_threads=${MASH_TEST_THREADS:-4}

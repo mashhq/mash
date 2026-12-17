@@ -2,6 +2,8 @@
 set -euo pipefail
 # Exercise the default independently of the caller's validation concurrency.
 unset MASH_TEST_THREADS
+fixture_variables=(MASH_TEST_POSTGRES_URL MASH_TEST_ANALYTICS_POSTGRES_URL MASH_TEST_QDRANT_URL MASH_TEST_QDRANT_GRPC_URL)
+unset "${fixture_variables[@]}" MASH_TEST_POSTGRES_ADMIN_URL
 repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 scratch=$(mktemp -d "${TMPDIR:?}/dev-build-test.XXXXXXXX")
 cleanup() {
@@ -84,6 +86,36 @@ grep -Fxq 'test-clif --locked -E test(contract) --no-tests fail --test-threads 4
 run_build --focused 'binary(cli_contract)' >/dev/null
 grep -Fxq 'test-clif --locked -E binary(cli_contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 [[ -z $(find "$scratch/target" -name '*.ok' -print -quit) ]]
+# Full modes fail before any Cargo command when ordinary fixtures are absent.
+# The focused loop above intentionally succeeded without fixture endpoints.
+expect_missing_fixtures() {
+    : > "$TEST_BUILD_CALLS"
+    local status=0
+    run_build "$@" >"$scratch/prerequisites.log" 2>&1 || status=$?
+    [[ $status == 2 && ! -s $TEST_BUILD_CALLS ]]
+    grep -Fq 'requires disposable test fixtures' "$scratch/prerequisites.log"
+    ! grep -Fq '://' "$scratch/prerequisites.log"
+}
+expect_missing_fixtures
+for fixture_variable in "${fixture_variables[@]}"; do
+    grep -Fq "$fixture_variable" "$scratch/prerequisites.log"
+done
+expect_missing_fixtures --validate-only
+# Synthetic values are only consumed by fake Cargo; no service is contacted.
+export MASH_TEST_POSTGRES_URL='postgres://fixture-owner:private-fixture-secret@127.0.0.1:1/history'
+export MASH_TEST_ANALYTICS_POSTGRES_URL='postgres://fixture-reader:private-fixture-secret@127.0.0.1:1/history'
+export MASH_TEST_QDRANT_URL='http://127.0.0.1:1'
+export MASH_TEST_QDRANT_GRPC_URL='http://127.0.0.1:2'
+for fixture_variable in "${fixture_variables[@]}"; do
+    (
+        unset "$fixture_variable"
+        expect_missing_fixtures --validate-only
+        grep -Fq "$fixture_variable" "$scratch/prerequisites.log"
+        export "$fixture_variable="
+        expect_missing_fixtures
+        grep -Fq "$fixture_variable" "$scratch/prerequisites.log"
+    )
+done
 : > "$TEST_BUILD_CALLS"
 touch "$TEST_BUILD_CLIPPY_FAIL"
 if run_build >/dev/null 2>&1; then echo 'Failed Clippy was accepted.' >&2; exit 1; fi
