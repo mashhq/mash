@@ -1,7 +1,7 @@
 name: Build binaries
 
 # The one place that builds, smokes and packages `mash` and `mash-server` for
-# each platform. A release calls it signed (release.yml); every main commit
+# each platform. A release calls it signed (release.yml); the merge queue
 # calls it unsigned to keep installable builds for the fleet
 # (dev-artifacts.yml). Each target becomes one workflow artifact holding
 # mash-<target>.tar.gz or .zip.
@@ -49,8 +49,15 @@ env:
 
 jobs:
   build:
+    # Main cache writes serialize per target, so a queued platform never holds
+    # another target's next warm behind it. Queue refs are independent readers.
+    concurrency:
+      group: binaries-${{ github.workflow }}-${{ github.ref }}-${{ matrix.target }}
+      cancel-in-progress: false
     strategy:
-      fail-fast: true
+      # An unavailable or failed platform must not cancel another platform's
+      # installable per-commit artifact. Releases keep their existing behavior.
+      fail-fast: ${{ !inputs.cache }}
       matrix:
         target: ${{ fromJSON(inputs.targets) }}
     # A matrix built from an input cannot carry per-target values, so the
@@ -137,7 +144,7 @@ jobs:
           # Nothing is installed with `cargo install` here.
           cache-bin: false
       # The second holds this repository's own compiled crates, which the
-      # action above leaves out, and is saved for every commit on main
+      # action above leaves out, and is saved for each main cache warm
       # (dev-artifacts.yml deletes the older ones). With it a commit compiles
       # only the crates it changed and those built on them. A change to
       # Cargo.lock, to the pinned compiler (rust-toolchain.toml), to Cargo's
