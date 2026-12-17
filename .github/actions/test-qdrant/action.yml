@@ -1,0 +1,20 @@
+name: Disposable Qdrant
+description: >-
+  Start the pinned Qdrant on ports 6333 and 6334 from the image test-images
+  loaded. A step rather than a service container, which GitHub would pull
+  from Docker Hub before any step could load it from the cache.
+
+runs:
+  using: composite
+  steps:
+    - name: Start Qdrant
+      shell: bash
+      run: |
+        docker run --detach --name mash-test-qdrant --memory 1g --cpus 2 \
+          --publish 6333:6333 --publish 6334:6334 qdrant/qdrant:v1.20.0 > /dev/null
+        for attempt in {1..60}; do
+          curl --silent --fail http://localhost:6333/readyz > /dev/null && exit 0
+          sleep 1
+        done
+        docker logs mash-test-qdrant
+        exit 1

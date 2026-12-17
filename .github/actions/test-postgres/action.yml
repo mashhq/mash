@@ -3,9 +3,18 @@ description: Prepare the history database, writer and restricted analytics reade
 runs:
   using: composite
   steps:
+    # The pinned PostgreSQL and Qdrant images, from the cache rather than
+    # Docker Hub; test-qdrant starts Qdrant from them afterwards.
+    - if: runner.os == 'Linux'
+      uses: ./.github/actions/test-images
     - name: Start PostgreSQL on Linux
       if: runner.os == 'Linux'
       shell: bash
+      # The tests rewrite this database hundreds of times in ten minutes. With
+      # the default once-a-minute autovacuum and its throttled vacuums on the
+      # runner's disk, statistics described a database several tests old and
+      # plans flipped (mash-xwq4); analyzing soon after each test's writes
+      # keeps them close to what a settled database has.
       run: |
         mkdir -p "$RUNNER_TEMP/mash-test-postgres"
         docker run --detach --name mash-test-postgres \
@@ -20,7 +29,9 @@ runs:
             -c pg_stat_statements.track_utility=off \
             -c log_min_duration_statement=3000 -c log_lock_waits=on -c deadlock_timeout=1s \
             -c session_preload_libraries=auto_explain -c auto_explain.log_min_duration=3000 \
-            -c auto_explain.log_nested_statements=on
+            -c auto_explain.log_nested_statements=on \
+            -c autovacuum_naptime=1s -c autovacuum_analyze_threshold=20 \
+            -c autovacuum_analyze_scale_factor=0.05 -c autovacuum_vacuum_cost_delay=0
         for attempt in {1..60}; do
           # The image starts a temporary socket-only server before creating
           # POSTGRES_DB. Wait for the final TCP server and the actual database.

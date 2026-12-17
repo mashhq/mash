@@ -172,6 +172,7 @@ mod main_checkout_upgrade;
 mod memory_upgrade;
 pub(super) mod message_analytics;
 mod metadata;
+mod migration_pins;
 mod model_requests;
 mod origin_upgrade;
 mod project_analytics_upgrade;

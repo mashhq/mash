@@ -66,6 +66,17 @@ jobs:
   # days, and now that the compiler stays the same for months the marker
   # would otherwise outlive the entries it stands for, after two days in
   # which no change ran `rust`.
+  # The PostgreSQL and Qdrant images the tests run, which Docker Hub refuses
+  # to anonymous runners now and then (429). test-images pulls and saves them
+  # when main has no copy; the daily run keeps the copy from being pruned.
+  test-images:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - uses: ./.github/actions/test-images
+
   ci-compiler:
     if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -94,7 +105,7 @@ jobs:
         uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
         with:
           path: ${{ runner.temp }}/mash-ci-warmed
-          key: mash-ci-warmed-v1-${{ steps.compiler.outputs.hash }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
+          key: mash-ci-warmed-v2-${{ steps.compiler.outputs.hash }}-${{ hashFiles('Cargo.lock', '.cargo/config.toml') }}
           lookup-only: true
       - name: Restore Cargo cache
         id: cargo-cache
@@ -126,6 +137,7 @@ jobs:
           cargo build --locked --bin mash --bin mash-server
           cargo clippy --all-targets -- -D warnings
           cargo nextest run --profile ci --locked --no-run
+          cargo nextest run -p mash-history --lib --profile ci --locked --no-run
           sccache --show-stats
       - name: Save Cargo cache
         if: steps.warmed.outputs.cache-hit != 'true' && steps.cargo-cache.outputs.cache-hit != 'true'

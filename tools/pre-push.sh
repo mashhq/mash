@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
 # The cheap checks CI would fail a push on, for the files that push changes:
-# the line limit, the global CSS budget, the dashboard theme test, Biome,
-# svelte-check, the browser-spec mapping, the Insights package list, rustfmt,
-# the Raycast lint's Prettier and ESLint, the history skill's currency and the
-# shared server's contract. No test suites, so a typical change takes a few
-# seconds; svelte-check adds about six for a dashboard change, and the two
-# Rust builds twenty or so each warm (minutes cold) for a change to the MCP
-# surface or the server's typed routes. A missing tool, node_modules or Cargo
-# target directory skips its check with a note; CI still runs everything.
+# the line limit, the global CSS budget, released migrations, the dashboard
+# theme test, Biome, svelte-check, the browser-spec mapping, the Insights
+# package list, rustfmt, the Raycast lint's Prettier and ESLint, the history
+# skill's currency and the shared server's contract. No test suites, so a
+# typical change takes a few seconds; svelte-check adds about six for a
+# dashboard change, and the two Rust builds twenty or so each warm (minutes
+# cold) for a change to the MCP surface or the server's typed routes. A
+# missing tool, node_modules or Cargo target directory skips its check with a
+# note; CI still runs everything.
 #
 #   tools/pre-push.sh [BASE [HEAD]]   the commit HEAD, for changes in BASE...HEAD
 #                                     (BASE defaults to origin/main)
@@ -230,6 +231,19 @@ if any '^dashboard/(src|e2e)/|^tools/(test_)?affected_tests\.py$' && [[ -f $tree
             in_dir . python3 -B -m unittest discover -s tools -p test_affected_tests.py
     else
         skip 'browser spec mapping: python3 is not installed'
+    fi
+fi
+
+# A database refuses a build whose released migration differs from the one it
+# applied, so each is pinned (crates/mash-history/released-migrations.sha384).
+if any '^crates/mash-history/(migrations/|released-migrations\.sha384$)|^tools/check_migration_pins\.py$'; then
+    if command -v python3 >/dev/null; then
+        against=()
+        [[ -z $growth_base ]] || against=(--against "$growth_base")
+        check 'released migrations' 'restore the released migration and put the change in a new one; pin a new migration by appending its sha384sum line' \
+            in_dir . python3 -B tools/check_migration_pins.py "${against[@]}"
+    else
+        skip 'released migrations: python3 is not installed'
     fi
 fi
 

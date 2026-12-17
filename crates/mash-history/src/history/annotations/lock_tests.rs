@@ -83,6 +83,11 @@ async fn postgres_a_chapter_of_a_twelve_thousand_message_chat_is_read_by_its_ord
         .await
         .unwrap();
     transaction.commit().await.unwrap();
+    // As autovacuum would after a bulk write; the read is timed below.
+    sqlx::query("ANALYZE mash.messages, mash.message_payloads")
+        .execute(&store.pool)
+        .await
+        .unwrap();
     let began = Instant::now();
     let (_, lines) = store
         .chapter_lines(&identity, "chat", 6_000, 6_199)
@@ -99,4 +104,8 @@ async fn postgres_a_chapter_of_a_twelve_thousand_message_chat_is_read_by_its_ord
     assert_eq!(lines.len(), 200);
     assert_eq!((span.1, span.2, span.3), (0, 11_999, 12_000));
     assert!(chapter < Duration::from_secs(5), "{chapter:?}");
+    // The tests share one database, and each analytical memory read checks
+    // evidence against every message in it (mash-xwq4): twelve thousand
+    // left behind made a misplanned read in a later test take over 10 s.
+    store.retire(&identity).await.unwrap();
 }

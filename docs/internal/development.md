@@ -939,6 +939,7 @@ with a cold cache) to a change of the MCP surface:
 |---|---|---|
 | Rust, TypeScript, Svelte, Python | `python3 tools/check_file_lines.py` | Split the file or write its growth review |
 | CSS | `python3 tools/check_css_budget.py` | Use Tailwind utilities or scoped styles; after removing CSS, `--update` |
+| `crates/mash-history/migrations/`, its pins | `python3 tools/check_migration_pins.py` | Restore the released migration and make the change a new one; pin a new migration (see [Migrations](#migrations)) |
 | `dashboard/`, `site/` | Biome on the changed files | `pnpm exec biome check --write FILES` |
 | `dashboard/src/` | `src/theme/theme.test.ts` | Name a role token; remove unused ones |
 | `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
@@ -1014,7 +1015,7 @@ job that did not start:
 
 | Check | Workflow | What it covers | Typical time when its jobs run |
 |---|---|---|---|
-| `ci / required` | `ci.yml` | `file-lines`, `protocol`, `dependencies`, `lint`, `rust`, `rust-models`, `tooling` | 7 minutes |
+| `ci / required` | `ci.yml` | `file-lines`, `protocol`, `dependencies`, `lint`, `rust`, `rust-postgres` (two shards), `rust-models`, `tooling` | 7 minutes |
 | `windows / required` | `windows.yml` | the x64 build and its tests, the ARM build, the Linux import | 6 to 12 minutes |
 | `front-ends` | `frontends.yml` | the dashboard, its browser shards, Raycast | 3 minutes |
 | `visual / required` | `visual.yml` | the dashboard's pictures | 2 minutes |
@@ -1120,7 +1121,7 @@ exact commit. A run whose jobs were skipped still concludes successfully.
 
 | Changed files | `ci.yml` | `windows.yml` | `frontends.yml` | `docs.yml` |
 |---|---|---|---|---|
-| Rust, `plugins/`, `fixtures/`, `protocol/`, `deployment/`, `Cargo.*` | `protocol`, `dependencies`, `lint`, `rust`, `rust-models`, `stable-source`, `tooling` | both builds, the library and CLI tests, import | nothing | nothing |
+| Rust, `plugins/`, `fixtures/`, `protocol/`, `deployment/`, `Cargo.*` | `protocol`, `dependencies`, `lint`, `rust`, `rust-postgres`, `rust-models`, `stable-source`, `tooling` | both builds, the library and CLI tests, import | nothing | nothing |
 | `docs/`, `README.md` (the binary embeds the guides) | as for Rust | as for Rust | nothing | build, pictures |
 | `docs/internal/*.md` (read by no build and no test) | nothing | nothing | nothing | build, pictures |
 | `site/` | nothing | nothing | nothing | build, pictures |
@@ -1409,7 +1410,7 @@ hash of the compiler, `Cargo.lock`, the manifests and the workflow's `CARGO_*`
 and `RUST*` variables; that is also why `warm` lives in `windows.yml`, where it
 shares those variables with the jobs that read the cache. `ci-compiler` keeps a
 marker cache named after the compiler, `.cargo/config.toml` and `Cargo.lock`
-(`mash-ci-warmed-v1-…`), since the compiler cache has no single key to ask
+(`mash-ci-warmed-v2-…`), since the compiler cache has no single key to ask
 for; it carries a copy of `ci.yml`'s variables, and the two must change
 together. None of these jobs is part of a required check, and a failure in one
 costs the queue compile time, nothing else: `warm` is marked
@@ -1418,6 +1419,16 @@ costs the queue compile time, nothing else: `warm` is marked
 After a change to `Cargo.lock` lands, the groups that start before the saving
 jobs finish (10 to 15 minutes) restore the previous cache and compile the
 dependencies that changed.
+
+The PostgreSQL and Qdrant images the tests run come from a cache too
+(`mash-test-images-v1-…`, about 150 MB), because Docker Hub answers
+anonymous runners' pulls with 429 often enough to reject queue groups.
+`.github/actions/test-images` names both by digest, loads them, and on a miss
+pulls them by digest (retrying a refused pull) and saves the cache;
+`queue-caches.yml`'s `test-images` job saves it on `main` and reads it daily.
+Qdrant therefore runs as a step (`.github/actions/test-qdrant`), not a
+service container, which GitHub would pull before any step. A new image
+version changes the list in that action and the key with it.
 
 Every job installs the compiler `rust-toolchain.toml` pins and sets no
 `RUSTUP_TOOLCHAIN`, so the cache keys hold that one compiler's version and
@@ -1711,6 +1722,27 @@ Canonical history uses SQLx with bound parameters and typed Rust rows in
 changes against disposable PostgreSQL through the focused history tests.
 The service architecture and analytical authorization contract are described in
 [PostgreSQL service](postgres-service.md).
+
+### Migrations
+
+A released migration never changes, not even a comment: the database records
+each applied migration's SQLx checksum (the SHA-384 of its file) and refuses
+to start a build whose file differs, as Xenia's service did after a comment in
+migration 39 was renamed. Every migration is pinned in
+`crates/mash-history/released-migrations.sha384`, in `sha384sum` format. The
+unit test `every_migration_matches_its_released_checksum` compares SQLx's own
+checksums with the pins, and `tools/check_migration_pins.py` (pre-push and
+CI's `file-lines` job) compares the files and refuses a pin that changed or
+disappeared since the base commit. A change to the schema is a new
+migration; add its pin in the same commit:
+
+```bash
+(cd crates/mash-history/migrations && sha384sum 56_name.sql) >> crates/mash-history/released-migrations.sha384
+```
+
+A migration still unmerged on its branch may be edited; re-pin it there with
+the same command after deleting its old line. Once it is on `main` its pin is
+fixed.
 
 ## Using Mash in Codex during development
 
