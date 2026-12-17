@@ -1,4 +1,5 @@
 //! Sparse batch-LDA E-step; document/word matrices are never densified.
+//! Adapted sklearn1.9.1 routines; retained notices: `../../THIRD_PARTY_NOTICES.txt`.
 use super::super::{
     Error, Result, Work,
     matrix::{Csr, Dense},

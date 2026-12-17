@@ -1,4 +1,5 @@
 //! Genuine count-based batch variational Bayes LDA, matching the existing 50-pass method.
+//! Adapted sklearn1.9.1 routines; retained notices: `../THIRD_PARTY_NOTICES.txt`.
 pub(super) mod document;
 pub(super) mod expectation;
 use super::{

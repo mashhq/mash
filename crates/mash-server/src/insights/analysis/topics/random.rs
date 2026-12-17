@@ -1,5 +1,6 @@
 //! Integer-seeded `NumPy` `RandomState` stream: MT19937 and cached polar normals.
 //! Algorithm reference: NumPy2.5.5 random/src/{mt19937,legacy} (BSD-3-Clause).
+//! Retained upstream notices: `../THIRD_PARTY_NOTICES.txt` (including MT19937).
 use super::{Result, Work};
 
 pub(super) struct RandomState {
