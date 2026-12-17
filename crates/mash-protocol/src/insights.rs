@@ -10,6 +10,9 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use std::time::Duration;
 
+mod chart;
+pub use chart::{Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation};
+
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum ProcessResponse<T> {
