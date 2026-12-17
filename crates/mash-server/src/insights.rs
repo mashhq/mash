@@ -5,6 +5,7 @@ use super::{ApiError, App, Identity};
 #[cfg(test)]
 mod analysis {
     mod prepare;
+    mod terms;
     mod topics;
 }
 use axum::{

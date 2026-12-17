@@ -1,0 +1,8415 @@
+{
+  "source_revision": "07cf5ebd8d2170710e2a4b23dd865e1bd72ab4e8",
+  "python": "3.14.6",
+  "numpy": "2.5.5",
+  "cases": [
+    {
+      "name": "mmr-0",
+      "scores": [
+        10.0,
+        9.0,
+        9.0,
+        8.0
+      ],
+      "words": [
+        "modelling",
+        "topic modelling",
+        "modelling python",
+        "charts"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          9.0,
+          8.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "keywords": [
+        "modelling",
+        "topic modelling",
+        "modelling python",
+        "charts"
+      ],
+      "measured": [
+        {
+          "term": "modelling",
+          "weight": 0.2777777777777778
+        },
+        {
+          "term": "topic modelling",
+          "weight": 0.25
+        },
+        {
+          "term": "modelling python",
+          "weight": 0.25
+        },
+        {
+          "term": "charts",
+          "weight": 0.2222222222222222
+        }
+      ],
+      "labels": [
+        "modelling · topic modelling · modelling python"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "mmr-0.6",
+      "scores": [
+        10.0,
+        9.0,
+        9.0,
+        8.0
+      ],
+      "words": [
+        "modelling",
+        "topic modelling",
+        "modelling python",
+        "charts"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.6,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          9.0,
+          8.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3,
+          1,
+          2
+        ]
+      ],
+      "keywords": [
+        "modelling",
+        "charts",
+        "topic modelling",
+        "modelling python"
+      ],
+      "measured": [
+        {
+          "term": "modelling",
+          "weight": 0.2777777777777778
+        },
+        {
+          "term": "charts",
+          "weight": 0.2222222222222222
+        },
+        {
+          "term": "topic modelling",
+          "weight": 0.25
+        },
+        {
+          "term": "modelling python",
+          "weight": 0.25
+        }
+      ],
+      "labels": [
+        "modelling · charts · topic modelling"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "mmr-1",
+      "scores": [
+        10.0,
+        9.0,
+        9.0,
+        8.0
+      ],
+      "words": [
+        "modelling",
+        "topic modelling",
+        "modelling python",
+        "charts"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          9.0,
+          8.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3,
+          1,
+          2
+        ]
+      ],
+      "keywords": [
+        "modelling",
+        "charts",
+        "topic modelling",
+        "modelling python"
+      ],
+      "measured": [
+        {
+          "term": "modelling",
+          "weight": 0.2777777777777778
+        },
+        {
+          "term": "charts",
+          "weight": 0.2222222222222222
+        },
+        {
+          "term": "topic modelling",
+          "weight": 0.25
+        },
+        {
+          "term": "modelling python",
+          "weight": 0.25
+        }
+      ],
+      "labels": [
+        "modelling · charts · topic modelling"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "ties-40",
+      "scores": [
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "words": [
+        "term0",
+        "term1",
+        "term2",
+        "term3",
+        "term4",
+        "term5",
+        "term6",
+        "term7",
+        "term8",
+        "term9",
+        "term10",
+        "term11",
+        "term12",
+        "term13",
+        "term14",
+        "term15",
+        "term16",
+        "term17",
+        "term18",
+        "term19",
+        "term20",
+        "term21",
+        "term22",
+        "term23",
+        "term24",
+        "term25",
+        "term26",
+        "term27",
+        "term28",
+        "term29",
+        "term30",
+        "term31",
+        "term32",
+        "term33",
+        "term34",
+        "term35",
+        "term36",
+        "term37",
+        "term38",
+        "term39"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          2,
+          3,
+          4,
+          5,
+          6,
+          7,
+          8,
+          9,
+          10,
+          11,
+          12,
+          13,
+          14,
+          15,
+          16,
+          17,
+          18,
+          19,
+          20,
+          21,
+          22,
+          23,
+          24
+        ]
+      ],
+      "keywords": [
+        "term0",
+        "term1",
+        "term2",
+        "term3",
+        "term4",
+        "term5"
+      ],
+      "measured": [
+        {
+          "term": "term0",
+          "weight": 0.025
+        },
+        {
+          "term": "term1",
+          "weight": 0.025
+        },
+        {
+          "term": "term2",
+          "weight": 0.025
+        },
+        {
+          "term": "term3",
+          "weight": 0.025
+        },
+        {
+          "term": "term4",
+          "weight": 0.025
+        },
+        {
+          "term": "term5",
+          "weight": 0.025
+        },
+        {
+          "term": "term6",
+          "weight": 0.025
+        },
+        {
+          "term": "term7",
+          "weight": 0.025
+        },
+        {
+          "term": "term8",
+          "weight": 0.025
+        },
+        {
+          "term": "term9",
+          "weight": 0.025
+        },
+        {
+          "term": "term10",
+          "weight": 0.025
+        },
+        {
+          "term": "term11",
+          "weight": 0.025
+        },
+        {
+          "term": "term12",
+          "weight": 0.025
+        },
+        {
+          "term": "term13",
+          "weight": 0.025
+        },
+        {
+          "term": "term14",
+          "weight": 0.025
+        },
+        {
+          "term": "term15",
+          "weight": 0.025
+        },
+        {
+          "term": "term16",
+          "weight": 0.025
+        },
+        {
+          "term": "term17",
+          "weight": 0.025
+        },
+        {
+          "term": "term18",
+          "weight": 0.025
+        },
+        {
+          "term": "term19",
+          "weight": 0.025
+        },
+        {
+          "term": "term20",
+          "weight": 0.025
+        },
+        {
+          "term": "term21",
+          "weight": 0.025
+        },
+        {
+          "term": "term22",
+          "weight": 0.025
+        },
+        {
+          "term": "term23",
+          "weight": 0.025
+        },
+        {
+          "term": "term24",
+          "weight": 0.025
+        }
+      ],
+      "labels": [
+        "term0 · term1 · term2"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "zeros",
+      "scores": [
+        0.0,
+        0.0,
+        0.0,
+        0.0
+      ],
+      "words": [
+        "modelling",
+        "topic modelling",
+        "modelling python",
+        "charts"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ],
+        [
+          0.0,
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "mixtures": [
+        [
+          0.0,
+          0.0,
+          0.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [],
+        [],
+        []
+      ],
+      "keywords": [],
+      "measured": [],
+      "labels": [
+        "Theme 1",
+        "Theme 2",
+        "Theme 3"
+      ],
+      "broad": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "exclusions",
+      "scores": [
+        10.0,
+        9.0,
+        8.0,
+        0.0
+      ],
+      "words": [
+        "topic modelling",
+        "modelling",
+        "charts",
+        "zero"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [
+          "topic"
+        ],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          8.0,
+          0.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          1
+        ],
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          2
+        ]
+      ],
+      "keywords": [
+        "modelling",
+        "charts"
+      ],
+      "measured": [
+        {
+          "term": "modelling",
+          "weight": 0.3333333333333333
+        },
+        {
+          "term": "charts",
+          "weight": 0.2962962962962963
+        }
+      ],
+      "labels": [
+        "modelling · charts"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "all-excluded",
+      "scores": [
+        10.0,
+        9.0,
+        8.0,
+        0.0
+      ],
+      "words": [
+        "topic modelling",
+        "modelling",
+        "charts",
+        "zero"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [
+          "topic",
+          "modelling",
+          "charts"
+        ],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          8.0,
+          0.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [],
+        [],
+        []
+      ],
+      "keywords": [],
+      "measured": [],
+      "labels": [
+        "Theme 1"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "casefold-mmr",
+      "scores": [
+        10.0,
+        9.0,
+        8.0,
+        7.0,
+        6.0
+      ],
+      "words": [
+        "Straße",
+        "STRASSE web",
+        "ς σ",
+        "Σ",
+        "ﬃ"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.9,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          9.0,
+          8.0,
+          7.0,
+          6.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          2
+        ],
+        [
+          0,
+          2,
+          4,
+          1,
+          3
+        ]
+      ],
+      "keywords": [
+        "Straße",
+        "ς σ",
+        "ﬃ",
+        "STRASSE web",
+        "Σ"
+      ],
+      "measured": [
+        {
+          "term": "Straße",
+          "weight": 0.25
+        },
+        {
+          "term": "ς σ",
+          "weight": 0.2
+        },
+        {
+          "term": "ﬃ",
+          "weight": 0.15
+        },
+        {
+          "term": "STRASSE web",
+          "weight": 0.225
+        },
+        {
+          "term": "Σ",
+          "weight": 0.175
+        }
+      ],
+      "labels": [
+        "Straße · ς σ · ﬃ"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "display-paths",
+      "scores": [
+        8.0,
+        7.0,
+        6.0,
+        5.0,
+        4.0
+      ],
+      "words": [
+        "src",
+        "STRASSE",
+        "api",
+        "index",
+        "separate"
+      ],
+      "contents": [
+        "/src/Straße/api.rs ./index/config.toml"
+      ],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": true,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          8.0,
+          7.0,
+          6.0,
+          5.0,
+          4.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          4
+        ],
+        [
+          4
+        ],
+        [
+          4
+        ]
+      ],
+      "keywords": [
+        "separate"
+      ],
+      "measured": [
+        {
+          "term": "separate",
+          "weight": 0.13333333333333333
+        }
+      ],
+      "labels": [
+        "separate"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "python-boundaries",
+      "scores": [
+        7.0,
+        6.0,
+        5.0,
+        4.0
+      ],
+      "words": [
+        "ı",
+        "İ",
+        "apple_pie",
+        "apple"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [
+          "i",
+          "apple"
+        ],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          7.0,
+          6.0,
+          5.0,
+          4.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          2
+        ],
+        [
+          2
+        ],
+        [
+          2
+        ]
+      ],
+      "keywords": [
+        "apple_pie"
+      ],
+      "measured": [
+        {
+          "term": "apple_pie",
+          "weight": 0.22727272727272727
+        }
+      ],
+      "labels": [
+        "apple_pie"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "exclusive-labels",
+      "scores": [
+        5.0,
+        4.0,
+        3.0,
+        2.0
+      ],
+      "words": [
+        "shared",
+        "apple",
+        "database",
+        "piano"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          10.0,
+          8.0,
+          0.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0,
+          7.0,
+          0.0
+        ],
+        [
+          10.0,
+          0.0,
+          0.0,
+          6.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          2,
+          3
+        ]
+      ],
+      "keywords": [
+        "shared",
+        "apple",
+        "database",
+        "piano"
+      ],
+      "measured": [
+        {
+          "term": "shared",
+          "weight": 0.35714285714285715
+        },
+        {
+          "term": "apple",
+          "weight": 0.2857142857142857
+        },
+        {
+          "term": "database",
+          "weight": 0.21428571428571427
+        },
+        {
+          "term": "piano",
+          "weight": 0.14285714285714285
+        }
+      ],
+      "labels": [
+        "apple · shared",
+        "database · shared",
+        "piano · shared"
+      ],
+      "broad": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "broad-equality",
+      "scores": [
+        1.0
+      ],
+      "words": [
+        "one"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ]
+      ],
+      "mixtures": [
+        [
+          5.0,
+          2.0,
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "keywords": [
+        "one"
+      ],
+      "measured": [
+        {
+          "term": "one",
+          "weight": 1.0
+        }
+      ],
+      "labels": [
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "broad-above",
+      "scores": [
+        1.0
+      ],
+      "words": [
+        "one"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ],
+        [
+          1.0
+        ]
+      ],
+      "mixtures": [
+        [
+          6.0,
+          2.0,
+          2.0,
+          2.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0
+        ],
+        [
+          0
+        ]
+      ],
+      "keywords": [
+        "one"
+      ],
+      "measured": [
+        {
+          "term": "one",
+          "weight": 1.0
+        }
+      ],
+      "labels": [
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one",
+        "one"
+      ],
+      "broad": [
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-0",
+      "scores": [
+        8.0,
+        77.0,
+        65.0,
+        43.0,
+        43.0,
+        85.0,
+        8.0,
+        69.0,
+        20.0,
+        9.0,
+        52.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          8.0,
+          77.0,
+          65.0,
+          43.0,
+          43.0,
+          85.0,
+          8.0,
+          69.0,
+          20.0,
+          9.0,
+          52.0
+        ]
+      ],
+      "mixtures": [
+        [
+          9.0
+        ],
+        [
+          7.0
+        ],
+        [
+          7.0
+        ],
+        [
+          7.0
+        ],
+        [
+          7.0
+        ],
+        [
+          5.0
+        ],
+        [
+          1.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          5
+        ],
+        [
+          5,
+          1
+        ],
+        [
+          5,
+          1,
+          7,
+          2,
+          10,
+          3,
+          4,
+          8,
+          9,
+          0,
+          6
+        ]
+      ],
+      "keywords": [
+        "word5",
+        "word1",
+        "word7",
+        "word2",
+        "word10",
+        "word3"
+      ],
+      "measured": [
+        {
+          "term": "word5",
+          "weight": 0.17745302713987474
+        },
+        {
+          "term": "word1",
+          "weight": 0.16075156576200417
+        },
+        {
+          "term": "word7",
+          "weight": 0.1440501043841336
+        },
+        {
+          "term": "word2",
+          "weight": 0.13569937369519833
+        },
+        {
+          "term": "word10",
+          "weight": 0.10855949895615867
+        },
+        {
+          "term": "word3",
+          "weight": 0.08977035490605428
+        },
+        {
+          "term": "word4",
+          "weight": 0.08977035490605428
+        },
+        {
+          "term": "word8",
+          "weight": 0.04175365344467641
+        },
+        {
+          "term": "word9",
+          "weight": 0.018789144050104383
+        },
+        {
+          "term": "word0",
+          "weight": 0.016701461377870562
+        },
+        {
+          "term": "word6",
+          "weight": 0.016701461377870562
+        }
+      ],
+      "labels": [
+        "word5 · word1 · word7"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "random-1",
+      "scores": [
+        83.0,
+        45.0,
+        50.0,
+        37.0,
+        18.0,
+        92.0,
+        78.0,
+        64.0,
+        40.0,
+        82.0,
+        54.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.2,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          83.0,
+          45.0,
+          50.0,
+          37.0,
+          18.0,
+          92.0,
+          78.0,
+          64.0,
+          40.0,
+          82.0,
+          54.0
+        ],
+        [
+          44.0,
+          45.0,
+          22.0,
+          9.0,
+          55.0,
+          88.0,
+          6.0,
+          85.0,
+          82.0,
+          27.0,
+          63.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0,
+          7.0
+        ],
+        [
+          7.0,
+          3.0
+        ],
+        [
+          0.0,
+          9.0
+        ],
+        [
+          4.0,
+          8.0
+        ],
+        [
+          6.0,
+          7.0
+        ],
+        [
+          7.0,
+          1.0
+        ],
+        [
+          3.0,
+          4.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          5
+        ],
+        [
+          5,
+          0
+        ],
+        [
+          5,
+          0,
+          9,
+          6,
+          7,
+          10,
+          2,
+          1,
+          8,
+          3,
+          4
+        ]
+      ],
+      "keywords": [
+        "word5",
+        "word0",
+        "word9",
+        "word6",
+        "word7",
+        "word10"
+      ],
+      "measured": [
+        {
+          "term": "word5",
+          "weight": 0.14307931570762053
+        },
+        {
+          "term": "word0",
+          "weight": 0.1290824261275272
+        },
+        {
+          "term": "word9",
+          "weight": 0.12752721617418353
+        },
+        {
+          "term": "word6",
+          "weight": 0.12130637636080871
+        },
+        {
+          "term": "word7",
+          "weight": 0.09953343701399689
+        },
+        {
+          "term": "word10",
+          "weight": 0.08398133748055987
+        },
+        {
+          "term": "word2",
+          "weight": 0.07776049766718507
+        },
+        {
+          "term": "word1",
+          "weight": 0.06998444790046657
+        },
+        {
+          "term": "word8",
+          "weight": 0.06220839813374806
+        },
+        {
+          "term": "word3",
+          "weight": 0.05754276827371695
+        },
+        {
+          "term": "word4",
+          "weight": 0.027993779160186624
+        }
+      ],
+      "labels": [
+        "word6 · word9 · word0",
+        "word8 · word7 · word5"
+      ],
+      "broad": [
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-2",
+      "scores": [
+        49.0,
+        4.0,
+        54.0,
+        15.0,
+        74.0,
+        68.0,
+        92.0,
+        74.0,
+        36.0,
+        96.0,
+        41.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.4,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          49.0,
+          4.0,
+          54.0,
+          15.0,
+          74.0,
+          68.0,
+          92.0,
+          74.0,
+          36.0,
+          96.0,
+          41.0
+        ],
+        [
+          32.0,
+          90.0,
+          37.0,
+          7.0,
+          46.0,
+          79.0,
+          18.0,
+          46.0,
+          12.0,
+          68.0,
+          47.0
+        ],
+        [
+          33.0,
+          22.0,
+          56.0,
+          66.0,
+          94.0,
+          43.0,
+          16.0,
+          83.0,
+          62.0,
+          70.0,
+          9.0
+        ]
+      ],
+      "mixtures": [
+        [
+          3.0,
+          7.0,
+          8.0
+        ],
+        [
+          4.0,
+          8.0,
+          8.0
+        ],
+        [
+          3.0,
+          8.0,
+          2.0
+        ],
+        [
+          2.0,
+          6.0,
+          6.0
+        ],
+        [
+          1.0,
+          8.0,
+          1.0
+        ],
+        [
+          8.0,
+          0.0,
+          7.0
+        ],
+        [
+          7.0,
+          7.0,
+          6.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          9
+        ],
+        [
+          9,
+          6
+        ],
+        [
+          9,
+          6,
+          4,
+          7,
+          5,
+          2,
+          0,
+          10,
+          8,
+          3,
+          1
+        ]
+      ],
+      "keywords": [
+        "word9",
+        "word6",
+        "word4",
+        "word7",
+        "word5",
+        "word2"
+      ],
+      "measured": [
+        {
+          "term": "word9",
+          "weight": 0.15920398009950248
+        },
+        {
+          "term": "word6",
+          "weight": 0.15257048092868988
+        },
+        {
+          "term": "word4",
+          "weight": 0.12271973466003316
+        },
+        {
+          "term": "word7",
+          "weight": 0.12271973466003316
+        },
+        {
+          "term": "word5",
+          "weight": 0.11276948590381426
+        },
+        {
+          "term": "word2",
+          "weight": 0.08955223880597014
+        },
+        {
+          "term": "word0",
+          "weight": 0.0812603648424544
+        },
+        {
+          "term": "word10",
+          "weight": 0.06799336650082918
+        },
+        {
+          "term": "word8",
+          "weight": 0.05970149253731343
+        },
+        {
+          "term": "word3",
+          "weight": 0.024875621890547265
+        },
+        {
+          "term": "word1",
+          "weight": 0.006633499170812604
+        }
+      ],
+      "labels": [
+        "word6 · word9 · word7",
+        "word1 · word5 · word10",
+        "word3 · word4 · word8"
+      ],
+      "broad": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-3",
+      "scores": [
+        47.0,
+        70.0,
+        27.0,
+        78.0,
+        55.0,
+        45.0,
+        50.0,
+        56.0,
+        3.0,
+        13.0,
+        24.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.6,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          47.0,
+          70.0,
+          27.0,
+          78.0,
+          55.0,
+          45.0,
+          50.0,
+          56.0,
+          3.0,
+          13.0,
+          24.0
+        ],
+        [
+          11.0,
+          43.0,
+          66.0,
+          65.0,
+          47.0,
+          85.0,
+          56.0,
+          7.0,
+          76.0,
+          57.0,
+          63.0
+        ],
+        [
+          56.0,
+          55.0,
+          9.0,
+          55.0,
+          79.0,
+          30.0,
+          60.0,
+          3.0,
+          34.0,
+          43.0,
+          98.0
+        ],
+        [
+          21.0,
+          27.0,
+          40.0,
+          99.0,
+          85.0,
+          3.0,
+          23.0,
+          82.0,
+          5.0,
+          85.0,
+          28.0
+        ]
+      ],
+      "mixtures": [
+        [
+          9.0,
+          2.0,
+          4.0,
+          6.0
+        ],
+        [
+          1.0,
+          5.0,
+          5.0,
+          7.0
+        ],
+        [
+          9.0,
+          6.0,
+          4.0,
+          4.0
+        ],
+        [
+          4.0,
+          8.0,
+          3.0,
+          1.0
+        ],
+        [
+          3.0,
+          0.0,
+          1.0,
+          0.0
+        ],
+        [
+          7.0,
+          7.0,
+          6.0,
+          4.0
+        ],
+        [
+          7.0,
+          1.0,
+          9.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          1
+        ],
+        [
+          3,
+          1,
+          7,
+          4,
+          6,
+          0,
+          5,
+          2,
+          10,
+          9,
+          8
+        ]
+      ],
+      "keywords": [
+        "word3",
+        "word1",
+        "word7",
+        "word4",
+        "word6",
+        "word0"
+      ],
+      "measured": [
+        {
+          "term": "word3",
+          "weight": 0.16666666666666666
+        },
+        {
+          "term": "word1",
+          "weight": 0.14957264957264957
+        },
+        {
+          "term": "word7",
+          "weight": 0.11965811965811966
+        },
+        {
+          "term": "word4",
+          "weight": 0.11752136752136752
+        },
+        {
+          "term": "word6",
+          "weight": 0.10683760683760683
+        },
+        {
+          "term": "word0",
+          "weight": 0.10042735042735043
+        },
+        {
+          "term": "word5",
+          "weight": 0.09615384615384616
+        },
+        {
+          "term": "word2",
+          "weight": 0.057692307692307696
+        },
+        {
+          "term": "word10",
+          "weight": 0.05128205128205128
+        },
+        {
+          "term": "word9",
+          "weight": 0.027777777777777776
+        },
+        {
+          "term": "word8",
+          "weight": 0.00641025641025641
+        }
+      ],
+      "labels": [
+        "word1 · word3 · word7",
+        "word8 · word5 · word2",
+        "word10 · word4 · word0",
+        "word7 · word9 · word3"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-4",
+      "scores": [
+        93.0,
+        15.0,
+        49.0,
+        69.0,
+        49.0,
+        44.0,
+        16.0,
+        38.0,
+        23.0,
+        30.0,
+        68.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.8,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          93.0,
+          15.0,
+          49.0,
+          69.0,
+          49.0,
+          44.0,
+          16.0,
+          38.0,
+          23.0,
+          30.0,
+          68.0
+        ],
+        [
+          63.0,
+          60.0,
+          36.0,
+          95.0,
+          8.0,
+          34.0,
+          11.0,
+          33.0,
+          96.0,
+          36.0,
+          90.0
+        ],
+        [
+          49.0,
+          69.0,
+          45.0,
+          26.0,
+          76.0,
+          96.0,
+          26.0,
+          77.0,
+          26.0,
+          71.0,
+          78.0
+        ],
+        [
+          44.0,
+          73.0,
+          27.0,
+          7.0,
+          9.0,
+          44.0,
+          90.0,
+          12.0,
+          45.0,
+          70.0,
+          20.0
+        ],
+        [
+          72.0,
+          30.0,
+          80.0,
+          57.0,
+          54.0,
+          17.0,
+          46.0,
+          85.0,
+          1.0,
+          75.0,
+          49.0
+        ]
+      ],
+      "mixtures": [
+        [
+          7.0,
+          6.0,
+          4.0,
+          3.0,
+          6.0
+        ],
+        [
+          1.0,
+          5.0,
+          0.0,
+          6.0,
+          6.0
+        ],
+        [
+          0.0,
+          7.0,
+          4.0,
+          7.0,
+          0.0
+        ],
+        [
+          1.0,
+          4.0,
+          1.0,
+          3.0,
+          6.0
+        ],
+        [
+          1.0,
+          6.0,
+          1.0,
+          1.0,
+          5.0
+        ],
+        [
+          7.0,
+          1.0,
+          2.0,
+          9.0,
+          9.0
+        ],
+        [
+          5.0,
+          4.0,
+          3.0,
+          6.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          3
+        ],
+        [
+          0,
+          3,
+          10,
+          2,
+          4,
+          5,
+          7,
+          9,
+          8,
+          6,
+          1
+        ]
+      ],
+      "keywords": [
+        "word0",
+        "word3",
+        "word10",
+        "word2",
+        "word4",
+        "word5"
+      ],
+      "measured": [
+        {
+          "term": "word0",
+          "weight": 0.1882591093117409
+        },
+        {
+          "term": "word3",
+          "weight": 0.1396761133603239
+        },
+        {
+          "term": "word10",
+          "weight": 0.13765182186234817
+        },
+        {
+          "term": "word2",
+          "weight": 0.09919028340080972
+        },
+        {
+          "term": "word4",
+          "weight": 0.09919028340080972
+        },
+        {
+          "term": "word5",
+          "weight": 0.08906882591093117
+        },
+        {
+          "term": "word7",
+          "weight": 0.07692307692307693
+        },
+        {
+          "term": "word9",
+          "weight": 0.06072874493927125
+        },
+        {
+          "term": "word8",
+          "weight": 0.0465587044534413
+        },
+        {
+          "term": "word6",
+          "weight": 0.032388663967611336
+        },
+        {
+          "term": "word1",
+          "weight": 0.030364372469635626
+        }
+      ],
+      "labels": [
+        "word0 · word3 · word10",
+        "word8 · word3 · word10",
+        "word5 · word4 · word7",
+        "word6 · word1 · word9",
+        "word7 · word2 · word9"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-5",
+      "scores": [
+        29.0,
+        2.0,
+        15.0,
+        95.0,
+        41.0,
+        48.0,
+        46.0,
+        78.0,
+        6.0,
+        8.0,
+        27.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          29.0,
+          2.0,
+          15.0,
+          95.0,
+          41.0,
+          48.0,
+          46.0,
+          78.0,
+          6.0,
+          8.0,
+          27.0
+        ],
+        [
+          48.0,
+          67.0,
+          49.0,
+          44.0,
+          93.0,
+          16.0,
+          57.0,
+          54.0,
+          47.0,
+          80.0,
+          26.0
+        ],
+        [
+          95.0,
+          33.0,
+          54.0,
+          52.0,
+          84.0,
+          43.0,
+          28.0,
+          2.0,
+          36.0,
+          82.0,
+          0.0
+        ],
+        [
+          89.0,
+          54.0,
+          14.0,
+          30.0,
+          55.0,
+          31.0,
+          10.0,
+          66.0,
+          67.0,
+          11.0,
+          28.0
+        ],
+        [
+          24.0,
+          65.0,
+          73.0,
+          72.0,
+          93.0,
+          76.0,
+          32.0,
+          10.0,
+          61.0,
+          91.0,
+          97.0
+        ],
+        [
+          23.0,
+          23.0,
+          3.0,
+          14.0,
+          55.0,
+          54.0,
+          37.0,
+          30.0,
+          82.0,
+          46.0,
+          80.0
+        ]
+      ],
+      "mixtures": [
+        [
+          9.0,
+          3.0,
+          2.0,
+          9.0,
+          6.0,
+          2.0
+        ],
+        [
+          6.0,
+          5.0,
+          9.0,
+          2.0,
+          9.0,
+          9.0
+        ],
+        [
+          1.0,
+          1.0,
+          5.0,
+          0.0,
+          2.0,
+          4.0
+        ],
+        [
+          9.0,
+          9.0,
+          1.0,
+          8.0,
+          0.0,
+          7.0
+        ],
+        [
+          8.0,
+          8.0,
+          2.0,
+          8.0,
+          1.0,
+          5.0
+        ],
+        [
+          4.0,
+          3.0,
+          0.0,
+          7.0,
+          3.0,
+          6.0
+        ],
+        [
+          4.0,
+          3.0,
+          8.0,
+          0.0,
+          7.0,
+          7.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          7
+        ],
+        [
+          3,
+          7,
+          5,
+          6,
+          4,
+          0,
+          10,
+          2,
+          9,
+          8,
+          1
+        ]
+      ],
+      "keywords": [
+        "word3",
+        "word7",
+        "word5",
+        "word6",
+        "word4",
+        "word0"
+      ],
+      "measured": [
+        {
+          "term": "word3",
+          "weight": 0.24050632911392406
+        },
+        {
+          "term": "word7",
+          "weight": 0.19746835443037974
+        },
+        {
+          "term": "word5",
+          "weight": 0.12151898734177215
+        },
+        {
+          "term": "word6",
+          "weight": 0.11645569620253164
+        },
+        {
+          "term": "word4",
+          "weight": 0.10379746835443038
+        },
+        {
+          "term": "word0",
+          "weight": 0.07341772151898734
+        },
+        {
+          "term": "word10",
+          "weight": 0.06835443037974684
+        },
+        {
+          "term": "word2",
+          "weight": 0.0379746835443038
+        },
+        {
+          "term": "word9",
+          "weight": 0.020253164556962026
+        },
+        {
+          "term": "word8",
+          "weight": 0.015189873417721518
+        },
+        {
+          "term": "word1",
+          "weight": 0.005063291139240506
+        }
+      ],
+      "labels": [
+        "word3 · word7 · word6",
+        "word9 · word4 · word1",
+        "word0 · word9 · word4",
+        "word0 · word7 · word8",
+        "word10 · word2 · word9",
+        "word10 · word8 · word5"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-6",
+      "scores": [
+        37.0,
+        26.0,
+        0.0,
+        93.0,
+        94.0,
+        24.0,
+        3.0,
+        12.0,
+        6.0,
+        83.0,
+        89.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          37.0,
+          26.0,
+          0.0,
+          93.0,
+          94.0,
+          24.0,
+          3.0,
+          12.0,
+          6.0,
+          83.0,
+          89.0
+        ],
+        [
+          15.0,
+          74.0,
+          17.0,
+          36.0,
+          59.0,
+          71.0,
+          87.0,
+          4.0,
+          19.0,
+          28.0,
+          31.0
+        ],
+        [
+          99.0,
+          77.0,
+          32.0,
+          97.0,
+          49.0,
+          50.0,
+          43.0,
+          14.0,
+          93.0,
+          1.0,
+          17.0
+        ],
+        [
+          22.0,
+          27.0,
+          13.0,
+          1.0,
+          67.0,
+          96.0,
+          12.0,
+          29.0,
+          50.0,
+          92.0,
+          69.0
+        ],
+        [
+          76.0,
+          58.0,
+          41.0,
+          19.0,
+          86.0,
+          80.0,
+          2.0,
+          71.0,
+          8.0,
+          73.0,
+          82.0
+        ],
+        [
+          13.0,
+          43.0,
+          12.0,
+          56.0,
+          92.0,
+          8.0,
+          39.0,
+          97.0,
+          30.0,
+          13.0,
+          48.0
+        ],
+        [
+          50.0,
+          66.0,
+          31.0,
+          95.0,
+          52.0,
+          28.0,
+          96.0,
+          92.0,
+          49.0,
+          2.0,
+          59.0
+        ]
+      ],
+      "mixtures": [
+        [
+          5.0,
+          1.0,
+          6.0,
+          8.0,
+          1.0,
+          7.0,
+          1.0
+        ],
+        [
+          7.0,
+          4.0,
+          0.0,
+          9.0,
+          1.0,
+          5.0,
+          1.0
+        ],
+        [
+          9.0,
+          7.0,
+          8.0,
+          4.0,
+          4.0,
+          6.0,
+          7.0
+        ],
+        [
+          8.0,
+          0.0,
+          6.0,
+          1.0,
+          2.0,
+          8.0,
+          2.0
+        ],
+        [
+          7.0,
+          4.0,
+          2.0,
+          3.0,
+          5.0,
+          7.0,
+          6.0
+        ],
+        [
+          9.0,
+          8.0,
+          7.0,
+          6.0,
+          2.0,
+          4.0,
+          1.0
+        ],
+        [
+          3.0,
+          9.0,
+          4.0,
+          1.0,
+          6.0,
+          9.0,
+          8.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          4
+        ],
+        [
+          4,
+          3
+        ],
+        [
+          4,
+          3,
+          10,
+          9,
+          0,
+          1,
+          5,
+          7,
+          8,
+          6
+        ]
+      ],
+      "keywords": [
+        "word4",
+        "word3",
+        "word10",
+        "word9",
+        "word0",
+        "word1"
+      ],
+      "measured": [
+        {
+          "term": "word4",
+          "weight": 0.2012847965738758
+        },
+        {
+          "term": "word3",
+          "weight": 0.19914346895074947
+        },
+        {
+          "term": "word10",
+          "weight": 0.1905781584582441
+        },
+        {
+          "term": "word9",
+          "weight": 0.1777301927194861
+        },
+        {
+          "term": "word0",
+          "weight": 0.07922912205567452
+        },
+        {
+          "term": "word1",
+          "weight": 0.055674518201284794
+        },
+        {
+          "term": "word5",
+          "weight": 0.05139186295503212
+        },
+        {
+          "term": "word7",
+          "weight": 0.02569593147751606
+        },
+        {
+          "term": "word8",
+          "weight": 0.01284796573875803
+        },
+        {
+          "term": "word6",
+          "weight": 0.006423982869379015
+        }
+      ],
+      "labels": [
+        "word9 · word3 · word10",
+        "word6 · word1 · word5",
+        "word8 · word0 · word3",
+        "word9 · word5 · word10",
+        "word0 · word5 · word9",
+        "word7 · word4 · word3",
+        "word6 · word7 · word3"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-7",
+      "scores": [
+        27.0,
+        45.0,
+        53.0,
+        24.0,
+        26.0,
+        23.0,
+        99.0,
+        74.0,
+        84.0,
+        81.0,
+        95.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.2,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          27.0,
+          45.0,
+          53.0,
+          24.0,
+          26.0,
+          23.0,
+          99.0,
+          74.0,
+          84.0,
+          81.0,
+          95.0
+        ],
+        [
+          10.0,
+          88.0,
+          6.0,
+          47.0,
+          59.0,
+          35.0,
+          14.0,
+          19.0,
+          82.0,
+          31.0,
+          31.0
+        ],
+        [
+          92.0,
+          14.0,
+          91.0,
+          92.0,
+          59.0,
+          16.0,
+          15.0,
+          28.0,
+          57.0,
+          15.0,
+          45.0
+        ],
+        [
+          11.0,
+          54.0,
+          2.0,
+          70.0,
+          5.0,
+          19.0,
+          17.0,
+          83.0,
+          5.0,
+          42.0,
+          59.0
+        ],
+        [
+          51.0,
+          68.0,
+          80.0,
+          39.0,
+          82.0,
+          31.0,
+          98.0,
+          50.0,
+          73.0,
+          87.0,
+          79.0
+        ],
+        [
+          85.0,
+          53.0,
+          4.0,
+          49.0,
+          18.0,
+          88.0,
+          23.0,
+          22.0,
+          24.0,
+          64.0,
+          57.0
+        ],
+        [
+          94.0,
+          41.0,
+          28.0,
+          4.0,
+          0.0,
+          37.0,
+          92.0,
+          52.0,
+          89.0,
+          10.0,
+          9.0
+        ],
+        [
+          83.0,
+          10.0,
+          5.0,
+          40.0,
+          92.0,
+          68.0,
+          9.0,
+          83.0,
+          84.0,
+          80.0,
+          90.0
+        ]
+      ],
+      "mixtures": [
+        [
+          2.0,
+          9.0,
+          3.0,
+          8.0,
+          5.0,
+          7.0,
+          6.0,
+          6.0
+        ],
+        [
+          6.0,
+          7.0,
+          7.0,
+          1.0,
+          8.0,
+          5.0,
+          3.0,
+          5.0
+        ],
+        [
+          9.0,
+          8.0,
+          8.0,
+          4.0,
+          7.0,
+          3.0,
+          6.0,
+          6.0
+        ],
+        [
+          2.0,
+          2.0,
+          0.0,
+          1.0,
+          4.0,
+          4.0,
+          1.0,
+          4.0
+        ],
+        [
+          6.0,
+          2.0,
+          3.0,
+          3.0,
+          5.0,
+          3.0,
+          7.0,
+          3.0
+        ],
+        [
+          4.0,
+          3.0,
+          1.0,
+          6.0,
+          2.0,
+          2.0,
+          7.0,
+          9.0
+        ],
+        [
+          6.0,
+          9.0,
+          8.0,
+          4.0,
+          7.0,
+          3.0,
+          4.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          10
+        ],
+        [
+          6,
+          10,
+          8,
+          9,
+          7,
+          2,
+          1,
+          0,
+          4,
+          3,
+          5
+        ]
+      ],
+      "keywords": [
+        "word6",
+        "word10",
+        "word8",
+        "word9",
+        "word7",
+        "word2"
+      ],
+      "measured": [
+        {
+          "term": "word6",
+          "weight": 0.15689381933438987
+        },
+        {
+          "term": "word10",
+          "weight": 0.15055467511885895
+        },
+        {
+          "term": "word8",
+          "weight": 0.13312202852614896
+        },
+        {
+          "term": "word9",
+          "weight": 0.12836767036450078
+        },
+        {
+          "term": "word7",
+          "weight": 0.11727416798732171
+        },
+        {
+          "term": "word2",
+          "weight": 0.08399366085578447
+        },
+        {
+          "term": "word1",
+          "weight": 0.07131537242472266
+        },
+        {
+          "term": "word0",
+          "weight": 0.042789223454833596
+        },
+        {
+          "term": "word4",
+          "weight": 0.04120443740095087
+        },
+        {
+          "term": "word3",
+          "weight": 0.03803486529318542
+        },
+        {
+          "term": "word5",
+          "weight": 0.03645007923930269
+        }
+      ],
+      "labels": [
+        "word6 · word10 · word9",
+        "word1 · word8 · word4",
+        "word2 · word3 · word0",
+        "word7 · word3 · word10",
+        "word6 · word2 · word4",
+        "word5 · word0 · word9",
+        "word6 · word0 · word8",
+        "word4 · word10 · word9"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-8",
+      "scores": [
+        96.0,
+        84.0,
+        48.0,
+        65.0,
+        20.0,
+        80.0,
+        55.0,
+        53.0,
+        76.0,
+        63.0,
+        7.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.4,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          96.0,
+          84.0,
+          48.0,
+          65.0,
+          20.0,
+          80.0,
+          55.0,
+          53.0,
+          76.0,
+          63.0,
+          7.0
+        ]
+      ],
+      "mixtures": [
+        [
+          2.0
+        ],
+        [
+          1.0
+        ],
+        [
+          7.0
+        ],
+        [
+          0.0
+        ],
+        [
+          2.0
+        ],
+        [
+          5.0
+        ],
+        [
+          6.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          1
+        ],
+        [
+          0,
+          1,
+          5,
+          8,
+          3,
+          9,
+          6,
+          7,
+          2,
+          4,
+          10
+        ]
+      ],
+      "keywords": [
+        "word0",
+        "word1",
+        "word5",
+        "word8",
+        "word3",
+        "word9"
+      ],
+      "measured": [
+        {
+          "term": "word0",
+          "weight": 0.14837712519319937
+        },
+        {
+          "term": "word1",
+          "weight": 0.12982998454404945
+        },
+        {
+          "term": "word5",
+          "weight": 0.12364760432766615
+        },
+        {
+          "term": "word8",
+          "weight": 0.11746522411128284
+        },
+        {
+          "term": "word3",
+          "weight": 0.10046367851622875
+        },
+        {
+          "term": "word9",
+          "weight": 0.0973724884080371
+        },
+        {
+          "term": "word6",
+          "weight": 0.08500772797527048
+        },
+        {
+          "term": "word7",
+          "weight": 0.08191653786707882
+        },
+        {
+          "term": "word2",
+          "weight": 0.07418856259659969
+        },
+        {
+          "term": "word4",
+          "weight": 0.030911901081916538
+        },
+        {
+          "term": "word10",
+          "weight": 0.010819165378670788
+        }
+      ],
+      "labels": [
+        "word0 · word1 · word5"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "random-9",
+      "scores": [
+        50.0,
+        86.0,
+        91.0,
+        13.0,
+        95.0,
+        61.0,
+        63.0,
+        9.0,
+        62.0,
+        72.0,
+        58.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.6,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          50.0,
+          86.0,
+          91.0,
+          13.0,
+          95.0,
+          61.0,
+          63.0,
+          9.0,
+          62.0,
+          72.0,
+          58.0
+        ],
+        [
+          8.0,
+          52.0,
+          93.0,
+          72.0,
+          13.0,
+          95.0,
+          95.0,
+          16.0,
+          80.0,
+          40.0,
+          59.0
+        ]
+      ],
+      "mixtures": [
+        [
+          4.0,
+          7.0
+        ],
+        [
+          9.0,
+          7.0
+        ],
+        [
+          9.0,
+          9.0
+        ],
+        [
+          0.0,
+          2.0
+        ],
+        [
+          7.0,
+          5.0
+        ],
+        [
+          0.0,
+          0.0
+        ],
+        [
+          5.0,
+          6.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          4
+        ],
+        [
+          4,
+          2
+        ],
+        [
+          4,
+          2,
+          1,
+          9,
+          6,
+          8,
+          5,
+          10,
+          0,
+          3,
+          7
+        ]
+      ],
+      "keywords": [
+        "word4",
+        "word2",
+        "word1",
+        "word9",
+        "word6",
+        "word8"
+      ],
+      "measured": [
+        {
+          "term": "word4",
+          "weight": 0.14393939393939395
+        },
+        {
+          "term": "word2",
+          "weight": 0.13787878787878788
+        },
+        {
+          "term": "word1",
+          "weight": 0.1303030303030303
+        },
+        {
+          "term": "word9",
+          "weight": 0.10909090909090909
+        },
+        {
+          "term": "word6",
+          "weight": 0.09545454545454546
+        },
+        {
+          "term": "word8",
+          "weight": 0.09393939393939393
+        },
+        {
+          "term": "word5",
+          "weight": 0.09242424242424242
+        },
+        {
+          "term": "word10",
+          "weight": 0.08787878787878788
+        },
+        {
+          "term": "word0",
+          "weight": 0.07575757575757576
+        },
+        {
+          "term": "word3",
+          "weight": 0.019696969696969695
+        },
+        {
+          "term": "word7",
+          "weight": 0.013636363636363636
+        }
+      ],
+      "labels": [
+        "word4 · word1 · word9",
+        "word3 · word5 · word6"
+      ],
+      "broad": [
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-10",
+      "scores": [
+        16.0,
+        17.0,
+        12.0,
+        56.0,
+        0.0,
+        57.0,
+        47.0,
+        46.0,
+        67.0,
+        52.0,
+        72.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.8,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          16.0,
+          17.0,
+          12.0,
+          56.0,
+          0.0,
+          57.0,
+          47.0,
+          46.0,
+          67.0,
+          52.0,
+          72.0
+        ],
+        [
+          76.0,
+          92.0,
+          79.0,
+          51.0,
+          49.0,
+          23.0,
+          59.0,
+          13.0,
+          93.0,
+          84.0,
+          11.0
+        ],
+        [
+          78.0,
+          11.0,
+          72.0,
+          8.0,
+          48.0,
+          65.0,
+          72.0,
+          41.0,
+          92.0,
+          77.0,
+          20.0
+        ]
+      ],
+      "mixtures": [
+        [
+          6.0,
+          7.0,
+          3.0
+        ],
+        [
+          7.0,
+          8.0,
+          8.0
+        ],
+        [
+          7.0,
+          6.0,
+          2.0
+        ],
+        [
+          7.0,
+          3.0,
+          5.0
+        ],
+        [
+          3.0,
+          3.0,
+          1.0
+        ],
+        [
+          9.0,
+          1.0,
+          0.0
+        ],
+        [
+          9.0,
+          5.0,
+          4.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          8
+        ],
+        [
+          10,
+          8,
+          5,
+          3,
+          9,
+          6,
+          7,
+          1,
+          0,
+          2
+        ]
+      ],
+      "keywords": [
+        "word10",
+        "word8",
+        "word5",
+        "word3",
+        "word9",
+        "word6"
+      ],
+      "measured": [
+        {
+          "term": "word10",
+          "weight": 0.16289592760180996
+        },
+        {
+          "term": "word8",
+          "weight": 0.1515837104072398
+        },
+        {
+          "term": "word5",
+          "weight": 0.12895927601809956
+        },
+        {
+          "term": "word3",
+          "weight": 0.12669683257918551
+        },
+        {
+          "term": "word9",
+          "weight": 0.11764705882352941
+        },
+        {
+          "term": "word6",
+          "weight": 0.10633484162895927
+        },
+        {
+          "term": "word7",
+          "weight": 0.10407239819004525
+        },
+        {
+          "term": "word1",
+          "weight": 0.038461538461538464
+        },
+        {
+          "term": "word0",
+          "weight": 0.03619909502262444
+        },
+        {
+          "term": "word2",
+          "weight": 0.027149321266968326
+        }
+      ],
+      "labels": [
+        "word10 · word3 · word5",
+        "word1 · word2 · word0",
+        "word0 · word2 · word8"
+      ],
+      "broad": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-11",
+      "scores": [
+        73.0,
+        38.0,
+        12.0,
+        72.0,
+        17.0,
+        55.0,
+        94.0,
+        93.0,
+        36.0,
+        78.0,
+        61.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          73.0,
+          38.0,
+          12.0,
+          72.0,
+          17.0,
+          55.0,
+          94.0,
+          93.0,
+          36.0,
+          78.0,
+          61.0
+        ],
+        [
+          47.0,
+          13.0,
+          37.0,
+          65.0,
+          98.0,
+          0.0,
+          71.0,
+          84.0,
+          95.0,
+          42.0,
+          11.0
+        ],
+        [
+          27.0,
+          85.0,
+          87.0,
+          63.0,
+          12.0,
+          12.0,
+          47.0,
+          58.0,
+          3.0,
+          68.0,
+          54.0
+        ],
+        [
+          1.0,
+          9.0,
+          45.0,
+          72.0,
+          82.0,
+          43.0,
+          29.0,
+          96.0,
+          45.0,
+          31.0,
+          44.0
+        ]
+      ],
+      "mixtures": [
+        [
+          0.0,
+          3.0,
+          5.0,
+          9.0
+        ],
+        [
+          7.0,
+          7.0,
+          5.0,
+          1.0
+        ],
+        [
+          3.0,
+          9.0,
+          0.0,
+          8.0
+        ],
+        [
+          6.0,
+          2.0,
+          7.0,
+          8.0
+        ],
+        [
+          0.0,
+          1.0,
+          6.0,
+          9.0
+        ],
+        [
+          0.0,
+          6.0,
+          1.0,
+          6.0
+        ],
+        [
+          6.0,
+          0.0,
+          6.0,
+          8.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          6
+        ],
+        [
+          6,
+          7
+        ],
+        [
+          6,
+          7,
+          9,
+          0,
+          3,
+          10,
+          5,
+          1,
+          8,
+          4,
+          2
+        ]
+      ],
+      "keywords": [
+        "word6",
+        "word7",
+        "word9",
+        "word0",
+        "word3",
+        "word10"
+      ],
+      "measured": [
+        {
+          "term": "word6",
+          "weight": 0.1494435612082671
+        },
+        {
+          "term": "word7",
+          "weight": 0.1478537360890302
+        },
+        {
+          "term": "word9",
+          "weight": 0.12400635930047695
+        },
+        {
+          "term": "word0",
+          "weight": 0.11605723370429252
+        },
+        {
+          "term": "word3",
+          "weight": 0.11446740858505565
+        },
+        {
+          "term": "word10",
+          "weight": 0.09697933227344992
+        },
+        {
+          "term": "word5",
+          "weight": 0.08744038155802862
+        },
+        {
+          "term": "word1",
+          "weight": 0.06041335453100159
+        },
+        {
+          "term": "word8",
+          "weight": 0.057233704292527825
+        },
+        {
+          "term": "word4",
+          "weight": 0.02702702702702703
+        },
+        {
+          "term": "word2",
+          "weight": 0.019077901430842606
+        }
+      ],
+      "labels": [
+        "word0 · word6 · word9",
+        "word8 · word4 · word6",
+        "word1 · word2 · word9",
+        "word4 · word7 · word3"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-12",
+      "scores": [
+        86.0,
+        2.0,
+        24.0,
+        24.0,
+        45.0,
+        14.0,
+        85.0,
+        77.0,
+        80.0,
+        19.0,
+        1.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          86.0,
+          2.0,
+          24.0,
+          24.0,
+          45.0,
+          14.0,
+          85.0,
+          77.0,
+          80.0,
+          19.0,
+          1.0
+        ],
+        [
+          91.0,
+          28.0,
+          65.0,
+          90.0,
+          3.0,
+          0.0,
+          0.0,
+          15.0,
+          5.0,
+          81.0,
+          60.0
+        ],
+        [
+          98.0,
+          80.0,
+          96.0,
+          23.0,
+          28.0,
+          84.0,
+          24.0,
+          5.0,
+          66.0,
+          80.0,
+          96.0
+        ],
+        [
+          92.0,
+          12.0,
+          77.0,
+          84.0,
+          69.0,
+          81.0,
+          83.0,
+          44.0,
+          4.0,
+          45.0,
+          20.0
+        ],
+        [
+          11.0,
+          12.0,
+          69.0,
+          50.0,
+          53.0,
+          74.0,
+          54.0,
+          63.0,
+          8.0,
+          85.0,
+          44.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0,
+          8.0,
+          7.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          2.0,
+          0.0,
+          7.0,
+          5.0
+        ],
+        [
+          9.0,
+          7.0,
+          6.0,
+          5.0,
+          0.0
+        ],
+        [
+          0.0,
+          6.0,
+          0.0,
+          0.0,
+          2.0
+        ],
+        [
+          8.0,
+          4.0,
+          7.0,
+          4.0,
+          1.0
+        ],
+        [
+          3.0,
+          0.0,
+          7.0,
+          1.0,
+          3.0
+        ],
+        [
+          9.0,
+          5.0,
+          4.0,
+          5.0,
+          7.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          6
+        ],
+        [
+          0,
+          6,
+          8,
+          7,
+          4,
+          2,
+          3,
+          9,
+          5,
+          1,
+          10
+        ]
+      ],
+      "keywords": [
+        "word0",
+        "word6",
+        "word8",
+        "word7",
+        "word4",
+        "word2"
+      ],
+      "measured": [
+        {
+          "term": "word0",
+          "weight": 0.18818380743982493
+        },
+        {
+          "term": "word6",
+          "weight": 0.18599562363238512
+        },
+        {
+          "term": "word8",
+          "weight": 0.175054704595186
+        },
+        {
+          "term": "word7",
+          "weight": 0.16849015317286653
+        },
+        {
+          "term": "word4",
+          "weight": 0.09846827133479212
+        },
+        {
+          "term": "word2",
+          "weight": 0.0525164113785558
+        },
+        {
+          "term": "word3",
+          "weight": 0.0525164113785558
+        },
+        {
+          "term": "word9",
+          "weight": 0.04157549234135667
+        },
+        {
+          "term": "word5",
+          "weight": 0.030634573304157548
+        },
+        {
+          "term": "word1",
+          "weight": 0.00437636761487965
+        },
+        {
+          "term": "word10",
+          "weight": 0.002188183807439825
+        }
+      ],
+      "labels": [
+        "word8 · word6 · word7",
+        "word3 · word0 · word9",
+        "word1 · word10 · word5",
+        "word5 · word6 · word3",
+        "word5 · word9 · word7"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-13",
+      "scores": [
+        25.0,
+        63.0,
+        87.0,
+        57.0,
+        44.0,
+        14.0,
+        24.0,
+        94.0,
+        54.0,
+        30.0,
+        41.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.2,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          25.0,
+          63.0,
+          87.0,
+          57.0,
+          44.0,
+          14.0,
+          24.0,
+          94.0,
+          54.0,
+          30.0,
+          41.0
+        ],
+        [
+          57.0,
+          53.0,
+          69.0,
+          25.0,
+          64.0,
+          44.0,
+          94.0,
+          15.0,
+          14.0,
+          46.0,
+          50.0
+        ],
+        [
+          69.0,
+          40.0,
+          91.0,
+          47.0,
+          12.0,
+          11.0,
+          97.0,
+          13.0,
+          94.0,
+          27.0,
+          9.0
+        ],
+        [
+          30.0,
+          61.0,
+          42.0,
+          78.0,
+          61.0,
+          40.0,
+          63.0,
+          97.0,
+          41.0,
+          15.0,
+          40.0
+        ],
+        [
+          84.0,
+          21.0,
+          94.0,
+          58.0,
+          60.0,
+          31.0,
+          92.0,
+          3.0,
+          29.0,
+          41.0,
+          47.0
+        ],
+        [
+          47.0,
+          14.0,
+          22.0,
+          9.0,
+          57.0,
+          35.0,
+          56.0,
+          58.0,
+          70.0,
+          54.0,
+          64.0
+        ]
+      ],
+      "mixtures": [
+        [
+          5.0,
+          6.0,
+          6.0,
+          3.0,
+          2.0,
+          7.0
+        ],
+        [
+          3.0,
+          5.0,
+          1.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        [
+          5.0,
+          3.0,
+          9.0,
+          5.0,
+          8.0,
+          7.0
+        ],
+        [
+          5.0,
+          8.0,
+          1.0,
+          9.0,
+          8.0,
+          5.0
+        ],
+        [
+          7.0,
+          5.0,
+          2.0,
+          7.0,
+          2.0,
+          3.0
+        ],
+        [
+          5.0,
+          8.0,
+          3.0,
+          4.0,
+          0.0,
+          1.0
+        ],
+        [
+          0.0,
+          0.0,
+          8.0,
+          8.0,
+          8.0,
+          0.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          7
+        ],
+        [
+          7,
+          2
+        ],
+        [
+          7,
+          2,
+          1,
+          3,
+          8,
+          4,
+          10,
+          9,
+          0,
+          6,
+          5
+        ]
+      ],
+      "keywords": [
+        "word7",
+        "word2",
+        "word1",
+        "word3",
+        "word8",
+        "word4"
+      ],
+      "measured": [
+        {
+          "term": "word7",
+          "weight": 0.17636022514071295
+        },
+        {
+          "term": "word2",
+          "weight": 0.16322701688555347
+        },
+        {
+          "term": "word1",
+          "weight": 0.11819887429643527
+        },
+        {
+          "term": "word3",
+          "weight": 0.10694183864915573
+        },
+        {
+          "term": "word8",
+          "weight": 0.10131332082551595
+        },
+        {
+          "term": "word4",
+          "weight": 0.0825515947467167
+        },
+        {
+          "term": "word10",
+          "weight": 0.07692307692307693
+        },
+        {
+          "term": "word9",
+          "weight": 0.05628517823639775
+        },
+        {
+          "term": "word0",
+          "weight": 0.04690431519699812
+        },
+        {
+          "term": "word6",
+          "weight": 0.0450281425891182
+        },
+        {
+          "term": "word5",
+          "weight": 0.02626641651031895
+        }
+      ],
+      "labels": [
+        "word7 · word2 · word1",
+        "word6 · word4 · word2",
+        "word8 · word6 · word2",
+        "word7 · word3 · word1",
+        "word0 · word2 · word6",
+        "word10 · word8 · word9"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-14",
+      "scores": [
+        7.0,
+        28.0,
+        56.0,
+        33.0,
+        48.0,
+        17.0,
+        73.0,
+        31.0,
+        6.0,
+        74.0,
+        90.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.4,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          7.0,
+          28.0,
+          56.0,
+          33.0,
+          48.0,
+          17.0,
+          73.0,
+          31.0,
+          6.0,
+          74.0,
+          90.0
+        ],
+        [
+          1.0,
+          43.0,
+          82.0,
+          70.0,
+          85.0,
+          41.0,
+          37.0,
+          70.0,
+          15.0,
+          23.0,
+          60.0
+        ],
+        [
+          66.0,
+          11.0,
+          50.0,
+          36.0,
+          50.0,
+          95.0,
+          7.0,
+          99.0,
+          44.0,
+          77.0,
+          42.0
+        ],
+        [
+          31.0,
+          77.0,
+          68.0,
+          14.0,
+          70.0,
+          75.0,
+          38.0,
+          92.0,
+          64.0,
+          33.0,
+          1.0
+        ],
+        [
+          67.0,
+          20.0,
+          75.0,
+          52.0,
+          46.0,
+          16.0,
+          71.0,
+          16.0,
+          41.0,
+          83.0,
+          92.0
+        ],
+        [
+          98.0,
+          95.0,
+          55.0,
+          20.0,
+          83.0,
+          80.0,
+          99.0,
+          65.0,
+          14.0,
+          50.0,
+          44.0
+        ],
+        [
+          84.0,
+          39.0,
+          32.0,
+          8.0,
+          83.0,
+          75.0,
+          4.0,
+          43.0,
+          47.0,
+          46.0,
+          91.0
+        ]
+      ],
+      "mixtures": [
+        [
+          1.0,
+          3.0,
+          1.0,
+          2.0,
+          9.0,
+          9.0,
+          0.0
+        ],
+        [
+          6.0,
+          2.0,
+          1.0,
+          2.0,
+          1.0,
+          4.0,
+          9.0
+        ],
+        [
+          5.0,
+          7.0,
+          4.0,
+          0.0,
+          0.0,
+          2.0,
+          2.0
+        ],
+        [
+          8.0,
+          8.0,
+          8.0,
+          6.0,
+          5.0,
+          6.0,
+          4.0
+        ],
+        [
+          6.0,
+          7.0,
+          7.0,
+          6.0,
+          0.0,
+          7.0,
+          3.0
+        ],
+        [
+          7.0,
+          5.0,
+          8.0,
+          3.0,
+          9.0,
+          8.0,
+          3.0
+        ],
+        [
+          4.0,
+          5.0,
+          7.0,
+          6.0,
+          8.0,
+          3.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          10
+        ],
+        [
+          10,
+          9
+        ],
+        [
+          10,
+          9,
+          6,
+          2,
+          4,
+          3,
+          7,
+          1,
+          5,
+          0,
+          8
+        ]
+      ],
+      "keywords": [
+        "word10",
+        "word9",
+        "word6",
+        "word2",
+        "word4",
+        "word3"
+      ],
+      "measured": [
+        {
+          "term": "word10",
+          "weight": 0.19438444924406048
+        },
+        {
+          "term": "word9",
+          "weight": 0.15982721382289417
+        },
+        {
+          "term": "word6",
+          "weight": 0.15766738660907129
+        },
+        {
+          "term": "word2",
+          "weight": 0.12095032397408208
+        },
+        {
+          "term": "word4",
+          "weight": 0.10367170626349892
+        },
+        {
+          "term": "word3",
+          "weight": 0.07127429805615551
+        },
+        {
+          "term": "word7",
+          "weight": 0.06695464362850972
+        },
+        {
+          "term": "word1",
+          "weight": 0.06047516198704104
+        },
+        {
+          "term": "word5",
+          "weight": 0.0367170626349892
+        },
+        {
+          "term": "word0",
+          "weight": 0.01511879049676026
+        },
+        {
+          "term": "word8",
+          "weight": 0.012958963282937365
+        }
+      ],
+      "labels": [
+        "word10 · word6 · word9",
+        "word3 · word2 · word4",
+        "word7 · word5 · word9",
+        "word7 · word1 · word8",
+        "word10 · word9 · word6",
+        "word6 · word1 · word0",
+        "word0 · word10 · word4"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-15",
+      "scores": [
+        43.0,
+        90.0,
+        30.0,
+        58.0,
+        12.0,
+        85.0,
+        38.0,
+        34.0,
+        58.0,
+        49.0,
+        84.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.6,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          43.0,
+          90.0,
+          30.0,
+          58.0,
+          12.0,
+          85.0,
+          38.0,
+          34.0,
+          58.0,
+          49.0,
+          84.0
+        ],
+        [
+          53.0,
+          51.0,
+          10.0,
+          2.0,
+          39.0,
+          99.0,
+          91.0,
+          62.0,
+          63.0,
+          39.0,
+          17.0
+        ],
+        [
+          0.0,
+          33.0,
+          31.0,
+          19.0,
+          25.0,
+          2.0,
+          60.0,
+          92.0,
+          69.0,
+          44.0,
+          42.0
+        ],
+        [
+          30.0,
+          14.0,
+          59.0,
+          56.0,
+          0.0,
+          41.0,
+          27.0,
+          17.0,
+          70.0,
+          52.0,
+          63.0
+        ],
+        [
+          71.0,
+          98.0,
+          80.0,
+          62.0,
+          87.0,
+          47.0,
+          98.0,
+          76.0,
+          65.0,
+          90.0,
+          51.0
+        ],
+        [
+          72.0,
+          28.0,
+          96.0,
+          62.0,
+          78.0,
+          46.0,
+          86.0,
+          7.0,
+          11.0,
+          50.0,
+          73.0
+        ],
+        [
+          80.0,
+          44.0,
+          64.0,
+          55.0,
+          96.0,
+          65.0,
+          41.0,
+          96.0,
+          10.0,
+          98.0,
+          15.0
+        ],
+        [
+          28.0,
+          82.0,
+          73.0,
+          97.0,
+          74.0,
+          63.0,
+          34.0,
+          0.0,
+          12.0,
+          29.0,
+          4.0
+        ]
+      ],
+      "mixtures": [
+        [
+          5.0,
+          7.0,
+          9.0,
+          4.0,
+          8.0,
+          9.0,
+          8.0,
+          4.0
+        ],
+        [
+          3.0,
+          9.0,
+          2.0,
+          4.0,
+          0.0,
+          7.0,
+          6.0,
+          0.0
+        ],
+        [
+          2.0,
+          5.0,
+          5.0,
+          8.0,
+          2.0,
+          9.0,
+          4.0,
+          8.0
+        ],
+        [
+          2.0,
+          0.0,
+          0.0,
+          3.0,
+          9.0,
+          0.0,
+          3.0,
+          1.0
+        ],
+        [
+          9.0,
+          6.0,
+          7.0,
+          7.0,
+          6.0,
+          7.0,
+          0.0,
+          8.0
+        ],
+        [
+          7.0,
+          7.0,
+          3.0,
+          8.0,
+          3.0,
+          0.0,
+          9.0,
+          2.0
+        ],
+        [
+          1.0,
+          6.0,
+          2.0,
+          8.0,
+          4.0,
+          0.0,
+          9.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          1
+        ],
+        [
+          1,
+          5
+        ],
+        [
+          1,
+          5,
+          10,
+          3,
+          8,
+          9,
+          0,
+          6,
+          7,
+          2,
+          4
+        ]
+      ],
+      "keywords": [
+        "word1",
+        "word5",
+        "word10",
+        "word3",
+        "word8",
+        "word9"
+      ],
+      "measured": [
+        {
+          "term": "word1",
+          "weight": 0.1549053356282272
+        },
+        {
+          "term": "word5",
+          "weight": 0.14629948364888123
+        },
+        {
+          "term": "word10",
+          "weight": 0.14457831325301204
+        },
+        {
+          "term": "word3",
+          "weight": 0.09982788296041308
+        },
+        {
+          "term": "word8",
+          "weight": 0.09982788296041308
+        },
+        {
+          "term": "word9",
+          "weight": 0.08433734939759036
+        },
+        {
+          "term": "word0",
+          "weight": 0.07401032702237521
+        },
+        {
+          "term": "word6",
+          "weight": 0.06540447504302926
+        },
+        {
+          "term": "word7",
+          "weight": 0.058519793459552494
+        },
+        {
+          "term": "word2",
+          "weight": 0.05163511187607573
+        },
+        {
+          "term": "word4",
+          "weight": 0.020654044750430294
+        }
+      ],
+      "labels": [
+        "word10 · word1 · word5",
+        "word5 · word6 · word8",
+        "word7 · word8 · word6",
+        "word8 · word10 · word2",
+        "word1 · word6 · word4",
+        "word2 · word4 · word6",
+        "word4 · word7 · word9",
+        "word3 · word1 · word4"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-16",
+      "scores": [
+        26.0,
+        67.0,
+        53.0,
+        2.0,
+        75.0,
+        40.0,
+        69.0,
+        89.0,
+        61.0,
+        67.0,
+        25.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.8,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          26.0,
+          67.0,
+          53.0,
+          2.0,
+          75.0,
+          40.0,
+          69.0,
+          89.0,
+          61.0,
+          67.0,
+          25.0
+        ]
+      ],
+      "mixtures": [
+        [
+          2.0
+        ],
+        [
+          4.0
+        ],
+        [
+          8.0
+        ],
+        [
+          5.0
+        ],
+        [
+          3.0
+        ],
+        [
+          7.0
+        ],
+        [
+          8.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          7
+        ],
+        [
+          7,
+          4
+        ],
+        [
+          7,
+          4,
+          6,
+          1,
+          9,
+          8,
+          2,
+          5,
+          0,
+          10,
+          3
+        ]
+      ],
+      "keywords": [
+        "word7",
+        "word4",
+        "word6",
+        "word1",
+        "word9",
+        "word8"
+      ],
+      "measured": [
+        {
+          "term": "word7",
+          "weight": 0.15505226480836237
+        },
+        {
+          "term": "word4",
+          "weight": 0.13066202090592335
+        },
+        {
+          "term": "word6",
+          "weight": 0.12020905923344948
+        },
+        {
+          "term": "word1",
+          "weight": 0.11672473867595819
+        },
+        {
+          "term": "word9",
+          "weight": 0.11672473867595819
+        },
+        {
+          "term": "word8",
+          "weight": 0.10627177700348432
+        },
+        {
+          "term": "word2",
+          "weight": 0.09233449477351917
+        },
+        {
+          "term": "word5",
+          "weight": 0.06968641114982578
+        },
+        {
+          "term": "word0",
+          "weight": 0.04529616724738676
+        },
+        {
+          "term": "word10",
+          "weight": 0.04355400696864112
+        },
+        {
+          "term": "word3",
+          "weight": 0.003484320557491289
+        }
+      ],
+      "labels": [
+        "word7 · word4 · word6"
+      ],
+      "broad": [
+        false
+      ]
+    },
+    {
+      "name": "random-17",
+      "scores": [
+        90.0,
+        29.0,
+        70.0,
+        59.0,
+        44.0,
+        39.0,
+        11.0,
+        27.0,
+        54.0,
+        88.0,
+        86.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 1.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          90.0,
+          29.0,
+          70.0,
+          59.0,
+          44.0,
+          39.0,
+          11.0,
+          27.0,
+          54.0,
+          88.0,
+          86.0
+        ],
+        [
+          18.0,
+          67.0,
+          8.0,
+          67.0,
+          34.0,
+          44.0,
+          71.0,
+          42.0,
+          80.0,
+          53.0,
+          99.0
+        ]
+      ],
+      "mixtures": [
+        [
+          6.0,
+          2.0
+        ],
+        [
+          7.0,
+          4.0
+        ],
+        [
+          5.0,
+          1.0
+        ],
+        [
+          1.0,
+          5.0
+        ],
+        [
+          1.0,
+          9.0
+        ],
+        [
+          8.0,
+          7.0
+        ],
+        [
+          7.0,
+          5.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          0
+        ],
+        [
+          0,
+          9
+        ],
+        [
+          0,
+          9,
+          10,
+          2,
+          3,
+          8,
+          4,
+          5,
+          1,
+          7,
+          6
+        ]
+      ],
+      "keywords": [
+        "word0",
+        "word9",
+        "word10",
+        "word2",
+        "word3",
+        "word8"
+      ],
+      "measured": [
+        {
+          "term": "word0",
+          "weight": 0.1507537688442211
+        },
+        {
+          "term": "word9",
+          "weight": 0.1474036850921273
+        },
+        {
+          "term": "word10",
+          "weight": 0.1440536013400335
+        },
+        {
+          "term": "word2",
+          "weight": 0.11725293132328309
+        },
+        {
+          "term": "word3",
+          "weight": 0.09882747068676717
+        },
+        {
+          "term": "word8",
+          "weight": 0.09045226130653267
+        },
+        {
+          "term": "word4",
+          "weight": 0.07370184254606366
+        },
+        {
+          "term": "word5",
+          "weight": 0.06532663316582915
+        },
+        {
+          "term": "word1",
+          "weight": 0.048576214405360134
+        },
+        {
+          "term": "word7",
+          "weight": 0.04522613065326633
+        },
+        {
+          "term": "word6",
+          "weight": 0.018425460636515914
+        }
+      ],
+      "labels": [
+        "word0 · word2 · word9",
+        "word6 · word10 · word8"
+      ],
+      "broad": [
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-18",
+      "scores": [
+        6.0,
+        39.0,
+        49.0,
+        91.0,
+        21.0,
+        49.0,
+        34.0,
+        13.0,
+        10.0,
+        36.0,
+        8.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          6.0,
+          39.0,
+          49.0,
+          91.0,
+          21.0,
+          49.0,
+          34.0,
+          13.0,
+          10.0,
+          36.0,
+          8.0
+        ],
+        [
+          6.0,
+          35.0,
+          20.0,
+          55.0,
+          1.0,
+          30.0,
+          45.0,
+          96.0,
+          63.0,
+          88.0,
+          34.0
+        ],
+        [
+          44.0,
+          42.0,
+          88.0,
+          95.0,
+          96.0,
+          75.0,
+          50.0,
+          54.0,
+          98.0,
+          28.0,
+          34.0
+        ]
+      ],
+      "mixtures": [
+        [
+          8.0,
+          3.0,
+          2.0
+        ],
+        [
+          5.0,
+          3.0,
+          8.0
+        ],
+        [
+          9.0,
+          3.0,
+          5.0
+        ],
+        [
+          9.0,
+          7.0,
+          2.0
+        ],
+        [
+          5.0,
+          6.0,
+          6.0
+        ],
+        [
+          0.0,
+          2.0,
+          8.0
+        ],
+        [
+          2.0,
+          2.0,
+          3.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          2
+        ],
+        [
+          3,
+          2,
+          5,
+          1,
+          9,
+          6,
+          4,
+          7,
+          8,
+          10,
+          0
+        ]
+      ],
+      "keywords": [
+        "word3",
+        "word2",
+        "word5",
+        "word1",
+        "word9",
+        "word6"
+      ],
+      "measured": [
+        {
+          "term": "word3",
+          "weight": 0.2556179775280899
+        },
+        {
+          "term": "word2",
+          "weight": 0.13764044943820225
+        },
+        {
+          "term": "word5",
+          "weight": 0.13764044943820225
+        },
+        {
+          "term": "word1",
+          "weight": 0.10955056179775281
+        },
+        {
+          "term": "word9",
+          "weight": 0.10112359550561797
+        },
+        {
+          "term": "word6",
+          "weight": 0.09550561797752809
+        },
+        {
+          "term": "word4",
+          "weight": 0.05898876404494382
+        },
+        {
+          "term": "word7",
+          "weight": 0.03651685393258427
+        },
+        {
+          "term": "word8",
+          "weight": 0.028089887640449437
+        },
+        {
+          "term": "word10",
+          "weight": 0.02247191011235955
+        },
+        {
+          "term": "word0",
+          "weight": 0.016853932584269662
+        }
+      ],
+      "labels": [
+        "word3 · word2 · word5",
+        "word7 · word9 · word8",
+        "word4 · word8 · word2"
+      ],
+      "broad": [
+        false,
+        false,
+        false
+      ]
+    },
+    {
+      "name": "random-19",
+      "scores": [
+        17.0,
+        15.0,
+        34.0,
+        87.0,
+        0.0,
+        28.0,
+        6.0,
+        56.0,
+        25.0,
+        79.0,
+        58.0
+      ],
+      "words": [
+        "word0",
+        "word1",
+        "word2",
+        "word3",
+        "word4",
+        "word5",
+        "word6",
+        "word7",
+        "word8",
+        "word9",
+        "word10"
+      ],
+      "contents": [],
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.2,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "components": [
+        [
+          17.0,
+          15.0,
+          34.0,
+          87.0,
+          0.0,
+          28.0,
+          6.0,
+          56.0,
+          25.0,
+          79.0,
+          58.0
+        ],
+        [
+          78.0,
+          63.0,
+          43.0,
+          86.0,
+          47.0,
+          94.0,
+          99.0,
+          58.0,
+          67.0,
+          25.0,
+          81.0
+        ],
+        [
+          67.0,
+          90.0,
+          26.0,
+          78.0,
+          47.0,
+          18.0,
+          17.0,
+          56.0,
+          31.0,
+          10.0,
+          42.0
+        ],
+        [
+          65.0,
+          31.0,
+          95.0,
+          77.0,
+          51.0,
+          93.0,
+          43.0,
+          13.0,
+          3.0,
+          93.0,
+          95.0
+        ]
+      ],
+      "mixtures": [
+        [
+          7.0,
+          1.0,
+          2.0,
+          0.0
+        ],
+        [
+          0.0,
+          2.0,
+          5.0,
+          0.0
+        ],
+        [
+          9.0,
+          4.0,
+          2.0,
+          5.0
+        ],
+        [
+          7.0,
+          3.0,
+          0.0,
+          0.0
+        ],
+        [
+          8.0,
+          1.0,
+          6.0,
+          3.0
+        ],
+        [
+          7.0,
+          0.0,
+          8.0,
+          6.0
+        ],
+        [
+          4.0,
+          2.0,
+          9.0,
+          3.0
+        ]
+      ],
+      "ranked": [
+        [],
+        [
+          3
+        ],
+        [
+          3,
+          9
+        ],
+        [
+          3,
+          9,
+          10,
+          7,
+          2,
+          5,
+          8,
+          0,
+          1,
+          6
+        ]
+      ],
+      "keywords": [
+        "word3",
+        "word9",
+        "word10",
+        "word7",
+        "word2",
+        "word5"
+      ],
+      "measured": [
+        {
+          "term": "word3",
+          "weight": 0.21481481481481482
+        },
+        {
+          "term": "word9",
+          "weight": 0.19506172839506172
+        },
+        {
+          "term": "word10",
+          "weight": 0.14320987654320988
+        },
+        {
+          "term": "word7",
+          "weight": 0.1382716049382716
+        },
+        {
+          "term": "word2",
+          "weight": 0.08395061728395062
+        },
+        {
+          "term": "word5",
+          "weight": 0.0691358024691358
+        },
+        {
+          "term": "word8",
+          "weight": 0.06172839506172839
+        },
+        {
+          "term": "word0",
+          "weight": 0.04197530864197531
+        },
+        {
+          "term": "word1",
+          "weight": 0.037037037037037035
+        },
+        {
+          "term": "word6",
+          "weight": 0.014814814814814815
+        }
+      ],
+      "labels": [
+        "word9 · word3 · word7",
+        "word6 · word5 · word8",
+        "word1 · word0 · word3",
+        "word2 · word5 · word9"
+      ],
+      "broad": [
+        false,
+        false,
+        false,
+        false
+      ]
+    }
+  ],
+  "sums": [
+    {
+      "inputs": [],
+      "result": 0
+    },
+    {
+      "inputs": [
+        4625196817309499392
+      ],
+      "result": 4625196817309499392
+    },
+    {
+      "inputs": [
+        4584664420663164928,
+        4517110426252607488,
+        4593671619917905920,
+        4485585228861014016,
+        4427038433705197568,
+        4544132024016830464,
+        4472074429978902528
+      ],
+      "result": 4594799753509765120
+    },
+    {
+      "inputs": [
+        4593671619917905920,
+        4773815605012725760,
+        4490088828488384512,
+        4427038433705197568,
+        4467570830351532032,
+        4629700416936869888,
+        4535124824762089472,
+        4625196817309499392
+      ],
+      "result": 4773815605014302721
+    },
+    {
+      "inputs": [
+        4436045632959938560,
+        4557642822898941952,
+        4589168020290535424,
+        4598175219545276416,
+        4647714815446351872,
+        4742290407621132288,
+        4616189618054758400,
+        4764808405757984768,
+        4638707616191610880
+      ],
+      "result": 4764949143330791488
+    },
+    {
+      "inputs": [
+        4530621225134718976,
+        4517110426252607488,
+        4557642822898941952,
+        4665729213955833856,
+        4521614025879977984,
+        4796333603149578240,
+        4620693217682128896,
+        4773815605012725760,
+        4701758010974797824,
+        4562146422526312448,
+        4517110426252607488,
+        4724276009111650304,
+        4557642822898941952,
+        4526117625507348480,
+        4800837202776948736
+      ],
+      "result": 4803159406772490241
+    },
+    {
+      "inputs": [
+        4620693217682128896,
+        4445052832214679552,
+        4625196817309499392,
+        4611686018427387904,
+        4773815605012725760,
+        4715268809856909312,
+        4503599627370496000,
+        4485585228861014016,
+        4670232813583204352,
+        4445052832214679552,
+        4553139223271571456,
+        4481081629233643520,
+        4431542033332568064,
+        4796333603149578240,
+        4463067230724161536,
+        4427038433705197568
+      ],
+      "result": 4796474357834606592
+    },
+    {
+      "inputs": [
+        4800837202776948736,
+        4499096027743125504,
+        4755801206503243776,
+        4436045632959938560,
+        4485585228861014016,
+        4467570830351532032,
+        4710765210229538816,
+        4674736413210574848,
+        4616189618054758400,
+        4521614025879977984,
+        4458563631096791040,
+        4656722014701092864,
+        4517110426252607488,
+        4665729213955833856,
+        4701758010974797824,
+        4769312005385355264,
+        4625196817309499392,
+        4427038433705197568,
+        4539628424389459968,
+        4769312005385355264,
+        4638707616191610880,
+        4674736413210574848,
+        4611686018427387904,
+        4490088828488384512,
+        4787326403894837248,
+        4737786807993761792,
+        4827858800541171712,
+        4769312005385355264,
+        4544132024016830464,
+        4526117625507348480,
+        4526117625507348480,
+        4796333603149578240,
+        4652218415073722368,
+        4607182418800017408,
+        4818851601286430720,
+        4670232813583204352,
+        4791830003522207744,
+        4823355200913801216,
+        4458563631096791040,
+        4571153621781053440,
+        4724276009111650304,
+        4755801206503243776,
+        4485585228861014016,
+        4553139223271571456,
+        4647714815446351872,
+        4746794007248502784,
+        4472074429978902528,
+        4670232813583204352,
+        4544132024016830464,
+        4512606826625236992,
+        4634204016564240384,
+        4593671619917905920,
+        4683743612465315840,
+        4553139223271571456,
+        4760304806130614272,
+        4458563631096791040,
+        4773815605012725760,
+        4436045632959938560,
+        4724276009111650304,
+        4566650022153682944,
+        4580160821035794432,
+        4431542033332568064,
+        4710765210229538816,
+        4490088828488384512,
+        4692750811720056832,
+        4719772409484279808,
+        4769312005385355264,
+        4710765210229538816,
+        4548635623644200960,
+        4724276009111650304,
+        4760304806130614272,
+        4553139223271571456,
+        4476578029606273024,
+        4787326403894837248,
+        4485585228861014016,
+        4665729213955833856,
+        4521614025879977984,
+        4476578029606273024,
+        4737786807993761792,
+        4481081629233643520,
+        4697254411347427328,
+        4706261610602168320,
+        4449556431842050048,
+        4494592428115755008,
+        4746794007248502784,
+        4629700416936869888,
+        4472074429978902528,
+        4827858800541171712,
+        4530621225134718976,
+        4427038433705197568,
+        4800837202776948736,
+        4431542033332568064,
+        4647714815446351872,
+        4827858800541171712,
+        4661225614328463360,
+        4661225614328463360,
+        4580160821035794432,
+        4476578029606273024,
+        4656722014701092864,
+        4787326403894837248,
+        4463067230724161536,
+        4782822804267466752,
+        4593671619917905920,
+        4643211215818981376,
+        4490088828488384512,
+        4674736413210574848,
+        4499096027743125504,
+        4535124824762089472,
+        4715268809856909312,
+        4445052832214679552,
+        4607182418800017408,
+        4665729213955833856,
+        4476578029606273024,
+        4544132024016830464,
+        4562146422526312448,
+        4692750811720056832,
+        4818851601286430720,
+        4764808405757984768,
+        4503599627370496000,
+        4431542033332568064,
+        4445052832214679552,
+        4665729213955833856,
+        4490088828488384512,
+        4517110426252607488,
+        4769312005385355264,
+        4778319204640096256,
+        4764808405757984768
+      ],
+      "result": 4836923838544049136
+    },
+    {
+      "inputs": [
+        4526117625507348480,
+        4674736413210574848,
+        4670232813583204352,
+        4499096027743125504,
+        4647714815446351872,
+        4638707616191610880,
+        4584664420663164928,
+        4728779608739020800,
+        4697254411347427328,
+        4638707616191610880,
+        4719772409484279808,
+        4733283208366391296,
+        4656722014701092864,
+        4535124824762089472,
+        4733283208366391296,
+        4715268809856909312,
+        4823355200913801216,
+        4485585228861014016,
+        4593671619917905920,
+        4800837202776948736,
+        4634204016564240384,
+        4805340802404319232,
+        4431542033332568064,
+        4440549232587309056,
+        4746794007248502784,
+        4571153621781053440,
+        4634204016564240384,
+        4598175219545276416,
+        4589168020290535424,
+        4805340802404319232,
+        4463067230724161536,
+        4737786807993761792,
+        4787326403894837248,
+        4692750811720056832,
+        4584664420663164928,
+        4490088828488384512,
+        4701758010974797824,
+        4616189618054758400,
+        4485585228861014016,
+        4571153621781053440,
+        4814348001659060224,
+        4530621225134718976,
+        4499096027743125504,
+        4701758010974797824,
+        4503599627370496000,
+        4796333603149578240,
+        4773815605012725760,
+        4823355200913801216,
+        4796333603149578240,
+        4521614025879977984,
+        4512606826625236992,
+        4562146422526312448,
+        4616189618054758400,
+        4782822804267466752,
+        4724276009111650304,
+        4683743612465315840,
+        4782822804267466752,
+        4688247212092686336,
+        4580160821035794432,
+        4593671619917905920,
+        4634204016564240384,
+        4458563631096791040,
+        4724276009111650304,
+        4688247212092686336,
+        4719772409484279808,
+        4643211215818981376,
+        4742290407621132288,
+        4809844402031689728,
+        4656722014701092864,
+        4602678819172646912,
+        4467570830351532032,
+        4742290407621132288,
+        4791830003522207744,
+        4706261610602168320,
+        4773815605012725760,
+        4773815605012725760,
+        4746794007248502784,
+        4629700416936869888,
+        4463067230724161536,
+        4427038433705197568,
+        4508103226997866496,
+        4598175219545276416,
+        4724276009111650304,
+        4611686018427387904,
+        4436045632959938560,
+        4508103226997866496,
+        4823355200913801216,
+        4823355200913801216,
+        4575657221408423936,
+        4751297606875873280,
+        4715268809856909312,
+        4800837202776948736,
+        4782822804267466752,
+        4679240012837945344,
+        4584664420663164928,
+        4679240012837945344,
+        4553139223271571456,
+        4566650022153682944,
+        4670232813583204352,
+        4656722014701092864,
+        4661225614328463360,
+        4580160821035794432,
+        4589168020290535424,
+        4427038433705197568,
+        4670232813583204352,
+        4656722014701092864,
+        4805340802404319232,
+        4629700416936869888,
+        4616189618054758400,
+        4454060031469420544,
+        4503599627370496000,
+        4562146422526312448,
+        4575657221408423936,
+        4571153621781053440,
+        4584664420663164928,
+        4737786807993761792,
+        4476578029606273024,
+        4557642822898941952,
+        4490088828488384512,
+        4548635623644200960,
+        4701758010974797824,
+        4445052832214679552,
+        4562146422526312448,
+        4436045632959938560,
+        4809844402031689728,
+        4719772409484279808,
+        4521614025879977984,
+        4503599627370496000
+      ],
+      "result": 4833263501270438974
+    },
+    {
+      "inputs": [
+        4463067230724161536,
+        4616189618054758400,
+        4728779608739020800,
+        4661225614328463360,
+        4782822804267466752,
+        4562146422526312448,
+        4539628424389459968,
+        4620693217682128896,
+        4508103226997866496,
+        4818851601286430720,
+        4499096027743125504,
+        4620693217682128896,
+        4634204016564240384,
+        4449556431842050048,
+        4616189618054758400,
+        4607182418800017408,
+        4530621225134718976,
+        4476578029606273024,
+        4445052832214679552,
+        4427038433705197568,
+        4620693217682128896,
+        4463067230724161536,
+        4814348001659060224,
+        4526117625507348480,
+        4688247212092686336,
+        4697254411347427328,
+        4625196817309499392,
+        4782822804267466752,
+        4467570830351532032,
+        4521614025879977984,
+        4526117625507348480,
+        4481081629233643520,
+        4544132024016830464,
+        4553139223271571456,
+        4733283208366391296,
+        4548635623644200960,
+        4778319204640096256,
+        4737786807993761792,
+        4791830003522207744,
+        4467570830351532032,
+        4823355200913801216,
+        4674736413210574848,
+        4823355200913801216,
+        4566650022153682944,
+        4809844402031689728,
+        4661225614328463360,
+        4454060031469420544,
+        4589168020290535424,
+        4481081629233643520,
+        4805340802404319232,
+        4548635623644200960,
+        4517110426252607488,
+        4647714815446351872,
+        4598175219545276416,
+        4463067230724161536,
+        4755801206503243776,
+        4769312005385355264,
+        4724276009111650304,
+        4674736413210574848,
+        4589168020290535424,
+        4643211215818981376,
+        4634204016564240384,
+        4490088828488384512,
+        4458563631096791040,
+        4526117625507348480,
+        4607182418800017408,
+        4490088828488384512,
+        4467570830351532032,
+        4769312005385355264,
+        4575657221408423936,
+        4661225614328463360,
+        4638707616191610880,
+        4724276009111650304,
+        4724276009111650304,
+        4544132024016830464,
+        4769312005385355264,
+        4575657221408423936,
+        4764808405757984768,
+        4589168020290535424,
+        4467570830351532032,
+        4733283208366391296,
+        4436045632959938560,
+        4737786807993761792,
+        4440549232587309056,
+        4508103226997866496,
+        4670232813583204352,
+        4805340802404319232,
+        4589168020290535424,
+        4472074429978902528,
+        4517110426252607488,
+        4787326403894837248,
+        4719772409484279808,
+        4467570830351532032,
+        4580160821035794432,
+        4530621225134718976,
+        4499096027743125504,
+        4769312005385355264,
+        4674736413210574848,
+        4499096027743125504,
+        4688247212092686336,
+        4593671619917905920,
+        4449556431842050048,
+        4607182418800017408,
+        4499096027743125504,
+        4526117625507348480,
+        4782822804267466752,
+        4710765210229538816,
+        4481081629233643520,
+        4769312005385355264,
+        4656722014701092864,
+        4778319204640096256,
+        4728779608739020800,
+        4562146422526312448,
+        4643211215818981376,
+        4638707616191610880,
+        4715268809856909312,
+        4526117625507348480,
+        4557642822898941952,
+        4526117625507348480,
+        4544132024016830464,
+        4490088828488384512,
+        4440549232587309056,
+        4805340802404319232,
+        4454060031469420544,
+        4782822804267466752,
+        4427038433705197568,
+        4737786807993761792,
+        4557642822898941952,
+        4634204016564240384
+      ],
+      "result": 4830302830152642460
+    },
+    {
+      "inputs": [
+        4539628424389459968,
+        4625196817309499392,
+        4607182418800017408,
+        4638707616191610880,
+        4584664420663164928,
+        4643211215818981376,
+        4760304806130614272,
+        4602678819172646912,
+        4571153621781053440,
+        4476578029606273024,
+        4571153621781053440,
+        4476578029606273024,
+        4499096027743125504,
+        4809844402031689728,
+        4463067230724161536,
+        4620693217682128896,
+        4764808405757984768,
+        4809844402031689728,
+        4485585228861014016,
+        4490088828488384512,
+        4575657221408423936,
+        4647714815446351872,
+        4814348001659060224,
+        4508103226997866496,
+        4490088828488384512,
+        4526117625507348480,
+        4778319204640096256,
+        4436045632959938560,
+        4580160821035794432,
+        4472074429978902528,
+        4490088828488384512,
+        4796333603149578240,
+        4427038433705197568,
+        4553139223271571456,
+        4796333603149578240,
+        4670232813583204352,
+        4454060031469420544,
+        4611686018427387904,
+        4818851601286430720,
+        4589168020290535424,
+        4638707616191610880,
+        4638707616191610880,
+        4692750811720056832,
+        4499096027743125504,
+        4764808405757984768,
+        4823355200913801216,
+        4481081629233643520,
+        4755801206503243776,
+        4755801206503243776,
+        4724276009111650304,
+        4575657221408423936,
+        4616189618054758400,
+        4764808405757984768,
+        4485585228861014016,
+        4760304806130614272,
+        4796333603149578240,
+        4701758010974797824,
+        4562146422526312448,
+        4652218415073722368,
+        4445052832214679552,
+        4800837202776948736,
+        4562146422526312448,
+        4449556431842050048,
+        4746794007248502784,
+        4692750811720056832,
+        4679240012837945344,
+        4445052832214679552,
+        4728779608739020800,
+        4683743612465315840,
+        4746794007248502784,
+        4760304806130614272,
+        4512606826625236992,
+        4508103226997866496,
+        4800837202776948736,
+        4638707616191610880,
+        4602678819172646912,
+        4539628424389459968,
+        4683743612465315840,
+        4728779608739020800,
+        4427038433705197568,
+        4647714815446351872,
+        4827858800541171712,
+        4539628424389459968,
+        4539628424389459968,
+        4782822804267466752,
+        4449556431842050048,
+        4584664420663164928,
+        4611686018427387904,
+        4746794007248502784,
+        4476578029606273024,
+        4602678819172646912,
+        4485585228861014016,
+        4742290407621132288,
+        4679240012837945344,
+        4625196817309499392,
+        4584664420663164928,
+        4485585228861014016,
+        4796333603149578240,
+        4688247212092686336,
+        4553139223271571456,
+        4593671619917905920,
+        4719772409484279808,
+        4715268809856909312,
+        4611686018427387904,
+        4548635623644200960,
+        4692750811720056832,
+        4692750811720056832,
+        4665729213955833856,
+        4454060031469420544,
+        4616189618054758400,
+        4674736413210574848,
+        4809844402031689728,
+        4638707616191610880,
+        4562146422526312448,
+        4652218415073722368,
+        4494592428115755008,
+        4463067230724161536,
+        4701758010974797824,
+        4823355200913801216,
+        4769312005385355264,
+        4661225614328463360,
+        4440549232587309056,
+        4823355200913801216,
+        4607182418800017408,
+        4544132024016830464,
+        4787326403894837248,
+        4728779608739020800,
+        4728779608739020800,
+        4535124824762089472,
+        4827858800541171712,
+        4607182418800017408,
+        4638707616191610880,
+        4728779608739020800,
+        4692750811720056832,
+        4494592428115755008,
+        4548635623644200960,
+        4571153621781053440,
+        4809844402031689728,
+        4715268809856909312,
+        4571153621781053440,
+        4724276009111650304,
+        4724276009111650304,
+        4584664420663164928,
+        4589168020290535424,
+        4787326403894837248,
+        4652218415073722368,
+        4485585228861014016,
+        4715268809856909312,
+        4665729213955833856,
+        4629700416936869888,
+        4719772409484279808,
+        4791830003522207744,
+        4557642822898941952,
+        4593671619917905920,
+        4503599627370496000,
+        4688247212092686336,
+        4589168020290535424,
+        4562146422526312448,
+        4706261610602168320,
+        4589168020290535424,
+        4611686018427387904,
+        4602678819172646912,
+        4530621225134718976,
+        4476578029606273024,
+        4760304806130614272,
+        4463067230724161536,
+        4557642822898941952,
+        4697254411347427328,
+        4476578029606273024,
+        4688247212092686336,
+        4719772409484279808,
+        4692750811720056832,
+        4548635623644200960,
+        4431542033332568064,
+        4782822804267466752,
+        4557642822898941952,
+        4751297606875873280,
+        4503599627370496000,
+        4490088828488384512,
+        4742290407621132288,
+        4805340802404319232,
+        4773815605012725760,
+        4728779608739020800,
+        4526117625507348480,
+        4796333603149578240,
+        4697254411347427328,
+        4494592428115755008,
+        4476578029606273024,
+        4778319204640096256,
+        4535124824762089472,
+        4733283208366391296,
+        4481081629233643520,
+        4539628424389459968,
+        4539628424389459968,
+        4539628424389459968,
+        4697254411347427328,
+        4796333603149578240,
+        4791830003522207744,
+        4724276009111650304,
+        4508103226997866496,
+        4814348001659060224,
+        4643211215818981376,
+        4647714815446351872,
+        4710765210229538816,
+        4737786807993761792,
+        4809844402031689728,
+        4661225614328463360,
+        4670232813583204352,
+        4728779608739020800,
+        4526117625507348480,
+        4548635623644200960,
+        4679240012837945344,
+        4449556431842050048,
+        4553139223271571456,
+        4715268809856909312,
+        4818851601286430720,
+        4634204016564240384,
+        4584664420663164928,
+        4602678819172646912,
+        4701758010974797824,
+        4647714815446351872,
+        4436045632959938560,
+        4643211215818981376,
+        4589168020290535424,
+        4710765210229538816,
+        4778319204640096256,
+        4814348001659060224,
+        4670232813583204352,
+        4571153621781053440,
+        4602678819172646912,
+        4494592428115755008,
+        4805340802404319232,
+        4769312005385355264,
+        4769312005385355264,
+        4557642822898941952,
+        4553139223271571456,
+        4773815605012725760,
+        4647714815446351872,
+        4710765210229538816,
+        4625196817309499392,
+        4602678819172646912,
+        4679240012837945344,
+        4755801206503243776,
+        4562146422526312448,
+        4751297606875873280,
+        4521614025879977984,
+        4589168020290535424,
+        4796333603149578240,
+        4809844402031689728,
+        4800837202776948736,
+        4553139223271571456,
+        4764808405757984768,
+        4805340802404319232,
+        4823355200913801216,
+        4431542033332568064
+      ],
+      "result": 4838511784172943710
+    },
+    {
+      "inputs": [
+        4728779608739020800,
+        4827858800541171712,
+        4733283208366391296,
+        4517110426252607488,
+        4733283208366391296,
+        4467570830351532032,
+        4620693217682128896,
+        4679240012837945344,
+        4611686018427387904,
+        4706261610602168320,
+        4521614025879977984,
+        4670232813583204352,
+        4688247212092686336,
+        4683743612465315840,
+        4544132024016830464,
+        4548635623644200960,
+        4530621225134718976,
+        4611686018427387904,
+        4661225614328463360,
+        4571153621781053440,
+        4589168020290535424,
+        4539628424389459968,
+        4512606826625236992,
+        4692750811720056832,
+        4755801206503243776,
+        4544132024016830464,
+        4773815605012725760,
+        4656722014701092864,
+        4494592428115755008,
+        4571153621781053440,
+        4427038433705197568,
+        4440549232587309056,
+        4562146422526312448,
+        4607182418800017408,
+        4746794007248502784,
+        4481081629233643520,
+        4764808405757984768,
+        4521614025879977984,
+        4481081629233643520,
+        4706261610602168320,
+        4737786807993761792,
+        4670232813583204352,
+        4472074429978902528,
+        4472074429978902528,
+        4584664420663164928,
+        4607182418800017408,
+        4827858800541171712,
+        4539628424389459968,
+        4503599627370496000,
+        4809844402031689728,
+        4485585228861014016,
+        4436045632959938560,
+        4598175219545276416,
+        4589168020290535424,
+        4674736413210574848,
+        4778319204640096256,
+        4800837202776948736,
+        4544132024016830464,
+        4823355200913801216,
+        4679240012837945344,
+        4454060031469420544,
+        4805340802404319232,
+        4481081629233643520,
+        4661225614328463360,
+        4746794007248502784,
+        4526117625507348480,
+        4535124824762089472,
+        4616189618054758400,
+        4782822804267466752,
+        4517110426252607488,
+        4692750811720056832,
+        4607182418800017408,
+        4472074429978902528,
+        4710765210229538816,
+        4760304806130614272,
+        4656722014701092864,
+        4494592428115755008,
+        4490088828488384512,
+        4598175219545276416,
+        4629700416936869888,
+        4647714815446351872,
+        4521614025879977984,
+        4629700416936869888,
+        4544132024016830464,
+        4701758010974797824,
+        4746794007248502784,
+        4688247212092686336,
+        4427038433705197568,
+        4827858800541171712,
+        4436045632959938560,
+        4827858800541171712,
+        4436045632959938560,
+        4634204016564240384,
+        4467570830351532032,
+        4463067230724161536,
+        4701758010974797824,
+        4719772409484279808,
+        4472074429978902528,
+        4818851601286430720,
+        4553139223271571456,
+        4553139223271571456,
+        4544132024016830464,
+        4611686018427387904,
+        4499096027743125504,
+        4598175219545276416,
+        4508103226997866496,
+        4445052832214679552,
+        4575657221408423936,
+        4697254411347427328,
+        4733283208366391296,
+        4566650022153682944,
+        4557642822898941952,
+        4742290407621132288,
+        4701758010974797824,
+        4760304806130614272,
+        4791830003522207744,
+        4755801206503243776,
+        4805340802404319232,
+        4593671619917905920,
+        4584664420663164928,
+        4553139223271571456,
+        4521614025879977984,
+        4728779608739020800,
+        4715268809856909312,
+        4751297606875873280,
+        4494592428115755008,
+        4625196817309499392,
+        4512606826625236992,
+        4787326403894837248,
+        4535124824762089472,
+        4481081629233643520,
+        4656722014701092864,
+        4782822804267466752,
+        4796333603149578240,
+        4463067230724161536,
+        4557642822898941952,
+        4485585228861014016,
+        4548635623644200960,
+        4643211215818981376,
+        4539628424389459968,
+        4454060031469420544,
+        4629700416936869888,
+        4445052832214679552,
+        4517110426252607488,
+        4427038433705197568,
+        4458563631096791040,
+        4602678819172646912,
+        4769312005385355264,
+        4737786807993761792,
+        4463067230724161536,
+        4440549232587309056,
+        4562146422526312448,
+        4688247212092686336,
+        4728779608739020800,
+        4760304806130614272,
+        4562146422526312448,
+        4494592428115755008,
+        4436045632959938560,
+        4485585228861014016,
+        4449556431842050048,
+        4773815605012725760,
+        4535124824762089472,
+        4760304806130614272,
+        4647714815446351872,
+        4643211215818981376,
+        4607182418800017408,
+        4755801206503243776,
+        4440549232587309056,
+        4463067230724161536,
+        4598175219545276416,
+        4584664420663164928,
+        4647714815446351872,
+        4724276009111650304,
+        4661225614328463360,
+        4530621225134718976,
+        4557642822898941952,
+        4728779608739020800,
+        4508103226997866496,
+        4629700416936869888,
+        4643211215818981376,
+        4728779608739020800,
+        4715268809856909312,
+        4611686018427387904,
+        4548635623644200960,
+        4575657221408423936,
+        4593671619917905920,
+        4512606826625236992,
+        4679240012837945344,
+        4508103226997866496,
+        4688247212092686336,
+        4728779608739020800,
+        4814348001659060224,
+        4472074429978902528,
+        4733283208366391296,
+        4458563631096791040,
+        4562146422526312448,
+        4494592428115755008,
+        4490088828488384512,
+        4494592428115755008,
+        4440549232587309056,
+        4760304806130614272,
+        4449556431842050048,
+        4584664420663164928,
+        4706261610602168320,
+        4827858800541171712,
+        4769312005385355264,
+        4481081629233643520,
+        4823355200913801216,
+        4688247212092686336,
+        4499096027743125504,
+        4607182418800017408,
+        4796333603149578240,
+        4584664420663164928,
+        4499096027743125504,
+        4778319204640096256,
+        4809844402031689728,
+        4818851601286430720,
+        4814348001659060224,
+        4778319204640096256,
+        4607182418800017408,
+        4503599627370496000,
+        4674736413210574848,
+        4512606826625236992,
+        4616189618054758400,
+        4692750811720056832,
+        4809844402031689728,
+        4544132024016830464,
+        4526117625507348480,
+        4724276009111650304,
+        4427038433705197568,
+        4652218415073722368,
+        4728779608739020800,
+        4647714815446351872,
+        4580160821035794432,
+        4760304806130614272,
+        4575657221408423936,
+        4710765210229538816,
+        4611686018427387904,
+        4436045632959938560,
+        4638707616191610880,
+        4445052832214679552,
+        4800837202776948736,
+        4670232813583204352,
+        4575657221408423936,
+        4620693217682128896,
+        4674736413210574848,
+        4530621225134718976,
+        4539628424389459968,
+        4593671619917905920,
+        4530621225134718976,
+        4733283208366391296,
+        4467570830351532032,
+        4760304806130614272,
+        4566650022153682944,
+        4652218415073722368,
+        4490088828488384512,
+        4580160821035794432
+      ],
+      "result": 4840308137662036212
+    },
+    {
+      "inputs": [
+        4728779608739020800,
+        4535124824762089472,
+        4476578029606273024,
+        4634204016564240384,
+        4490088828488384512,
+        4553139223271571456,
+        4607182418800017408,
+        4652218415073722368,
+        4683743612465315840,
+        4697254411347427328,
+        4764808405757984768,
+        4449556431842050048,
+        4571153621781053440,
+        4427038433705197568,
+        4427038433705197568,
+        4512606826625236992,
+        4665729213955833856,
+        4787326403894837248,
+        4737786807993761792,
+        4688247212092686336,
+        4742290407621132288,
+        4494592428115755008,
+        4764808405757984768,
+        4787326403894837248,
+        4463067230724161536,
+        4616189618054758400,
+        4760304806130614272,
+        4616189618054758400,
+        4764808405757984768,
+        4805340802404319232,
+        4616189618054758400,
+        4449556431842050048,
+        4562146422526312448,
+        4512606826625236992,
+        4616189618054758400,
+        4661225614328463360,
+        4611686018427387904,
+        4503599627370496000,
+        4548635623644200960,
+        4701758010974797824,
+        4436045632959938560,
+        4512606826625236992,
+        4787326403894837248,
+        4463067230724161536,
+        4593671619917905920,
+        4508103226997866496,
+        4467570830351532032,
+        4598175219545276416,
+        4634204016564240384,
+        4494592428115755008,
+        4458563631096791040,
+        4481081629233643520,
+        4688247212092686336,
+        4773815605012725760,
+        4499096027743125504,
+        4553139223271571456,
+        4562146422526312448,
+        4571153621781053440,
+        4521614025879977984,
+        4445052832214679552,
+        4638707616191610880,
+        4571153621781053440,
+        4562146422526312448,
+        4530621225134718976,
+        4800837202776948736,
+        4670232813583204352,
+        4593671619917905920,
+        4508103226997866496,
+        4751297606875873280,
+        4782822804267466752,
+        4436045632959938560,
+        4800837202776948736,
+        4706261610602168320,
+        4463067230724161536,
+        4728779608739020800,
+        4467570830351532032,
+        4445052832214679552,
+        4472074429978902528,
+        4611686018427387904,
+        4674736413210574848,
+        4589168020290535424,
+        4472074429978902528,
+        4503599627370496000,
+        4769312005385355264,
+        4814348001659060224,
+        4728779608739020800,
+        4467570830351532032,
+        4755801206503243776,
+        4706261610602168320,
+        4638707616191610880,
+        4481081629233643520,
+        4827858800541171712,
+        4602678819172646912,
+        4440549232587309056,
+        4508103226997866496,
+        4589168020290535424,
+        4449556431842050048,
+        4557642822898941952,
+        4616189618054758400,
+        4809844402031689728,
+        4458563631096791040,
+        4656722014701092864,
+        4796333603149578240,
+        4751297606875873280,
+        4800837202776948736,
+        4494592428115755008,
+        4751297606875873280,
+        4823355200913801216,
+        4557642822898941952,
+        4625196817309499392,
+        4638707616191610880,
+        4625196817309499392,
+        4544132024016830464,
+        4818851601286430720,
+        4814348001659060224,
+        4580160821035794432,
+        4751297606875873280,
+        4584664420663164928,
+        4746794007248502784,
+        4661225614328463360,
+        4616189618054758400,
+        4476578029606273024,
+        4688247212092686336,
+        4553139223271571456,
+        4512606826625236992,
+        4503599627370496000,
+        4823355200913801216,
+        4467570830351532032,
+        4746794007248502784,
+        4773815605012725760,
+        4436045632959938560,
+        4665729213955833856,
+        4656722014701092864,
+        4571153621781053440,
+        4697254411347427328,
+        4589168020290535424,
+        4602678819172646912,
+        4598175219545276416,
+        4751297606875873280,
+        4679240012837945344,
+        4580160821035794432,
+        4800837202776948736,
+        4751297606875873280,
+        4800837202776948736,
+        4719772409484279808,
+        4584664420663164928,
+        4737786807993761792,
+        4557642822898941952,
+        4535124824762089472,
+        4607182418800017408,
+        4818851601286430720,
+        4656722014701092864,
+        4580160821035794432,
+        4611686018427387904,
+        4544132024016830464,
+        4692750811720056832,
+        4566650022153682944,
+        4647714815446351872,
+        4575657221408423936,
+        4553139223271571456,
+        4818851601286430720,
+        4566650022153682944,
+        4454060031469420544,
+        4580160821035794432,
+        4638707616191610880,
+        4463067230724161536,
+        4548635623644200960,
+        4490088828488384512,
+        4629700416936869888,
+        4719772409484279808,
+        4818851601286430720,
+        4584664420663164928,
+        4773815605012725760,
+        4512606826625236992,
+        4742290407621132288,
+        4652218415073722368,
+        4733283208366391296,
+        4728779608739020800,
+        4638707616191610880,
+        4530621225134718976,
+        4638707616191610880,
+        4760304806130614272,
+        4818851601286430720,
+        4800837202776948736,
+        4499096027743125504,
+        4665729213955833856,
+        4467570830351532032,
+        4697254411347427328,
+        4827858800541171712,
+        4445052832214679552,
+        4692750811720056832,
+        4809844402031689728,
+        4769312005385355264,
+        4584664420663164928,
+        4467570830351532032,
+        4800837202776948736,
+        4796333603149578240,
+        4661225614328463360,
+        4823355200913801216,
+        4427038433705197568,
+        4674736413210574848,
+        4440549232587309056,
+        4805340802404319232,
+        4701758010974797824,
+        4796333603149578240,
+        4652218415073722368,
+        4458563631096791040,
+        4436045632959938560,
+        4562146422526312448,
+        4724276009111650304,
+        4485585228861014016,
+        4769312005385355264,
+        4521614025879977984,
+        4625196817309499392,
+        4508103226997866496,
+        4611686018427387904,
+        4607182418800017408,
+        4427038433705197568,
+        4656722014701092864,
+        4742290407621132288,
+        4805340802404319232,
+        4557642822898941952,
+        4782822804267466752,
+        4782822804267466752,
+        4823355200913801216,
+        4575657221408423936,
+        4769312005385355264,
+        4652218415073722368,
+        4449556431842050048,
+        4535124824762089472,
+        4697254411347427328,
+        4490088828488384512,
+        4602678819172646912,
+        4737786807993761792,
+        4485585228861014016,
+        4625196817309499392,
+        4512606826625236992,
+        4643211215818981376,
+        4521614025879977984,
+        4814348001659060224,
+        4454060031469420544,
+        4814348001659060224,
+        4746794007248502784,
+        4773815605012725760,
+        4769312005385355264,
+        4499096027743125504,
+        4800837202776948736,
+        4665729213955833856,
+        4814348001659060224,
+        4782822804267466752,
+        4661225614328463360,
+        4575657221408423936,
+        4472074429978902528,
+        4467570830351532032,
+        4584664420663164928,
+        4751297606875873280,
+        4629700416936869888,
+        4620693217682128896,
+        4526117625507348480,
+        4652218415073722368,
+        4683743612465315840,
+        4823355200913801216,
+        4719772409484279808,
+        4670232813583204352,
+        4791830003522207744,
+        4598175219545276416,
+        4805340802404319232,
+        4575657221408423936,
+        4476578029606273024,
+        4593671619917905920,
+        4476578029606273024,
+        4472074429978902528,
+        4782822804267466752,
+        4746794007248502784,
+        4512606826625236992,
+        4764808405757984768,
+        4454060031469420544,
+        4539628424389459968,
+        4710765210229538816,
+        4548635623644200960,
+        4719772409484279808,
+        4778319204640096256,
+        4449556431842050048,
+        4436045632959938560,
+        4805340802404319232,
+        4634204016564240384,
+        4629700416936869888,
+        4611686018427387904,
+        4602678819172646912,
+        4706261610602168320,
+        4661225614328463360,
+        4490088828488384512,
+        4679240012837945344,
+        4697254411347427328,
+        4472074429978902528,
+        4575657221408423936,
+        4746794007248502784,
+        4674736413210574848,
+        4481081629233643520,
+        4440549232587309056,
+        4661225614328463360,
+        4611686018427387904,
+        4814348001659060224,
+        4638707616191610880,
+        4800837202776948736,
+        4512606826625236992,
+        4607182418800017408,
+        4481081629233643520,
+        4656722014701092864,
+        4499096027743125504,
+        4625196817309499392,
+        4562146422526312448,
+        4499096027743125504,
+        4463067230724161536,
+        4634204016564240384,
+        4809844402031689728,
+        4503599627370496000,
+        4589168020290535424,
+        4517110426252607488,
+        4751297606875873280,
+        4593671619917905920,
+        4818851601286430720,
+        4526117625507348480,
+        4458563631096791040,
+        4661225614328463360,
+        4688247212092686336,
+        4827858800541171712,
+        4778319204640096256,
+        4782822804267466752,
+        4683743612465315840,
+        4571153621781053440,
+        4598175219545276416,
+        4481081629233643520,
+        4598175219545276416,
+        4571153621781053440,
+        4440549232587309056,
+        4508103226997866496,
+        4643211215818981376,
+        4575657221408423936,
+        4827858800541171712,
+        4620693217682128896,
+        4814348001659060224,
+        4692750811720056832,
+        4440549232587309056,
+        4508103226997866496,
+        4710765210229538816,
+        4647714815446351872,
+        4548635623644200960,
+        4634204016564240384,
+        4791830003522207744,
+        4580160821035794432,
+        4445052832214679552,
+        4548635623644200960,
+        4805340802404319232,
+        4733283208366391296,
+        4764808405757984768,
+        4796333603149578240,
+        4472074429978902528,
+        4539628424389459968,
+        4449556431842050048,
+        4427038433705197568,
+        4764808405757984768,
+        4805340802404319232,
+        4490088828488384512,
+        4715268809856909312,
+        4643211215818981376,
+        4454060031469420544,
+        4796333603149578240,
+        4778319204640096256,
+        4656722014701092864,
+        4710765210229538816,
+        4584664420663164928,
+        4746794007248502784,
+        4607182418800017408,
+        4827858800541171712,
+        4449556431842050048,
+        4494592428115755008,
+        4818851601286430720,
+        4539628424389459968,
+        4548635623644200960,
+        4746794007248502784,
+        4503599627370496000,
+        4634204016564240384,
+        4539628424389459968,
+        4503599627370496000,
+        4814348001659060224,
+        4503599627370496000,
+        4463067230724161536,
+        4697254411347427328,
+        4778319204640096256,
+        4476578029606273024,
+        4710765210229538816,
+        4643211215818981376,
+        4760304806130614272,
+        4476578029606273024,
+        4818851601286430720,
+        4674736413210574848,
+        4764808405757984768,
+        4571153621781053440,
+        4805340802404319232,
+        4679240012837945344,
+        4476578029606273024,
+        4800837202776948736,
+        4746794007248502784,
+        4548635623644200960,
+        4647714815446351872,
+        4580160821035794432,
+        4643211215818981376,
+        4814348001659060224,
+        4787326403894837248,
+        4512606826625236992,
+        4818851601286430720,
+        4602678819172646912,
+        4710765210229538816,
+        4733283208366391296,
+        4620693217682128896,
+        4611686018427387904,
+        4611686018427387904,
+        4773815605012725760,
+        4580160821035794432,
+        4539628424389459968,
+        4571153621781053440,
+        4503599627370496000,
+        4584664420663164928,
+        4472074429978902528,
+        4463067230724161536,
+        4719772409484279808,
+        4454060031469420544,
+        4656722014701092864,
+        4742290407621132288,
+        4719772409484279808,
+        4607182418800017408,
+        4503599627370496000,
+        4800837202776948736,
+        4764808405757984768,
+        4674736413210574848,
+        4458563631096791040,
+        4440549232587309056,
+        4553139223271571456,
+        4490088828488384512,
+        4773815605012725760,
+        4508103226997866496,
+        4539628424389459968,
+        4818851601286430720,
+        4755801206503243776,
+        4512606826625236992,
+        4580160821035794432,
+        4634204016564240384,
+        4692750811720056832,
+        4805340802404319232,
+        4778319204640096256,
+        4818851601286430720,
+        4440549232587309056,
+        4521614025879977984,
+        4652218415073722368,
+        4445052832214679552,
+        4566650022153682944,
+        4485585228861014016,
+        4800837202776948736,
+        4449556431842050048,
+        4485585228861014016,
+        4503599627370496000,
+        4485585228861014016,
+        4656722014701092864,
+        4571153621781053440,
+        4796333603149578240,
+        4530621225134718976,
+        4643211215818981376,
+        4692750811720056832,
+        4679240012837945344,
+        4746794007248502784,
+        4508103226997866496,
+        4629700416936869888,
+        4751297606875873280,
+        4773815605012725760,
+        4674736413210574848,
+        4688247212092686336,
+        4773815605012725760,
+        4679240012837945344,
+        4809844402031689728,
+        4476578029606273024,
+        4566650022153682944,
+        4472074429978902528,
+        4463067230724161536,
+        4616189618054758400,
+        4517110426252607488,
+        4589168020290535424,
+        4602678819172646912,
+        4674736413210574848,
+        4809844402031689728,
+        4769312005385355264,
+        4580160821035794432,
+        4557642822898941952,
+        4737786807993761792,
+        4476578029606273024,
+        4643211215818981376,
+        4598175219545276416,
+        4499096027743125504,
+        4674736413210574848,
+        4553139223271571456,
+        4499096027743125504,
+        4688247212092686336,
+        4494592428115755008,
+        4697254411347427328,
+        4490088828488384512,
+        4602678819172646912,
+        4751297606875873280,
+        4517110426252607488,
+        4737786807993761792,
+        4715268809856909312,
+        4791830003522207744,
+        4494592428115755008,
+        4715268809856909312,
+        4805340802404319232,
+        4733283208366391296,
+        4499096027743125504,
+        4755801206503243776,
+        4467570830351532032,
+        4661225614328463360,
+        4625196817309499392,
+        4638707616191610880,
+        4634204016564240384,
+        4436045632959938560,
+        4629700416936869888,
+        4805340802404319232,
+        4602678819172646912,
+        4535124824762089472,
+        4827858800541171712,
+        4463067230724161536,
+        4620693217682128896,
+        4634204016564240384,
+        4620693217682128896,
+        4796333603149578240,
+        4593671619917905920,
+        4818851601286430720,
+        4454060031469420544,
+        4724276009111650304,
+        4665729213955833856,
+        4521614025879977984,
+        4517110426252607488,
+        4715268809856909312,
+        4683743612465315840,
+        4674736413210574848,
+        4445052832214679552,
+        4665729213955833856,
+        4823355200913801216,
+        4431542033332568064,
+        4616189618054758400,
+        4625196817309499392,
+        4787326403894837248,
+        4539628424389459968,
+        4616189618054758400,
+        4715268809856909312,
+        4449556431842050048,
+        4751297606875873280,
+        4755801206503243776,
+        4715268809856909312,
+        4688247212092686336,
+        4728779608739020800,
+        4742290407621132288,
+        4791830003522207744,
+        4598175219545276416,
+        4611686018427387904,
+        4683743612465315840,
+        4503599627370496000,
+        4773815605012725760,
+        4737786807993761792,
+        4679240012837945344,
+        4548635623644200960,
+        4566650022153682944,
+        4602678819172646912,
+        4692750811720056832,
+        4742290407621132288,
+        4697254411347427328,
+        4800837202776948736,
+        4814348001659060224,
+        4710765210229538816,
+        4575657221408423936,
+        4665729213955833856,
+        4598175219545276416,
+        4679240012837945344,
+        4755801206503243776,
+        4575657221408423936,
+        4629700416936869888,
+        4445052832214679552,
+        4724276009111650304,
+        4625196817309499392,
+        4611686018427387904,
+        4638707616191610880,
+        4512606826625236992,
+        4665729213955833856,
+        4728779608739020800,
+        4566650022153682944,
+        4476578029606273024,
+        4580160821035794432,
+        4503599627370496000,
+        4575657221408423936,
+        4679240012837945344,
+        4472074429978902528,
+        4728779608739020800,
+        4517110426252607488,
+        4787326403894837248,
+        4719772409484279808,
+        4535124824762089472,
+        4652218415073722368,
+        4467570830351532032,
+        4463067230724161536,
+        4814348001659060224,
+        4751297606875873280,
+        4485585228861014016,
+        4539628424389459968,
+        4503599627370496000,
+        4584664420663164928,
+        4544132024016830464,
+        4557642822898941952,
+        4638707616191610880,
+        4503599627370496000,
+        4782822804267466752,
+        4719772409484279808,
+        4733283208366391296,
+        4494592428115755008,
+        4710765210229538816,
+        4764808405757984768,
+        4494592428115755008,
+        4728779608739020800,
+        4571153621781053440,
+        4742290407621132288,
+        4620693217682128896,
+        4751297606875873280,
+        4485585228861014016,
+        4584664420663164928,
+        4535124824762089472,
+        4526117625507348480,
+        4548635623644200960,
+        4580160821035794432,
+        4476578029606273024,
+        4710765210229538816,
+        4647714815446351872,
+        4760304806130614272,
+        4710765210229538816,
+        4485585228861014016,
+        4454060031469420544,
+        4598175219545276416,
+        4620693217682128896,
+        4521614025879977984,
+        4742290407621132288,
+        4661225614328463360,
+        4728779608739020800,
+        4467570830351532032,
+        4755801206503243776,
+        4508103226997866496,
+        4607182418800017408,
+        4602678819172646912,
+        4755801206503243776,
+        4535124824762089472,
+        4521614025879977984,
+        4562146422526312448,
+        4571153621781053440,
+        4499096027743125504,
+        4494592428115755008,
+        4517110426252607488,
+        4616189618054758400,
+        4562146422526312448,
+        4584664420663164928,
+        4715268809856909312,
+        4521614025879977984,
+        4791830003522207744,
+        4728779608739020800,
+        4494592428115755008,
+        4553139223271571456,
+        4499096027743125504,
+        4535124824762089472,
+        4571153621781053440,
+        4476578029606273024,
+        4431542033332568064,
+        4602678819172646912,
+        4710765210229538816,
+        4548635623644200960,
+        4773815605012725760,
+        4575657221408423936,
+        4791830003522207744,
+        4521614025879977984,
+        4643211215818981376,
+        4733283208366391296,
+        4449556431842050048,
+        4800837202776948736,
+        4571153621781053440,
+        4625196817309499392,
+        4679240012837945344,
+        4683743612465315840,
+        4436045632959938560,
+        4778319204640096256,
+        4679240012837945344,
+        4827858800541171712,
+        4616189618054758400,
+        4674736413210574848,
+        4602678819172646912,
+        4787326403894837248,
+        4760304806130614272,
+        4791830003522207744,
+        4629700416936869888,
+        4746794007248502784,
+        4571153621781053440,
+        4611686018427387904,
+        4733283208366391296,
+        4458563631096791040,
+        4710765210229538816,
+        4431542033332568064,
+        4661225614328463360,
+        4616189618054758400,
+        4616189618054758400,
+        4625196817309499392,
+        4625196817309499392,
+        4589168020290535424,
+        4607182418800017408,
+        4656722014701092864,
+        4733283208366391296,
+        4647714815446351872,
+        4683743612465315840,
+        4764808405757984768,
+        4827858800541171712,
+        4467570830351532032,
+        4715268809856909312,
+        4517110426252607488,
+        4503599627370496000,
+        4746794007248502784,
+        4454060031469420544,
+        4769312005385355264,
+        4737786807993761792,
+        4827858800541171712,
+        4697254411347427328,
+        4778319204640096256,
+        4472074429978902528,
+        4787326403894837248,
+        4490088828488384512,
+        4553139223271571456,
+        4476578029606273024,
+        4589168020290535424,
+        4728779608739020800,
+        4535124824762089472,
+        4755801206503243776,
+        4670232813583204352,
+        4679240012837945344,
+        4805340802404319232,
+        4598175219545276416,
+        4566650022153682944,
+        4827858800541171712,
+        4652218415073722368,
+        4674736413210574848,
+        4544132024016830464,
+        4512606826625236992,
+        4494592428115755008,
+        4517110426252607488,
+        4503599627370496000,
+        4728779608739020800,
+        4449556431842050048,
+        4679240012837945344,
+        4809844402031689728,
+        4733283208366391296,
+        4589168020290535424,
+        4449556431842050048,
+        4764808405757984768,
+        4427038433705197568,
+        4701758010974797824,
+        4697254411347427328,
+        4503599627370496000,
+        4724276009111650304,
+        4494592428115755008,
+        4517110426252607488,
+        4755801206503243776,
+        4823355200913801216,
+        4530621225134718976,
+        4796333603149578240,
+        4796333603149578240,
+        4737786807993761792,
+        4481081629233643520,
+        4544132024016830464,
+        4697254411347427328,
+        4827858800541171712,
+        4755801206503243776,
+        4593671619917905920,
+        4521614025879977984,
+        4814348001659060224,
+        4535124824762089472,
+        4562146422526312448,
+        4814348001659060224,
+        4652218415073722368,
+        4530621225134718976,
+        4427038433705197568,
+        4598175219545276416,
+        4823355200913801216,
+        4598175219545276416,
+        4706261610602168320,
+        4526117625507348480,
+        4737786807993761792,
+        4737786807993761792,
+        4670232813583204352,
+        4737786807993761792,
+        4661225614328463360,
+        4580160821035794432,
+        4724276009111650304,
+        4764808405757984768,
+        4764808405757984768,
+        4512606826625236992,
+        4697254411347427328,
+        4427038433705197568,
+        4656722014701092864,
+        4656722014701092864,
+        4571153621781053440,
+        4827858800541171712,
+        4782822804267466752,
+        4440549232587309056,
+        4508103226997866496,
+        4508103226997866496,
+        4787326403894837248,
+        4634204016564240384,
+        4719772409484279808,
+        4751297606875873280,
+        4737786807993761792,
+        4463067230724161536,
+        4481081629233643520,
+        4584664420663164928,
+        4562146422526312448,
+        4728779608739020800,
+        4490088828488384512,
+        4575657221408423936,
+        4521614025879977984,
+        4499096027743125504,
+        4494592428115755008,
+        4503599627370496000,
+        4652218415073722368,
+        4589168020290535424,
+        4602678819172646912,
+        4620693217682128896,
+        4724276009111650304,
+        4773815605012725760,
+        4638707616191610880,
+        4683743612465315840,
+        4724276009111650304,
+        4706261610602168320,
+        4481081629233643520,
+        4823355200913801216,
+        4490088828488384512,
+        4593671619917905920,
+        4688247212092686336,
+        4589168020290535424,
+        4521614025879977984,
+        4800837202776948736,
+        4454060031469420544,
+        4526117625507348480,
+        4827858800541171712,
+        4719772409484279808,
+        4458563631096791040,
+        4728779608739020800,
+        4818851601286430720,
+        4463067230724161536,
+        4593671619917905920,
+        4616189618054758400,
+        4476578029606273024,
+        4508103226997866496,
+        4494592428115755008,
+        4499096027743125504,
+        4589168020290535424,
+        4611686018427387904,
+        4521614025879977984,
+        4544132024016830464,
+        4503599627370496000,
+        4746794007248502784,
+        4512606826625236992,
+        4791830003522207744,
+        4643211215818981376,
+        4751297606875873280,
+        4683743612465315840,
+        4530621225134718976,
+        4670232813583204352,
+        4535124824762089472,
+        4472074429978902528,
+        4526117625507348480,
+        4535124824762089472,
+        4481081629233643520,
+        4436045632959938560,
+        4805340802404319232,
+        4634204016564240384,
+        4589168020290535424,
+        4800837202776948736,
+        4517110426252607488,
+        4589168020290535424,
+        4769312005385355264,
+        4679240012837945344,
+        4584664420663164928,
+        4530621225134718976,
+        4440549232587309056,
+        4458563631096791040,
+        4490088828488384512,
+        4742290407621132288,
+        4683743612465315840,
+        4602678819172646912,
+        4742290407621132288,
+        4490088828488384512,
+        4508103226997866496,
+        4584664420663164928,
+        4796333603149578240,
+        4674736413210574848,
+        4769312005385355264,
+        4526117625507348480,
+        4769312005385355264,
+        4454060031469420544,
+        4517110426252607488,
+        4638707616191610880,
+        4445052832214679552,
+        4773815605012725760,
+        4778319204640096256,
+        4643211215818981376,
+        4548635623644200960,
+        4463067230724161536,
+        4674736413210574848,
+        4643211215818981376,
+        4733283208366391296,
+        4670232813583204352,
+        4476578029606273024,
+        4472074429978902528,
+        4742290407621132288,
+        4490088828488384512,
+        4805340802404319232,
+        4467570830351532032,
+        4719772409484279808,
+        4818851601286430720,
+        4602678819172646912,
+        4449556431842050048,
+        4778319204640096256,
+        4499096027743125504,
+        4638707616191610880,
+        4823355200913801216,
+        4728779608739020800,
+        4445052832214679552,
+        4755801206503243776,
+        4490088828488384512,
+        4728779608739020800,
+        4674736413210574848,
+        4539628424389459968,
+        4598175219545276416,
+        4472074429978902528,
+        4823355200913801216,
+        4521614025879977984,
+        4548635623644200960,
+        4629700416936869888,
+        4697254411347427328,
+        4629700416936869888,
+        4629700416936869888,
+        4661225614328463360,
+        4773815605012725760,
+        4584664420663164928,
+        4760304806130614272,
+        4742290407621132288,
+        4814348001659060224,
+        4796333603149578240,
+        4746794007248502784,
+        4526117625507348480,
+        4737786807993761792,
+        4724276009111650304,
+        4544132024016830464,
+        4701758010974797824,
+        4526117625507348480,
+        4638707616191610880,
+        4746794007248502784,
+        4499096027743125504,
+        4562146422526312448,
+        4746794007248502784,
+        4607182418800017408,
+        4814348001659060224,
+        4427038433705197568,
+        4715268809856909312,
+        4755801206503243776,
+        4796333603149578240,
+        4490088828488384512,
+        4823355200913801216,
+        4584664420663164928,
+        4566650022153682944,
+        4566650022153682944,
+        4683743612465315840,
+        4692750811720056832,
+        4616189618054758400,
+        4454060031469420544,
+        4823355200913801216,
+        4512606826625236992,
+        4463067230724161536,
+        4665729213955833856,
+        4593671619917905920,
+        4674736413210574848,
+        4778319204640096256,
+        4463067230724161536,
+        4539628424389459968,
+        4634204016564240384,
+        4742290407621132288,
+        4670232813583204352,
+        4580160821035794432,
+        4670232813583204352,
+        4823355200913801216,
+        4620693217682128896,
+        4782822804267466752
+      ],
+      "result": 4848856699757101265
+    }
+  ]
+}
