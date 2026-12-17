@@ -14771,6 +14771,14 @@
         ],
         "type": "object"
       },
+      "QuestionPeriod": {
+        "description": "A question may read beyond the report's calendar period while keeping\nits project, agent, machine and other history filters.",
+        "enum": [
+          "report",
+          "all_history"
+        ],
+        "type": "string"
+      },
       "QuestionPiece": {
         "additionalProperties": false,
         "properties": {
@@ -17026,7 +17034,7 @@
           },
           {
             "additionalProperties": false,
-            "description": "The person's own question, answered within the report's scope and\nperiod. Its plan is kept once written, so running it again is cheap\nand repeatable; a changed question is planned anew.",
+            "description": "The person's own question, using the report's filters and its\nchosen time range. Its plan is kept once written, so running it again is cheap\nand repeatable; a changed question is planned anew.",
             "properties": {
               "enabled": {
                 "default": true,
@@ -17034,6 +17042,9 @@
               },
               "id": {
                 "type": "string"
+              },
+              "period": {
+                "$ref": "#/components/schemas/QuestionPeriod"
               },
               "plan": {
                 "anyOf": [
@@ -24321,7 +24332,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "Answer a report's own-question section within its scope and period, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept."
+        "summary": "Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept."
       }
     },
     "/api/insights/documents/read": {

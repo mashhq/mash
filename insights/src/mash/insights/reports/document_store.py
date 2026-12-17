@@ -11,7 +11,7 @@ from filelock import FileLock
 from pydantic import ValidationError
 
 from ..errors import AnalyticsError
-from .document_models import Definition, SavedDocument
+from .document_models import Definition, SavedDocument, require_question_periods
 from .store import sync_directory, write_atomically
 
 MAX_DOCUMENTS = 1000
@@ -47,12 +47,14 @@ class DocumentStore:
         *,
         identifier: str | None = None,
         expected_revision: int | None = None,
+        question_periods: bool = True,
     ) -> SavedDocument:
         if (identifier is None) != (expected_revision is None):
             raise AnalyticsError(
                 "report_revision", "Supply the report id and revision together."
             )
         with self.lock:
+            require_question_periods(definition, question_periods)
             now = datetime.now(UTC).isoformat()
             if identifier is None:
                 if sum(1 for _ in self.directory.glob("*.json")) >= MAX_DOCUMENTS:
@@ -69,6 +71,7 @@ class DocumentStore:
             else:
                 previous = self._read(identifier)
                 self._check_revision(previous, expected_revision)
+                require_question_periods(previous.definition, question_periods)
                 report = previous.model_copy(
                     update={
                         "definition": definition,

@@ -19,7 +19,9 @@ use serde::{Deserialize, Serialize};
 /// 3: source deltas may send `base.lineage`, a digest of the resulting ancestry.
 /// 4: custom-agent history and exporter selectors; older clients receive native history only.
 /// 5: optional custom-agent chat and message provenance.
-pub const PROTOCOL: u32 = 5;
+/// 6: report requests opt in to per-question periods; older readers receive
+/// only the legacy shape or an upgrade error for an all-history report.
+pub const PROTOCOL: u32 = 6;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

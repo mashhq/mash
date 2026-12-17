@@ -1,5 +1,5 @@
 //! A report's "your own question" section: the person's question answered
-//! within the report's scope and period through the question ladder, with
+//! within the report's filters and its own time range through the question ladder, with
 //! Mashy's configured model planning and reading. The plan is kept in the
 //! report the first time it answers, so running it again is cheap and
 //! repeatable and says the saved method ran; answers are never kept.
@@ -55,7 +55,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
             handle,
             crate::contract::changes::<Answered>(
                 PATH,
-                "Answer a report's own-question section within its scope and period, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept.",
+                "Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept.",
             ),
         ),
     )
@@ -95,8 +95,8 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
     )
     .await?;
     super::charts::check_scope(&prepared, &request.expected_scope_key)?;
-    let (question, kept, planned_at) = section(&prepared, &request.section_id)?;
-    let (plan, kept_at) = match (request.alternative, kept) {
+    let section = section(&prepared, &request.section_id)?;
+    let (plan, kept_at) = match (request.alternative, section.plan) {
         (Some(index), Some(kept)) => (
             Some(
                 kept.alternative(index)
@@ -109,7 +109,7 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
                 "Answer the question before choosing another reading.",
             ));
         }
-        (None, kept) => (kept, planned_at),
+        (None, kept) => (kept, section.planned_at),
     };
     let first = plan.is_none();
     let _permit = super::super::interpret::permit(state)?;
@@ -118,9 +118,11 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
     let found = questions::answer(
         &configuration,
         questions::Request {
-            question,
+            question: section.text,
             nodes: definition.scope.nodes.clone(),
-            scope: definition.scope.query_scope(&prepared.period)?,
+            scope: definition
+                .scope
+                .question_scope(&prepared.period, section.period)?,
             time_zone: Some(definition.time_zone.clone()),
             plan,
             approved: request.approved,
@@ -144,11 +146,15 @@ async fn answer(state: &Dash, request: Request) -> Result<Answered, AppError> {
     })
 }
 
-/// The enabled question section's words, kept plan and when it was kept.
-fn section(
-    prepared: &documents::PreparedDocument,
-    section_id: &str,
-) -> Result<(String, Option<Plan>, Option<String>), AppError> {
+struct Question {
+    text: String,
+    plan: Option<Plan>,
+    planned_at: Option<String>,
+    period: documents::QuestionPeriod,
+}
+
+/// The enabled question's words, time range and kept plan.
+fn section(prepared: &documents::PreparedDocument, section_id: &str) -> Result<Question, AppError> {
     prepared
         .report
         .definition
@@ -158,15 +164,17 @@ fn section(
             documents::ReportSection::Question {
                 id,
                 question,
+                period,
                 plan,
                 planned_at,
                 enabled: true,
                 ..
-            } if id == section_id => Some((
-                question.clone(),
-                plan.as_deref().cloned(),
-                planned_at.clone(),
-            )),
+            } if id == section_id => Some(Question {
+                text: question.clone(),
+                plan: plan.as_deref().cloned(),
+                planned_at: planned_at.clone(),
+                period: *period,
+            }),
             _ => None,
         })
         .ok_or_else(|| AppError::usage("Choose an enabled question section in this report."))

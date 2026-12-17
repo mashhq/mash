@@ -8,6 +8,7 @@ import * as Select from "$lib/components/ui/select";
 import * as ToggleGroup from "$lib/components/ui/toggle-group";
 import { stableRead } from "../lib/queries";
 import {
+  changeQuestionPeriod,
   insertChart,
   insertQuestion,
   moveSection,
@@ -58,6 +59,15 @@ let question = $state("");
       <li class:excluded={!section.enabled}>
         <label><Checkbox checked={section.enabled} onCheckedChange={(enabled) => update(section.id, { enabled, width: section.width })} /><span>{name(section)}{#if section.type === "chart"}<small>Saved chart · revision {section.chart_revision}</small>{:else if section.type === "question"}<small>Your own question</small>{/if}</span></label>
         <div class="controls">
+          {#if section.type === "question"}
+            <Select.Root type="single" value={section.period ?? "report"} onValueChange={(period) => { if (period === "report" || period === "all_history") onchange(changeQuestionPeriod(definition, section.id, period)); }}>
+              <Select.Trigger aria-label={`History for ${name(section)}`}>{section.period === "all_history" ? "All history" : "Report period"}</Select.Trigger>
+              <Select.Content>
+                <Select.Item value="report" label="Report period" />
+                <Select.Item value="all_history" label="All history" />
+              </Select.Content>
+            </Select.Root>
+          {/if}
           <ToggleGroup.Root type="single" value={section.width} aria-label={`Width of ${name(section)}`} onValueChange={(width) => { if (width === "normal" || width === "wide") update(section.id, { enabled: section.enabled, width }); }}>
             <ToggleGroup.Item value="normal">Normal</ToggleGroup.Item>
             <ToggleGroup.Item value="wide">Wide</ToggleGroup.Item>
@@ -72,7 +82,7 @@ let question = $state("");
   <form class="question-picker" onsubmit={(event) => { event.preventDefault(); if (question.trim()) { onchange(insertQuestion(definition, question)); question = ""; } }}>
     <label>Your own question<input maxlength="500" placeholder="Where did I get stuck this month?" bind:value={question} /></label>
     <button class="btn" type="submit" disabled={!question.trim() || definition.sections.length >= 40}>Add question</button>
-    <p>Answered within the report’s scope and period: from stored notes and counts first, and a model reads chats only after you approve a budget.</p>
+    <p>Each question can use the report period or all history, keeping the report’s other filters. A model reads chats only after you approve a budget.</p>
   </form>
   <SavedQuestions onadd={(asked) => onchange(insertQuestion(definition, asked))} />
   <div class="chart-picker">
@@ -99,5 +109,5 @@ let question = $state("");
   label { display: flex; align-items: center; gap: 10px; font-size: 13px; }
   label span { display: grid; gap: 3px; overflow-wrap: anywhere; }
   .excluded label span { color: var(--text-faint); }
-  .controls { display: flex; align-items: center; gap: 6px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 </style>

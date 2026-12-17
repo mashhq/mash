@@ -25,7 +25,9 @@ let {
   oncancel: () => void;
 } = $props();
 let draft = $state<ReportDefinition>(
-  untrack(() => structuredClone(saved?.definition ?? initial ?? monthDefinition(timeZone))),
+  untrack(() =>
+    structuredClone($state.snapshot(saved?.definition ?? initial ?? monthDefinition(timeZone))),
+  ),
 );
 let saving = $state(false);
 let error = $state("");

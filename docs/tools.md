@@ -159,7 +159,7 @@ history.
 <div class="param"><span class="name"><code>note</code><small>text</small></span><span class="about">wrong: what was wrong, in the person's words.</span></div>
 <div class="param"><span class="name"><code>plan</code><small>object</small></span><span class="about">ask, save, wrong: the plan.</span></div>
 <div class="param"><span class="name"><code>question</code><small>text</small></span><span class="about">ask, save, wrong: the question as the person asked it.</span></div>
-<div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">ask: the period (start and end in epoch ms), projects and agents.</span></div>
+<div class="param"><span class="name"><code>scope</code><small>object</small></span><span class="about">ask: projects, agents and optional dates (epoch ms). Omit start and end for all history; questions have no 366-day report-period cap.</span></div>
 <div class="param"><span class="name"><code>time_zone</code><small>text</small></span><span class="about">ask: IANA time zone for days.</span></div>
 </div>
 </details>

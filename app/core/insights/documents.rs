@@ -140,6 +140,26 @@ pub enum ReportSectionWidth {
     Wide,
 }
 
+/// A question may read beyond the report's calendar period while keeping
+/// its project, agent, machine and other history filters.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum QuestionPeriod {
+    #[default]
+    Report,
+    AllHistory,
+}
+
+impl QuestionPeriod {
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "Serde skip predicates receive references"
+    )]
+    fn is_report(&self) -> bool {
+        *self == Self::Report
+    }
+}
+
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
 #[serde(tag = "type", rename_all = "snake_case", deny_unknown_fields)]
 pub enum ReportSection {
@@ -161,12 +181,14 @@ pub enum ReportSection {
         #[serde(default)]
         width: ReportSectionWidth,
     },
-    /// The person's own question, answered within the report's scope and
-    /// period. Its plan is kept once written, so running it again is cheap
+    /// The person's own question, using the report's filters and its
+    /// chosen time range. Its plan is kept once written, so running it again is cheap
     /// and repeatable; a changed question is planned anew.
     Question {
         id: String,
         question: String,
+        #[serde(default, skip_serializing_if = "QuestionPeriod::is_report")]
+        period: QuestionPeriod,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         plan: Option<Box<crate::core::questions::Plan>>,
         /// When the plan was kept, RFC 3339.
@@ -232,10 +254,33 @@ pub(super) async fn run(
     configuration: &ResolvedConfig,
     request: Action,
 ) -> Result<Documents, AppError> {
-    runtime::invoke(configuration, ProcessRequest::Document { request }, 30_000).await
+    runtime::invoke(
+        configuration,
+        ProcessRequest::Document {
+            request,
+            question_periods: true,
+        },
+        30_000,
+    )
+    .await
 }
 
 impl Scope {
+    /// Only a question can remove the report's date bounds. All other
+    /// filters still apply, and its own plan may narrow the dates again.
+    pub fn question_scope(
+        &self,
+        period: &reflection::Period,
+        question_period: QuestionPeriod,
+    ) -> Result<crate::analytics::QueryScope, AppError> {
+        let mut scope = self.query_scope(period)?;
+        if question_period == QuestionPeriod::AllHistory {
+            scope.start = None;
+            scope.end = None;
+        }
+        Ok(scope)
+    }
+
     /// Memory has its own saved/changed dates in the query. A dialogue date
     /// filter would hide records whose saving chat was quiet in this period.
     pub fn memory_scope(

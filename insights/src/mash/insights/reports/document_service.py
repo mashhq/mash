@@ -10,7 +10,13 @@ from typing import Annotated, Literal
 from pydantic import Field, model_validator
 
 from ..models import Record
-from .document_models import Definition, MonthPreset, PreparedDocument, SavedDocument
+from .document_models import (
+    Definition,
+    MonthPreset,
+    PreparedDocument,
+    SavedDocument,
+    require_question_periods,
+)
 from .document_scope import CalendarMonth, resolve
 from .document_store import DocumentStore
 from .models import DeleteReport, DuplicateReport, GetReport, ListReports, ReportId
@@ -55,6 +61,7 @@ Action = Annotated[
 class DocumentRequest(Record):
     operation: Literal["document"]
     request: Action
+    question_periods: bool = False
 
 
 class DocumentResponse(Record):
@@ -63,6 +70,16 @@ class DocumentResponse(Record):
 
 
 def execute(request: DocumentRequest, directory: Path) -> DocumentResponse:
+    response = _execute(request, directory)
+    reports = response.reports + (
+        [response.prepared.report] if response.prepared else []
+    )
+    for report in reports:
+        require_question_periods(report.definition, request.question_periods)
+    return response
+
+
+def _execute(request: DocumentRequest, directory: Path) -> DocumentResponse:
     action = request.request
     if isinstance(action, PrepareMonth):
         return DocumentResponse(prepared=prepare_month(action.preset))
@@ -90,12 +107,17 @@ def execute(request: DocumentRequest, directory: Path) -> DocumentResponse:
                     action.definition,
                     identifier=action.id,
                     expected_revision=action.expected_revision,
+                    question_periods=request.question_periods,
                 )
             ]
         )
     if isinstance(action, DeleteReport):
         store.delete(action.id, action.expected_revision)
         return DocumentResponse()
+    require_question_periods(
+        store.get(action.id, action.expected_revision).definition,
+        request.question_periods,
+    )
     return DocumentResponse(
         reports=[
             store.duplicate(

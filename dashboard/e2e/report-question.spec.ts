@@ -5,7 +5,7 @@ import { status } from "../src/demo/system";
 import type { SavedDocument } from "../src/lib/reportDocuments";
 
 const period = { start: "2026-11-01T00:00:00Z", end: "2026-12-01T00:00:00Z", time_zone: "UTC" };
-const question = "Where did I get stuck this month?";
+const question = "Where did I get stuck?";
 
 async function serve(page: Page) {
   let saved: SavedDocument = {
@@ -39,6 +39,7 @@ async function serve(page: Page) {
     else if (path === "/api/insights/reports") json = { reports: [] };
     else if (path === "/api/insights/documents") {
       if (body.action === "save") {
+        calls.push({ path, body });
         expect(body.expected_revision).toBe(saved.revision);
         saved = { ...saved, revision: saved.revision + 1, definition: body.definition };
       }
@@ -93,8 +94,17 @@ test("a report answers the person's own question, re-asks by another reading, an
   await page.getByRole("button", { name: "Edit report", exact: true }).click();
   await page.getByLabel("Your own question").fill(question);
   await page.getByRole("button", { name: "Add question", exact: true }).click();
+  await page.getByRole("combobox", { name: `History for ${question}` }).click();
+  await page.getByRole("option", { name: "All history", exact: true }).click();
   await page.getByRole("button", { name: "Save and read", exact: true }).click();
   const section = page.getByRole("region", { name: question });
+  await expect(section.getByText("All history · Report filters apply")).toBeVisible();
+  expect(calls.find((call) => call.body.action === "save")?.body.definition).toMatchObject({
+    period: { mode: "month", month: "2026-11-01" },
+    sections: expect.arrayContaining([
+      expect.objectContaining({ type: "question", period: "all_history" }),
+    ]),
+  });
   await expect(section.getByText(/^Answers come from stored notes and counts first/)).toBeVisible();
   // Opening the report asks nothing.
   expect(calls.filter((call) => call.path.endsWith("/documents/question"))).toEqual([]);
@@ -122,6 +132,15 @@ test("a report answers the person's own question, re-asks by another reading, an
   expect(calls.some((call) => call.path === "/api/insights/questions/save")).toBe(true);
   await section.getByRole("button", { name: "This answer is wrong", exact: true }).click();
   await expect(section.getByText(/^Noted as wrong/)).toBeVisible();
+  await page.getByRole("button", { name: "Edit report", exact: true }).click();
+  await page.getByRole("combobox", { name: `History for ${question}` }).click();
+  await page.getByRole("option", { name: "Report period", exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole("button", { name: "Save and read", exact: true }).click();
+  await expect(section.getByText("Report period", { exact: true })).toBeVisible();
+  await expect(section.getByRole("button", { name: "Answer", exact: true })).toBeVisible();
+  await expect(section.getByText(/^Most stalls came from dependencies drifting/)).not.toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: testInfo.outputPath("report-question-phone.png"), fullPage: true });

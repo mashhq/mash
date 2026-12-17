@@ -28,6 +28,7 @@ const key = $derived([
   page.prepared.scope_key,
   section.id,
   section.question,
+  section.period ?? "report",
 ]);
 let answer = $state<Answer | null>(untrack(() => client.getQueryData<Answer>(key) ?? null));
 let working = $state(false);
@@ -78,6 +79,7 @@ async function wrong(): Promise<void> {
 
 <section class="question" aria-label={section.question}>
   <h2>{section.question}</h2>
+  <p class="muted">{section.period === "all_history" ? "All history · Report filters apply" : "Report period"}</p>
   {#if answer}
     <QuestionAnswer
       {answer}

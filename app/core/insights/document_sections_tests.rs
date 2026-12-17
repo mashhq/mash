@@ -10,6 +10,46 @@ use std::sync::{Arc, Mutex};
 
 type Seen = Arc<Mutex<Vec<(String, Value)>>>;
 
+#[test]
+fn all_history_questions_remove_only_dates_and_leave_report_scope_bounded() {
+    let mut page = prepared();
+    page.report.definition.scope.topics = Some(vec!["a".repeat(16)]);
+    page.report.definition.scope.subjects = Some(vec!["b".repeat(16)]);
+    let scope = &page.report.definition.scope;
+    let bounded = scope.query_scope(&page.period).unwrap();
+    let all = scope
+        .question_scope(&page.period, documents::QuestionPeriod::AllHistory)
+        .unwrap();
+    let mut expected = bounded.clone();
+    expected.start = None;
+    expected.end = None;
+    assert_eq!(all, expected);
+    assert_eq!(scope.query_scope(&page.period).unwrap(), bounded);
+    assert_eq!(
+        scope
+            .question_scope(&page.period, documents::QuestionPeriod::Report)
+            .unwrap(),
+        bounded
+    );
+    let legacy: documents::ReportSection = serde_json::from_value(json!({
+        "type":"question", "id":"ever", "question":"Did we ever discuss storage?"
+    }))
+    .unwrap();
+    assert!(matches!(
+        legacy,
+        documents::ReportSection::Question {
+            period: documents::QuestionPeriod::Report,
+            ..
+        }
+    ));
+    assert!(
+        serde_json::to_value(legacy)
+            .unwrap()
+            .get("period")
+            .is_none()
+    );
+}
+
 async fn answer(
     State(seen): State<Seen>,
     OriginalUri(uri): OriginalUri,
@@ -27,6 +67,10 @@ async fn answer(
             "columns":[], "rows":[], "truncated":false, "warnings":[],
             "provenance":{"source_revision":"snapshot", "sources":[], "sql":"", "parameters":{}, "executed_at":"now", "scope":null, "excluded_undated_messages":0}
         })),
+        _ if request["operation"] == "document" => {
+            assert_eq!(request["question_periods"], true);
+            Json(json!({"ok":true, "result":{"reports":[], "prepared":null}}))
+        }
         _ if request["operation"] == "document_read" => {
             let fixture: Value =
                 serde_json::from_str(include_str!("reflection_fixture.json")).unwrap();
@@ -84,6 +128,10 @@ async fn report_read_and_write_keep_scope_and_expected_evidence() {
         .route("/v1/analytics/runtime", post(answer))
         .with_state(seen.clone());
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let listed = run(&configuration, Request::Document(documents::Action::List))
+        .await
+        .unwrap();
+    assert!(matches!(listed, Response::Document(_)));
     let page = run(&configuration, Request::DocumentRead(Box::new(prepared())))
         .await
         .unwrap();

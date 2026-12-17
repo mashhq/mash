@@ -210,6 +210,7 @@ export function moveSection(
 }
 
 export type QuestionSection = Extract<ReportSection, { type: "question" }>;
+export type QuestionPeriod = NonNullable<QuestionSection["period"]>;
 export type ReportQuestion = Wire["ReportQuestionAnswer"];
 export type QuestionAnswer = Wire["QuestionAnswer"];
 export type QuestionBudget = Wire["QuestionBudget"];
@@ -226,10 +227,34 @@ export function insertQuestion(definition: ReportDefinition, question: string): 
         type: "question",
         id: `question-${newAttempt()}`,
         question: question.trim(),
+        period: "report",
         enabled: true,
         width: "wide",
       },
     ],
+  };
+}
+
+/** A different time range needs a fresh plan, including fresh date slots. */
+export function changeQuestionPeriod(
+  definition: ReportDefinition,
+  id: string,
+  period: QuestionPeriod,
+): ReportDefinition {
+  return {
+    ...definition,
+    sections: definition.sections.map((section) => {
+      if (
+        section.id !== id ||
+        section.type !== "question" ||
+        (section.period ?? "report") === period
+      )
+        return section;
+      const changed = { ...section, period };
+      delete changed.plan;
+      delete changed.planned_at;
+      return changed;
+    }),
   };
 }
 

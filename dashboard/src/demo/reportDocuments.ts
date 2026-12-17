@@ -143,6 +143,7 @@ function question(
         ? "saved"
         : "answered";
   const answer = demoQuestionAnswer(section.question, variant);
+  if (section.period === "all_history") answer.scope = { ...answer.scope, start: null, end: null };
   if (section.plan) return { status: 200, body: { answer, revision: report.revision } };
   const next: SavedDocument = {
     ...report,

@@ -47,10 +47,17 @@ can narrow that selection further, but cannot expand it.
 Under **Contents**, type a question under **Your own question** and press
 **Add question**: "What tech stacks do I lean towards?", "Where did I get stuck
 this month?", "What steps do I go through before a public release?" or "How
-much agent time went to tests last week?". The report answers it within its
-own period and scope when you press **Answer**, with [Mashy's](mashy.md)
+much agent time went to tests last week?". Each question starts with **Report
+period**. Choose **All history** beside it for questions such as "Did I ever
+consider MongoDB?"; the report's project, agent, machine and other filters
+still apply. Changing that choice clears the question's saved method so it
+can plan for the new range. The report's other sections keep their own period.
+
+Press **Answer** to use [Mashy's](mashy.md)
 model: its `model` plans and runs quick relevance checks, and its
 `reflection_model`, when set, reads and writes.
+Dates named in a question can narrow its range further. Reading limits and
+spending budgets still apply to all-history questions.
 
 Mash first says how it read the question ("Read as: ..."). When the
 question has other readings, they appear as buttons that ask again that

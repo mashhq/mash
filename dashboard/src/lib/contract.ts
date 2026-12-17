@@ -558,7 +558,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Answer a report's own-question section within its scope and period, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept. */
+        /** Answer a report's own-question section using its chosen time range and the report's other filters, on the person's press. Plans with the configured model once and keeps the plan in the report; runs the cheapest steps that can answer; waits for an approved budget before any model reads chats. Answers are never kept. */
         post: operations["postApiInsightsDocumentsQuestion"];
         delete?: never;
         options?: never;
@@ -6141,6 +6141,12 @@ export interface components {
             /** @description The groups' labels, in the order they recur. */
             steps: string[];
         };
+        /**
+         * @description A question may read beyond the report's calendar period while keeping
+         *     its project, agent, machine and other history filters.
+         * @enum {string}
+         */
+        QuestionPeriod: "report" | "all_history";
         QuestionPiece: {
             /**
              * Format: uint64
@@ -6998,6 +7004,7 @@ export interface components {
             /** @default true */
             enabled: boolean;
             id: string;
+            period?: components["schemas"]["QuestionPeriod"];
             plan?: components["schemas"]["QuestionPlan"] | null;
             /** @description When the plan was kept, RFC 3339. */
             planned_at?: string | null;

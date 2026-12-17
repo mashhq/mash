@@ -167,8 +167,8 @@ fn derived(day: &str) -> Vec<Tool> {
             "Ask Mash's question ladder a question about the reader's habits, tendencies, where work got stuck or how time went, when the other lookups would take many steps. Mash plans it, counts and reads stored notes, and answers with how each piece was made, what the notes cover and what it cost. It never reads chats themselves from here: when that is needed it says what it would cost, and the reader can add the question to a report to approve it.",
             &json!({
                 "question": {"type": "string", "description": "The reader's question, in their words."},
-                "from": {"type": "string", "description": format!("The first day it is about. {day}")},
-                "to": {"type": "string", "description": format!("The last day, included. {day}")}
+                "from": {"type": "string", "description": format!("The first day it is about. Omit from and to for all history, including questions about whether something ever happened. {day}")},
+                "to": {"type": "string", "description": format!("The last day, included. Omit from and to for all history. {day}")}
             }),
             &["question"],
         ),

@@ -46,7 +46,8 @@ pub(crate) struct Ask {
     /// ask: machines to read.
     #[serde(default)]
     nodes: Option<Vec<String>>,
-    /// ask: the period (start and end in epoch ms), projects and agents.
+    /// ask: projects, agents and optional dates (epoch ms). Omit start and
+    /// end for all history; questions have no 366-day report-period cap.
     #[serde(default)]
     scope: Option<mash_app::analytics::QueryScope>,
     /// ask: IANA time zone for days.
@@ -156,6 +157,23 @@ impl Mash {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn agent_questions_can_read_all_history_or_more_than_a_report_year() {
+        for dates in [
+            serde_json::json!({}),
+            serde_json::json!({"start":0,"end":63_072_000_000_i64}),
+        ] {
+            let ask: Ask = serde_json::from_value(serde_json::json!({
+                "question":"Did we ever discuss storage?", "scope": dates
+            }))
+            .unwrap();
+            let scope = ask.scope.unwrap();
+            scope.validate().unwrap();
+            assert_eq!(scope.start, dates["start"].as_i64());
+            assert_eq!(scope.end, dates["end"].as_i64());
+        }
+    }
 
     #[test]
     fn a_question_without_a_plan_gets_the_ladder_and_examples_it_can_send_back() {

@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
+import { demoPlan } from "../demo/questionAnswer";
 import {
   budgetLine,
+  changeQuestionPeriod,
   insertChart,
   insertQuestion,
   monthDefinition,
   moveSection,
+  type ReportDefinition,
 } from "./reportDocuments";
 import type { Wire } from "./routes";
 
@@ -70,6 +73,33 @@ describe("report contents", () => {
 });
 
 describe("own questions", () => {
+  it("changes only the question period and discards date-specific plans", () => {
+    const definition: ReportDefinition = {
+      ...monthDefinition("UTC"),
+      sections: [
+        {
+          type: "question",
+          id: "ever",
+          question: "Did we ever discuss storage?",
+          period: "report",
+          enabled: true,
+          width: "wide",
+          plan: demoPlan,
+          planned_at: "2026-12-01T00:00:00Z",
+        },
+      ],
+    };
+    const unchanged = changeQuestionPeriod(definition, "ever", "report");
+    expect(unchanged.sections[0]).toBe(definition.sections[0]);
+    const changed = changeQuestionPeriod(definition, "ever", "all_history");
+    expect(changed.scope).toEqual(definition.scope);
+    expect(changed.period).toEqual(definition.period);
+    expect(changed.sections[0]).toMatchObject({ period: "all_history" });
+    expect(changed.sections[0]).not.toHaveProperty("plan");
+    expect(changed.sections[0]).not.toHaveProperty("planned_at");
+    expect(definition.sections[0]).toHaveProperty("plan");
+  });
+
   it("adds a wide question section with a fresh id and no plan yet", () => {
     const definition = insertQuestion(
       monthDefinition("UTC"),

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Literal
 import orjson
 from pydantic import Field, field_validator, model_validator
 
+from ..errors import AnalyticsError
 from ..models import Record
 from ..reflection.models import Period
 from .document_scope import CalendarMonth, DateRange, Scope
@@ -55,7 +56,7 @@ class ChartSection(Record):
 
 
 class QuestionSection(Record):
-    """The person's own question, answered within the report's scope and period.
+    """The person's question, with report filters and its chosen time range.
 
     The host checks and keeps its plan once written, so it runs again the same
     way; the runtime stores it unread.
@@ -64,6 +65,9 @@ class QuestionSection(Record):
     type: Literal["question"] = "question"
     id: SectionId
     question: Annotated[str, Field(min_length=1, max_length=500)]
+    period: Literal["report", "all_history"] = Field(
+        default="report", exclude_if=lambda value: value == "report"
+    )
     plan: dict[str, Any] | None = None
     planned_at: str | None = None
     enabled: bool = True
@@ -80,6 +84,19 @@ class QuestionSection(Record):
 Section = Annotated[
     BuiltinSection | ChartSection | QuestionSection, Field(discriminator="type")
 ]
+
+
+def require_question_periods(definition: Definition, accepted: bool) -> None:
+    """Never send a new question scope to a reader that would lose it."""
+    if not accepted and any(
+        isinstance(section, QuestionSection) and section.period == "all_history"
+        for section in definition.sections
+    ):
+        raise AnalyticsError(
+            "upgrade_required",
+            "This report uses all-history questions. Update Mash on this computer "
+            "to read or edit it; its saved definition has not changed.",
+        )
 
 
 def month_sections() -> list[Section]:

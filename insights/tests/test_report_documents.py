@@ -3,7 +3,12 @@ from datetime import UTC, date, datetime
 import pytest
 from pydantic import ValidationError
 
-from mash.insights.reports.document_models import BuiltinSection, Definition
+from mash.insights.reflection.models import Period
+from mash.insights.reports.document_models import (
+    BuiltinSection,
+    Definition,
+    QuestionSection,
+)
 from mash.insights.reports.document_scope import (
     CalendarMonth,
     FixedRange,
@@ -107,4 +112,22 @@ def test_invalid_dates_time_zone_and_unknown_fields_are_rejected():
     with pytest.raises(ValidationError):
         Definition.model_validate_json(
             '{"name":"Test","time_zone":"UTC","unscoped":true}'
+        )
+
+
+def test_all_history_is_a_question_choice_not_a_report_or_reflection_period():
+    question = QuestionSection(id="ever", question="Did we ever discuss storage?")
+    assert question.period == "report"
+    question.period = "all_history"
+    report = Definition(name="Review", time_zone="UTC", sections=[question])
+    restored = Definition.model_validate_json(report.model_dump_json())
+    assert restored.sections == [question]
+    assert restored.period == CalendarMonth()
+    with pytest.raises(ValidationError):
+        Definition.model_validate(
+            {"name": "Review", "time_zone": "UTC", "period": {"mode": "all_history"}}
+        )
+    with pytest.raises(ValidationError):
+        Period(
+            start="2020-01-01T00:00:00Z", end="2026-01-01T00:00:00Z", time_zone="UTC"
         )

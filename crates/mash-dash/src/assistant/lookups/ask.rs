@@ -95,3 +95,22 @@ pub(super) async fn run(
     }
     Ok(out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mashy_questions_can_omit_dates_or_span_more_than_a_report_year() {
+        let reader = Reader::new(0, "fixture".into());
+        let input: Ask = parse(r#"{"question":"Did we ever discuss storage?"}"#).unwrap();
+        let all = reader
+            .period(input.from.as_deref(), input.to.as_deref())
+            .unwrap();
+        assert!(all.after.is_none() && all.before.is_none());
+        let years = reader
+            .period(Some("2020-01-01"), Some("2026-01-01"))
+            .unwrap();
+        assert!(years.before.unwrap() - years.after.unwrap() > 366 * 86_400);
+    }
+}

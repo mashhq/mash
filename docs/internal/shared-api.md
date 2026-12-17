@@ -102,6 +102,16 @@ protocol 0, a Mash from before protocol versions.
   `RENAMED_FOR_NEWER_CLIENTS`); drop that when protocol 4 leaves the window.
   The service's stored machine heads and views records keep their original
   keys, so existing history and search stay valid.
+  Protocol 6 adds the Insights runtime's `document.question_periods` opt-in.
+  New clients send it, so the service and its runtime upgrade first. The
+  runtime leaves the default question period out of serialized definitions;
+  older clients keep reading ordinary reports. An older client asking for an
+  all-history report (including a list containing one) receives an upgrade
+  error, rather than unsupported fields or a silently narrowed question.
+  Its saves and duplicates are refused before changing an all-history
+  definition, with the save check under the report lock. The server still
+  forwards the runtime body unread. A configured local runtime executable
+  must be upgraded with its client too.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against

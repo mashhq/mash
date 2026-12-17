@@ -15,6 +15,10 @@ use std::collections::{BTreeSet, HashSet};
 /// names a field it leaves out for clients below the protocol that added it,
 /// reading their protocol from `window::Client`.
 const SENT_ONLY_TO_NEWER_CLIENTS: &[&str] = &[
+    // Protocol 6's runtime document.question_periods opt-in is inside the
+    // opaque runtime body, outside this OpenAPI comparison. The runtime's
+    // test_report_question_periods.py verifies the legacy shape, upgrade
+    // errors and refusal to overwrite all-history definitions.
     // Delivery metadata is stripped for protocol 4 by window::fit_chats.
     "GET /v1/catalog 200[items].delivery: added where older clients refuse unknown fields",
     // Protocol 4's custom provider and exporter selector are excluded from

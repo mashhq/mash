@@ -189,6 +189,7 @@ describe("a demo report's own question", () => {
           type: "question",
           id: "q1",
           question: "Where did I get stuck?",
+          period: "all_history",
           enabled: true,
           width: "wide",
         },
@@ -212,6 +213,7 @@ describe("a demo report's own question", () => {
     const first = object(ask(report.revision).body);
     expect(first.revision).toBe(Number(report.revision) + 1);
     expect(list(object(first.answer).parts).length).toBeGreaterThan(0);
+    expect(object(object(first.answer).scope)).toMatchObject({ start: null, end: null });
     const again = object(ask(first.revision).body);
     expect(again.revision).toBe(first.revision);
     expect(object(object(again.answer).header).saved).toBeTruthy();
@@ -220,6 +222,7 @@ describe("a demo report's own question", () => {
     const definition = object(read({ id: report.id, revision: first.revision }).prepared);
     const sections = list(object(object(definition.report).definition).sections).map(object);
     expect(sections.find((section) => section.id === "q1")?.plan).toBeTruthy();
+    expect(sections.find((section) => section.id === "q1")?.period).toBe("all_history");
   });
 
   it("saves, lists and deletes questions, as methods", () => {

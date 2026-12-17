@@ -56,7 +56,9 @@ const date = (value: string) =>
         {#if section.type === "chart"}
           <ReportSavedChart {page} {section} />
         {:else if section.type === "question"}
-          <ReportQuestion {page} {section} {mashy} />
+          {#key `${page.prepared.scope_key}:${section.period ?? "report"}`}
+            <ReportQuestion {page} {section} {mashy} />
+          {/key}
         {:else if isWritten(section.kind)}
           <ReportSectionWriter {page} id={section.id} kind={section.kind} result={page.data.sections.find(item => item.id === section.id)?.result ?? null} {mashy} {oncomplete} />
         {:else if section.kind === "numbers"}

@@ -325,6 +325,7 @@ pub(super) enum ProcessRequest {
     },
     Document {
         request: super::documents::Action,
+        question_periods: bool,
     },
     Analysis {
         dataset: crate::analytics::Dataset,
