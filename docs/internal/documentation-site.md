@@ -457,6 +457,10 @@ bodies are binary frames, so the document is written out in
 constants the code uses; `committed_worker_contract_matches_the_code` fails
 when it is out of date and rewrites it with `MASH_WRITE_CONTRACT=1`. The
 Rust worker/client tests check their limits, route and statuses against it.
+The optional Modal deployment handlers in both worker directories are checked
+offline against the same contracts. Their locked default environments contain
+the Modal client; inference dependencies live in the remote images, with an
+explicit development group for local tests.
 
 Several types share a short name, such as `Request` and `Scope`, and the MCP
 tools publish them under those names. `crates/mash-protocol/src/openapi.rs` gives each a distinct

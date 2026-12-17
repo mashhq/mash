@@ -107,7 +107,8 @@ The service owns indexing inference. Its `[embeddings]` settings belong in
 3. Otherwise, your CPU.
 
 An explicitly configured remote endpoint may implement Mash's bounded embedding
-contract. Mash does not ship a remote embedding server. To use one, add:
+contract, including the optional Modal deployment in
+`deployment/embeddings/README.md`. To use one, add:
 
 ```toml
 [embeddings]
@@ -135,9 +136,10 @@ embeddings stay local, so semantic search still needs `mash models install`.
 The worker must implement Mash's model-specific contract; an arbitrary
 embedding API is not interchangeable. Changing the embedding recipe can require
 rebuilding search data. The contract is described in
-`deployment/embeddings/README.md` in the source repository. The CUDA/Modal worker
-packages are no longer shipped; local Core ML, DirectML and CPU inference remain
-available.
+`deployment/embeddings/README.md` in the source repository. Its optional Modal
+deployment installs GPU dependencies in the remote image, not on this computer.
+Standalone NVIDIA workers are no longer shipped; local Core ML, DirectML and
+CPU inference remain available.
 
 To keep small refreshes local, add `local_below` to the table:
 
@@ -432,7 +434,12 @@ token_env = "MASH_RERANKING_TOKEN"
 timeout_milliseconds = 1500
 ```
 
-This sends the query and the excerpts being ranked to the worker. Start it with
+This sends the query and the excerpts being ranked to the worker. The optional
+Modal deployment is documented in `deployment/reranking/README.md`; it needs no
+local CUDA installation. Set the token variable to the Modal proxy token's ID
+and secret joined by a period, and use its emitted endpoint URL.
+
+Alternatively, start Mash's own worker with
 `mash-server --reranking-worker 127.0.0.1:8000`: it uses Core ML on Apple Silicon,
 DirectML on Windows with a usable GPU, and CPU elsewhere. Accelerated workers
 remain experimental. See

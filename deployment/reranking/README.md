@@ -4,8 +4,35 @@ Mash's `mash-server` executable serves the authenticated bounded reranking
 contract in [`openapi.json`](openapi.json): Core ML on Apple Silicon, DirectML
 on Windows with a usable DirectX 12 GPU, and CPU elsewhere. Local CPU reranking
 is the default and offline path. Core ML and DirectML worker acceleration are
-experimental and off unless configured. CUDA/Modal Python workers are no longer
-shipped.
+experimental and off unless configured. Optional remote GPU reranking on Modal
+is also supported; standalone NVIDIA workers and local CUDA packages are not shipped.
+
+## Deploy on Modal
+
+From this directory, using your configured Modal account:
+
+```sh
+uv sync --locked
+uv run --locked modal deploy modal_worker.py
+```
+
+The default locked environment installs only the Modal deployment client and
+its dependencies. CUDA, ONNX Runtime and model libraries are installed inside
+the remote image; no local GPU runtime or PyTorch is needed. Deployment builds
+that image and downloads the pinned model explicitly. Invocations are billable.
+
+Create a dedicated [Modal proxy token](https://modal.com/docs/guide/webhook-proxy-auth).
+Set `MASH_RERANKING_TOKEN` to its ID and secret joined by a period in every
+searching process. Use the emitted endpoint URL under `[reranking]`, with
+`backend = "remote"` and `token_env = "MASH_RERANKING_TOKEN"`. Keep deployment
+account credentials separate. The Modal edge requires this invocation token.
+
+This app is separate from embedding, so searches do not queue behind indexing.
+It allows one T4/L4 container, four concurrent inputs, a 60-second invocation
+bound, no warm pool and zero automatic retries. A device lock serializes model
+inference; a warm container scales down after 15 idle minutes. Missing or
+failed CUDA refuses startup rather than silently using CPU. A cold start may
+exceed Mash's shorter search deadline; that pass falls back locally as described below.
 
 ## Start a worker explicitly
 
@@ -47,3 +74,11 @@ batch-longest padding and the first logit. The client validates the exact recipe
 and every reply. A failed, incompatible or timed-out request falls back to CPU
 for the whole pass, reports why in diagnostics and is never automatically retried.
 No models are downloaded while serving or searching.
+
+## Offline development checks
+
+`uv run --locked --group dev pytest`, `uv run --locked --group dev ruff check .`
+and `uv run --locked --group dev ty check` check the remote contract and
+handler without models or cloud calls, using a generated tiny tokenizer for
+pair encoding and batching. The development group includes numerical test
+libraries, never ONNX Runtime or CUDA packages.

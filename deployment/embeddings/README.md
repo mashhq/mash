@@ -1,14 +1,42 @@
-# Remote embedding contract
+# Remote embeddings on Modal
 
 Mash embeds locally through Core ML on Apple Silicon, DirectML on Windows,
 and the CPU elsewhere. Install the selected models with `mash models install`.
-The CUDA/Modal Python workers are no longer shipped.
+Optional indexing inference can instead run on Modal's GPUs. Mash does not ship
+a standalone NVIDIA worker or a local CUDA dependency stack.
 
 The optional authenticated remote client remains available for an explicitly
-configured endpoint implementing [`openapi.json`](openapi.json). Mash does not
-ship a remote embedding server. Query embeddings stay local and offline-capable;
+configured endpoint implementing [`openapi.json`](openapi.json). Query embeddings stay local and offline-capable;
 remote indexing sends prepared dialogue text and therefore needs the person's
 explicit configuration. The endpoint gets no database access.
+
+## Deploy explicitly
+
+From this directory, using your configured Modal account:
+
+```sh
+uv sync --locked
+uv run --locked modal deploy modal_worker.py
+```
+
+The default locked environment installs the Modal client, not ONNX Runtime,
+CUDA, PyTorch or local inference libraries. Deployment explicitly builds a
+remote CUDA image and downloads the pinned model into it; invocation starts
+billable GPU work. Ordinary Mash startup does neither.
+
+Create a dedicated [Modal proxy token](https://modal.com/docs/guide/webhook-proxy-auth).
+Set `MASH_EMBEDDING_TOKEN` to its ID and secret joined by a period in the Mash
+service environment, and configure the emitted endpoint URL under
+`[embeddings]` with `backend = "remote"` and
+`token_env = "MASH_EMBEDDING_TOKEN"`. Keep the account credential used to deploy
+separate from this invocation token. Proxy authentication is required at the
+Modal edge, before a request reaches the handler.
+
+The app allows one L4/A10 container, two concurrent inputs, a 120-second
+invocation bound, no warm pool and no automatic retries. A per-device lock
+serializes inference in batches of at most 32; the loaded model remains while
+warm and scales down after 30 idle seconds. Missing or failed CUDA refuses
+startup; it never silently serves from CPU.
 
 ## Contract
 
@@ -26,7 +54,16 @@ The recipe pins the MiniLM model revision, FP32 ONNX inference, 512-token
 truncation, attention-mask mean pooling and L2 normalization. An arbitrary
 embedding API is not interchangeable. No request is automatically retried and
 failure never silently switches a remote batch to local inference. Downloads
-remain exclusive to `mash models install`.
+for local Mash inference remain exclusive to `mash models install`. The cloud
+model is downloaded only by the explicit Modal image build.
 
 See [embedding inference](../../docs/configuration.md#embedding-inference) for
 configuration, credential handling and the explicit small-batch local threshold.
+
+## Offline development checks
+
+`uv run --locked --group dev pytest`, `uv run --locked --group dev ruff check .`
+and `uv run --locked --group dev ty check` exercise the binary contract,
+request handling and deployment isolation without models or cloud calls.
+The opt-in development group adds test and numerical libraries, never a local
+ONNX Runtime or CUDA installation.
