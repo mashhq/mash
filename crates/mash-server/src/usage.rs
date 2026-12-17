@@ -41,9 +41,15 @@ pub(crate) struct Recorder {
 impl Recorder {
     /// Start the writer, unless `settings` turn recording off, and the
     /// retention task, which runs either way so old events still go.
-    pub(crate) fn start(history: mash_history::history::HistoryStore, settings: Usage) -> Self {
+    pub(crate) fn start(
+        history: mash_history::history::HistoryStore,
+        settings: Usage,
+        deployment: crate::deployment::Gate,
+    ) -> Self {
         let pruning = history.clone();
+        let pruning_gate = deployment.clone();
         tokio::spawn(async move {
+            pruning_gate.wait().await;
             tokio::time::sleep(PRUNE_FIRST).await;
             loop {
                 prune(&pruning, settings.retention_ms()).await;
@@ -55,6 +61,7 @@ impl Recorder {
         }
         let (sender, mut receiver) = tokio::sync::mpsc::channel(QUEUE);
         tokio::spawn(async move {
+            deployment.wait().await;
             let mut events = Vec::with_capacity(BATCH);
             while receiver.recv_many(&mut events, BATCH).await > 0 {
                 if let Err(error) = history.record_usage(&events).await {

@@ -157,6 +157,9 @@ struct Arguments {
     /// Refuses database names outside the deployment rehearsal namespace.
     #[arg(long, conflicts_with_all = ["preflight_database", "reranking_worker", "top_statements", "add_node", "retire_node", "add_admin", "revoke_admin", "replay_views", "activate_views", "activate_query", "activate_memory"])]
     rehearse_database: bool,
+    /// Internal native rollout receipt; ordinary starts do not set it.
+    #[arg(long, hide = true, conflicts_with_all = ["preflight_database", "rehearse_database", "reranking_worker", "top_statements", "add_node", "retire_node", "add_admin", "revoke_admin"])]
+    deployment_gate: Option<PathBuf>,
 }
 
 #[derive(Serialize)]
@@ -250,6 +253,7 @@ where
     runtime.block_on(server::run(
         &server_config,
         server::Activation {
+            deployment_gate: args.deployment_gate,
             views: args.activate_views,
             query: args.activate_query,
             memory: args.activate_memory,
@@ -263,6 +267,26 @@ where
 #[cfg(test)]
 mod preflight_tests {
     use super::Arguments;
+    #[test]
+    fn deployment_gate_cannot_be_used_with_database_operator_modes() {
+        use clap::Parser;
+        let base = [
+            "mash-server",
+            "--server-config",
+            "server.toml",
+            "--deployment-gate",
+            "gate.json",
+        ];
+        assert!(
+            Arguments::try_parse_from(base)
+                .unwrap()
+                .deployment_gate
+                .is_some()
+        );
+        for operation in ["--preflight-database", "--rehearse-database"] {
+            assert!(Arguments::try_parse_from(base.into_iter().chain([operation])).is_err());
+        }
+    }
     use clap::Parser;
 
     #[test]

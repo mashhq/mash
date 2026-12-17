@@ -265,6 +265,7 @@ async fn write_status(
 /// second, and rewrite the status on a heartbeat.
 pub(crate) fn spawn_watch(app: App, live: Arc<Live>) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
+        app.deployment.wait().await;
         let mut ticks = 0_u64;
         loop {
             tokio::time::sleep(Duration::from_secs(1)).await;

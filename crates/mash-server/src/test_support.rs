@@ -142,6 +142,7 @@ impl Service {
         let mutations = Arc::new(tokio::sync::Semaphore::new(4));
         let waiters = Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS));
         let app = App {
+            deployment: crate::deployment::Gate::default(),
             activity: shared::activity::Registry::default(),
             mutation_capacity: 4,
             store: store.clone(),
@@ -155,6 +156,7 @@ impl Service {
             usage: crate::usage::Recorder::start(
                 store.history().clone(),
                 configuration::Usage::default(),
+                crate::deployment::Gate::default(),
             ),
             annotations,
             assistant: crate::assistant::Gateway::default(),

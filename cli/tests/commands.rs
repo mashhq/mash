@@ -1,5 +1,26 @@
 use super::*;
 
+#[test]
+fn deployment_gate_is_checked_before_server_configuration_or_storage() {
+    let directory = tempfile::tempdir().unwrap();
+    let output = Command::cargo_bin("mash-server")
+        .unwrap()
+        .arg("--server-config")
+        .arg(directory.path().join("missing.toml"))
+        .arg("--deployment-gate")
+        .arg(directory.path().join("missing-gate.json"))
+        .env_remove("MASH_TRACE")
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let error: Value = serde_json::from_slice(&output.stderr).unwrap();
+    assert_eq!(
+        error["error"]["message"],
+        "could not read deployment admission receipt"
+    );
+    assert_eq!(std::fs::read_dir(directory.path()).unwrap().count(), 0);
+}
+
 #[cfg(unix)]
 #[test]
 fn native_deployment_preflight_dispatches_without_extending_public_commands() {
@@ -51,6 +72,7 @@ fn standalone_server_has_separate_arguments_and_side_effect_free_information() {
             assert!(!help.contains("--setup"));
             assert!(!help.contains("--remove"));
             assert!(!help.contains("--port"));
+            assert!(!help.contains("--deployment-gate"));
             assert!(help.contains("--version-info"));
         } else if flag != "--version-info" {
             assert_eq!(

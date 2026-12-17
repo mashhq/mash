@@ -7,8 +7,10 @@ failures stop. These are manually maintained abstractions, not generated Rust
 specifications or proofs of the backing services.
 
 `NativeRollout` specifies the pending native deployment controller's rollback
-boundary. **The controller and validation gate are not implemented yet; passing
-this model does not certify the current deployment scripts.** It requires a
+boundary. **The controller is not implemented yet; passing this model does not
+certify the current deployment scripts.** The server's `deployment.rs` gate
+holds HTTP admission, annotations, usage workers and roster updates until its
+matching private receipt says `active`. It requires a
 completed candidate preflight/rehearsal, watcher-first stop, a drained old
 service, a cold snapshot, candidate validation with external work held, and
 durable promotion before accepting work. A lost promotion reply keeps the

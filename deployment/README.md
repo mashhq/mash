@@ -339,6 +339,22 @@ or known available. Builds run once per selected platform.
 
 ## Service upgrades and history
 
+The candidate server supports an internal `--deployment-gate PATH` hook for
+the native rollout controller (controller integration is still pending).
+It reads a private, bounded JSON receipt before opening storage: the candidate
+revision, operation ID, random probe token and `pending` or `active` phase.
+A pending candidate applies startup migrations but refuses normal requests and
+holds annotation, usage and roster workers. Only `GET /v1/freshness` carrying
+`x-mash-deployment-probe` with the receipt's token can proceed to normal machine
+authentication. The token grants no access to other routes.
+
+The controller must durably promote the matching receipt before work resumes.
+Missing, malformed or changed receipts never release a pending candidate;
+activation is one-way for a running process. Restart reads the durable receipt
+again. A lost promotion reply must therefore be resolved from that receipt,
+never by restoring a pre-promotion snapshot. This hook alone does not implement
+the cold backup, one-minute health deadline or automatic rollback.
+
 Back up PostgreSQL and Mash's service-state volume before replacing the server.
 Startup applies the embedded PostgreSQL migrations. Health checks read readiness
 without changing database schemas. The `postgres_schema` field in

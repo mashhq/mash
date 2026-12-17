@@ -26,6 +26,7 @@ pub use cli::main_entry;
 mod compatibility;
 mod contexts;
 mod coverage;
+mod deployment;
 mod events;
 mod graph;
 mod group_status;
@@ -62,6 +63,7 @@ use mash_model::ErrorKind;
 
 #[derive(Clone)]
 struct App {
+    deployment: deployment::Gate,
     activity: shared::activity::Registry,
     mutation_capacity: usize,
     store: Store,
@@ -144,6 +146,13 @@ async fn authorize(State(app): State<App>, request: Request, next: Next) -> Resp
 }
 
 async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response {
+    if !app.deployment.admits(&mut request).await {
+        return ApiError(
+            StatusCode::SERVICE_UNAVAILABLE,
+            AppError::shared("deployment validation is in progress"),
+        )
+        .into_response();
+    }
     // A join string's secret is the credential of the two join routes.
     if matches!(request.uri().path(), "/v1/join" | "/v1/join/check") {
         return tokio::time::timeout(Duration::from_secs(30), next.run(request))

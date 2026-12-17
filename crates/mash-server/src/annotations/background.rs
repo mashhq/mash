@@ -58,6 +58,7 @@ pub(crate) fn spawn(app: App) -> Option<tokio::task::JoinHandle<()>> {
 }
 
 async fn work(app: App, groups: Vec<String>) {
+    app.deployment.wait().await;
     for group in &groups {
         match app.store.history().recover_sending(group).await {
             Ok(0) => {}

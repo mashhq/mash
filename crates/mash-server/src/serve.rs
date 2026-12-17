@@ -41,6 +41,7 @@ where
 
 /// Explicit operator changes applied before serving.
 pub struct Activation {
+    pub deployment_gate: Option<std::path::PathBuf>,
     pub views: bool,
     pub query: bool,
     pub memory: bool,
@@ -68,6 +69,11 @@ async fn serve(
     models: &Path,
     replay: bool,
 ) -> Result<(), AppError> {
+    let deployment = crate::deployment::Gate::open(
+        activation.deployment_gate.as_deref(),
+        mash_model::build::revision(),
+    )
+    .await?;
     let config = configuration::load(path).await?;
     let identities = configuration::identities(&config)?;
     let members = configuration::members(&config);
@@ -97,8 +103,9 @@ async fn serve(
         .map_err(|_| AppError::internal("get HTTP listener address"))?;
     crate::write_json(&mut std::io::stderr(), &Listening { listening: address })?;
     let live = roster::Live::new(path.to_path_buf(), address.to_string());
-    let usage = usage::Recorder::start(store.history().clone(), config.usage);
+    let usage = usage::Recorder::start(store.history().clone(), config.usage, deployment.clone());
     let app = App {
+        deployment,
         activity: shared::activity::Registry::default(),
         mutation_capacity: config.max_concurrent_uploads,
         store,
@@ -121,7 +128,9 @@ async fn serve(
     };
     // The first status says the server runs; a file that does not apply
     // keeps the tokens it started with.
-    if let Err(error) = roster::refresh(&app, &live, true).await {
+    if app.deployment.active().await
+        && let Err(error) = roster::refresh(&app, &live, true).await
+    {
         tracing::warn!(message = %error.error.message, "could not apply the added-machines file");
     }
     let watch = roster::spawn_watch(app.clone(), live);
