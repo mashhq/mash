@@ -2,7 +2,7 @@
 use super::{Error, Result, Work};
 
 #[derive(Debug, Clone)]
-pub(super) struct Dense {
+pub(in super::super) struct Dense {
     pub rows: usize,
     pub columns: usize,
     pub values: Vec<f64>,

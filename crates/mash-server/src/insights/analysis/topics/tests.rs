@@ -1,6 +1,7 @@
 //! Offline Python3.12/sklearn1.9.1 oracle comparisons; no Python runtime in Rust tests.
 mod fixtures;
 mod initialization;
+mod lda;
 use super::{
     Error, Work,
     matrix::{Csr, Dense},
@@ -231,6 +232,13 @@ fn normalization_matches_every_python312_unicode15_scalar() {
         serde_json::from_str(include_str!("tests/unicode15_normalization.json")).unwrap();
     assert_eq!(oracle.unicode_version, "15.0.0");
     let changes: BTreeMap<_, _> = oracle.nfkd_without_combining.into_iter().collect();
+    let casefold: BTreeMap<u32, String> =
+        serde_json::from_str::<Vec<(u32, String)>>(include_str!("tests/unicode15_casefold.json"))
+            .unwrap()
+            .into_iter()
+            .collect();
+    let cancelled = AtomicBool::new(false);
+    let work = work(&cancelled);
     let mut actual = String::new();
     for code in 0..=0x0010_ffff {
         let Some(value) = char::from_u32(code) else {
@@ -246,9 +254,19 @@ fn normalization_matches_every_python312_unicode15_scalar() {
                 .unwrap_or_else(|| value.to_string()),
             "U+{code:04X}"
         );
+        assert_eq!(
+            unicode::casefold(&value.to_string(), &work).unwrap(),
+            casefold
+                .get(&code)
+                .cloned()
+                .unwrap_or_else(|| value.to_string()),
+            "casefold U+{code:04X}"
+        );
     }
-    let cancelled = AtomicBool::new(false);
-    let work = work(&cancelled);
+    assert_eq!(
+        unicode::casefold("Straße İΣς \u{212a} ﬃ", &work).unwrap(),
+        "strasse i\u{307}σσ k ffi"
+    );
     assert_eq!(
         unicode::prepare("ΟΣ ΟΣΑ AΣ' Σ İ \u{212a} 𐐀", &work).unwrap(),
         "ος οσα aς' σ i k 𐐨"

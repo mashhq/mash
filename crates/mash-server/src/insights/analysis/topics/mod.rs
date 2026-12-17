@@ -2,8 +2,9 @@
 //! The supplied-factor kernel is private; it is not an alternate public analysis API.
 mod decompose;
 mod initialize;
+mod lda;
 #[path = "../matrix.rs"]
-mod matrix;
+pub(super) mod matrix;
 mod nmf;
 mod random;
 #[path = "../stopwords.rs"]

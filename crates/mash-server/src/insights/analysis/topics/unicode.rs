@@ -59,6 +59,37 @@ pub(crate) fn lower(text: &str, work: &Work<'_>) -> Result<String> {
     transform(text, false, work)
 }
 
+/// Python3.12 str.casefold, including full multi-scalar mappings; no normalization.
+pub(crate) fn casefold(text: &str, work: &Work<'_>) -> Result<String> {
+    work.allocation(text.len())?;
+    let mut output = String::new();
+    output.try_reserve(text.len()).map_err(|_| Error::Budget)?;
+    let mut scalar = [0; 4];
+    for (count, value) in text.chars().enumerate() {
+        if count % 1024 == 0 {
+            work.check()?;
+        }
+        let folded = data::CASEFOLD
+            .binary_search_by_key(&u32::from(value), |(key, _)| *key)
+            .map_or_else(
+                |_| value.encode_utf8(&mut scalar) as &str,
+                |index| data::CASEFOLD[index].1,
+            );
+        let needed = output
+            .len()
+            .checked_add(folded.len())
+            .ok_or(Error::Budget)?;
+        work.allocation(needed)?;
+        if needed > output.capacity() {
+            output
+                .try_reserve_exact(needed - output.len())
+                .map_err(|_| Error::Budget)?;
+        }
+        output.push_str(folded);
+    }
+    Ok(output)
+}
+
 fn transform(text: &str, normalize: bool, work: &Work<'_>) -> Result<String> {
     work.allocation(text.len())?;
     let mut output = String::new();

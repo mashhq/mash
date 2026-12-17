@@ -69,4 +69,27 @@ impl RandomState {
             return Ok(second * scale);
         }
     }
+
+    /// The concrete gamma(100, 0.01) initialization used by sklearn batch LDA.
+    /// Preserve `NumPy`'s legacy rejection/draw order, including cached normals.
+    pub fn lda_gamma(&mut self, work: &Work<'_>) -> Result<f64> {
+        let offset = 100.0 - 1.0 / 3.0;
+        let scale = 1.0 / (9.0_f64 * offset).sqrt();
+        loop {
+            work.check()?;
+            let normal = self.normal(work)?;
+            let candidate = 1.0 + scale * normal;
+            if candidate <= 0.0 {
+                continue;
+            }
+            let candidate = candidate * candidate * candidate;
+            let uniform = self.uniform();
+            if uniform < 1.0 - 0.0331 * (normal * normal) * (normal * normal)
+                || uniform.ln()
+                    < 0.5 * normal * normal + offset * (1.0 - candidate + candidate.ln())
+            {
+                return Ok(0.01 * (offset * candidate));
+            }
+        }
+    }
 }

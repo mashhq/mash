@@ -30,6 +30,7 @@ def main():
     assert unicodedata.unidata_version == "15.0.0"
     predicates = {name: [] for name in ("ASSIGNED", "ALNUM", "CASED", "IGNORABLE")}
     lower = []
+    casefold = []
     normalized = []
     for code in range(0x110000):
         if 0xD800 <= code <= 0xDFFF:
@@ -51,6 +52,8 @@ def main():
                 predicates[name].append(code)
         if char.lower() != char:
             lower.append((code, char.lower()))
+        if char.casefold() != char:
+            casefold.append((code, char.casefold()))
         if assigned:
             stripped = "".join(c for c in unicodedata.normalize("NFKD", char)
                                if not unicodedata.combining(c))
@@ -64,12 +67,16 @@ def main():
     lines.append("pub(super) const LOWER: &[(u32, &str)] = &[")
     lines.extend(f"    (0x{code:x}, {rust_string(text)})," for code, text in lower)
     lines.append("];")
+    lines.append("pub(super) const CASEFOLD: &[(u32, &str)] = &[")
+    lines.extend(f"    (0x{code:x}, {rust_string(text)})," for code, text in casefold)
+    lines.append("];")
     args.output.mkdir(parents=True, exist_ok=True)
     (args.output / "unicode15_data.rs").write_text("\n".join(lines) + "\n")
     (args.output / "unicode15_normalization.json").write_text(
         json.dumps({"unicode_version": "15.0.0", "nfkd_without_combining": normalized},
                    ensure_ascii=True, separators=(",", ":")) + "\n"
     )
+    (args.output / "unicode15_casefold.json").write_text(json.dumps(casefold, ensure_ascii=True, indent=1) + "\n")
     print(f"Frozen {len(lower)} lowercase mappings and {len(normalized)} normalization changes")
 
 
