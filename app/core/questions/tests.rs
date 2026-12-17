@@ -1,5 +1,6 @@
 use super::answer::{Figure, Item, Spend, StepResult, StepState};
-use super::compose::{self, numbers};
+use super::citing::{self, numbers};
+use super::compose;
 use super::header::{Reading, pieces};
 use super::plan::Plan;
 use crate::analytics::QueryScope;
@@ -180,7 +181,7 @@ fn figure(handle: &str, value: f64) -> Figure {
     }
 }
 
-fn draft(json: &str) -> compose::Draft {
+fn draft(json: &str) -> citing::Draft {
     serde_json::from_str(json).expect("a draft")
 }
 
@@ -193,7 +194,7 @@ fn an_answer_cites_what_exists_and_takes_numbers_from_figures() {
         vec![item("e1", "friction", "CI failed on the lockfile", "m1")],
         vec![figure("f1", 41.46)],
     )];
-    let (parts, _) = compose::check(
+    let (parts, _) = citing::check(
         draft(r#"{"parts":[{"text":"Tests took 41.5 minutes; CI stalled on the lockfile.","cites":["e1"],"figures":["f1"]}],"unrecorded":[]}"#),
         "q",
         &steps,
@@ -214,7 +215,7 @@ fn an_answer_cites_what_exists_and_takes_numbers_from_figures() {
             "cite at least one",
         ),
     ] {
-        let error = compose::check(draft(json), "q", &steps).unwrap_err();
+        let error = citing::check(draft(json), "q", &steps).unwrap_err();
         assert!(error.contains(expected), "{json}: {error}");
     }
 }
@@ -236,7 +237,7 @@ fn a_claim_is_cited_by_the_messages_it_was_extracted_from() {
         ),
         step("c", "extract", 3, vec![claim], Vec::new()),
     ];
-    let (parts, _) = compose::check(
+    let (parts, _) = citing::check(
         draft(r#"{"parts":[{"text":"The lockfile drifted.","cites":["e3"],"figures":[]}],"unrecorded":[]}"#),
         "q",
         &steps,
@@ -252,6 +253,125 @@ fn a_claim_is_cited_by_the_messages_it_was_extracted_from() {
     // With claims, the reduce reads the claims and the counts alone.
     let evidence = serde_json::to_string(&compose::evidence("q", &steps, &[])).unwrap();
     assert!(evidence.contains("e3") && !evidence.contains("lockfile stale"));
+}
+
+/// The pilot's failure: a reply citing steps by name. A step with a few
+/// items or figures stands for them; one with more is refused naming its
+/// handles, and the correction lists every handle the reply may use.
+#[test]
+fn a_step_cited_by_name_stands_for_its_few_handles_and_otherwise_is_corrected() {
+    let many: Vec<Item> = (1..=5)
+        .map(|n| item(&format!("e{n}"), "friction", "CI failed", &format!("m{n}")))
+        .collect();
+    let steps = vec![
+        step(
+            "prompts",
+            "measure",
+            1,
+            Vec::new(),
+            vec![figure("f1", 12.0)],
+        ),
+        step(
+            "saved",
+            "memory",
+            0,
+            vec![item("e9", "memory", "Use PostgreSQL", "m9")],
+            Vec::new(),
+        ),
+        step("friction", "facts", 1, many, Vec::new()),
+        step("found", "read_chats", 4, Vec::new(), Vec::new()),
+    ];
+    let (parts, _) = citing::check(
+        draft(r#"{"parts":[{"text":"You wrote 12 prompts.","cites":["prompts"],"figures":[]},{"text":"You chose PostgreSQL.","cites":["saved"],"figures":[]}],"unrecorded":[]}"#),
+        "q",
+        &steps,
+    )
+    .unwrap();
+    assert_eq!(parts[0].figures, ["f1"]);
+    assert_eq!(parts[1].citations[0].message_id.as_deref(), Some("m9"));
+    let error = citing::check(
+        draft(r#"{"parts":[{"text":"CI kept failing.","cites":["friction"],"figures":[]},{"text":"Nothing was read.","cites":["found"],"figures":[]}],"unrecorded":[]}"#),
+        "q",
+        &steps,
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("friction is a step, not a handle; cite its handles (e1, e2, e3, e4, e5)"),
+        "{error}"
+    );
+    assert!(
+        error.contains("found is a step, not a handle; it found nothing"),
+        "{error}"
+    );
+    assert!(
+        error.contains("Items: e9, e1, e2, e3, e4, e5. Figures: f1."),
+        "{error}"
+    );
+    // The reduce is shown steps by a name that is plainly not a handle.
+    let evidence = serde_json::to_string(&compose::evidence("q", &steps, &[])).unwrap();
+    assert!(evidence.contains(r#""step":"prompts""#) && !evidence.contains(r#""id":"#));
+}
+
+/// When the evidence holds nothing, the answer says so in `unrecorded`, and
+/// when no step found anything no model is asked.
+#[test]
+fn an_answer_may_be_only_what_is_missing_and_nothing_found_asks_no_model() {
+    let steps = vec![step("found", "read_chats", 4, Vec::new(), Vec::new())];
+    let (parts, unrecorded) = citing::check(
+        draft(r#"{"parts":[],"unrecorded":["No chat mentions the decoy."]}"#),
+        "q",
+        &steps,
+    )
+    .unwrap();
+    assert!(parts.is_empty() && unrecorded.len() == 1);
+    let error = citing::check(draft(r#"{"parts":[],"unrecorded":[]}"#), "q", &steps).unwrap_err();
+    assert!(error.contains("at least one part"), "{error}");
+    assert!(!compose::citable(&steps));
+    assert!(compose::citable(&[step(
+        "m",
+        "measure",
+        1,
+        Vec::new(),
+        vec![figure("f1", 1.0)]
+    )]));
+}
+
+/// A claim read from chat lines that no step keeps (reading chats keeps the
+/// claims, not the lines) is cited by its own place, not dropped.
+#[test]
+fn a_claim_from_lines_no_step_keeps_cites_its_own_message() {
+    let mut claim = item("e40", "claim", "MongoDB was rejected", "m7");
+    claim.cites = vec!["e12".into()];
+    let steps = vec![step("read", "read_chats", 4, vec![claim], Vec::new())];
+    let (parts, _) = citing::check(
+        draft(r#"{"parts":[{"text":"You rejected MongoDB.","cites":["e40"],"figures":[]}],"unrecorded":[]}"#),
+        "q",
+        &steps,
+    )
+    .unwrap();
+    assert_eq!(parts[0].citations[0].message_id.as_deref(), Some("m7"));
+    let error = citing::check(
+        draft(r#"{"parts":[{"text":"Nothing.","cites":[],"figures":[]}],"unrecorded":[]}"#),
+        "q",
+        &steps,
+    )
+    .unwrap_err();
+    assert!(
+        error.contains("cite at least one") && error.contains("Items: e40."),
+        "{error}"
+    );
+}
+
+/// Extract reads references (a key and the message naming it), so a plan
+/// that extracts from them passes.
+#[test]
+fn extract_may_read_references() {
+    plan(
+        r#"[{"id":"refs","need":"repositories named","method":{"kind":"references","reference":null,"words":[]}},
+           {"id":"claims","need":"what they show","method":{"kind":"extract","of":["refs"],"focus":"the stacks used"}}]"#,
+    )
+    .validate()
+    .unwrap();
 }
 
 #[test]

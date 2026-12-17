@@ -50,12 +50,16 @@ pub async fn answer(
             }
         };
     use_saved(configuration, &mut plan, &mut matched).await?;
-    let pricing = match reader {
+    let listed = match reader {
         Reader::Model(model) => {
-            crate::model::pricing::cached(&model.base_url, &model.token, &model.strong).await
+            crate::model::pricing::model_listed(&model.base_url, &model.token, &model.strong).await
         }
-        Reader::Caller => None,
+        Reader::Caller => crate::model::pricing::Model::default(),
     };
+    let pricing = listed.pricing;
+    run.reasons = listed.reasoning;
+    // Planning was charged whatever comes of the plan.
+    spend.cost_usd = run.planning.cost(pricing).0;
     let ask_first = asks_first(&plan);
     let mut answer = blank(
         &request.question,
@@ -69,6 +73,7 @@ pub async fn answer(
             Outcome::Unanswerable => HeaderState::Unanswerable,
             _ => HeaderState::Clarify,
         };
+        planning_only(&mut answer);
         return Ok(finish(configuration, answer, &asked, planned_by, started).await);
     }
     match values::resolve(
@@ -86,6 +91,7 @@ pub async fn answer(
             answer.plan.nearest = unknown.clone();
             answer.header.state = HeaderState::Clarify;
             answer.header.not_modelled = unknown;
+            planning_only(&mut answer);
             return Ok(finish(configuration, answer, &asked, planned_by, started).await);
         }
     }
@@ -198,6 +204,19 @@ fn asks_first(plan: &Plan) -> bool {
         }
         Outcome::Answer => false,
     }
+}
+
+/// An answer that stops after planning: what planning spent is its
+/// estimate, shown in the header; nothing when no model planned.
+fn planning_only(answer: &mut Answer) {
+    let spend = &answer.spend;
+    if spend.requests == 0 {
+        return;
+    }
+    let estimate =
+        super::estimate::planning_only(spend.input_tokens + spend.output_tokens, spend.cost_usd);
+    answer.header.estimate = Some(super::estimate::line(&estimate, false));
+    answer.estimate = Some(estimate);
 }
 
 /// An answer before anything has run.

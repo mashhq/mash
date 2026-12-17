@@ -84,6 +84,28 @@ class Planted(unittest.TestCase):
         self.assertEqual(found["recall"], 1.0)
         self.assertEqual(found["citation_precision"], 1.0)
 
+    def test_the_planted_history_ends_before_today_and_lies_within_a_year(self):
+        now = 1_797_500_000
+        chats, _ = question_planted.plant(question_planted.default_start(now))
+        latest = max(line["at"] for chat in chats for line in chat.lines)
+        earliest = min(line["at"] for chat in chats for line in chat.lines)
+        self.assertLess(latest, now)
+        self.assertGreater(latest, now - 14 * question_planted.DAY)
+        self.assertGreater(earliest, now - 366 * question_planted.DAY)
+
+    def test_cited_messages_are_matched_to_planted_lines_by_place(self):
+        chats, truth = question_planted.plant(question_planted.default_start(1_797_500_000))
+        decoy = next(chat for chat in chats if chat.name == "decoy-0")
+        rows = [{"chat_id": "decoy-0", "id": f"mash{place}", "ordinal": place * 10} for place in range(len(decoy.lines))]
+        planted = question_planted.planted_messages(["decoy-0"], lambda sql: rows if "decoy-0" in sql else [])
+        place = int(truth["decoy"]["messages"][0].rsplit("-", 1)[1])
+        answer = {"parts": [{"text": "You rejected MongoDB.", "citations": [{"chat_id": "decoy-0", "message_id": f"mash{place}"}]}]}
+        found = question_planted.score(answer, "decoy", truth, planted=planted)
+        self.assertEqual(found["recall"], 1.0)
+        self.assertEqual(found["citation_precision"], 1.0)
+        # Unmapped, Mash's id is not a planted one.
+        self.assertEqual(question_planted.score(answer, "decoy", truth)["recall"], 0.0)
+
     def test_rung4_scores_needles_and_the_relevance_test(self):
         needles = [{"message": "m1", "chat": "c1"}]
         found = score.rung4(needles, [{"chat_id": "c1", "relevant": True}, {"chat_id": "c2", "relevant": True}], ["m1", "m9"], 0.02)

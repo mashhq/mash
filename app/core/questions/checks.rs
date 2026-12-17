@@ -164,11 +164,14 @@ fn check_reads(id: &str, method: &Method, earlier: &Method) -> Result<(), String
     let fits = match method {
         Method::GroupAndName { .. } => earlier.finds_text(),
         Method::Sequence { .. } => matches!(earlier, Method::Notes { .. } | Method::Facts { .. }),
+        // References are items too: a key, the chat and message naming it.
         Method::Extract { .. } => {
             earlier.finds_text()
                 || matches!(
                     earlier,
-                    Method::GroupAndName { .. } | Method::Sequence { .. }
+                    Method::GroupAndName { .. }
+                        | Method::Sequence { .. }
+                        | Method::References { .. }
                 )
         }
         _ => earlier.finds_chats(),

@@ -54,6 +54,14 @@ pub(super) const TERMS: &[(&str, &str)] = &[
         "slots.since and slots.until as days",
     ),
     (
+        "best, going well, productive, a good month",
+        "clarify: offer readings history counts (facts facet outcome, activity measures, friction), never a score",
+    ),
+    (
+        "name, exact words, which host, first mentioned, what did I say",
+        "a detail said in a chat: find the chats (notes, summaries, topics), then read_chats chats_from them; notes alone do not hold it",
+    ),
+    (
         "other people, my team, compared to others, am I good",
         "unanswerable: history records one person's own work and Mash never scores or compares people",
     ),
@@ -108,7 +116,7 @@ pub(super) const STEPS: &[(&str, &str)] = &[
     ),
     (
         "extract",
-        "rung 3: a model extracts cited claims about a focus from earlier steps' items, group by group; the answer combines only these",
+        "rung 3: a model extracts cited claims about a focus from earlier steps' items (notes, facts, tallies, topics, references, groups), group by group; the answer combines only these. Only for many free-text items that must be read; never after memory, choice facts, a tally or a sequence that already state the answer",
     ),
     (
         "read_chats",

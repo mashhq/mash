@@ -37,8 +37,7 @@ const EXAMPLES: &[(&str, &str)] = &[
         r#"{"interpretation":"Technology choices counted by how many chats made them, with the programs most run, and what the largest show","outcome":"answer","steps":[
           {"id":"saved","need":"technology preferences already saved","method":{"kind":"memory","words":["prefer","use","stack","library","framework"]}},
           {"id":"chosen","need":"technologies chosen, by how many chats","method":{"kind":"tally","facet":"choice","value":"technology","words":[]}},
-          {"id":"programs","need":"programs the agents ran most","proxy":"programs run stand in for the stack in use","method":{"kind":"measure","grain":"tool_calls","measures":["shell_runs"],"aggregates":[],"group_by":["program"],"per":null,"filters":[],"limit":15}},
-          {"id":"claims","need":"what the largest choices show","method":{"kind":"extract","of":["saved","chosen"],"focus":"which technologies the person chose and why"}}
+          {"id":"programs","need":"programs the agents ran most","proxy":"programs run stand in for the stack in use","method":{"kind":"measure","grain":"tool_calls","measures":["shell_runs"],"aggregates":[],"group_by":["program"],"per":null,"filters":[],"limit":15}}
         ]}"#,
     ),
     (
@@ -57,8 +56,7 @@ const EXAMPLES: &[(&str, &str)] = &[
           {"id":"releases","need":"chats where a release was prepared","method":{"kind":"notes","note":null,"words":["release","publish","tag","version bump"],"chats_from":null}},
           {"id":"process","need":"release process choices already made","method":{"kind":"facts","facet":"choice","value":"process","words":["release","publish","tag","changelog"],"chats_from":null}},
           {"id":"chapters","need":"everything noted in those chats, in order","method":{"kind":"notes","note":"sentence","words":[],"chats_from":"releases"}},
-          {"id":"order","need":"the steps that recur before the release","method":{"kind":"sequence","of":"chapters","anchor":["release","publish"]}},
-          {"id":"claims","need":"the usual steps, in order","method":{"kind":"extract","of":["process","order"],"focus":"the steps taken before a release, in order"}}
+          {"id":"order","need":"the steps that recur before the release, in order","method":{"kind":"sequence","of":"chapters","anchor":["release","publish"]}}
         ]}"#,
     ),
     (

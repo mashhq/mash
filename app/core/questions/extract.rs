@@ -192,7 +192,7 @@ pub(super) async fn map(
         max_request: 512 * 1024,
         max_response: 512 * 1024,
     };
-    let endpoint = model.strong_endpoint();
+    let endpoint = model.reading_endpoint(run.reasons);
     let written = crate::model::exchange(
         &endpoint,
         limits,
@@ -252,7 +252,7 @@ fn check(draft: Draft, batch: &[&Item]) -> Result<Vec<(String, Vec<String>)>, St
             .flat_map(|item| [Some(item.text.clone()), item.quote.clone()])
             .flatten()
             .collect();
-        for number in super::compose::numbers(&claim.statement) {
+        for number in super::citing::numbers(&claim.statement) {
             if !said.iter().any(|text| text.contains(&number)) {
                 problems.push(format!(
                     "claims[{index}].statement: {number} is in no cited item; leave numbers to the items"

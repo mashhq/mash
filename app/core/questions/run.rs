@@ -28,6 +28,9 @@ pub(crate) struct Run<'a> {
     pub planning: crate::model::spend::Spent,
     /// What estimates count on for the reading model, and the margin.
     pub calibration: super::estimate::Calibration,
+    /// Whether the service lists the reading model as taking a reasoning
+    /// parameter; unknown when it does not say.
+    pub reasons: Option<bool>,
     items: u32,
     figures: u32,
     pub(super) output: crate::redaction::Policy,
@@ -49,6 +52,7 @@ impl<'a> Run<'a> {
             purse: Purse::default(),
             planning: crate::model::spend::Spent::default(),
             calibration: super::estimate::Calibration::default(),
+            reasons: None,
             items: 0,
             figures: 0,
             output: configuration.redaction.output(),

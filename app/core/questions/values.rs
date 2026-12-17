@@ -152,6 +152,15 @@ pub(super) fn resolve(
             None => unknown.push(format!("no day {day}")),
         }
     }
+    if let (Some(start), Some(end)) = (scope.start, scope.end)
+        && start >= end
+    {
+        unknown.push(format!(
+            "the days asked for ({} to {}) lie outside the period being read",
+            slots.since.as_deref().unwrap_or("its start"),
+            slots.until.as_deref().unwrap_or("its end")
+        ));
+    }
     if unknown.is_empty() {
         Resolved::Scope(Box::new(scope), nodes)
     } else {
@@ -239,6 +248,24 @@ mod tests {
         };
         assert!(
             found[0].contains("no project named \"hermes\" (nearest: mash, gohawk)"),
+            "{found:?}"
+        );
+        // December asked of a November scope: nothing to read, said so.
+        let november = QueryScope {
+            start: Some(1_793_491_200_000),
+            end: Some(1_796_083_200_000),
+            ..QueryScope::default()
+        };
+        let december = Slots {
+            since: Some("2026-12-01".into()),
+            until: Some("2026-12-31".into()),
+            ..Slots::default()
+        };
+        let Resolved::Unknown(found) = resolve(&december, &values(), &november, None, "UTC") else {
+            panic!("outside");
+        };
+        assert!(
+            found[0].contains("(2026-12-01 to 2026-12-31) lie outside the period"),
             "{found:?}"
         );
     }

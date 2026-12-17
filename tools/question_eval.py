@@ -44,13 +44,17 @@ from pathlib import Path
 import question_score as score
 
 BANK = Path(__file__).with_name("question_bank.json")
+# Each report's period holds what its questions name: "this month" is the
+# current calendar month (offset 0; -1 is the previous one), and "last week"
+# and "yesterday" lie within the last fourteen and two days.
 PERIODS = {
-    "month": {"mode": "month", "month": None, "offset": -1},
-    "week": {"mode": "rolling", "days": 7},
+    "month": {"mode": "month", "month": None, "offset": 0},
+    "week": {"mode": "rolling", "days": 14},
     "november": {"mode": "fixed", "start": "2026-11-01", "through": "2026-11-30"},
     "year": {"mode": "rolling", "days": 365},
-    "day": {"mode": "rolling", "days": 1},
-    None: {"mode": "rolling", "days": 730},
+    "day": {"mode": "rolling", "days": 2},
+    # All history, as far back as the service answers: a rolling year.
+    None: {"mode": "rolling", "days": 366},
 }
 
 
@@ -153,8 +157,12 @@ def saved(dash: Dash, out: Path, zone: str) -> None:
     write(out / "saved.json", {"results": results, "score": score.saved_precision(results)})
 
 
-def rung4(dash: Dash, out: Path, truth_path: Path, zone: str) -> None:
+def rung4(dash: Dash, out: Path, truth_path: Path, zone: str, mash: str) -> None:
+    import annotation_eval
+    import question_planted
+
     truth = read(truth_path)
+    planted = question_planted.planted_messages(question_planted.planted_chats(truth_path.parent), annotation_eval.mash_query(mash))
     rows = []
     for needle in truth["needles"]:
         question = f"What is the host for the {needle['topic']} called?"
@@ -175,7 +183,7 @@ def rung4(dash: Dash, out: Path, truth_path: Path, zone: str) -> None:
                 continue
             answer = ask(dash, held["id"], name, approved=budget.get("token"))["answer"]
             step = answer["steps"][0]
-            cited = [c.get("message_id") for p in answer.get("parts", []) for c in p.get("citations", [])]
+            cited = question_planted.cited(answer, planted)
             result[name] = score.rung4([needle], (step.get("search") or {}).get("tests", []), cited, score.cost(answer)) | {
                 "stopped": (step.get("search") or {}).get("stopped"),
                 "requests": answer.get("spend", {}).get("requests"),
@@ -244,8 +252,10 @@ def references(dash: Dash, out: Path) -> None:
     write(out / "references.json", values)
 
 
-def scores(out: Path, previous: Path | None) -> None:
+def scores(out: Path, previous: Path | None, planted: Path | None = None) -> None:
     bank = read(BANK)
+    # question_planted.py score's per-run recall, in the same run order.
+    recalls = read(planted / "planted-scores.json") if planted else {}
     runs: dict[str, list[dict]] = {}
     for path in sorted((out / "runs").glob("*/run-*.json")):
         found = read(path)
@@ -254,9 +264,10 @@ def scores(out: Path, previous: Path | None) -> None:
     verdicts: dict[str, list[str]] = {}
     references = read(out / "references.json") if (out / "references.json").exists() else {}
     for item in bank["questions"]:
-        for answer in runs.get(item["id"], []):
+        for number, answer in enumerate(runs.get(item["id"], [])):
             numbers = score.correct_numbers(answer, references.get(item["id"], []))
-            verdicts.setdefault(item["id"], []).append(score.verdict(item, answer, numbers))
+            held = recalls.get(item["id"], [])
+            verdicts.setdefault(item["id"], []).append(score.verdict(item, answer, numbers, held[number] if number < len(held) else None))
     flat = [v for values in verdicts.values() for v in values]
     before = read(previous / "scores.json")["verdicts"] if previous else None
     write(out / "scores.json", {
@@ -281,6 +292,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--size", type=int, default=60)
     parser.add_argument("--seed", type=int, default=374)
     parser.add_argument("--previous", type=Path)
+    parser.add_argument("--planted", type=Path, help="score: the planted directory holding planted-scores.json")
     arguments = parser.parse_args(argv)
     dash = Dash(arguments.dash)
     match arguments.command:
@@ -291,7 +303,7 @@ def main(argv: list[str] | None = None) -> int:
         case "saved":
             saved(dash, arguments.out, arguments.zone)
         case "rung4":
-            rung4(dash, arguments.out, arguments.truth, arguments.zone)
+            rung4(dash, arguments.out, arguments.truth, arguments.zone, arguments.mash)
         case "faithful":
             faithful(arguments.out, arguments.mash)
         case "packets":
@@ -299,7 +311,7 @@ def main(argv: list[str] | None = None) -> int:
         case "references":
             references(dash, arguments.out)
         case _:
-            scores(arguments.out, arguments.previous)
+            scores(arguments.out, arguments.previous, arguments.planted)
     return 0
 
 

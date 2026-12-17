@@ -15,7 +15,12 @@ chats thirteenth or older by recency, and in the middles of long chats.
     plant    write the sessions to DIR/sessions/ and the truth to
              DIR/question-truth.json
     score    score a question_eval run directory against the truth:
-             DIR/planted-scores.json
+             DIR/planted-scores.json (cited messages are matched to the
+             planted lines by their place in each chat, read through
+             `mash query`, since Mash keeps message ids of its own)
+
+The history is dated back from today (or --start, a Unix time), so that
+"this month", "this year" and a rolling year hold it.
 
 Index DIR/sessions with a node configuration of its own and a throwaway
 service, never into a real one: the chats are invented. Nothing here calls
@@ -26,8 +31,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
+
+Query = Callable[[str], list[dict[str, object]]]
 
 STACKS = ("SQLite", "Redis", "DuckDB", "Elasticsearch")
 CHECKLIST = (
@@ -82,7 +91,20 @@ class Chat:
             self.say("agent", f"Part {turn} of {about} is tidied.")
 
 
-def plant(start: int = 1_798_000_000) -> tuple[list[Chat], dict[str, object]]:
+# Days the planted history spans: its latest chat starts this many days
+# after the first, and a day or two before today.
+SPAN = 95
+
+
+def default_start(now: float | None = None) -> int:
+    """The first planted day: SPAN days before today's UTC midnight."""
+    today = int(time.time() if now is None else now) // DAY * DAY
+    return today - SPAN * DAY
+
+
+def plant(start: int | None = None) -> tuple[list[Chat], dict[str, object]]:
+    if start is None:
+        start = default_start()
     chats: list[Chat] = []
     truth: dict[str, object] = {"stack": {"subject": "PostgreSQL", "projects": [], "messages": []}}
     stack = truth["stack"]
@@ -169,17 +191,39 @@ def write(chats: list[Chat], truth: dict[str, object], out: Path) -> None:
     (out / "question-truth.json").write_text(json.dumps(truth, indent=1) + "\n", encoding="utf-8")
 
 
-def cited(answer: dict) -> set[str]:
-    return {str(c.get("message_id")) for part in answer.get("parts", []) for c in part.get("citations", []) if c.get("message_id")}
+def planted_messages(chats: list[str], query: Query) -> dict[tuple[str, str], str]:
+    """Each stored message's planted id (`chat-place`), keyed by its chat
+    and Mash's id, as annotation_planted matches them."""
+    import annotation_planted
+
+    ids = ",".join(annotation_planted.literal(chat) for chat in chats)
+    return annotation_planted.planted_ids(ids, query) if chats else {}
+
+
+def planted_chats(out: Path) -> list[str]:
+    return sorted(path.stem for path in (out / "sessions").glob("*.jsonl"))
+
+
+def cited(answer: dict, planted: dict[tuple[str, str], str] | None = None) -> set[str]:
+    """The planted ids of the messages an answer cites; a message with no
+    planted id keeps Mash's."""
+    found = set()
+    for part in answer.get("parts", []):
+        for citation in part.get("citations", []):
+            message = citation.get("message_id")
+            if message:
+                key = (str(citation.get("chat_id")), str(message))
+                found.add((planted or {}).get(key, str(message)))
+    return found
 
 
 def text_of(answer: dict) -> str:
     return " ".join(str(part.get("text", "")) for part in answer.get("parts", [])).lower()
 
 
-def score(answer: dict, kind: str, truth: dict, needle: str | None = None) -> dict[str, object]:
+def score(answer: dict, kind: str, truth: dict, needle: str | None = None, planted: dict[tuple[str, str], str] | None = None) -> dict[str, object]:
     """Claim recall and citation precision of one answer against the truth."""
-    said, messages = text_of(answer), cited(answer)
+    said, messages = text_of(answer), cited(answer, planted)
     if kind in ("stack", "database"):
         stack = truth["stack"]
         relevant = set(stack["messages"])
@@ -223,13 +267,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("command", choices=["plant", "score"])
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--runs", type=Path, help="score: a question_eval run directory")
+    parser.add_argument("--start", type=int, help="plant: the first day, a Unix time (default: 95 days ago)")
+    parser.add_argument("--mash", default="mash", help="score: the mash that reads the throwaway service")
     arguments = parser.parse_args(argv)
     if arguments.command == "plant":
-        chats, truth = plant()
+        chats, truth = plant(arguments.start)
         write(chats, truth, arguments.out)
         print(f"{len(chats)} planted chats in {arguments.out / 'sessions'}")
         return 0
     truth = json.loads((arguments.out / "question-truth.json").read_text(encoding="utf-8"))
+    import annotation_eval
+
+    planted = planted_messages(planted_chats(arguments.out), annotation_eval.mash_query(arguments.mash))
     bank = json.loads((Path(__file__).with_name("question_bank.json")).read_text(encoding="utf-8"))
     scores: dict[str, list[dict[str, object]]] = {}
     for item in bank["questions"]:
@@ -240,7 +289,7 @@ def main(argv: list[str] | None = None) -> int:
             run = json.loads(path.read_text(encoding="utf-8"))
             if "answer" in run:
                 needle = next((n for n in NEEDLES if n[0].lower() in item["question"].lower()), (None,))[0]
-                scores.setdefault(item["id"], []).append(score(run["answer"], str(reference["value"]), truth, needle))
+                scores.setdefault(item["id"], []).append(score(run["answer"], str(reference["value"]), truth, needle, planted))
     (arguments.out / "planted-scores.json").write_text(json.dumps(scores, indent=1) + "\n", encoding="utf-8")
     print(f"scored {sum(len(v) for v in scores.values())} runs of {len(scores)} planted questions")
     return 0

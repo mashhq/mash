@@ -2,15 +2,16 @@
 //! the answer in parts from what the steps found, each part citing the
 //! items, claims and figures it rests on. When steps extracted claims, the
 //! reduce sees the claims and the counts only, and may only combine them.
-//! Mash checks every handle, resolves a claim to the messages it cites,
-//! keeps every number to a cited figure or cited words, and allows one
-//! correction; output is untrusted text.
-use super::answer::{Citation, Figure, Item, Part, StepResult};
+//! Mash checks every handle (`citing`), resolves a claim to the messages
+//! it cites, keeps every number to a cited figure or cited words, and
+//! allows one correction; output is untrusted text. When the steps found
+//! nothing to cite, no model is asked.
+use super::answer::{Figure, Item, Part, StepResult};
+use super::citing::{self, Draft};
 use super::estimate::Tokens;
 use super::purse::{CHARACTERS_PER_TOKEN, Phase, tokens};
 use crate::AppError;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::Serialize;
 use std::collections::BTreeMap;
 
 /// Items of a step that is not read in full, sent for citing.
@@ -21,35 +22,15 @@ const MAX_ITEMS: usize = 900;
 pub(super) const INSTRUCTIONS: &str = "You answer a person's question about their own history of work with AI coding agents. \
 Mash has already gathered the evidence in steps, cheapest first: saved memory, counts and lookups over stored notes, \
 grouping, and, when the person approved it, lines of the chats themselves. Answer only from this evidence. \
-Write a few short parts, each a sentence or two. Every part cites the items (handles like e12) or figures \
-(handles like f3) it rests on; a claim about the person's tendencies cites the messages that show it. Use a number \
-only when it is the value of a figure the part cites, as given; never compute a new number, percentage or total. \
-When a step measured a proxy, say so in the part that uses it. When claims (kind claim) are given, combine only \
-those claims and the figures: add nothing no claim states. What a chapter search found shows that something happened \
-in at least that many chats, never how often. When the evidence does not answer part of the question, say what is \
-missing in `unrecorded` rather than guessing. Describe; do not judge, score or compare the person.";
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub(super) struct Draft {
-    /// One to eight parts of the answer.
-    #[schemars(length(min = 1, max = 8))]
-    parts: Vec<DraftPart>,
-    /// What the question needs that the evidence does not hold.
-    #[schemars(length(max = 5))]
-    unrecorded: Vec<String>,
-}
-
-#[derive(Debug, Deserialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-struct DraftPart {
-    #[schemars(length(min = 1, max = 700))]
-    text: String,
-    /// Handles of the items it rests on.
-    cites: Vec<String>,
-    /// Handles of the figures its numbers come from.
-    figures: Vec<String>,
-}
+Write a few short parts, each a sentence or two. Every part cites the handles it rests on: items by their `handle` \
+(e12) in `cites`, figures by their `handle` (f3) in `figures`. Cite only handles that appear in the evidence; a \
+step's `step` name (such as \"friction\" or \"saved\") is never a handle. A claim about the person's tendencies \
+cites the messages that show it. Use a number only when it is the value of a figure the part cites, as given; never \
+compute a new number, percentage or total. When a step measured a proxy, say so in the part that uses it. When \
+claims (kind claim) are given, combine only those claims and the figures: add nothing no claim states. What a \
+chapter search found shows that something happened in at least that many chats, never how often. When the \
+evidence does not answer part of the question, say what is missing in `unrecorded` rather than guessing; when it \
+holds nothing at all for the question, write no parts. Describe; do not judge, score or compare the person.";
 
 /// The evidence as the model reads it.
 #[derive(Serialize)]
@@ -61,7 +42,8 @@ pub(super) struct Evidence<'a> {
 
 #[derive(Serialize)]
 struct Shown<'a> {
-    id: &'a str,
+    /// The step's name, which is not a handle to cite.
+    step: &'a str,
     method: &'a str,
     rung: u8,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -109,7 +91,7 @@ pub(super) fn evidence<'a>(
             let items: Vec<_> = step.items.iter().take(take).map(item_fields).collect();
             left -= items.len();
             Shown {
-                id: &step.id,
+                step: &step.id,
                 method: &step.method,
                 rung: step.rung,
                 proxy: step.proxy.as_deref(),
@@ -158,157 +140,15 @@ fn item_fields(item: &Item) -> BTreeMap<&'static str, &str> {
     fields
 }
 
-/// The draft's parts with their citations resolved, or what is wrong.
-pub(super) fn check(
-    draft: Draft,
-    question: &str,
-    steps: &[StepResult],
-) -> Result<(Vec<Part>, Vec<String>), String> {
-    let mut problems = Vec::new();
-    let item = |handle: &str| {
-        steps.iter().find_map(|step| {
-            step.items
-                .iter()
-                .find(|i| i.handle == handle)
-                .map(|i| (step.rung, i))
-        })
-    };
-    let figure = |handle: &str| {
-        steps.iter().find_map(|step| {
-            step.figures
-                .iter()
-                .find(|f| f.handle == handle)
-                .map(|f| (step.rung, f))
-        })
-    };
-    let mut parts = Vec::new();
-    for (index, part) in draft.parts.into_iter().enumerate() {
-        let at = format!("parts[{index}]");
-        if part.text.trim().is_empty() || part.text.chars().count() > 700 {
-            problems.push(format!("{at}.text: 1 to 700 characters"));
-        }
-        if part.cites.is_empty() && part.figures.is_empty() {
-            problems.push(format!("{at}: cite at least one item or figure"));
-        }
-        let mut rung = 0;
-        let mut citations = Vec::new();
-        let mut words = vec![question.to_owned()];
-        for handle in &part.cites {
-            match item(handle) {
-                Some((step_rung, found)) => {
-                    rung = rung.max(step_rung);
-                    words.push(found.text.clone());
-                    words.extend(found.quote.clone());
-                    // A claim stands for the items it was extracted from.
-                    let sources: Vec<&Item> = if found.cites.is_empty() {
-                        vec![found]
-                    } else {
-                        found
-                            .cites
-                            .iter()
-                            .filter_map(|cited| item(cited).map(|(_, source)| source))
-                            .collect()
-                    };
-                    for source in sources {
-                        words.push(source.text.clone());
-                        citations.push(cite(source));
-                    }
-                }
-                None => problems.push(format!("{at}.cites: {handle} is no item")),
-            }
-        }
-        let mut values = Vec::new();
-        for handle in &part.figures {
-            match figure(handle) {
-                Some((step_rung, found)) => {
-                    rung = rung.max(step_rung);
-                    values.push(found.value);
-                    words.push(found.label.clone());
-                }
-                None => problems.push(format!("{at}.figures: {handle} is no figure")),
-            }
-        }
-        for number in numbers(&part.text) {
-            if !values.iter().any(|value| matches(&number, *value))
-                && !words.iter().any(|said| said.contains(&number))
-            {
-                problems.push(format!(
-                    "{at}.text: {number} is not the value of a figure it cites; give figures' values as they are and compute nothing"
-                ));
-            }
-        }
-        citations.dedup();
-        parts.push(Part {
-            text: part.text,
-            citations,
-            figures: part.figures,
-            rung,
-        });
-    }
-    let unrecorded: Vec<String> = draft
-        .unrecorded
-        .into_iter()
-        .filter(|said| !said.trim().is_empty())
-        .collect();
-    if unrecorded.iter().any(|said| said.chars().count() > 300) {
-        problems.push("unrecorded: each at most 300 characters".into());
-    }
-    if problems.is_empty() {
-        Ok((parts, unrecorded))
-    } else {
-        Err(problems.join("\n"))
-    }
-}
+/// Said when the steps found nothing a part could cite.
+pub(super) const NOTHING_FOUND: &str =
+    "The steps found nothing in this scope to answer from, so no answer was written.";
 
-fn cite(item: &Item) -> Citation {
-    Citation {
-        source_id: item.source_id.clone(),
-        node: item.node.clone(),
-        chat_id: item.chat_id.clone(),
-        message_id: item.message_id.clone(),
-        record_id: item.record_id.clone(),
-        quote: item.quote.clone(),
-    }
-}
-
-/// The numbers written in `text`: runs of digits, with a decimal point or
-/// thousands separators inside. Digits within a word (`e12`, `v4`, `md5`)
-/// are part of a name, not a number.
-pub(super) fn numbers(text: &str) -> Vec<String> {
-    let mut found = Vec::new();
-    let mut current = String::new();
-    let mut in_word = false;
-    let characters: Vec<char> = text.chars().collect();
-    for (index, &character) in characters.iter().enumerate() {
-        let inside = matches!(character, '.' | ',')
-            && !current.is_empty()
-            && characters.get(index + 1).is_some_and(char::is_ascii_digit);
-        if character.is_ascii_digit() || inside {
-            if !in_word {
-                current.push(character);
-            }
-            continue;
-        }
-        if !current.is_empty() {
-            found.push(std::mem::take(&mut current));
-        }
-        in_word = character.is_alphabetic() || (in_word && character == '_');
-    }
-    if !current.is_empty() {
-        found.push(current);
-    }
-    found
-}
-
-/// Whether `written` is `value` rounded to the precision written.
-fn matches(written: &str, value: f64) -> bool {
-    let plain = written.replace(',', "");
-    let Ok(number) = plain.parse::<f64>() else {
-        return false;
-    };
-    let decimals = plain.split_once('.').map_or(0, |(_, after)| after.len());
-    let step = 10f64.powi(-i32::try_from(decimals).unwrap_or(0));
-    (number - value).abs() <= step / 2.0 + 1e-9
+/// Whether any step found an item or a figure a part could cite.
+pub(super) fn citable(steps: &[StepResult]) -> bool {
+    steps
+        .iter()
+        .any(|step| !step.items.is_empty() || !step.figures.is_empty())
 }
 
 /// Reply tokens the reduce is allowed.
@@ -362,6 +202,10 @@ pub(super) async fn write(
     let Some(model) = run.model else {
         return Ok(Vec::new());
     };
+    if !citable(&ran.steps) {
+        ran.unrecorded.push(NOTHING_FOUND.into());
+        return Ok(Vec::new());
+    }
     let input = serde_json::to_string(&evidence(question, &ran.steps, &ran.unrecorded))
         .map_err(|_| AppError::internal("encode the question's evidence"))?;
     let likely = (input.len() + OVERHEAD) as u64 / CHARACTERS_PER_TOKEN
@@ -391,11 +235,11 @@ pub(super) async fn write(
     };
     let steps = &ran.steps;
     let written = crate::model::exchange(
-        &model.strong_endpoint(),
+        &model.reading_endpoint(run.reasons),
         limits,
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
-        |draft| check(draft, question, steps),
+        |draft: Draft| citing::check(draft, question, steps),
         Some(run.purse.meter(Phase::Reduce)),
     )
     .await;

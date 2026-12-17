@@ -148,9 +148,30 @@ pub(super) fn planned(
     }
 }
 
+/// The estimate of a question that stopped after planning: planning as
+/// spent, and nothing after it.
+pub(super) const fn planning_only(tokens: u64, cost: Option<f64>) -> Estimate {
+    Estimate {
+        planning_tokens: tokens,
+        likely_tokens: tokens,
+        max_tokens: tokens,
+        likely_cost_usd: cost,
+        max_cost_usd: cost,
+        margin_percent: DEFAULT_MARGIN_PERCENT,
+        output_per_request: None,
+    }
+}
+
 /// The estimate as the header's line; and, when the work stopped at it,
 /// that it did.
 pub(super) fn line(estimate: &Estimate, over: bool) -> String {
+    if estimate.planning_tokens > 0 && estimate.max_tokens == estimate.planning_tokens {
+        return format!(
+            "Planning only: {} tokens{}; nothing more was sent",
+            thousands(estimate.planning_tokens),
+            dollars(estimate.likely_cost_usd)
+        );
+    }
     let mut line = format!(
         "Estimated {} tokens{}, at most {}{}",
         thousands(estimate.likely_tokens),
@@ -257,6 +278,10 @@ mod tests {
             (measured.estimate.likely_tokens - 10_000) * 150 / 100
         );
         assert_eq!(measured.estimate.likely_cost_usd, None);
+        assert_eq!(
+            line(&planning_only(10_141, Some(0.000_67)), false),
+            "Planning only: 10,141 tokens (under one cent); nothing more was sent"
+        );
         assert_eq!(
             line(&measured.estimate, true),
             format!(
