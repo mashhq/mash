@@ -1,4 +1,5 @@
 //! Offline Python3.12/sklearn1.9.1 oracle comparisons; no Python runtime in Rust tests.
+mod discover;
 mod fixtures;
 mod initialization;
 mod lda;

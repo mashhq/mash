@@ -1,4 +1,5 @@
 //! `NNDSVDa`: nonnegative singular-vector splitting, cutoff, then sparse global mean fill.
+//! Adapted sklearn1.9.1 routines; retained notices: `../THIRD_PARTY_NOTICES.txt`.
 use super::{
     Error, Result, Work, decompose,
     matrix::{Csr, Dense},

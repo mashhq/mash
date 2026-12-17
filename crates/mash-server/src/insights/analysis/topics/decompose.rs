@@ -1,5 +1,6 @@
 //! Sparse randomized SVD with LU power normalization and a thin projected SVD.
 //! Follows sklearn1.9.1 extmath's algorithm; nalgebra is the decomposition backend.
+//! Retained upstream notices: `../THIRD_PARTY_NOTICES.txt`.
 use super::{Error, Result, Work, matrix::Csr, random::RandomState};
 use nalgebra::{DMatrix, linalg::SVD};
 
