@@ -1,0 +1,120 @@
+//! Candidate checks using the native service's own launch environment. The
+//! fleet operator supplies an already verified executable; this never installs
+//! programs, rewrites configuration or starts/stops the service.
+use super::{children, layout::Layout, search::Search, state::Child};
+use crate::{AppError, files::setting};
+use mash_protocol::shared::server::deployment::DatabasePreflight;
+use std::{ffi::OsString, path::Path, time::Duration};
+
+pub(super) const ARGUMENT: &str = "__service-preflight";
+
+pub(super) fn entry(arguments: &[OsString]) -> i32 {
+    let result = if let [directory, candidate] = arguments {
+        tokio::runtime::Builder::new_multi_thread()
+            .enable_all()
+            .build()
+            .map_err(|_| AppError::internal("failed to start preflight runtime"))
+            .and_then(|runtime| runtime.block_on(check(Path::new(directory), Path::new(candidate))))
+    } else {
+        Err(AppError::usage(
+            "internal service preflight requires DIRECTORY CANDIDATE_SERVER",
+        ))
+    };
+    match result {
+        Ok(report) => {
+            mash_model::output::write_json(&mut std::io::stdout(), &report).map_or(1, |()| 0)
+        }
+        Err(error) => {
+            let _ = mash_model::output::write_json(&mut std::io::stderr(), &error);
+            error.code
+        }
+    }
+}
+
+async fn check(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, AppError> {
+    let settings =
+        std::fs::read_to_string(directory.join(crate::SETTINGS)).map_err(AppError::io)?;
+    if setting(&settings, "MASH_RUNTIME") != Some("native") {
+        return Err(AppError::configuration(
+            "candidate preflight requires an existing native service",
+        ));
+    }
+    let layout = Layout::new(directory);
+    if !layout.server_config().is_file() {
+        return Err(AppError::configuration(
+            "the native server configuration is missing",
+        ));
+    }
+    let search = Search::from_settings(&settings)?;
+    let insights = super::insights::installed(&layout);
+    let plan = children::plan(
+        &layout,
+        &settings,
+        candidate,
+        insights
+            .as_ref()
+            .map(|installed| installed.program.as_path()),
+        &search,
+        &[],
+        env!("CARGO_PKG_VERSION"),
+    )?;
+    let server = plan
+        .launches
+        .into_iter()
+        .find(|launch| launch.child == Child::Server)
+        .ok_or_else(|| AppError::internal("the native launch plan has no server"))?;
+    let environment: Vec<_> = server
+        .environment
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    let output = crate::platform::process::exchange_with_environment(
+        candidate,
+        &[
+            "--server-config".into(),
+            layout.server_config().into(),
+            "--preflight-database".into(),
+        ],
+        Vec::new(),
+        Duration::from_secs(30),
+        64 * 1024,
+        &environment,
+    )
+    .await?;
+    serde_json::from_slice(&output)
+        .map_err(|_| AppError::shared("candidate database preflight returned an invalid report"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn native_deployment_preflight_passes_credentials_only_to_the_candidate() {
+        let directory = tempfile::tempdir().unwrap();
+        let layout = Layout::new(directory.path());
+        layout.create().unwrap();
+        std::fs::write(directory.path().join(crate::SETTINGS),
+            "MASH_RUNTIME=native\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
+        std::fs::write(layout.server_config(), "version = 1\n").unwrap();
+        let candidate = directory.path().join("candidate");
+        super::super::tests::script(
+            &candidate,
+            "[ \"$1\" = --server-config ] || exit 1\n[ \"$3\" = --preflight-database ] || exit 1\n[ \"$MASH_DATABASE_URL\" = 'postgresql://mash:synthetic-password@127.0.0.1:15432/mash?sslmode=disable' ] || exit 1\nprintf '{\"installed_schema\":56,\"candidate_schema\":56,\"pending_migrations\":[]}'",
+        );
+        assert_eq!(
+            check(directory.path(), &candidate)
+                .await
+                .unwrap()
+                .installed_schema,
+            Some(56)
+        );
+        super::super::tests::script(
+            &candidate,
+            "printf '{\"unexpected\":\"not a preflight report\"}'",
+        );
+        assert!(check(directory.path(), &candidate).await.is_err());
+        super::super::tests::script(&candidate, "exit 7");
+        assert!(check(directory.path(), &candidate).await.is_err());
+    }
+}

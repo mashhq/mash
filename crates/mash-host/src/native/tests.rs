@@ -922,6 +922,7 @@ fn the_definitions_run_the_owner_and_let_it_stop_its_programs_itself() {
         // Only the owner is signalled: it stops the server, Qdrant and
         // PostgreSQL in that order, within the time allowed.
         "KillMode=mixed",
+        "SendSIGKILL=no",
         "TimeoutStopSec=700",
         "WantedBy=default.target",
     ] {

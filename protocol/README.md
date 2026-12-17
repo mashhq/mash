@@ -553,6 +553,22 @@ subprocess effects after loss of ownership are deliberately permitted.
 
 ### Supervisor actions
 
+`NativeShutdown` models the Linux native owner's graceful PostgreSQL stop
+in `crates/mash-host/src/native/owner.rs` and the systemd definition in
+`native/launch.rs`. The observation deadline may pass while a checkpoint
+continues. The owner retains its lock until PostgreSQL's exit is observed;
+the generated unit disables SIGKILL escalation. A leftover PostgreSQL that
+does not exit within the start's bound prevents a replacement from starting.
+The model distinguishes a caller timeout from a completed stop and checks
+that neither the deadline nor a success report kills a checkpointing process.
+`NativeShutdownForceKill` deliberately restores forced termination and must
+violate `NeverKillCheckpoint`. The Rust delayed-checkpoint regression tests
+this boundary with a real child process. The model assumes the owner and
+host remain alive and abstracts the other children's ordered shutdown;
+external kills, power failure, launchd behavior and eventual checkpoint
+completion are outside its safety claims. It claims no bounded shutdown
+liveness when the database or disk never finishes.
+
 `ServiceControl` models dashboard supervisor actions in
 `crates/mash-dash/src/services/operations.rs`. `Acquire` is the OS-held per-service lock;
 `Receipt` is the completed create-new request write and file sync (plus directory

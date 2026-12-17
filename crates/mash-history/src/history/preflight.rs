@@ -1,15 +1,6 @@
 //! Candidate-build checks that cannot migrate or modify the serving database.
 use super::{AppError, MIGRATIONS, PgPoolOptions, connection_options, database};
-use serde::Serialize;
-
-/// A checked migration ledger, with no history, credentials or SQL in it.
-/// Pending versions still require rehearsal on a disposable database clone.
-#[derive(Debug, Serialize)]
-pub struct DatabasePreflight {
-    pub installed_schema: Option<i64>,
-    pub candidate_schema: i64,
-    pub pending_migrations: Vec<i64>,
-}
+pub use mash_protocol::shared::server::deployment::DatabasePreflight;
 
 #[derive(sqlx::FromRow)]
 struct Applied {

@@ -2,7 +2,8 @@
 use std::time::Duration;
 
 // A fast PostgreSQL shutdown checkpoints before exiting. On a busy disk
-// this can take minutes; allow it to finish before resorting to SIGKILL.
+// this can take minutes. Expiry ends the caller's observation, never the
+// database process: the owner keeps waiting for its checkpoint to finish.
 pub(super) const POSTGRES: Duration = Duration::from_mins(10);
 pub(super) const QDRANT: Duration = Duration::from_secs(30);
 pub(super) const SERVER: Duration = Duration::from_secs(30);

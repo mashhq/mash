@@ -355,6 +355,13 @@ pending versions still need rehearsal against a fresh disposable database clone.
 This command requires an existing installation, rather than provisioning an
 empty database, and cannot be combined with startup mutations.
 
+For native services, fleet tooling can invoke the candidate `mash` with the
+internal arguments `__service-preflight SERVICE_DIRECTORY CANDIDATE_SERVER`.
+This uses the service's existing launch environment without printing secrets
+or putting them in shell arguments, checks the bounded response against the
+shared report schema, and returns that report. It does not install binaries
+or change the running service. Artifact verification must precede this step.
+
 `mash-server --server-config CLONE_CONFIG --rehearse-database` runs the real
 startup migrations and backfills against an existing disposable clone, then
 checks its resulting ledger. Its configured database name must be
@@ -365,6 +372,14 @@ live database and supply its address. The command does not create or remove
 the clone. Keep the clone and any dump private and remove them after rehearsal.
 
 Keep PostgreSQL major-version upgrades separate from Mash binary updates.
+On Linux, the native owner keeps waiting if PostgreSQL's shutdown checkpoint
+outlasts the command's observation deadline; it never kills PostgreSQL for
+that timeout. The generated systemd unit also disables SIGKILL escalation.
+A timed-out stop is a failed deployment gate, not permission to replace the
+binary or start another database owner. Inspect the owner and PostgreSQL logs
+and let the existing shutdown finish. A start that finds the old PostgreSQL
+still shutting down refuses to launch a replacement.
+
 Retain the previous backup and migration logs until the new service passes
 authenticated history, search and analytical queries. Once a new binary has
 accepted writes, recover the service forward using the retained state.

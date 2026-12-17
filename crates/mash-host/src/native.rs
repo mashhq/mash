@@ -14,6 +14,7 @@ use std::time::{Duration, Instant};
 mod children;
 mod cluster;
 mod database;
+mod deployment;
 mod entry;
 mod insights;
 mod install;

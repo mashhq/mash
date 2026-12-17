@@ -1,14 +1,19 @@
-//! The owner process's entry: `mash __service-owner DIRECTORY`.
+//! Internal native-service process entries: the long-running owner and the
+//! fleet's bounded candidate database preflight.
 use super::layout::Layout;
 use crate::AppError;
 use crate::Host;
 use std::path::Path;
 
-/// Runs the owner when the process arguments ask for one. `None` means the
-/// arguments are an ordinary command line.
+/// Dispatch an internal native-service operation. `None` means the arguments
+/// are an ordinary command line.
 pub fn entry(args: impl IntoIterator<Item = std::ffi::OsString>) -> Option<i32> {
     let mut args = args.into_iter().skip(1);
-    if args.next()? != super::ARGUMENT {
+    let command = args.next()?;
+    if command == super::deployment::ARGUMENT {
+        return Some(super::deployment::entry(&args.collect::<Vec<_>>()));
+    }
+    if command != super::ARGUMENT {
         return None;
     }
     let directory = std::path::PathBuf::from(args.next()?);

@@ -4,6 +4,7 @@
 //! is `mash_history::store`; the HTTP service over them is `mash-server`.
 pub mod admin;
 pub mod configuration;
+pub mod deployment;
 pub mod enrollment;
 pub mod events;
 pub mod report;

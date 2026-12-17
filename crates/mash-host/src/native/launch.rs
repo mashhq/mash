@@ -156,7 +156,7 @@ pub(super) fn definition(
                  [Service]\nType=simple\n\
                  ExecStart=\"{}\" {ARGUMENT} \"{}\"\n\
                  Restart=on-failure\nRestartSec=5\n\
-                 KillMode=mixed\nTimeoutStopSec={stop}\n\n\
+                 KillMode=mixed\nSendSIGKILL=no\nTimeoutStopSec={stop}\n\n\
                  [Install]\nWantedBy=default.target\n",
                 escape(&program_text),
                 escape(&directory),

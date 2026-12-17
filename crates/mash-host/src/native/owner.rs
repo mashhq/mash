@@ -113,18 +113,34 @@ fn spawn(
         .spawn()
 }
 
-/// Ask a program to stop and wait for it, ending it if it does not.
+/// Ask a program to stop. PostgreSQL may still be checkpointing after the
+/// command's observation bound: retain ownership and wait, never kill it.
 async fn stop(process: &mut tokio::process::Child, launch: &Launch) {
     if let Some(pid) = process.id() {
         let _ = daemon::signal(pid, launch.stop);
     }
-    if super::shutdown::waiting(
+    let waited = super::shutdown::waiting(
         tokio::time::timeout(launch.grace, process.wait()),
         launch.child.name(),
     )
-    .await
-    .is_err()
-    {
+    .await;
+    if !matches!(waited, Ok(Ok(_))) {
+        if launch.child == Child::Postgres {
+            eprintln!(
+                "mash service: PostgreSQL is still shutting down; leaving it alive and waiting for its checkpoint"
+            );
+            loop {
+                match super::shutdown::waiting(process.wait(), launch.child.name()).await {
+                    Ok(_) => return,
+                    Err(error) => {
+                        eprintln!(
+                            "mash service: PostgreSQL exit is unconfirmed ({error}); retaining ownership"
+                        );
+                        tokio::time::sleep(Duration::from_secs(1)).await;
+                    }
+                }
+            }
+        }
         eprintln!(
             "mash service: {} did not stop in {} s and was ended",
             launch.child.name(),
@@ -282,7 +298,7 @@ fn answers(port: u16) -> bool {
 /// Stop programs an owner that was killed left running: they hold the ports
 /// and the data this owner's programs need. One counts as left over only
 /// when the process the last owner recorded is alive and its port answers.
-async fn stop_leftovers(plan: &Plan, previous: Option<&State>) {
+async fn stop_leftovers(plan: &Plan, previous: Option<&State>) -> Result<(), AppError> {
     for launch in plan.launches.iter().rev() {
         let recorded = if launch.child == Child::Postgres {
             // PostgreSQL records itself in its data directory.
@@ -305,12 +321,18 @@ async fn stop_leftovers(plan: &Plan, previous: Option<&State>) {
         let asked = Instant::now();
         while daemon::alive(pid) {
             if asked.elapsed() > launch.grace {
+                if launch.child == Child::Postgres {
+                    return Err(AppError::shared(
+                        "PostgreSQL from the earlier owner is still shutting down. It was left alive to finish its checkpoint; no replacement was started.",
+                    ));
+                }
                 let _ = daemon::signal(pid, Signal::Kill);
                 break;
             }
             tokio::time::sleep(Duration::from_millis(100)).await;
         }
     }
+    Ok(())
 }
 
 fn set_aside_large_logs(layout: &Layout) {
@@ -341,7 +363,7 @@ pub(super) async fn run(
         )));
     };
     let previous = State::read(&plan.layout);
-    stop_leftovers(&plan, previous.as_ref()).await;
+    stop_leftovers(&plan, previous.as_ref()).await?;
     set_aside_large_logs(&plan.layout);
     let children: Vec<Child> = plan.launches.iter().map(|launch| launch.child).collect();
     let state = State::new(&plan.version, plan.ports, &children);
