@@ -46,6 +46,8 @@ export default defineConfig({
   retries: 0,
   forbidOnly: true,
   expect: {
+    // Tall pages with WebGL maps need time for two final frames under parallel load.
+    timeout: 15_000,
     toHaveScreenshot: {
       animations: "disabled",
       caret: "hide",
