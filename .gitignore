@@ -27,6 +27,9 @@
 .beads-credential-key
 node_modules/
 
+# Imports create these during validation; they are not source inputs.
+__pycache__/
+
 # Playwright's output, wherever a run puts it (a spec run from the root, an
 # HTML or blob reporter chosen on the command line). An untracked directory
 # would make `tools/worktree.sh done` refuse the worktree. The visual checks'
