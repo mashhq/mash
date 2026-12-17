@@ -8,6 +8,10 @@ use super::{ApiError, App, Identity};
 #[cfg(test)]
 #[path = "insights/analysis/topics/mod.rs"]
 mod numerical;
+// WIP only: the typed analysis dispatcher will own the result pipeline.
+#[cfg(test)]
+#[path = "insights/analysis/qualification.rs"]
+mod qualification;
 use axum::{
     extract::{Extension, Request, State},
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
