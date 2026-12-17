@@ -1,9 +1,10 @@
 //! Mixed native/custom histories at the two served protocol boundaries.
 use super::*;
+use mash_model::service_protocol::{OLDEST_CLIENT, PROTOCOL};
 
 async fn post(
     fixture: &Fixture,
-    version: u16,
+    version: u32,
     path: &str,
     body: &impl serde::Serialize,
 ) -> reqwest::Response {
@@ -26,20 +27,26 @@ pub(super) async fn verify(fixture: &Fixture, source: &Path) {
     };
     let query =
         serde_json::json!({"query": "Hello", "intent": "exact-mention", "match_mode": "strict"});
-    // Protocol 3 is outside this service's window. Protocol 4 already knows
-    // custom agents, so both served protocols receive the mixed history.
+    // Both served protocols know custom agents. Exercise the current window
+    // and its immediate predecessor when the protocol advances.
+    let unsupported = OLDEST_CLIENT - 1;
     for (path, body) in [
         ("chats", serde_json::to_value(&request).unwrap()),
         ("search", query.clone()),
         ("analytics/source", serde_json::json!({})),
     ] {
-        let old = post(fixture, 3, path, &body).await;
+        let old = post(fixture, unsupported, path, &body).await;
         assert!(!old.status().is_success());
         let error: mash_model::AppError = old.json().await.unwrap();
         assert_eq!(error.error.kind, mash_model::ErrorKind::SchemaIncompatible);
-        assert!(error.error.message.contains("protocol 3"));
+        assert!(
+            error
+                .error
+                .message
+                .contains(&format!("protocol {unsupported}"))
+        );
     }
-    for version in [4, 5] {
+    for version in OLDEST_CLIENT..=PROTOCOL {
         let response = post(fixture, version, "chats", &request).await;
         let status = response.status();
         let body = response.text().await.unwrap();
