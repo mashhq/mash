@@ -1,5 +1,6 @@
 //! Cyclic coordinate descent for the genuine Frobenius NMF pipeline.
 //! Update order/stopping follow sklearn1.9.1 `_nmf.py` and `_cdnmf_fast.pyx` (BSD-3-Clause).
+//! Retained upstream notices: `../THIRD_PARTY_NOTICES.txt`.
 use super::matrix::{Csr, Dense, gram};
 use super::{Error, Result, Work};
 

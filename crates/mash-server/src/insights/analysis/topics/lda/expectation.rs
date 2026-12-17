@@ -1,5 +1,6 @@
 //! sklearn1.9.1's positive-argument AS103 digamma approximation (BSD-3-Clause).
 //! Match its concrete approximation instead of substituting a special-function backend.
+//! Retained upstream notices: `../../THIRD_PARTY_NOTICES.txt`.
 use super::super::{Error, Result, Work, matrix::Dense};
 
 #[expect(
