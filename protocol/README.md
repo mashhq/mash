@@ -1010,6 +1010,41 @@ replacement contracts remain explicit in the current suite.
 | `PublishFairness` | `MutationAdmission` covers FIFO admission, bounded capacity and worker ownership after disconnect. |
 | `SharedViews` | Renamed `ServiceViews`, with PostgreSQL source mappings and explicit lost-deletion coverage. |
 
+## Known-flake queue retry
+
+`QueueFlakeRetry` bounds two concurrent waiters and one change between two
+source heads for one PR.
+`Observe` represents the authenticated queue/source snapshot in
+`tools/merge-queue.sh::command_wait` and the complete failed-check, job, run,
+step and log classification in `tools/queue_flake_retry.py`. `known` abstracts
+those checks; it does not establish that a text signature is transient.
+`Claim` is the atomic receipt-directory creation after source revalidation.
+The directory and decision are synced before `StartRecord` invokes Beads.
+Crashing before that sync can only lose an unused claim; the model collapses
+those writes into the successful `Claim` boundary, without granting liveness.
+`BeadsCommit` and `Acknowledge` are separate: an ambiguous reply can leave an
+actual note without permitting an enqueue. `Acknowledge` includes the synced
+recorded marker, which must precede the mutation. `Crash` also covers a failed note
+write, interruption before the recorded marker, and a lost enqueue reply.
+Every later invocation still finds the claim and refuses its source's retry.
+
+`Enqueue` represents the single guarded `enqueuePullRequest` mutation in
+`enter`, with GitHub enforcing `expectedHeadOid` at acceptance. Its historical
+event records the accepted source, whether classified evidence was known,
+and whether Beads had committed. A source change after acceptance is allowed;
+the old failure cannot authorize acceptance for that changed source. Queue
+execution, CI correctness and merging are external and add no delivery or
+liveness guarantee. The model assumes atomic directory creation, retention
+after the successful sync boundary, and truthful authenticated GitHub replies;
+it does not prove filesystem power-loss behavior or Beads implementation.
+
+The five mutations remove exclusive claiming, lose a claim on crash, admit
+unknown evidence, enqueue before recording, or omit the source guard. They
+must violate their specifically named invariants. Python tests cover the
+corresponding command/receipt boundaries and uncertain Beads outcomes; TLC
+checks only the bounded interleavings. A failed operation may consume the
+retry without ever enqueueing, intentionally.
+
 ## Maintaining the models
 
 Match actions to actual transaction, lock and awaited I/O boundaries. Document
