@@ -194,7 +194,7 @@ fn accumulate<'a>(
         }
         for (member, weight) in view.units.iter().zip(weights) {
             work.check()?;
-            if !weight.is_finite() || *weight < 0.0 {
+            if !weight.is_finite() {
                 return Err(Error::Invalid("invalid timeline weight"));
             }
             let mut selected = BTreeSet::new();
