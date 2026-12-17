@@ -82,3 +82,60 @@ fn read_chats_reads_a_fixed_number_of_chats_and_a_search_reads_wider() {
     };
     assert!(super::pool::chats_read(&search) > 12);
 }
+
+#[tokio::test]
+async fn failed_search_is_not_an_empty_question_reading_pool() {
+    use super::super::{plan::Method, run::Run};
+    use axum::{Json, Router, routing::post};
+    use serde_json::json;
+
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let paths = crate::core::service_tests::paths(directory.path(), listener.local_addr().unwrap());
+    let configuration = crate::config::load(paths.config.as_deref()).unwrap();
+    let app = Router::new().route(
+        "/v1/analytics/query",
+        post(|| async {
+            Json(json!({
+                "columns":[], "rows":[], "truncated":false, "warnings":[],
+                "provenance":{
+                    "source_revision":"fixture", "sources":[], "sql":"", "parameters":{},
+                    "executed_at":"now", "scope":null, "excluded_undated_messages":0
+                }
+            }))
+        }),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    for method in [
+        Method::ReadChats {
+            chats_from: None,
+            chats: 12,
+        },
+        Method::ReadSearch {
+            words: vec!["host".into()],
+            facets: Vec::new(),
+            chats_from: None,
+            focus: "the host".into(),
+            sample: false,
+        },
+    ] {
+        let mut run = Run::new(
+            &configuration,
+            None,
+            crate::analytics::QueryScope::default(),
+            "UTC".into(),
+        );
+        // An invalid query fails before inference, without depending on
+        // installed models or an external search service.
+        let result = super::pool::build(&mut run, "", &[], &method, None).await;
+        let Err(error) = result else {
+            panic!("a search failure was returned as an empty candidate pool");
+        };
+        assert!(
+            error.error.message.contains("query"),
+            "{}",
+            error.error.message
+        );
+    }
+    server.abort();
+}

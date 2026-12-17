@@ -106,9 +106,9 @@ pub(in crate::core::questions) async fn build(
             .chain(subqueries.iter().map(String::as_str))
             .collect();
         for query in queries {
-            let hits = Box::pin(searched(run, query, &sources))
-                .await
-                .unwrap_or_default();
+            // A failed search is not evidence that the history has no
+            // matching chats. Let the step report the search's failure.
+            let hits = Box::pin(searched(run, query, &sources)).await?;
             lists.push(("search".into(), hits));
         }
         if let Method::ReadSearch { words, facets, .. } = method {

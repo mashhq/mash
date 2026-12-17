@@ -107,6 +107,8 @@ notes**, **Read raw chats: 18 of 230 chapters**), marks a count that stands
 in for what you asked (time running test commands for time spent on tests) as
 **a proxy**, says how many of the period's chats have notes and what the model
 requests cost. **How this was answered** lists the steps.
+If search fails while finding chats to read, the reading step shows the
+failure and its reason. Resolve the search problem before asking again.
 
 Every answer a model helps with also shows its estimate: once the steps that
 need no model have run, Mash prices the rest from what they found (planning,
