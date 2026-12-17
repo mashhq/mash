@@ -626,8 +626,10 @@ SIGKILL escalation. SIGINT preserves old binaries that only understood that
 signal. New watchers register both SIGINT and SIGTERM in
 `mash-model::platform::shutdown::ShutdownSignal` before admitting work;
 `cli/cli/watch.rs` forwards either into the watch channel. `Finish` maps to the
-awaited pass in `app/watch.rs::run_with_intervals`, which returns before its
-leadership lease is released. `Deadline` is the bounded controller timeout
+acknowledged supervisor stop after the awaited pass in
+`app/watch.rs::run_with_intervals` finishes and its leadership lease is released.
+A pass ending alone does not permit the controller to advance while the
+supervised process remains alive. `Deadline` is the bounded controller timeout
 of its systemctl client. The supervised pass may finish later, but that
 uncertain rollout never checkpoints or stops the old service automatically.
 `Rollout::units` accepts only exact active and inactive states. In particular,
