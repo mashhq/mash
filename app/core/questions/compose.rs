@@ -374,11 +374,14 @@ pub(super) async fn write(
         // stand without a written answer.
         return Ok(Vec::new());
     }
-    let reserved = tokens(input.len() + OVERHEAD, REPLY) * 2;
-    if !run.purse.reserve(Phase::Reduce, reserved) {
-        return Err(AppError::configuration(
-            "The answer would pass the approved budget; nothing more was sent.",
-        ));
+    let over_budget = || {
+        AppError::configuration("The answer would pass the approved budget; nothing more was sent.")
+    };
+    if !run
+        .purse
+        .has_room(Phase::Reduce, tokens(input.len() + OVERHEAD, REPLY) * 2)
+    {
+        return Err(over_budget());
     }
     let limits = crate::model::Limits {
         max_tokens: REPLY,
@@ -393,17 +396,14 @@ pub(super) async fn write(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft| check(draft, question, steps),
-        None,
+        Some(run.purse.meter(Phase::Reduce)),
     )
     .await;
     let written = match written {
         Ok(written) => written,
-        Err(failed) => {
-            run.purse.settle(Phase::Reduce, reserved, None, None, 1);
-            return Err(failed.error);
-        }
+        Err(failed) if super::purse::unsent(&failed) => return Err(over_budget()),
+        Err(failed) => return Err(failed.error),
     };
-    run.purse.settle_written(Phase::Reduce, reserved, &written);
     let (parts, unrecorded) = written.outcome.map_err(AppError::configuration)?;
     ran.unrecorded.extend(unrecorded);
     Ok(parts)

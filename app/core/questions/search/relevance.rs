@@ -64,8 +64,7 @@ pub(super) async fn test(
     let Some(model) = run.model else {
         return Ok(None);
     };
-    let reserved = price(batch.len());
-    if !run.purse.reserve(Phase::Test, reserved) {
+    if !run.purse.has_room(Phase::Test, price(batch.len())) {
         return Ok(None);
     }
     let shown = Shown {
@@ -91,17 +90,14 @@ pub(super) async fn test(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft: Draft| check(draft, &texts),
-        None,
+        Some(run.purse.meter(Phase::Test)),
     )
     .await;
     let written = match written {
         Ok(written) => written,
-        Err(failed) => {
-            run.purse.settle(Phase::Test, reserved, None, None, 1);
-            return Err(failed.error);
-        }
+        Err(failed) if super::super::purse::unsent(&failed) => return Ok(None),
+        Err(failed) => return Err(failed.error),
     };
-    run.purse.settle_written(Phase::Test, reserved, &written);
     Ok(Some(
         written.outcome.unwrap_or_else(|_| vec![false; batch.len()]),
     ))

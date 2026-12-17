@@ -26,6 +26,8 @@ pub(in crate::insights) enum Mode {
     TruncatedSummary,
     StillTruncatedSummary,
     CompleteAtLimit,
+    /// The first draft calls the person "she"; the correction does not.
+    Gendered,
 }
 
 #[derive(Clone)]
@@ -93,6 +95,9 @@ async fn answer(
                         .to_string()
                 } else if matches!(server.mode, Mode::Corrects) && number == 1 {
                     "not JSON".into()
+                } else if matches!(server.mode, Mode::Gendered) && number == 1 {
+                    json!({"kind":"summary","headline":"Your work","summary":"She focused on the export."})
+                        .to_string()
                 } else {
                     json!({"kind":"summary","headline":"Your work","summary":"You focused."})
                         .to_string()
@@ -221,6 +226,7 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
         (Mode::TruncatedSummary, true, 2, 1),
         (Mode::StillTruncatedSummary, false, 2, 0),
         (Mode::CompleteAtLimit, true, 1, 1),
+        (Mode::Gendered, true, 2, 1),
         (Mode::Rejects, false, 2, 2),
         (Mode::Changed, false, 1, 1),
         (Mode::Fails, false, 1, 0),
@@ -256,6 +262,13 @@ async fn section_writer_corrects_once_and_never_retries_service_or_evidence_fail
         );
         for (_, request) in calls {
             assert_eq!(request["response_format"]["json_schema"]["strict"], true);
+            // The rule as it reads inside the request's JSON.
+            let rule = Value::from(mash_app::shared::protocol::wording::RULE).to_string();
+            assert!(
+                request["messages"][0]
+                    .to_string()
+                    .contains(rule.trim_matches('"'))
+            );
             assert_eq!(request["tools"].as_array().unwrap().len(), 1);
             assert!(request.get("provider").is_none());
             assert_eq!(

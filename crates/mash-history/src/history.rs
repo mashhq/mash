@@ -29,7 +29,7 @@ mod ingestion;
 mod interpretation;
 mod locks;
 mod model_requests;
-pub use model_requests::ModelRequest;
+pub use model_requests::{ModelRequest, ModelSpend};
 mod projects;
 mod reading;
 mod records;

@@ -44,7 +44,8 @@ async fn upstream(seen: Seen) -> (String, tokio::task::JoinHandle<()>) {
                 let streams = body["stream"] == true;
                 record.lock().unwrap().push((bearer(&headers), body));
                 async move {
-                    let usage = json!({"prompt_tokens": 100, "completion_tokens": 20, "cost": 0.001});
+                    let usage = json!({"prompt_tokens": 100, "completion_tokens": 20, "cost": 0.001,
+                        "prompt_tokens_details": {"cached_tokens": 40}});
                     if streams {
                         let delta = json!({"choices": [{"delta": {"content": "It uses port 8080."}}]});
                         let last = json!({"choices": [{"delta": {}, "finish_reason": "stop"}], "usage": usage});
@@ -116,6 +117,7 @@ async fn http_assistant_forwards_with_the_services_key_and_holds_the_groups_mont
     assert_eq!(offered.dialect, Some(Dialect::Openai));
     let month = offered.month.unwrap();
     assert_eq!((month.input_tokens, month.output_tokens), (0, 0));
+    assert_eq!(month.cached_input_tokens, Some(0));
     assert_eq!(month.token_limit, Some(10_000));
 
     // The listing passes through.
@@ -137,6 +139,8 @@ async fn http_assistant_forwards_with_the_services_key_and_holds_the_groups_mont
     assert!(streamed.contains("It uses port 8080.") && streamed.ends_with("data: [DONE]\n\n"));
     let month = status(&service, FIRST).await.month.unwrap();
     assert_eq!((month.input_tokens, month.output_tokens), (200, 40));
+    // What the model service read from its prompt cache is reported too.
+    assert_eq!(month.cached_input_tokens, Some(80));
     assert!((month.cost_usd.unwrap() - 0.002).abs() < 1e-9);
     assert!(!month.cost_estimated);
 

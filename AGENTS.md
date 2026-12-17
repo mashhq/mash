@@ -425,7 +425,12 @@ input, untrusted output that is schema-validated and citation-checked, and
 no tool that writes, runs commands, reads files or reaches the network.
 What every kind of model work spends is estimated, reserved before each
 request, capped and counted by one module, `crates/mash-llm/src/spend.rs`; do not add
-another estimator, price cache or limit check. Mashy, report sections and
+another estimator, price cache or limit check. Work sent in more than one
+request holds each on a `spend::Meter` (an annotation run; a question's
+ladder, one meter per phase). Every prompt that writes prose about the
+person (Summarize and annotation, topic names, a reflection's sections)
+states `protocol::wording::RULE`, and that prose, never a quote copied from
+a chat, is checked with `wording::gendered` before it is kept. Mashy, report sections and
 the monthly reflection, interpret and the question ladder keep their
 orchestration in the dashboard (or the asking client) but send each request
 through the service's assistant gateway (`/v1/assistant/{dialect}/chat/completions`,

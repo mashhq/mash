@@ -108,6 +108,24 @@ pub fn check_names<'a>(
     problems
 }
 
+/// Every place a summary and its chapter names state anyone's gender, named
+/// as [`check_names`] names them: the rule every Summarize prompt states.
+pub fn check_wording<'a>(
+    summary: &str,
+    names: impl IntoIterator<Item = (usize, &'a str, &'a str)>,
+) -> Vec<String> {
+    let gendered = super::super::wording::gendered;
+    let mut problems: Vec<String> = gendered("summary", summary).into_iter().collect();
+    for (number, title, description) in names {
+        problems.extend(gendered(&format!("chapters[{number}].title"), title));
+        problems.extend(gendered(
+            &format!("chapters[{number}].description"),
+            description,
+        ));
+    }
+    problems
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -139,6 +157,16 @@ mod tests {
         assert_eq!(found.len(), 2, "{found:?}");
         assert!(found[0].starts_with("summary:"));
         assert!(found[1].starts_with("chapters[2].description:"));
+    }
+
+    #[test]
+    fn names_that_state_a_gender_are_named() {
+        let found = check_wording(
+            "The person asked for the export.",
+            [(1, "Fixing her sidebar", "The agent fixed the sidebar.")],
+        );
+        assert_eq!(found.len(), 1, "{found:?}");
+        assert!(found[0].starts_with("chapters[1].title:"));
     }
 
     #[test]

@@ -102,6 +102,10 @@ pub struct AssistantStatus {
 #[derive(Debug, Clone, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
 pub struct AssistantSpend {
     pub input_tokens: u64,
+    /// Of `input_tokens`, those the model service read from its prompt
+    /// cache, as it reported them. Absent from services before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cached_input_tokens: Option<u64>,
     pub output_tokens: u64,
     /// Dollars: charged where the service reported it, else estimated from
     /// its listed prices.

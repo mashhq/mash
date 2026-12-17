@@ -9,7 +9,7 @@ use crate::AppError;
 use crate::history::{KeptNames, StoredNames};
 use crate::shared::protocol::annotations::{ChapterNote, SummarySentence};
 use crate::shared::protocol::chapters::{
-    ChapterNames, Chapters, ChatChapters, check_names, outline_digest,
+    ChapterNames, Chapters, ChatChapters, check_names, check_wording, outline_digest,
 };
 
 const CHANGED: &str = "The chat changed while Mashy wrote its summary, so nothing was kept. Press Summarize again to write it for the chat as it is now.";
@@ -70,13 +70,14 @@ impl Store {
         if !matches {
             return Err(AppError::conflict(CHANGED));
         }
-        let problems =
-            check_names(
-                &input.summary,
+        let named =
+            || {
                 input.chapters.iter().enumerate().map(|(index, name)| {
                     (index + 1, name.title.as_str(), name.description.as_str())
-                }),
-            );
+                })
+            };
+        let mut problems = check_names(&input.summary, named());
+        problems.extend(check_wording(&input.summary, named()));
         if !problems.is_empty() {
             return Err(AppError::usage(format!(
                 "invalid chapter names: {}",

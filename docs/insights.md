@@ -238,7 +238,9 @@ chats. Mash checks the writeup before keeping it: every quote must be the
 exact words of a message from that month, every topic must name the
 month's own chats, and together the topics must hold all but a tenth of the
 month's chats (Mashy places each chat in one or two topics by number, so none
-is lost copying long lists). A section that fails validation goes back to Mashy
+is lost copying long lists), and Mashy's own prose calls you "the person"
+(they, them), never he or she; quotes are your own words and are not
+checked for it. A section that fails validation goes back to Mashy
 once, with the failing fields named. If it fails again, that section is not
 saved and the page says why. Successful sections stay. Use **Retry this section**
 to ask again; opening or refreshing the report never retries a failed section.

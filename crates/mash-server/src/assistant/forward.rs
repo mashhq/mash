@@ -122,7 +122,12 @@ pub(crate) async fn completions(
     .map_err(|_| AppError::usage("the assistant request exceeds 2 MiB or could not be read"))?;
     let completion = Completion::checked(&body, &service.config)?;
     let tokens = estimate(body.len(), completion.reply_tokens());
-    let spent = app.store.history().model_spend(&identity.group_id).await?;
+    let spent = app
+        .store
+        .history()
+        .model_spend(&identity.group_id)
+        .await?
+        .totals;
     let pricing = match service.limits.monthly_cost_limit_usd {
         Some(_) => {
             mash_llm::pricing::cached(&service.config.base_url, &service.token, &completion.model)

@@ -3,7 +3,8 @@ use serde::{Deserialize, Serialize};
 
 mod names;
 pub use names::{
-    ChapterName, ChapterNames, DESCRIPTION, SUMMARY, TITLE, check_names, check_text, outline_digest,
+    ChapterName, ChapterNames, DESCRIPTION, SUMMARY, TITLE, check_names, check_text, check_wording,
+    outline_digest,
 };
 
 /// Ask for one chat's chapters.

@@ -40,13 +40,13 @@ async fn postgres_history_model_requests_add_up_by_group_and_go_with_their_machi
         }
         assert_eq!(
             store.model_spend("spend").await.unwrap(),
-            RunTotals::default()
+            ModelSpend::default()
         );
         store
             .record_model_request(&first, &request(100, 20, Some(0.25)))
             .await
             .unwrap();
-        let charged = store.model_spend("spend").await.unwrap();
+        let charged = store.model_spend("spend").await.unwrap().totals;
         assert_eq!((charged.input_tokens, charged.output_tokens), (100, 20));
         assert_eq!(charged.cost_usd, Some(0.25));
         assert!(!charged.cost_estimated);
@@ -58,7 +58,9 @@ async fn postgres_history_model_requests_add_up_by_group_and_go_with_their_machi
             .record_model_request(&other, &request(9_000, 9_000, None))
             .await
             .unwrap();
-        let month = store.model_spend("spend").await.unwrap();
+        let spend = store.model_spend("spend").await.unwrap();
+        assert_eq!(spend.cached_input_tokens, 200);
+        let month = spend.totals;
         assert_eq!((month.input_tokens, month.output_tokens), (400, 100));
         assert_eq!(month.cost_usd, Some(0.75));
         assert!(month.cost_estimated);
@@ -84,10 +86,15 @@ async fn postgres_history_model_requests_add_up_by_group_and_go_with_their_machi
         .unwrap();
         assert_eq!(stored, 10);
         store.retire(&second).await.unwrap();
-        let left = store.model_spend("spend").await.unwrap();
+        let left = store.model_spend("spend").await.unwrap().totals;
         assert_eq!((left.input_tokens, left.output_tokens), (100, 20));
         assert_eq!(
-            store.model_spend("elsewhere").await.unwrap().input_tokens,
+            store
+                .model_spend("elsewhere")
+                .await
+                .unwrap()
+                .totals
+                .input_tokens,
             9_000
         );
         store.pool.close().await;

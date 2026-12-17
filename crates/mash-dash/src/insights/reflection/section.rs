@@ -1,6 +1,7 @@
 //! One independently validated written section of a scoped report.
 use super::{areas, topics};
 use mash_app::core::insights::{document_sections, reflection};
+use mash_app::shared::protocol::wording;
 use serde::Deserialize;
 mod conversation;
 mod scoring;
@@ -58,7 +59,7 @@ impl Draft {
         context: &reflection::Context,
     ) -> Result<document_sections::Draft, String> {
         use document_sections::Draft as Saved;
-        Ok(match self {
+        let saved = match self {
             Self::Summary { headline, summary } => {
                 // Strict model decoding can stop at the schema's character
                 // limit in the middle of a word while reporting success.
@@ -97,6 +98,16 @@ impl Draft {
                 time_pattern,
                 time_pattern_icon,
             },
-        })
+        };
+        let gendered: Vec<String> = saved
+            .prose()
+            .iter()
+            .filter_map(|(field, text)| wording::gendered(field, text))
+            .collect();
+        if gendered.is_empty() {
+            Ok(saved)
+        } else {
+            Err(gendered.join("\n"))
+        }
     }
 }

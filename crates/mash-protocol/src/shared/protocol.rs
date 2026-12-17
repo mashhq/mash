@@ -8,6 +8,7 @@ pub mod graph;
 pub mod questions;
 pub mod references;
 pub mod topics;
+pub mod wording;
 
 pub use crate::views::retrieval::Candidates;
 pub use crate::views::retrieval::Search;

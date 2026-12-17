@@ -54,6 +54,91 @@ impl Draft {
             Self::TimePattern { .. } => Kind::TimePattern,
         }
     }
+
+    /// The prose Mashy wrote in this section, each named by its field:
+    /// never the quotes it copied from chats, which are their own words.
+    pub fn prose(&self) -> Vec<(String, String)> {
+        let mut prose = Vec::new();
+        let mut add = |field: String, text: &str| prose.push((field, text.to_owned()));
+        match self {
+            Self::Summary { headline, summary } => {
+                add("headline".into(), headline);
+                add("summary".into(), summary);
+            }
+            Self::Topics { topics } => {
+                for (index, topic) in topics.iter().enumerate() {
+                    add(format!("topics[{index}].name"), &topic.name);
+                    add(format!("topics[{index}].description"), &topic.description);
+                }
+            }
+            Self::Priorities { .. } => {}
+            Self::Observations { observations } => {
+                observed(&mut add, "observations", observations);
+            }
+            Self::Projects { projects } => {
+                for (index, project) in projects.iter().enumerate() {
+                    observed(
+                        &mut add,
+                        &format!("projects[{index}].tendencies"),
+                        &project.tendencies,
+                    );
+                }
+            }
+            Self::Friction { frictions } => {
+                for (index, friction) in frictions.iter().enumerate() {
+                    let field = format!("frictions[{index}]");
+                    add(format!("{field}.title"), &friction.title);
+                    add(format!("{field}.detail"), &friction.detail);
+                    add(format!("{field}.fix.title"), &friction.fix.title);
+                    add(format!("{field}.fix.detail"), &friction.fix.detail);
+                    for (action, done) in friction.fix.actions.iter().enumerate() {
+                        if let reflection::Action::Memory { statement } = done {
+                            add(
+                                format!("{field}.fix.actions[{action}].statement"),
+                                statement,
+                            );
+                        }
+                    }
+                }
+            }
+            Self::Automations { automations } => {
+                for (index, automation) in automations.iter().enumerate() {
+                    let field = format!("automations[{index}]");
+                    add(format!("{field}.instruction"), &automation.instruction);
+                    add(
+                        format!("{field}.automation.title"),
+                        &automation.automation.title,
+                    );
+                    add(
+                        format!("{field}.automation.detail"),
+                        &automation.automation.detail,
+                    );
+                }
+            }
+            Self::Questions { questions } => {
+                for (index, question) in questions.iter().enumerate() {
+                    add(format!("questions[{index}].text"), &question.text);
+                }
+            }
+            Self::TimePattern { time_pattern, .. } => {
+                if let Some(time_pattern) = time_pattern {
+                    add("time_pattern".into(), time_pattern);
+                }
+            }
+        }
+        prose
+    }
+}
+
+fn observed(
+    add: &mut impl FnMut(String, &str),
+    field: &str,
+    observations: &[reflection::Observation],
+) {
+    for (index, observation) in observations.iter().enumerate() {
+        add(format!("{field}[{index}].title"), &observation.title);
+        add(format!("{field}[{index}].detail"), &observation.detail);
+    }
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

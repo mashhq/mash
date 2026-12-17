@@ -98,52 +98,7 @@ pub(crate) fn not_english(field: &str, text: &str) -> Option<String> {
     })
 }
 
-/// Words that say or imply a person's gender.
-const GENDERED: &[&str] = &[
-    "he",
-    "she",
-    "him",
-    "her",
-    "his",
-    "hers",
-    "himself",
-    "herself",
-    "man",
-    "woman",
-    "men",
-    "women",
-    "guy",
-    "girl",
-    "boy",
-    "lady",
-    "gentleman",
-    "mr",
-    "mrs",
-    "ms",
-];
-
-/// What is wrong with text that calls someone he or she, a man or a woman:
-/// the chats never say who the person is, so it is invented. A man page is
-/// a manual.
-pub(crate) fn gendered(field: &str, text: &str) -> Option<String> {
-    let words: Vec<String> = text
-        .split(|c: char| !c.is_alphanumeric())
-        .filter(|word| !word.is_empty())
-        .map(str::to_lowercase)
-        .collect();
-    let found = words.iter().enumerate().any(|(at, word)| {
-        GENDERED.contains(&word.as_str())
-            && !(word == "man"
-                && words
-                    .get(at + 1)
-                    .is_some_and(|next| next.starts_with("page")))
-    });
-    found.then(|| {
-        format!(
-            "{field}: call the person \"the person\" (they, them); never state or imply anyone's gender, age or other personal attributes."
-        )
-    })
-}
+pub(crate) use mash_protocol::shared::protocol::wording::gendered;
 
 /// Words no sentence ends with: a sentence stopping on one was cut off.
 /// Prepositions and pronouns are left out, as a sentence may end on them
@@ -247,13 +202,11 @@ mod tests {
     }
 
     #[test]
-    fn a_persons_gender_is_named_and_a_man_page_is_not() {
-        assert!(gendered("summary[0].statement", "She asked for the export.").is_some());
-        assert!(gendered("f", "The person said his build failed.").is_some());
-        assert!(gendered("f", "A woman asked the agent to fix the sidebar.").is_some());
-        assert_eq!(gendered("f", "The person asked them to fix it."), None);
-        assert_eq!(gendered("f", "The agent read the git man page."), None);
-        assert_eq!(gendered("f", "The theme reads the shell output."), None);
+    fn every_prompt_that_writes_about_the_person_states_the_one_rule() {
+        use mash_protocol::shared::protocol::wording::RULE;
+        assert!(super::super::chat::INSTRUCTIONS.ends_with(RULE));
+        assert!(super::super::chapter::INSTRUCTIONS.contains(RULE));
+        assert!(gendered("f", "She asked for the export.").is_some());
     }
 
     #[test]

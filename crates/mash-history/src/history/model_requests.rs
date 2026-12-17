@@ -23,6 +23,14 @@ pub struct ModelRequest<'a> {
     pub cost_estimated: bool,
 }
 
+/// What a group's forwarded requests spent this month.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct ModelSpend {
+    pub totals: RunTotals,
+    /// Of `totals.input_tokens`, those the service read from its prompt cache.
+    pub cached_input_tokens: u64,
+}
+
 fn signed(value: u64) -> i64 {
     i64::try_from(value).unwrap_or(i64::MAX)
 }
@@ -65,9 +73,12 @@ impl HistoryStore {
     }
 
     /// What the group's forwarded requests spent this calendar month (UTC).
-    pub async fn model_spend(&self, group: &str) -> Result<RunTotals, AppError> {
-        let (input, output, cost, estimated): (i64, i64, Option<f64>, bool) = sqlx::query_as(
-            "SELECT coalesce(sum(input_tokens),0)::bigint,coalesce(sum(output_tokens),0)::bigint,
+    pub async fn model_spend(&self, group: &str) -> Result<ModelSpend, AppError> {
+        let (input, cached, output, cost, estimated): (i64, i64, i64, Option<f64>, bool) =
+            sqlx::query_as(
+            "SELECT coalesce(sum(input_tokens),0)::bigint,
+                    coalesce(sum(cached_input_tokens),0)::bigint,
+                    coalesce(sum(output_tokens),0)::bigint,
                     sum(cost_usd),
                     coalesce(bool_or(cost_estimated) FILTER (WHERE input_tokens+output_tokens>0),false)
              FROM mash.model_requests WHERE group_id=$1
@@ -78,11 +89,14 @@ impl HistoryStore {
         .fetch_one(&self.pool)
         .await
         .map_err(database)?;
-        Ok(RunTotals {
-            input_tokens: unsigned(input),
-            output_tokens: unsigned(output),
-            cost_usd: cost,
-            cost_estimated: estimated,
+        Ok(ModelSpend {
+            totals: RunTotals {
+                input_tokens: unsigned(input),
+                output_tokens: unsigned(output),
+                cost_usd: cost,
+                cost_estimated: estimated,
+            },
+            cached_input_tokens: unsigned(cached),
         })
     }
 }

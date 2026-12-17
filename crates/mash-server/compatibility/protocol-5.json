@@ -2119,6 +2119,15 @@
       "AssistantSpend": {
         "description": "What a group's model requests spent this month, and its limits.",
         "properties": {
+          "cached_input_tokens": {
+            "description": "Of `input_tokens`, those the model service read from its prompt\ncache, as it reported them. Absent from services before it was kept.",
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
           "cost_estimated": {
             "description": "Whether any of it is an estimate.",
             "type": "boolean"

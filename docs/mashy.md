@@ -54,7 +54,8 @@ nothing is written yet: its topics, where you work well, one thing to try and
 questions to consider, each quoting your messages. It may read up to ten chats
 or searches first. If its draft doesn't pass Mash's checks it gets one
 correction; if it still fails, nothing is saved and **Try again** writes it
-anew. A month whose chats changed keeps its writeup with **Write again**.
+anew. Like every summary Mashy writes, a month calls you "the person" (they,
+them): a section that names anyone's gender is sent back for that correction. A month whose chats changed keeps its writeup with **Write again**.
 `reflection_model` in [the configuration](configuration.md#the-dashboard-assistant)
 lets a stronger model write months. [Your month](insights.md#your-month)
 
@@ -65,7 +66,9 @@ chat offers **Summarize** above **Where it moved on** in the side panel. It
 shows what annotating that one chat would send and cost; confirm, and the
 service notes each chapter and writes the chat's notes, a short summary and a
 title and one line for each of its [chapters](dashboard.md#find-and-read-a-chat),
-within your monthly limit. What passes Mash's checks is kept with the chat, so
+within your monthly limit. A summary, chapter title or line that names
+anyone's gender rather than "the person" (they, them) is sent back for
+correction. What passes Mash's checks is kept with the chat, so
 every dashboard, **Notes on this chat** and your agent's `view` show it until
 the chat changes those chapters. Without annotation, Summarize isn't offered.
 [Find and read a chat](dashboard.md#find-and-read-a-chat)

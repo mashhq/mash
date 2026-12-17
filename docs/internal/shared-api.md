@@ -429,7 +429,9 @@ Your month, interpretations, question steps) goes to the service's gateway
 service sends it on with the key of its `[assistant]` table, which only the
 service holds. `GET /v1/assistant` (`protocol::assistant::AssistantStatus`)
 says whether the caller's group may use it, with which models, reply
-allowance, reasoning effort and dialect, and the group's spend this month;
+allowance, reasoning effort and dialect, and the group's spend this month
+(input, output and, from protocol 5, `cached_input_tokens`: the input the
+model service read from its prompt cache, which older services leave out);
 the dashboard builds its `config::Assistant` from it
 (`mash_app::core::assistant::through_service`). `GET
 /v1/assistant/{dialect}/models` passes the model service's listing on, and

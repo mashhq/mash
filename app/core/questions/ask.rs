@@ -156,14 +156,14 @@ async fn carried_out(
             }
         }
     }
-    let purse = &run.purse.spend;
+    let purse = run.purse.spent();
     spend.input_tokens += purse.input_tokens;
     spend.output_tokens += purse.output_tokens;
-    spend.requests += purse.requests;
-    spend.over_estimate = purse.over_estimate;
+    spend.requests += u32::try_from(purse.requests).unwrap_or(u32::MAX);
+    spend.over_estimate = run.purse.over_estimate;
     // What the service charged where it says so, else listed prices.
     let mut spent = run.planning;
-    spent.add(run.purse.charged);
+    spent.add(purse);
     spend.cost_usd = spent.cost(pricing).0;
     answer.header = header::header(plan, &ran.steps, reading, &ran.coverage, &spend, matched);
     answer.header.estimate = ran

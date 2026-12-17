@@ -148,6 +148,29 @@ impl Meter {
         })
     }
 
+    /// Whether `request` would be admitted now, without holding it: work
+    /// that sends several requests together asks before sending the first.
+    pub fn has_room(&self, request: Worst) -> bool {
+        let tally = self.tally();
+        if tally.refused.is_some() {
+            return false;
+        }
+        let spent_tokens = tally.spent.input_tokens + tally.spent.output_tokens;
+        let spent_usd = tally.spent.cost(self.pricing).0.unwrap_or(0.0);
+        self.limits.iter().all(|limit| match *limit {
+            Limit::Tokens(limit) => {
+                spent_tokens < limit
+                    && spent_tokens
+                        .saturating_add(tally.held.tokens)
+                        .saturating_add(request.tokens)
+                        <= limit
+            }
+            Limit::Dollars(limit) => {
+                spent_usd < limit && spent_usd + tally.held.usd + request.usd <= limit
+            }
+        })
+    }
+
     /// The first request refused, once one was.
     pub fn refused(&self) -> Option<Refusal> {
         self.tally().refused
@@ -211,8 +234,12 @@ mod tests {
         let first = meter.admit(worst).unwrap();
         let second = meter.admit(worst).unwrap();
         let third = meter.admit(worst).unwrap();
-        // A fourth would hold $0.124 with the three in flight.
+        // A fourth would hold $0.124 with the three in flight; asking does
+        // not stop the work, sending does.
+        assert!(!meter.has_room(worst));
+        assert!(meter.has_room(Worst::of(100, 100, Some(PRICE))));
         let refused = meter.admit(worst).unwrap_err();
+        assert!(!meter.has_room(Worst::default()));
         assert_eq!(refused.index, 0);
         assert!((refused.held.usd - 0.093).abs() < 1e-9);
         // Once refused, the work stops: nothing more is admitted.

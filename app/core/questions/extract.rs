@@ -165,8 +165,10 @@ pub(super) async fn map(
     if !run.purse.admits(likely, false) {
         return Ok((Vec::new(), (0, 0)));
     }
-    let reserved = tokens(characters(batch), REPLY) * 2;
-    if !run.purse.reserve(phase, reserved) {
+    if !run
+        .purse
+        .has_room(phase, tokens(characters(batch), REPLY) * 2)
+    {
         return Ok((Vec::new(), (0, 0)));
     }
     let shown = Shown {
@@ -197,17 +199,14 @@ pub(super) async fn map(
         (INSTRUCTIONS, crate::model::schema::strict_for::<Draft>()),
         input,
         |draft: Draft| check(draft, batch),
-        None,
+        Some(run.purse.meter(phase)),
     )
     .await;
     let written = match written {
         Ok(written) => written,
-        Err(failed) => {
-            run.purse.settle(phase, reserved, None, None, 1);
-            return Err(failed.error);
-        }
+        Err(failed) if super::purse::unsent(&failed) => return Ok((Vec::new(), (0, 0))),
+        Err(failed) => return Err(failed.error),
     };
-    run.purse.settle_written(phase, reserved, &written);
     let used = (
         written.input_tokens.unwrap_or(0),
         written.output_tokens.unwrap_or(0),
