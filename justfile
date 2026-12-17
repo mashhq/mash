@@ -448,6 +448,11 @@ mutation-runtime:
 
 # ---- deploy -----------------------------------------------------------------
 
+# Verify deployment revision refusals without accessing a service
+[group('test')]
+deploy-revision-check:
+    bash tools/test-deploy-revision.sh
+
 # A clean tree at origin/main for deploys and releases; prints its path
 [group('deploy')]
 deploy-tree:

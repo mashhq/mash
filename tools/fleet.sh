@@ -3,7 +3,7 @@
 set -euo pipefail
 usage() {
     echo 'usage: fleet.sh OPERATION TARGET...|--all' >&2
-    echo '       fleet.sh deploy [--release vX.Y.Z | --source-build] TARGET...|--all' >&2
+    echo '       fleet.sh deploy [--commit FULL_SHA | --release vX.Y.Z | --source-build] TARGET...|--all' >&2
     exit 2
 }
 [[ $# -ge 2 ]] || usage
@@ -15,9 +15,14 @@ shift
 # always compiles.
 artifact_source=''
 release_tag=''
+requested_commit=''
 if [[ $operation == deploy ]]; then
     artifact_source=commit
     case "$1" in
+        --commit)
+            [[ $# -ge 3 && -n "$2" ]] || usage
+            requested_commit=$2
+            shift 2 ;;
         --release)
             [[ $# -ge 3 && "$2" =~ ^v[0-9][0-9A-Za-z.+-]*$ ]] || usage
             release_tag=$2 artifact_source="release:$2"
@@ -38,6 +43,9 @@ for target in "$@"; do
     [[ "$target" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]] || { echo 'Invalid target name.' >&2; exit 2; }
 done
 repository=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+if [[ -n "$requested_commit" ]]; then
+    bash "$repository/tools/deploy-revision.sh" "$repository" "$requested_commit"
+fi
 inventory=${MASH_DEPLOY_INVENTORY:-$HOME/.config/mash/dev-inventory.yml}
 logs=${MASH_DEPLOY_LOGS:-/home/james/scratch/mash-artifacts/dev-jobs}
 [[ -f "$inventory" ]] || { echo 'Set MASH_DEPLOY_INVENTORY to a private inventory.' >&2; exit 2; }

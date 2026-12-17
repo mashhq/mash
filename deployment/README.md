@@ -198,6 +198,13 @@ bash tools/fleet.sh deploy --release v0.2.5 shared-api xenia  # a published rele
 bash tools/fleet.sh deploy --source-build shared-api xenia    # always compile
 ```
 
+To pin an operational rollout, pass `deploy --commit FULL_SHA TARGET...`
+from a clean deployment checkout at that exact commit. The launcher rejects
+short or unknown SHAs, commits absent from the fetched `origin/main` history,
+and mismatched or dirty checkouts before accessing the inventory or looking
+for artifacts. It never switches or cleans your checkout. Fetch and prepare
+the deployment checkout first; older landed commits can be selected for rollback.
+
 - **A commit on main.** The `Dev artifacts` workflow builds `mash` and
   `mash-server` in the release profile for Linux x86_64 and aarch64, macOS
   arm64 and Windows x64 on each push to main, with the release workflow's own
