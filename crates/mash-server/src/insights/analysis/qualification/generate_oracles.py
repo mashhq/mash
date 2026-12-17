@@ -4,6 +4,9 @@ Run with the already locked Insights environment, from the repository root.
 No model, database, network, or agent history is used.
 """
 
+import math
+import random
+import struct
 import sys
 from pathlib import Path
 
@@ -23,7 +26,7 @@ from mash.insights.analysis.models import (  # noqa: E402
     QualificationResult,
     UnitRef,
 )
-from mash.insights.analysis.qualification import qualify  # noqa: E402
+from mash.insights.analysis.qualification import qualify, signature  # noqa: E402
 from pydantic import BaseModel  # noqa: E402
 
 
@@ -143,4 +146,63 @@ add("no-members-is-complete", [0.0] * 4, known=[False] * 4)
 
 Path(__file__).with_name("oracles.json").write_bytes(
     orjson.dumps([case.model_dump(mode="json") for case in CASES]) + b"\n"
+)
+
+
+class SignatureCase(BaseModel):
+    references: list[UnitRef]
+    weights_bits: list[int]
+    expected: str
+
+
+algorithm = 'synthetic;theme-recipe;"雪"\\\n'
+references = [
+    UnitRef(source_id=source, chat_id=chat, turn_id=turn)
+    for source, chat, turn in [
+        ("z", "first", None),
+        ("a", 'quote"\\\n', "turn-2"),
+        ("雪", "é", ""),
+        ("a", "first", None),
+    ]
+]
+random_source = random.Random(42)
+weights = [
+    0.0,
+    -0.0,
+    1.0,
+    -1.0,
+    0.12345678905,
+    0.12345678915,
+    0.00000000005,
+    -0.00000000005,
+    0.00000000105,
+    0.00000000115,
+    math.nextafter(0.12345678905, -math.inf),
+    math.nextafter(0.12345678905, math.inf),
+    *[random_source.uniform(-1, 1) for _ in range(244)],
+]
+signature_cases = []
+for index in range(0, len(weights), 4):
+    selected = weights[index : index + 4]
+    units = [
+        PreparedUnit(ref=reference, title="", content="", fingerprint="", timestamps=[])
+        for reference in references
+    ]
+    signature_cases.append(
+        SignatureCase(
+            references=references,
+            weights_bits=[
+                int.from_bytes(struct.pack(">d", weight)) for weight in selected
+            ],
+            expected=signature(algorithm, units, selected),
+        )
+    )
+Path(__file__).with_name("signatures.json").write_bytes(
+    orjson.dumps(
+        {
+            "algorithm": algorithm,
+            "cases": [case.model_dump(mode="json") for case in signature_cases],
+        }
+    )
+    + b"\n"
 )
