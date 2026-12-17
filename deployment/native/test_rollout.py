@@ -47,6 +47,8 @@ class StandIn(Operations):
             return {"build": ("b" if step == "candidate-identity" else "a") * 40}
         if step == "preflight":
             return {"pending_migrations": self.pending}
+        if step == "quiesced-readiness":
+            return {"ready": True}
         if step == "activate":
             self.phase = "active"
             if self.lost_activation:
@@ -179,6 +181,30 @@ class RolloutTests(unittest.TestCase):
         self.assertIn("unit-start", self.io.calls)
         self.assertNotIn("old-stop", self.io.calls)
         self.assertNotIn("recovery-start", self.io.calls)
+
+    def test_quiesced_readiness_precedes_checkpoint_and_cold_stop(self):
+        self.run_rollout(True)
+        for first, second in (
+            ("unit-stop", "quiesced-readiness"),
+            ("quiesced-readiness", "checkpoint"),
+        ):
+            self.assertLess(self.io.calls.index(first), self.io.calls.index(second))
+
+    def test_known_stale_quiesced_service_resumes_supervisors_before_cold_stop(self):
+        self.io.rejected = "quiesced-readiness"
+        with self.assertRaisesRegex(Failure, "quiesced readiness failed"):
+            self.run_rollout(False)
+        self.assertIn("unit-start", self.io.calls)
+        for step in ("checkpoint", "old-stop", "backup", "stage", "restore"):
+            self.assertNotIn(step, self.io.calls)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_unknown_quiesced_readiness_never_stops_service_or_resumes_units(self):
+        self.io.fail = "quiesced-readiness"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        self.assertNotIn("old-stop", self.io.calls)
+        self.assertNotIn("unit-start", self.io.calls)
 
     def test_known_backup_failure_restarts_unchanged_previous_service(self):
         self.io.rejected = "backup"

@@ -199,6 +199,17 @@ class Rollout:
         # Watcher is first in this ordered list. No ingest occurs during rollout.
         self.supervisors("stop", active)
         try:
+            readiness = self.io.report(
+                "quiesced-readiness", self.hook("check-readiness"), 15
+            )
+            if readiness.get("ready") is not True:
+                raise CommandFailed("previous service artifacts are not ready")
+        except CommandFailed as cause:
+            self.keep_previous(active, stopped=False)
+            raise Failure(
+                "quiesced readiness failed; previous service and supervisors were kept"
+            ) from cause
+        try:
             self.io.report("checkpoint", self.hook("checkpoint"), 660)
         except CommandFailed as cause:
             self.keep_previous(active, stopped=False)
