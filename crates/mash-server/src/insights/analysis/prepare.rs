@@ -3,15 +3,15 @@
 mod ack;
 #[cfg(test)]
 mod budget_tests;
-mod clean;
+pub(in crate::insights::analysis) mod clean;
 mod finish;
 mod footprint;
 mod identity;
 mod notices;
-mod phrases;
+pub(in crate::insights::analysis) mod phrases;
 #[cfg(test)]
 mod primitive_tests;
-mod python;
+pub(in crate::insights::analysis) mod python;
 #[cfg(test)]
 mod reference_tests;
 mod select;

@@ -8,7 +8,7 @@ use std::{
     fmt::Write,
 };
 
-pub(super) fn paths(work: &Work<'_>) -> Result<Regex> {
+pub(in crate::insights::analysis) fn paths(work: &Work<'_>) -> Result<Regex> {
     let mut class = String::from("[_");
     for (start, end) in alnum_ranges() {
         work.check()?;
@@ -32,11 +32,14 @@ pub(super) fn paths(work: &Work<'_>) -> Result<Regex> {
     Ok(result)
 }
 
-pub(super) fn remove_paths(text: &str, paths: &Regex, work: &Work<'_>) -> Result<(String, u64)> {
-    let mut output = String::new();
+pub(in crate::insights::analysis) fn path_ranges(
+    text: &str,
+    paths: &Regex,
+    work: &Work<'_>,
+) -> Result<Vec<std::ops::Range<usize>>> {
+    work.allocation(text.len().saturating_mul(16))?;
+    let mut ranges = Vec::new();
     let mut scan = 0;
-    let mut copied = 0;
-    let mut removed = 0;
     while let Some(found) = paths.find_at(text, scan) {
         work.check()?;
         if text[..found.start()]
@@ -51,14 +54,23 @@ pub(super) fn remove_paths(text: &str, paths: &Regex, work: &Work<'_>) -> Result
                     .map_or(0, char::len_utf8);
             continue;
         }
-        output.push_str(&text[copied..found.start()]);
-        output.push(' ');
+        ranges.push(found.range());
         scan = found.end();
-        copied = scan;
-        removed += 1;
+    }
+    Ok(ranges)
+}
+
+pub(super) fn remove_paths(text: &str, paths: &Regex, work: &Work<'_>) -> Result<(String, u64)> {
+    let ranges = path_ranges(text, paths, work)?;
+    let mut output = String::new();
+    let mut copied = 0;
+    for range in &ranges {
+        output.push_str(&text[copied..range.start]);
+        output.push(' ');
+        copied = range.end;
     }
     output.push_str(&text[copied..]);
-    Ok((output, removed))
+    Ok((output, ranges.len() as u64))
 }
 
 pub(super) fn clean<'a>(

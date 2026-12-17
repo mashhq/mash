@@ -34,9 +34,9 @@ fn canonical(ch: char) -> char {
     }
 }
 
-pub(super) struct Phrases(BTreeMap<char, Vec<Vec<char>>>);
+pub(in crate::insights::analysis) struct Phrases(BTreeMap<char, Vec<Vec<char>>>);
 impl Phrases {
-    pub(super) fn new(terms: &[String], work: &Work<'_>) -> Result<Self> {
+    pub(in crate::insights::analysis) fn new(terms: &[String], work: &Work<'_>) -> Result<Self> {
         let mut ordered: Vec<_> = terms.iter().collect();
         ordered.sort_by_key(|term| std::cmp::Reverse(term.chars().count()));
         let mut patterns: BTreeMap<char, Vec<Vec<char>>> = BTreeMap::new();
@@ -50,7 +50,11 @@ impl Phrases {
         Ok(Self(patterns))
     }
 
-    pub(super) fn remove(&self, text: &str, work: &Work<'_>) -> Result<(String, u64)> {
+    pub(in crate::insights::analysis) fn remove(
+        &self,
+        text: &str,
+        work: &Work<'_>,
+    ) -> Result<(String, u64)> {
         if self.0.is_empty() {
             return Ok((text.to_owned(), 0));
         }
