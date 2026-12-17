@@ -30,6 +30,7 @@ class RenumberTests(unittest.TestCase):
             GIT_EDITOR="true",
             GIT_CONFIG_NOSYSTEM="1",
             GIT_CONFIG_GLOBAL=os.devnull,
+            MASH_LAND_ARTIFACTS=str(Path(self.temporary.name) / "artifacts"),
         )
         self.git("init", "-q", "-b", "main")
         (self.root / DIRECTORY).mkdir(parents=True)
@@ -117,6 +118,35 @@ class RenumberTests(unittest.TestCase):
         self.assertEqual(
             (self.root / DIRECTORY / "25_same.sql").read_bytes(), b"SELECT 'branch';\n"
         )
+
+    def test_temporary_index_is_private_outside_checkout_and_cleaned(self) -> None:
+        self.env.pop("TMPDIR", None)
+        self.add_migration("24_branch.sql")
+        self.commit("new migration")
+        self.advance_main()
+        executable = shutil.which("git")
+        assert executable is not None
+        tools = Path(self.temporary.name) / "bin"
+        tools.mkdir()
+        wrapper = tools / "git"
+        observed = Path(self.temporary.name) / "observed"
+        wrapper.write_text(f"""#!/usr/bin/env python3
+import os, pathlib
+index = os.environ.get('GIT_INDEX_FILE')
+if index:
+    path = pathlib.Path(index)
+    pathlib.Path({str(observed)!r}).write_text(str(path) + '\\n' + str(path.parent.stat().st_mode & 0o077))
+os.execv({executable!r}, [{executable!r}, *__import__('sys').argv[1:]])
+""")
+        wrapper.chmod(0o700)
+        self.env["PATH"] = str(tools) + os.pathsep + os.environ["PATH"]
+        self.helper("prepare", "main")
+        path, permissions = observed.read_text().splitlines()
+        self.assertTrue(
+            Path(path).is_relative_to(Path(self.env["MASH_LAND_ARTIFACTS"]))
+        )
+        self.assertEqual(permissions, "0")
+        self.assertFalse(Path(path).parent.exists())
 
     def test_canonical_land_rebases_and_pushes_renumbered_migration(self) -> None:
         self.add_migration("24_branch.sql", b"SELECT 'branch';\n")

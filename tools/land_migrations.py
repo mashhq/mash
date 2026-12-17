@@ -5,6 +5,8 @@ This git plumbing helper uses the system Python like worktree.sh's other checks;
 it must run before dependency installation. SQL bytes are never changed. Rebuild
 the branch's linear commits, rather than adding a tip rename that would replay
 the obsolete names during rebase. Git's reflog retains the original branch tip.
+MASH_LAND_ARTIFACTS selects a private work directory outside the checkout;
+otherwise use Mash's artifact directory here, or the user's cache elsewhere.
 """
 
 from __future__ import annotations
@@ -82,6 +84,25 @@ def immutable(earlier: dict[str, bytes], later: dict[str, bytes]) -> None:
             raise ValueError(f"released migration changed or removed: {name}")
 
 
+def artifact_root() -> Path:
+    scratch = Path("/home/james/scratch/mash-artifacts")
+    default = (
+        scratch
+        if scratch.is_dir()
+        else Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "mash"
+    )
+    root = Path(
+        os.environ.get("MASH_LAND_ARTIFACTS", default / "land-migrations")
+    ).resolve()
+    checkout = Path(git("rev-parse", "--show-toplevel").decode().strip()).resolve()
+    if root.is_relative_to(checkout):
+        raise ValueError("migration work artifacts must be outside the checkout")
+    root.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if root.stat().st_mode & 0o077:
+        raise ValueError("migration artifact directory must be private (mode 0700)")
+    return root
+
+
 def prepare(main: str) -> None:
     head = git("rev-parse", "HEAD").decode().strip()
     base = git("merge-base", head, main).decode().strip()
@@ -129,7 +150,9 @@ def prepare(main: str) -> None:
     if untracked & {f"{DIRECTORY}/{name}" for name in renamed.values()}:
         raise ValueError("an untracked file occupies a renumbered migration path")
     parent = base
-    with tempfile.TemporaryDirectory(prefix="mash-land-migrations-") as temporary:
+    with tempfile.TemporaryDirectory(
+        prefix="rewrite-", dir=artifact_root()
+    ) as temporary:
         env = dict(os.environ, GIT_INDEX_FILE=str(Path(temporary) / "index"))
         for commit in commits:
             git("read-tree", commit, env=env)
