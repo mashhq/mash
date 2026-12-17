@@ -23,6 +23,7 @@ mod owner;
 mod refusal;
 mod release;
 mod search;
+mod shutdown;
 mod state;
 #[cfg(test)]
 mod tests;

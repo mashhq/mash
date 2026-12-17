@@ -137,11 +137,13 @@ echo "  kept since $statistics_reset; reset by mash usage clear at $(reset_at)"
 # Resident memory of the owner and of each program with its helper processes.
 memory() {
   owner=$(state 's["pid"]')
-  total=$(ps -o rss= -p "$owner" | awk '{ print $1 }')
+  total=$(ps -o rss= -p "$owner" | awk '{ print $1 }') || fail "cannot measure owner memory"
+  [[ "$total" =~ ^[0-9]+$ ]] && [ "$total" -gt 0 ] || fail "owner memory is unknown"
   echo "  owner: $(( total / 1024 )) MB"
   for name in $(children); do
     pid=$(child "$name" pid)
-    rss=$(ps -o rss= -p "$pid" $(pgrep -P "$pid" | sed 's/^/-p /') 2> /dev/null | awk '{ sum += $1 } END { print sum + 0 }')
+    rss=$(ps -o rss= -p "$pid" $(pgrep -P "$pid" | sed 's/^/-p /') 2> /dev/null | awk '{ sum += $1 } END { if (NR) print sum }') || fail "cannot measure $name memory"
+    [[ "$rss" =~ ^[0-9]+$ ]] && [ "$rss" -gt 0 ] || fail "$name memory is unknown"
     echo "  $name: $(( rss / 1024 )) MB"
     total=$(( total + rss ))
   done
@@ -181,7 +183,7 @@ done
 mash insights install > "$work/insights-again.json" 2> /dev/null
 grep -q '"outcome":"current"' "$work/insights-again.json" || fail "a second install was not a no-op: $(cat "$work/insights-again.json")"
 
-echo "== a chart, which only the runtime draws, through the server"
+echo "== chart data and a validated chart hint, through the server"
 mash query --sql 'SELECT role, count(*) AS n FROM messages GROUP BY role' > "$work/rows.json"
 python3 -c 'import json, sys
 json.dump({"operation": "chart", "result": json.load(open(sys.argv[1])), "chart": {"type": "bar", "x": "role", "y": "n"}}, open(sys.argv[2], "w"))' "$work/rows.json" "$work/chart.json"

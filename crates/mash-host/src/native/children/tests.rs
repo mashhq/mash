@@ -96,6 +96,20 @@ fn launches() -> BTreeMap<Child, Launch> {
     .collect()
 }
 
+#[test]
+fn shutdown_budgets_cover_all_children_and_the_manager_command() {
+    use super::super::shutdown;
+    let children = launches();
+    let total: std::time::Duration = children.values().map(|launch| launch.grace).sum();
+    assert!(shutdown::OWNER > total);
+    assert!(shutdown::COMMAND > shutdown::OWNER);
+    assert_eq!(
+        children[&Child::Postgres].grace,
+        std::time::Duration::from_mins(10)
+    );
+    assert_eq!(children[&Child::Postgres].stop, Signal::Interrupt);
+}
+
 fn given(launch: &Launch) -> BTreeMap<String, String> {
     launch.environment.iter().cloned().collect()
 }

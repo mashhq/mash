@@ -339,7 +339,7 @@ pub async fn uninstall(layout: &Layout, port: u16) -> Result<(), AppError> {
 /// manager that cannot be reached here still leaves no definition behind.
 pub(crate) async fn remove_service(layout: &Layout) -> Result<(), AppError> {
     use crate::service::Failure;
-    match crate::service::remove(&layout.user_service()).await {
+    match crate::service::remove(&layout.user_service(), crate::service::COMMAND_TIMEOUT).await {
         Ok(()) => Ok(()),
         Err(Failure::NoUser | Failure::Unavailable { .. } | Failure::TimedOut { .. }) => {
             match std::fs::remove_file(&layout.unit_file) {

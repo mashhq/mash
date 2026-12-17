@@ -922,7 +922,7 @@ fn the_definitions_run_the_owner_and_let_it_stop_its_programs_itself() {
         // Only the owner is signalled: it stops the server, Qdrant and
         // PostgreSQL in that order, within the time allowed.
         "KillMode=mixed",
-        "TimeoutStopSec=150",
+        "TimeoutStopSec=700",
         "WantedBy=default.target",
     ] {
         assert!(unit.lines().any(|found| found == line), "{line}\n{unit}");
@@ -942,7 +942,7 @@ fn the_definitions_run_the_owner_and_let_it_stop_its_programs_itself() {
     assert!(agent.contains(
         "<key>AssociatedBundleIdentifiers</key><array><string>io.getmash.desktop</string></array>"
     ));
-    assert!(agent.contains("<key>ExitTimeOut</key><integer>150</integer>"));
+    assert!(agent.contains("<key>ExitTimeOut</key><integer>700</integer>"));
     assert!(agent.contains(
         "<key>StandardErrorPath</key><string>/home/ada/.mash/service/native/logs/owner.log</string>"
     ));

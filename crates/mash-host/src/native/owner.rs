@@ -18,6 +18,9 @@ use tokio::sync::watch;
 /// A log this large is set aside when the owner starts.
 const LOG_BYTES: u64 = 16 * 1024 * 1024;
 
+#[cfg(test)]
+mod tests;
+
 /// How one program is started and stopped.
 #[derive(Debug, Clone)]
 pub(super) struct Launch {
@@ -115,9 +118,12 @@ async fn stop(process: &mut tokio::process::Child, launch: &Launch) {
     if let Some(pid) = process.id() {
         let _ = daemon::signal(pid, launch.stop);
     }
-    if tokio::time::timeout(launch.grace, process.wait())
-        .await
-        .is_err()
+    if super::shutdown::waiting(
+        tokio::time::timeout(launch.grace, process.wait()),
+        launch.child.name(),
+    )
+    .await
+    .is_err()
     {
         eprintln!(
             "mash service: {} did not stop in {} s and was ended",

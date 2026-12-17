@@ -17,7 +17,7 @@ use std::time::Duration;
 pub const ARGUMENT: &str = "__service-owner";
 /// The owner stops its programs one after another, each within its own
 /// bound; this covers them all.
-const STOP: Duration = Duration::from_secs(150);
+const STOP: Duration = super::shutdown::OWNER;
 const ASK: Duration = Duration::from_secs(10);
 /// The Mash app's bundle identifier (`identifier` in the desktop app's
 /// `tauri.conf.json`).
@@ -263,14 +263,20 @@ pub(super) async fn start(host: &Host, layout: &Layout) -> Result<Option<String>
 /// runs to stop. Its programs stop with it; no data is touched. Returns
 /// the manager's name for the service when one was registered.
 pub(super) async fn stop(host: &Host, layout: &Layout) -> Result<Option<String>, AppError> {
+    super::shutdown::waiting(stop_owner(host, layout), "the Mash service").await
+}
+
+async fn stop_owner(host: &Host, layout: &Layout) -> Result<Option<String>, AppError> {
     let mut registered = None;
     if let Some(service) = user_service(host).filter(|service| service.definition.exists()) {
-        service::remove(&service).await.map_err(|failure| {
-            AppError::shared(format!(
-                "The Mash service was not stopped: {}.",
-                failure.describe()
-            ))
-        })?;
+        service::remove(&service, super::shutdown::COMMAND)
+            .await
+            .map_err(|failure| {
+                AppError::shared(format!(
+                    "The Mash service was not stopped: {}.",
+                    failure.describe()
+                ))
+            })?;
         registered = Some(service.name);
     }
     if running(layout)

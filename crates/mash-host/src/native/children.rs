@@ -13,7 +13,6 @@ use crate::AppError;
 use crate::platform::daemon::Signal;
 use std::ffi::OsString;
 use std::path::Path;
-use std::time::Duration;
 
 fn required<'a>(settings: &'a str, name: &str) -> Result<&'a str, AppError> {
     setting(settings, name).ok_or_else(|| {
@@ -133,7 +132,7 @@ fn insights_launch(layout: &Layout, program: &Path, port: u16, token: &str) -> L
         directory: data,
         port,
         stop: Signal::Terminate,
-        grace: Duration::from_secs(20),
+        grace: super::shutdown::INSIGHTS,
     }
 }
 
@@ -190,7 +189,7 @@ pub(super) fn plan(
                 // A fast shutdown: sessions are ended and everything is
                 // written, so the next start needs no recovery.
                 stop: Signal::Interrupt,
-                grace: Duration::from_mins(1),
+                grace: super::shutdown::POSTGRES,
             },
             Child::Qdrant => Launch {
                 child,
@@ -216,7 +215,7 @@ pub(super) fn plan(
                 directory: qdrant.clone(),
                 port: ports.qdrant,
                 stop: Signal::Terminate,
-                grace: Duration::from_secs(30),
+                grace: super::shutdown::QDRANT,
             },
             Child::Insights => insights_launch(
                 layout,
@@ -266,7 +265,7 @@ pub(super) fn plan(
                     port: ports.server,
                     // What the Compose file stops it with.
                     stop: Signal::Interrupt,
-                    grace: Duration::from_secs(30),
+                    grace: super::shutdown::SERVER,
                 }
             }
         })

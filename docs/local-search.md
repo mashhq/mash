@@ -41,6 +41,11 @@ exception: 0.5 starts a new, empty history database and you index again.
 `mash services stop` stops the service and keeps everything else. Neither
 command ever deletes history.
 
+When stopping a service without containers, Mash lets the history database
+finish writing its checkpoint, allowing up to ten minutes on a busy disk.
+If the stop takes more than ten seconds, the command reports the elapsed
+wait on standard error and keeps waiting; its final result stays JSON.
+
 ## Without containers
 
 On Linux and Apple-silicon macOS a new service needs no Docker or Podman.

@@ -391,9 +391,9 @@ protocol-tools:
 # Downloads about 140 MB (PostgreSQL, Qdrant) and 230 MB (uv, Python, wheels)
 # on every run, so it is not part of CI or `validate-dev`.
 [group('quality')]
-native-check:
+native-check work='':
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash --bin mash-server
-    bash tools/native-service-check.sh "{{ DEV_TARGET_DIR }}/debug/mash"
+    {{ DEV_RUN }} env {{ dev_dirs }} bash tools/native-service-check.sh "{{ DEV_TARGET_DIR }}/debug/mash" - "{{ work }}"
 
 # The bounded protocol models in protocol/ and their expected counterexamples
 [group('quality')]

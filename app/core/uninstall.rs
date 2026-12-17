@@ -341,7 +341,7 @@ async fn watcher(apply: bool) -> Option<Service> {
         kind: ServiceKind::Watcher,
         name: service.name.clone(),
         outcome: if apply {
-            match crate::service::remove(&service).await {
+            match crate::service::remove(&service, crate::service::COMMAND_TIMEOUT).await {
                 Ok(()) => Outcome::Removed,
                 Err(failure) => Outcome::Failed {
                     message: failure.describe(),

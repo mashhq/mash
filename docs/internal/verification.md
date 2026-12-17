@@ -270,8 +270,11 @@ just native-check
 ```
 
 The recipe builds the debug `mash` and `mash-server` and runs the script on
-them. To run it on other binaries, or to keep its work directory, call the
-script: `MASH_BINARY` needs `mash-server` beside it, `-` for the history
+them. Both phases use `agent-test` where installed and the disk-backed test
+directory. Pass a directory to `just native-check WORK_DIRECTORY` to keep
+the check's files. Missing process memory measurements fail the check.
+To run it on other binaries, call the script through the same resource
+launcher: `MASH_BINARY` needs `mash-server` beside it, `-` for the history
 means the two made-up Claude Code chats the script writes itself, and the
 work directory defaults to a new temporary one.
 
