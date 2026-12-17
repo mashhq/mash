@@ -2700,6 +2700,7 @@ dependencies = [
  "toml",
  "tower-http",
  "tracing",
+ "unicode-normalization",
 ]
 
 [[package]]

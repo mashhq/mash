@@ -1,6 +1,10 @@
 //! Chart checks in Rust and bounded forwarding to the private numerical worker.
 //! Authentication and shared admission precede every buffered request.
 use super::{ApiError, App, Identity};
+// WIP only: remove when the authorized typed analysis dispatcher owns this module.
+#[cfg(test)]
+#[path = "insights/analysis/topics/mod.rs"]
+mod numerical;
 use axum::{
     extract::{Extension, Request, State},
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
