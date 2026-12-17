@@ -69,10 +69,16 @@ enum Unit {
     Messages,
 }
 #[derive(Serialize)]
+#[serde(rename_all = "lowercase")]
+enum MatchMode {
+    Strict,
+}
+#[derive(Serialize)]
 struct Search {
     query: &'static str,
     intent: Intent,
     unit: Unit,
+    match_mode: MatchMode,
     limit: usize,
     chat: [&'static str; 1],
 }
@@ -255,6 +261,9 @@ async fn run(
             query: "deployment health check",
             intent,
             unit: Unit::Messages,
+            // Readiness checks exercise the service without vocabulary-wide
+            // prefix/typo expansion consuming an unrelated search budget.
+            match_mode: MatchMode::Strict,
             limit: 1,
             chat: ["mash-deployment-smoke-no-such-chat"],
         };
