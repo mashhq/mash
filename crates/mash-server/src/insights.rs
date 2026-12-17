@@ -3,8 +3,10 @@
 use super::{ApiError, App, Identity};
 // WIP only: remove when the authorized typed analysis dispatcher owns this module.
 #[cfg(test)]
-#[path = "insights/analysis/topics/mod.rs"]
-mod numerical;
+mod analysis {
+    mod prepare;
+    mod topics;
+}
 use axum::{
     extract::{Extension, Request, State},
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
@@ -20,6 +22,7 @@ mod chart;
 mod chart_metadata;
 mod chart_rows;
 mod chart_wire;
+mod dates;
 mod dispatch;
 #[cfg(test)]
 mod http_tests;

@@ -167,7 +167,7 @@ fn offset(value: &str) -> Option<i64> {
     (micros < 86_400_000_000).then_some(sign * micros)
 }
 
-fn parse(value: &str) -> Option<Aware> {
+pub(super) fn parse(value: &str) -> Option<Aware> {
     let boundary = boundary(value)?;
     let day = date(value.get(..boundary)?)?;
     let suffix = value.get(boundary..)?;
