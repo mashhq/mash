@@ -24,10 +24,12 @@ blake3 = "1.8.5"
 clap = { version = "4.6.1", features = ["derive"] }
 futures-util = "0.3"
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+regex = "1.12"
 schemars = "1.2"
 serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 serde_path_to_error = "0.1.20"
+sha2 = "0.11"
 jiff = { version = "1.0.1", default-features = false, features = ["std"] }
 tempfile = "3.27.0"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
