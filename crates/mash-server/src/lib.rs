@@ -139,7 +139,20 @@ async fn authorize(State(app): State<App>, request: Request, next: Next) -> Resp
         }
     }
     let started = std::time::Instant::now();
-    let response = authorize_inner(app, request, next).await;
+    let proof = app.deployment.proof(&request);
+    let mut response = authorize_inner(app, request, next).await;
+    if response.status().is_success()
+        && let Some((revision, operation)) = proof
+    {
+        for (header, value) in [
+            ("x-mash-deployment-revision", revision),
+            ("x-mash-deployment-operation", operation),
+        ] {
+            if let Ok(value) = axum::http::HeaderValue::from_str(&value) {
+                response.headers_mut().insert(header, value);
+            }
+        }
+    }
     tracing::Span::current().record("status", response.status().as_u16());
     tracing::Span::current().record("elapsed_ms", crate::progress::milliseconds(started));
     response

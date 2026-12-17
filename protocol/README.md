@@ -21,7 +21,10 @@ Native staging in `mash-host/src/native/deployment/admission.rs` holds the
 start and owner locks, requires recorded stopped children, and refuses an
 unresolved earlier receipt. `owner.rs` binds the gate again after taking its
 lifetime lock, so a launch plan built before staging cannot bypass it.
-The fleet controller, cold snapshot/restore and promotion are still pending.
+`deployment/activation.rs` validates the candidate through its authenticated
+freshness route and durably promotes the receipt under a deployment lock.
+Inspection recovers the decision without a new probe, including after a lost
+promotion reply. The fleet controller and cold snapshot/restore remain pending.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`

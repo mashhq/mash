@@ -59,6 +59,18 @@ fn native_deployment_preflight_dispatches_without_extending_public_commands() {
     let help = String::from_utf8(help.stdout).unwrap();
     for (argument, message) in [
         (
+            "__service-inspect-deployment",
+            "internal deployment operation requires DIRECTORY REVISION OPERATION",
+        ),
+        (
+            "__service-probe-deployment",
+            "internal deployment operation requires DIRECTORY REVISION OPERATION",
+        ),
+        (
+            "__service-activate-deployment",
+            "internal deployment operation requires DIRECTORY REVISION OPERATION",
+        ),
+        (
             "__service-stage-deployment",
             "internal deployment stage requires DIRECTORY REVISION OPERATION",
         ),

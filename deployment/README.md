@@ -367,6 +367,23 @@ fails closed. The hook neither starts nor activates the candidate; normal
 `services start` readiness remains unavailable while validation is pending.
 Pending candidates also refuse search replay, which can incur embedding costs.
 
+The matching internal hooks `__service-probe-deployment`,
+`__service-activate-deployment` and `__service-inspect-deployment` take the same
+directory, full revision and operation ID. Probe makes one authenticated request
+with a five-second timeout and a one-MiB response limit. The successful server
+response must identify that revision and operation; this machine's metadata and
+lexical artifacts must be ready, along with dense artifacts when configured.
+Another machine's stale history does not fail this local deployment check.
+Probe does not activate. Activate checks again and durably promotes the receipt
+under the deployment lock. Inspect reads the decision without a network request;
+an already-active activation returns that same decision without repeating work.
+An active decision records committed admission; use Probe separately to check
+the server's present health.
+Neither response includes the probe token. A failed or ambiguous activation
+must be inspected before considering rollback: an active decision forbids
+restoring the older snapshot. These hooks do not implement fleet orchestration
+or its overall one-minute deadline.
+
 Back up PostgreSQL and Mash's service-state volume before replacing the server.
 Startup applies the embedded PostgreSQL migrations. Health checks read readiness
 without changing database schemas. The `postgres_schema` field in

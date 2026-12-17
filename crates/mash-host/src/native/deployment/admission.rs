@@ -99,6 +99,9 @@ fn stage(directory: &Path, revision: &str, operation: &str) -> Result<Staged, Ap
         ));
     }
     let _start = crate::native::start_lock(&layout)?;
+    let _deployment = platform::durable::lock(&layout.root.join("deployment.lock"))
+        .map_err(AppError::io)?
+        .ok_or_else(|| AppError::conflict("another deployment operation is in progress"))?;
     let owner = std::fs::OpenOptions::new()
         .read(true)
         .write(true)

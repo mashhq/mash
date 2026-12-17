@@ -8,6 +8,7 @@ use std::{ffi::OsString, path::Path, time::Duration};
 
 pub(super) const ARGUMENT: &str = "__service-preflight";
 pub(super) const CHECKPOINT: &str = "__service-checkpoint";
+pub(super) mod activation;
 pub(super) mod admission;
 mod maintenance;
 mod rehearsal;

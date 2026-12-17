@@ -79,21 +79,27 @@ impl Gate {
         if self.active().await {
             return true;
         }
-        let Some(pending) = &self.0 else {
-            return false;
-        };
+        self.proof(request).is_some()
+    }
+
+    pub(crate) fn proof(&self, request: &Request) -> Option<(String, String)> {
+        let pending = self.0.as_ref()?;
         // This only permits the probe to reach the ordinary authorization
         // middleware. It still needs a valid machine token and group identity.
         if request.method() != axum::http::Method::GET || request.uri().path() != "/v1/freshness" {
-            return false;
+            return None;
         }
         let mut tokens = request.headers().get_all("x-mash-deployment-probe").iter();
-        let Some(token) = tokens.next() else {
-            return false;
-        };
-        tokens.next().is_none()
+        let token = tokens.next()?;
+        (tokens.next().is_none()
             && blake3::hash(token.as_bytes())
-                == blake3::hash(pending.receipt.probe_token.as_bytes())
+                == blake3::hash(pending.receipt.probe_token.as_bytes()))
+        .then(|| {
+            (
+                pending.receipt.revision.clone(),
+                pending.receipt.operation.clone(),
+            )
+        })
     }
 }
 

@@ -28,6 +28,11 @@ async fn pending_gate_only_passes_authenticated_probe_to_normal_authorization() 
     let receipt = receipt();
     write(&path, &receipt);
     let gate = Gate::open(Some(&path), &receipt.revision).await.unwrap();
+    assert_eq!(
+        gate.proof(&request("GET", "/v1/freshness", Some(&receipt.probe_token))),
+        Some((receipt.revision.clone(), receipt.operation.clone()))
+    );
+    assert_eq!(gate.proof(&request("GET", "/v1/freshness", None)), None);
     assert!(
         gate.admits(&mut request(
             "GET",
