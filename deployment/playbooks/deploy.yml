@@ -58,21 +58,25 @@
         loop_var: mash_required_api
     - name: Install the validated client artifact
       ansible.builtin.include_tasks: tasks/install.yml
-      loop: "{{ mash_install }}"
+      loop: "{{ mash_install | default([]) }}"
       loop_control:
         loop_var: mash_install_command
         index_var: mash_install_step
         label: "installation step {{ mash_install_step + 1 }}"
+      when: mash_native_rollout is not defined
+    - name: Roll out the local native service with guarded rollback
+      ansible.builtin.include_tasks: tasks/native-rollout.yml
+      when: mash_native_rollout is defined
     - name: Verify live tools, contract, readiness and smoke searches
       ansible.builtin.include_tasks: tasks/probe.yml
       vars:
         mash_probe_mode: check
     - name: Restart supervised Mash processes still running the replaced binary
       ansible.builtin.include_tasks: tasks/stale-processes.yml
-      when: mash_processes is defined and mash_platform != 'windows'
+      when: mash_processes is defined and mash_platform != 'windows' and mash_native_rollout is not defined
     - name: Install the desktop app from the release's installer
       ansible.builtin.include_tasks: tasks/desktop.yml
       when: mash_release_tag is defined and (mash_desktop_install | default([]) | length > 0)
     - name: Restart the machine's dashboard on the installed release
       ansible.builtin.include_tasks: tasks/dashboard-restart.yml
-      when: mash_dashboard_restart is defined
+      when: mash_dashboard_restart is defined and mash_native_rollout is not defined

@@ -340,7 +340,7 @@ or known available. Builds run once per selected platform.
 ## Service upgrades and history
 
 The candidate server supports an internal `--deployment-gate PATH` hook for
-the native rollout controller (controller integration is still pending).
+the native rollout controller.
 It reads a private, bounded JSON receipt before opening storage: the candidate
 revision, operation ID, random probe token and `pending` or `active` phase.
 A pending candidate applies startup migrations but refuses normal requests and
@@ -383,6 +383,45 @@ Neither response includes the probe token. A failed or ambiguous activation
 must be inspected before considering rollback: an active decision forbids
 restoring the older snapshot. These hooks do not implement fleet orchestration
 or its overall one-minute deadline.
+
+For a native service on the Linux controller itself, replace that host's
+`mash_install` commands with `mash_native_rollout`. Keep its read-only
+`mash_deploy_preflight` checks and the Linux `mash_artifacts` locations:
+
+```yaml
+mash_native_rollout:
+  service: /home/operator/.mash/service
+  launch: /home/operator/.local/bin/mash
+  releases: /home/operator/.local/lib/mash
+  watcher: mash-index-watch.service
+  dashboards: [mash-dash.service, mash-eval-dash.service]
+```
+
+The launch path must already be a symlink to a two-binary release directory.
+The canonical deployment playbook supplies the validated artifact paths and
+full source revision; the controller checks the candidate's reported build and
+stages an immutable copy. Its private job records the operation, original
+pointer, supervisor state and command outcomes. A job is never reused.
+
+Before stopping anything it checks the live database and rehearses pending
+migrations on a fresh clone. Native preflight refuses a missing or older-major
+PostgreSQL database, an unfinished major upgrade, or missing pinned dependency
+programs: those require a separate dependency-maintenance operation. It then
+stops the watcher before dashboards, checkpoints, stops the service, backs it
+up, stages admission and switches the pointer. The candidate has a one-minute
+health window; only a verified durable activation permits normal traffic and
+background work. A lost activation reply is resolved from the receipt, never
+by assuming rollback is safe.
+
+An uncommitted unhealthy candidate is stopped and its preparation is allowed
+to drain before restoration. The controller checks admission again, restores
+the backup and old pointer, finalizes, starts the previous service and restores
+the previously active supervisors. It reports the deployment as failed even
+when rollback succeeds. Stop and preparation may take longer than the health
+window; the controller never restores underneath them. An uncertain operation
+stops the workflow with its private logs retained for inspection. This path is
+implemented but still requires real PostgreSQL/Qdrant rollout acceptance before
+production use; controller stand-ins alone do not certify it.
 
 `mash __service-backup-deployment SERVICE_DIRECTORY NEW_JOB_DIRECTORY
 PREVIOUS_MASH PREVIOUS_REVISION CANDIDATE_REVISION OPERATION_ID` makes the cold rollback copy
@@ -431,8 +470,8 @@ The earlier development format-1 backups lack executable identity and are refuse
 Invoke these internal hooks through the staged candidate's absolute `mash`
 path, retained throughout rollback: after switching the launch pointer back,
 the previous binary may predate the finalization command.
-Partial-restore recovery and fleet orchestration remain pending; these hooks
-are not yet a complete rollback procedure. The controller
+Partial-restore recovery requires inspection; these hooks must be used through
+the controller's ordered workflow. The controller
 must keep supervisors stopped, including those running older binaries that
 predate the startup interlock.
 

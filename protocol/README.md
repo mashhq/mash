@@ -39,14 +39,17 @@ the blocker in place until the previous executables can be verified. Startup
 refuses even a malformed blocker. Finalization verifies the retained executable
 pair and launch pointer, and the unchanged restored service inventory under the
 same lifecycle locks before durably removing the blocker. Partial-restore
-recovery and the fleet controller remain pending.
+recovery still requires inspection. `deployment/native/rollout.py`, invoked by
+the canonical Ansible playbook, now orders these hooks and resolves admission
+before rollback. Its stand-in acceptance tests cover ordering and lost replies;
+real PostgreSQL/Qdrant rollout acceptance remains required.
 
 The implementation boundaries being reviewed are `mash-server/src/serve.rs`
 (startup, background annotation and usage recording), `mash-server/src/lib.rs`
 (HTTP admission), `mash-host/src/native/owner.rs` (child shutdown), and
 `mash-host/src/native/deployment.rs` (preflight, checkpoint and clone rehearsal),
-all under `crates/`. The remaining controller must bind these to the fleet
-rollout. Ordinary reads can have usage-log side effects; holding only ingestion
+all under `crates/`. The fleet controller binds these into one rollout.
+Ordinary reads can have usage-log side effects; holding only ingestion
 is insufficient. Paid background work must also wait for promotion.
 
 The finite model has two acknowledged writes and one deployment attempt. A

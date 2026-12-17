@@ -102,7 +102,7 @@ pub(super) async fn run(
     candidate: &Path,
     job: &Path,
 ) -> Result<Report, AppError> {
-    let before = super::check(directory, candidate).await?;
+    let before = super::inspect(directory, candidate).await?;
     let database = Database::read(directory)?;
     let mut random = [0_u8; 12];
     getrandom::fill(&mut random).map_err(|_| AppError::internal("create rehearsal identifier"))?;

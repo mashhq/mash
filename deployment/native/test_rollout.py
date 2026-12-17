@@ -1,0 +1,241 @@
+"""Controller ordering and uncertain outcomes with synthetic programs only."""
+
+import json
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from native.config import Config
+from native.operations import Failure, Operations, StartFailed, point, stage
+from native.rollout import Rollout
+
+
+class StandIn(Operations):
+    def __init__(self, job: Path):
+        super().__init__(job)
+        self.calls: list[str] = []
+        self.phase = "pending"
+        self.fail: str | None = None
+        self.lost_activation = False
+        self.pending = [57]
+
+    def command(self, step, arguments, timeout=600, *, check=True):
+        self.calls.append(step)
+        if self.fail == step:
+            raise Failure("injected failure")
+        return subprocess.CompletedProcess(arguments, 0, b"", b"")
+
+    def report(self, step, arguments, timeout=600):
+        self.calls.append(step)
+        if self.fail == step:
+            raise Failure("injected failure")
+        if step.endswith("identity"):
+            return {"build": ("a" if step == "previous-identity" else "b") * 40}
+        if step == "preflight":
+            return {"pending_migrations": self.pending}
+        if step == "activate":
+            self.phase = "active"
+            if self.lost_activation:
+                raise Failure("lost reply after durable activation")
+        if step in ("activate", "inspect"):
+            return {
+                "phase": self.phase,
+                "revision": arguments[-2],
+                "operation": arguments[-1],
+            }
+        return {}
+
+    def start(self, program):
+        self.calls.append("candidate-start")
+        if self.fail == "candidate-start":
+            raise StartFailed("injected spawn failure")
+        process = subprocess.Popen(["true"])
+        process.wait()
+        return process
+
+
+class RolloutTests(unittest.TestCase):
+    def setUp(self):
+        self.directory = tempfile.TemporaryDirectory()
+        self.addCleanup(self.directory.cleanup)
+        self.root = Path(self.directory.name)
+        service = self.root / ".mash/service"
+        service.mkdir(parents=True)
+        release = self.root / "previous"
+        candidate = self.root / "candidate"
+        for folder in (release, candidate):
+            folder.mkdir()
+            for name in ("mash", "mash-server"):
+                program = folder / name
+                program.write_text(f"#!/bin/sh\n# {folder.name}/{name}\nexit 0\n")
+                program.chmod(0o755)
+        launch = self.root / "mash"
+        launch.symlink_to(release / "mash")
+        self.config = Config(
+            service,
+            launch,
+            self.root / "releases",
+            candidate / "mash",
+            candidate / "mash-server",
+            "b" * 40,
+            "watch.service",
+            ("dash.service",),
+        )
+        self.io = StandIn(self.root / "job")
+        self.rollout = Rollout(self.config, self.io)
+
+    def run_rollout(self, healthy):
+        with (
+            patch.object(Path, "home", return_value=self.root),
+            patch.object(Rollout, "healthy", return_value=healthy),
+        ):
+            self.rollout.run()
+
+    def test_promoted_candidate_is_not_restored_after_lost_reply(self):
+        self.io.lost_activation = True
+        self.run_rollout(True)
+        self.assertNotIn("restore", self.io.calls)
+        self.assertLess(
+            self.io.calls.index("rehearse"), self.io.calls.index("unit-stop")
+        )
+        self.assertLess(
+            self.io.calls.index("checkpoint"), self.io.calls.index("old-stop")
+        )
+        self.assertLess(
+            self.io.calls.index("backup"), self.io.calls.index("candidate-start")
+        )
+        self.assertEqual(
+            self.config.launch.resolve(),
+            self.config.releases / self.config.revision / "mash",
+        )
+
+    def test_unhealthy_candidate_restores_before_restarting_previous(self):
+        with self.assertRaisesRegex(Failure, "previous service was restored"):
+            self.run_rollout(False)
+        self.assertNotIn("activate", self.io.calls)
+        for first, second in (
+            ("candidate-stop", "restore"),
+            ("restore", "finalize"),
+            ("finalize", "previous-start"),
+            ("previous-start", "unit-start"),
+        ):
+            self.assertLess(self.io.calls.index(first), self.io.calls.index(second))
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+        self.assertEqual(
+            json.loads((self.io.job / "state.json").read_bytes())["state"],
+            "rolled_back",
+        )
+
+    def test_unknown_activation_state_never_restores(self):
+        self.io.fail = "inspect"
+        with self.assertRaises(Failure):
+            self.run_rollout(True)
+        self.assertNotIn("restore", self.io.calls)
+        self.assertNotIn("previous-start", self.io.calls)
+
+    def test_unexpected_active_candidate_requires_forward_recovery(self):
+        self.io.phase = "active"
+        with self.assertRaisesRegex(Failure, "forward recovery"):
+            self.run_rollout(False)
+        self.assertNotIn("restore", self.io.calls)
+        self.assertNotIn("unit-start", self.io.calls)
+
+    def test_failed_restore_does_not_switch_back_or_restart(self):
+        self.io.fail = "restore"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        self.assertNotIn("finalize", self.io.calls)
+        self.assertNotIn("unit-start", self.io.calls)
+        self.assertEqual(
+            self.config.launch.resolve(),
+            self.config.releases / self.config.revision / "mash",
+        )
+
+    def test_failed_preflight_leaves_running_service_and_pointer_alone(self):
+        self.io.fail = "preflight"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        self.assertNotIn("unit-stop", self.io.calls)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_expired_health_deadline_performs_no_more_probes(self):
+        with patch("native.rollout.time.monotonic", return_value=60):
+            self.assertFalse(self.rollout.healthy(60))
+        self.assertNotIn("probe", self.io.calls)
+
+    def test_artifact_mismatch_and_non_symlink_pointer_are_refused(self):
+        path = stage(
+            self.config.artifact_mash,
+            self.config.artifact_server,
+            self.config.releases,
+            self.config.revision,
+        )
+        path.write_text("changed")
+        with self.assertRaises(Failure):
+            stage(
+                self.config.artifact_mash,
+                self.config.artifact_server,
+                self.config.releases,
+                self.config.revision,
+            )
+        regular = self.root / "regular"
+        regular.write_text("keep this file")
+        with self.assertRaises(Failure):
+            point(regular, path, path)
+        self.assertEqual(regular.read_text(), "keep this file")
+        with self.assertRaisesRegex(Failure, "pointer changed"):
+            point(self.config.launch, path, path)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_definite_start_failure_restores_previous_service(self):
+        self.io.fail = "candidate-start"
+        with self.assertRaisesRegex(Failure, "previous service was restored"):
+            self.run_rollout(True)
+        self.assertNotIn("activate", self.io.calls)
+        self.assertIn("previous-start", self.io.calls)
+
+    def test_inventory_rejects_unknown_fields_relative_paths_and_unit_commands(self):
+        request = self.root / "config.json"
+        valid = {
+            "service": str(self.config.service),
+            "launch": str(self.config.launch),
+            "releases": str(self.config.releases),
+            "artifact_mash": str(self.config.artifact_mash),
+            "artifact_server": str(self.config.artifact_server),
+            "revision": self.config.revision,
+            "watcher": self.config.watcher,
+            "dashboards": list(self.config.dashboards),
+        }
+        request.write_text(json.dumps(valid))
+        self.assertEqual(Config.read(request), self.config)
+        for changes in (
+            {"unexpected": True},
+            {"service": "relative"},
+            {"watcher": "stop; echo bad"},
+            {"revision": "b" * 8},
+            {"dashboards": [self.config.watcher]},
+        ):
+            request.write_text(json.dumps(valid | changes))
+            with self.assertRaises((ValueError, TypeError)):
+                Config.read(request)
+
+    def test_process_failure_is_logged_and_job_is_never_reused(self):
+        operations = Operations(self.root / "process-job")
+        with self.assertRaises(Failure):
+            operations.command(
+                "rejected", ["sh", "-c", "printf private-failure >&2; exit 7"]
+            )
+        self.assertEqual(
+            json.loads((operations.job / "state.json").read_bytes())["state"], "failed"
+        )
+        self.assertEqual(
+            (operations.job / "001-rejected.stderr").read_bytes(), b"private-failure"
+        )
+        with self.assertRaises(FileExistsError):
+            Operations(operations.job)
+
+
+if __name__ == "__main__":
+    unittest.main()

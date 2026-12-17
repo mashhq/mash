@@ -1,0 +1,30 @@
+# This controller runs locally on the explicitly selected native Linux host.
+# Ordinary remote/client-only installs retain their existing installation path.
+- name: Write the private native rollout request
+  ansible.builtin.copy:
+    dest: "{{ mash_job_directory }}/{{ inventory_hostname }}.native.json"
+    mode: '0600'
+    content: "{{ mash_native_rollout | combine({'revision': hostvars['localhost'].mash_revision.stdout, 'artifact_mash': mash_artifacts[mash_platform].mash, 'artifact_server': mash_artifacts[mash_platform].mash_server}) | to_json }}"
+  delegate_to: localhost
+  no_log: true
+- name: Run the guarded native rollout once
+  block:
+    - name: Execute the canonical native rollout controller
+      ansible.builtin.command:
+        argv:
+          - "{{ ansible_playbook_python }}"
+          - "{{ mash_repository }}/deployment/native_rollout.py"
+          - "{{ mash_job_directory }}/{{ inventory_hostname }}.native.json"
+          - "{{ mash_job_directory }}/{{ inventory_hostname }}.native"
+        chdir: "{{ mash_repository }}"
+      delegate_to: localhost
+      no_log: true
+  rescue:
+    - name: Record a failed rollout without exposing private process output
+      ansible.builtin.copy:
+        dest: "{{ mash_job_directory }}/{{ inventory_hostname }}.json"
+        mode: '0600'
+        content: '{"state":"failed","error":"Native rollout stopped. Inspect the private native job for rollback or an uncertain operation; do not retry blindly.","results":[]}'
+      delegate_to: localhost
+    - ansible.builtin.fail:
+        msg: Native rollout stopped; inspect its private job before any further deployment.

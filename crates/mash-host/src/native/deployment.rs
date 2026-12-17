@@ -105,6 +105,27 @@ pub(super) fn entry(arguments: &[OsString]) -> i32 {
 }
 
 async fn check(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, AppError> {
+    let layout = Layout::new(directory);
+    if super::upgrade::pending(&layout) || !super::database::existing(&layout)? {
+        return Err(AppError::configuration(
+            "binary deployment requires an existing current-major database and no unfinished PostgreSQL upgrade",
+        ));
+    }
+    let sources = super::install::Source::pinned(crate::Platform::host())
+        .ok_or_else(|| AppError::configuration("unsupported native deployment platform"))?;
+    if sources
+        .iter()
+        .any(|source| !source.installed(&layout.programs()))
+    {
+        return Err(AppError::configuration(
+            "prepare the candidate's pinned service dependencies before binary deployment",
+        ));
+    }
+    inspect(directory, candidate).await
+}
+
+/// A clone rehearsal needs database tools, without the rollout's runtime checks.
+async fn inspect(directory: &Path, candidate: &Path) -> Result<DatabasePreflight, AppError> {
     run_candidate(directory, candidate, None, DatabaseOperation::Inspect).await
 }
 
@@ -190,6 +211,20 @@ mod tests {
         let directory = tempfile::tempdir().unwrap();
         let layout = Layout::new(directory.path());
         layout.create().unwrap();
+        std::fs::create_dir_all(layout.postgres()).unwrap();
+        std::fs::write(
+            layout.postgres().join("PG_VERSION"),
+            super::super::release::POSTGRES_MAJOR,
+        )
+        .unwrap();
+        for program in super::super::release::Program::SERVICE {
+            for executable in program.executables() {
+                super::super::tests::script(
+                    &layout.programs().join(program.directory()).join(executable),
+                    "exit 0",
+                );
+            }
+        }
         std::fs::write(directory.path().join(crate::SETTINGS),
             "MASH_RUNTIME=native\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
         std::fs::write(layout.server_config(), "version = 1\n").unwrap();
@@ -212,5 +247,38 @@ mod tests {
         assert!(check(directory.path(), &candidate).await.is_err());
         super::super::tests::script(&candidate, "exit 7");
         assert!(check(directory.path(), &candidate).await.is_err());
+        std::fs::write(layout.root.join("upgrade.json"), "{}").unwrap();
+        assert!(
+            check(directory.path(), &candidate)
+                .await
+                .unwrap_err()
+                .error
+                .message
+                .contains("unfinished PostgreSQL upgrade")
+        );
+        std::fs::remove_file(layout.root.join("upgrade.json")).unwrap();
+        std::fs::write(layout.postgres().join("PG_VERSION"), "1").unwrap();
+        assert!(
+            check(directory.path(), &candidate)
+                .await
+                .unwrap_err()
+                .error
+                .message
+                .contains("cannot read it in place")
+        );
+        std::fs::write(
+            layout.postgres().join("PG_VERSION"),
+            super::super::release::POSTGRES_MAJOR,
+        )
+        .unwrap();
+        std::fs::remove_dir_all(layout.programs()).unwrap();
+        assert!(
+            check(directory.path(), &candidate)
+                .await
+                .unwrap_err()
+                .error
+                .message
+                .contains("pinned service dependencies")
+        );
     }
 }
