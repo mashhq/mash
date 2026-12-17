@@ -398,6 +398,13 @@ mash_native_rollout:
 ```
 
 The launch path must already be a symlink to a two-binary release directory.
+Every named watcher and dashboard must have a loaded, persistent systemd user
+unit file, including an inactive unit. A `systemd-run --user --collect` unit
+disappears on stop and cannot be restarted from its name, so the controller
+refuses it before stopping any supervisor. Install its definition in the user's
+systemd configuration first; a runtime definition under `/run` is not enough.
+The controller checks systemd's `LoadState`, `Transient` and `FragmentPath`,
+including the resolved unit-file path, and never reconstructs `ExecStart`.
 The canonical deployment playbook supplies the validated artifact paths and
 full source revision; the controller checks the candidate's reported build and
 stages an immutable copy. Its private job records the operation, original

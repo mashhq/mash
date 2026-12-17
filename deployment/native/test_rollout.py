@@ -28,6 +28,8 @@ class StandIn(Operations):
         self.rejected: str | None = None
         self.lost_activation = False
         self.pending = [57]
+        self.definition = job.parent / "supervisor.service"
+        self.definition.write_text("[Service]\nExecStart=/synthetic/mash\n")
 
     def command(self, step, arguments, timeout=600, *, check=True):
         self.calls.append(step)
@@ -35,6 +37,13 @@ class StandIn(Operations):
             raise CommandFailed("injected command error")
         if self.fail == step:
             raise Failure("injected failure")
+        if step == "supervisor-persistence":
+            return subprocess.CompletedProcess(
+                arguments,
+                0,
+                f"LoadState=loaded\nTransient=no\nFragmentPath={self.definition}\n".encode(),
+                b"",
+            )
         return subprocess.CompletedProcess(arguments, 0, b"", b"")
 
     def report(self, step, arguments, timeout=600):

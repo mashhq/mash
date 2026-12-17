@@ -99,10 +99,12 @@ def check(binary: Path, work: Path, query: str, expected: str) -> None:
     fake = root / "bin"
     fake.mkdir()
     systemctl = fake / "systemctl"
+    definition = root / "supervisor.service"
+    definition.write_text("[Service]\nExecStart=/synthetic/mash\n")
     systemctl.write_text(
         "#!/usr/bin/env python3\nimport json,sys\n"
         f"with open({str(root / 'units.jsonl')!r}, 'a') as log: log.write(json.dumps(sys.argv[1:]) + '\\n')\n"
-        "print('active')\n"
+        f"print('LoadState=loaded\\nTransient=no\\nFragmentPath={definition}' if '--property=LoadState' in sys.argv else 'active')\n"
     )
     systemctl.chmod(0o755)
     environment = {
