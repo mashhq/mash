@@ -1,0 +1,57 @@
+# Mash product pillars
+
+What Mash is for. Every feature should serve at least one pillar; a feature
+that serves none is a candidate to freeze or remove. Settled by James on
+2026-12-17. Change this file deliberately, not as a side effect of other work.
+
+## 1. Portable, unified history
+
+Mash ingests agent chat histories from many providers (Claude Code, Codex,
+OpenCode, GitHub Copilot, Cursor, Antigravity, and others through the exporter
+SDK) into one history behind one query interface, so you take your knowledge
+with you wherever you go: across agents, machines and sessions.
+
+This covers carrying context from one agent or machine to the next, recalling
+what you solved before, and not repeating decisions and corrections to your
+agents.
+
+## 2. Understanding how you and your team use agents
+
+Analytics and BI over agent history, so you can see how you and your team work
+with agents and make data-informed improvements to agent workflows: measures,
+SQL, saved charts, reflections (Your month), cost and comparisons of agents
+and models. Never score, rank or compare people.
+
+Visualization belongs here, surfaced through the dashboard and an MCP App.
+
+## 3. Fast, efficient answers over your data
+
+Questions about your history come back quickly and cheaply. How the data is
+stored (PostgreSQL tables, analytics views, the entity graph, Qdrant) is an
+implementation detail: a stored form earns its place by a query that would be
+too slow without it, and goes when nothing needs it.
+
+## 4. Tuned to downstream use cases
+
+Mash is shaped by what people build on it, for example:
+
+- reusable agent skills from your habits and preferences;
+- interactive charts and timelines to embed in presentations;
+- summaries of what you did, for a resume or a status report;
+- provenance: which conversation produced a commit or pull request, and why.
+
+## 5. Observability
+
+Mash's history is live. Its normalized events can be hooked into and forwarded
+to other systems, such as OpenTelemetry collectors, webhooks or local
+commands.
+
+## 6. Trust and privacy
+
+Agent history is sensitive, and every pillar rests on this one:
+
+- output masking, and `forget` reaching every stored form;
+- query text never leaving the service;
+- local-first by default; remote and shared use is a choice;
+- model use only when the person opts in, and never retried behind their back;
+- never scoring, ranking or comparing people.

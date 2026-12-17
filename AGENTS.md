@@ -2,6 +2,9 @@
 
 ## Product boundary
 
+Read [PILLARS.md](PILLARS.md) first: what Mash is for. Every change should
+serve at least one pillar; question work that serves none.
+
 mash is a Rust CLI with JSON output and stdio MCP server for agent histories.
 The architecture uses one authenticated Mash service, a PostgreSQL history
 database and a derived Qdrant search index. A shared service on a server runs
