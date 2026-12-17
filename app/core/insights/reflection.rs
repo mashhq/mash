@@ -24,6 +24,7 @@ pub use memory::{
     ChangedMind, CitedMessage, CitedRecord, EndedRecord, LeanedOn, MemoryFacts, MemoryKind,
     MemoryLink, MemoryRead, MemoryRow, MemoryRows, RecordEvidence, SettledProject,
 };
+pub use scores::*;
 use std::collections::BTreeMap;
 pub use types::*;
 pub use writeup::*;
