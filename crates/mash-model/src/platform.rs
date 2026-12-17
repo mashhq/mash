@@ -11,6 +11,7 @@ pub mod daemon;
 pub mod durable;
 pub mod launcher;
 pub mod process;
+pub mod shutdown;
 #[cfg(unix)]
 pub mod snapshot;
 pub mod time_zone;

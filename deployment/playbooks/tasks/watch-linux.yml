@@ -3,6 +3,12 @@
     path: "{{ ansible_facts.user_dir }}/.config/systemd/user/mash-index-watch.service"
   register: mash_watch_existing
 
+- name: Prepare graceful watcher shutdown
+  ansible.builtin.include_tasks: watch-stop-policy.yml
+  vars:
+    mash_watcher_stop_unit: mash-index-watch.service
+  when: mash_operation == 'watch-start' or (mash_operation == 'watch-stop' and mash_watch_existing.stat.exists)
+
 - name: Ensure user service directory exists
   ansible.builtin.file:
     path: "{{ ansible_facts.user_dir }}/.config/systemd/user"

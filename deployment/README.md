@@ -403,6 +403,16 @@ full source revision; the controller checks the candidate's reported build and
 stages an immutable copy. Its private job records the operation, original
 pointer, supervisor state and command outcomes. A job is never reused.
 
+On Linux the playbook installs and reloads a watcher stop policy before the
+controller runs. It sends SIGINT to the main watcher, including older binaries,
+waits without a systemd stop deadline and disables SIGKILL escalation. New
+watchers also drain on SIGTERM. The controller checks the effective policy and
+exact supervisor state before stopping anything; deactivating is refused even
+though systemctl returns the same exit code as inactive. Its bounded stop
+observation may time out, but never kills the watcher or advances to backup:
+the old service stays running while the admitted pass drains. After draining,
+the old service must pass readiness before checkpoint or backup.
+
 Before stopping anything it checks the live database and rehearses pending
 migrations on a fresh clone. Native preflight refuses a missing or older-major
 PostgreSQL database, an unfinished major upgrade, or missing pinned dependency

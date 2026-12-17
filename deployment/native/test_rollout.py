@@ -35,7 +35,16 @@ class StandIn(Operations):
             raise CommandFailed("injected command error")
         if self.fail == step:
             raise Failure("injected failure")
-        return subprocess.CompletedProcess(arguments, 0, b"", b"")
+        if step == "watcher-stop-policy":
+            return subprocess.CompletedProcess(
+                arguments,
+                0,
+                b"KillSignal=2\nKillMode=mixed\nTimeoutStopUSec=infinity\nSendSIGKILL=no\n",
+                b"",
+            )
+        return subprocess.CompletedProcess(
+            arguments, 0, b"active\n" if step == "unit-state" else b"", b""
+        )
 
     def report(self, step, arguments, timeout=600):
         self.calls.append(step)
@@ -179,6 +188,109 @@ class RolloutTests(unittest.TestCase):
         self.assertIn("unit-start", self.io.calls)
         self.assertNotIn("old-stop", self.io.calls)
         self.assertNotIn("recovery-start", self.io.calls)
+
+    def test_unknown_watcher_drain_keeps_old_service_and_pointer(self):
+        self.io.fail = "unit-stop"
+        with self.assertRaises(Failure):
+            self.run_rollout(False)
+        for forbidden in ("checkpoint", "old-stop", "backup", "stage", "unit-start"):
+            self.assertNotIn(forbidden, self.io.calls)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_unsafe_watcher_policy_refuses_before_stopping_anything(self):
+        original = self.io.command
+
+        def unsafe(step, arguments, timeout=600, *, check=True):
+            if step == "watcher-stop-policy":
+                return subprocess.CompletedProcess(
+                    arguments, 0, b"KillSignal=15\n", b""
+                )
+            return original(step, arguments, timeout, check=check)
+
+        with (
+            patch.object(self.io, "command", side_effect=unsafe),
+            self.assertRaisesRegex(Failure, "not graceful"),
+        ):
+            self.run_rollout(False)
+        for forbidden in ("unit-stop", "checkpoint", "old-stop", "backup"):
+            self.assertNotIn(forbidden, self.io.calls)
+
+    def test_inactive_watcher_is_not_stopped_or_started(self):
+        original = self.io.command
+        commands = []
+
+        def inactive(step, arguments, timeout=600, *, check=True):
+            commands.append((step, arguments))
+            if step == "unit-state" and arguments[-1] == self.config.watcher:
+                return subprocess.CompletedProcess(arguments, 3, b"inactive\n", b"")
+            return original(step, arguments, timeout, check=check)
+
+        with patch.object(self.io, "command", side_effect=inactive):
+            self.run_rollout(True)
+        for step in ("unit-stop", "unit-start"):
+            self.assertEqual(
+                [arguments[-1] for action, arguments in commands if action == step],
+                list(self.config.dashboards),
+            )
+
+    def test_missing_supervisor_after_policy_read_refuses_before_stopping_anything(
+        self,
+    ):
+        original = self.io.command
+
+        def missing(step, arguments, timeout=600, *, check=True):
+            if step == "unit-state":
+                return subprocess.CompletedProcess(arguments, 4, b"unknown\n", b"")
+            return original(step, arguments, timeout, check=check)
+
+        with (
+            patch.object(self.io, "command", side_effect=missing),
+            self.assertRaisesRegex(Failure, "supervisor state"),
+        ):
+            self.run_rollout(False)
+        for forbidden in ("unit-stop", "checkpoint", "old-stop", "backup"):
+            self.assertNotIn(forbidden, self.io.calls)
+
+    def test_deactivating_watcher_from_an_earlier_stop_is_not_treated_as_inactive(self):
+        original = self.io.command
+
+        def deactivating(step, arguments, timeout=600, *, check=True):
+            if step == "unit-state" and arguments[-1] == self.config.watcher:
+                return subprocess.CompletedProcess(arguments, 3, b"deactivating\n", b"")
+            return original(step, arguments, timeout, check=check)
+
+        with (
+            patch.object(self.io, "command", side_effect=deactivating),
+            self.assertRaisesRegex(Failure, "not stably"),
+        ):
+            self.run_rollout(False)
+        for forbidden in ("unit-stop", "checkpoint", "old-stop", "backup", "stage"):
+            self.assertNotIn(forbidden, self.io.calls)
+        self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
+
+    def test_only_exact_active_and_inactive_states_are_accepted(self):
+        original = self.io.command
+        for code, output in (
+            (3, b"failed\n"),
+            (0, b"reloading\n"),
+            (3, b"activating\n"),
+            (3, b""),
+            (0, b"active\ninactive\n"),
+        ):
+
+            def state(
+                step, arguments, timeout=600, *, check=True, code=code, output=output
+            ):
+                if step == "unit-state":
+                    return subprocess.CompletedProcess(arguments, code, output, b"")
+                return original(step, arguments, timeout, check=check)
+
+            with (
+                self.subTest(output=output),
+                patch.object(self.io, "command", side_effect=state),
+                self.assertRaises(Failure),
+            ):
+                self.rollout.units()
 
     def test_known_backup_failure_restarts_unchanged_previous_service(self):
         self.io.rejected = "backup"
