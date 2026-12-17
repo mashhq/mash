@@ -1,6 +1,4 @@
 //! Canonical selection, isolated inference and source-freshness checks for Themes.
-#[path = "analysis_timeline_validation.rs"]
-mod timeline_validation;
 #[path = "analysis_types.rs"]
 mod types;
 use super::{embeddings, runtime, types::ProcessRequest};

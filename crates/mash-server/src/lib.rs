@@ -78,6 +78,8 @@ struct App {
     presence: presence::Presence,
     /// This server's own Mash Insights runtime, when it has one.
     insights: Option<Arc<insights::Runtime>>,
+    /// Admission shared by Rust chart checks and forwarded numerical work.
+    insights_capacity: Arc<tokio::sync::Semaphore>,
     /// Where answered history reads are recorded.
     usage: usage::Recorder,
     /// The annotation service and the runs in progress.

@@ -153,6 +153,7 @@ impl Service {
             waiters: waiters.clone(),
             presence: presence::Presence::default(),
             insights: None,
+            insights_capacity: crate::insights::capacity(),
             usage: crate::usage::Recorder::start(
                 store.history().clone(),
                 configuration::Usage::default(),

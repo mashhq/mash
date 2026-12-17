@@ -109,9 +109,9 @@ protocol 0, a Mash from before protocol versions.
   all-history report (including a list containing one) receives an upgrade
   error, rather than unsupported fields or a silently narrowed question.
   Its saves and duplicates are refused before changing an all-history
-  definition, with the save check under the report lock. The server still
-  forwards the runtime body unread. A configured local runtime executable
-  must be upgraded with its client too.
+  definition, with the save check under the report lock. The server forwards
+  numerical operation bodies unchanged; it handles `chart` in Rust. A configured
+  local runtime executable must be upgraded with its client too.
   Protocol 7 adds the Insights runtime's `saved_questions` operation for
   reusable wording. The service and runtime must upgrade before clients send
   it. Retired `question_methods` and `question_patterns` requests return
@@ -573,6 +573,29 @@ containers through a read-only mount (`MASH_MODELS_DIR`, else `./models`).
 recovery of planted subtopics and areas, and `tools/topic_judging.py`
 prepares packets for judging names.
 
+## Insights chart operation
+
+`POST /v1/analytics/runtime` handles `operation: "chart"` in Rust without an
+installed Python runtime, on the same route for current and previous clients.
+Other operations still forward their original bytes once to the configured
+runtime, with the authenticated group's saved-report directory name.
+Authentication and a shared two-request admission limit precede the bounded
+257 MiB body read. A cancelled or timed-out Rust worker keeps its place until
+the blocking work actually finishes.
+
+Chart decoding also has a conservative 512 MiB estimated allocation guard,
+checked before materializing rows; it refuses with analytical `input_too_large`.
+This is a decoded-allocation admission bound, not a hard process RSS limit.
+Integer cells must fit signed 64-bit bounds and are never rounded into floats;
+overflow is `invalid_request`. Decimal strings remain unchanged. The handler
+refuses duplicate record fields, duplicate column names and malformed row widths,
+and validates all rows before trimming only the tail to fit the complete success
+envelope's `limits.max_bytes`; metadata alone exceeding that budget returns
+`result_too_large`. Historical chart `max_rows` remains accepted but ignored.
+Malformed request models return `invalid_request`; refused chart predicates
+return `invalid_chart`. These are analytical JSON failures, distinct from
+transport/authentication failures or a missing runtime for other operations.
+
 ## Usage log
 
 The service records each history read it answers, once, at its route:
@@ -589,8 +612,8 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `result_count` is its rows (a source's chats) and `latency_ms` its time.
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
-table to add next. Requests to the Insights runtime pass through unread and
-are not recorded. As-you-type
+table to add next. Requests to `/v1/analytics/runtime`, including Rust chart
+checks, are not history reads and are not recorded. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody

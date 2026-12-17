@@ -760,6 +760,14 @@ properties. Rust tests cover FIFO, overflow, expiry, cancellation and detached
 workers. The release-on-disconnect mutation violates `WorkOwnsCapacity`, and the
 non-FIFO mutation violates `FairOrder`. The two-slot configuration checks the
 same properties with concurrent admitted work.
+The chart route's `insights::dispatch::work` follows the same active-work
+ownership rule: its blocking closure owns the shared Insights permit after
+the HTTP caller times out or disconnects. Its two-slot semaphore has no
+separate bounded waiting queue, so the model's FIFO waiting-bound claims do
+not describe this route. The existing `Disconnect`/`Finish` transitions
+cover the relevant ownership ordering without a new transition. Actual
+router and detached-worker tests check the implementation; this abstract
+model is not a proof of Rust scheduling or memory behavior.
 A client that waits and resends after a busy answer (`drain`, above) arrives
 as a new request after its earlier one is done; the model's requests are
 already independent arrivals, so it needs no change.

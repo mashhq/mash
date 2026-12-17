@@ -250,8 +250,9 @@ this to another agent.
   checks the hint against the rows and never draws, renders or exports images.
   The numerical runtime ships in the Compose stack as
   the `insights` container, reached only through `mash-server`'s authenticated
-  `/v1/analytics/runtime` route, which passes each request through unread with
-  the name of the group's saved-report directory. A node that sets
+  `/v1/analytics/runtime` route, which handles `chart` in Rust without Python
+  and forwards other operations unchanged, once, with the name of the group's
+  saved-report directory. A node that sets
   `[analytics].executable` runs a local runtime instead. The runtime
   authenticates nobody: keep it on the internal network and never publish its
   port. Keep provider files and ingestion checkpoints outside
@@ -440,12 +441,12 @@ no tool that writes, runs commands, reads files or reaches the network.
 What every kind of model work spends is estimated, reserved before each
 request, capped and counted by one module, `crates/mash-llm/src/spend.rs`; do not add
 another estimator, price cache or limit check. Work sent in more than one
-request holds each on a `spend::Meter` (an annotation run; a question's
-ladder, one meter per phase). Every prompt that writes prose about the
+request holds each on a `spend::Meter`, including an annotation run and
+each request in a question conversation. Every prompt that writes prose about the
 person (Summarize and annotation, topic names, a reflection's sections)
 states `protocol::wording::RULE`, and that prose, never a quote copied from
 a chat, is checked with `wording::gendered` before it is kept. Mashy, report sections and
-the monthly reflection, interpret and the question ladder keep their
+the monthly reflection, interpret and question conversations keep their
 orchestration in the dashboard (or the asking client) but send each request
 through the service's assistant gateway (`/v1/assistant/{dialect}/chat/completions`,
 `crates/mash-server/src/assistant*`) with the machine credential: the
@@ -498,20 +499,15 @@ reports, memories or history. Its state, queue and spend appear in the
 dashboard's settings, `mash status`, `doctor` and the `annotate` tool's
 read-only `background` action; its decisions are typed POSTs held like a
 correction.
-The question ladder (`app/core/questions`) uses it for a report's own
-question and Mashy's `ask`, through the service's assistant gateway: a plan the
-model writes is data checked in code (fixed steps, caps, measures compiled
-against the builder catalogue, slots resolved against the history's own
-names); once the cheap steps run, every plan's remaining model work is
-estimated (likely and most, planning included, with annotation's estimator
-and calibration), shown in every surface's header with the actual cost, and
-reserved against a ceiling; reading chats waits for the person's approval of
-a budget, and other work stops at its estimate plus the group's
-`estimate_margin_percent`, keeping what it has; the
-answer cites messages and takes numbers only from counts. Saved questions
-are methods, never answers, saved only at the person's request; the question
-log keeps plan shapes, never the question's words, except when the person
-marks an answer wrong.
+A report's question and Mashy's `ask` use one bounded direct-tool conversation
+(`crates/mash-dash/src/insights/documents/question`), through the service's
+assistant gateway. The same model chooses lookups and writes the answer;
+independent lookups run together. The person consents to model use, and
+`spend::Meter` and the gateway enforce the configured caps. At most eight
+exchanges, twelve lookups, 512 KiB of conversation context, 96 KiB per tool
+result and five minutes bound the conversation. The answer cites returned
+evidence and takes totals from measurements. Saving a question keeps only
+its wording at the person's request, never its answer or an executable plan.
 Annotations are a derived cache kept by the chat's fingerprint, stale when
 it changes, never exported, deleted with a forgotten chat, and served
 through the scoped `annotations`, `annotation_facts` and `annotation_runs`
@@ -524,10 +520,10 @@ write text or ask for a lookup from a fixed read-only list enforced in code
 requests that count messages by chat over a period, never its SQL form,
 reading a chat's dialogue, `status`, which reports Mash's own readiness and
 never repairs it, `docs`, which reads the user guides built into the
-binary, and the question ladder's own typed lookups over stored notes
+binary, and the question conversation's typed lookups over stored notes
 (annotation facts and chapter notes), measured time (sessions and tool
-activity) and how far notes cover a period, and `ask`, which puts a question to the
-question ladder without ever approving a model's reading of chats), within a
+activity) and how far notes cover a period, and `ask`, which puts a question to
+that bounded direct-tool conversation under the person's consent and caps), within a
 hard cap per question. A passage the reader
 selected on screen may accompany a question, as bounded data. Mashy also
 writes the monthly reflection: the model gets the month's measured context
