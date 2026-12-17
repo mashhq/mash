@@ -5,6 +5,7 @@ use super::{ApiError, App, Identity};
 #[cfg(test)]
 mod analysis {
     mod prepare;
+    mod presentation;
     mod qualification;
     mod terms;
     mod topics;
