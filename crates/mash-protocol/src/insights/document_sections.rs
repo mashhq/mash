@@ -225,3 +225,40 @@ pub struct Page {
     pub memory_fingerprint: Option<String>,
     pub sections: Vec<SectionRead>,
 }
+
+#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum Lookup {
+    ReadChat {
+        source_id: String,
+        chat_id: String,
+        message_id: Option<String>,
+    },
+    /// Literal case-insensitive phrase search, not semantic search.
+    Search { query: String, by: Option<Speaker> },
+}
+
+#[derive(Debug, Clone, Copy, Deserialize, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Speaker {
+    Reader,
+    Agent,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct Excerpt {
+    pub source_id: String,
+    pub chat_id: String,
+    pub message_id: String,
+    pub role: crate::role::Role,
+    pub text: String,
+    pub clipped: bool,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LookupResult {
+    pub messages: Vec<Excerpt>,
+    pub more: bool,
+}

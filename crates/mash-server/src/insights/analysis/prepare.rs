@@ -8,7 +8,7 @@ mod finish;
 mod footprint;
 pub(in crate::insights) mod identity;
 pub(in crate::insights) mod notices;
-pub(in crate::insights::analysis) mod phrases;
+pub(in crate::insights) mod phrases;
 #[cfg(test)]
 mod primitive_tests;
 pub(in crate::insights) mod python;
