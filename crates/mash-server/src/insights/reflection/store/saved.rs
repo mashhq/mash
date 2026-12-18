@@ -179,7 +179,7 @@ pub(super) fn decode<'a, T: serde::Deserialize<'a>>(raw: &'a [u8]) -> Result<T> 
     serde_json::from_slice(raw)
         .map_err(|_| Error::InvalidReflection("The saved reflection format is unsupported."))
 }
-pub(super) fn admit(raw: &[u8], work: &Work<'_>) -> Result<()> {
+pub(in super::super) fn admit(raw: &[u8], work: &Work<'_>) -> Result<()> {
     work.check()?;
     let remaining = work
         .max_bytes
@@ -211,7 +211,11 @@ pub(super) fn digest(raw: &[u8]) -> String {
     super::super::hex(&Sha256::digest(raw))
 }
 
-pub(super) fn encode(value: &impl Serialize, limit: usize, work: &Work<'_>) -> Result<Vec<u8>> {
+pub(in super::super) fn encode(
+    value: &impl Serialize,
+    limit: usize,
+    work: &Work<'_>,
+) -> Result<Vec<u8>> {
     struct Output<'a, 'b> {
         bytes: Vec<u8>,
         limit: usize,

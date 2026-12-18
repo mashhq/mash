@@ -14,9 +14,15 @@ mod tests;
 use super::{Work, period::Resolved};
 use crate::insights::analysis::topics;
 pub(super) use codec::{Mode, decode_writeup};
+#[cfg(test)]
+pub(super) use codec::{area, automation};
+#[cfg(test)]
+pub(super) use files::{lock, read};
 pub(super) use forget::forget;
 pub(super) use key::Scope;
 pub(super) use saved::{RecordRef, SavedFacts, SavedReflection, SavedScores, StaleWriteup};
+#[cfg(test)]
+pub(super) use saved::{admit, encode};
 pub(super) use shape::{pushback_shape, writeup_shape};
 use std::{
     io,

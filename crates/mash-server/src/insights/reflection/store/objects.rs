@@ -19,6 +19,8 @@ pub(super) fn records(raw: &RawValue, work: &Work<'_>, depth: usize) -> Result<(
         if matches!(
             name.as_str(),
             "period"
+                | "provenance"
+                | "content"
                 | "context"
                 | "writeup"
                 | "stale_writeup"

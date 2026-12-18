@@ -7,7 +7,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-pub(super) fn lock(directory: &Path, work: &Work<'_>) -> Result<FileLock> {
+pub(in super::super) fn lock(directory: &Path, work: &Work<'_>) -> Result<FileLock> {
     let limit = Instant::now()
         .checked_add(Duration::from_secs(10))
         .ok_or(Error::LockTimeout)?;
@@ -23,7 +23,11 @@ pub(super) fn lock(directory: &Path, work: &Work<'_>) -> Result<FileLock> {
     }
 }
 
-pub(super) fn read(path: &Path, limit: usize, work: &Work<'_>) -> Result<Option<Vec<u8>>> {
+pub(in super::super) fn read(
+    path: &Path,
+    limit: usize,
+    work: &Work<'_>,
+) -> Result<Option<Vec<u8>>> {
     work.check()?;
     let metadata = match fs::symlink_metadata(path) {
         Ok(metadata) => metadata,

@@ -1,4 +1,5 @@
 //! Independently written sections reuse the reflection's evidence checks.
+mod storage;
 #[cfg(test)]
 mod tests;
 

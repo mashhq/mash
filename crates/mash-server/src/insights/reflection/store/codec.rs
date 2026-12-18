@@ -99,7 +99,11 @@ fn counter(raw: Option<&&RawValue>, work: &Work<'_>, mode: Mode) -> Result<u64> 
         parsed(raw)
     }
 }
-fn automation(raw: &RawValue, work: &Work<'_>, mode: Mode) -> Result<Automation> {
+pub(in super::super) fn automation(
+    raw: &RawValue,
+    work: &Work<'_>,
+    mode: Mode,
+) -> Result<Automation> {
     work.check()?;
     let mut fields = parsed_fields(raw)?;
     let times = counter(fields.0.get("times"), work, mode)?;
@@ -120,7 +124,7 @@ fn automation(raw: &RawValue, work: &Work<'_>, mode: Mode) -> Result<Automation>
     value.chats = chats;
     Ok(value)
 }
-fn area(raw: &RawValue, work: &Work<'_>, mode: Mode) -> Result<AreaTag> {
+pub(in super::super) fn area(raw: &RawValue, work: &Work<'_>, mode: Mode) -> Result<AreaTag> {
     work.check()?;
     let fields = parsed_fields(raw)?;
     if fields
