@@ -681,6 +681,57 @@ schema reporting adds observational data only and does not change the existing
 
 ## Service and client ordering
 
+### Dialogue topic publication
+
+`DialogueTopics` covers a service-owned hierarchy built outside canonical
+transactions. `Capture` maps to the repeatable-read snapshot in
+`mash-history/src/history/topics/dialogue.rs`: the full database machine
+roster, source revisions, chat and turn revisions, masked dialogue fingerprints,
+tombstones, exact preparation/embedding/grouping/keyword recipe and the expected
+hierarchy generation. Authorized sources with no history remain explicit in
+the certificate. All paths below are under `crates/`.
+
+`Compare` maps to `topics/dialogue/publication.rs`. Its transaction takes
+`SHARE` locks on `machines`, `chats`, `turns`, `messages`, `message_payloads`
+and `tombstones`, then the group publication advisory lock, recomputes the
+certificate and checks the expected generation. Every canonical mutation
+takes conflicting `ROW EXCLUSIVE` table locks. The transaction holds its
+locks through `COMMIT`, which atomically replaces topics, memberships, method
+provenance, mappings and the certificate. No Qdrant mutation is involved.
+`mash-server/src/roster.rs` separately holds an asynchronous write fence across
+admission, roster replacement and retirement; publication holds its matching
+read fence while comparing the authorized roster and committing. A source
+added without any chats is therefore consequential too.
+
+`Publish` is that database commit. `Abort` represents cancellation, refused
+certificates, lock/deadlock errors and transaction rollback before commit;
+none publishes partial state. A lost commit reply is ambiguous and never
+automatically retried as a mutation. Subsequent maintenance first reads the
+stored certificate. The model allows canonical writes, forgetting and roster
+changes between capture and comparison, but excludes them while the real
+publication fence is held. It checks publication-time source validity,
+generation monotonicity and absence of resurrection. `EarlyRelease` demonstrates
+why a check followed by releasing the fence is insufficient;
+`NoGenerationGuard` demonstrates two builds overwriting a newer generation.
+
+The bounds are two captured builds, two canonical revisions, one roster
+change and one forget. The model does not establish label quality, lock
+fairness, PostgreSQL power-loss durability, filesystem roster reload timing,
+vector correctness or masking. Disposable database tests exercise real
+snapshot/cache reuse, generation and source refusals, scoped labels/centroids,
+and publication racing forget. Work allocation is bounded before grouping:
+20,000 canonical turns and 64 MiB of prepared evidence. Reads never build or
+call a model; automatic maintenance requires an already installed local
+embedding model and does not initiate remote requests.
+
+These are table locks, so publication can briefly block canonical writers in
+other groups. A canonical transaction that already holds a later table and
+then requests an earlier one can deadlock with publication; PostgreSQL aborts
+one transaction and the publisher returns the error without partial state.
+Its ten-second lock timeout bounds lock acquisition. The model establishes
+safety, not that every busy group eventually publishes or that every blocked
+writer completes within that timeout.
+
 ### Search materialization and replay
 
 `ServiceViews` bounds one owning API process, its per-machine mutex, two messages,

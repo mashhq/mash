@@ -28,8 +28,36 @@ pub(crate) fn stable(
             }
         }
     }
+    choose(candidates, members.len(), ids, level)
+}
+
+/// The same mutual half-overlap matching for explicitly source-qualified
+/// sets, including annotation-to-dialogue transition where one chat may
+/// overlap several earlier topics. Counts are (new index, earlier ID,
+/// shared members, new member count, earlier member count).
+pub(crate) fn overlap_ids<'a>(
+    overlaps: impl IntoIterator<Item = (usize, &'a str, usize, usize, usize)>,
+    count: usize,
+    ids: &mut Ids,
+    level: usize,
+) -> Vec<String> {
+    let candidates = overlaps
+        .into_iter()
+        .filter_map(|(index, id, shared, new, old)| {
+            (shared > 0 && shared * 2 >= new && shared * 2 >= old).then_some((shared, index, id))
+        })
+        .collect();
+    choose(candidates, count, ids, level)
+}
+
+fn choose(
+    mut candidates: Vec<(usize, usize, &str)>,
+    count: usize,
+    ids: &mut Ids,
+    level: usize,
+) -> Vec<String> {
     candidates.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)).then(a.2.cmp(b.2)));
-    let mut chosen: Vec<Option<String>> = vec![None; members.len()];
+    let mut chosen: Vec<Option<String>> = vec![None; count];
     let mut used = HashSet::new();
     for (_, index, topic) in candidates {
         if chosen[index].is_none() && used.insert(topic) {

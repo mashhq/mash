@@ -8,9 +8,18 @@
 use super::{HistoryStore, database};
 use crate::AppError;
 
+mod dialogue;
 #[cfg(test)]
 mod tests;
 mod writing;
+pub use dialogue::{
+    DialogueCertificate, DialogueInput, DialogueMember, DialogueSnapshot, DialogueSource,
+    MappingDisposition, TopicMapping,
+};
+pub use dialogue::{
+    GROUPING as DIALOGUE_GROUPING, KEYWORDS as DIALOGUE_KEYWORDS,
+    PREPARATION as DIALOGUE_PREPARATION,
+};
 pub(super) use writing::forget_topics;
 
 /// What a group's tables hold: topics grouped from topic phrases, or
@@ -167,7 +176,30 @@ impl HistoryStore {
         chat: &str,
     ) -> Result<Vec<crate::shared::protocol::topics::ChatTopic>, AppError> {
         use crate::shared::protocol::topics::{ChatTopic, Step};
-        let rows: Vec<ChatTopicRow> = sqlx::query_as(
+        let rows: Vec<ChatTopicRow> = if self.stored_dialogue_certificate(group).await?.is_some() {
+            sqlx::query_as(
+                "WITH members AS (
+                     SELECT d.*,t0.parent_id,t1.parent_id AS grandparent FROM mash.topic_dialogue d
+                     JOIN mash.turns turn ON(turn.group_id,turn.node_id,turn.chat_id,turn.id)=(d.group_id,d.node_id,d.chat_id,d.turn_id) AND turn.revision=d.revision
+                     JOIN mash.topics t0 ON(t0.group_id,t0.id)=(d.group_id,d.topic_id)
+                     LEFT JOIN mash.topics t1 ON(t1.group_id,t1.id)=(t0.group_id,t0.parent_id)
+                     WHERE d.group_id=$1 AND d.node_id=$2 AND d.chat_id=$3
+                       AND NOT EXISTS(SELECT 1 FROM mash.tombstones f WHERE(f.group_id,f.node_id,f.chat_id)=(d.group_id,d.node_id,d.chat_id))
+                 ), labels AS (
+                     SELECT id,string_agg(word,' · ' ORDER BY frequency DESC,word) AS title FROM (
+                       SELECT id,word,count(*) AS frequency,row_number() OVER(PARTITION BY id ORDER BY count(*) DESC,word) AS rank
+                       FROM members m CROSS JOIN LATERAL(VALUES(m.topic_id),(m.parent_id),(m.grandparent)) a(id)
+                       CROSS JOIN LATERAL unnest(m.terms) word WHERE id IS NOT NULL GROUP BY id,word
+                     ) ranked WHERE rank<=3 GROUP BY id
+                 ) SELECT DISTINCT coalesce(l0.title,'Dialogue') AS phrase,
+                        ARRAY[m.grandparent,m.parent_id,m.topic_id] AS ids,
+                        ARRAY[l2.title,l1.title,l0.title] AS titles
+                   FROM members m LEFT JOIN labels l0 ON l0.id=m.topic_id
+                   LEFT JOIN labels l1 ON l1.id=m.parent_id LEFT JOIN labels l2 ON l2.id=m.grandparent
+                   ORDER BY phrase"
+            ).bind(group).bind(node).bind(chat).fetch_all(&self.pool).await.map_err(database)?
+        } else {
+            sqlx::query_as(
             "SELECT p.phrase,ARRAY[t2.id,t1.id,t0.id] AS ids,ARRAY[t2.title,t1.title,t0.title] AS titles
              FROM mash.topic_phrases p
              LEFT JOIN mash.topics t0 ON (t0.group_id,t0.id)=(p.group_id,p.topic_id) AND t0.level=0
@@ -181,7 +213,8 @@ impl HistoryStore {
         .bind(chat)
         .fetch_all(&self.pool)
         .await
-        .map_err(database)?;
+        .map_err(database)?
+        };
         Ok(rows
             .into_iter()
             .map(|row| {

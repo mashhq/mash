@@ -22,8 +22,6 @@ pub(crate) const INSIDE: usize = 20;
 pub(crate) const NEARBY: usize = 8;
 /// Reply tokens a naming request usually takes, reasoning aside.
 pub(crate) const NAMING_OUTPUT: u64 = 60 * PER_REQUEST as u64;
-/// Reply tokens a grouping request usually takes, per topic grouped.
-pub(crate) const GROUPING_OUTPUT_PER_TOPIC: u64 = 25;
 /// Room for a reply, reasoning aside: a naming request's, and a grouping
 /// request's before and per topic.
 const NAMING_ROOM: u64 = 3 * NAMING_OUTPUT;

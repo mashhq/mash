@@ -44,6 +44,10 @@ mod security;
 mod security_tests;
 pub use security::AnalyticsSession;
 mod source;
+mod topic_selection;
+pub use topic_selection::{
+    SelectedDialogueMember, SelectedDialogueTopic, SelectedDialogueTopics, TopicFreshness,
+};
 #[cfg(test)]
 mod source_tests;
 #[cfg(test)]

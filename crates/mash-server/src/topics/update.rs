@@ -1,16 +1,10 @@
 //! Bringing a group's topics and subjects up to date at the end of an
 //! annotation run.
 //!
-//! First, without a request: the phrases (or choice subjects) its chats'
-//! latest annotations name are compared with those kept, gone ones are
-//! removed, and new ones are embedded and placed when close enough: a topic
-//! phrase in the nearest base topic (`recipe::JOIN`), a subject in the
-//! subject of the same spelling or of the nearest spelling
-//! (`subjects::JOIN`). Then they are built again, with requests, only when
-//! they drifted (`recipe::needs_rebuild`). A rebuild keeps ids and names
-//! where membership holds, and replaces what was kept in one transaction;
-//! one that stops writes nothing and leaves the phrases waiting for the next
-//! run.
+//! Topic phrases attach only to a chat's unique stored dialogue topic.
+//! They never build or change dialogue membership. Choice subjects retain
+//! their separate spelling-based placement and model-assisted rebuild,
+//! including stable IDs and atomic replacement after a successful run.
 use super::build::{self, Halt, Phrase, Steps};
 use super::embed::Embedder;
 use super::merging::{self, Merged, ToMerge};
@@ -33,10 +27,13 @@ pub(crate) struct Outcome {
 /// false when the run may only place phrases, as Summarize's is.
 pub(crate) async fn update(shared: &Shared, rebuild: bool) -> Outcome {
     let mut said = Vec::new();
-    for (kind, what) in [
-        (TopicKind::Topic, "Topics were not grouped"),
-        (TopicKind::Subject, "Subjects were not merged"),
-    ] {
+    // Dialogue alone owns topic membership. Annotation runs may refine its
+    // representation; they never replace it with a phrase-owned hierarchy.
+    if let Err(error) = refine(shared).await {
+        said.push(error.error.message);
+    }
+    shared.app.topic_changes.notify_one();
+    for (kind, what) in [(TopicKind::Subject, "Subjects were not merged")] {
         match refresh(shared, rebuild, kind).await {
             Ok(Some(message)) if !said.contains(&message) => said.push(message),
             Ok(_) => {}
@@ -47,6 +44,43 @@ pub(crate) async fn update(shared: &Shared, rebuild: bool) -> Outcome {
         message: (!said.is_empty())
             .then(|| mash_protocol::shared::protocol::annotations::clip(&said.join(" "), 900)),
     }
+}
+
+async fn refine(shared: &Shared) -> Result<(), crate::AppError> {
+    let history = shared.app.store.history();
+    let group = &shared.identity.group_id;
+    let wanted = history
+        .wanted_topic_phrases(group, TopicKind::Topic)
+        .await?;
+    let stored = history
+        .stored_topics(group, TopicKind::Topic, false)
+        .await?;
+    let wanted_set: HashSet<&PhraseKey> = wanted.iter().collect();
+    let remove: Vec<PhraseKey> = stored
+        .phrases
+        .iter()
+        .map(mash_history::history::StoredPhrase::key)
+        .filter(|key| !wanted_set.contains(key))
+        .collect();
+    let add: Vec<NewPhrase> = wanted
+        .into_iter()
+        .map(|key| NewPhrase {
+            key,
+            vector: Vec::new(),
+            placed: None,
+        })
+        .collect();
+    history
+        .sync_topic_phrases(
+            group,
+            TopicKind::Topic,
+            "annotation-refinement:v1",
+            &remove,
+            &add,
+        )
+        .await?;
+    history.refine_dialogue_phrases(group).await?;
+    Ok(())
 }
 
 async fn refresh(shared: &Shared, rebuild: bool, kind: TopicKind) -> Result<Option<String>, Halt> {

@@ -49,7 +49,9 @@ pub(super) async fn receive(
             ));
         }
         progress.phase(Phase::ApplyingHistory, Unit::Records);
-        app.store.ingest(&identity, &upload).boxed().await
+        let receipt = app.store.ingest(&identity, &upload).boxed().await?;
+        app.topic_changes.notify_one();
+        Ok(receipt)
     })
     .await?;
     Ok(Json(receipt))
