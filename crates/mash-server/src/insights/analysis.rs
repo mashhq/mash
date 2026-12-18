@@ -1,16 +1,24 @@
 //! Canonical preparation under one admitted request.
+#[cfg(test)]
+mod category;
+#[cfg(test)]
+mod native_topics;
 pub(in crate::insights) mod output;
 pub(in crate::insights) mod prepare;
 #[cfg(test)]
 mod presentation;
 #[cfg(test)]
 mod qualification;
+#[cfg(test)]
+pub(in crate::insights) mod report;
 mod selectors;
 #[cfg(test)]
 mod semantic;
 #[cfg(test)]
 mod terms;
 pub(super) mod topics;
+#[cfg(test)]
+mod topics_result;
 
 use super::{
     analysis_input::Input,
@@ -79,6 +87,7 @@ pub(super) async fn run(
 
 #[expect(
     clippy::too_many_arguments,
+    clippy::too_many_lines,
     reason = "one admitted request's explicit authority and work bounds"
 )]
 async fn execute(
@@ -93,6 +102,8 @@ async fn execute(
     timeout_code: Code,
 ) -> Result<Vec<u8>, ApiError> {
     let options = Arc::new(input.options);
+    #[cfg(test)]
+    let embedding = input.embedding;
     let mut claim = input.claim;
     let first = if let Some(claim) = &claim {
         claim.query()
@@ -125,10 +136,27 @@ async fn execute(
         let expected = canonical.source_revision.clone();
         let request = options.clone();
         let signal = cancelled.clone();
+        #[cfg(test)]
+        let batch = embedding.clone();
         let Some((attempt, returned)) = dispatch::task(
             permit,
             deadline.saturating_duration_since(Instant::now()),
             move || {
+                #[cfg(test)]
+                if request.action != Action::Prepare {
+                    return category::encoded(
+                        canonical,
+                        claim,
+                        &request,
+                        batch.as_deref(),
+                        &topics::Work {
+                            deadline,
+                            cancelled: &signal,
+                            max_bytes: budget::DECODED_BYTES,
+                        },
+                        timeout_code,
+                    );
+                }
                 attempt(
                     canonical,
                     claim,
@@ -173,6 +201,22 @@ async fn execute(
         Code::InvalidDataset,
         "Analytical dataset does not match canonical history.",
     ))
+}
+
+#[cfg(test)]
+fn reserve_batch<'a>(
+    embedding: Option<&mash_protocol::insights::analysis::EmbeddingBatch>,
+    work: &topics::Work<'a>,
+) -> topics::Result<topics::Work<'a>> {
+    let retained = embedding.map_or(Ok(0), |batch| semantic::batch_bytes(batch, work))?;
+    work.check()?;
+    Ok(topics::Work {
+        max_bytes: work
+            .max_bytes
+            .checked_sub(retained)
+            .ok_or(topics::Error::Budget)?,
+        ..*work
+    })
 }
 
 enum Attempt {

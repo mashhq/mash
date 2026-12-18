@@ -1,6 +1,7 @@
 //! Installed embedding identity joins and explicit semantic guidance only.
 mod focus;
 mod math;
+pub(super) use math::batch_bytes;
 #[cfg(test)]
 mod tests;
 

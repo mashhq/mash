@@ -1,4 +1,6 @@
 //! The old operation's defaults at ingress; canonical models stay shared.
+#[cfg(test)]
+mod embedding;
 pub(in crate::insights) mod options;
 pub(in crate::insights) mod records;
 #[cfg(test)]
@@ -18,6 +20,8 @@ pub(super) struct Input {
     pub(super) options: Options,
     pub(super) claim: Option<Claim>,
     pub(super) nodes: Option<Vec<String>>,
+    #[cfg(test)]
+    pub(super) embedding: Option<std::sync::Arc<mash_protocol::insights::analysis::EmbeddingBatch>>,
 }
 
 pub(super) fn decode(
@@ -72,6 +76,9 @@ pub(super) fn decode(
             ));
         }
         // Explicit categories remain named analyses, outside the stored catalog.
+        #[cfg(test)]
+        return decoded(body, work).map(Some);
+        #[cfg(not(test))]
         return Ok(None);
     }
     decoded(body, work).map(Some)
@@ -100,6 +107,17 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
     if let Some(raw) = fields.get("embedding_batch") {
         embedding(raw)?;
     }
+    #[cfg(test)]
+    let batch = if options.action == mash_protocol::insights::analysis::Action::Prepare {
+        None
+    } else {
+        fields
+            .get("embedding_batch")
+            .map(|raw| embedding::decode(raw))
+            .transpose()?
+            .flatten()
+            .map(std::sync::Arc::new)
+    };
     let nodes: Option<Vec<String>> = fields
         .get("nodes")
         .map(|raw| serde_json::from_str(raw.get()))
@@ -127,6 +145,8 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
         options,
         claim,
         nodes,
+        #[cfg(test)]
+        embedding: batch,
     })
 }
 

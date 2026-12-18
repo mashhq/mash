@@ -72,6 +72,16 @@ pub(super) enum Code {
     ReportsUnavailable,
     ReflectionLimit,
     ReportsBusy,
+    #[cfg(test)]
+    EmptyAnalysis,
+    #[cfg(test)]
+    TimelineTooLarge,
+    #[cfg(test)]
+    EmbeddingsRequired,
+    #[cfg(test)]
+    InvalidEmbeddings,
+    #[cfg(test)]
+    InvalidCategory,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {

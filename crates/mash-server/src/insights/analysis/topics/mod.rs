@@ -1,9 +1,18 @@
 //! Shared bounded analytical work and Unicode handling, also used by reflection.
 //! Keep this original module path while its active consumers share these types.
+#[path = "../csr.rs"]
+#[cfg(test)]
+mod csr;
 #[path = "../matrix.rs"]
 #[cfg(test)]
 pub(super) mod matrix;
+#[path = "../stopwords.rs"]
+#[cfg(test)]
+mod stopwords;
 pub(crate) mod unicode;
+#[path = "../vocabulary.rs"]
+#[cfg(test)]
+pub(super) mod vocabulary;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;

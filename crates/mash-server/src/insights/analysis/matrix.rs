@@ -1,4 +1,5 @@
 //! Checked small dense data shared by bounded analytical consumers.
+pub(super) use super::csr::Csr;
 use super::{Error, Result, Work};
 
 #[derive(Debug, Clone)]
