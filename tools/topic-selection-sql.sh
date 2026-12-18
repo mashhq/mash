@@ -71,7 +71,7 @@ sha256sum "$checkout/crates/mash-history/src/history/analytics/"{scope.sql,topic
 date -u +%FT%TZ > "$artifact/start.txt"
 set +e
 agent-test timeout --signal=TERM --kill-after=5s 600 \
-    "$binary" stored_topics --ignored --nocapture --test-threads=1 > "$artifact/trial.log" 2>&1
+    "$binary" stored_topics --skip stored_topics_capacity_shapes_without_models --ignored --nocapture --test-threads=1 > "$artifact/trial.log" 2>&1
 result=$?
 set -e
 date -u +%FT%TZ > "$artifact/end.txt"

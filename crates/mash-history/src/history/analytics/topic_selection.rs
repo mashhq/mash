@@ -9,6 +9,9 @@ use serde::{Deserialize, Serialize};
 use sqlx::{AssertSqlSafe, types::Json};
 use std::collections::{BTreeMap, BTreeSet};
 
+#[cfg(any(test, feature = "test-support"))]
+mod diagnostics;
+
 const METADATA: &str = "SELECT row_to_json(x) FROM(SELECT DISTINCT d.ancestor_id AS topic_id,d.level,d.parent_id,l.title,'Dialogue about '||l.title||'.' AS description
     FROM mash_query_topic_members d LEFT JOIN mash_query_topic_labels l ON l.topic_id=d.ancestor_id
     ORDER BY d.level,d.ancestor_id LIMIT 5001) x";
@@ -150,6 +153,30 @@ impl HistoryStore {
         allowed: &[String],
         request: &SourceQuery,
     ) -> Result<serde_json::Value, AppError> {
+        self.selected_dialogue_topics_explain(identity, allowed, request, true)
+            .await
+    }
+
+    /// Retain the estimated plan even when a bounded diagnostic execution fails.
+    #[cfg(any(test, feature = "test-support"))]
+    pub async fn selected_dialogue_topics_estimate(
+        &self,
+        identity: &Identity,
+        allowed: &[String],
+        request: &SourceQuery,
+    ) -> Result<serde_json::Value, AppError> {
+        self.selected_dialogue_topics_explain(identity, allowed, request, false)
+            .await
+    }
+
+    #[cfg(any(test, feature = "test-support"))]
+    async fn selected_dialogue_topics_explain(
+        &self,
+        identity: &Identity,
+        allowed: &[String],
+        request: &SourceQuery,
+        analyze: bool,
+    ) -> Result<serde_json::Value, AppError> {
         if let Some(selection) = &request.selection {
             selection.validate()?;
         }
@@ -165,8 +192,13 @@ impl HistoryStore {
                 10_000,
             )
             .await?;
+        let options = if analyze {
+            "ANALYZE,BUFFERS,VERBOSE,FORMAT JSON"
+        } else {
+            "VERBOSE,FORMAT JSON"
+        };
         let result: Result<Json<serde_json::Value>, AppError> = sqlx::query_scalar(AssertSqlSafe(
-            format!("EXPLAIN(ANALYZE,BUFFERS,VERBOSE,FORMAT JSON) {SCOPE} {METADATA}"),
+            format!("EXPLAIN({options}) {SCOPE} {METADATA}"),
         ))
         .bind(&identity.group_id)
         .bind(Json(&context))
