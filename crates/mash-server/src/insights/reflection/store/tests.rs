@@ -1,6 +1,7 @@
 use super::*;
 mod boundaries;
 mod codec;
+mod retained;
 use mash_protocol::insights::reflection::Period;
 use serde::Deserialize;
 use std::{
