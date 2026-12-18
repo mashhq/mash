@@ -3,6 +3,8 @@ mod native_topics;
 mod output;
 mod prepare;
 mod presentation;
+#[cfg(test)]
+mod projection;
 mod qualification;
 mod selectors;
 #[cfg(test)]
