@@ -28,6 +28,12 @@ they last read, their errors, and installing, updating, enabling, disabling
 or restarting them, behind the same sign-in and origin rules as other
 dashboard changes.
 
+Attachments are part of that history and easy to find: the images, PDFs and
+files shared in chats can be browsed in one place in the dashboard, previewed
+where possible, and opened in the chat they came from. Their contents, such as
+the text inside a PDF, become searchable too, extracted on the person's own
+service and masked like dialogue.
+
 ## 2. Understanding how you and your team use agents
 
 Analytics and BI over agent history, so you can see how you and your team work
