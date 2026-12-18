@@ -43,7 +43,7 @@ impl Found<'_, '_> {
         }
         Ok(size.bytes)
     }
-    fn ancestors(&self, work: &Work<'_>) -> Result<usize> {
+    pub(in super::super) fn ancestors(&self, work: &Work<'_>) -> Result<usize> {
         let bytes = self
             .history
             .retained_bytes(work)?

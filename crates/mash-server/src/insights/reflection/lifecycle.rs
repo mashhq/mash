@@ -1,6 +1,7 @@
 //! Saved prose is judged against canonical facts; paid scores have their own life.
 mod cache;
 mod judge;
+pub(super) mod scores;
 pub(super) use cache::Cache;
 pub(super) use judge::Judging;
 
