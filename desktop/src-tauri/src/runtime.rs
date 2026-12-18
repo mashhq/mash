@@ -16,5 +16,5 @@ pub(crate) fn builder() -> tauri::Builder<Shell> {
 }
 
 pub(crate) fn loading_page() -> Url {
-    Url::parse("http://tauri.localhost/index.html").expect("a fixed, valid address")
+    Url::parse("http://tauri.localhost/").expect("a fixed, valid address")
 }
