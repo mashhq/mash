@@ -100,6 +100,25 @@ pub(in super::super) fn with_counts_and_shares(
     facts: &Context,
     work: &Work<'_>,
 ) -> Result<()> {
+    with_shares(writeup, history, facts, work)?;
+    for item in &mut writeup.automations {
+        work.check()?;
+        if let Some((times, chats, _)) = sections::automations::repeat(facts, &item.based_on) {
+            item.times = times;
+            item.chats = chats;
+        }
+    }
+    Ok(())
+}
+
+/// Serving saved prose updates its shares but preserves its original claims.
+/// In particular a stale automation must not acquire today's repeat counts.
+pub(in super::super) fn with_shares(
+    writeup: &mut Writeup,
+    history: &PeriodHistory<'_>,
+    facts: &Context,
+    work: &Work<'_>,
+) -> Result<()> {
     bounds::admit(writeup, history, facts, work)?;
     let total = history.chats.len();
     for topic in &mut writeup.topics {
@@ -164,13 +183,6 @@ pub(in super::super) fn with_counts_and_shares(
             });
         }
         area.projects = projects;
-    }
-    for item in &mut writeup.automations {
-        work.check()?;
-        if let Some((times, chats, _)) = sections::automations::repeat(facts, &item.based_on) {
-            item.times = times;
-            item.chats = chats;
-        }
     }
     Ok(())
 }

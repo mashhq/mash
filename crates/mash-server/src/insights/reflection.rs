@@ -7,6 +7,7 @@ mod friction;
 mod habits;
 pub(super) mod history;
 pub(super) mod input;
+mod lifecycle;
 mod lineage;
 mod memory;
 pub(super) mod period;

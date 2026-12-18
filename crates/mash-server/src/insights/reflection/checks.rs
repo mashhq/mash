@@ -177,7 +177,7 @@ pub(super) fn validate(
     Err(Error::InvalidWriteup(check.problems.join("\n")))
 }
 
-pub(super) use counts::{still_cited, with_counts_and_shares};
+pub(super) use counts::{still_cited, with_counts_and_shares, with_shares};
 
 #[cfg(test)]
 mod tests;
