@@ -187,10 +187,17 @@ pub(super) fn parse(value: &str) -> Option<Aware> {
     )
     .ok()?;
     let offset = offset(zone)?;
-    let instant = jiff::tz::Offset::UTC
-        .to_timestamp(civil)
-        .ok()?
-        .as_microsecond()
+    // Timestamp reserves offset headroom and cannot represent Python's final
+    // UTC civil day in year9999. Exact civil days cover the entire Python
+    // domain, including offsets whose UTC instant crosses year0/year10000.
+    let days = i64::from(day.since(Date::new(1970, 1, 1).ok()?).ok()?.get_days());
+    let seconds = days.checked_mul(86_400)?
+        + i64::from(civil.hour()) * 3600
+        + i64::from(civil.minute()) * 60
+        + i64::from(civil.second());
+    let instant = seconds
+        .checked_mul(1_000_000)?
+        .checked_add(i64::from(microseconds))?
         .checked_sub(offset)?;
     let mut encoded = format!("{day}T{hour:02}:{minute:02}:{second:02}");
     if microseconds != 0 {
