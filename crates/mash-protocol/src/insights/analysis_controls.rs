@@ -50,7 +50,12 @@ pub struct Focus {
     #[schemars(length(min = 1, max = 4000))]
     pub description: String,
     #[schemars(range(min = 0, max = 1))]
+    #[serde(default = "focus_threshold")]
     pub min_similarity: f64,
+}
+
+const fn focus_threshold() -> f64 {
+    0.35
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]

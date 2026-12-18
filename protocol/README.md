@@ -591,8 +591,10 @@ is reported as unready by status and installation inspection.
 ### Saved analytical reports
 
 `AnalyticalReports` covers the private report-definition files in
-`insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
-file lock, `Check` to the revision check, and `Commit` to atomic replacement,
+`insights/src/mash/insights/reports/store.py` and the staged native implementation
+in `crates/mash-server/src/insights/reports.rs` and `reports/files.rs`.
+`Acquire` maps to the cross-process `.lock` acquired by `files::lock`,
+`Check` to `check_revision`, and `Commit` to atomic replacement,
 unlink, or the final revision check before returning an in-memory query result.
 `Crash` covers interruption before replacement. Replacement followed by a lost
 response has the same durable state as `Commit`. Two edits, one deletion and one
@@ -601,7 +603,16 @@ is rejected, and its missing-guard variant must violate `RevisionChecked`.
 It assumes the filesystem's atomic replacement and the file lock work as
 specified. It does not establish power-loss durability or the freshness of a service query. Report result rows are never persisted. Python tests cover concurrent
 edits, delayed refresh after deletion, interruption before replacement, and
-definition-only persistence.
+definition-only persistence. The native store's `refreshed_definition` performs
+the final revision check under that same lock. Its caller retains its admitted
+query result across this check, attaches it immediately to the returned
+envelope and admits the combined response; the store neither copies nor
+persists that result. An edit after the check may proceed, as it could after
+the released `complete_refresh` returned. No ordering or atomicity change is
+made to this model. Native tests cover cross-instance concurrent edits,
+revision changes during external work, deleted refresh targets, preserved
+historical files and definition-only writes. The native module remains
+test-gated until service integration; the model does not assert activation.
 
 ### Supervisor actions
 
