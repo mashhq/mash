@@ -16,7 +16,7 @@ pub(in super::super) fn input_bytes(scores: &Pushback, work: &Work<'_>) -> Resul
     Ok(size.bytes)
 }
 
-pub(super) fn validate(scores: &Pushback, work: &Work<'_>) -> Result<()> {
+pub(in super::super) fn validate(scores: &Pushback, work: &Work<'_>) -> Result<()> {
     if !scores.threshold.is_finite()
         || !(0.0..=1.0).contains(&scores.threshold)
         || scores.scores.len() > 12_000

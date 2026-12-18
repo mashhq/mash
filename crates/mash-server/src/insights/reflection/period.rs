@@ -118,7 +118,7 @@ impl Resolved {
         clippy::cast_possible_truncation,
         reason = "Python datetime.fromtimestamp receives created_at/1000 as float seconds and rounds fractional microseconds ties-to-even"
     )]
-    pub fn local(&self, milliseconds: i64) -> Result<DateTime> {
+    fn timestamp_micros(milliseconds: i64) -> Result<i64> {
         let seconds = milliseconds as f64 / 1000.0;
         let whole = seconds.floor();
         let fraction = ((seconds - whole) * 1_000_000.0).round_ties_even() as i64;
@@ -126,7 +126,33 @@ impl Resolved {
             .checked_mul(1_000_000)
             .and_then(|value| value.checked_add(fraction))
             .ok_or(Error::CalendarRange)?;
-        self.local_from_us(micros)
+        Ok(micros)
+    }
+
+    pub fn local(&self, milliseconds: i64) -> Result<DateTime> {
+        self.local_from_us(Self::timestamp_micros(milliseconds)?)
+    }
+
+    /// A chat start uses local ISO seconds, including historical offset seconds.
+    pub fn seconds_iso(&self, milliseconds: i64) -> Result<String> {
+        let micros = Self::timestamp_micros(milliseconds)?;
+        let local = self.local_from_us(micros)?;
+        let seconds = offset(&self.zone, micros)?;
+        let magnitude = seconds.unsigned_abs();
+        let mut output = format!(
+            "{}T{:02}:{:02}:{:02}{}{:02}:{:02}",
+            local.date(),
+            local.hour(),
+            local.minute(),
+            local.second(),
+            if seconds < 0 { '-' } else { '+' },
+            magnitude / 3600,
+            magnitude / 60 % 60
+        );
+        if magnitude % 60 != 0 {
+            write!(output, ":{:02}", magnitude % 60).map_err(|_| Error::CalendarRange)?;
+        }
+        Ok(output)
     }
 
     pub fn local_from_us(&self, micros: i64) -> Result<DateTime> {

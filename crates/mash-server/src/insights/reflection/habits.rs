@@ -79,6 +79,7 @@ fn admit<'a>(history: &PeriodHistory<'_>, core: &Core<'_>, work: &Work<'a>) -> R
     let mut retained = history
         .retained_bytes(work)?
         .checked_add(core.retained_bytes)
+        .and_then(|n| n.checked_add(size_of::<Core<'_>>()))
         .ok_or(Error::Budget)?;
     retained = retained.checked_add(64 * 1024).ok_or(Error::Budget)?;
     let mut identity = 0;
@@ -110,6 +111,7 @@ fn admit<'a>(history: &PeriodHistory<'_>, core: &Core<'_>, work: &Work<'a>) -> R
     let occupied = history
         .retained_bytes(work)?
         .checked_add(core.retained_bytes)
+        .and_then(|n| n.checked_add(size_of::<Core<'_>>()))
         .ok_or(Error::Budget)?;
     Ok(Work {
         deadline: work.deadline,

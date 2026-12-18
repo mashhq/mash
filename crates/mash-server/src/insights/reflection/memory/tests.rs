@@ -1,5 +1,5 @@
 use super::*;
-mod input;
+pub(in super::super) mod input;
 mod limits;
 use mash_protocol::insights::reflection::Period;
 use serde::Deserialize;
