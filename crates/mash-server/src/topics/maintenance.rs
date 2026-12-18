@@ -7,6 +7,9 @@ use mash_history::history::{
 use std::collections::{BTreeSet, HashMap};
 use std::sync::{Arc, atomic::AtomicBool};
 
+#[cfg(all(test, feature = "test-support"))]
+pub(super) mod calibration;
+
 static GROUPING: std::sync::LazyLock<Arc<tokio::sync::Semaphore>> =
     std::sync::LazyLock::new(|| Arc::new(tokio::sync::Semaphore::new(2)));
 
@@ -130,6 +133,8 @@ async fn maintain(
     };
     let outcome = refresh(app, group, &allowed, &recipe, &embedder).await;
     if let Err(error) = outcome {
+        #[cfg(all(test, feature = "test-support"))]
+        calibration::failure(&error.error.message);
         tracing::warn!(%group,message=%error.error.message,"dialogue topics were not published");
     }
     Ok(Some(expected))
@@ -143,9 +148,13 @@ async fn refresh(
     embedder: &Embedder,
 ) -> Result<(), AppError> {
     let history = app.store.history();
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("snapshot_begin");
     let mut snapshot = history
         .dialogue_topics_snapshot(group, allowed, recipe)
         .await?;
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("snapshot_end");
     let needed: Vec<usize> = snapshot
         .inputs
         .iter()
@@ -160,6 +169,8 @@ async fn refresh(
         .embed(texts)
         .await
         .map_err(|halt| AppError::model(halt.0))?;
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("embedding_end");
     for (index, vector) in needed.into_iter().zip(vectors) {
         snapshot.inputs[index].vector = vector;
     }
@@ -173,6 +184,8 @@ async fn refresh(
         .acquire_owned()
         .await
         .map_err(|_| AppError::internal("topic grouping is closed"))?;
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("grouping_begin");
     let work = mash_search::blocking(move || {
         // Timeout drops the waiting future, but the actual numerical worker
         // retains admission until it observes cancellation and exits.
@@ -186,6 +199,8 @@ async fn refresh(
             cancel.store(true, std::sync::atomic::Ordering::Relaxed);
             AppError::model("dialogue topic grouping exceeded its five minute work limit")
         })??;
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("grouping_end_publication_begin");
     // Roster reload cannot admit, remove or rename a source between this
     // comparison and the publication commit, including zero-history machines.
     let _roster = app.nodes.publication.read().await;
@@ -202,6 +217,8 @@ async fn refresh(
             now,
         )
         .await?;
+    #[cfg(all(test, feature = "test-support"))]
+    calibration::stage("publication_end");
     if !published {
         app.topic_changes.notify_one();
     }

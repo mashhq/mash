@@ -60,6 +60,8 @@ impl Embedder {
     pub(crate) async fn embed(&self, texts: Vec<String>) -> Result<Vec<Vec<f32>>, Halt> {
         let mut vectors = Vec::with_capacity(texts.len());
         for batch in texts.chunks(BATCH) {
+            #[cfg(all(test, feature = "test-support"))]
+            super::maintenance::calibration::stage("embedding_batch_begin");
             let refs: Vec<&str> = batch.iter().map(String::as_str).collect();
             let embedded = match self {
                 Self::Local {
@@ -69,7 +71,7 @@ impl Embedder {
                 } => {
                     let mut pool = loaded.lock().await;
                     let mut build = mash_search::views::shared::Build::default();
-                    mash_search::views::shared::embed_texts(
+                    let vectors = mash_search::views::shared::embed_texts(
                         models,
                         &mut pool,
                         &refs,
@@ -82,7 +84,14 @@ impl Embedder {
                             "Topic phrases could not be embedded: {}",
                             error.error.message
                         ))
-                    })?
+                    })?;
+                    #[cfg(all(test, feature = "test-support"))]
+                    super::maintenance::calibration::embedding(
+                        batch.len(),
+                        build.model_load_milliseconds,
+                        build.embedding_milliseconds,
+                    );
+                    vectors
                 }
                 Self::Remote(execution) => {
                     let client = mash_search::semantic::remote::Client::new(execution)
@@ -112,6 +121,8 @@ impl Embedder {
                 }
                 vectors.push(vector);
             }
+            #[cfg(all(test, feature = "test-support"))]
+            super::maintenance::calibration::stage("embedding_batch_end");
         }
         Ok(vectors)
     }

@@ -129,6 +129,8 @@ pub(crate) fn build(
 ) -> Result<Built, build::Halt> {
     check(cancel)?;
     let groups = base_groups(group, &snapshot, cancel)?;
+    #[cfg(all(test, feature = "test-support"))]
+    super::maintenance::calibration::stage("clustering_end");
     let mut ids = Ids::new("dialogue-topic", group, now, &snapshot.topics);
     let transition = snapshot.previous_members.is_empty() && snapshot.certificate.generation == 0;
     let old = previous(&snapshot, transition);
@@ -138,6 +140,8 @@ pub(crate) fn build(
         .iter()
         .map(|input| keywords::terms(&input.text))
         .collect();
+    #[cfg(all(test, feature = "test-support"))]
+    super::maintenance::calibration::stage("terms_end");
     let mut topics = Vec::<TopicRow>::new();
     let mut nodes = Vec::<Node>::new();
     for ((id, members), centroid) in assigned.into_iter().zip(groups.members).zip(groups.centres) {
@@ -169,6 +173,8 @@ pub(crate) fn build(
         cancel,
     }
     .extend(nodes, &mut topics)?;
+    #[cfg(all(test, feature = "test-support"))]
+    super::maintenance::calibration::stage("upper_end");
     let documents: Vec<Vec<String>> = topics
         .iter()
         .map(|topic| {
@@ -183,6 +189,8 @@ pub(crate) fn build(
         topic.title = Some(label);
     }
     let mappings = mappings(&snapshot, &topics, &placements, &old, transition);
+    #[cfg(all(test, feature = "test-support"))]
+    super::maintenance::calibration::stage("labels_and_mappings_end");
     let members = snapshot
         .inputs
         .into_iter()

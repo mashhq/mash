@@ -17,6 +17,8 @@ pub fn client() -> reqwest::Client {
 }
 
 pub struct Service {
+    #[cfg(test)]
+    pub(crate) app: App,
     pub url: String,
     pub identity: Identity,
     pub store: store::Store,
@@ -166,8 +168,12 @@ impl Service {
             annotations,
             assistant: crate::assistant::Gateway::default(),
         };
+        #[cfg(test)]
+        let application = app.clone();
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {
+            #[cfg(test)]
+            app: application,
             url,
             identity,
             store,
