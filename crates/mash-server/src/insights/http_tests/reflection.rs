@@ -10,6 +10,43 @@ fn facts() -> serde_json::Value {
 }
 
 #[tokio::test]
+async fn insights_native_forget_serves_both_clients_without_python() {
+    let probe = Probe::default();
+    let server = serve(app(None), probe.clone()).await;
+    for protocol in [
+        mash_model::service_protocol::PROTOCOL,
+        mash_model::service_protocol::OLDEST_CLIENT,
+    ] {
+        let response = client()
+            .post(&server.url)
+            .bearer_auth("fixture-token")
+            .header(
+                mash_model::service_protocol::PROTOCOL_HEADER,
+                protocol.to_string(),
+            )
+            .json(&serde_json::json!({"operation":"reflection_forget","chat_ids":["chat"]}))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(response.status(), StatusCode::OK);
+        let response: serde_json::Value = response.json().await.unwrap();
+        assert_eq!(
+            response,
+            serde_json::json!({"ok":true,"result":{"kind":"reflection_forget_result","removed":0}})
+        );
+    }
+    let polls = probe.polls.load(Ordering::SeqCst);
+    let response = client()
+        .post(&server.url)
+        .body(r#"{"operation":"reflection_forget","chat_ids":["chat"]}"#)
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNAUTHORIZED);
+    assert_eq!(probe.polls.load(Ordering::SeqCst), polls);
+}
+
+#[tokio::test]
 async fn insights_native_reflection_facts_serve_current_and_previous_clients_without_python() {
     let server = serve(app(None), Probe::default()).await;
     for protocol in [

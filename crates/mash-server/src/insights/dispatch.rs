@@ -12,6 +12,7 @@ pub(super) enum Answer {
     Forward(Bytes),
     Prepare(Box<analysis_input::Input>),
     Reflection(Box<super::reflection::input::Input>),
+    Forget(Box<super::reflection::forget_request::Input>),
 }
 
 #[derive(Deserialize)]
@@ -101,6 +102,11 @@ fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
         match analysis_input::decode(&body, work) {
             Ok(Some(input)) => Answer::Prepare(Box::new(input)),
             Ok(None) => Answer::Forward(body),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "reflection_forget" {
+        match super::reflection::forget_request::decode(&body, work) {
+            Ok(input) => Answer::Forget(Box::new(input)),
             Err(error) => Answer::Complete(error),
         }
     } else {

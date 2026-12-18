@@ -242,6 +242,21 @@ pub(super) async fn run(
             .run(*input, permit)
             .await?
         }
+        dispatch::Answer::Forget(input) => {
+            let permit = permit
+                .ok_or_else(|| AppError::internal("Insights admission was released before work"))?;
+            reflection::forget_request::run(
+                *input,
+                app.insights_reports
+                    .as_deref()
+                    .map(std::path::PathBuf::as_path),
+                &identity.group_id,
+                permit,
+                deadline,
+                cancelled.0.clone(),
+            )
+            .await?
+        }
         dispatch::Answer::Forward(body) => {
             app.insights
                 .as_ref()

@@ -5,6 +5,7 @@ mod execution;
 mod facts;
 mod footprint;
 pub(super) mod forget;
+pub(super) mod forget_request;
 mod friction;
 mod habits;
 pub(super) mod history;
