@@ -85,19 +85,34 @@ Do not silently substitute lexical clustering under an embedding recipe.
    weighting by distinct underlying dialogue evidence. Derive their keyword
    labels from descendant evidence. Carry a lone child rather than duplicate
    it on a path. Upper levels work without model grouping calls.
-6. Match old IDs using source-qualified member overlap. Existing annotation
-   phrase placements establish the initial correspondence to dialogue;
-   keep a mapping for merges/splits and saved selections. Do not reuse an ID
-   merely because two labels are alike.
+6. Match old IDs using source-qualified member overlap. For the one-time
+   annotation-to-dialogue transition, compare distinct `(machine, chat)`
+   sets: old phrase keys do not identify turns. Apply the existing mutual
+   half-overlap rule, with best overlaps first and each old ID used once.
+   Ties resolve deterministically but are recorded as ambiguous for saved
+   selections, rather than automatically moving their labels. Persist exact,
+   merged, split and unresolved mappings; unmatched topics get new IDs.
+   Subsequent builds match stable dialogue-unit memberships. Never infer
+   correspondence from label similarity or invented phrase-to-turn spans.
 7. Publish the hierarchy, membership, methods, recipe and input revision in
-   one transaction after rechecking canonical revisions and tombstones.
+   one transaction. Certify the complete group source roster and every
+   source revision, including empty, newly added and removed machines, plus
+   embedding/preparation recipes and the expected hierarchy generation.
+   Canonical writers and publication must share a transactional lock or
+   equivalent compare-and-swap fence through commit. Rechecking and then
+   releasing that fence before publication is insufficient. A changed
+   certificate, tombstone or newer hierarchy refuses the old build; it must
+   never overwrite a later generation or be reported current.
 
-Annotation runs add phrases and propose better names against the current
-hierarchy revision. Phrases join existing topics where supported; material
-new evidence can schedule the same deterministic rebuild. Naming changes
-the representation method and its evidence, not the membership identity.
-Membership-changing refinements publish through the same revision check and
-ID matching. An old annotation must not erase a keyless dialogue topic.
+In the first unified version, annotation phrases refine representations
+only: associate phrases with the dialogue topics evidenced by that chat's
+memberships, then propose better terms, names and descriptions against the
+current hierarchy revision. Ambiguous phrases remain unassigned refinement
+evidence. They do not change dialogue centroids, membership or parentage.
+Only changed canonical dialogue schedules the deterministic membership
+rebuild. A future annotation-influenced membership rule would require an
+explicit design and recipe change. An old annotation must not erase a
+keyless dialogue topic.
 Keep existing model opt-in, estimates, caps, cancellation and single-attempt
 rules. Reads never initiate paid requests or synchronously rebuild topics.
 
@@ -118,8 +133,12 @@ All surfaces resolve selections through authenticated, masked service reads
 and the restricted analytical views. Intersect membership before counting,
 sampling or returning evidence. A broader topic is visible only with visible
 descendants. A scoped view must not reveal keywords or names derived solely
-from excluded histories: derive scoped keyword displays when the saved
-name's evidence is outside that scope, keeping the topic ID unchanged.
+from excluded histories. A saved opaque name is usable only when every
+contributing naming source is within the selection; mixed in-scope and
+out-of-scope evidence invalidates that name too. Otherwise derive scoped
+keyword displays, keeping the topic ID unchanged. Regenerate centroids from
+selected canonical members as well; do not return a global centroid that
+encodes excluded history. Ancestor labels and vectors follow the same rule.
 
 Forgetting removes dialogue inputs, memberships and annotation phrases,
 invalidates affected keywords and names, and follows dependencies to parents,
@@ -151,7 +170,8 @@ is gated on real supported clients using Rust, not a compatibility worker.
 
 ## Map
 
-Return only bounded, authorized topic centroids and source-qualified member
+Return only bounded topic centroids recomputed from authorized selected
+members and source-qualified member
 metadata needed for the selected view. The dashboard worker sorts stable
 IDs before fitting, uses a fixed seed and exact package/lockfile pin, and
 keys its cache by membership generation, scope, recipe and parameters.
