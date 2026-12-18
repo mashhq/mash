@@ -10,6 +10,11 @@ use std::{
 };
 
 pub(super) fn path(directory: &Path, id: &str) -> Result<PathBuf> {
+    valid_id(id)?;
+    Ok(directory.join(format!("{id}.json")))
+}
+
+pub(super) fn valid_id(id: &str) -> Result<()> {
     if id.len() != 32
         || !id
             .bytes()
@@ -17,7 +22,7 @@ pub(super) fn path(directory: &Path, id: &str) -> Result<PathBuf> {
     {
         return Err(Error::InvalidId);
     }
-    Ok(directory.join(format!("{id}.json")))
+    Ok(())
 }
 
 pub(super) fn identifier() -> Result<String> {
@@ -103,6 +108,12 @@ pub(super) fn paths(directory: &Path, work: &Work<'_>) -> Result<Vec<PathBuf>> {
 /// Serde allocates. Count structural tokens outside strings, not text length
 /// alone: a large SQL string and millions of tiny array elements differ.
 pub(super) fn decode_admission(raw: &Vec<u8>, work: &Work<'_>) -> Result<()> {
+    decode_bytes(raw, raw.capacity(), work)
+}
+
+/// Same concrete decode bound for a borrowed JSON subtree. Its caller also
+/// retains the surrounding owned request buffer under aggregate admission.
+pub(super) fn decode_bytes(raw: &[u8], retained: usize, work: &Work<'_>) -> Result<()> {
     let mut quoted = false;
     let mut escaped = false;
     let mut tokens = 0_usize;
@@ -126,7 +137,7 @@ pub(super) fn decode_admission(raw: &Vec<u8>, work: &Work<'_>) -> Result<()> {
         }
     }
     work.allocation(
-        raw.capacity().saturating_add(
+        retained.saturating_add(
             raw.len()
                 .saturating_mul(3)
                 .saturating_add(tokens.saturating_mul(512))

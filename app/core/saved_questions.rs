@@ -1,41 +1,8 @@
 //! Reusable question wording, saved only at the person's request.
 use crate::AppError;
 use crate::config::ResolvedConfig;
-use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(tag = "action", rename_all = "snake_case")]
-pub(crate) enum Action {
-    List,
-    Save { question: Box<SavedQuestion> },
-    Delete { id: String },
-}
-
-#[derive(Debug, Clone, Deserialize)]
-pub(crate) struct Questions {
-    questions: Vec<SavedQuestion>,
-}
-
-/// Who saved a question.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-#[schemars(rename = "SavedQuestionBy")]
-pub enum SavedBy {
-    Person,
-    Agent,
-}
-
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, JsonSchema)]
-#[schemars(rename = "SavedQuestion")]
-pub struct SavedQuestion {
-    pub format_version: u32,
-    pub id: String,
-    /// The phrasings that name it, as asked.
-    pub phrasings: Vec<String>,
-    pub saved_at: String,
-    pub saved_by: SavedBy,
-}
+pub(crate) use mash_protocol::insights::questions::{Action, Questions};
+pub use mash_protocol::insights::questions::{SavedBy, SavedQuestion};
 
 /// The words of a question as compared: lowercase, single spaces, without
 /// trailing punctuation.

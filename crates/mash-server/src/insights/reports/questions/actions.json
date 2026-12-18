@@ -1,0 +1,147 @@
+[
+  {
+    "input": {
+      "action": "list"
+    },
+    "expected": {
+      "action": "list"
+    }
+  },
+  {
+    "input": {
+      "action": "list",
+      "extra": true
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "delete",
+      "id": "11111111111111111111111111111111"
+    },
+    "expected": {
+      "action": "delete",
+      "id": "11111111111111111111111111111111"
+    }
+  },
+  {
+    "input": {
+      "action": "delete",
+      "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "delete",
+      "id": "../x"
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "delete"
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "save",
+      "question": {
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      }
+    },
+    "expected": {
+      "action": "save",
+      "question": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      }
+    }
+  },
+  {
+    "input": {
+      "action": "save",
+      "question": {
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person",
+        "steps": [
+          "old"
+        ]
+      }
+    },
+    "expected": {
+      "action": "save",
+      "question": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      }
+    }
+  },
+  {
+    "input": {
+      "action": "save",
+      "question": {
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person",
+        "unknown": true
+      }
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "save",
+      "question": {
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Question?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      },
+      "extra": true
+    },
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "plan"
+    },
+    "expected": null
+  },
+  {
+    "input": [],
+    "expected": null
+  },
+  {
+    "input": {
+      "action": "save",
+      "question": []
+    },
+    "expected": null
+  }
+]
