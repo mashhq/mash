@@ -2,7 +2,7 @@
 //! Source: numpy v2.5.5 `numpy/_core/src/umath/loops_utils.h.src` (`pairwise_sum`).
 use super::{Result, Work};
 
-pub(super) fn sum(values: &[f64], work: &Work<'_>) -> Result<f64> {
+pub(in super::super) fn sum(values: &[f64], work: &Work<'_>) -> Result<f64> {
     Ok(0.0 + pairwise(values, work)?)
 }
 
