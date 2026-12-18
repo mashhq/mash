@@ -7,7 +7,7 @@ mod lda;
 #[path = "../matrix.rs"]
 pub(super) mod matrix;
 mod nmf;
-mod random;
+pub(super) mod random;
 #[path = "../stopwords.rs"]
 mod stopwords;
 mod support;

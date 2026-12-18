@@ -1,4 +1,6 @@
 //! Canonical preparation and lexical fitting under one admitted request.
+#[cfg(test)]
+mod kmeans;
 mod native_topics;
 mod output;
 mod prepare;
