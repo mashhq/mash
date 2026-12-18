@@ -106,6 +106,15 @@ class ReleaseNotices(unittest.TestCase):
                 capture_output=True,
                 timeout=30,
             )
+            readers = destination / "usr/lib/mash/connectors/agent-readers"
+            self.assertEqual(
+                (readers / "connectors.toml").read_bytes(),
+                (ROOT / "packaging/connectors/agent-readers/connectors.toml").read_bytes(),
+            )
+            self.assertEqual(
+                stat.S_IMODE((readers / "mash-agent-connector").stat().st_mode),
+                0o755,
+            )
             self.assertEqual(
                 (
                     destination / "usr/share/doc/mash-cli/THIRD_PARTY_NOTICES.txt"

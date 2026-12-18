@@ -54,15 +54,35 @@ impl Connector {
 /// install. A separate package installer can load its own verified roots.
 pub fn bundled() -> Result<Vec<Connector>, AppError> {
     let exe = std::env::current_exe().map_err(AppError::io)?;
-    let root = exe
+    let bin = exe
         .parent()
-        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?
-        .join("connectors");
-    let directory = match fs::read_dir(root) {
-        Ok(directory) => directory,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(error) => return Err(AppError::io(error)),
-    };
+        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?;
+    installed(bin)
+}
+
+fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
+    let mut roots = vec![bin.join("connectors")];
+    if let Some(prefix) = bin.parent() {
+        if cfg!(target_os = "linux") && bin.ends_with("bin") {
+            roots.push(prefix.join("lib/mash/connectors"));
+            // Tauri uses the desktop product name for its AppImage resources.
+            roots.push(prefix.join("lib/Mash/connectors"));
+        }
+        if cfg!(target_os = "macos") && bin.ends_with("MacOS") {
+            roots.push(prefix.join("Resources/connectors"));
+        }
+    }
+    for root in roots {
+        match fs::read_dir(root) {
+            Ok(directory) => return packages(directory),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            Err(error) => return Err(AppError::io(error)),
+        }
+    }
+    Ok(Vec::new())
+}
+
+fn packages(directory: fs::ReadDir) -> Result<Vec<Connector>, AppError> {
     let mut ids = BTreeSet::new();
     let mut connectors = Vec::new();
     for (number, package) in directory.enumerate() {
@@ -179,7 +199,16 @@ mod tests {
     #[test]
     fn bundled_readers_use_the_same_manifest_as_other_packages() {
         let package = tempfile::tempdir().unwrap();
-        let executable = package.path().join(if cfg!(windows) {
+        let (bin, root) = if cfg!(target_os = "linux") {
+            ("bin", "lib/mash/connectors")
+        } else if cfg!(target_os = "macos") {
+            ("MacOS", "Resources/connectors")
+        } else {
+            ("bin", "bin/connectors")
+        };
+        let readers = package.path().join(root).join("agent-readers");
+        fs::create_dir_all(&readers).unwrap();
+        let executable = readers.join(if cfg!(windows) {
             "mash-agent-connector.exe"
         } else {
             "mash-agent-connector"
@@ -187,8 +216,8 @@ mod tests {
         fs::copy(std::env::current_exe().unwrap(), executable).unwrap();
         let template =
             include_str!("../../../../packaging/connectors/agent-readers/connectors.toml");
-        fs::write(package.path().join("connectors.toml"), template).unwrap();
-        let connectors = load(package.path()).unwrap();
+        fs::write(readers.join("connectors.toml"), template).unwrap();
+        let connectors = installed(&package.path().join(bin)).unwrap();
         assert_eq!(connectors.len(), 6);
         for connector in connectors {
             assert_eq!(connector.arguments, [OsString::from(connector.id)]);

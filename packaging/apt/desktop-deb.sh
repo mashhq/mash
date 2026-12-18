@@ -31,6 +31,7 @@ arch=$(sed -n 's/^Architecture: //p' "$control")
 [[ $arch == amd64 || $arch == arm64 ]] || { echo "desktop-deb: unexpected architecture '$arch'" >&2; exit 1; }
 [[ -x $scratch/root/usr/bin/mash-desktop ]] || { echo 'desktop-deb: the package has no /usr/bin/mash-desktop' >&2; exit 1; }
 rm -f "$scratch/root/usr/bin/mash"
+rm -rf -- "$scratch/root/usr/lib/Mash/connectors/agent-readers" "$scratch/root/usr/lib/mash/connectors/agent-readers"
 
 depends=$(sed -n 's/^Depends: //p' "$control")
 installed=$(du -sk --exclude=DEBIAN "$scratch/root" | cut -f1)

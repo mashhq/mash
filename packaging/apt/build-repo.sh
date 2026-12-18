@@ -40,9 +40,10 @@ for pair in amd64:x86_64-unknown-linux-gnu arm64:aarch64-unknown-linux-gnu; do
   arch=${pair%%:*}
   target=${pair#*:}
   root="$scratch/$arch"
-  mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/mash-cli"
+  mkdir -p "$root/DEBIAN" "$root/usr/bin" "$root/usr/share/doc/mash-cli" "$root/usr/lib/mash"
   tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/bin" mash mash-server
   chmod 755 "$root/usr/bin/mash" "$root/usr/bin/mash-server"
+  tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/lib/mash" connectors/agent-readers
   cp "$(dirname "$0")/copyright" "$root/usr/share/doc/mash-cli/copyright"
   tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/share/doc/mash-cli" THIRD_PARTY_NOTICES.txt
   chmod 644 "$root/usr/share/doc/mash-cli/copyright" "$root/usr/share/doc/mash-cli/THIRD_PARTY_NOTICES.txt"

@@ -115,10 +115,24 @@ function Install-Mash {
         }
         $Directory = [IO.Path]::GetFullPath($Directory)
         New-Item -ItemType Directory -Path $Directory -Force | Out-Null
-        foreach ($name in @('mash.exe', 'mash-server.exe')) {
+        $files = @('mash.exe', 'mash-server.exe')
+        $readers = 'connectors\agent-readers'
+        $readerSource = Join-Path $scratch "unpacked\$readers"
+        if (Test-Path -LiteralPath $readerSource -PathType Container) {
+            foreach ($name in @('mash-agent-connector.exe', 'connectors.toml')) {
+                if (-not (Test-Path -LiteralPath (Join-Path $readerSource $name) -PathType Leaf)) {
+                    throw "The release archive contains no $readers\$name."
+                }
+            }
+            New-Item -ItemType Directory -Path (Join-Path $Directory $readers) -Force | Out-Null
+            $files = @(Get-ChildItem -LiteralPath $readerSource -File | ForEach-Object {
+                Join-Path $readers $_.Name
+            }) + $files
+        }
+        foreach ($name in $files) {
             $binary = Join-Path $scratch "unpacked\$name"
             $destination = Join-Path $Directory $name
-            $incoming = Join-Path $Directory ('.mash-incoming-' + [Guid]::NewGuid().ToString('N') + '.exe')
+            $incoming = Join-Path (Split-Path -Parent $destination) ('.mash-incoming-' + [Guid]::NewGuid().ToString('N'))
             Copy-Item -LiteralPath $binary -Destination $incoming
             # Stage beside the destination so replacement stays on one filesystem.
             if (Test-Path -LiteralPath $destination) {

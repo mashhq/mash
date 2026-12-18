@@ -50,6 +50,17 @@ grep -Fxq "  $expected dash" "$scratch/output"
 grep -Fxq 'Then choose either the terminal wizard or the browser dashboard.' "$scratch/output"
 grep -Fxq 'To set up in your browser, start the dashboard and open the address it prints.' "$scratch/output"
 grep -Fq 'which coding agents can search your chats' "$scratch/output"
+readers=connectors/agent-readers
+mkdir -p "$scratch/archive/$readers" "$destination/connectors/custom"
+printf 'reader fixture\n' > "$scratch/archive/$readers/mash-agent-connector"
+printf 'manifest fixture\n' > "$scratch/archive/$readers/connectors.toml"
+printf 'user package\n' > "$destination/connectors/custom/connectors.toml"
+package mash mash-server "$readers"
+sh "$repository/install.sh" >"$scratch/output"
+cmp "$scratch/archive/$readers/mash-agent-connector" "$destination/$readers/mash-agent-connector"
+cmp "$scratch/archive/$readers/connectors.toml" "$destination/$readers/connectors.toml"
+[[ -x $destination/$readers/mash-agent-connector ]]
+grep -Fxq 'user package' "$destination/connectors/custom/connectors.toml"
 # A C library too old for the binary, or not glibc at all, stops the install
 # before anything is downloaded or replaced.
 for libc in 'glibc 2.33' 'glibc 1.99' ''; do

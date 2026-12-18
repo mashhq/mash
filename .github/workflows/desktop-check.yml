@@ -99,7 +99,8 @@ jobs:
           host=$(rustc -vV | sed -n 's/^host: //p')
           suffix=""
           [ "${{ runner.os }}" = Windows ] && suffix=.exe
-          mkdir -p desktop/src-tauri/binaries
+          mkdir -p desktop/src-tauri/binaries/connectors/agent-readers
+          cp packaging/connectors/agent-readers/connectors.toml desktop/src-tauri/binaries/connectors/agent-readers/
           : > "desktop/src-tauri/binaries/mash-$host$suffix"
           if [ "${{ runner.os }}" = Windows ]; then : > desktop/src-tauri/binaries/vcruntime140.dll; fi
       - name: Test the app
