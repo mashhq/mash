@@ -1,6 +1,6 @@
 //! Existing supplied-category assembly; learned discovery stays retired.
 pub(super) mod categories;
-mod metadata;
+pub(super) mod metadata;
 use super::topics::{Error, Work};
 
 pub(super) struct Run {

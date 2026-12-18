@@ -3,6 +3,8 @@
 mod admission_tests;
 mod category;
 #[cfg(test)]
+mod clusters;
+#[cfg(test)]
 mod density;
 #[cfg(test)]
 mod kmeans;
