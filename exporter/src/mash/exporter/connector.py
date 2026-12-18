@@ -116,6 +116,12 @@ def _batches(chat: Chat) -> Iterator[list[bytes]]:
         records = sequence.prepare(item.records())
         sequence.accept(records)
         for record in records:
+            attachments = record.get("attachments")
+            if isinstance(attachments, list) and any(
+                isinstance(attachment, dict) and attachment.get("kind") == "file"
+                for attachment in attachments
+            ):
+                raise InvalidChat("use embedded or external attachments over the pipe")
             data = encode(record)
             if batch and (
                 size + len(data) > BATCH_BYTES or len(batch) == MAX_BATCH_ROWS
@@ -168,7 +174,12 @@ def _read_chat(
     except (InvalidChat, OSError):
         _send(
             writer,
-            {"type": "failed", "request_id": request_id, "reason": "read_failed"},
+            {
+                "type": "read_finished",
+                "request_id": request_id,
+                "source": request.source.model_dump(mode="json"),
+                "outcome": "incomplete",
+            },
         )
 
 
@@ -183,6 +194,8 @@ def serve(
 
     Discovery returns sources and a flag confirming coverage of the configured
     roots. Reading returns the observed revision and the chat at that revision.
+    A missing chat removes that source's contribution. Raise InvalidChat or
+    OSError for incomplete history to retain its last published version.
     Mash keeps the durable checkpoint. Connector diagnostics go to stderr.
     """
     reader = sys.stdin.buffer if reader is None else reader

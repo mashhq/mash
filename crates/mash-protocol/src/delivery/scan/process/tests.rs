@@ -1,0 +1,185 @@
+use super::*;
+use axum::{Json, Router, routing::post};
+use mash_ingest::{
+    IndexOptions,
+    connector::Event,
+    inbox,
+    ingestion::{Outcome, Receipt, Upload},
+};
+use mash_model::message_context::MessageContext;
+use std::{
+    fs,
+    io::Write as _,
+    os::unix::fs::PermissionsExt,
+    path::Path,
+    sync::{Arc, Mutex},
+};
+
+const SDK_SNAPSHOT: &str = include_str!("../../../../../../exporter/tests/fixtures/snapshot.json");
+
+fn package(path: &Path) {
+    let export = inbox::decode(SDK_SNAPSHOT.as_bytes(), "reference", false).unwrap();
+    let metadata = export.header.chat;
+    let offered = connector::Source {
+        key: "external/session/42".into(),
+        revision: "update-1".into(),
+        size_bytes: None,
+        activity_ns: None,
+    };
+    let mut output = fs::File::create(path.join("frames")).unwrap();
+    let mut buffer = Vec::new();
+    let chat = serde_json::from_value(serde_json::to_value(metadata).unwrap()).unwrap();
+    for event in [
+        Event::Hello {
+            version: connector::VERSION,
+            watch: false,
+        },
+        Event::Configured {},
+        Event::Source {
+            request_id: 1,
+            source: offered.clone(),
+        },
+        Event::ScanFinished {
+            request_id: 1,
+            complete: true,
+        },
+        Event::Chat {
+            request_id: 2,
+            chat,
+        },
+        Event::Messages {
+            request_id: 2,
+            rows: export.messages[..1].to_vec(),
+        },
+        Event::Messages {
+            request_id: 2,
+            rows: export.messages[1..].to_vec(),
+        },
+        Event::ReadFinished {
+            request_id: 2,
+            source: offered.clone(),
+            outcome: ReadOutcome::Complete,
+            malformed_records: 0,
+        },
+    ] {
+        connector::send(&mut output, &mut buffer, &event).unwrap();
+    }
+    output.flush().unwrap();
+    let launcher = path.join("reader");
+    fs::write(
+        &launcher,
+        "#!/bin/sh\ncat \"$(dirname \"$0\")/frames\"\ncat >/dev/null\n",
+    )
+    .unwrap();
+    fs::set_permissions(launcher, fs::Permissions::from_mode(0o700)).unwrap();
+    fs::write(
+        path.join("connectors.toml"),
+        r#"
+protocol = 1
+[[connectors]]
+id = "reference"
+executable = "reader"
+"#,
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
+    let root = tempfile::tempdir().unwrap();
+    package(root.path());
+    let uploads = Arc::new(Mutex::new(Vec::new()));
+    let app = Router::new().route(
+        "/v1/ingestion",
+        post({
+            let uploads = Arc::clone(&uploads);
+            move |Json(upload): Json<Upload>| {
+                let uploads = Arc::clone(&uploads);
+                async move {
+                    upload.validate().unwrap();
+                    uploads.lock().unwrap().push(upload.command);
+                    Json(Receipt {
+                        instance: upload.instance,
+                        sequence: upload.sequence,
+                        digest: upload.digest,
+                        history_revision: upload.sequence,
+                        outcome: Outcome::Applied,
+                    })
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let config = SharedConfig {
+        group_id: "group".into(),
+        node_id: "machine".into(),
+        api_url: format!("http://{}", listener.local_addr().unwrap()),
+        token_env: "MASH_TEST_API_TOKEN".into(),
+        publication_redaction: crate::redaction::Policy::ON,
+    };
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let options = IndexOptions {
+        providers: crate::provider::ProviderRoots::new(),
+        roots_are_authoritative: true,
+        since_days: Some(30),
+        reach: Reach::Everything,
+    };
+    let policy = super::super::Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+        parallel_reads: 1,
+    };
+    let connectors = [(
+        "reference".into(),
+        crate::config::ConfiguredConnector {
+            package: root.path().to_owned(),
+            roots: vec![root.path().to_owned()],
+        },
+    )]
+    .into();
+    let queue = root.path().join("queue");
+    let first = super::super::run(
+        &config,
+        &queue,
+        options.clone(),
+        policy.clone(),
+        Some(&connectors),
+    )
+    .await
+    .unwrap();
+    let second = super::super::run(&config, &queue, options, policy, Some(&connectors))
+        .await
+        .unwrap();
+    assert_eq!((first.uploaded_sources, second.unchanged_sources), (1, 1));
+    assert!(super::super::custom_scans(&queue, false).unwrap());
+    let commands = uploads.lock().unwrap();
+    let (source, chat) = commands
+        .iter()
+        .find_map(|command| match command {
+            Command::BeginSource { source, chat, .. } => Some((source, chat)),
+            _ => None,
+        })
+        .unwrap();
+    assert_eq!(source.provider, Provider::Custom);
+    assert_ne!(
+        source.key,
+        custom::source_key("another", "external/session/42")
+    );
+    assert_eq!(chat.id, "custom:reference:shared");
+    assert_eq!(chat.created_at, Some(1000));
+    let rows: Vec<_> = commands
+        .iter()
+        .filter_map(|command| match command {
+            Command::AppendMessages { messages, .. } => Some(messages.as_slice()),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    assert_eq!(rows.len(), 4);
+    let first = inbox::format::message_id("reference", "shared", "one");
+    assert_eq!(rows[0].id, first);
+    assert_eq!(rows[1].context, MessageContext::Parent { id: first });
+    assert_eq!(rows[3].dialogue_text.as_deref(), Some(""));
+    server.abort();
+}

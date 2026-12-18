@@ -150,6 +150,13 @@ pub fn message_id(exporter: &str, chat: &str, id: &str) -> String {
     crate::parsers::stable_id("message", &["custom", exporter, chat, id])
 }
 
+pub fn namespace_message(exporter: &str, chat: &str, message: &mut NormalizedMessage) {
+    message.id = message_id(exporter, chat, &message.id);
+    if let crate::message_context::MessageContext::Parent { id } = &mut message.context {
+        *id = message_id(exporter, chat, id);
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -17,6 +17,10 @@ use mash_ingest::{
 };
 use std::{collections::BTreeSet, path::PathBuf, time::Instant};
 
+mod custom;
+#[cfg(all(test, unix))]
+mod tests;
+
 pub(super) struct PassConfig<'a> {
     pub roots: Vec<PathBuf>,
     pub authoritative: bool,
@@ -40,6 +44,7 @@ pub(super) async fn run(
         scan,
     } = pass;
     let mut process = connector.start(roots, authoritative).await?;
+    let exporter = (provider == Provider::Custom).then_some(connector.id.as_str());
     let sessions = match reach {
         Reach::Sessions(sessions) => Some(sessions.clone()),
         Reach::Everything | Reach::Recent => None,
@@ -55,11 +60,10 @@ pub(super) async fn run(
     let initial_keys = keys(&discovered.sources);
     let mut complete = discovered.complete;
     let mut progress = progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
-    let scan_id = scan.id.clone();
     queue = command(
         queue,
         Command::StartScan {
-            scan: scan_id.clone(),
+            scan: scan.id.clone(),
             provider,
             authoritative,
             cutoff_modified_ns: scan.cutoff,
@@ -71,9 +75,10 @@ pub(super) async fn run(
     queue = drain(config, queue).await?;
     let mut observed = Vec::new();
     for offered in discovered.sources {
-        let (source, stamp) = stamp(provider, &scan, &offered)?;
+        let (source, stamp) = stamp(provider, exporter, &scan, &offered)?;
         let job = Checkpoint { source, stamp };
-        let (returned, decision) = decision(queue, &scan, &job).await?;
+        let activity_known = offered.activity_ns.is_some() || exporter.is_none();
+        let (returned, decision) = decision(queue, &scan, &job, activity_known).await?;
         queue = returned;
         match decision {
             Decision::Skip => {}
@@ -86,13 +91,13 @@ pub(super) async fn run(
                         stamp: job.stamp,
                     });
                     if observed.len() == MAX_OBSERVATIONS {
-                        queue = observe(queue, &scan_id, std::mem::take(&mut observed)).await?;
+                        queue = observe(queue, &scan.id, std::mem::take(&mut observed)).await?;
                     }
                 } else {
                     queue = command(
                         queue,
                         Command::ObserveSource {
-                            scan: scan_id.clone(),
+                            scan: scan.id.clone(),
                             source: job.source,
                             stamp: job.stamp,
                         },
@@ -103,7 +108,9 @@ pub(super) async fn run(
             }
             Decision::Read => {
                 summary.scanned_sources += 1;
-                match capture_source(config, queue, &scan, &mut process, offered, &job).await? {
+                match capture_source(config, queue, &scan, &mut process, offered, &job, exporter)
+                    .await?
+                {
                     (returned, Outcome::Uploaded { malformed }) => {
                         queue = returned;
                         summary.uploaded_sources += 1;
@@ -126,7 +133,7 @@ pub(super) async fn run(
     }
     process.stop().await?;
     summary.incomplete_scans += u64::from(!complete);
-    finish(config, queue, scan_id, observed, complete).await
+    finish(config, queue, scan.id, observed, complete).await
 }
 
 async fn finish(
@@ -156,19 +163,21 @@ fn keys(sources: &[connector::Source]) -> BTreeSet<String> {
 
 fn stamp(
     provider: Provider,
+    exporter: Option<&str>,
     scan: &Scan,
     source: &connector::Source,
 ) -> Result<(Source, Stamp), AppError> {
-    if source.key.len() != 64 || !source.key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+    let key = if let Some(exporter) = exporter {
+        custom::source_key(exporter, &source.key)
+    } else if source.key.len() == 64 && source.key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
+        source.key.clone()
+    } else {
         return Err(AppError::usage(
             "connector returned an invalid source identity",
         ));
-    }
+    };
     Ok((
-        Source {
-            provider,
-            key: source.key.clone(),
-        },
+        Source { provider, key },
         Stamp {
             size_bytes: u64::try_from(source.size_bytes.unwrap_or_default())
                 .map_err(|_| AppError::usage("connector returned a negative source size"))?,
@@ -189,13 +198,15 @@ async fn decision(
     queue: Queue,
     scan: &Scan,
     job: &Checkpoint,
+    activity_known: bool,
 ) -> Result<(Queue, Decision), AppError> {
     let job = job.clone();
     let cutoff = scan.cutoff;
     let reread = scan.policy.reread;
     let recipe = scan.recipe.clone();
     crate::blocking(move || {
-        let decision = if cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)
+        let decision = if activity_known
+            && cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)
             && !queue.needs_reinterpretation(&job.source, &recipe)?
         {
             Decision::Skip
@@ -221,8 +232,9 @@ async fn capture_source(
     process: &mut Process,
     offered: connector::Source,
     job: &Checkpoint,
+    exporter: Option<&str>,
 ) -> Result<(Queue, Outcome), AppError> {
-    let complete = read_source(process, offered.clone(), &job.source).await;
+    let complete = read_source(process, offered.clone(), &job.source, exporter).await;
     let (snapshot, malformed) = match complete {
         Ok(value) => value,
         Err(error) if error.error.kind == ErrorKind::SourceChanged => (Read::Incomplete, 0),
@@ -233,7 +245,7 @@ async fn capture_source(
             queue = enqueue(queue, scan, job, *snapshot, false).await?;
             queue = drain(config, queue).await?;
             if queue.take_rejected_delta().is_some() {
-                let (read, _) = read_source(process, offered, &job.source).await?;
+                let (read, _) = read_source(process, offered, &job.source, exporter).await?;
                 let Read::Complete(snapshot) = read else {
                     return Err(AppError::source_changed());
                 };
@@ -319,13 +331,39 @@ async fn read_source(
     process: &mut Process,
     offered: connector::Source,
     source: &Source,
+    exporter: Option<&str>,
 ) -> Result<(Read, u64), AppError> {
-    let (snapshot, (builder, _)) = process
-        .read(offered, (Builder::default(), 0), stage_rows)
+    let stage = Stage {
+        builder: Builder::default(),
+        bytes: 0,
+        custom: exporter.map(custom::Rows::new),
+    };
+    let (snapshot, stage) = process
+        .read(offered, stage, |stage, chat, rows| {
+            let chat_id = stage.custom.as_ref().map(|_| chat.id.clone());
+            stage.push(chat_id, rows)
+        })
         .await?;
     let read = match (snapshot.outcome, snapshot.chat) {
         (ReadOutcome::Complete, Some(chat)) => {
-            let messages = crate::blocking(move || builder.finish()).await?;
+            let exporter = exporter.map(str::to_owned);
+            let custom = exporter.is_some();
+            let staged = crate::blocking(move || {
+                let messages = stage.builder.finish()?;
+                let chat = if let Some(exporter) = exporter {
+                    custom::metadata(&exporter, *chat, &messages)?
+                } else {
+                    *chat
+                };
+                Ok((chat, messages))
+            })
+            .await;
+            let (chat, messages) = match staged {
+                Err(error) if custom && error.error.kind == ErrorKind::Usage => {
+                    return Ok((Read::Incomplete, 1));
+                }
+                result => result?,
+            };
             let enrichment = chat
                 .enrichment
                 .ok_or_else(|| AppError::usage("reader did not supply chat provenance"))?;
@@ -357,18 +395,30 @@ async fn read_source(
     Ok((read, snapshot.malformed_records))
 }
 
-async fn stage_rows(
-    (mut builder, mut bytes): (Builder, u64),
-    rows: Vec<NormalizedMessage>,
-) -> Result<(Builder, u64), AppError> {
-    crate::blocking(move || {
-        for row in rows {
-            bytes = bytes.saturating_add(builder.push(row)? as u64);
-            if bytes > ingestion::MAX_SOURCE_BYTES {
-                return Err(AppError::usage("connector source exceeds its byte limit"));
+struct Stage {
+    builder: Builder,
+    bytes: u64,
+    custom: Option<custom::Rows>,
+}
+
+impl Stage {
+    async fn push(
+        mut self,
+        chat_id: Option<String>,
+        rows: Vec<NormalizedMessage>,
+    ) -> Result<Self, AppError> {
+        crate::blocking(move || {
+            for mut row in rows {
+                if let Some((custom, chat)) = self.custom.as_mut().zip(chat_id.as_deref()) {
+                    custom.prepare(chat, &mut row)?;
+                }
+                self.bytes = self.bytes.saturating_add(self.builder.push(row)? as u64);
+                if self.bytes > ingestion::MAX_SOURCE_BYTES {
+                    return Err(AppError::usage("connector source exceeds its byte limit"));
+                }
             }
-        }
-        Ok((builder, bytes))
-    })
-    .await
+            Ok(self)
+        })
+        .await
+    }
 }

@@ -1,12 +1,22 @@
 //! Native discovery and parsing feed durable service uploads without canonical local storage.
 use super::{Checkpoint, Queue, capture};
-use crate::{AppError, config::SharedConfig, shared::client::ingestion::drain};
+use crate::{
+    AppError,
+    config::{ConfiguredConnector, SharedConfig},
+    provider::Provider,
+    shared::client::ingestion::drain,
+};
 use mash_ingest::{
     HistorySource, IndexOptions, discovery,
     ingestion::{Command, MAX_OBSERVATIONS, Observation},
 };
 use source::{Outcome, Parsed, Planned, Scan, SourceState};
-use std::{collections::VecDeque, path::Path, sync::Arc, time::SystemTime};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    path::Path,
+    sync::Arc,
+    time::SystemTime,
+};
 mod order;
 mod process;
 mod progress;
@@ -43,12 +53,19 @@ pub async fn run(
     directory: &Path,
     options: IndexOptions,
     policy: Policy,
+    connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
 ) -> Result<Summary, AppError> {
-    let connectors = crate::blocking(crate::connectors::manifest::bundled).await?;
+    let bundled = crate::blocking(crate::connectors::manifest::bundled).await?;
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
+    let configured = connectors.is_some_and(|connectors| !connectors.is_empty());
+    let isolated = crate::blocking({
+        let directory = queue.directory.clone();
+        move || custom_scans(&directory, configured)
+    })
+    .await?;
     // A delta left over from an interrupted pass is sent whole when this
     // pass reads its source: its checkpoint did not advance.
     queue.take_rejected_delta();
@@ -56,6 +73,8 @@ pub async fn run(
     let recipe = recipe(&policy)?;
     let mut summary = Summary::default();
     for (provider, roots) in options.providers {
+        let authoritative =
+            options.roots_are_authoritative && !(provider == Provider::Custom && isolated);
         let scan = Scan {
             id: identity()?,
             cutoff,
@@ -63,9 +82,9 @@ pub async fn run(
             policy: policy.clone(),
             batched: speaks_protocol_2(config),
         };
-        if let Some(connector) = connectors
+        if let Some(connector) = bundled
             .iter()
-            .find(|connector| connector.id == provider.as_str())
+            .find(|connector| provider != Provider::Custom && connector.id == provider.as_str())
         {
             queue = Box::pin(process::run(
                 config,
@@ -73,7 +92,7 @@ pub async fn run(
                 connector,
                 process::PassConfig {
                     roots,
-                    authoritative: options.roots_are_authoritative,
+                    authoritative,
                     reach: &options.reach,
                     provider,
                     scan,
@@ -88,7 +107,7 @@ pub async fn run(
             queue,
             process::PassConfig {
                 roots,
-                authoritative: options.roots_are_authoritative,
+                authoritative,
                 reach: &options.reach,
                 provider,
                 scan,
@@ -97,7 +116,48 @@ pub async fn run(
         ))
         .await?;
     }
+    for (id, connector) in connectors.into_iter().flatten() {
+        let package = connector.package.clone();
+        let id = id.clone();
+        let installed =
+            crate::blocking(move || crate::connectors::manifest::configured(&id, &package)).await?;
+        queue = Box::pin(process::run(
+            config,
+            queue,
+            &installed,
+            process::PassConfig {
+                roots: connector.roots.clone(),
+                // The service currently scopes authoritative scans by provider, so
+                // a custom scan cannot prune other exporters' contributions.
+                authoritative: false,
+                reach: &options.reach,
+                provider: Provider::Custom,
+                scan: Scan {
+                    id: identity()?,
+                    cutoff,
+                    recipe: recipe.clone(),
+                    policy: policy.clone(),
+                    batched: speaks_protocol_2(config),
+                },
+            },
+            &mut summary,
+        ))
+        .await?;
+    }
     completed(queue, summary).await
+}
+
+fn custom_scans(directory: &Path, configured: bool) -> Result<bool, AppError> {
+    let marker = directory.join("custom-connectors");
+    if marker.try_exists().map_err(AppError::io)? {
+        return Ok(true);
+    }
+    if configured {
+        // Record this before any pipe contribution can reach the service. An
+        // inbox scan must not prune such contributions after a config edit.
+        mash_model::platform::durable::replace(&marker, b"1\n").map_err(AppError::io)?;
+    }
+    Ok(configured)
 }
 
 async fn run_legacy(

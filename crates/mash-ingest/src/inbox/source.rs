@@ -1,7 +1,7 @@
 //! One concrete file adapter for the versioned custom-agent inbox.
 use super::{decode, format};
 use crate::{AppError, Chat, HistorySource, ParsedFile, SourceIdentity, discovery::Discovery};
-use mash_model::{message_context::MessageContext, platform::durable, provider::Provider};
+use mash_model::{platform::durable, provider::Provider};
 use std::path::{Path, PathBuf};
 
 /// A custom source is exactly inbox/exporter/file, never a recursive tree or
@@ -141,10 +141,7 @@ pub(super) fn normalized(
     }
     let mut messages = export.messages;
     for message in &mut messages {
-        message.id = format::message_id(exporter, &metadata.id, &message.id);
-        if let MessageContext::Parent { id } = &mut message.context {
-            *id = format::message_id(exporter, &metadata.id, id);
-        }
+        format::namespace_message(exporter, &metadata.id, message);
     }
     let messages = crate::messages::Messages::stage(messages)?;
     let summary = messages.summary()?;

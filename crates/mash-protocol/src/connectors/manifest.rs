@@ -61,6 +61,13 @@ pub fn bundled() -> Result<Vec<Connector>, AppError> {
     installed(bin)
 }
 
+pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
+    load(package)?
+        .into_iter()
+        .find(|connector| connector.id == id)
+        .ok_or_else(|| AppError::configuration(format!("package does not declare connector {id}")))
+}
+
 fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
     let mut roots = vec![bin.join("connectors")];
     if let Some(prefix) = bin.parent() {

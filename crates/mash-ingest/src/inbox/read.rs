@@ -97,35 +97,53 @@ pub(super) fn extend(
 }
 
 fn validate(messages: &mut [NormalizedMessage], version: u32) -> Result<(), AppError> {
-    if messages.len() > MAX_MESSAGES {
-        return Err(AppError::usage("inbox chat exceeds 100,000 messages"));
+    let mut validation = MessageValidation::new(version);
+    for message in messages {
+        validation.check(message)?;
     }
-    let mut identities = HashSet::new();
-    for (ordinal, message) in messages.iter_mut().enumerate() {
+    Ok(())
+}
+
+pub struct MessageValidation {
+    version: u32,
+    identities: HashSet<String>,
+}
+
+impl MessageValidation {
+    pub fn new(version: u32) -> Self {
+        Self {
+            version,
+            identities: HashSet::new(),
+        }
+    }
+
+    pub fn check(&mut self, message: &mut NormalizedMessage) -> Result<(), AppError> {
+        if self.identities.len() >= MAX_MESSAGES {
+            return Err(AppError::usage("exported chat exceeds 100,000 messages"));
+        }
         format::identifier(&message.id)?;
         if let Some(source) = &message.source {
-            if version == 1 {
+            if self.version == 1 {
                 return Err(AppError::usage(
                     "message source needs inbox format version 2",
                 ));
             }
             source.validate()?;
         }
-        let ordinal = i64::try_from(ordinal)
+        let ordinal = i64::try_from(self.identities.len())
             .map_err(|_| AppError::usage("inbox chat exceeds the message limit"))?;
-        if message.ordinal != ordinal || identities.contains(&message.id) {
+        if message.ordinal != ordinal || self.identities.contains(&message.id) {
             return Err(AppError::usage(
                 "inbox message IDs repeat or ordinals are not consecutive",
             ));
         }
         if let MessageContext::Parent { id } = &message.context
-            && !identities.contains(id)
+            && !self.identities.contains(id)
         {
             return Err(AppError::usage(
                 "inbox message parent must name an earlier message",
             ));
         }
-        identities.insert(message.id.clone());
         if matches!(message.role, Role::Other(_)) {
             return Err(AppError::usage("unsupported inbox message role"));
         }
@@ -148,6 +166,7 @@ fn validate(messages: &mut [NormalizedMessage], version: u32) -> Result<(), AppE
         if message.role == Role::Tool {
             message.dialogue_text = Some(String::new());
         }
+        self.identities.insert(message.id.clone());
+        Ok(())
     }
-    Ok(())
 }

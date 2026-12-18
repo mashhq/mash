@@ -99,3 +99,30 @@ def test_pipe_close_inside_a_frame_is_not_graceful_shutdown():
             reader=BytesIO(PREFIX.pack(100) + b"{"),
             writer=BytesIO(),
         )
+
+
+def test_incomplete_chat_keeps_last_published_revision():
+    source = Source(key="chat", revision="rev-1")
+    chat = Chat(
+        id="chat",
+        messages=[
+            Message(id="repeat", role="user", text="Hello"),
+            Message(id="repeat", role="assistant", text="Hi"),
+        ],
+    )
+    reader = input_frames(
+        {"type": "hello", "version": 1},
+        {"type": "configure", "roots": []},
+        {"type": "read", "request_id": 1, "source": source.model_dump()},
+        {"type": "read", "request_id": 2, "source": source.model_dump()},
+    )
+    output = BytesIO()
+    serve(
+        lambda roots: ([], True),
+        lambda roots, accepted: (accepted, chat),
+        reader=reader,
+        writer=output,
+    )
+    replies = list(events(output))[2:]
+    assert [reply["type"] for reply in replies] == ["chat", "read_finished"] * 2
+    assert [reply["outcome"] for reply in replies[1::2]] == ["incomplete"] * 2

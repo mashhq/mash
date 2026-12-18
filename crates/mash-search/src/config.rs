@@ -10,6 +10,7 @@ mod agent;
 mod analytics;
 mod assistant;
 mod connection;
+mod connectors;
 mod decisions;
 mod document;
 mod embeddings;
@@ -28,6 +29,7 @@ pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
 pub use assistant::{Assistant, Background, ReasoningEffort};
 pub use connection::{ConnectionState, ServerConnection};
+pub use connectors::ConfiguredConnector;
 pub use decisions::{DecisionService, Decisions};
 pub use document::validate_identifier;
 pub use embeddings::{Embeddings, validate_service};
@@ -64,6 +66,7 @@ pub struct ResolvedConfig {
     pub shared: Option<SharedConfig>,
     pub views: crate::views::config::Configuration,
     pub providers: ProviderRoots,
+    pub connectors: BTreeMap<String, ConfiguredConnector>,
     pub since_days: Option<u32>,
     /// Sources `mash index` parses at once (`[index] parallel_reads`).
     pub parallel_reads: usize,

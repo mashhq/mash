@@ -6,6 +6,15 @@ mod capture;
 mod protocol;
 mod reading;
 
+async fn run(
+    config: &SharedConfig,
+    directory: &Path,
+    options: IndexOptions,
+    policy: Policy,
+) -> Result<Summary, AppError> {
+    super::run(config, directory, options, policy, None).await
+}
+
 #[tokio::test]
 async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() {
     let app = Router::new().route(

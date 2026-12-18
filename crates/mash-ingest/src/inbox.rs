@@ -7,7 +7,7 @@ mod report;
 pub(crate) mod resume;
 mod source;
 
-pub use read::{Export, decode};
+pub use read::{Export, MessageValidation, decode};
 pub use report::{Problem, Report};
 pub use source::{discover, parse};
 

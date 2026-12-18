@@ -1,5 +1,5 @@
 //! Strict TOML input models and semantic validation, without filesystem I/O.
-use std::collections::{BTreeMap, HashSet};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
@@ -23,6 +23,7 @@ pub(super) struct ParsedDocument {
     pub(super) redaction: crate::redaction::Settings,
     pub(super) records: crate::records::capture::Policy,
     pub(super) providers: ProviderRoots,
+    pub(super) connectors: BTreeMap<String, super::ConfiguredConnector>,
     pub(super) since_days: Option<u32>,
     pub(super) parallel_reads: usize,
     pub(super) shared: Option<SharedConfig>,
@@ -54,6 +55,8 @@ struct RawDocument {
     attachments: crate::attachments::Configuration,
     version: u32,
     providers: RawProviders,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    connectors: BTreeMap<String, super::ConfiguredConnector>,
     #[serde(default)]
     index: RawIndex,
     #[serde(rename = "server")]
@@ -272,6 +275,7 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         )));
     }
     validate_tables(&raw)?;
+    super::connectors::validate(&raw.connectors)?;
     let (since_days, parallel_reads) = index(&raw.index)?;
     if let Some(shared) = &raw.shared {
         validate_identifier(&shared.group_id, "group ID")?;
@@ -320,8 +324,12 @@ pub(super) fn parse_document(bytes: &[u8]) -> Result<ParsedDocument, AppError> {
         providers: raw
             .providers
             .into_iter()
-            .map(|(provider, roots)| validate_roots(roots, provider).map(|roots| (provider, roots)))
+            .map(|(provider, entry)| {
+                super::connectors::validate_roots(&entry.roots, &format!("provider {provider}"))?;
+                Ok((provider, entry.roots))
+            })
             .collect::<Result<_, _>>()?,
+        connectors: raw.connectors,
         since_days,
         parallel_reads,
         shared: raw.shared,
@@ -417,31 +425,4 @@ pub fn validate_identifier(value: &str, label: &str) -> Result<(), AppError> {
     } else {
         Err(AppError::configuration(format!("invalid {label}: {value}")))
     }
-}
-
-fn validate_roots(
-    provider: RawProvider,
-    provider_name: Provider,
-) -> Result<Vec<PathBuf>, AppError> {
-    if provider.roots.is_empty() {
-        return Err(AppError::configuration(format!(
-            "provider {provider_name} roots must not be empty"
-        )));
-    }
-    let mut unique = HashSet::with_capacity(provider.roots.len());
-    for root in &provider.roots {
-        if !root.is_absolute() {
-            return Err(AppError::configuration(format!(
-                "provider {provider_name} root is not absolute: {}",
-                root.display()
-            )));
-        }
-        if !unique.insert(root) {
-            return Err(AppError::configuration(format!(
-                "provider {provider_name} has duplicate root: {}",
-                root.display()
-            )));
-        }
-    }
-    Ok(provider.roots)
 }
