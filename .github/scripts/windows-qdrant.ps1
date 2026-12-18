@@ -54,9 +54,21 @@ switch ($Command) {
     }
   }
   'stop' {
-    if (Test-Path $pidFile) {
-      # The recorded process is cmd; end Qdrant beneath it too.
-      taskkill /PID ([int](Get-Content $pidFile)) /T /F 2>&1 | Out-Null
+    # Match the runner's fixture executable even if the cmd launcher has
+    # exited. Stopping Qdrant also lets any waiting cmd launcher exit.
+    $executable = Join-Path $root 'qdrant.exe'
+    $processes = Get-Process -Name qdrant -ErrorAction SilentlyContinue |
+      Where-Object Path -EQ $executable
+    foreach ($process in $processes) {
+      try {
+        Stop-Process -InputObject $process -Force -ErrorAction Stop
+      } catch {
+        if (-not $process.HasExited) { throw }
+      }
+      if (-not $process.WaitForExit(5000)) {
+        throw "Disposable Qdrant process $($process.Id) did not exit after being stopped."
+      }
     }
+    exit 0
   }
 }
