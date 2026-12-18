@@ -8,6 +8,8 @@ mod bounds;
 pub(super) mod documents;
 mod files;
 pub(super) mod questions;
+#[cfg(test)]
+pub(in crate::insights) mod service;
 mod shape;
 #[cfg(test)]
 mod tests;

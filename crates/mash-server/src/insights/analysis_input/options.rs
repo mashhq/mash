@@ -12,7 +12,7 @@ use mash_protocol::insights::analysis::{self, Options};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
-pub(super) fn decode(raw: &RawValue) -> Result<Options, Vec<u8>> {
+pub(in crate::insights) fn decode(raw: &RawValue) -> Result<Options, Vec<u8>> {
     let Fields(mut fields) =
         serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
     for field in ["limits", "embeddings", "timeline"] {

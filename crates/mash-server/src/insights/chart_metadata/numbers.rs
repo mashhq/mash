@@ -3,7 +3,7 @@ use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error};
 use serde_json::value::RawValue;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-pub(super) struct Integer(i128);
+pub(in crate::insights) struct Integer(i128);
 
 impl<'de> Deserialize<'de> for Integer {
     fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
@@ -32,7 +32,7 @@ impl Serialize for Integer {
 
 #[derive(Serialize)]
 #[serde(untagged)]
-pub(super) enum Scalar {
+pub(in crate::insights) enum Scalar {
     Null,
     Boolean(bool),
     Integer(Integer),

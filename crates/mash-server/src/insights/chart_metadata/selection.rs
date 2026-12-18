@@ -25,7 +25,7 @@ enum Coverage {
 
 #[derive(Default, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct Scope {
+pub(in crate::insights) struct Scope {
     #[serde(default, deserialize_with = "super::objects::optional_many")]
     chats: Option<Vec<ChatRef>>,
     #[serde(default, deserialize_with = "super::objects::optional_many")]
@@ -43,7 +43,7 @@ pub(super) struct Scope {
 }
 
 impl Scope {
-    pub(super) fn validate(&self) -> Result<(), ()> {
+    pub(in crate::insights) fn validate(&self) -> Result<(), ()> {
         if (self.chats.is_some() && self.turns.is_some())
             || matches!((self.start, self.end), (Some(start), Some(end)) if start >= end)
         {

@@ -1,5 +1,5 @@
 //! The old operation's defaults at ingress; canonical models stay shared.
-mod options;
+pub(in crate::insights) mod options;
 pub(in crate::insights) mod records;
 #[cfg(test)]
 mod tests;
