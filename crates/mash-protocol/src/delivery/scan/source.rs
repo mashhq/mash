@@ -5,7 +5,7 @@
 use super::{Checkpoint, Policy, Queue, capture};
 use crate::{AppError, provider::Provider};
 use mash_ingest::{
-    HistorySource, ParsedFile, Parser, SourceStamp,
+    HistorySource, ParsedFile, SourceStamp,
     ingestion::{Command, Observation, Source, Stamp},
 };
 use mash_model::file_lock::FileLock;
@@ -153,16 +153,7 @@ impl Parse {
             kept,
             _writer,
         } = self;
-        let result = match &kept {
-            Some(kept) => {
-                mash_ingest::resume::parse_with_retries(&history, &mut native, provider, kept)
-            }
-            None => mash_ingest::parse_source_with_retries(
-                &history,
-                &mut native,
-                Parser::Native(provider),
-            ),
-        };
+        let result = read_legacy_source(provider, &history, &mut native, kept.as_ref());
         let (file, exporter_error) = super::super::inbox::diagnose(result, provider, &history)?;
         native.verify(&history.identity)?;
         Ok(Parsed {
@@ -173,6 +164,30 @@ impl Parse {
             exporter_error,
         })
     }
+}
+
+fn read_legacy_source(
+    provider: Provider,
+    history: &HistorySource,
+    stamp: &mut SourceStamp,
+    kept: Option<&mash_ingest::resume::Kept>,
+) -> Result<ParsedFile, AppError> {
+    if provider == Provider::Custom {
+        return mash_ingest::inbox::parse_with_retries(history, stamp, kept);
+    }
+    #[cfg(test)]
+    return match kept {
+        Some(kept) => mash_ingest::resume::parse_with_retries(history, stamp, provider, kept),
+        None => mash_ingest::parse_source_with_retries(
+            history,
+            stamp,
+            mash_ingest::Parser::Native(provider),
+        ),
+    };
+    #[cfg(not(test))]
+    Err(AppError::internal(
+        "legacy parsing is only available for the custom inbox",
+    ))
 }
 
 /// Queue what parsing the source left: its chat, its removal or its

@@ -202,7 +202,7 @@ or `MASH_INSTALL_DIR` to choose another directory.
 
 ### Package manager alternatives
 
-[Install with Homebrew, apt, Scoop, mise, or cargo-binstall](install-methods.md#install-with-a-package-manager).
+[Install with Homebrew, apt, Scoop, or mise](install-methods.md#install-with-a-package-manager).
 
 ### Build from source
 

@@ -28,8 +28,11 @@ cmd /c "pnpm build >NUL 2>&1"
 if (\$LASTEXITCODE -ne 0) { throw 'dashboard build failed' }
 Set-Location ..
 \$env:MASH_BUILD_REVISION = '$revision'
-cmd /c "cargo build --release --locked --bin mash --bin mash-server >C:\\tools\\logs\\mash-build.log 2>&1"
+cmd /c "cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector >C:\\tools\\logs\\mash-build.log 2>&1"
 if (\$LASTEXITCODE -ne 0) { throw 'cargo build failed; see C:\\tools\\logs\\mash-build.log' }
+\$readers = 'target\\release\\connectors\\agent-readers'
+New-Item -ItemType Directory -Force -Path \$readers | Out-Null
+Copy-Item -Force 'target\\release\\mash-agent-connector.exe', 'packaging\\connectors\\agent-readers\\connectors.toml' \$readers
 Set-Content -Path 'target\\release\\mash.revision' -Value '$revision'
 POWERSHELL
 )

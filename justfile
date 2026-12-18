@@ -62,7 +62,8 @@ iterate $focus=FOCUS package=PACKAGE targets=TARGETS:
 # A debug `mash` to try by hand; prints the binary's path
 [group('develop')]
 dev-build *cargo_args=CARGO_ARGS:
-    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash {{ cargo_args }}
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash --bin mash-agent-connector {{ cargo_args }}
+    bash tools/stage-connector-readers.sh "{{ DEV_TARGET_DIR }}/debug"
     @echo "{{ DEV_TARGET_DIR }}/debug/mash"
 
 # The broader gates for a stable release batch, without building a release binary
@@ -150,6 +151,7 @@ worktree-previews:
 [group('test')]
 [positional-arguments]
 test crate='mash-app' *nextest_args:
+    if [[ "$1" == mash || "$1" == mash-integration ]]; then {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash-agent-connector && bash tools/stage-connector-readers.sh "{{ DEV_TARGET_DIR }}/debug"; fi
     {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo test-clif --locked -p "$1" "${@:2}"
 
 # Exercise fleet checks and explicit refresh against a disposable service
@@ -383,7 +385,8 @@ protocol-tools:
 # on every run, so it is not part of CI or `validate-dev`.
 [group('quality')]
 native-check work='':
-    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash --bin mash-server
+    {{ DEV_RUN }} env {{ dev_dirs }} CARGO_INCREMENTAL=1 RUSTC_WRAPPER= {{ dev_linker }} cargo build-clif --locked --bin mash --bin mash-server --bin mash-agent-connector
+    bash tools/stage-connector-readers.sh "{{ DEV_TARGET_DIR }}/debug"
     {{ DEV_RUN }} env {{ dev_dirs }} bash tools/native-service-check.sh "{{ DEV_TARGET_DIR }}/debug/mash" - "{{ work }}"
 
 # The bounded protocol models in protocol/ and their expected counterexamples

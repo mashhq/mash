@@ -85,6 +85,10 @@ if [[ $mode == focused ]]; then
         run "${launch[@]}" cargo clippy --all-targets -- -D warnings >"$clippy_log" 2>&1 &
     clippy_job=$!
     tests=0
+    if [[ $chosen == all || $chosen == mash || $chosen == mash-integration ]]; then
+        run "${launch[@]}" cargo build-clif --locked --bin mash-agent-connector
+        run bash tools/stage-connector-readers.sh "$CARGO_TARGET_DIR/debug"
+    fi
     run "${launch[@]}" cargo test-clif --locked "${package[@]}" "${scope[@]}" -E "$focus" --no-tests fail --test-threads "$test_threads" || tests=$?
     clippy=0
     wait "$clippy_job" || clippy=$?
@@ -98,7 +102,7 @@ if [[ $mode == focused ]]; then
 fi
 validation_key() {
     {
-        git ls-files --cached --others --exclude-standard -z -- app cli crates queries plugins deployment tools .cargo .config .github Cargo.toml Cargo.lock justfile rust-toolchain.toml build.rs |
+        git ls-files --cached --others --exclude-standard -z -- app cli crates queries plugins deployment packaging tools .cargo .config .github Cargo.toml Cargo.lock justfile rust-toolchain.toml build.rs |
             sort -zu | while IFS= read -r -d '' path; do
                 if [[ -f "$path" ]]; then sha256sum -- "$path" || return
                 else printf 'deleted %s\n' "$path"
@@ -126,6 +130,8 @@ else
     run bash tools/test-controller-environment.sh
     run bash tools/test-ansible.sh
     run bash tools/generate-history-skill.sh --check
+    run cargo build-clif --locked --bin mash-agent-connector
+    run bash tools/stage-connector-readers.sh "$CARGO_TARGET_DIR/debug"
     run cargo test-clif --locked --profile ci --test-threads "$test_threads"
     run cargo test --doc
     [[ $(validation_key) == "$key" ]] || { echo 'Source changed during validation; rerun the build gate.' >&2; exit 1; }
@@ -140,5 +146,6 @@ fi
 # embeds the current revision; gate reuse never means reusing a differently stamped binary.
 # The release embeds the dashboard front end (see app/build.rs), so build it first.
 run bash -c 'cd dashboard && pnpm install --frozen-lockfile && pnpm run build'
-run cargo build --release --locked --bin mash --bin mash-server --bin mash-fleet
+run cargo build --release --locked --bin mash --bin mash-server --bin mash-fleet --bin mash-agent-connector
+run bash tools/stage-connector-readers.sh "$CARGO_TARGET_DIR/release"
 [[ $(validation_key) == "$key" ]] || { echo 'Source changed during build; do not install this artifact.' >&2; exit 1; }

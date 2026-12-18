@@ -207,7 +207,9 @@ jobs:
           tool: nextest,uv@0.12.1
           fallback: none
       - name: Build CLI for acceptance tests
-        run: cargo build --locked --bin mash --bin mash-server
+        run: |
+          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
       - name: Verify plugin session recall hooks
         working-directory: plugins/mash/hooks
         run: |
@@ -366,7 +368,9 @@ jobs:
           tool: nextest
           fallback: none
       - name: Build CLI and service for acceptance tests
-        run: cargo build --locked --bin mash --bin mash-server
+        run: |
+          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
       - name: Configure explicit test model directory
         run: echo "MASH_TEST_MODELS_DIR=$RUNNER_TEMP/mash-test-models" >> "$GITHUB_ENV"
       - name: Restore installed test models
@@ -411,12 +415,8 @@ jobs:
           path: ${{ runner.temp }}/mash-test-models
           key: ${{ steps.model-cache.outputs.cache-primary-key }}
 
-  # The user guides offer `cargo +stable install --locked --git ...`, which
-  # reads neither rust-toolchain.toml nor .cargo/config.toml and so compiles
-  # with whatever stable Rust the reader has. Every other build here uses the
-  # pinned nightly, so this is the one that fails when the source starts to
-  # need it. Cargo finds both files from the directory it is run in, hence
-  # running it from outside the checkout.
+  # Verify the sources also compile on stable Rust. Cargo finds the checkout's
+  # nightly toolchain and config from the working directory, so run outside it.
   stable-source:
     needs: changes
     if: needs.changes.outputs.rust == 'true'
@@ -434,7 +434,7 @@ jobs:
         working-directory: ${{ runner.temp }}
         run: >-
           cargo +stable check --locked --manifest-path "$GITHUB_WORKSPACE/Cargo.toml"
-          --target-dir "$RUNNER_TEMP/stable-target" --bin mash --bin mash-server
+          --target-dir "$RUNNER_TEMP/stable-target" --bin mash --bin mash-server --bin mash-agent-connector
 
   # The suites that test this repository's own scripts: deployment, the
   # pre-push check, worktrees, the fleet's Ansible policy, releasing. None of

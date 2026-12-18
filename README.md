@@ -143,9 +143,8 @@ Open the link the installer shows you and leave the terminal open.
 Prefer a package manager? Mash is also on
 [Homebrew](docs/install-methods.md#homebrew-macos-or-linux),
 [apt](docs/install-methods.md#apt-debian-or-ubuntu),
-[Scoop](docs/install-methods.md#scoop-windows),
-[mise](docs/install-methods.md#mise) and
-[cargo-binstall](docs/install-methods.md#cargo-binstall). A package installs
+[Scoop](docs/install-methods.md#scoop-windows), and
+[mise](docs/install-methods.md#mise). A package installs
 Mash without starting setup, so run `mash init` afterwards:
 [it starts the service and finishes setup](docs/installation.md#start-the-mash-service).
 

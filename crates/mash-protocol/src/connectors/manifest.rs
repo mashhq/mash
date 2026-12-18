@@ -68,8 +68,23 @@ pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
         .ok_or_else(|| AppError::configuration(format!("package does not declare connector {id}")))
 }
 
+pub fn required<'a>(connectors: &'a [Connector], id: &str) -> Result<&'a Connector, AppError> {
+    connectors
+        .iter()
+        .find(|connector| connector.id == id)
+        .ok_or_else(|| {
+            AppError::configuration(format!(
+                "history connector {id} is missing; reinstall Mash with its connector packages"
+            ))
+        })
+}
+
 fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
     let mut roots = vec![bin.join("connectors")];
+    #[cfg(any(test, feature = "test-support"))]
+    if let Some(profile) = test_profile(bin) {
+        roots.push(profile.join("connectors"));
+    }
     if let Some(prefix) = bin.parent() {
         if cfg!(target_os = "linux") && bin.ends_with("bin") {
             roots.push(prefix.join("lib/mash/connectors"));
@@ -88,6 +103,21 @@ fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
         }
     }
     Ok(Vec::new())
+}
+
+#[cfg(any(test, feature = "test-support"))]
+fn test_profile(bin: &Path) -> Option<&Path> {
+    if bin.ends_with("deps") {
+        return bin.parent();
+    }
+    // Cargo's per-unit build directory places the test executable under
+    // PROFILE/build/PACKAGE/FINGERPRINT/out.
+    let build = bin.ancestors().nth(3)?;
+    if bin.ends_with("out") && build.ends_with("build") {
+        build.parent()
+    } else {
+        None
+    }
 }
 
 fn packages(directory: fs::ReadDir) -> Result<Vec<Connector>, AppError> {

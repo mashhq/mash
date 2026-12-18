@@ -1,5 +1,7 @@
+use super::super::source::{Outcome, SourceState};
 use super::*;
 use crate::provider::Provider;
+use mash_ingest::HistorySource;
 use std::fs::{File, FileTimes};
 use std::time::Duration;
 

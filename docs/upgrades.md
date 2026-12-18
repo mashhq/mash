@@ -144,7 +144,7 @@ the release you want.
 | apt | `sudo apt update && sudo apt install --only-upgrade mash-cli` |
 | Scoop | Run `scoop update`, then `scoop update mash`. |
 | mise | `mise upgrade github:mashhq/mash` |
-| cargo-binstall | Rerun the [prebuilt install](install-methods.md#cargo-binstall). |
+| cargo-binstall | Install the [full release archive](downloads.md) to get the reader packages alongside Mash. |
 | Source | [Build the revision you want](install-methods.md#build-from-source), including the web files if you use the dashboard. |
 
 If you installed the first release's Debian package under the name `mash`,

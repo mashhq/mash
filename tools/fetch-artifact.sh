@@ -112,9 +112,14 @@ case "$asset" in
     *windows*) magic=4d5a ;;
     *) echo "No known executable format for $asset." >&2; exit 2 ;;
 esac
-for name in mash mash-server; do
+readers=connectors/agent-readers
+bundle="$scratch/unpacked/$readers"
+[[ ! -L "$scratch/unpacked/connectors" && ! -L $bundle &&
+    -f "$bundle/connectors.toml" && ! -L "$bundle/connectors.toml" ]] ||
+    refuse "$asset: $archive from $origin has an incomplete reader package."
+for name in mash mash-server "$readers/mash-agent-connector"; do
     binary="$scratch/unpacked/$name$suffix"
-    [[ -f $binary ]] || refuse "$asset: $archive from $origin has no $name$suffix."
+    [[ -f $binary && ! -L $binary ]] || refuse "$asset: $archive from $origin has no $name$suffix."
     header=$(od -An -tx1 -N$(( ${#magic} / 2 )) "$binary" | tr -d ' \n')
     [[ $header == "$magic" ]] || refuse "$asset: $name$suffix from $origin is not a $asset program."
     chmod 755 "$binary"
@@ -128,34 +133,26 @@ if [[ -n $host ]]; then
         { echo 'Invalid windows_host or windows_checkout.' >&2; exit 2; }
     transport=(-o ControlPath=none -o BatchMode=yes -o ConnectTimeout=10 -o ServerAliveInterval=15 -o ServerAliveCountMax=4)
     staged="$checkout\\target\\release"
-    ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"New-Item -ItemType Directory -Force -Path '$staged' | Out-Null; Remove-Item -Force -ErrorAction SilentlyContinue '$staged\\mash.revision'\""
-    for name in mash.exe mash-server.exe; do
+    windows_readers=${readers//\//\\}
+    ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"New-Item -ItemType Directory -Force -Path '$staged\\$windows_readers' | Out-Null; Remove-Item -Force -ErrorAction SilentlyContinue '$staged\\mash.revision'\""
+    for name in mash.exe mash-server.exe "$readers/mash-agent-connector.exe" "$readers/connectors.toml"; do
         digest=$(sha256sum "$scratch/unpacked/$name")
         digest=${digest%% *}
         scp "${transport[@]}" "$scratch/unpacked/$name" "$host:${staged//\\//}/$name"
-        remote=$(ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"(Get-FileHash -Algorithm SHA256 '$staged\\$name').Hash.ToLower()\"" | tr -d '\r\n ')
+        windows_name=${name//\//\\}
+        remote=$(ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"(Get-FileHash -Algorithm SHA256 '$staged\\$windows_name').Hash.ToLower()\"" | tr -d '\r\n ')
         [[ $remote == "$digest" ]] || refuse "$asset: $name did not reach $host intact."
     done
     ssh "${transport[@]}" "$host" "powershell -NoProfile -NonInteractive -Command \"Set-Content -Path '$staged\\mash.revision' -Value '$revision'\""
 else
     cli=$(field mash) server=$(field mash_server)
     [[ $cli == /* && $server == /* ]] || { echo 'mash_artifacts needs absolute "mash" and "mash_server" output paths.' >&2; exit 2; }
-    readers=connectors/agent-readers
-    if [[ -d "$scratch/unpacked/$readers" || -f "packaging/$readers/connectors.toml" ]]; then
-        bundle="$scratch/unpacked/$readers"
-        reader="$bundle/mash-agent-connector"
-        [[ ! -L "$scratch/unpacked/connectors" && ! -L $bundle &&
-            -f $reader && ! -L $reader && -f "$bundle/connectors.toml" && ! -L "$bundle/connectors.toml" ]] ||
-            refuse "$asset: $archive from $origin has an incomplete reader package."
-        header=$(od -An -tx1 -N$(( ${#magic} / 2 )) "$reader" | tr -d ' \n')
-        [[ $header == "$magic" ]] || refuse "$asset: the reader from $origin is not a $asset program."
-        destination="$(dirname "$cli")/$readers"
-        mkdir -p "$destination"
-        install -m 0755 "$reader" "$destination/mash-agent-connector.incoming"
-        install -m 0644 "$bundle/connectors.toml" "$destination/connectors.toml.incoming"
-        mv -f -- "$destination/mash-agent-connector.incoming" "$destination/mash-agent-connector"
-        mv -f -- "$destination/connectors.toml.incoming" "$destination/connectors.toml"
-    fi
+    destination="$(dirname "$cli")/$readers"
+    mkdir -p "$destination"
+    install -m 0755 "$bundle/mash-agent-connector" "$destination/mash-agent-connector.incoming"
+    install -m 0644 "$bundle/connectors.toml" "$destination/connectors.toml.incoming"
+    mv -f -- "$destination/mash-agent-connector.incoming" "$destination/mash-agent-connector"
+    mv -f -- "$destination/connectors.toml.incoming" "$destination/connectors.toml"
     place() {
         local from=$1 to=$2
         mkdir -p "$(dirname "$to")"

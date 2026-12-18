@@ -127,6 +127,8 @@ pub enum Event {
         outcome: ReadOutcome,
         #[serde(default)]
         malformed_records: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        first_record_issue: Option<crate::diagnostics::RecordIssue>,
     },
     Watching {},
     Change {
@@ -264,7 +266,7 @@ mod tests {
             let error = receive::<Request>(&mut &*bytes).unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::UnexpectedEof);
         }
-        let oversized = (MAX_FRAME as u32 + 1).to_le_bytes();
+        let oversized = (u32::try_from(MAX_FRAME).unwrap() + 1).to_le_bytes();
         for bytes in [[0; 4], oversized] {
             let error = receive::<Request>(&mut bytes.as_slice()).unwrap_err();
             assert_eq!(error.kind(), io::ErrorKind::InvalidData);
@@ -274,7 +276,7 @@ mod tests {
     #[test]
     fn an_unknown_wire_field_cannot_enter_the_connector_host() {
         let bytes = br#"{"type":"stop","reason":"<untrusted>"}"#;
-        let mut frame = (bytes.len() as u32).to_le_bytes().to_vec();
+        let mut frame = u32::try_from(bytes.len()).unwrap().to_le_bytes().to_vec();
         frame.extend(bytes);
         let error = receive::<Request>(&mut frame.as_slice()).unwrap_err();
         assert_eq!(error.to_string(), "invalid connector frame");

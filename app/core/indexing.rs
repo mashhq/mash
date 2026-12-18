@@ -177,13 +177,20 @@ pub(crate) fn watch_targets(
     else {
         return Err(AppError::usage("watch requires an index request"));
     };
-    let mut options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
+    let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
     let mut planned = Vec::new();
-    for connector in mash_protocol::connectors::manifest::bundled()? {
-        if let Ok(provider) = connector.id.parse::<Provider>()
-            && let Some(roots) = options.providers.remove(&provider)
-        {
-            planned.push(crate::watch::connectors::Spec { connector, roots });
+    let bundled = mash_protocol::connectors::manifest::bundled()?;
+    let mut roots = Vec::new();
+    for (provider, configured_roots) in options.providers {
+        if provider == Provider::Custom {
+            roots.extend(configured_roots);
+        } else {
+            let connector =
+                mash_protocol::connectors::manifest::required(&bundled, provider.as_str())?;
+            planned.push(crate::watch::connectors::Spec {
+                connector: connector.clone(),
+                roots: configured_roots,
+            });
         }
     }
     if reads_custom(provider) {
@@ -197,7 +204,6 @@ pub(crate) fn watch_targets(
             });
         }
     }
-    let mut roots = history::watch_roots(&options);
     roots.sort();
     roots.dedup();
     Ok((
