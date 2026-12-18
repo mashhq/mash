@@ -10,15 +10,28 @@ mod retired;
 mod sections;
 
 async fn post(server: &Served, token: &str, protocol: u32, body: Value) -> Value {
+    post_with_timeout(server, token, protocol, body, 30_000).await
+}
+
+async fn post_with_timeout(
+    server: &Served,
+    token: &str,
+    protocol: u32,
+    body: Value,
+    deadline_ms: u32,
+) -> Value {
     eprintln!(
         "Native report HTTP: protocol {protocol}, {}",
         body["operation"]
     );
     let response = client()
         .post(&server.url)
-        // These journeys include durable writes and real restricted queries.
-        // Let the service's 30 s deadline return its typed refusal first.
-        .timeout(Duration::from_secs(35))
+        // Let the service return its typed deadline refusal first.
+        .timeout(Duration::from_millis(u64::from(deadline_ms) + 5_000))
+        .header(
+            mash_protocol::shared::client::analytics::RUNTIME_TIMEOUT_HEADER,
+            deadline_ms.to_string(),
+        )
         .bearer_auth(token)
         .header(
             mash_model::service_protocol::PROTOCOL_HEADER,
