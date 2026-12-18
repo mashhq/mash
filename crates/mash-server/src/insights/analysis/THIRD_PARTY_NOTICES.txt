@@ -25,6 +25,9 @@ scikit-learn 1.9.1:
   Bayes, document updates and AS103 expectations in topics/lda.rs and lda/*.
 - sklearn/preprocessing/_data.py::normalize and metrics/pairwise.py:
   sparse/dense cosine normalization semantics in topics/discover.rs.
+- sklearn/cluster/_kmeans.py, _k_means_lloyd.pyx and _k_means_common.pyx:
+  greedy k-means++, centered Lloyd iterations, empty-center relocation,
+  convergence and best-run selection in kmeans.rs and kmeans/*.rs.
 
 Retain this artifact with distributions containing these translations.
 The following upstream notice texts are reproduced in full and unmodified.
