@@ -12,4 +12,7 @@ services:
         insights: ${MASH_INSIGHTS_SOURCE:-../../insights}
 
   mash:
-    build: .
+    build:
+      context: .
+      additional_contexts:
+        mash-notices: ${MASH_NOTICES_SOURCE:-../../crates/mash-server/src/insights/analysis}

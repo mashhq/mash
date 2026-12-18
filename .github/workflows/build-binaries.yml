@@ -269,9 +269,9 @@ jobs:
             runtime=$(python .github/scripts/windows-runtime.py --into target/release target/release/mash.exe target/release/mash-server.exe | tr -d '\r')
             [ -n "$runtime" ]
             # shellcheck disable=SC2086
-            (cd target/release && 7z a -tzip "$GITHUB_WORKSPACE/packaged/$ARCHIVE" mash.exe mash-server.exe $runtime)
+            bash tools/package-binaries.sh target/release "packaged/$ARCHIVE" $runtime
           else
-            tar -C target/release -czf "packaged/$ARCHIVE" mash mash-server
+            bash tools/package-binaries.sh target/release "packaged/$ARCHIVE"
           fi
       # The checksum is taken where the archive is made, so a download can be
       # checked against what this job built. shasum is the tool every runner has.

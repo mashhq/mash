@@ -157,7 +157,9 @@ class ComposeContract(unittest.TestCase):
         self.assertIn(f"${{MASH_POSTGRES_IMAGE:-{pinned}}}", text)
         self.assertNotIn("timescaledb:", text)
         command = services["postgres"]["command"]
-        preloads = [part for part in command if part.startswith("shared_preload_libraries=")]
+        preloads = [
+            part for part in command if part.startswith("shared_preload_libraries=")
+        ]
         self.assertEqual(
             preloads, ["shared_preload_libraries=pg_stat_statements,pg_prewarm"]
         )
@@ -250,6 +252,12 @@ class ComposeContract(unittest.TestCase):
         self.assertEqual(
             Path(build["additional_contexts"]["insights"]).resolve(),
             (ROOT / "../../insights").resolve(),
+        )
+        self.assertEqual(
+            Path(
+                services["mash"]["build"]["additional_contexts"]["mash-notices"]
+            ).resolve(),
+            (ROOT / "../../crates/mash-server/src/insights/analysis").resolve(),
         )
 
     def test_credentials_are_required(self) -> None:
@@ -349,9 +357,18 @@ class ServiceBundle(unittest.TestCase):
                 "install.sh",
                 "README.md",
                 "VERSION",
+                "THIRD_PARTY_NOTICES.txt",
             },
         )
         self.assertEqual((bundle / "VERSION").read_text(), "1.2.3\n")
+        self.assertEqual(
+            (bundle / "THIRD_PARTY_NOTICES.txt").read_bytes(),
+            (
+                ROOT
+                / "../../crates/mash-server/src/insights/analysis"
+                / "THIRD_PARTY_NOTICES.txt"
+            ).read_bytes(),
+        )
         self.assertNotIn("build:", (bundle / "compose.yaml").read_text())
 
     def test_first_install_writes_private_credentials_and_starts(self) -> None:

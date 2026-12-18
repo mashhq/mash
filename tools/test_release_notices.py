@@ -1,0 +1,112 @@
+"""Exercise the release archive and Debian packaging with synthetic binaries."""
+
+import json
+import os
+import subprocess
+import tarfile
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NOTICE = ROOT / "crates/mash-server/src/insights/analysis/THIRD_PARTY_NOTICES.txt"
+
+
+class ReleaseNotices(unittest.TestCase):
+    def setUp(self) -> None:
+        self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.binaries = self.scratch / "binaries"
+        self.binaries.mkdir()
+        for name in ("mash", "mash-server"):
+            (self.binaries / name).write_bytes(b"synthetic release binary\n")
+
+    def archive(self, name: str) -> Path:
+        destination = self.scratch / "dist" / name
+        subprocess.run(
+            [
+                "bash",
+                str(ROOT / "tools/package-binaries.sh"),
+                str(self.binaries),
+                str(destination),
+            ],
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+        return destination
+
+    def test_release_archive_keeps_the_complete_current_notice(self) -> None:
+        archive = self.archive("mash-test.tar.gz")
+        with tarfile.open(archive) as packed:
+            self.assertEqual(
+                set(packed.getnames()),
+                {"mash", "mash-server", "THIRD_PARTY_NOTICES.txt"},
+            )
+            notice = packed.extractfile("THIRD_PARTY_NOTICES.txt")
+            self.assertIsNotNone(notice)
+            assert notice is not None
+            self.assertEqual(notice.read(), NOTICE.read_bytes())
+
+    def test_debian_packages_retain_the_notice_from_the_release_archive(self) -> None:
+        for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"):
+            self.archive(f"mash-{target}.tar.gz")
+        # Signing and index generation are deliberately outside this packaging
+        # test. Real dpkg-deb still builds and extracts both architecture packages.
+        tools = self.scratch / "tools"
+        tools.mkdir()
+        for name in ("apt-ftparchive", "gpg"):
+            command = tools / name
+            command.write_text("#!/bin/sh\nprintf '\\n'\n")
+            command.chmod(0o755)
+        environment = dict(os.environ)
+        environment.pop("APT_SIGNING_KEY", None)
+        environment["PATH"] = f"{tools}:{environment['PATH']}"
+        subprocess.run(
+            [
+                "bash",
+                str(ROOT / "packaging/apt/build-repo.sh"),
+                "1.2.3",
+                str(self.scratch / "dist"),
+                str(self.scratch / "repository"),
+            ],
+            env=environment,
+            check=True,
+            capture_output=True,
+            timeout=30,
+        )
+        for arch in ("amd64", "arm64"):
+            destination = self.scratch / arch
+            subprocess.run(
+                [
+                    "dpkg-deb",
+                    "--extract",
+                    str(self.scratch / "dist" / f"mash-cli_1.2.3_{arch}.deb"),
+                    str(destination),
+                ],
+                check=True,
+                capture_output=True,
+                timeout=30,
+            )
+            self.assertEqual(
+                (
+                    destination / "usr/share/doc/mash-cli/THIRD_PARTY_NOTICES.txt"
+                ).read_bytes(),
+                NOTICE.read_bytes(),
+            )
+            self.assertFalse((destination / "usr/bin/THIRD_PARTY_NOTICES.txt").exists())
+
+    def test_desktop_resource_uses_the_same_notice_source(self) -> None:
+        # Tauri owns this foreign configuration; resolve its actual resource map.
+        configuration = ROOT / "desktop/src-tauri/tauri.conf.json"
+        resources = json.loads(configuration.read_text())["bundle"]["resources"]
+        matches = [
+            configuration.parent / source
+            for source, destination in resources.items()
+            if destination == "THIRD_PARTY_NOTICES.txt"
+        ]
+        self.assertEqual(len(matches), 1)
+        self.assertEqual(matches[0].resolve(), NOTICE.resolve())
+
+
+if __name__ == "__main__":
+    unittest.main()
