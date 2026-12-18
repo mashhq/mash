@@ -28,6 +28,8 @@ pub(super) fn decode(
     struct Probe<'a> {
         #[serde(borrow)]
         request: &'a RawValue,
+        #[serde(default, borrow)]
+        embedding_batch: Option<&'a RawValue>,
     }
     #[derive(Deserialize)]
     struct Action<'a> {
@@ -42,7 +44,7 @@ pub(super) fn decode(
     };
     let action = dispatch::tag(action.action, "reflection".len())
         .map_err(|()| dispatch::invalid_request())?;
-    if action != "prepare" {
+    if action != "prepare" && action != "topics" {
         return Ok(None);
     }
     match budget::records(body, budget::DECODED_BYTES) {
@@ -53,6 +55,14 @@ pub(super) fn decode(
                 Code::InputTooLarge,
                 "Analysis decoded allocation estimate exceeds 512 MiB; use a smaller selection.",
             ));
+        }
+    }
+    if action == "topics" {
+        let options = options::decode(probe.request)?;
+        // Only actual replacements leave the Python path. The embedding
+        // contract also covers semantic focus and supplied categories.
+        if options.controls.requires_embeddings(options.action) || probe.embedding_batch.is_some() {
+            return Ok(None);
         }
     }
     decoded(body, work).map(Some)

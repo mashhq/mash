@@ -7,7 +7,10 @@ mod table;
 #[cfg(test)]
 mod tests;
 
-use super::*;
+use super::{
+    AnalysisPresentation, ChartKind, Error, Result, ResultSet, Scalar, ScoreKind, TimelineInterval,
+    Topic, View, Work, bounds, calendar, charts, label, timeline, topics,
+};
 use jiff::civil::Date;
 use mash_protocol::insights::analysis::{
     Action, FocusChange, FocusChangeKind, PhaseActivity, ProjectPhase, ProjectTimeline,

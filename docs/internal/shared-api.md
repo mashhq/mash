@@ -615,12 +615,23 @@ revisions, counters and normalized descriptive metadata must agree. Execution
 and returned coverage come from the matching canonical source. A final same-node
 revision read refuses changes during preparation with `source_changed`.
 
+Lexical Topics requests (NMF or LDA, without semantic focus or supplied
+categories) use this same canonical authority and final revision check. The
+service releases the canonical dataset after preparing its owned dialogue,
+then fits topics and builds evidence, labels and renderer-neutral charts on
+the admitted blocking worker. New runs identify `mash-rust-topic-v1` and the
+actual numerical recipe; they do not claim scikit-learn provenance. This fitting
+does not rewrite saved report definitions or user-applied labels. Current and
+previous clients can still submit the earlier dataset envelope. Semantic topics and other numerical
+operations continue forwarding during the migration.
+
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse
 inputs before the old byte cap and is not a hard RSS bound. Duplicate record
 fields and unknown execution-agent selectors are refused. Prepare validates all
 options but preserves its historical non-enforcement of `max_response_bytes`;
 the complete envelope still has a hard 20 MiB transport cap, without trimming.
+Topics also enforce their requested response budget on the complete envelope.
 Cancellation and request timeouts retain their own analytical error categories.
 
 New direct date pushdown uses the ceil of preparation's released float-millisecond
@@ -648,8 +659,9 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
 table to add next. Runtime requests are not themselves history reads. Rust
-Prepare's canonical source reads are recorded as `analytics_source`; chart
-checks and forwarded numerical requests add no history-read event. As-you-type
+Prepare and lexical Topics' canonical source reads are recorded as
+`analytics_source`; chart checks and forwarded numerical requests add no
+history-read event. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody

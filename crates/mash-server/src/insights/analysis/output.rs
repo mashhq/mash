@@ -19,12 +19,13 @@ pub(super) fn encode(
         ok: bool,
         result: &'a Result,
     }
-    bounded(
-        &Success { ok: true, result },
-        RUNTIME_RESPONSE_BYTES,
-        work,
-        timeout,
-    )
+    let maximum = match result {
+        Result::Topics { provenance, .. } => {
+            (provenance.request.limits.max_response_bytes as usize).min(RUNTIME_RESPONSE_BYTES)
+        }
+        _ => RUNTIME_RESPONSE_BYTES,
+    };
+    bounded(&Success { ok: true, result }, maximum, work, timeout)
 }
 
 fn bounded(
@@ -69,10 +70,16 @@ fn bounded(
         overflow: false,
     };
     serde_json::to_writer(&mut output, value).map_err(|_| {
-        if let Some(error) = output.interrupted { super::work_failure(error, timeout) }
-        else if output.overflow { dispatch::failure(Code::ResultTooLarge,
-            "Prepared analysis exceeds the response transport budget. Narrow or sample the selection.") }
-        else { dispatch::failure(Code::WorkerFailed, "Prepared analysis could not be encoded.") }
+        if let Some(error) = output.interrupted {
+            super::work_failure(error, timeout)
+        } else if output.overflow {
+            dispatch::failure(
+                Code::ResultTooLarge,
+                "Analysis exceeds the response transport budget. Narrow or sample the selection.",
+            )
+        } else {
+            dispatch::failure(Code::WorkerFailed, "Analysis could not be encoded.")
+        }
     })?;
     Ok(output.bytes)
 }
@@ -101,6 +108,44 @@ mod tests {
         let error = bounded(&value, exact.len() - 1, &work, Code::AnalysisTimeout).unwrap_err();
         let error: serde_json::Value = serde_json::from_slice(&error).unwrap();
         assert_eq!(error["error"]["code"], "result_too_large");
+    }
+
+    #[test]
+    fn insights_topics_requested_bound_counts_the_complete_success_envelope() {
+        let cases: serde_json::Value =
+            serde_json::from_slice(include_bytes!("topics_result/goldens.json")).unwrap();
+        let mut result: Result =
+            serde_json::from_value(cases["cases"][0]["expected"].clone()).unwrap();
+        // Find the exact complete bound, including the digits of the bound
+        // recorded in provenance, using the genuine full fitted-result fixture.
+        for _ in 0..3 {
+            let size = serde_json::to_vec(&serde_json::json!({"ok":true,"result":&result}))
+                .unwrap()
+                .len();
+            let Result::Topics { provenance, .. } = &mut result else {
+                panic!("topics fixture")
+            };
+            provenance.request.limits.max_response_bytes = u32::try_from(size).unwrap();
+        }
+        let signal = AtomicBool::new(false);
+        let work = Work {
+            deadline: Instant::now() + Duration::from_secs(2),
+            cancelled: &signal,
+            max_bytes: 4 * 1024 * 1024,
+        };
+        let exact = encode(&result, &work, Code::AnalysisTimeout).unwrap();
+        let Result::Topics { provenance, .. } = &mut result else {
+            panic!("topics fixture")
+        };
+        assert_eq!(
+            exact.len(),
+            provenance.request.limits.max_response_bytes as usize
+        );
+        provenance.request.limits.max_response_bytes -= 1;
+        let refused = encode(&result, &work, Code::AnalysisTimeout).unwrap_err();
+        let refused: serde_json::Value = serde_json::from_slice(&refused).unwrap();
+        assert_eq!(refused["error"]["code"], "result_too_large");
+        assert!(refused.get("result").is_none());
     }
 
     #[test]

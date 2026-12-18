@@ -8,6 +8,7 @@ pub(super) struct Fit {
     pub weights: Dense,
     pub components: Dense,
     pub iterations: usize,
+    #[cfg(test)]
     pub violations: Vec<f64>,
 }
 
@@ -81,6 +82,7 @@ pub(super) fn fit(
         weights,
         components: ht.transpose(work)?,
         iterations: violations.len(),
+        #[cfg(test)]
         violations,
     })
 }

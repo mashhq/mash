@@ -1,6 +1,7 @@
 """Freeze Python 3.12's exact Unicode vocabulary predicates and normalization oracle."""
 
-import _sre
+# CPython's generator-only extension has no typeshed stub.
+import _sre  # ty: ignore[import-not-found]
 import argparse
 import json
 import sys
@@ -94,7 +95,9 @@ def main():
     print(
         f"Frozen {len(lower)} lowercase mappings and {len(normalized)} normalization changes"
     )
-    (args.output / "unicode15_casefold.json").write_text(json.dumps(casefold, ensure_ascii=True, indent=1) + "\n")
+    (args.output / "unicode15_casefold.json").write_text(
+        json.dumps(casefold, ensure_ascii=True, indent=1) + "\n"
+    )
 
 
 if __name__ == "__main__":
