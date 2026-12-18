@@ -339,6 +339,10 @@ css-budget *args:
 file-lines *args:
     python3 tools/check_file_lines.py "$@"
 
+[group('quality')]
+agent-guides:
+    python3 tools/check_agent_guides.py
+
 # Check the independent exporter and its Rust-generated inbox schema
 [group('test')]
 exporter-check:

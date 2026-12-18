@@ -179,6 +179,15 @@ if any '\.(rs|ts|svelte|py)$|^tools/(file-lines-baseline\.txt|file-reviews/)'; t
     fi
 fi
 
+if any '(^|/)(AGENTS|CLAUDE)\.md$|^tools/check_agent_guides\.py$'; then
+    if command -v python3 >/dev/null; then
+        check 'agent guides' 'keep the root guide short and link each scoped guide; rerun python3 tools/check_agent_guides.py' \
+            in_dir . python3 -B tools/check_agent_guides.py
+    else
+        skip 'agent guides: python3 is not installed'
+    fi
+fi
+
 if any '\.css$|^tools/(css-budget\.json|check_css_budget\.py)$'; then
     if command -v python3 >/dev/null; then
         check 'css budget' "use Tailwind utilities or the component's scoped styles (token roles only) instead of global CSS; after removing CSS run python3 tools/check_css_budget.py --update" \

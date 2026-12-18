@@ -2,6 +2,20 @@
 
 [Documentation](../README.md) · [Project home](../../README.md)
 
+## Agent instructions
+
+The root [AGENTS.md](../../AGENTS.md) maps repository areas to their guides.
+Codex reads instructions along the path from the repository root to the
+session's working directory. When working from the root, open the applicable
+guides from the map before changing those areas. Claude Code 2.1.277 and later
+can read `AGENTS.md` directly and loads nested guides as the session reads
+files in those directories. Its local Project instructions setting must allow
+`AGENTS.md`. [Codex instructions](https://developers.openai.com/codex/guides/agents-md) · [Claude Code instructions](https://code.claude.com/docs/en/memory)
+
+Add durable area-specific rules to the guide beside the code and link new
+guides from the root map. Run `just agent-guides` to check the root length
+and map. CI runs the same check.
+
 ## Build and test
 
 ### Task runner
