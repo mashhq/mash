@@ -3,7 +3,7 @@ use super::matrix::Csr;
 use super::{Error, Result, Work, stopwords, unicode};
 use std::collections::BTreeMap;
 
-pub(super) struct Vocabulary {
+pub(in super::super) struct Vocabulary {
     pub matrix: Csr,
     pub words: Vec<String>,
     pub usable: Vec<bool>,
@@ -31,12 +31,30 @@ fn counts(text: &str, work: &Work<'_>) -> Result<BTreeMap<String, u64>> {
     Ok(result)
 }
 
-#[expect(
-    clippy::cast_precision_loss,
-    reason = "input is bounded at100000 units and64MB of text"
-)]
-pub(super) fn build(contents: &[String], raw_counts: bool, work: &Work<'_>) -> Result<Vocabulary> {
+pub(in super::super) fn build(
+    contents: &[String],
+    raw_counts: bool,
+    work: &Work<'_>,
+) -> Result<Vocabulary> {
+    let min_df = if contents.len() >= 20 { 2 } else { 1 };
+    let max_share = if contents.len() >= 10 { 0.5 } else { 1.0 };
+    with_limits(contents, raw_counts, min_df, max_share, work)
+}
+
+/// Supplied categories retain rare and ubiquitous display words; discovery
+/// retains its original adaptive document-frequency limits through `build`.
+#[expect(clippy::cast_precision_loss, reason = "at most100000 admitted units")]
+pub(in super::super) fn with_limits(
+    contents: &[String],
+    raw_counts: bool,
+    min_df: usize,
+    max_share: f64,
+    work: &Work<'_>,
+) -> Result<Vocabulary> {
     work.check()?;
+    if min_df == 0 || !max_share.is_finite() || !(0.0..=1.0).contains(&max_share) {
+        return Err(Error::Invalid("invalid vocabulary document limits"));
+    }
     if contents.len() > 100_000 {
         return Err(Error::Budget);
     }
@@ -62,8 +80,7 @@ pub(super) fn build(contents: &[String], raw_counts: bool, work: &Work<'_>) -> R
         }
         rows.push(row);
     }
-    let min_df = if contents.len() >= 20 { 2 } else { 1 };
-    let max_df = contents.len() as f64 * if contents.len() >= 10 { 0.5 } else { 1.0 };
+    let max_df = contents.len() as f64 * max_share;
     let mut eligible: Vec<_> = totals
         .iter()
         .filter(|(_, (_, df))| *df >= min_df && *df as f64 <= max_df)

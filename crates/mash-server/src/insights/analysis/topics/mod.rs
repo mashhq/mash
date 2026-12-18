@@ -13,7 +13,7 @@ mod stopwords;
 mod support;
 pub(crate) mod unicode;
 #[path = "../vocabulary.rs"]
-mod vocabulary;
+pub(super) mod vocabulary;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
