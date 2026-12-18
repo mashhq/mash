@@ -32,6 +32,14 @@ This does not establish aggregate caller admission, authenticated canonical read
 facts freshness, Mashy-only writes, score joins/settling or deployment root/data
 migration: those remain separate service integration obligations.
 
+Concrete `retained_bytes(&Work)` methods on Scope, Store, SavedReflection,
+SavedFacts, SavedScores, StaleWriteup and KeptScores include each value's inline
+header and all actual owned capacities. They reuse the existing Context and
+Writeup counters and subtract those headers when the shared model is embedded.
+Store excludes a returned file result and lock; the caller adds simultaneously
+live values once. Tests cover unused path/string/vector capacities and exact
+budget versus one-byte-short boundaries.
+
 The common `decode_writeup(raw, work, Mode)` codec restores original missing kind,
 version and provisional count defaults on the shared Writeup. Only Incoming mode
 normalizes negative provisional counts, which canonical counting replaces;
