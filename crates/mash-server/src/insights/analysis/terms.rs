@@ -1,6 +1,7 @@
 //! Lexical display selection; changes no fitted weights or assignments.
 mod display;
 mod sum;
+pub(super) use sum::sum as sum_values;
 #[cfg(test)]
 mod tests;
 

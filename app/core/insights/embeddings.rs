@@ -23,22 +23,7 @@ pub struct Input {
     pub accelerated: Option<bool>,
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Vector {
-    pub fingerprint: String,
-    pub values: Vec<f64>,
-}
-
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Batch {
-    pub vectors: Vec<Vector>,
-    pub recipe: String,
-    pub device: String,
-    pub model: String,
-    pub dimensions: usize,
-}
+pub use mash_protocol::insights::analysis::{EmbeddingBatch as Batch, EmbeddingVector as Vector};
 
 fn recipe() -> String {
     format!(
@@ -47,34 +32,32 @@ fn recipe() -> String {
     )
 }
 
-impl Batch {
-    fn validate(&self, input: &Input) -> Result<(), AppError> {
-        let expected = input
-            .texts
-            .iter()
-            .map(|text| text.fingerprint.as_str())
-            .collect::<std::collections::HashSet<_>>();
-        let mut actual = std::collections::HashSet::new();
-        if self.recipe != recipe()
-            || self.model != "all-MiniLM-L6-v2"
-            || self.dimensions != 384
-            || self.vectors.len() != expected.len()
-            || self.vectors.iter().any(|vector| {
-                let norm = vector.values.iter().map(|value| value * value).sum::<f64>();
-                !expected.contains(vector.fingerprint.as_str())
-                    || !actual.insert(vector.fingerprint.as_str())
-                    || vector.values.len() != self.dimensions
-                    || vector.values.iter().any(|value| !value.is_finite())
-                    || !norm.is_finite()
-                    || norm <= 0.0
-            })
-        {
-            return Err(AppError::usage(
-                "analytical embedding response has incompatible recipe, identities or vectors",
-            ));
-        }
-        Ok(())
+fn validate_batch(batch: &Batch, input: &Input) -> Result<(), AppError> {
+    let expected = input
+        .texts
+        .iter()
+        .map(|text| text.fingerprint.as_str())
+        .collect::<std::collections::HashSet<_>>();
+    let mut actual = std::collections::HashSet::new();
+    if batch.recipe != recipe()
+        || batch.model != "all-MiniLM-L6-v2"
+        || batch.dimensions != 384
+        || batch.vectors.len() != expected.len()
+        || batch.vectors.iter().any(|vector| {
+            let norm = vector.values.iter().map(|value| value * value).sum::<f64>();
+            !expected.contains(vector.fingerprint.as_str())
+                || !actual.insert(vector.fingerprint.as_str())
+                || vector.values.len() != batch.dimensions
+                || vector.values.iter().any(|value| !value.is_finite())
+                || !norm.is_finite()
+                || norm <= 0.0
+        })
+    {
+        return Err(AppError::usage(
+            "analytical embedding response has incompatible recipe, identities or vectors",
+        ));
     }
+    Ok(())
 }
 
 impl Input {
@@ -213,7 +196,7 @@ pub(super) async fn isolated(
     .await?;
     let batch: Batch = serde_json::from_slice(&output)
         .map_err(|_| AppError::usage("invalid analytical embedding response"))?;
-    batch.validate(&input)?;
+    validate_batch(&batch, &input)?;
     Ok(batch)
 }
 
@@ -280,23 +263,23 @@ mod tests {
             model: "all-MiniLM-L6-v2".into(),
             dimensions: 384,
         };
-        assert!(batch.validate(&input).is_ok());
+        assert!(validate_batch(&batch, &input).is_ok());
         let mut changed = batch.clone();
         changed.recipe = "other".into();
-        assert!(changed.validate(&input).is_err());
+        assert!(validate_batch(&changed, &input).is_err());
         changed = batch.clone();
         changed.vectors[0].fingerprint = "unexpected".into();
-        assert!(changed.validate(&input).is_err());
+        assert!(validate_batch(&changed, &input).is_err());
         changed = batch.clone();
         changed.vectors.push(changed.vectors[0].clone());
-        assert!(changed.validate(&input).is_err());
+        assert!(validate_batch(&changed, &input).is_err());
         for value in [0.0, f64::NAN, f64::INFINITY, 1e-300, 1e300] {
             changed = batch.clone();
             changed.vectors[0].values = vec![value; 384];
-            assert!(changed.validate(&input).is_err());
+            assert!(validate_batch(&changed, &input).is_err());
         }
         changed = batch;
         changed.vectors[0].values.pop();
-        assert!(changed.validate(&input).is_err());
+        assert!(validate_batch(&changed, &input).is_err());
     }
 }

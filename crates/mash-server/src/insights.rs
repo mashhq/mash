@@ -6,6 +6,7 @@ use super::{ApiError, App, Identity};
 mod analysis {
     mod prepare;
     mod presentation;
+    mod semantic;
     mod terms;
     mod topics;
 }
