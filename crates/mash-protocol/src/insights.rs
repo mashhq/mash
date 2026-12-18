@@ -5,6 +5,7 @@
 //! record, and every kept copy of a period's facts. The server asks its own
 //! runtime after the forget commits; a machine with a local runtime asks that
 //! one too, because its copies are kept beside its configuration.
+pub mod document_sections;
 pub mod reflection;
 
 use crate::AppError;

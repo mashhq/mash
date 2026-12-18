@@ -113,24 +113,7 @@ impl Default for DateRange {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
-#[serde(rename_all = "snake_case")]
-pub enum ReportSectionKind {
-    Summary,
-    Numbers,
-    Activity,
-    ChatMap,
-    Topics,
-    Priorities,
-    Observations,
-    Projects,
-    Friction,
-    Automations,
-    Questions,
-    TimePattern,
-    Memories,
-    LeanedOn,
-}
+pub use mash_protocol::insights::document_sections::ReportSectionKind;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
