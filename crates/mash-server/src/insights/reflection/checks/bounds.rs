@@ -24,7 +24,10 @@ fn observation(row: &Observation, size: &mut Size<'_, '_>) -> super::super::Resu
     size.string(&row.detail)?;
     evidence(&row.evidence, size)
 }
-fn writeup_bytes(value: &Writeup, work: &Work<'_>) -> super::super::Result<usize> {
+pub(in super::super) fn writeup_bytes(
+    value: &Writeup,
+    work: &Work<'_>,
+) -> super::super::Result<usize> {
     let mut size = Size::new(size_of::<Writeup>(), work)?;
     for text in [
         &value.period.start,

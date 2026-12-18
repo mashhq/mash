@@ -4,6 +4,7 @@ mod counts;
 mod sections;
 mod text;
 mod topics;
+pub(super) use bounds::writeup_bytes;
 
 use super::{Work, history::PeriodHistory, period};
 use mash_protocol::insights::reflection::{Context, Writeup};
