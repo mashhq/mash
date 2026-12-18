@@ -4,6 +4,8 @@ mod admission_tests;
 mod category;
 #[cfg(test)]
 mod density;
+#[cfg(test)]
+mod kmeans;
 mod native_topics;
 pub(in crate::insights) mod output;
 pub(in crate::insights) mod prepare;

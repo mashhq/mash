@@ -4,6 +4,7 @@
 mod csr;
 #[path = "../matrix.rs"]
 pub(super) mod matrix;
+pub(super) mod random;
 #[path = "../stopwords.rs"]
 mod stopwords;
 pub(crate) mod unicode;
