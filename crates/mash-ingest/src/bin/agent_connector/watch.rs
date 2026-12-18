@@ -1,0 +1,127 @@
+use mash_ingest::discovery::{history_changed, watch_roots_for};
+use mash_model::provider::Provider;
+use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher, event::ModifyKind};
+use std::{
+    collections::BTreeMap,
+    io,
+    path::PathBuf,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc::{self, Receiver, RecvTimeoutError, SyncSender},
+    },
+    time::Duration,
+};
+
+const WAIT: Duration = Duration::from_secs(10);
+
+pub(super) struct Subscription {
+    roots: Vec<PathBuf>,
+    watcher: RecommendedWatcher,
+    registered: BTreeMap<PathBuf, RecursiveMode>,
+    changes: Receiver<()>,
+    sender: SyncSender<()>,
+    renew: Arc<AtomicBool>,
+}
+
+impl Subscription {
+    pub(super) fn start(provider: Provider, configured: &[PathBuf]) -> io::Result<Self> {
+        let cwd = std::env::current_dir()?;
+        let roots: Vec<_> = watch_roots_for(provider, configured)
+            .into_iter()
+            .map(|path| cwd.join(path))
+            .collect();
+        let (sender, changes) = mpsc::sync_channel(1);
+        let renew = Arc::new(AtomicBool::new(false));
+        let registered = registrations(&roots)?;
+        let watcher = attach(roots.clone(), &registered, sender.clone(), renew.clone())?;
+        Ok(Self {
+            roots,
+            watcher,
+            registered,
+            changes,
+            sender,
+            renew,
+        })
+    }
+
+    pub(super) fn wait(&mut self) -> io::Result<bool> {
+        let changed = match self.changes.recv_timeout(WAIT) {
+            Ok(()) => true,
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => return Err(io::Error::other("watch stopped")),
+        };
+        // A missing root is watched through its closest existing parent. If
+        // it appears, install its own watch before returning to the host.
+        self.register().map(|registered| registered || changed)
+    }
+
+    fn register(&mut self) -> io::Result<bool> {
+        let next = registrations(&self.roots)?;
+        if !self.renew.swap(false, Ordering::AcqRel) && next == self.registered {
+            return Ok(false);
+        }
+        let replacement = attach(
+            self.roots.clone(),
+            &next,
+            self.sender.clone(),
+            self.renew.clone(),
+        )?;
+        drop(std::mem::replace(&mut self.watcher, replacement));
+        self.registered = next;
+        Ok(true)
+    }
+}
+
+fn attach(
+    roots: Vec<PathBuf>,
+    registered: &BTreeMap<PathBuf, RecursiveMode>,
+    sender: SyncSender<()>,
+    renew: Arc<AtomicBool>,
+) -> io::Result<RecommendedWatcher> {
+    let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
+        if result.as_ref().map_or(true, |event| {
+            event.need_rescan()
+                || (matches!(
+                    event.kind,
+                    EventKind::Create(_)
+                        | EventKind::Remove(_)
+                        | EventKind::Modify(ModifyKind::Name(_))
+                ) && event
+                    .paths
+                    .iter()
+                    .any(|path| roots.iter().any(|root| root.starts_with(path))))
+        }) {
+            renew.store(true, Ordering::Release);
+        }
+        if result
+            .as_ref()
+            .map_or(true, |event| history_changed(&roots, event))
+        {
+            let _ = sender.try_send(());
+        }
+    })
+    .map_err(io::Error::other)?;
+    for (path, &mode) in registered {
+        watcher.watch(path, mode).map_err(io::Error::other)?;
+    }
+    Ok(watcher)
+}
+
+fn registrations(roots: &[PathBuf]) -> io::Result<BTreeMap<PathBuf, RecursiveMode>> {
+    let mut paths = BTreeMap::new();
+    for root in roots {
+        if root.is_dir() {
+            paths.insert(root.clone(), RecursiveMode::Recursive);
+        }
+        let parent = root.parent().unwrap_or(root);
+        let existing = parent
+            .ancestors()
+            .find(|path| path.is_dir())
+            .ok_or_else(|| io::Error::other("watch path has no existing parent"))?;
+        paths
+            .entry(existing.to_path_buf())
+            .or_insert(RecursiveMode::NonRecursive);
+    }
+    Ok(paths)
+}

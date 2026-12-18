@@ -4,9 +4,23 @@ This is the design for [issue #458](https://github.com/mashhq/mash/issues/458). 
 
 ## Process and data boundaries
 
-One long-lived child runs per enabled connector. The pipe to its standard input carries configuration and commands. Standard output carries frames with a four-byte little-endian length and a typed JSON payload. Standard error carries diagnostics. The host checks a frame's length before allocating its payload and checks its message type before handling it. Diagnostics shown to users are bounded and masked.
+The target is one reusable child per enabled connector. The pipe to its
+standard input carries configuration and commands. Standard output carries
+frames with a four-byte little-endian length and a typed JSON payload.
+Standard error carries diagnostics. The host checks a frame's length before
+allocating its payload and checks its message type before handling it.
+Diagnostics shown to users are bounded and masked.
 
-An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read. Under `index --watch`, a connector reports changes and the host schedules bounded reads. It can stop granting work when the queue is full.
+An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read.
+
+Under `index --watch`, Mash opens a subscription with readers that advertise
+watch support in `hello`. The reader acknowledges `watch` after attaching
+filesystem notifications. A `wait_for_change` request returns one coalesced
+signal or a negative response when its wait expires. The shipped reader waits
+up to ten seconds. Mash keeps the subscription across scans and owns
+debouncing, scheduling and periodic reconciliation. Scans currently use a
+separate reader process. A restarted subscription requests a reconciliation
+to cover writes made while it was down.
 
 The host maps connector identities to canonical source and chat identities. The host validates ancestry and attachment references, applies masking, computes deltas, and writes to the existing durable upload queue. Connector code receives no service token or database connection. Mash commits its source checkpoint after the corresponding service receipt, and can replay unacknowledged items after a restart. Outbound calls to the authenticated Mash service keep their existing protocol.
 

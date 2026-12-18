@@ -11,6 +11,7 @@ use tokio::time::Instant;
 use crate::AppError;
 use mash_model::file_lock::{self, FileLock};
 
+pub(crate) mod connectors;
 mod heartbeat;
 pub(crate) mod request;
 mod service;
@@ -106,41 +107,13 @@ pub(crate) struct Targets {
 
 impl Targets {
     fn relevant(&self, event: &Event) -> bool {
-        if matches!(event.kind, EventKind::Access(_)) {
-            return false;
-        }
-        event.need_rescan()
-            || event.paths.iter().any(|path| {
-                self.files
-                    .iter()
-                    .any(|file| file == path || file.starts_with(path))
-                    || self.roots.iter().any(|root| {
-                        root.starts_with(path)
-                            || (root.extension().is_some_and(|extension| {
-                                matches!(extension.to_str(), Some("db" | "vscdb" | "sqlite"))
-                            }) && root.parent() == path.parent()
-                                && path.file_name().is_some_and(|name| {
-                                    let mut wal_name =
-                                        root.file_name().unwrap_or_default().to_os_string();
-                                    wal_name.push("-wal");
-                                    name == wal_name
-                                }))
-                            || (path.starts_with(root)
-                                && (path.extension().is_some_and(|ext| {
-                                    ext == "jsonl" || ext == "db" || ext == "sqlite"
-                                }) || path.file_name().is_some_and(|name| {
-                                    name.to_str().is_some_and(|n| {
-                                        n.ends_with(".db-wal") || n.ends_with(".sqlite-wal")
-                                    }) || name == "state.vscdb"
-                                        || name == "state.vscdb-wal"
-                                }) || matches!(
-                                    event.kind,
-                                    EventKind::Create(notify::event::CreateKind::Folder)
-                                        | EventKind::Remove(notify::event::RemoveKind::Folder)
-                                        | EventKind::Modify(notify::event::ModifyKind::Name(_))
-                                )))
-                    })
-            })
+        !matches!(event.kind, EventKind::Access(_))
+            && (crate::ingest::discovery::history_changed(&self.roots, event)
+                || event.paths.iter().any(|path| {
+                    self.files
+                        .iter()
+                        .any(|file| file == path || file.starts_with(path))
+                }))
     }
 }
 
@@ -332,15 +305,18 @@ where
     let (asks, mut asked) = mpsc::channel(1);
     let initial_request = request.clone();
     let (tx, ask) = (sender.clone(), asks.clone());
-    let (mut watcher, pass_request) = crate::blocking(move || {
+    let (mut watcher, pass_request, planned) = crate::blocking(move || {
         let configuration = crate::config::load(initial_request.paths.config.as_deref())?;
-        let targets = crate::core::watch_targets(&initial_request)?;
+        let (targets, planned) = crate::core::watch_targets(&initial_request)?;
         Ok((
             attach(targets, tx, ask)?,
             request::path(&configuration.path),
+            planned,
         ))
     })
     .await?;
+    let mut subscriptions = connectors::Subscriptions::default();
+    subscriptions.replace(planned, &sender);
     let mut dirty = Dirty::default();
     let mut due = Instant::now(); // Attach before the initial scan to avoid a startup gap.
     // Agent histories change for as long as an agent works, so events alone
@@ -371,9 +347,13 @@ where
                 let started = Instant::now();
                 let request = request.clone();
                 let (tx, ask) = (sender.clone(), asks.clone());
-                let replacement = crate::blocking(move || attach(crate::core::watch_targets(&request)?, tx, ask)).await;
+                let replacement = crate::blocking(move || {
+                    let (targets, planned) = crate::core::watch_targets(&request)?;
+                    Ok((attach(targets, tx, ask)?, planned))
+                }).await;
                 let retry = match replacement {
-                    Ok(replacement) => {
+                    Ok((replacement, planned)) => {
+                        subscriptions.replace(planned, &sender);
                         let previous = std::mem::replace(&mut watcher, replacement);
                         // This pass serves every request written before it
                         // starts reading; a later one stays for the next.
@@ -413,6 +393,7 @@ where
             }
         }
     }
+    drop(subscriptions);
     // Native watcher teardown may join its thread; keep it off the async executor.
     crate::blocking(move || {
         drop(watcher);

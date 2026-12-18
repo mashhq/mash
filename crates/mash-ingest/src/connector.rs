@@ -36,6 +36,7 @@ pub enum Request {
     Watch {
         enabled: bool,
     },
+    WaitForChange {},
     Stop {},
 }
 
@@ -127,7 +128,10 @@ pub enum Event {
         #[serde(default)]
         malformed_records: u64,
     },
-    Changed {},
+    Watching {},
+    Change {
+        changed: bool,
+    },
     Failed {
         request_id: Option<u64>,
         reason: Failure,

@@ -34,6 +34,7 @@ struct Declaration {
 
 /// A package member resolved to its installed executable. This does not
 /// install a package or infer permissions to read any source roots.
+#[derive(Clone, PartialEq, Eq)]
 pub struct Connector {
     pub id: String,
     executable: PathBuf,

@@ -1,9 +1,69 @@
 use mash_ingest::connector::{self, Event, Failure, ReadOutcome, Request};
 use std::{
+    fs,
     io::Write,
     path::PathBuf,
     process::{Command, Stdio},
 };
+
+#[test]
+fn the_reader_signals_a_change_in_its_configured_history() {
+    let root = tempfile::tempdir().unwrap();
+    let history = root.path().canonicalize().unwrap().join("history");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mash-agent-connector"))
+        .arg("claude-code")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let mut buffer = Vec::new();
+    let mut send = |request| {
+        connector::send(&mut input, &mut buffer, &request).unwrap();
+        input.flush().unwrap();
+    };
+    send(Request::Hello {
+        version: connector::VERSION,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Hello {
+            version: connector::VERSION,
+            watch: true
+        })
+    ));
+    send(Request::Configure {
+        roots: vec![history.clone()],
+        authoritative: false,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Configured {})
+    ));
+    send(Request::Watch { enabled: true });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Watching {})
+    ));
+
+    // The configured root may first appear after the subscription. The
+    // worker must attach to it before the next change inside the root.
+    fs::create_dir(&history).unwrap();
+    send(Request::WaitForChange {});
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Change { changed: true })
+    ));
+    fs::write(history.join("session.jsonl"), b"{}\n").unwrap();
+    send(Request::WaitForChange {});
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Change { changed: true })
+    ));
+    send(Request::Stop {});
+    assert!(child.wait().unwrap().success());
+}
 
 #[test]
 fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() {
