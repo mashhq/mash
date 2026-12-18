@@ -10,6 +10,7 @@ mod lineage;
 mod memory;
 pub(super) mod period;
 mod sample;
+mod store;
 #[cfg(test)]
 mod tests;
 
