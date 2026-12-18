@@ -1,13 +1,8 @@
 //! Read-only legacy reflection facts. Report sections own all generation.
-mod areas;
 mod decisions;
 mod model;
-mod schema;
 mod scoring;
 pub(super) mod section;
-#[cfg(test)]
-mod tests;
-mod topics;
 mod writing;
 
 pub(crate) use writing::Writings;

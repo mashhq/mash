@@ -11,6 +11,7 @@ use rig_core::{
         wire::{Chat, OPENAI, OPENROUTER},
     },
 };
+use rig_http::http_client::HttpClientExt;
 use std::{collections::HashMap, sync::Arc, time::Duration};
 
 /// Whether requests to `base_url` are built in `OpenRouter`'s dialect: on
@@ -25,7 +26,7 @@ pub(super) fn model(
     base_url: &str,
     token: &str,
     name: &str,
-    transport: Transport,
+    transport: impl HttpClientExt + 'static,
 ) -> rig_core::Model<Chat> {
     let dialect = if is_openrouter(base_url) {
         &OPENROUTER
@@ -151,13 +152,26 @@ pub async fn section(
     max_input: usize,
     max_response: usize,
 ) -> Result<rig_core::completion::CompletionResponse, AppError> {
-    let model = model(
+    section_on(
         &assistant.base_url,
         token,
-        completion.model,
+        completion,
+        schema,
         transport(timeout, max_input, max_response)?,
-    );
-    let openrouter = is_openrouter(&assistant.base_url);
+    )
+    .await
+}
+
+/// Run the same structured section over the service's metered model path.
+pub async fn section_on(
+    base_url: &str,
+    token: &str,
+    completion: Completion<'_>,
+    schema: schemars::Schema,
+    transport: impl HttpClientExt + 'static,
+) -> Result<rig_core::completion::CompletionResponse, AppError> {
+    let model = model(base_url, token, completion.model, transport);
+    let openrouter = is_openrouter(base_url);
     let mut additional = completion.reasoning.fields(openrouter);
     additional.insert("stream".to_owned(), false.into());
     if openrouter {
@@ -203,21 +217,37 @@ pub fn stream(
     max_tokens: u32,
     timeout: Duration,
 ) -> Result<rig_core::streaming::CompletionStream, AppError> {
-    let model = model(
+    stream_on(
         &assistant.base_url,
         token,
-        &assistant.model,
+        Completion {
+            model: &assistant.model,
+            messages,
+            tools,
+            tool_choice: "auto",
+            stream: true,
+            max_tokens,
+            reasoning: assistant.reasoning(),
+        },
         transport(timeout, 512 * 1024, 2 * 1024 * 1024)?,
-    );
-    let additional = assistant
-        .reasoning()
-        .fields(is_openrouter(&assistant.base_url));
+    )
+}
+
+/// Stream a Mashy turn over the service's metered model path.
+pub fn stream_on(
+    base_url: &str,
+    token: &str,
+    completion: Completion<'_>,
+    transport: impl HttpClientExt + 'static,
+) -> Result<rig_core::streaming::CompletionStream, AppError> {
+    let model = model(base_url, token, completion.model, transport);
+    let additional = completion.reasoning.fields(is_openrouter(base_url));
     let mut request = CompletionRequest::new("")
-        .max_tokens(u64::from(max_tokens))
+        .max_tokens(u64::from(completion.max_tokens))
         .tool_choice(ToolChoice::Auto)
         .additional_params(serde_json::Value::Object(additional));
-    request.chat_history = history(messages)?;
-    for tool in tools {
+    request.chat_history = history(completion.messages)?;
+    for tool in completion.tools {
         let name = ToolName::new(tool.function.name.clone())
             .map_err(|_| AppError::internal("invalid lookup name"))?;
         request = request.tool(ToolDefinition::new(

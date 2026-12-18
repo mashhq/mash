@@ -1,6 +1,6 @@
 //! Shared topic, area and automation validation used by report sections.
 use serde_json::{Value, json};
-const FIXTURE: &str = include_str!("../../../../../app/core/insights/reflection_fixture.json");
+const FIXTURE: &str = include_str!("../../../../app/core/insights/reflection_fixture.json");
 fn draft() -> Value {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
     let mut writeup = fixture["result"]["writeup"].clone();
@@ -62,7 +62,7 @@ fn draft() -> Value {
     writeup
 }
 
-fn fixture_context() -> mash_app::core::insights::reflection::Context {
+fn fixture_context() -> mash_protocol::insights::reflection::Context {
     let fixture: Value = serde_json::from_str(FIXTURE).unwrap();
     serde_json::from_value(fixture["result"]["context"].clone()).unwrap()
 }

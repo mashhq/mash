@@ -55,8 +55,7 @@ macro_rules! source {
     };
 }
 
-/// Every file a bundle is made from. A test compares this table with the
-/// folders it names, so a new skill or hook script cannot be left out.
+/// Bundled files besides the shared skill descriptions and instructions.
 const SOURCES: &[Source] = &[
     source!("antigravity/assets/logo.svg"),
     source!("antigravity/hooks.json"),
@@ -71,25 +70,8 @@ const SOURCES: &[Source] = &[
     source!("hooks/record_index.py"),
     source!("hooks/record_recall.py"),
     source!("hooks/session_start.py"),
-    source!("skills/analyze/SKILL.md"),
     source!("skills/analyze/references/queries.md"),
-    source!("skills/brief/SKILL.md"),
-    source!("skills/check/SKILL.md"),
-    source!("skills/dashboard/SKILL.md"),
-    source!("skills/export/SKILL.md"),
-    source!("skills/forget/SKILL.md"),
-    source!("skills/handoff/SKILL.md"),
-    source!("skills/history/SKILL.md"),
     source!("skills/history/contract.json"),
-    source!("skills/results/SKILL.md"),
-    source!("skills/resume/SKILL.md"),
-    source!("skills/review-memory/SKILL.md"),
-    source!("skills/save-memory/SKILL.md"),
-    source!("skills/setup/SKILL.md"),
-    source!("skills/show-memory/SKILL.md"),
-    source!("skills/standup/SKILL.md"),
-    source!("skills/status/SKILL.md"),
-    source!("skills/troubleshoot/SKILL.md"),
 ];
 
 /// Names the contents: written last, so an interrupted write reads as stale.
@@ -153,30 +135,18 @@ fn skill(name: &str, text: &str) -> String {
     output
 }
 
-/// The plugin's skills as Claude Code names them (`/mash:NAME`), each with
-/// the first sentence of its description, at most 200 characters: what a
-/// reflection's suggestions should not duplicate.
-pub fn skills() -> Vec<(String, String)> {
+fn sources() -> impl Iterator<Item = Source> {
     SOURCES
         .iter()
-        .filter_map(|source| {
-            let name = source
-                .path
-                .strip_prefix("skills/")?
-                .strip_suffix("/SKILL.md")?;
-            let description = source
-                .text
-                .lines()
-                .find_map(|line| line.strip_prefix("description:"))
-                .unwrap_or_default()
-                .trim();
-            let sentence = description
-                .split_once(". ")
-                .map_or(description, |(first, _)| first);
-            let short: String = sentence.chars().take(200).collect();
-            Some((format!("/mash:{name}"), short))
+        .map(|source| Source {
+            path: source.path,
+            text: source.text,
         })
-        .collect()
+        .chain(
+            mash_model::plugin_skills::FILES
+                .iter()
+                .map(|&(path, text)| Source { path, text }),
+        )
 }
 
 /// The plugin version the bundled skills are stamped with.
@@ -196,8 +166,7 @@ fn plugin_version() -> String {
 fn files(kind: Kind) -> Vec<(String, String)> {
     let stamped =
         |text: &str| text.replace(UNSTAMPED, &format!("\"version\": \"{}\"", plugin_version()));
-    let mut files: Vec<(String, String)> = SOURCES
-        .iter()
+    let mut files: Vec<(String, String)> = sources()
         .filter_map(|source| {
             let (area, rest) = source.path.split_once('/')?;
             Some(match (area, kind) {

@@ -17,6 +17,7 @@ pub mod message_context;
 pub mod message_origin;
 pub mod output;
 pub mod platform;
+pub mod plugin_skills;
 pub mod program;
 pub mod progress;
 pub mod project;

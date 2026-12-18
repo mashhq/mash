@@ -1,11 +1,11 @@
 use super::section;
-use mash_app::core::insights::documents::ReportSectionKind as Kind;
-use mash_app::core::insights::reflection::Action;
+use mash_protocol::insights::documents::ReportSectionKind as Kind;
+use mash_protocol::insights::reflection::Action;
 use serde_json::{Value, json};
 
 #[test]
 fn each_written_section_has_one_strict_root_object() {
-    use mash_app::core::insights::documents::ReportSectionKind as Kind;
+    use mash_protocol::insights::documents::ReportSectionKind as Kind;
     for kind in [
         Kind::Summary,
         Kind::Topics,
