@@ -2,34 +2,8 @@
 use mash_protocol::insights::{Chart, ChartOrientation};
 use serde::{Deserialize, Deserializer, Serialize, Serializer, de::Error, ser::SerializeMap};
 use serde_json::value::RawValue;
-use std::{collections::BTreeMap, fmt};
 
-struct Fields<'a>(BTreeMap<String, &'a RawValue>);
-
-impl<'de> Deserialize<'de> for Fields<'de> {
-    fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
-        struct FieldsVisitor;
-        impl<'de> serde::de::Visitor<'de> for FieldsVisitor {
-            type Value = Fields<'de>;
-            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str("a chart hint with unique field names")
-            }
-            fn visit_map<A: serde::de::MapAccess<'de>>(
-                self,
-                mut map: A,
-            ) -> Result<Self::Value, A::Error> {
-                let mut fields = BTreeMap::new();
-                while let Some((key, value)) = map.next_entry::<String, &RawValue>()? {
-                    if fields.insert(key, value).is_some() {
-                        return Err(A::Error::custom("duplicate chart field"));
-                    }
-                }
-                Ok(Fields(fields))
-            }
-        }
-        decoder.deserialize_map(FieldsVisitor)
-    }
-}
+use super::chart_metadata::objects::Fields;
 
 pub(super) fn deserialize<'de, D: Deserializer<'de>>(decoder: D) -> Result<Chart, D::Error> {
     let raw = <&RawValue>::deserialize(decoder)?;

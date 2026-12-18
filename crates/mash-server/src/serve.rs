@@ -128,6 +128,8 @@ async fn serve(
             None => None,
         },
         insights_capacity: insights::capacity(),
+        #[cfg(test)]
+        prepare_pause: None,
         usage,
         annotations: crate::annotations::Annotations::configured(config.annotation.clone()),
         assistant: crate::assistant::Gateway::configured(config.assistant.clone()),

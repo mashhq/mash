@@ -1,5 +1,17 @@
 use super::*;
 
+fn decoded(body: Bytes) -> Answer {
+    let cancelled = std::sync::atomic::AtomicBool::new(false);
+    decode(
+        body,
+        &crate::insights::analysis::topics::Work {
+            deadline: std::time::Instant::now() + Duration::from_secs(2),
+            cancelled: &cancelled,
+            max_bytes: 4096,
+        },
+    )
+}
+
 #[tokio::test]
 async fn insights_blocking_work_keeps_capacity_after_deadline_and_cancellation() {
     for cancel in [false, true] {
@@ -46,12 +58,12 @@ async fn insights_blocking_work_keeps_capacity_after_deadline_and_cancellation()
 #[test]
 fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed() {
     let raw = br#" { "operation" : "analysis", "opaque": [1, {"name":"value"}] } "#;
-    let Answer::Forward(bytes) = decode(Bytes::from_static(raw)) else {
+    let Answer::Forward(bytes) = decoded(Bytes::from_static(raw)) else {
         panic!("forwarded")
     };
     assert_eq!(&bytes[..], raw);
     let escaped = br#"{"operation":"anal\u0079sis","opaque":1}"#;
-    let Answer::Forward(bytes) = decode(Bytes::from_static(escaped)) else {
+    let Answer::Forward(bytes) = decoded(Bytes::from_static(escaped)) else {
         panic!("escaped operation is still forwarded")
     };
     assert_eq!(&bytes[..], escaped);
@@ -62,8 +74,34 @@ fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed
         r#"{"operation":17}"#,
         r#"{"operation":"chart","operation":"other"}"#,
     ] {
-        let Answer::Complete(bytes) = decode(Bytes::copy_from_slice(raw.as_bytes())) else {
+        let Answer::Complete(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
             panic!("refused")
+        };
+        let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(value["error"]["code"], "invalid_request");
+    }
+}
+
+#[test]
+fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() {
+    for raw in [
+        r#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#,
+        r#"{"operation":"analysis","request":{"action":"top\u0069cs"},"opaque":1}"#,
+    ] {
+        let Answer::Forward(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
+            panic!("forwarded valid tag");
+        };
+        assert_eq!(&bytes[..], raw.as_bytes());
+    }
+    for field in ["operation", "action"] {
+        let huge = "\\u0061".repeat(1024);
+        let body = if field == "operation" {
+            format!(r#"{{"operation":"{huge}"}}"#)
+        } else {
+            format!(r#"{{"operation":"analysis","request":{{"action":"{huge}"}}}}"#)
+        };
+        let Answer::Complete(bytes) = decoded(Bytes::from(body)) else {
+            panic!("bounded invalid tag");
         };
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
         assert_eq!(value["error"]["code"], "invalid_request");

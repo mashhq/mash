@@ -32,12 +32,26 @@ pub(super) async fn source(
     asking: Asking,
     Json(input): Json<analytics::SourceQuery>,
 ) -> Result<Json<analytics::Dataset>, ApiError> {
+    source_data(&app, &identity, client.as_deref(), asking, &input)
+        .await
+        .map(Json)
+}
+
+/// The same authorized, fitted and usage-recorded source read for HTTP and
+/// service-owned numerical work. Supplied datasets never grant read authority.
+pub(super) async fn source_data(
+    app: &App,
+    identity: &Identity,
+    client: Option<&super::window::Client>,
+    asking: Asking,
+    input: &analytics::SourceQuery,
+) -> Result<analytics::Dataset, ApiError> {
     let read = analytics_read(
         Operation::AnalyticsSource,
-        analytics::logged::source_parameters(&input),
+        analytics::logged::source_parameters(input),
     );
-    let answer = source_answer(&app, &identity, client, input).await;
-    asking.answered(&app, &identity, read, &answer, |dataset| {
+    let answer = source_answer(app, identity, client, input).await;
+    asking.answered(app, identity, read, &answer, |dataset| {
         (super::reads::count(dataset.chats.len()), Vec::new())
     });
     answer
@@ -46,11 +60,11 @@ pub(super) async fn source(
 async fn source_answer(
     app: &App,
     identity: &Identity,
-    client: Option<Extension<super::window::Client>>,
-    input: analytics::SourceQuery,
-) -> Result<Json<analytics::Dataset>, ApiError> {
+    client: Option<&super::window::Client>,
+    input: &analytics::SourceQuery,
+) -> Result<analytics::Dataset, ApiError> {
     super::window::require_custom(
-        client.as_deref(),
+        client,
         input.selection.as_ref().is_some_and(|selection| {
             selection.exporters.is_some()
                 || selection
@@ -62,17 +76,17 @@ async fn source_answer(
     let mut result = app
         .store
         .history()
-        .analytics_source(identity, &nodes(app, identity), &input)
+        .analytics_source(identity, &nodes(app, identity), input)
         .await?;
     super::window::require_custom(
-        client.as_deref(),
+        client,
         result
             .chats
             .iter()
             .any(|chat| chat.agent == mash_model::provider::Provider::Custom),
     )?;
-    super::window::fit_analytics_chats(client.as_ref().map(|client| &client.0), &mut result.chats);
-    Ok(Json(result))
+    super::window::fit_analytics_chats(client, &mut result.chats);
+    Ok(result)
 }
 
 pub(super) async fn revision(

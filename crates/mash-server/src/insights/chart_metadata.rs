@@ -1,5 +1,5 @@
 //! Descriptive legacy chart provenance, never a canonical query or write scope.
-mod controls;
+pub(super) mod controls;
 use super::dates;
 mod numbers;
 pub(super) mod objects;
