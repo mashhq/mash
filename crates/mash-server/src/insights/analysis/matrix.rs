@@ -55,7 +55,7 @@ impl Dense {
 }
 
 #[derive(Debug, Clone)]
-pub(super) struct Csr {
+pub(in super::super) struct Csr {
     pub rows: usize,
     pub columns: usize,
     pub offsets: Vec<usize>,

@@ -1,4 +1,6 @@
 //! Actual lexical fit to source-linked topics; presentation is applied afterwards.
+#[cfg(test)]
+pub(super) mod categories;
 mod metadata;
 mod summaries;
 #[cfg(test)]
