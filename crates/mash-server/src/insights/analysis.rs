@@ -2,6 +2,8 @@
 #[cfg(test)]
 mod admission_tests;
 #[cfg(test)]
+mod clusters;
+#[cfg(test)]
 mod density;
 #[cfg(test)]
 mod kmeans;

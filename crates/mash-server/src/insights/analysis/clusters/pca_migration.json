@@ -1,0 +1,1001 @@
+{
+  "scope": "Captured Linux x86-64 scalar/nalgebra PCA, one-thread pinned Python reference; illustrative exact bits, not a universal Rust coordinate promise",
+  "coordinate_bound": 1e-12,
+  "cases": [
+    {
+      "name": "fixed_three_seed_0",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        }
+      ]
+    },
+    {
+      "name": "fixed_three_seed_42",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        }
+      ]
+    },
+    {
+      "name": "one_feature",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4607182418800017408,
+            0
+          ],
+          "rust_linux_x86_64_bits": [
+            4607182418800017409,
+            0
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4607182418800017408,
+            0
+          ],
+          "rust_linux_x86_64_bits": [
+            4607182418800017409,
+            0
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            13830554455654793216,
+            0
+          ],
+          "rust_linux_x86_64_bits": [
+            13830554455654793218,
+            0
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            13830554455654793216,
+            0
+          ],
+          "rust_linux_x86_64_bits": [
+            13830554455654793217,
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "display_exclusions_diversity_paths",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        }
+      ]
+    },
+    {
+      "name": "no_vocabulary_keeps_groups",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        }
+      ]
+    },
+    {
+      "name": "density_three_groups",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        }
+      ]
+    },
+    {
+      "name": "density_default",
+      "rows": [
+        {
+          "ref": {
+            "chat_id": "chat-0",
+            "source_id": "source-0",
+            "turn_id": "turn-0"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13581444340771710955
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984125,
+            13600639196697155133
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-1",
+            "source_id": "source-1",
+            "turn_id": "turn-1"
+          },
+          "python_bits": [
+            4604794132200984121,
+            13585490224504511499
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4370082150931037155
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-2",
+            "source_id": "source-0",
+            "turn_id": "turn-2"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283840
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            4374829515038768712
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-3",
+            "source_id": "source-1",
+            "turn_id": "turn-3"
+          },
+          "python_bits": [
+            4604794132200984121,
+            4364985671369283838
+          ],
+          "rust_linux_x86_64_bits": [
+            4604794132200984122,
+            13590169410560247774
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-4",
+            "source_id": "source-0",
+            "turn_id": "turn-4"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-5",
+            "source_id": "source-1",
+            "turn_id": "turn-5"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-6",
+            "source_id": "source-0",
+            "turn_id": "turn-6"
+          },
+          "python_bits": [
+            13825868873646958669,
+            13827916308072577995
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            13827916308072577995
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-7",
+            "source_id": "source-1",
+            "turn_id": "turn-7"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-8",
+            "source_id": "source-0",
+            "turn_id": "turn-8"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        },
+        {
+          "ref": {
+            "chat_id": "chat-9",
+            "source_id": "source-1",
+            "turn_id": "turn-9"
+          },
+          "python_bits": [
+            13825868873646958669,
+            4604544271217802186
+          ],
+          "rust_linux_x86_64_bits": [
+            13825868873646958671,
+            4604544271217802187
+          ]
+        }
+      ]
+    }
+  ]
+}
