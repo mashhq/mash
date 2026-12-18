@@ -6,10 +6,11 @@
 
 use super::channel::{self, Channel};
 use super::{Phase, banner, lock, refresh, release, surface, tell};
+use crate::runtime::AppHandle;
 use semver::Version;
 use std::path::PathBuf;
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_updater::{Update, UpdaterExt};
 

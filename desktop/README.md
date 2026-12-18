@@ -33,9 +33,11 @@ python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries \
 cp desktop/src-tauri/binaries/*.dll desktop/src-tauri/binaries/connectors/agent-readers/
 ```
 
-On Linux the app also needs WebKitGTK 4.1 and its companions
-(`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`
-on Debian and Ubuntu).
+The CEF evaluation needs CMake and Ninja on macOS and Windows. On Debian
+and Ubuntu, install `libgtk-4-dev libayatana-appindicator3-dev librsvg2-dev
+libxdo-dev`. The first build downloads the pinned Chromium distribution.
+For Windows testing, use a debug build with the `cef-windows-preview` feature
+in a disposable profile with synthetic history. [CEF evaluation and release requirements](../docs/internal/desktop-app.md#chromium-evaluation)
 
 Build the installer from the desktop workspace.
 

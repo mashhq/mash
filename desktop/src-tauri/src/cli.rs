@@ -29,8 +29,8 @@ mod windows;
 pub use windows::{installer_request, keep_in_step};
 
 use crate::engine;
+use crate::runtime::AppHandle;
 use std::path::{Path, PathBuf};
-use tauri::AppHandle;
 #[cfg(unix)]
 use tauri_plugin_dialog::MessageDialogButtons;
 use tauri_plugin_dialog::{DialogExt, MessageDialogKind};

@@ -8,12 +8,12 @@
 //! but to be hidden (capabilities/quick.json); a row it opens arrives as a
 //! mash:// link, which the app follows in its main window.
 
+use crate::runtime::{AppHandle, Shell, WebviewWindow};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Manager, Monitor, PhysicalPosition, Rect, Url, WebviewUrl, WebviewWindowBuilder,
-    WindowEvent,
+    Manager, Monitor, PhysicalPosition, Rect, Url, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
@@ -44,7 +44,7 @@ pub enum Placement {
 /// The global shortcut plugin, whose shortcut is registered once the app is
 /// running: registering it in the plugin would stop the app from starting
 /// when another app already holds the shortcut.
-pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<tauri::Wry> {
+pub fn shortcut_plugin() -> tauri::plugin::TauriPlugin<Shell> {
     tauri_plugin_global_shortcut::Builder::new()
         .with_handler(|app, _shortcut, event| {
             if event.state == ShortcutState::Pressed {
@@ -77,10 +77,9 @@ pub fn install(app: &AppHandle) -> tauri::Result<()> {
     crate::update::add_menu(app, crate::update::Holder::Menu(menu.clone()), None)?;
     menu.append_items(&[&PredefinedMenuItem::separator(app)?, &quit])?;
     TrayIconBuilder::with_id("mash")
-        .icon(tray_icon()?)
         // On macOS a template image takes the menu bar's own colour in light
         // and dark. Other systems draw a tray icon as it is.
-        .icon_as_template(cfg!(target_os = "macos"))
+        .icon_templated(tray_icon()?)
         .tooltip("Mash")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -118,7 +117,7 @@ fn tray_icon() -> tauri::Result<Image<'static>> {
 
 /// The item that puts the app's `mash` command in place, or removes it
 /// (cli.rs).
-fn command_line_item(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
+fn command_line_item(app: &AppHandle) -> tauri::Result<MenuItem<Shell>> {
     MenuItem::with_id(
         app,
         "command-line",
@@ -131,7 +130,7 @@ fn command_line_item(app: &AppHandle) -> tauri::Result<MenuItem<tauri::Wry>> {
 /// The macOS app menu: the standard one, with Settings… and the command-line
 /// tool after About.
 #[cfg(target_os = "macos")]
-fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+fn app_menu(app: &AppHandle) -> tauri::Result<Menu<Shell>> {
     let menu = Menu::default(app)?;
     let first = menu.items()?.into_iter().next();
     if let Some(about) = first.as_ref().and_then(|item| item.as_submenu()) {
@@ -216,7 +215,7 @@ pub fn create(app: &AppHandle, dashboard: &Url) -> tauri::Result<()> {
 /// the panel opened on a desktop the reader could not see. This is what
 /// macOS's own menu bar extras do.
 #[cfg(target_os = "macos")]
-fn over_full_screen(window: &tauri::WebviewWindow) {
+fn over_full_screen(window: &WebviewWindow) {
     use objc2_app_kit::{NSWindow, NSWindowCollectionBehavior};
     let target = window.clone();
     let _ = window.run_on_main_thread(move || {
@@ -291,7 +290,7 @@ pub fn hide(app: &AppHandle) {
 /// second screen with its own scale finds its own screen and its own scale.
 fn position(
     app: &AppHandle,
-    panel: &tauri::WebviewWindow,
+    panel: &WebviewWindow,
     placement: &Placement,
 ) -> Option<PhysicalPosition<i32>> {
     let icon = match placement {

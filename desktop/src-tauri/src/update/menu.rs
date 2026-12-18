@@ -6,8 +6,8 @@
 
 use super::banner::Standing;
 use super::channel::Channel;
+use crate::runtime::{AppHandle, Shell};
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
-use tauri::{AppHandle, Wry};
 
 pub const STATUS: &str = "update-status";
 pub const CHECK: &str = "update-check";
@@ -17,12 +17,12 @@ pub const BACK: &str = "update-back";
 
 /// A menu the update items live in.
 pub enum Holder {
-    Menu(Menu<Wry>),
-    Submenu(Submenu<Wry>),
+    Menu(Menu<Shell>),
+    Submenu(Submenu<Shell>),
 }
 
 impl Holder {
-    fn insert(&self, item: &dyn IsMenuItem<Wry>, position: Option<usize>) -> tauri::Result<()> {
+    fn insert(&self, item: &dyn IsMenuItem<Shell>, position: Option<usize>) -> tauri::Result<()> {
         match (self, position) {
             (Self::Menu(menu), Some(position)) => menu.insert(item, position),
             (Self::Menu(menu), None) => menu.append(item),
@@ -67,10 +67,10 @@ pub fn line(standing: Standing<'_>, wanted: bool, current: &str) -> (String, boo
 
 #[derive(Default)]
 pub struct Items {
-    status: Vec<MenuItem<Wry>>,
-    channel: Vec<Submenu<Wry>>,
-    stable: Vec<CheckMenuItem<Wry>>,
-    main: Vec<CheckMenuItem<Wry>>,
+    status: Vec<MenuItem<Shell>>,
+    channel: Vec<Submenu<Shell>>,
+    stable: Vec<CheckMenuItem<Shell>>,
+    main: Vec<CheckMenuItem<Shell>>,
     holders: Vec<Holder>,
     going_back: bool,
 }
@@ -87,7 +87,7 @@ impl Items {
         channels: bool,
     ) -> tauri::Result<()> {
         let mut at = position;
-        let mut add = |item: &dyn IsMenuItem<Wry>| {
+        let mut add = |item: &dyn IsMenuItem<Shell>| {
             holder.insert(item, at)?;
             at = at.map(|position| position + 1);
             tauri::Result::Ok(())

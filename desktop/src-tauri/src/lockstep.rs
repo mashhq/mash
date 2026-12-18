@@ -11,11 +11,11 @@
 //! the services that run the app's `mash`. Anything a package manager
 //! installed is left where it is, and the doctor's own line says so.
 
+use crate::runtime::AppHandle;
 use crate::update::after;
 use crate::{cli, engine};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
-use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogResult};
 
 /// The doctor check that compares every `mash` on the machine with this one.

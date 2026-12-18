@@ -125,11 +125,11 @@ jobs:
           cache-dependency-path: |
             dashboard/pnpm-lock.yaml
             desktop/pnpm-lock.yaml
-      - name: Install the webview toolkit
+      - name: Install the CEF window toolkit
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev \
+          sudo apt-get install -y libgtk-4-dev libayatana-appindicator3-dev \
             librsvg2-dev libxdo-dev libssl-dev patchelf
       - name: Build the dashboard
         working-directory: dashboard

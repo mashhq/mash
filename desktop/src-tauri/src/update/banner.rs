@@ -15,8 +15,8 @@
 use super::channel::DOWNLOADS;
 use super::install;
 use super::{Phase, lock};
+use crate::runtime::AppHandle;
 use serde::Serialize;
-use tauri::AppHandle;
 
 /// How apt brings a newer version to a copy it installed.
 pub(super) const APT: &str =

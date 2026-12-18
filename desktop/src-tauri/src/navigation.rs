@@ -3,7 +3,8 @@
 //! the main window, a web, mail or agent-app address goes to the program the
 //! reader uses for it, and every other scheme is dropped.
 
-use tauri::{AppHandle, Url};
+use crate::runtime::{AppHandle, loading_page};
+use tauri::Url;
 use tauri_plugin_opener::OpenerExt;
 
 /// What a window does with an address it is asked to load.
@@ -18,7 +19,7 @@ pub enum Navigation {
 }
 
 pub fn navigation(url: &Url, dashboard: Option<&Url>) -> Navigation {
-    let local_page = url.scheme() == "tauri" || url.host_str() == Some("tauri.localhost");
+    let local_page = url.origin() == loading_page().origin();
     let same_origin = dashboard.is_some_and(|dashboard| dashboard.origin() == url.origin());
     let in_page = matches!(url.scheme(), "about" | "blob");
     if local_page || same_origin || in_page {
@@ -86,7 +87,6 @@ mod tests {
         for inside in [
             "http://127.0.0.1:47290/#/chat/abc",
             "http://127.0.0.1:47290/api/export",
-            "tauri://localhost/index.html",
             "http://tauri.localhost/index.html",
             "about:blank",
             "blob:http://127.0.0.1:47290/5f1c",
@@ -95,6 +95,7 @@ mod tests {
         }
         for outside in [
             "https://getmash.io/agents/",
+            "http://tauri.localhost:8787/index.html",
             "http://127.0.0.1:8790/",
             "http://localhost:47290/",
             "mailto:someone@example.com",

@@ -22,21 +22,22 @@ mod login;
 mod menubar;
 mod navigation;
 mod print;
+mod runtime;
 mod size;
 mod stop;
 mod update;
 
+use crate::runtime::{AppHandle, WebviewWindow};
 /// The Windows installer's requests for the `mash` command (cli/windows.rs).
 #[cfg(windows)]
 pub use cli::installer_request;
 use engine::Engine;
-use navigation::{Navigation, navigation};
 pub(crate) use navigation::{navigate, open_outside};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tauri::webview::NewWindowResponse;
-use tauri::{AppHandle, Manager, RunEvent, Theme, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, RunEvent, Theme, Url, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_deep_link::DeepLinkExt;
 
 pub(crate) const WINDOW: &str = "main";
@@ -67,7 +68,7 @@ pub fn run() {
     #[cfg(windows)]
     cli::keep_in_step();
     let state = State::default();
-    let builder = tauri::Builder::default();
+    let builder = runtime::builder();
     // A second launch hands over to the running app and quits. One that
     // carries a mash:// link leaves the window to the link, which the
     // deep-link plugin delivers (mash://quick shows only the search panel);
@@ -279,7 +280,7 @@ fn show_route(app: &AppHandle, dashboard: &Url, route: &str) {
 
 /// Bring the window forward, opening it again if it was closed. None when
 /// there is no window to show.
-pub(crate) fn show(app: &AppHandle) -> Option<tauri::WebviewWindow> {
+pub(crate) fn show(app: &AppHandle) -> Option<WebviewWindow> {
     let window = match app.get_webview_window(WINDOW) {
         Some(window) => window,
         None => {
@@ -414,31 +415,10 @@ fn show_error(app: &AppHandle, message: &str) {
     let Some(window) = app.get_webview_window(WINDOW) else {
         return;
     };
-    let Ok(mut local) = window.url() else {
-        return;
-    };
-    // The loading page's address; the window may be showing the dashboard.
-    if navigation(&local, None) != Navigation::Load {
-        local = local_page();
-    }
-    local.set_path("/index.html");
-    local.set_fragment(None);
-    local
-        .query_pairs_mut()
-        .clear()
-        .append_pair("error", message);
+    let mut local = runtime::loading_page();
+    local.query_pairs_mut().append_pair("error", message);
     let _ = window.navigate(local);
     show(app);
-}
-
-/// The address the app serves its own page from on this platform.
-fn local_page() -> Url {
-    let address = if cfg!(windows) {
-        "http://tauri.localhost/"
-    } else {
-        "tauri://localhost/"
-    };
-    Url::parse(address).expect("a fixed, valid address")
 }
 
 #[cfg(test)]

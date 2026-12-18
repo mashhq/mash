@@ -5,9 +5,10 @@
 //! by its place in the list. Only titles and the place cross: the page keeps
 //! what each item does.
 
+use crate::runtime::{AppHandle, Shell, WebviewWindow};
 use serde::Deserialize;
+use tauri::Manager;
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem};
-use tauri::{AppHandle, Manager, WebviewWindow, Wry};
 
 /// One line of a menu: a title, or a separator when it has none.
 #[derive(Deserialize)]
@@ -30,9 +31,9 @@ const MOST: usize = 24;
 #[tauri::command]
 pub fn context_menu(window: WebviewWindow, lines: Vec<Line>) -> Result<(), String> {
     let app = window.app_handle();
-    let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
+    let mut items: Vec<Box<dyn IsMenuItem<Shell>>> = Vec::new();
     for (place, line) in lines.iter().take(MOST).enumerate() {
-        let item: Box<dyn IsMenuItem<Wry>> = match &line.title {
+        let item: Box<dyn IsMenuItem<Shell>> = match &line.title {
             Some(title) => {
                 let title: String = title.chars().take(80).collect();
                 Box::new(
@@ -52,7 +53,7 @@ pub fn context_menu(window: WebviewWindow, lines: Vec<Line>) -> Result<(), Strin
         };
         items.push(item);
     }
-    let items: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item.as_ref()).collect();
+    let items: Vec<&dyn IsMenuItem<Shell>> = items.iter().map(|item| item.as_ref()).collect();
     let menu = Menu::with_items(app, &items).map_err(|error| error.to_string())?;
     window.popup_menu(&menu).map_err(|error| error.to_string())
 }

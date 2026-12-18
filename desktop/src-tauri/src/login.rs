@@ -10,9 +10,10 @@
 //! background-activity notice. Without it macOS files the agent under the
 //! developer's name instead.
 
+use crate::runtime::{AppHandle, Shell};
 use auto_launch::{AutoLaunch, AutoLaunchBuilder};
+use tauri::Manager;
 use tauri::menu::CheckMenuItem;
-use tauri::{AppHandle, Manager, Wry};
 
 const ID: &str = "open-at-login";
 const AT_LOGIN: &str = "--at-login";
@@ -76,7 +77,7 @@ pub fn at_login() -> bool {
 
 /// The menu item, ticked while the app is set to open at login, and greyed
 /// out when the system's launcher could not be set up.
-pub fn item(app: &AppHandle) -> tauri::Result<CheckMenuItem<Wry>> {
+pub fn item(app: &AppHandle) -> tauri::Result<CheckMenuItem<Shell>> {
     let login = app.try_state::<Login>();
     let on = login
         .as_ref()
