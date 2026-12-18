@@ -11,6 +11,18 @@ use crate::native::{
     search::Search,
 };
 
+fn legacy_config(layout: &Layout, settings: &str) -> String {
+    let current = children::server_config(layout, settings, &Search::Words, None).unwrap();
+    let installed = current
+        .lines()
+        .filter(|line| !line.starts_with("insights_reports_dir = "))
+        .collect::<Vec<_>>()
+        .join("\n");
+    format!(
+        "insights_url_env = 'MASH_INSIGHTS_URL'\ninsights_token_env = 'MASH_INSIGHTS_TOKEN'\n{installed}"
+    )
+}
+
 #[tokio::test]
 #[ignore = "requires MASH_TEST_POSTGRES_PROGRAMS and MASH_TEST_SERVER_BINARY"]
 async fn native_deployment_rehearsal_real_dump_preserves_source_and_removes_clone() {
@@ -56,11 +68,8 @@ async fn native_deployment_rehearsal_real_dump_preserves_source_and_removes_clon
         "MASH_RUNTIME=native\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT={port}\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD={password}\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n"
     );
     std::fs::write(root.path().join(crate::SETTINGS), &settings).unwrap();
-    std::fs::write(
-        layout.server_config(),
-        children::server_config(&layout, &settings, &Search::Words, None).unwrap(),
-    )
-    .unwrap();
+    let installed_config = legacy_config(&layout, &settings);
+    std::fs::write(layout.server_config(), &installed_config).unwrap();
     let query = psql_arguments(
         port,
         "mash",
@@ -81,6 +90,10 @@ async fn native_deployment_rehearsal_real_dump_preserves_source_and_removes_clon
     let job = root.path().join("rehearsal");
     let report = run(root.path(), &candidate, &job).await.unwrap();
     assert!(report.clone_removed);
+    assert_eq!(
+        std::fs::read_to_string(layout.server_config()).unwrap(),
+        installed_config
+    );
     assert_eq!(report.after.pending_migrations, [] as [i64; 0]);
     assert!(!job.join("history.dump").exists());
     source.ping().await.unwrap();

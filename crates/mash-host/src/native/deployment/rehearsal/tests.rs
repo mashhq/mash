@@ -18,7 +18,7 @@ impl Fixture {
         std::fs::write(layout.postgres().join(database::BUILD_FILE), "19.0.0").unwrap();
         std::fs::write(layout.server_config(), "version = 1\n").unwrap();
         std::fs::write(root.path().join(crate::SETTINGS),
-            "MASH_RUNTIME=native\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
+            "MASH_RUNTIME=native\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
         let tools = layout.programs().join("postgresql-19.0.0/bin");
         script(
             &tools.join("psql"),

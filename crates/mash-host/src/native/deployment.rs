@@ -149,6 +149,16 @@ async fn run_candidate(
         ));
     }
     let search = Search::from_settings(&settings)?;
+    // The running server's generated config may name fields from an older
+    // schema. Give the candidate its own config and leave the installed one
+    // available to the running server and rollback.
+    let staging = tempfile::tempdir().map_err(AppError::io)?;
+    let config = staging.path().join("server.toml");
+    std::fs::write(
+        &config,
+        children::server_config(&layout, &settings, &search, None)?,
+    )
+    .map_err(AppError::io)?;
     let plan = children::plan(
         &layout,
         &settings,
@@ -183,11 +193,7 @@ async fn run_candidate(
         .collect();
     let output = crate::platform::process::exchange_with_environment(
         candidate,
-        &[
-            "--server-config".into(),
-            layout.server_config().into(),
-            flag.into(),
-        ],
+        &["--server-config".into(), config.into(), flag.into()],
         Vec::new(),
         bound,
         64 * 1024,
@@ -222,12 +228,18 @@ mod tests {
             }
         }
         std::fs::write(directory.path().join(crate::SETTINGS),
-            "MASH_RUNTIME=native\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
-        std::fs::write(layout.server_config(), "version = 1\n").unwrap();
+            "MASH_RUNTIME=native\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=15432\nMASH_QDRANT_PORT=16333\nMASH_QDRANT_GRPC_PORT=16334\nMASH_POSTGRES_PASSWORD=synthetic-password\nMASH_ANALYTICS_POSTGRES_PASSWORD=synthetic-reader\nMASH_QDRANT_KEY=synthetic-search\nMASH_NODE_TOKEN=synthetic-node\n").unwrap();
+        let installed_config = "version = 1\ninsights_url_env = 'MASH_INSIGHTS_URL'\n";
+        std::fs::write(layout.server_config(), installed_config).unwrap();
         let candidate = directory.path().join("candidate");
         super::super::tests::script(
             &candidate,
-            "[ \"$1\" = --server-config ] || exit 1\n[ \"$3\" = --preflight-database ] || exit 1\n[ \"$MASH_DATABASE_URL\" = 'postgresql://mash:synthetic-password@127.0.0.1:15432/mash?sslmode=disable' ] || exit 1\nprintf '{\"installed_schema\":56,\"candidate_schema\":56,\"pending_migrations\":[]}'",
+            r#"[ "$1" = --server-config ] || exit 1
+[ "$3" = --preflight-database ] || exit 1
+grep -q '^insights_reports_dir = ' "$2" || exit 1
+if grep -q '^insights_url_env = ' "$2"; then exit 1; fi
+[ "$MASH_DATABASE_URL" = 'postgresql://mash:synthetic-password@127.0.0.1:15432/mash?sslmode=disable' ] || exit 1
+printf '{"installed_schema":56,"candidate_schema":56,"pending_migrations":[]}'"#,
         );
         assert_eq!(
             check(directory.path(), &candidate)
@@ -235,6 +247,10 @@ mod tests {
                 .unwrap()
                 .installed_schema,
             Some(56)
+        );
+        assert_eq!(
+            std::fs::read_to_string(layout.server_config()).unwrap(),
+            installed_config
         );
         super::super::tests::script(
             &candidate,
