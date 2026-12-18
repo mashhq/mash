@@ -5,7 +5,7 @@ use mash_protocol::insights::reflection::Period;
 use sha2::{Digest, Sha256};
 use std::fmt::Write as _;
 
-pub(super) struct Resolved {
+pub(in crate::insights) struct Resolved {
     pub original: Period,
     #[cfg(test)]
     pub start_us: i64,
@@ -17,7 +17,7 @@ pub(super) struct Resolved {
 }
 
 /// No OS files/aliases: reflection uses the product's bundled IANA vocabulary.
-pub(super) fn resolve(period: &Period, work: &Work<'_>) -> Result<Resolved> {
+pub(in crate::insights) fn resolve(period: &Period, work: &Work<'_>) -> Result<Resolved> {
     work.check()?;
     work.allocation(
         period

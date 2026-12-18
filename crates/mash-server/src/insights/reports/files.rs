@@ -102,7 +102,7 @@ pub(super) fn paths(directory: &Path, work: &Work<'_>) -> Result<Vec<PathBuf>> {
 /// Admit the raw buffer plus a conservative typed JSON decode bound before
 /// Serde allocates. Count structural tokens outside strings, not text length
 /// alone: a large SQL string and millions of tiny array elements differ.
-fn decode_admission(raw: &Vec<u8>, work: &Work<'_>) -> Result<()> {
+pub(super) fn decode_admission(raw: &Vec<u8>, work: &Work<'_>) -> Result<()> {
     let mut quoted = false;
     let mut escaped = false;
     let mut tokens = 0_usize;
@@ -196,31 +196,43 @@ impl Store {
             definition: &saved.definition,
         };
         let held = bounds::saved(saved, work)?;
-        let mut output = Output {
-            count: 0,
-            bytes: None,
-            work,
-            held,
-            interrupted: None,
-            overflow: false,
-        };
-        serde_json::to_writer(&mut output, &value).map_err(|_| output.failure())?;
-        let length = output.count;
-        work.allocation(held.saturating_add(length))?;
-        let mut raw = Vec::new();
-        raw.try_reserve_exact(length)
-            .map_err(|_| topics::Error::Budget)?;
-        work.allocation(held.saturating_add(raw.capacity()))?;
-        output.count = 0;
-        output.bytes = Some(raw);
-        serde_json::to_writer(&mut output, &value).map_err(|_| output.failure())?;
-        work.check()?;
-        let raw = output
-            .bytes
-            .ok_or(Error::InvalidReport("The report could not be encoded."))?;
+        let raw = encode(&value, held, MAX_BYTES, work)?;
         platform::durable::replace(&path(&self.directory, &saved.id)?, &raw)?;
         Ok(())
     }
+}
+
+/// Same bounded typed JSON writer for chart and document definitions.
+pub(super) fn encode(
+    value: &impl Serialize,
+    held: usize,
+    limit: usize,
+    work: &Work<'_>,
+) -> Result<Vec<u8>> {
+    let mut output = Output {
+        count: 0,
+        bytes: None,
+        work,
+        held,
+        interrupted: None,
+        overflow: false,
+        limit,
+    };
+    serde_json::to_writer(&mut output, &value).map_err(|_| output.failure())?;
+    let length = output.count;
+    work.allocation(held.saturating_add(length))?;
+    let mut raw = Vec::new();
+    raw.try_reserve_exact(length)
+        .map_err(|_| topics::Error::Budget)?;
+    work.allocation(held.saturating_add(raw.capacity()))?;
+    output.count = 0;
+    output.bytes = Some(raw);
+    serde_json::to_writer(&mut output, &value).map_err(|_| output.failure())?;
+    work.check()?;
+    let raw = output
+        .bytes
+        .ok_or(Error::InvalidReport("The report could not be encoded."))?;
+    Ok(raw)
 }
 
 struct Output<'a, 'b> {
@@ -230,6 +242,7 @@ struct Output<'a, 'b> {
     held: usize,
     interrupted: Option<topics::Error>,
     overflow: bool,
+    limit: usize,
 }
 impl Output<'_, '_> {
     fn failure(&self) -> Error {
@@ -250,7 +263,7 @@ impl Write for Output<'_, '_> {
                 return Err(io::Error::other("report work stopped"));
             }
             self.count = self.count.saturating_add(chunk.len());
-            if self.count > MAX_BYTES {
+            if self.count > self.limit {
                 self.overflow = true;
                 return Err(io::Error::other("report size limit"));
             }

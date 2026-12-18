@@ -625,6 +625,18 @@ revision changes during external work, deleted refresh targets, preserved
 historical files and definition-only writes. The native module remains
 test-gated until service integration; the model does not assert activation.
 
+Full report definitions in `reports/document_store.py` follow the same lock,
+revision-check and atomic-replacement ordering. The staged native
+`insights/reports/documents/store.rs` reuses `reports/files.rs::lock` and the
+platform durable file operations. It stores definitions only in the separate
+`documents` directory, with its released four MiB limit. Its incoming and prior
+definition capability checks occur before replacement, so an older reader
+cannot erase an all-history question it cannot represent. Calendar preparation
+does not write a file. Native tests cover concurrent document revisions,
+unchanged reads, failed capability checks, symlink rejection and bounded
+definition-only writes. These map to the existing model without a semantic or
+ordering change; authenticated service orchestration remains separate.
+
 ### Supervisor actions
 
 `WatcherShutdown` refines the completed `StopWatcher` boundary in
