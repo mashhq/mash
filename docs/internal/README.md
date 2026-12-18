@@ -19,6 +19,7 @@ documentation website and its search. User guides live in [docs](../README.md).
 - [Documentation website](documentation-site.md)
 - [Desktop app](desktop-app.md)
 - [Graph explorer](graph-explorer.md)
+- [Unified topic model and Insights migration](unified-topics.md) (implementation design)
 - [Contract with the Raycast extension](raycast-contract.md)
 - [Native first-user setup audits](setup-audits.md)
 - [macOS VM for Raycast checks](mac-vm.md)
