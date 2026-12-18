@@ -4,6 +4,7 @@ mod files;
 mod forget;
 mod key;
 mod objects;
+mod retained;
 mod saved;
 mod score_bytes;
 mod shape;
@@ -47,6 +48,11 @@ impl From<io::Error> for Error {
 impl From<topics::Error> for Error {
     fn from(error: topics::Error) -> Self {
         Self::Work(error)
+    }
+}
+impl From<super::Error> for Error {
+    fn from(error: super::Error) -> Self {
+        saved::period_error(error)
     }
 }
 impl std::fmt::Display for Error {
