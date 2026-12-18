@@ -2,10 +2,8 @@
 //! which Mash Insights serves a period's kept facts instead of reading the
 //! period's dialogue again (`insights/.../reflection/service.py`, `cached`).
 use crate::{analytics, config::ResolvedConfig};
+use mash_protocol::insights::reflection::rows::fingerprint as written;
 use std::collections::BTreeMap;
-
-/// Changes with the fingerprint's own SQL or how its row is written.
-const VERSION: u32 = 3;
 
 /// The fingerprint of the period's history on the selected machines, or
 /// nothing when the service cannot compute one, as a service from before
@@ -47,31 +45,6 @@ pub(super) async fn fingerprint(
     .await
     .ok()?;
     written(&result)
-}
-
-fn written(result: &analytics::ResultSet) -> Option<String> {
-    let [row] = result.rows.as_slice() else {
-        return None;
-    };
-    let mut parts = vec![
-        VERSION.to_string(),
-        result.provenance.excluded_undated_messages.to_string(),
-    ];
-    for value in row {
-        parts.push(match value {
-            analytics::Scalar::Integer(value) => value.to_string(),
-            analytics::Scalar::Text(value)
-                if !value.is_empty()
-                    && value
-                        .bytes()
-                        .all(|byte| byte == b'-' || byte.is_ascii_digit()) =>
-            {
-                value.clone()
-            }
-            _ => return None,
-        });
-    }
-    (parts.len() == 7).then(|| parts.join(":"))
 }
 
 #[cfg(test)]

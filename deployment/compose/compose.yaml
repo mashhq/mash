@@ -1,12 +1,30 @@
-# The Mash service: the server, its history database, its search index and,
-# when it is turned on, the Insights runtime. A release's service bundle runs
-# this file as it is,
-# with the release's published images named in .env (install.sh writes it).
-# To build the two Mash images from a source checkout instead, add
-# compose.build.yaml: see README.md.
+# The Mash service: server with built-in Insights, history database and search index.
+# Published server image is named in .env; use compose.build.yaml for a checkout.
 name: mash
 
 services:
+  # Explicit maintenance only, after BOTH report writers have stopped. Never
+  # starts with ordinary `up`; upgrades run it before starting either writer.
+  insights-ownership:
+    profiles: [maintenance]
+    image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
+    user: '0:0'
+    entrypoint: [timeout, --signal=TERM, --kill-after=5s, 130s, mash-server, __insights-volume-ownership]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - insights:/var/lib/mash-insights
+    mem_limit: 128m
+    cpus: 1
+    pids_limit: 32
+    ulimits:
+      nofile:
+        soft: 32768
+        hard: 32768
+
   postgres:
     # Stock PostgreSQL, pinned.
     image: '${MASH_POSTGRES_IMAGE:-postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa}'
@@ -65,35 +83,6 @@ services:
       timeout: 3s
       retries: 30
 
-  # Mash Insights: charts and numerical analysis for the server's clients.
-  # Reached only by Mash, over the internal network; it authenticates nobody.
-  # Off unless the `insights` profile is: `mash insights install` (or
-  # MASH_INSIGHTS=on for install.sh) writes COMPOSE_PROFILES=insights and
-  # MASH_INSIGHTS_URL into .env, and `mash insights uninstall` takes them out.
-  insights:
-    profiles: [insights]
-    image: ${MASH_INSIGHTS_IMAGE:?Set MASH_INSIGHTS_IMAGE in .env}
-    restart: unless-stopped
-    init: true
-    volumes:
-      - insights:/var/lib/mash-insights
-    networks: [storage]
-    mem_limit: 2g
-    cpus: 2
-    healthcheck:
-      test:
-        # Asked without starting Python: an interpreter for each check cost a
-        # third of a second of CPU, most of what the idle stack used.
-        # One string for the shell, as for Qdrant.
-        - CMD-SHELL
-        - >-
-          bash -ec 'exec 3<>/dev/tcp/127.0.0.1/8790;
-          printf "GET /healthz HTTP/1.0\r\n\r\n" >&3;
-          read -r status <&3;
-          case "$$status" in *" 200 "*) ;; *) exit 1 ;; esac'
-      interval: 5s
-      timeout: 4s
-      retries: 30
 
   mash:
     image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
@@ -109,7 +98,6 @@ services:
       MASH_QDRANT_KEY: ${MASH_QDRANT_KEY:?Set MASH_QDRANT_KEY in .env}
       MASH_NODE_TOKEN: ${MASH_NODE_TOKEN:?Set MASH_NODE_TOKEN in .env}
       # Empty without the runtime: the server then has none, and says so.
-      MASH_INSIGHTS_URL: ${MASH_INSIGHTS_URL:-}
       # The annotation service's key, for a server.toml whose [annotation]
       # names it: `mash services start` writes it into .env from the node's
       # [assistant] when that sets annotate = true; a server's operator sets
@@ -120,6 +108,8 @@ services:
       MASH_SERVER_REVISION: ${MASH_SERVER_REVISION:-}
     volumes:
       - mash:/var/lib/mash
+      # The existing report volume, also used by the numerical runtime.
+      - insights:/var/lib/mash-insights
       - ./server.toml:/etc/mash/server.toml:ro
       # The models `mash models install` put in a directory, read-only: the
       # server embeds topic phrases with them, and builds search vectors with

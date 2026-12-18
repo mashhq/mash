@@ -64,7 +64,7 @@ pub(super) async fn forget(
     Extension(identity): Extension<Identity>,
     request: Request,
 ) -> Result<Json<protocol::ForgetResult>, ApiError> {
-    let runtime = app.insights.clone();
+    let copies = app.clone();
     let group = identity.group_id.clone();
     let result =
         run(
@@ -78,12 +78,8 @@ pub(super) async fn forget(
         )
         .await?;
     // History has committed: now the Insights copies that may hold the chat.
-    if result.forgotten
-        && let Some(runtime) = runtime
-    {
-        runtime
-            .forget_reflections(&group, Forgot::Chat(&result.id))
-            .await;
+    if result.forgotten {
+        super::insights::forget_reflections(&copies, &group, Forgot::Chat(&result.id)).await;
     }
     Ok(Json(result))
 }

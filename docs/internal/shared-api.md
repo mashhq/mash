@@ -336,9 +336,9 @@ derived fields, the NUL warning) are planned with hash joins: their scoped
 chats are estimated at a few rows, and a nested loop then compared every
 candidate message with every chat, an undated count of 20 ms taking 2.9 s.
 
-Results include selected source identities, revisions and coverage. The Python
-SDK requests bounded canonical datasets for numerical work and rendering.
-Its public contract is maintained in [insights/README.md](../../insights/README.md).
+Results include selected source identities, revisions and coverage. The Mash
+server performs numerical work under the authenticated analysis route. Each
+client renders the chart hint returned with the rows.
 
 ## Annotation
 
@@ -479,54 +479,44 @@ node's `[assistant]` (`crates/mash-host/src/annotation.rs`).
 
 ### Topics
 
-Topics group the topic phrases of chats' latest passing annotations
-(`crates/mash-server/src/topics/`, schema 53). At the end of each run, after
-its chats, `topics::update` embeds phrases it has not kept with the
-service's search model (`topics/embed.rs`: its `--models-dir` when the model
-is installed there, else its remote embedding worker; neither refuses with
-a reason, kept as the run's `topics_message`) and stores each with its
-vector in `topic_phrases`, joined to the nearest base topic whose centroid
-it is at least 0.55 similar to (`JOIN`), or unplaced; phrases no longer
-named are removed. A rebuild happens only when there are no topics yet, a
-topic is unnamed (a forget cleared it), the recipe changed (`VERSION`,
-parameters digest, embedding recipe, naming prompt digest, model; kept in
-`topic_hierarchies`), or unplaced phrases reach max(12, a tenth of those
-placed); Summarize and background runs never rebuild (their plan passes
-`rebuild_topics = false`), so that spend always has an estimate of its own.
+Topics group canonical, masked dialogue turns (`crates/mash-server/src/topics/`,
+schema 57). The service starts maintenance after deployment admission, coalesces
+canonical-write notifications, and checks every 30 seconds for imports, forgets
+and machine-roster changes. Reads never build. Maintenance uses only the locally
+installed search embedding model; missing local models, including remote-only
+configurations, leave topics unavailable or stale without initiating remote work.
+Explicit embedding operations retain their existing remote support.
 
-A rebuild (`topics/build.rs`) follows Clio. Base topics: spherical k-means
-over the phrase vectors with k = phrases/12, its first centres the previous
-build's base centres (those holding the most current phrases first), the
-rest greedy k-means++ from a seed of the group. Each unnamed base topic is
-named (`topics/naming.rs`, up to 8 per request) from up to 20 distinct
-phrases nearest its centre and 8 from the three nearest topics. Levels
-above (`build/levels.rs`): none for at most 10 base topics, one of 10 for at
-most 40, else two (the geometric mean, then 10); each level embeds its
-topics' names, splits them into neighbourhoods of about 40 by k-means and
-asks one request per neighbourhood to propose about its share of broader
-topics (Clio's half to one and a half times) and place every member, where
-Clio proposes, deduplicates, assigns each topic in its own request and
-renames; broader topics across neighbourhoods whose names embed at least
-0.92 alike are merged (OpenClio's embedding dedupe), and a topic alone in
-its neighbourhood stands for itself. Ids are stable (`build/identity.rs`):
-a new topic holding at least half of an earlier topic's current members,
-and at least half made of them, takes its id, best overlaps first, each
-earlier id once; a base topic matched so keeps its name and is not named
-again. Requests go through the annotator's `exchange` (schema, checks, one
-correction), counted in the run's tokens and stopped by its cancellation,
-limit and service refusals; a naming reply that still fails leaves its
-topics unnamed, a grouping one stops the rebuild, and a stopped rebuild
-writes nothing. `replace_topics` swaps the hierarchy and placements in one
-transaction, then clears any name shown a chat forgotten meanwhile.
-`named_from` keeps the chats (`<node>\x1f<chat>`) whose phrases a name was
-shown, a broader topic's its members'; forgetting a chat deletes its
-phrases and clears those names. The estimate's `topics` is an upper bound:
-every base topic named and every neighbourhood grouped, as if no new phrase
-joined; its tokens are in the estimate's totals and its numbers in the token.
+Each input is a real turn's person-origin user and assistant dialogue, masked
+through the canonical display projection and bounded to 2,048 characters. Tool
+content is excluded. Cached vectors require the exact input fingerprint and
+recipe. A build admits at most 20,000 turns and 64 MiB of input; exceeding either
+bound refuses the whole build rather than publishing a prefix as complete.
+Two groups may build at once. Numerical workers retain their admission permit
+until they actually stop, including after the five-minute waiting deadline.
+
+The hierarchy uses the existing spherical k-means and deterministic greedy
+k-means++ kernel, previous-centroid seeds, cohesion, splitting and outlier policy
+(`topics/dialogue_build.rs`). Upper centroids are weighted by underlying turns.
+Keyword labels use c-TF-IDF over the masked dialogue without a model key. Stable
+IDs use mutual half-overlap, each previous ID at most once; stored mappings
+record retained, split, merged, ambiguous and unresolved identities. Existing
+annotation hierarchies transition using actual source-qualified chat overlap.
+Annotation phrases may attach to a chat's unique dialogue topic; they do not
+create another topic membership catalog. Subjects remain their independent facet.
+
+Publication compares the full authorized source roster (including empty
+machines), committed source revisions, canonical input hash, recipe and expected
+generation. The roster read fence and PostgreSQL SHARE locks on canonical input
+tables remain held through the atomic generation swap. A changed certificate
+publishes nothing. See [the publication model](../../protocol/README.md#dialogue-topic-publication)
+for the lock boundary and failure assumptions. Forget removes dialogue evidence
+and clears affected names; restricted views reject stale turn revisions and
+tombstoned inputs immediately, before the next rebuild.
 
 | Route | Does |
 | --- | --- |
-| `POST /v1/topics` | The topics of the chats a `scope` selects on `nodes` (all by default), broadest first, through the `topics` view, with `status`: phrases, unplaced, whether the next run rebuilds, why the service cannot embed. |
+| `POST /v1/topics` | The stored topics of the chats a `scope` selects on `nodes` (all by default), broadest first, through the restricted `topics` view. Existing status fields report dialogue input coverage and why local embedding is unavailable. The response retains the protocol 6/7 wire shape. |
 
 Subjects use the same tables with `kind = 'subject'` (one level, no
 parent; ids, hierarchy row and placements per kind) and the same update at
@@ -563,23 +553,26 @@ the MCP `explore_links` tool reads them. See
 `annotations/chat` carries the chat's kept phrases with their topic paths,
 and its choice subjects with the subjects they were merged into, while its
 annotation is current. The analytical views are `topics`,
-`chat_topics` and `topic_phrases`; selections take `topics`, and coverage
+`chat_topics`, `topic_phrases`, `dialogue_topic_members`, `topic_metadata` and
+`topic_state`; selections take `topics`, and coverage
 has `topic_hierarchy`. The builder's `chat_topics` grain and selections by
 topics are not offered to clients before protocol 5. The dashboard relays
 `/api/topics`; the MCP `annotate` tool's `topics` action reads it. The
 service gets the models directory natively whenever it exists and in
 containers through a read-only mount (`MASH_MODELS_DIR`, else `./models`).
-`tools/topic_planted.py` with the ignored `topics::evaluation` test checks
-recovery of planted subtopics and areas, and `tools/topic_judging.py`
-prepares packets for judging names.
+The internal `HistoryStore::selected_dialogue_topics` consumer returns bounded
+selected members, selected centroids, source identities, generation, recipe and
+freshness. Labels and centroids are computed from the selected contributing
+messages; neither global labels nor global centroids are borrowed into a subset.
+Its certificate check does not certify a different binary's recipe: callers also
+compare the returned recipe with the service's current maintenance recipe.
+`tools/topic_planted.py` and the ignored legacy `topics::evaluation` test remain
+annotation-builder evaluation tools; they do not certify dialogue maintenance.
 
 ## Insights chart operation
 
-`POST /v1/analytics/runtime` handles `operation: "chart"` in Rust without an
-installed Python runtime, on the same route for current and previous clients.
-`analysis` requests with `action: "prepare"` also execute in Rust (below).
-Other operations still forward their original bytes once to the configured
-runtime, with the authenticated group's saved-report directory name.
+`POST /v1/analytics/runtime` handles chart validation, analysis, reflections and
+reports in the service on the same route for current and previous clients.
 Authentication and a shared two-request admission limit precede the bounded
 257 MiB body read. A cancelled or timed-out Rust worker keeps its place until
 the blocking work actually finishes.
@@ -595,16 +588,15 @@ envelope's `limits.max_bytes`; metadata alone exceeding that budget returns
 `result_too_large`. Historical chart `max_rows` remains accepted but ignored.
 Malformed request models return `invalid_request`; refused chart predicates
 return `invalid_chart`. These are analytical JSON failures, distinct from
-transport/authentication failures or a missing runtime for other operations.
+transport or authentication failures.
 
 ## Insights preparation
 
-The same runtime route accepts Prepare with `request` and optional `nodes`,
+The same route accepts Preview or Prepare with `request` and optional `nodes`,
 without an uploaded `dataset`. It reads canonical data once through the same
 group authorization, masking, client-capability fitting and usage recording as
-`/v1/analytics/source`. Explicit application Prepare requests use this shape;
-an explicitly configured local executable and internal embedding preparation
-retain the earlier dataset envelope during the numerical migration.
+`/v1/analytics/source`. Explicit application Prepare requests use this shape.
+Preview returns the same coverage and provenance without the prepared text.
 
 Current and previous clients' dataset envelopes remain accepted. The upload is
 reduced to bounded selectors and a digest, then discarded. The service compares
@@ -615,30 +607,25 @@ revisions, counters and normalized descriptive metadata must agree. Execution
 and returned coverage come from the matching canonical source. A final same-node
 revision read refuses changes during preparation with `source_changed`.
 
-Lexical Topics requests (NMF or LDA, including semantic focus) use this
-same canonical authority and final revision check. The
-service releases the canonical dataset after preparing its owned dialogue,
-then fits topics and builds evidence, labels and renderer-neutral charts on
-the admitted blocking worker. New runs identify `mash-rust-topic-v1` and the
-actual numerical recipe; they do not claim scikit-learn provenance. This fitting
-does not rewrite saved report definitions or user-applied labels. Current and
-previous clients can still submit the earlier dataset envelope.
-
-Supplied categories also run natively, with or without semantic focus. They
-consume the actual embedding batch joined to canonical unit and guidance
-fingerprints; the batch never authorizes supplied history text. Categories
-take precedence over the requested fitting algorithm and count. Their results
-retain original source provenance, focus exclusions and zero-match summaries,
-use stable `category:{id}` signatures, and identify `mash-rust-semantic-v1`
-with the supplied batch's real recipe, model and device. Preparation reserves
-the retained batch's allocation alongside canonical history; fitting accounts
-for it once in its own phase. Focused lexical fits use the same validated
-batch and focus selection before fitting NMF or LDA. Their provenance retains
-the original selection and request, including excluded members. A focus that
-excludes every unit returns an empty result with its warning and a truthful
-no-fit recipe. BERTopic discovery, an unused embedding batch on a lexical
-request without focus, and other numerical operations continue forwarding
-during the migration.
+NMF and LDA fitting is retired. Current and previous clients' attempted fits,
+including the historical absent-field NMF default, receive `invalid_options`
+with an explicit retirement message before canonical reads or worker routing.
+Focus or an embedding batch cannot bypass that refusal. Supplied categories
+do not execute the historical topic-model setting and remain available.
+Historical algorithm values and absent-field interpretation remain decodable
+for saved results and protocol compatibility; existing results, charts, labels
+and provenance are never refitted or renamed.
+An `on_open` GET of a retired definition reads it without fitting or rewriting
+its refresh setting; explicit refresh remains refused. Definitions still store
+no materialized result, so this does not restore a historical disk cache.
+Supplied categories run with or without semantic focus. They join embeddings
+to canonical unit and guidance fingerprints, retain original source provenance
+and focus exclusions, and keep stable `category:{id}` signatures. Their
+provenance records the actual embedding recipe, model and device. Preparation
+accounts for the live embedding batch before admitting canonical work.
+Stored hierarchy reads use `/v1/analytics/topics`. The service refuses retired
+discovery and cluster fits explicitly, and other supported Insights operations
+run in the authenticated server.
 
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse
@@ -657,6 +644,48 @@ A direct interval whose bounds collapse to one millisecond is refused as
 is unchanged, so its prepared text must not be interchanged with the new path
 solely because source revisions match.
 
+## Native reflections
+
+The runtime route handles `reflection`, `reflection_prompts` and
+`reflection_facts` for current and previous clients without Python. They share
+authentication, the two-request admission limit, cancellation and the request's
+deadline with the other native Insights operations. Files and numerical work
+run on admitted blocking workers; dropping an HTTP waiter does not release a
+worker's permit before it finishes.
+
+Requests retain the existing period, machine filter and optional report scope.
+An uploaded dataset describes a canonical selection and its digest, never the
+history to measure. A cache miss reads masked canonical dialogue and verifies
+that claim, accepting at most the released dialogue projection. Uploaded memory,
+interruption counts and fingerprints cannot supply facts or authorize a cache
+hit. The service reads memory, interruptions and period identity through its
+restricted analytical reader. Incomplete optional memory facts stay unavailable
+rather than becoming partial counts.
+
+`reflection_prompts` returns the released bounded candidate prompts and kept-score
+reuse counts. `reflection` measures context, validates an incoming writeup and
+joins compatible paid scores before deriving friction. It makes no model calls.
+The same scope keys, private files and locks preserve existing writeups and paid
+scores in the configured `insights_reports_dir`, under the authenticated group's
+hash. No path is accepted from a request. Missing storage permits measured
+reads and supplied scores without persistence; saving a writeup then returns
+`reports_unavailable`.
+
+`reflection_facts` returns a valid cached reflection or a successful null result.
+Cache identity comes from canonical period history and memory, the native build
+revision and the actual saved-score bytes. A cache hit rechecks identity before
+returning; a miss saves facts only when the before/after identities agree. The
+native implementation never treats a Python facts copy as native output. Existing
+writeups remain eligible for the released current/stale judgment, and disposing
+of facts never discards paid scores.
+
+After a canonical chat or memory forget commits, the server cleans the native
+group's reflection files. It removes every facts
+copy, affected writeups and temporary files, and trims affected chat scores while
+retaining unrelated paid work. Admission and file work together have a 15-second
+deadline. Cleanup failure is logged without reversing the canonical forget;
+canonical identities still prevent stale facts from being reused.
+
 ## Usage log
 
 The service records each history read it answers, once, at its route:
@@ -674,8 +703,8 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
 table to add next. Runtime requests are not themselves history reads. Rust
-Prepare and native Topics' canonical source reads are recorded as
-`analytics_source`; chart checks and forwarded numerical requests add no
+Preview, Prepare and supplied-category canonical source reads are recorded as
+`analytics_source`. A chart check reads its supplied rows and adds no
 history-read event. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
@@ -1038,6 +1067,28 @@ stale rather than wrong-and-current. Activation replaces the group configuration
 point; API processes with superseded settings fail closed. Keep PostgreSQL on persistent, backed-up storage.
 
 ## Status and admin routes
+
+`POST /v1/analytics/topics` is a distinct additive stored-hierarchy read,
+available to current and previous protocol clients that explicitly request
+it. Its strict `StoredTopicsQuery` accepts machine names and an analytical
+selection; it never accepts a fitting method, topic count or uploaded vectors.
+`StoredTopicsResult` format 1 includes stable IDs, selected-member centroids,
+source-qualified turn/message evidence, canonical revision, generation,
+recipe, current/stale/missing state and actual selected coverage. It does not
+extend any legacy strict analysis-result model. The same typed application
+request serves the dashboard and MCP `stored_topics` action without invoking
+the report analysis route. The live authorization roster is fenced during the
+bounded canonical read. Reads have a 30-second deadline and 16-MiB response
+bound; filtering never rebuilds or spends on model work.
+An incompatible stored recipe exposes its certificate and coverage state,
+but no old terms, vectors or members; older masking/preparation cannot be
+assumed safe. A stale hierarchy with the current recipe may still show its
+revision-matching selected members.
+
+Legacy topic discovery and cluster fitting are explicitly refused, including
+BERTopic. Supplied-category analyses remain distinct; historical result
+readers retain their original semantics. No protocol number was raised for
+this additive endpoint.
 
 `GET /v1/status` answers any machine's ordinary token with its own group: the
 server's build and start time and each machine's state, credential time,

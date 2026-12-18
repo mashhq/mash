@@ -1,10 +1,10 @@
 //! Descriptive legacy chart provenance, never a canonical query or write scope.
 pub(super) mod controls;
 use super::dates;
-mod numbers;
+pub(in crate::insights) mod numbers;
 pub(super) mod objects;
 mod options;
-mod selection;
+pub(in crate::insights) mod selection;
 #[cfg(test)]
 mod tests;
 

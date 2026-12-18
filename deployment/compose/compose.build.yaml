@@ -1,16 +1,12 @@
-# Builds the Mash images from this repository instead of pulling a release's:
-# the server from the binary placed at bin/mash-server and the Insights runtime
-# from the insights package. PostgreSQL and Qdrant are the pinned public images.
+# Builds the Mash server image from bin/mash-server instead of pulling a release. PostgreSQL and Qdrant are the pinned public images.
 #
 #   docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 services:
-  insights:
+  insights-ownership:
     build:
       context: .
-      dockerfile: insights.Dockerfile
       additional_contexts:
-        insights: ${MASH_INSIGHTS_SOURCE:-../../insights}
-
+        mash-notices: ${MASH_NOTICES_SOURCE:-../../crates/mash-server/src/insights/analysis}
   mash:
     build:
       context: .

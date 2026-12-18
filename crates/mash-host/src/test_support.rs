@@ -1,30 +1,6 @@
 //! What the tests of this crate and of `mash-app` start a service with.
-use super::InsightsAnswers;
 #[cfg(unix)]
 use super::{Host, Platform, SETTINGS};
-
-/// Reads the readiness check's answers for these tests by the fields that
-/// say what they answer. Mash reads them with its own types instead
-/// (`mash_app::core::insights`), whose tests read the same answers.
-pub const ANSWERS: InsightsAnswers = InsightsAnswers {
-    request: |options| match options["action"].as_str() {
-        Some("preview") => Ok(("a preview", options.clone())),
-        Some("topics") => Ok(("a theme fit", options.clone())),
-        _ => Err("not a request of the check".to_owned()),
-    },
-    answers: |options, result, revision| {
-        let answered = match options["action"].as_str() {
-            Some("preview") => result["source_revision"] == revision,
-            Some("topics") => result["provenance"]["source_revision"] == revision,
-            _ => false,
-        };
-        if answered {
-            Ok(())
-        } else {
-            Err("it answered a different request".to_owned())
-        }
-    },
-};
 
 /// A host whose container runtime is a script: it records each call and
 /// answers the way `behaviour` says for the calls named in it.
@@ -65,7 +41,6 @@ impl Fixture {
             owner_program: root.path().join("tools/mash"),
             server_program: root.path().join("tools/mash-server"),
             annotation: || None,
-            insights: ANSWERS,
         };
         Self { root, host }
     }

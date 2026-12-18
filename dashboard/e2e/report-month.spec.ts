@@ -70,6 +70,7 @@ async function serve(page: Page, written = true) {
     else if (path === "/api/insights/time-zone") json = { time_zone: zone, source: "configured" };
     else if (path === "/api/insights/chats") json = { sources: [], chats: [], truncated: false };
     else if (path === "/api/insights/reports") json = { reports: [] };
+    else if (path === "/api/insights/questions/saved") json = { questions: [] };
     else if (path === "/api/insights/documents/month" || path === "/api/insights/documents/read") {
       const monthly = path.endsWith("/month");
       if (monthly) reads.push(body);
@@ -134,6 +135,7 @@ test("monthly preset preserves its local calendar and customizes without generat
   expect(calls.reads[0]).toEqual({ month: "2026-11-01", time_zone: zone });
   expect(calls.starts).toHaveLength(0);
   await page.getByRole("button", { name: "Customize report" }).click();
+  await expect(page.getByText("No saved questions yet.")).toBeVisible();
   await page.getByLabel("Report title").fill("Engineering retrospective");
   await page.getByRole("button", { name: "Save and read", exact: true }).click();
   await expect(
@@ -166,9 +168,7 @@ test("automatic month failure stays failed and an explicit retry carries its pre
   expect(calls.starts).toHaveLength(1);
 });
 
-test("monthly report keeps the install guidance when the Insights runtime is absent", async ({
-  page,
-}) => {
+test("monthly report shows upgrade guidance without starting writing", async ({ page }) => {
   const calls = await serve(page, false);
   await page.route("**/api/insights/documents/month", (route) =>
     route.fulfill({
@@ -176,8 +176,7 @@ test("monthly report keeps the install guidance when the Insights runtime is abs
       json: {
         error: {
           kind: "configuration",
-          message: "This Mash server has no Mash Insights runtime running.",
-          recommended_action: "insights install",
+          message: "Upgrade the Mash server to a version with built-in Insights.",
           retryable: false,
         },
       },
@@ -185,9 +184,9 @@ test("monthly report keeps the install guidance when the Insights runtime is abs
   );
   await page.goto("/#/insights");
   await expect(
-    page.getByRole("heading", { name: "Install Insights to reflect on your month" }),
+    page.getByText("Upgrade the Mash server to a version with built-in Insights."),
   ).toBeVisible();
-  await expect(page.getByText("mash insights install", { exact: true })).toBeVisible();
+  await expect(page.getByText("mash insights install", { exact: true })).toHaveCount(0);
   expect(calls.starts).toHaveLength(0);
 });
 

@@ -1,9 +1,8 @@
 //! `mash services start` and `mash services stop`: the Mash service on this computer. `start`
 //! writes the service's Compose files into Mash's own directory, generates
 //! its credentials once, and has Docker or Podman run the stack: the Mash
-//! server, `PostgreSQL`, Qdrant and, once `mash insights install` turned it
-//! on, the Insights runtime. The
-//! images are the ones published with this release, so upgrading `mash` and
+//! server, `PostgreSQL` and Qdrant.
+//! The images are the ones published with this release, so upgrading `mash` and
 //! running `start` again upgrades the service. `stop` stops the containers.
 //! Neither ever deletes data: the history lives in the stack's named volumes.
 //!
@@ -21,7 +20,7 @@
 use mash_model::ErrorKind;
 use mash_model::{Action, AppError, platform, redaction};
 #[cfg(unix)]
-use mash_protocol::{analytics, shared};
+use mash_protocol::shared;
 use mash_search::{blocking, config, views};
 
 use serde::Serialize;
@@ -30,7 +29,6 @@ use std::{ffi::OsString, path::PathBuf};
 mod annotation;
 mod containers;
 mod files;
-pub mod insights;
 #[cfg(unix)]
 pub mod native;
 mod progress;
@@ -90,22 +88,6 @@ pub struct Host {
     /// request to and, with `annotate = true`, annotates with; read when the
     /// service's files are written.
     pub annotation: fn() -> Option<NodeAssistant>,
-    /// How an installed Insights runtime's answers are read when it is
-    /// checked.
-    pub insights: InsightsAnswers,
-}
-
-/// How the readiness check of an Insights runtime reads the answers to its
-/// requests: with the types Mash reads every answer of the runtime with,
-/// which are the application's (`mash_app::core::insights`).
-#[derive(Clone, Copy)]
-pub struct InsightsAnswers {
-    /// One request of the check as Mash sends it, and what it is called in a
-    /// failure; or why it is not a request Mash sends.
-    pub request: fn(&serde_json::Value) -> Result<(&'static str, serde_json::Value), String>,
-    /// Whether `result` answers the request `options` about the history
-    /// `revision`; or why not.
-    pub answers: fn(&serde_json::Value, serde_json::Value, &str) -> Result<(), String>,
 }
 
 const PORT: u16 = 8787;
@@ -120,7 +102,7 @@ fn free_port() -> u16 {
 }
 
 impl Host {
-    pub fn system(insights: InsightsAnswers) -> Result<Self, AppError> {
+    pub fn system() -> Result<Self, AppError> {
         let home = crate::platform::mash_home()
             .ok_or_else(|| AppError::configuration("cannot find the home directory"))?;
         let set = |name: &str| std::env::var(name).ok().filter(|value| !value.is_empty());
@@ -140,7 +122,6 @@ impl Host {
             .unwrap_or_else(|_| "mash".into()),
             server_program: Self::server_program().unwrap_or_else(|| "mash-server".into()),
             annotation: NodeAssistant::configured,
-            insights,
         })
     }
 

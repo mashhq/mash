@@ -1,0 +1,1796 @@
+{
+  "source_sha256": {
+    "insights/src/mash/insights/reflection/repeats.py": "1c5c3ad6f28d1a3eeaec8fcf966646d8c442ecae3a27fc47cc9962f49e94c9fe",
+    "insights/src/mash/insights/reflection/similar.py": "bcf67e1d544780442d142a0dee4f56334c889cbcade3974f21bded555ca04a3a",
+    "insights/src/mash/insights/reflection/lineage.py": "ecf1df8a4ba2b12092dabba85d2452265582918645b8c118bf59598db34ebd6e"
+  },
+  "period": {
+    "start": "2026-11-01T00:00:00Z",
+    "end": "2026-12-01T00:00:00Z",
+    "time_zone": "UTC"
+  },
+  "cases": [
+    {
+      "name": "exact-case-spacing-first-reference",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "  Always\tvalidate\tsynthetic\tinvoices\tbefore\tthe\tfinal\tcommit  ",
+            "dialogue_text": null,
+            "created_at": 1793491202000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "ALWAYS VALIDATE SYNTHETIC INVOICES BEFORE THE FINAL COMMIT",
+            "dialogue_text": null,
+            "created_at": 1793491201000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-1",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [
+        {
+          "text": "Always validate synthetic invoices before the final commit",
+          "chats": 3,
+          "times": 4,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            }
+          ]
+        }
+      ],
+      "similar": []
+    },
+    {
+      "name": "all-copies-one-lineage",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [],
+      "similar": []
+    },
+    {
+      "name": "headless-does-not-establish-habit",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491202000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491201000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [],
+      "similar": []
+    },
+    {
+      "name": "near-lines-and-most-frequent-wording",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before committing changes",
+            "dialogue_text": null,
+            "created_at": 1793491203000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Validate synthetic invoices before final changes",
+            "dialogue_text": null,
+            "created_at": 1793491202000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before committing changes",
+            "dialogue_text": null,
+            "created_at": 1793491201000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoices before the final commit",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [],
+      "similar": [
+        {
+          "text": "Always validate synthetic invoices before committing changes",
+          "variants": 3,
+          "chats": 4,
+          "times": 4,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "links-paths-numbers",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Carefully check synthetic invoices at https://example.test/345 before submission",
+            "dialogue_text": null,
+            "created_at": 1793491202000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Carefully check synthetic invoices in C:\\work\\report999.csv before submission",
+            "dialogue_text": null,
+            "created_at": 1793491201000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Carefully check synthetic invoices in report123.csv before submission",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [],
+      "similar": [
+        {
+          "text": "Carefully check synthetic invoices in report123.csv before submission",
+          "variants": 3,
+          "chats": 3,
+          "times": 3,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "top-ten-and-eight-reference-caps",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-1",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-2",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-2",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-3",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-3",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-4",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-4",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "chat-5",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat-5",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "interactive",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "chat-5:message-0",
+            "chat_id": "chat-5",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491211000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-5:message-0",
+            "chat_id": "chat-5",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491210000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-4:message-0",
+            "chat_id": "chat-4",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491209000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-4:message-0",
+            "chat_id": "chat-4",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491208000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-3:message-0",
+            "chat_id": "chat-3",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491207000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-3:message-0",
+            "chat_id": "chat-3",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491206000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-2:message-0",
+            "chat_id": "chat-2",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491205000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-2:message-0",
+            "chat_id": "chat-2",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491204000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491203000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1:message-0",
+            "chat_id": "chat-1",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491202000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491201000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0:message-0",
+            "chat_id": "chat-0",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Always validate synthetic invoice category 0 carefully\nAlways validate synthetic invoice category 1 carefully\nAlways validate synthetic invoice category 2 carefully\nAlways validate synthetic invoice category 3 carefully\nAlways validate synthetic invoice category 4 carefully\nAlways validate synthetic invoice category 5 carefully\nAlways validate synthetic invoice category 6 carefully\nAlways validate synthetic invoice category 7 carefully\nAlways validate synthetic invoice category 8 carefully\nAlways validate synthetic invoice category 9 carefully\nAlways validate synthetic invoice category 10 carefully\nAlways validate synthetic invoice category 11 carefully\nAlways validate synthetic invoice category 12 carefully\nAlways validate synthetic invoice category 13 carefully\nAlways validate synthetic invoice category 14 carefully",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [
+        {
+          "text": "Always validate synthetic invoice category 0 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 1 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 10 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 11 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 12 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 13 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 14 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 2 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 3 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        },
+        {
+          "text": "Always validate synthetic invoice category 4 carefully",
+          "chats": 12,
+          "times": 12,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        }
+      ],
+      "similar": [
+        {
+          "text": "Always validate synthetic invoice category 0 carefully",
+          "variants": 15,
+          "chats": 12,
+          "times": 180,
+          "messages": [
+            {
+              "source_id": "a",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-0",
+              "message_id": "chat-0:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-1",
+              "message_id": "chat-1:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-2",
+              "message_id": "chat-2:message-0"
+            },
+            {
+              "source_id": "a",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            },
+            {
+              "source_id": "b",
+              "chat_id": "chat-3",
+              "message_id": "chat-3:message-0"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "empty",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [],
+        "messages": [],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "repeated": [],
+      "similar": []
+    }
+  ],
+  "lines": [
+    [
+      "Always validate synthetic invoices before the final commit\r\nALWAYS VALIDATE SYNTHETIC INVOICES BEFORE THE FINAL COMMIT",
+      [
+        [
+          "always validate synthetic invoices before the final commit",
+          "Always validate synthetic invoices before the final commit"
+        ]
+      ]
+    ],
+    [
+      "  Always validate synthetic invoices before the final commitAlways validate synthetic invoices before the final commit Always validate synthetic invoices before the final commit",
+      [
+        [
+          "always validate synthetic invoices before the final commit",
+          "Always validate synthetic invoices before the final commit"
+        ]
+      ]
+    ],
+    [
+      "``` Always validate synthetic invoices before the final commit\n> Always validate synthetic invoices before the final commit\n$ Always validate synthetic invoices before the final commit\n~~~ Always validate synthetic invoices before the final commit",
+      []
+    ],
+    [
+      "tiny\nlong long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long long ",
+      []
+    ],
+    [
+      "Check\u001fthese synthetic invoices carefully",
+      [
+        [
+          "check these synthetic invoices carefully",
+          "Check\u001fthese synthetic invoices carefully"
+        ]
+      ]
+    ]
+  ],
+  "words": [
+    [
+      "Always validate synthetic invoices before the final commit",
+      [
+        "always",
+        "before",
+        "commit",
+        "final",
+        "invoices",
+        "synthetic",
+        "validate"
+      ]
+    ],
+    [
+      "Inspect C:\\work\\report.csv before synthetic invoice validation",
+      [
+        "before",
+        "inspect",
+        "invoice",
+        "synthetic",
+        "validation"
+      ]
+    ],
+    [
+      "Inspect https://example.test/words before synthetic invoice validation",
+      [
+        "before",
+        "inspect",
+        "invoice",
+        "synthetic",
+        "validation"
+      ]
+    ],
+    [
+      "Yes please continue the same next steps",
+      [
+        "continue",
+        "next",
+        "same",
+        "steps",
+        "yes"
+      ]
+    ],
+    [
+      "Customer’s résumé has123invoice file.name",
+      [
+        "customer's",
+        "invoice",
+        "sum"
+      ]
+    ]
+  ]
+}

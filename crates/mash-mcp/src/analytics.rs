@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 mod annotate;
 mod graph;
+mod stored_topics;
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -144,15 +145,13 @@ impl Mash {
 
     #[tool(
         annotations(read_only_hint = true, destructive_hint = false),
-        description = "Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period. For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone, normally the home zone status reports as configuration.home_time_zone, which the dashboard's Your month uses: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale). Mash writes reflections itself in the dashboard; agents only read them. Preview the selected scope first. Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments. BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping. BERTopic, clusters, focus and supplied categories require installed local embeddings. Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches. Controls also set input and label exclusions and supporting-chat/day/project thresholds. Returns measured support, source-linked exclusions, provenance and charts, each its rows with a renderer-neutral visualization hint. No model key or downloads."
+        description = "Read the service-owned dialogue topic hierarchy with request.action=stored_topics and request.selection (inclusive start/exclusive end UTC epoch milliseconds, machines, projects, agents, chats or turns). Returns stable topic IDs, parents, scoped keyword labels and centroids, real member references, measured coverage and current/stale/missing state. Reading never fits another model, downloads or spends. Missing local embeddings include the install instruction; an existing stale hierarchy stays readable. Legacy NMF/LDA/BERTopic and ad-hoc cluster fitting are retired without reinterpreting their defaults; saved historical results keep their methods and labels. Explicit supplied categories remain named analyses. For a reflection use the legacy request.action=reflection with RFC3339 selection.start/end and time_zone: agents read facts and the saved writeup, while Mash writes reflections in the dashboard."
     )]
     async fn analyze_history(
         &self,
-        Parameters(input): Parameters<core::insights::analysis::Query>,
+        Parameters(input): Parameters<stored_topics::Analyze>,
     ) -> CallToolResult {
-        self.execute(Operation::Analytics(core::insights::Request::Analysis(
-            Box::new(input),
-        )))
-        .await
+        self.execute(Operation::Analytics(input.into_request()))
+            .await
     }
 }

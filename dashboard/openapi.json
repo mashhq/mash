@@ -596,13 +596,6 @@
       "Analytics": {
         "additionalProperties": false,
         "properties": {
-          "executable": {
-            "description": "A local runtime: an executable on PATH or an absolute path, invoked\nwithout a shell. Unset, the Mash server's own runtime does the work.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "time_zone": {
             "description": "The IANA time zone Insights counts months, days and hours in, such as\n`Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this\nmachine's own zone is used.",
             "type": [
@@ -4499,6 +4492,7 @@
             "additionalProperties": false,
             "properties": {
               "days": {
+                "default": 30,
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -4509,8 +4503,7 @@
               }
             },
             "required": [
-              "mode",
-              "days"
+              "mode"
             ],
             "type": "object"
           }
@@ -6567,7 +6560,8 @@
                 "$ref": "#/components/schemas/TopicAlgorithm"
               }
             ],
-            "default": "nmf"
+            "default": "nmf",
+            "description": "NMF/LDA and the absent-field NMF default are historical decode vocabulary.\nAttempts to fit them are refused; supplied categories take precedence."
           }
         },
         "type": "object"
@@ -7002,6 +6996,7 @@
             ]
           },
           "collection": {
+            "default": "My reports",
             "type": "string"
           },
           "name": {
@@ -7035,7 +7030,12 @@
             ]
           },
           "refresh": {
-            "$ref": "#/components/schemas/Refresh"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Refresh"
+              }
+            ],
+            "default": "manual"
           },
           "selection": {
             "anyOf": [
@@ -7048,6 +7048,7 @@
             ]
           },
           "show_legend": {
+            "default": true,
             "type": "boolean"
           },
           "sql": {
@@ -7057,15 +7058,12 @@
             ]
           },
           "time_zone": {
+            "default": "UTC",
             "type": "string"
           }
         },
         "required": [
-          "name",
-          "collection",
-          "time_zone",
-          "show_legend",
-          "refresh"
+          "name"
         ],
         "type": "object"
       },
@@ -7764,6 +7762,106 @@
             }
           },
           "sections": {
+            "default": [
+              {
+                "enabled": true,
+                "id": "summary",
+                "kind": "summary",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "numbers",
+                "kind": "numbers",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "topics",
+                "kind": "topics",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "chat_map",
+                "kind": "chat_map",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "priorities",
+                "kind": "priorities",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "observations",
+                "kind": "observations",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "projects",
+                "kind": "projects",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "memories",
+                "kind": "memories",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "leaned_on",
+                "kind": "leaned_on",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "friction",
+                "kind": "friction",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "automations",
+                "kind": "automations",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "questions",
+                "kind": "questions",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "time_pattern",
+                "kind": "time_pattern",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "activity",
+                "kind": "activity",
+                "type": "builtin",
+                "width": "normal"
+              }
+            ],
             "items": {
               "$ref": "#/components/schemas/ReportSection"
             },
@@ -7775,8 +7873,7 @@
         },
         "required": [
           "name",
-          "time_zone",
-          "sections"
+          "time_zone"
         ],
         "type": "object"
       },
@@ -7819,15 +7916,13 @@
             ]
           },
           "reports": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/SavedDocument"
             },
             "type": "array"
           }
         },
-        "required": [
-          "reports"
-        ],
         "type": "object"
       },
       "DurationSource": {
@@ -8727,6 +8822,7 @@
             "type": "string"
           },
           "min_similarity": {
+            "default": 0.35,
             "format": "double",
             "maximum": 1,
             "minimum": 0,
@@ -8734,8 +8830,7 @@
           }
         },
         "required": [
-          "description",
-          "min_similarity"
+          "description"
         ],
         "type": "object"
       },
@@ -15316,6 +15411,7 @@
             "additionalProperties": false,
             "properties": {
               "days": {
+                "default": 7,
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -15326,8 +15422,7 @@
               }
             },
             "required": [
-              "mode",
-              "days"
+              "mode"
             ],
             "type": "object"
           }
@@ -16103,6 +16198,7 @@
             ]
           },
           "reports": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/Saved"
             },
@@ -16137,9 +16233,6 @@
             ]
           }
         },
-        "required": [
-          "reports"
-        ],
         "type": "object"
       },
       "RepositoryShare": {
@@ -17224,6 +17317,7 @@
             "$ref": "#/components/schemas/Definition"
           },
           "format_version": {
+            "default": 2,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17232,6 +17326,7 @@
             "type": "string"
           },
           "needs_refresh": {
+            "default": true,
             "type": "boolean"
           },
           "result": {
@@ -17254,13 +17349,11 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "revision",
           "created_at",
           "updated_at",
-          "definition",
-          "needs_refresh"
+          "definition"
         ],
         "type": "object"
       },
@@ -17274,6 +17367,7 @@
             "$ref": "#/components/schemas/DocumentDefinition"
           },
           "format_version": {
+            "default": 1,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17291,7 +17385,6 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "revision",
           "created_at",
@@ -17303,6 +17396,7 @@
       "SavedQuestion": {
         "properties": {
           "format_version": {
+            "default": 1,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17325,7 +17419,6 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "phrasings",
           "saved_at",
@@ -19291,6 +19384,337 @@
           "component",
           "state",
           "message"
+        ],
+        "type": "object"
+      },
+      "StoredDialogueMember": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "node": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "Earliest selected contributing dialogue message, if dated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_id": {
+            "description": "None means this processed dialogue input was an outlier.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turn_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "source_id",
+          "chat_id",
+          "turn_id",
+          "message_ids",
+          "title"
+        ],
+        "type": "object"
+      },
+      "StoredDialogueTopic": {
+        "additionalProperties": false,
+        "properties": {
+          "centroid": {
+            "description": "Recomputed from selected canonical members, never the global centroid.",
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "chats",
+          "turns",
+          "centroid"
+        ],
+        "type": "object"
+      },
+      "StoredTopicCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "classified_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outlier_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "processed_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selected_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected_turns",
+          "processed_turns",
+          "classified_turns",
+          "outlier_turns"
+        ],
+        "type": "object"
+      },
+      "StoredTopicEmbeddings": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "installed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "state": {
+                "const": "unavailable",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "StoredTopicFreshness": {
+        "enum": [
+          "current",
+          "stale",
+          "missing"
+        ],
+        "type": "string"
+      },
+      "StoredTopicMethods": {
+        "additionalProperties": false,
+        "properties": {
+          "embedding": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grouping": {
+            "description": "Unknown when this binary cannot certify the stored recipe.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keywords": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preparation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StoredTopicsKind": {
+        "enum": [
+          "stored_topics"
+        ],
+        "type": "string"
+      },
+      "StoredTopicsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "selection": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              }
+            ],
+            "default": {
+              "agents": null,
+              "chats": null,
+              "end": null,
+              "exclude_subagents": false,
+              "projects": null,
+              "sources": null,
+              "start": null,
+              "turns": null
+            }
+          }
+        },
+        "type": "object"
+      },
+      "StoredTopicsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/StoredTopicCoverage"
+          },
+          "embeddings": {
+            "$ref": "#/components/schemas/StoredTopicEmbeddings"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/StoredTopicFreshness"
+          },
+          "generation": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredTopicsKind"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDialogueMember"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "$ref": "#/components/schemas/StoredTopicMethods"
+          },
+          "recipe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/QueryScope"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source2"
+            },
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDialogueTopic"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "format_version",
+          "scope",
+          "source_revision",
+          "sources",
+          "generation",
+          "freshness",
+          "embeddings",
+          "methods",
+          "topics",
+          "members",
+          "coverage",
+          "warnings"
         ],
         "type": "object"
       },
@@ -23375,7 +23799,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
+        "summary": "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints."
       }
     },
     "/api/insights/reports": {
@@ -23528,6 +23952,74 @@
           }
         },
         "summary": "The home time zone Your month counts months, days and hours in: [analytics] time_zone in this machine's configuration, else the zone this machine is set to, else UTC."
+      }
+    },
+    "/api/insights/topics": {
+      "post": {
+        "operationId": "postApiInsightsTopics",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoredTopicsQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredTopicsResult"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          },
+          "default": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Failure"
+                }
+              }
+            },
+            "description": "What a failed request answers with, whatever the route."
+          }
+        },
+        "summary": "Read the selected service-owned dialogue topic hierarchy."
       }
     },
     "/api/open-in": {

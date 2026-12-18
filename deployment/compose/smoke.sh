@@ -13,7 +13,6 @@ mkdir -p "$artifact_root"
 run_dir=$(mktemp -d "$artifact_root/smoke.XXXXXXXX")
 project="mash-smoke-$(date +%s)-$$"
 cp "$source_dir/compose.yaml" "$source_dir/compose.build.yaml" "$source_dir/Dockerfile" \
-    "$source_dir/insights.Dockerfile" \
     "$source_dir/entrypoint.sh" \
     "$source_dir/server.toml" "$source_dir/.dockerignore" \
     "$source_dir/postgres-init.sh" "$run_dir/"
@@ -27,11 +26,7 @@ umask 077
     printf 'MASH_NODE_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=0\n'
     printf 'MASH_SERVER_IMAGE=%s\n' "$project"
-    printf 'MASH_INSIGHTS_IMAGE=%s-insights\n' "$project"
-    printf 'MASH_INSIGHTS_SOURCE=%s\n' "$(cd "$source_dir/../../insights" && pwd)"
     printf 'MASH_NOTICES_SOURCE=%s\n' "$(cd "$source_dir/../../crates/mash-server/src/insights/analysis" && pwd)"
-    # The Insights runtime is off unless turned on, as `mash insights install` does.
-    printf 'MASH_INSIGHTS=on\nCOMPOSE_PROFILES=insights\nMASH_INSIGHTS_URL=http://insights:8790\n'
 } > "$run_dir/.env"
 compose=(docker compose --project-name "$project" --project-directory "$run_dir"
     --file "$run_dir/compose.yaml" --file "$run_dir/compose.build.yaml")
@@ -46,8 +41,8 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
-# The first build installs the Insights runtime's numerical libraries.
-"${compose[@]}" up --build --wait --wait-timeout 900 > "$run_dir/startup.log" 2>&1
+# Build the server-only image around the supplied binary.
+"${compose[@]}" up --build --wait --wait-timeout 900 postgres qdrant mash > "$run_dir/startup.log" 2>&1
 address=$("${compose[@]}" port mash 8787)
 code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$address/v1/freshness")
 [[ $code == 401 ]] || { echo "Expected unauthenticated HTTP 401, got $code" >&2; exit 1; }
@@ -87,8 +82,7 @@ assert result["truncated"] is False
 PY
 }
 check_query
-# The server's own Insights runtime draws a chart of a query's result and
-# keeps saved reports, both for a client that has no Python of its own.
+# The server validates a chart hint for a query's result and keeps saved reports.
 runtime() {
     "${compose[@]}" exec -T --env "MASH_PROTOCOL=$protocol" mash sh -ec '
         curl --fail --silent --max-time 120 \

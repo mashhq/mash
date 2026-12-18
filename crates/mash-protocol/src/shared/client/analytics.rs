@@ -71,9 +71,22 @@ pub async fn query(
     .await
 }
 
+/// A bounded read of selected stored topics; never starts model work.
+pub async fn stored_topics(
+    config: &SharedConfig,
+    input: &crate::insights::stored_topics::Query,
+) -> Result<crate::insights::stored_topics::Result, AppError> {
+    receive(
+        request(config, reqwest::Method::POST, Endpoint::StoredTopics)?.json(input),
+        16 * 1024 * 1024,
+        &DATASETS,
+    )
+    .await
+}
+
 /// What a client is told when its Mash server has no Mash Insights runtime
 /// to pass the request to, or that runtime does not answer.
-pub const NO_RUNTIME: &str = "This Mash server has no Mash Insights runtime running. On the computer that runs the server, run `mash insights install`; a service installed from the release bundle turns it on with MASH_INSIGHTS=on in its .env and ./install.sh. Or set [analytics].executable to a local mash-insights";
+const UPGRADE_INSIGHTS: &str = "This server could not run Insights. Upgrade the Mash server to a version with built-in Insights.";
 
 /// The header naming how long the server's runtime may work on a request.
 pub const RUNTIME_TIMEOUT_HEADER: &str = "x-mash-timeout-ms";
@@ -81,7 +94,7 @@ pub const RUNTIME_TIMEOUT_HEADER: &str = "x-mash-timeout-ms";
 pub const RUNTIME_RESPONSE_BYTES: usize = 20 * 1024 * 1024;
 
 /// Sends one encoded runtime request to the Mash server's own Mash Insights
-/// runtime and returns its encoded answer, for a client with no local runtime.
+/// endpoint and returns its encoded answer.
 pub async fn runtime(
     config: &SharedConfig,
     input: Vec<u8>,
@@ -104,13 +117,7 @@ pub async fn runtime(
             .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
         super::window::check(&response)?;
         if response.status() == reqwest::StatusCode::SERVICE_UNAVAILABLE {
-            return Err(AppError::with_action(
-                9,
-                crate::ErrorKind::Configuration,
-                NO_RUNTIME,
-                false,
-                mash_model::Action::InsightsInstall,
-            ));
+            return Err(AppError::configuration(UPGRADE_INSIGHTS));
         }
         if !response.status().is_success() {
             return Err(AppError::shared(

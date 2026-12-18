@@ -115,19 +115,16 @@ async fn serve(
         mutation_capacity: config.max_concurrent_uploads,
         store,
         nodes: roster::Nodes::fixed(identities),
+        topic_changes: Arc::default(),
         live: Some(live.clone()),
         joins: Arc::new(tokio::sync::Semaphore::new(join::CONCURRENT)),
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
         waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
         presence: presence::Presence::default(),
-        insights: match config.insights_url()? {
-            Some(url) => Some(Arc::new(insights::Runtime::new(
-                url,
-                config.insights_token()?,
-            )?)),
-            None => None,
-        },
         insights_capacity: insights::capacity(),
+        insights_reports: config
+            .insights_reports_dir()?
+            .map(|path| Arc::new(path.to_path_buf())),
         #[cfg(test)]
         prepare_pause: None,
         usage,
@@ -144,6 +141,7 @@ async fn serve(
     let watch = roster::spawn_watch(app.clone(), live);
     // Background annotation, for the groups whose configuration opted in.
     let background = crate::annotations::background::spawn(app.clone());
+    let topic_maintenance = crate::topics::maintenance::spawn(app.clone());
     let stopping = app.store.clone();
     let served = axum::serve(listener, router(app))
         .with_graceful_shutdown(async move {
@@ -157,6 +155,7 @@ async fn serve(
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
     watch.abort();
+    topic_maintenance.abort();
     if let Some(background) = background {
         background.abort();
     }

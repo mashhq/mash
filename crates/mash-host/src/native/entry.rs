@@ -95,26 +95,16 @@ async fn own(directory: &Path) -> Result<(), AppError> {
     layout.create().map_err(AppError::io)?;
     // Refused here too: at login the owner starts without `services start`.
     super::database::existing(&layout)?;
-    let insights = super::insights::installed(&layout);
-    let program = insights
-        .as_ref()
-        .map(|installed| installed.program.as_path());
     let search = super::search::Search::from_settings(&settings)?;
     // The node's assistant, which this service sends model requests to.
     let annotation = super::super::annotation::NodeAssistant::configured();
-    let configuration = super::children::server_config(
-        &layout,
-        &settings,
-        insights.is_some(),
-        &search,
-        annotation.as_ref(),
-    )?;
+    let configuration =
+        super::children::server_config(&layout, &settings, &search, annotation.as_ref())?;
     let once = super::search::activation(&layout, &search).map_err(AppError::io)?;
     let plan = super::children::plan(
         &layout,
         &settings,
         &server,
-        program,
         &search,
         &once,
         env!("CARGO_PKG_VERSION"),

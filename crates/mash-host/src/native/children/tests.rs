@@ -1,18 +1,17 @@
 //! The service is described twice: for containers in `deployment/compose`
-//! (`compose.yaml`, `server.toml`, `insights.Dockerfile`) and for the native
+//! (`compose.yaml`, `server.toml`) and for the native
 //! runtime in `children.rs`. These tests read both and fail when one gains,
 //! loses or changes a setting or an environment variable the other does not
 //! have. Each difference that is meant is listed here with its reason; a new
 //! one has to be added to a list, which is the point.
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
+mod reports;
 
 const COMPOSE: &str = include_str!("../../../../../deployment/compose/compose.yaml");
 const SERVER_TOML: &str = include_str!("../../../../../deployment/compose/server.toml");
-const INSIGHTS_IMAGE: &str = include_str!("../../../../../deployment/compose/insights.Dockerfile");
 
-/// A service with the Insights runtime on. `MASH_INSIGHTS_URL` is what a
-/// container service's settings hold then; the native service ignores it.
+/// Historical runtime settings must not schedule Python or enter new configs.
 const SETTINGS: &str = "MASH_RUNTIME=native\nMASH_POSTGRES_PASSWORD=writer-secret\nMASH_ANALYTICS_POSTGRES_PASSWORD=reader-secret\nMASH_QDRANT_KEY=search-secret\nMASH_NODE_TOKEN=machine-secret\nMASH_BIND_ADDRESS=127.0.0.1\nMASH_PORT=8787\nMASH_POSTGRES_PORT=5999\nMASH_QDRANT_PORT=6999\nMASH_QDRANT_GRPC_PORT=7999\nMASH_INSIGHTS_PORT=8999\nMASH_INSIGHTS_TOKEN=runtime-secret\nMASH_INSIGHTS_URL=http://insights:8790\n";
 
 /// Where a container reaches each of the others, and where the native
@@ -84,7 +83,6 @@ fn launches() -> BTreeMap<Child, Launch> {
         &layout,
         SETTINGS,
         Path::new("/opt/mash/mash-server"),
-        Some(Path::new("/opt/insights/bin/mash-insights")),
         &Search::Words,
         &[],
         "9.9.9",
@@ -122,10 +120,7 @@ fn names(map: &BTreeMap<String, String>) -> BTreeSet<&str> {
 fn the_server_gets_the_same_environment_in_containers_and_natively() {
     let compose = environment("mash");
     let native = given(&launches()[&Child::Server]);
-    // Native only: the Insights runtime listens on a loopback port any
-    // local program can reach, so it asks for a token the server holds. In
-    // the stack only the server can reach it, and it asks for none.
-    let native_only = BTreeSet::from(["MASH_INSIGHTS_TOKEN"]);
+    let native_only = BTreeSet::<&str>::new();
     // Containers only: the annotation key, which the native server reads
     // from the node's own variable or Mash's saved copy, and the revision
     // that has Compose recreate the server for a changed server.toml, where
@@ -153,17 +148,16 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
 fn the_server_gets_the_same_settings_in_containers_and_natively() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let compose: toml::Table = SERVER_TOML.parse().unwrap();
-    let native: toml::Table = server_config(&layout, SETTINGS, true, &Search::Words, None)
+    let native: toml::Table = server_config(&layout, SETTINGS, &Search::Words, None)
         .unwrap()
         .parse()
         .unwrap();
-    // Native only: see the token above.
-    let native_only = BTreeSet::from(["insights_token_env"]);
+    let native_only = BTreeSet::<&str>::new();
     // In both, with values that are meant to differ: the container listens
     // on every address of its own network namespace and Compose publishes
     // the port, where the native server binds the saved address itself; and
     // each keeps its data where its runtime gives it room.
-    let differing = BTreeSet::from(["listen", "data_dir"]);
+    let differing = BTreeSet::from(["listen", "data_dir", "insights_reports_dir"]);
     let keys = |table: &toml::Table| -> BTreeSet<String> { table.keys().cloned().collect() };
     let mut expected = keys(&compose);
     expected.extend(native_only.iter().map(|key| (*key).to_owned()));
@@ -179,6 +173,14 @@ fn the_server_gets_the_same_settings_in_containers_and_natively() {
         }
     }
     assert_eq!(native["listen"].as_str(), Some("127.0.0.1:8787"));
+    assert_eq!(
+        native["insights_reports_dir"].as_str(),
+        layout.insights_data().join("reports").to_str()
+    );
+    assert_eq!(
+        compose["insights_reports_dir"].as_str(),
+        Some("/var/lib/mash-insights/reports")
+    );
     // Every variable a setting names is one the server is given.
     let server = given(&launches()[&Child::Server]);
     for (key, value) in &native {
@@ -253,68 +255,6 @@ fn qdrant_and_postgresql_get_what_their_containers_get() {
     assert_eq!(native, &compose | &native_only);
 }
 
-#[test]
-fn the_insights_runtime_gets_what_its_image_sets() {
-    // The image's last `ENV` block and its entry point.
-    let lines: Vec<&str> = INSIGHTS_IMAGE.lines().collect();
-    let start = lines
-        .iter()
-        .rposition(|line| line.starts_with("ENV "))
-        .unwrap();
-    let image: BTreeMap<String, String> = lines[start..]
-        .iter()
-        .take_while(|line| line.starts_with("ENV ") || line.starts_with("    "))
-        .map(|line| {
-            let pair = line
-                .trim_start_matches("ENV ")
-                .trim()
-                .trim_end_matches('\\')
-                .trim();
-            let (name, value) = pair.split_once('=').expect("NAME=value");
-            (name.to_owned(), value.to_owned())
-        })
-        .collect();
-    let launch = &launches()[&Child::Insights];
-    let native = given(launch);
-    // Image only: the container's user has a home of its own; the native
-    // runtime is this user's process.
-    let image_only = BTreeSet::from(["HOME"]);
-    // Native only: the token, as for the server.
-    let native_only = BTreeSet::from(["MASH_INSIGHTS_TOKEN"]);
-    // In both, differing: each keeps numba's cache beside its reports.
-    let differing = BTreeSet::from(["NUMBA_CACHE_DIR"]);
-    let mut expected: BTreeSet<&str> = names(&image).difference(&image_only).copied().collect();
-    expected.extend(&native_only);
-    assert_eq!(names(&native), expected);
-    for (name, value) in &image {
-        if !image_only.contains(name.as_str()) && !differing.contains(name.as_str()) {
-            assert_eq!(&native[name], value, "{name}");
-        }
-    }
-    let entry = lines
-        .iter()
-        .find(|line| line.starts_with("ENTRYPOINT "))
-        .unwrap();
-    let image: Vec<String> = entry
-        .trim_start_matches("ENTRYPOINT [")
-        .trim_end_matches(']')
-        .split(", ")
-        .skip(1)
-        .map(|part| part.trim_matches('"').to_owned())
-        .collect();
-    let native: Vec<String> = launch
-        .arguments
-        .iter()
-        .map(|argument| argument.to_string_lossy().into_owned())
-        .collect();
-    // The same options; the address and the reports directory are each
-    // runtime's own.
-    assert_eq!(image.len(), native.len());
-    assert_eq!((&image[0], &image[2]), (&native[0], &native[2]));
-    assert_eq!(image[1], "0.0.0.0:8790");
-    assert_eq!(native[1], "127.0.0.1:8999");
-}
-
 fn annotating() -> NodeAssistant {
     let assistant: crate::config::Assistant = toml::from_str(
         "base_url = 'https://openrouter.ai/api/v1'\ntoken_env = 'MASH_ASSISTANT_KEY'\nmodel = 'example/model'\nreasoning_effort = 'low'\nannotate = true\n",
@@ -327,8 +267,7 @@ fn annotating() -> NodeAssistant {
 fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let annotating = annotating();
-    let written =
-        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating)).unwrap();
+    let written = server_config(&layout, SETTINGS, &Search::Words, Some(&annotating)).unwrap();
     let parsed: crate::shared::server::configuration::Configuration =
         toml::from_str(&written).unwrap();
     let annotation = parsed.annotation.unwrap();
@@ -347,8 +286,7 @@ fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
     assert!(gateway.group(GROUP).is_some());
     // Without an assistant the service annotates nothing and has no gateway.
     let plain: crate::shared::server::configuration::Configuration =
-        toml::from_str(&server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap())
-            .unwrap();
+        toml::from_str(&server_config(&layout, SETTINGS, &Search::Words, None).unwrap()).unwrap();
     assert!(plain.annotation.is_none() && plain.assistant.is_none());
 }
 
@@ -356,11 +294,10 @@ fn a_node_that_lets_the_service_annotate_names_its_own_assistant_for_it() {
 fn the_server_annotates_alike_in_containers_and_natively() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let annotating = annotating();
-    let native: toml::Table =
-        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating))
-            .unwrap()
-            .parse()
-            .unwrap();
+    let native: toml::Table = server_config(&layout, SETTINGS, &Search::Words, Some(&annotating))
+        .unwrap()
+        .parse()
+        .unwrap();
     let (compose, settings) =
         super::super::super::annotation::compose_files(SERVER_TOML, Some(&annotating));
     let compose: toml::Table = compose.parse().unwrap();
@@ -387,7 +324,7 @@ fn the_server_annotates_alike_in_containers_and_natively() {
     let path = directory.path().join("server.toml");
     std::fs::write(
         &path,
-        server_config(&layout, SETTINGS, true, &Search::Words, None).unwrap(),
+        server_config(&layout, SETTINGS, &Search::Words, None).unwrap(),
     )
     .unwrap();
     assert!(super::super::super::annotation::kept(&path, None));
@@ -397,7 +334,7 @@ fn the_server_annotates_alike_in_containers_and_natively() {
     ));
     std::fs::write(
         &path,
-        server_config(&layout, SETTINGS, true, &Search::Words, Some(&annotating)).unwrap(),
+        server_config(&layout, SETTINGS, &Search::Words, Some(&annotating)).unwrap(),
     )
     .unwrap();
     assert!(super::super::super::annotation::kept(

@@ -9,6 +9,7 @@ pub mod checkout;
 #[cfg(unix)]
 pub mod daemon;
 pub mod durable;
+pub mod insights_ownership;
 pub mod launcher;
 pub mod process;
 pub mod shutdown;

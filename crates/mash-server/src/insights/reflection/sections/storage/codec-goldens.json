@@ -1,0 +1,499 @@
+{
+  "provenance": "original SavedSection.model_validate_json; synthetic fixtures only",
+  "cases": [
+    {
+      "name": "original",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "version-literal-true",
+      "raw": "{\"format_version\":true,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "version-default",
+      "raw": "{\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "version-integral-float",
+      "raw": "{\"format_version\":1.0,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "version-null",
+      "raw": "{\"format_version\":null,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "version-wrong",
+      "raw": "{\"format_version\":2,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "required-nullable-memory-missing",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[]}",
+      "result": null
+    },
+    {
+      "name": "nullable-memory",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "required-records-missing",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "required-records-null",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":null,\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "unknown-top-field",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null,\"unknown\":1}",
+      "result": null
+    },
+    {
+      "name": "unknown-provenance",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\",\"unknown\":1},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "unknown-draft",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\",\"unknown\":1},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "provenance-array",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":[{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"revision-1\",{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"2026-12-02T10:00:00Z\"],\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "period-array",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":[\"2026-11-01T00:00:00-04:00\",\"2026-12-01T00:00:00-05:00\",\"America/New_York\"],\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "draft-array",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":[\"summary\",\"Your work\",\"You focused.\"],\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "chat-array",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[[\"s-desk\",\"web\"],{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "generator-defaults",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": null
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "other-stored-writer",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"agent\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "agent",
+            "agent": null,
+            "model": null
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "time-pattern-required-missing",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"time_pattern\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "time-pattern-null-icon-default",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"time_pattern\",\"time_pattern\":null},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "time_pattern",
+          "time_pattern": null,
+          "time_pattern_icon": null
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "time-pattern-unknown-icon",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"time_pattern\",\"time_pattern\":\"Late nights\",\"time_pattern_icon\":\"future-icon\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "time_pattern",
+          "time_pattern": "Late nights",
+          "time_pattern_icon": "future-icon"
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    },
+    {
+      "name": "non-written-kind",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"numbers\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": null
+    },
+    {
+      "name": "automation-count-defaults",
+      "raw": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"automations\",\"automations\":[{\"based_on\":{\"kind\":\"instruction\",\"n\":1},\"instruction\":\"Format before committing\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-desk\",\"chat_id\":\"fmt1\",\"message_id\":\"fmt1-m0\",\"quote\":\"formatter\"}],\"automation\":{\"kind\":\"hook\",\"title\":\"Format on commit\",\"detail\":\"A pre-commit hook runs the formatter.\",\"draft\":\"#!/bin/sh\\njust fmt\\n\"}}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "result": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "automations",
+          "automations": [
+            {
+              "based_on": {
+                "kind": "instruction",
+                "n": 1
+              },
+              "instruction": "Format before committing",
+              "icon": null,
+              "times": 0,
+              "chats": 0,
+              "evidence": [
+                {
+                  "source_id": "s-desk",
+                  "chat_id": "fmt1",
+                  "message_id": "fmt1-m0",
+                  "quote": "formatter"
+                }
+              ],
+              "automation": {
+                "kind": "hook",
+                "title": "Format on commit",
+                "detail": "A pre-commit hook runs the formatter.",
+                "draft": "#!/bin/sh\njust fmt\n"
+              }
+            }
+          ]
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      }
+    }
+  ]
+}

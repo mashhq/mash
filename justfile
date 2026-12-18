@@ -339,20 +339,6 @@ css-budget *args:
 file-lines *args:
     python3 tools/check_file_lines.py "$@"
 
-# Install this checkout's optional Mash Insights runtime using uv
-[group('develop')]
-analytics-install:
-    uv tool install --force ./insights
-
-# Check the complete Mash Insights Python SDK and analytical response handling
-[group('test')]
-analytics-check:
-    uv sync --project insights --frozen --all-extras
-    uv run --project insights ruff check insights
-    uv run --project insights ruff format --check insights
-    uv run --project insights ty check insights
-    {{ DEV_RUN }} uv run --project insights pytest insights/tests
-
 # Check the independent exporter and its Rust-generated inbox schema
 [group('test')]
 exporter-check:
@@ -387,8 +373,8 @@ protocol-tools:
 
 # The native service end to end in a throwaway home, with the real programs:
 # builds `mash` and `mash-server`, then starts, indexes made-up chats,
-# searches, kills and restarts, installs the Insights runtime and uninstalls.
-# Downloads about 140 MB (PostgreSQL, Qdrant) and 230 MB (uv, Python, wheels)
+# searches, kills and restarts, uses built-in Insights, and uninstalls.
+# Downloads about 140 MB (PostgreSQL and Qdrant)
 # on every run, so it is not part of CI or `validate-dev`.
 [group('quality')]
 native-check work='':

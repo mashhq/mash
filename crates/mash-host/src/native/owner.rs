@@ -301,6 +301,18 @@ fn answers(port: u16) -> bool {
 /// and the data this owner's programs need. One counts as left over only
 /// when the process the last owner recorded is alive and its port answers.
 async fn stop_leftovers(plan: &Plan, previous: Option<&State>) -> Result<(), AppError> {
+    // The retired program has no launch description anymore. A recorded PID
+    // could have been reused, so never guess which process to signal. Refuse
+    // even without an answering port: the old writer may still be draining.
+    if let Some(pid) = previous
+        .and_then(|state| state.child(Child::Insights))
+        .and_then(|entry| entry.pid)
+        .filter(|pid| daemon::alive(*pid))
+    {
+        return Err(AppError::shared(format!(
+            "An earlier Insights writer is still recorded as process {pid}. Stop the earlier service and verify that writer has exited, then retry. No replacement was started and its saved reports were left untouched."
+        )));
+    }
     for launch in plan.launches.iter().rev() {
         let recorded = if launch.child == Child::Postgres {
             // PostgreSQL records itself in its data directory.

@@ -1,6 +1,6 @@
 use super::*;
 
-fn decoded(body: Bytes) -> Answer {
+fn decoded(body: &[u8]) -> Answer {
     let cancelled = std::sync::atomic::AtomicBool::new(false);
     decode(
         body,
@@ -56,25 +56,19 @@ async fn insights_blocking_work_keeps_capacity_after_deadline_and_cancellation()
 }
 
 #[test]
-fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed() {
-    let raw = br#" { "operation" : "analysis", "opaque": [1, {"name":"value"}] } "#;
-    let Answer::Forward(bytes) = decoded(Bytes::from_static(raw)) else {
-        panic!("forwarded")
-    };
-    assert_eq!(&bytes[..], raw);
-    let escaped = br#"{"operation":"anal\u0079sis","opaque":1}"#;
-    let Answer::Forward(bytes) = decoded(Bytes::from_static(escaped)) else {
-        panic!("escaped operation is still forwarded")
-    };
-    assert_eq!(&bytes[..], escaped);
+fn insights_discriminator_refuses_unknown_and_malformed_requests() {
     for raw in [
         "{",
         "{}",
         "null",
+        r#"{"operation":"schema"}"#,
+        r#"{"operation":"unrecognized"}"#,
+        r#"{"operation":"anal\u0079sis","opaque":1}"#,
+        r#"{"operation":"analysis","request":{"action":"unrecognized"}}"#,
         r#"{"operation":17}"#,
         r#"{"operation":"chart","operation":"other"}"#,
     ] {
-        let Answer::Complete(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
+        let Answer::Complete(bytes) = decoded(raw.as_bytes()) else {
             panic!("refused")
         };
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -84,25 +78,36 @@ fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed
 
 #[test]
 fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() {
-    for raw in [
-        r#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#,
-        r#"{"operation":"analysis","request":{"action":"clu\u0073ters"},"opaque":1}"#,
-    ] {
-        let Answer::Forward(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
-            panic!("forwarded valid tag");
-        };
-        assert_eq!(&bytes[..], raw.as_bytes());
-    }
+    // Escaping cannot bypass the native reflection validator. This tag is
+    // valid, but its old opaque payload is not a reflection request.
+    let escaped = br#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#;
+    let Answer::Complete(bytes) = decoded(escaped) else {
+        panic!("native reflection validates the body after unescaping its tag");
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_request");
+    let escaped = br#"{"operation":"analysis","request":{"action":"clu\u0073ters"},"opaque":1}"#;
+    let Answer::Complete(bytes) = decoded(escaped) else {
+        panic!("retired cluster fitting validates and refuses its envelope")
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_request");
     let escaped = br#"{"operation":"analysis","request":{"action":"top\u0069cs"}}"#;
-    let Answer::Prepare(input) = decoded(Bytes::from_static(escaped)) else {
-        panic!("escaped topics reach canonical execution")
+    let Answer::Complete(bytes) = decoded(escaped) else {
+        panic!("escaped retired topics are refused before execution")
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_options");
+    let escaped = br#"{"operation":"analysis","request":{"action":"prepa\u0072e"}}"#;
+    let Answer::Prepare(input) = decoded(escaped) else {
+        panic!("escaped prepare reaches canonical execution")
     };
     assert_eq!(
         input.options.action,
-        mash_protocol::insights::analysis::Action::Topics
+        mash_protocol::insights::analysis::Action::Prepare
     );
     let unknown = br#"{"operation":"analysis","request":{"action":"top\u0069cs"},"opaque":1}"#;
-    let Answer::Complete(bytes) = decoded(Bytes::from_static(unknown)) else {
+    let Answer::Complete(bytes) = decoded(unknown) else {
         panic!("canonical execution refuses unknown fields")
     };
     let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -114,7 +119,7 @@ fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() 
         } else {
             format!(r#"{{"operation":"analysis","request":{{"action":"{huge}"}}}}"#)
         };
-        let Answer::Complete(bytes) = decoded(Bytes::from(body)) else {
+        let Answer::Complete(bytes) = decoded(body.as_bytes()) else {
             panic!("bounded invalid tag");
         };
         let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();

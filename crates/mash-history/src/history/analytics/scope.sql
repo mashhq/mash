@@ -222,21 +222,94 @@ WITH mash_query_nodes AS MATERIALIZED (
            s.node_id AS node
     FROM mash_analytics_v1.chat_summaries s JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(s.source_id,s.chat_id)
+), mash_query_topic_chat_keys AS MATERIALIZED (
+    -- Resolve the authorized chat selection once before probing each turn.
+    -- Keep only keys; message text and vectors stay in their restricted views.
+    SELECT source_id,id FROM mash_query_data_chats
+), mash_query_dialogue_inputs AS NOT MATERIALIZED (
+    -- A turn is indivisible topic evidence. A narrower time/message scope
+    -- includes it only when every contributing dialogue message is selected;
+    -- it never borrows terms or a vector from excluded messages of that turn.
+    SELECT d.* FROM mash_analytics_v1.topic_dialogue d
+    JOIN mash_query_topic_chat_keys c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
+    WHERE NOT EXISTS(SELECT 1 FROM unnest(d.message_ids) AS contributing(message_id)
+        WHERE NOT EXISTS(SELECT 1 FROM mash_query_selected_messages m
+            WHERE(m.node_id,m.chat_id,m.id)=(d.node_id,d.chat_id,contributing.message_id)
+              AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR m.role='user')
+            -- Preserve a first-match identity probe. Flattening this EXISTS
+            -- can scan a chat's messages and test the ID only after the join.
+            OFFSET 0))
+), mash_query_dialogue_keys AS MATERIALIZED (
+    -- Evaluate the complete-turn selection once. Inlining this authorized
+    -- selection into the ancestor join repeats its message/chat probes for
+    -- every member. Keep only keys here, not another copy of terms/vectors.
+    SELECT node_id,chat_id,turn_id FROM mash_query_dialogue_inputs
+), mash_query_topic_members AS MATERIALIZED (
+    SELECT d.node_id,d.source_id,d.chat_id,d.turn_id,d.message_ids,d.topic_id,
+           d.terms,d.ancestor_id,d.level,d.parent_id
+    FROM mash_query_dialogue_keys selected
+    CROSS JOIN LATERAL (
+        -- Bind this complete turn's identity inside the restricted view
+        -- before expanding its ancestors. Flattening the lookup can compare
+        -- every authorized member with every selected key instead.
+        SELECT member.* FROM mash_analytics_v1.dialogue_topic_members member
+        WHERE(member.node_id,member.chat_id,member.turn_id)=
+             (selected.node_id,selected.chat_id,selected.turn_id)
+        OFFSET 0
+    ) d
+), mash_query_topic_labels AS MATERIALIZED (
+    SELECT ancestor_id AS topic_id,string_agg(word,' · ' ORDER BY score DESC,word) AS title
+    FROM (
+        SELECT topic_id,word,score,row_number() OVER(PARTITION BY topic_id ORDER BY score DESC,word) AS rank
+        FROM (
+            SELECT topic_id,word,frequency/total * ln(1.0+average/all_frequency) AS score
+            FROM (
+                SELECT topic_id,word,frequency,
+                       sum(frequency) OVER(PARTITION BY topic_id) AS total,
+                       sum(frequency) OVER(PARTITION BY word) AS all_frequency,
+                       sum(frequency) OVER()/greatest(1,(SELECT count(DISTINCT ancestor_id) FROM mash_query_topic_members)) AS average
+                FROM (SELECT d.ancestor_id AS topic_id,word,count(*)::numeric AS frequency
+                      FROM mash_query_topic_members d CROSS JOIN LATERAL unnest(d.terms) word
+                      GROUP BY d.ancestor_id,word) counts
+            ) frequencies
+        ) scores
+    ) ranked JOIN (SELECT DISTINCT ancestor_id FROM mash_query_topic_members) ids ON ids.ancestor_id=ranked.topic_id
+    WHERE rank<=3 GROUP BY ancestor_id
 ), mash_query_data_topic_phrases AS NOT MATERIALIZED (
     SELECT p.source_id,p.chat_id,p.phrase,p.topic_id,p.similarity,p.added_at,p.node_id AS node
     FROM mash_analytics_v1.topic_phrases p JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(p.source_id,p.chat_id)
 ), mash_query_data_chat_topics AS NOT MATERIALIZED (
-    SELECT t.source_id,t.chat_id,t.level,t.topic_id,t.title,t.parent_id,t.top,t.phrases,
-           t.node_id AS node
+    SELECT d.source_id,d.chat_id,d.level,d.ancestor_id AS topic_id,l.title,d.parent_id,
+           (d.parent_id IS NULL) AS top,count(*) AS phrases,d.node_id AS node
+    FROM mash_query_topic_members d LEFT JOIN mash_query_topic_labels l ON l.topic_id=d.ancestor_id
+    GROUP BY d.source_id,d.chat_id,d.level,d.ancestor_id,l.title,d.parent_id,d.node_id
+    UNION ALL
+    SELECT t.source_id,t.chat_id,t.level,t.topic_id,
+           CASE WHEN raw.name_complete AND NOT EXISTS(SELECT 1 FROM unnest(raw.named_from) k
+                WHERE NOT EXISTS(SELECT 1 FROM mash_query_data_chats selected
+                    WHERE(selected.node,selected.id)=(split_part(k,chr(31),1),substr(k,strpos(k,chr(31))+1)))) THEN t.title END,
+           t.parent_id,t.top,t.phrases,t.node_id AS node
     FROM mash_analytics_v1.chat_topics t JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(t.source_id,t.chat_id)
+    JOIN mash_analytics_v1.topic_metadata raw ON raw.topic_id=t.topic_id
+    WHERE NOT raw.dialogue
 ), mash_query_data_topics AS NOT MATERIALIZED (
     -- The topics of the selected chats, counted over them alone.
-    SELECT t.topic_id,t.level,t.parent_id,t.title,t.description,t.top,s.chats,s.phrases,t.written_at
+    SELECT t.topic_id,t.level,t.parent_id,
+           CASE WHEN raw.dialogue THEN l.title
+                WHEN safe.named THEN t.title END AS title,
+           CASE WHEN raw.dialogue THEN 'Dialogue about '||l.title||'.'
+                WHEN safe.named THEN t.description END AS description,
+           t.top,s.chats,s.phrases,t.written_at
     FROM mash_analytics_v1.topics t
     JOIN (SELECT topic_id,count(*) AS chats,sum(phrases)::bigint AS phrases
           FROM mash_query_data_chat_topics GROUP BY topic_id) s USING (topic_id)
+    JOIN mash_analytics_v1.topic_metadata raw USING(topic_id)
+    LEFT JOIN mash_query_topic_labels l USING(topic_id)
+    CROSS JOIN LATERAL(SELECT raw.name_complete AND NOT EXISTS(SELECT 1 FROM unnest(raw.named_from) k
+        WHERE NOT EXISTS(SELECT 1 FROM mash_query_data_chats selected
+            WHERE(selected.node,selected.id)=(split_part(k,chr(31),1),substr(k,strpos(k,chr(31))+1)))) AS named) safe
 ), mash_query_data_subject_mentions AS NOT MATERIALIZED (
     SELECT p.source_id,p.chat_id,p.variant,p.subject_id,p.subject,p.similarity,p.added_at,
            p.node_id AS node
@@ -325,13 +398,18 @@ WITH mash_query_nodes AS MATERIALIZED (
     GROUP BY r.node,r.source_id,r.chat_id,r.kind,
              CASE WHEN r.kind IN ('commit','file') THEN coalesce(r.repository,'') ELSE '' END,r.key
     UNION ALL
+    SELECT 'in_topic',NULL,'chat',p.node_id,p.chat_id,'topic','',p.topic_id,
+           p.source_id,p.chat_id,min(p.message_ids[1]),NULL::timestamptz,p.node_id
+    FROM mash_query_topic_members p WHERE p.level=0
+    GROUP BY p.node_id,p.source_id,p.chat_id,p.topic_id
+    UNION ALL
     SELECT 'in_topic',min(p.phrase),'chat',p.node,p.chat_id,'topic','',p.topic_id,
            p.source_id,p.chat_id,min(f.message_id),min(p.added_at),p.node
     FROM mash_query_data_topic_phrases p
     LEFT JOIN mash_query_data_annotation_facts f
       ON (f.source_id,f.chat_id,f.subject)=(p.source_id,p.chat_id,p.phrase)
      AND f.facet='topic' AND f.latest
-    WHERE p.topic_id IS NOT NULL
+    WHERE p.topic_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM mash_analytics_v1.topic_metadata t WHERE t.topic_id=p.topic_id AND t.dialogue)
     GROUP BY p.node,p.source_id,p.chat_id,p.topic_id
     UNION ALL
     SELECT 'within',NULL,'topic','',t.topic_id,'topic','',t.parent_id,

@@ -5,8 +5,64 @@ use mash_protocol::insights::{
     analysis_result::Result as AnalysisResult,
 };
 
-pub(super) fn application(fixture: &crate::test_support::Service) -> App {
-    let mut application = app(None);
+fn chat(index: usize, content: &str) -> mash_ingest::Chat {
+    mash_ingest::Chat {
+        id: format!("native-topic-{index}"),
+        provider: mash_model::provider::Provider::Codex,
+        source: mash_ingest::SourceIdentity::file(format!("native-topic-fixture-{index}")),
+        claude_lineage: None,
+        origin: mash_ingest::subagent::Origin::default(),
+        title_origin: None,
+        timestamp_origins: None,
+        project: None,
+        repository: None,
+        title: Some(format!("Synthetic topic {index}")),
+        created_at: None,
+        updated_at: None,
+        messages: vec![mash_ingest::NormalizedMessage {
+            source: None,
+            id: format!("native-topic-prompt-{index}"),
+            ordinal: 0,
+            context: mash_model::message_context::MessageContext::Root,
+            role: mash_model::role::Role::User,
+            content: content.into(),
+            dialogue_text: None,
+            created_at: Some(1_700_000_000_000),
+            attachments: Vec::new(),
+            tools: mash_model::tools::Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
+        }]
+        .into(),
+    }
+}
+
+async fn legacy_dataset(server: &Served, protocol: u32) -> Option<serde_json::Value> {
+    if protocol != mash_model::service_protocol::OLDEST_CLIENT {
+        return None;
+    }
+    Some(
+        client()
+            .post(server.url.replace("/runtime", "/source"))
+            .bearer_auth("fixture-token")
+            .header(
+                mash_model::service_protocol::PROTOCOL_HEADER,
+                protocol.to_string(),
+            )
+            .timeout(Duration::from_secs(30))
+            .json(&serde_json::json!({"nodes":null,"selection":null}))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<serde_json::Value>()
+            .await
+            .unwrap(),
+    )
+}
+
+fn application(fixture: &crate::test_support::Service) -> App {
+    let mut application = app();
     application.store = fixture.store.clone();
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
         blake3::hash(b"fixture-token"),
@@ -15,7 +71,7 @@ pub(super) fn application(fixture: &crate::test_support::Service) -> App {
     application
 }
 
-pub(super) async fn seeded() -> (tempfile::TempDir, crate::test_support::Service) {
+async fn seeded() -> (tempfile::TempDir, crate::test_support::Service) {
     let directory = tempfile::tempdir().unwrap();
     let fixture = crate::test_support::Service::start(directory.path()).await;
     for (index, content) in [
@@ -27,12 +83,12 @@ pub(super) async fn seeded() -> (tempfile::TempDir, crate::test_support::Service
     .into_iter()
     .enumerate()
     {
-        fixture.seed(&topics::chat(index, content)).await;
+        fixture.seed(&chat(index, content)).await;
     }
     (directory, fixture)
 }
 
-pub(super) async fn bytes(server: &Served, protocol: u32, body: &serde_json::Value) -> Vec<u8> {
+async fn bytes(server: &Served, protocol: u32, body: &serde_json::Value) -> Vec<u8> {
     let response = client()
         .post(&server.url)
         .bearer_auth("fixture-token")
@@ -62,7 +118,7 @@ async fn request(server: &Served, protocol: u32, focused: bool) -> serde_json::V
         body["request"]["controls"]["focus"] =
             serde_json::json!({"description":"orchard","min_similarity":0.9});
     }
-    if let Some(dataset) = topics::legacy_dataset(server, protocol).await {
+    if let Some(dataset) = legacy_dataset(server, protocol).await {
         body["dataset"] = dataset;
     }
     let prepared: AnalysisResult =

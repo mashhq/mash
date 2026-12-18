@@ -144,7 +144,7 @@ async fn analytics_explicit_prepare_sends_selectors_then_checks_same_nodes_revis
 }
 
 #[tokio::test]
-async fn analytics_runtime_without_a_local_executable_asks_the_service() {
+async fn analytics_runtime_asks_the_authenticated_service() {
     type Seen = Arc<Mutex<Vec<(String, String, Value)>>>;
     async fn runtime_route(
         State(seen): State<Seen>,
@@ -161,7 +161,6 @@ async fn analytics_runtime_without_a_local_executable_asks_the_service() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let directory = tempfile::tempdir().unwrap();
     let configuration = service(directory.path(), listener.local_addr().unwrap());
-    assert_eq!(configuration.analytics.executable, None);
     let app = Router::new()
         .route("/v1/analytics/runtime", post(runtime_route))
         .with_state(seen.clone());
@@ -190,7 +189,7 @@ async fn analytics_runtime_without_a_local_executable_asks_the_service() {
 }
 
 #[tokio::test]
-async fn analytics_service_without_a_runtime_says_how_to_get_one() {
+async fn analytics_legacy_service_unavailable_recommends_a_server_upgrade() {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let directory = tempfile::tempdir().unwrap();
     let configuration = service(directory.path(), listener.local_addr().unwrap());
@@ -209,12 +208,8 @@ async fn analytics_service_without_a_runtime_says_how_to_get_one() {
     .await
     .unwrap_err();
     assert_eq!(error.error.kind, crate::ErrorKind::Configuration);
-    assert!(error.error.message.contains("mash insights install"));
-    assert_eq!(
-        error.error.recommended_action,
-        Some(mash_model::Action::InsightsInstall)
-    );
-    assert!(error.error.message.contains("[analytics].executable"));
+    assert!(error.error.message.contains("Upgrade the Mash server"));
+    assert_eq!(error.error.recommended_action, None);
     server.abort();
 }
 

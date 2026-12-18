@@ -149,14 +149,10 @@ async fn run_candidate(
         ));
     }
     let search = Search::from_settings(&settings)?;
-    let insights = super::insights::installed(&layout);
     let plan = children::plan(
         &layout,
         &settings,
         candidate,
-        insights
-            .as_ref()
-            .map(|installed| installed.program.as_path()),
         &search,
         &[],
         env!("CARGO_PKG_VERSION"),

@@ -13,12 +13,30 @@ pub(super) async fn run(
     query: Query,
 ) -> std::result::Result<Result, AppError> {
     validate(&query.request)?;
+    if query
+        .request
+        .controls
+        .uses_retired_topic_model(query.request.action)
+    {
+        return Err(AppError::usage(
+            "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+        ));
+    }
     if query.request.action.reflects() {
         return super::reflection::run(configuration, query)
             .await
             .map(|reflection| Result::ReflectionResult(Box::new(reflection)));
     }
-    if query.request.action == Action::Prepare && configuration.analytics.executable.is_none() {
+    if query
+        .request
+        .controls
+        .uses_retired_catalog_fit(query.request.action)
+    {
+        return Err(AppError::schema(
+            "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy with analyze_history request.action=stored_topics, or open Themes. Existing saved results keep their original methods and labels.",
+        ));
+    }
+    if query.request.action == Action::Prepare {
         let nodes = query.nodes.clone();
         let result = runtime::prepare(configuration, query).await?;
         let Result::Prepare {
@@ -60,6 +78,11 @@ pub(super) async fn prepare_embeddings(
     dataset: &crate::analytics::Dataset,
     options: &Options,
 ) -> std::result::Result<Option<embeddings::Batch>, AppError> {
+    if options.controls.uses_retired_topic_model(options.action) {
+        return Err(AppError::usage(
+            "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+        ));
+    }
     if !options.controls.requires_embeddings(options.action) {
         return Ok(None);
     }

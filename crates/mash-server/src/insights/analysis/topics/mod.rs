@@ -1,16 +1,11 @@
-//! Genuine NMF numerical pipeline, pending the authorized service dispatcher.
-//! The supplied-factor kernel is private; it is not an alternate public analysis API.
-mod decompose;
-pub(super) mod discover;
-mod initialize;
-mod lda;
+//! Shared bounded analytical work and Unicode handling, also used by reflection.
+//! Keep this original module path while its active consumers share these types.
+#[path = "../csr.rs"]
+mod csr;
 #[path = "../matrix.rs"]
 pub(super) mod matrix;
-mod nmf;
-mod random;
 #[path = "../stopwords.rs"]
 mod stopwords;
-mod support;
 pub(crate) mod unicode;
 #[path = "../vocabulary.rs"]
 pub(super) mod vocabulary;

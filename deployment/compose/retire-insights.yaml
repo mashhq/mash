@@ -1,0 +1,13 @@
+# Maintenance only: new bundles overwrite the old Compose definition before
+# install.sh runs. Retain the old service identity solely for stop/rm, so an
+# existing Python writer cannot race the report-volume ownership handoff.
+# Never use this overlay for up, pull, start or the ordinary service stack.
+services:
+  insights:
+    profiles: [maintenance]
+    image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
+    network_mode: none
+    entrypoint: ['false']
+    mem_limit: 16m
+    cpus: 1
+    pids_limit: 8

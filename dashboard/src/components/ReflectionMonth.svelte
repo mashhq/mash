@@ -1,10 +1,8 @@
 <script lang="ts">
 import { createQuery, useQueryClient } from "@tanstack/svelte-query";
-import { MashError } from "../lib/api";
 import { assistantOptions } from "../lib/assistant";
 import { onChange } from "../lib/live";
 import { stableRead } from "../lib/queries";
-import { factsOptions } from "../lib/reflectionFacts";
 import { defaultPeriod, type Period, periodChoices } from "../lib/reflectionPeriod";
 import {
   isWritten,
@@ -16,7 +14,6 @@ import {
 import { dayOf } from "../lib/zoneDays";
 import QueryError from "./QueryError.svelte";
 import ReflectionPeriod from "./ReflectionPeriod.svelte";
-import ReflectionView from "./ReflectionView.svelte";
 import ReportEditor from "./ReportEditor.svelte";
 import ReportReader from "./ReportReader.svelte";
 import Skeleton from "./Skeleton.svelte";
@@ -48,12 +45,6 @@ const writing = createQuery(() => ({
   refetchInterval: (query): number | false =>
     query.state.data?.state === "writing" ? 2000 : false,
 }));
-const runtimeMissing = $derived(
-  report.error instanceof MashError && report.error.recommendedAction === "insights install"
-    ? report.error.detail
-    : "",
-);
-const facts = createQuery(() => factsOptions(period, runtimeMissing !== ""));
 const mashy = $derived(assistant.data?.enabled === true);
 let refused = $state("");
 let editing = $state(false);
@@ -110,25 +101,20 @@ function saved(saved: SavedDocument) {
 }
 </script>
 
-{#if runtimeMissing}
-  <ReflectionView {period} {choices} reflection={null} facts={facts.data ?? null} {runtimeMissing} mashy={false} refreshing={facts.isFetching} onperiod={choose} onwrite={() => undefined} onrefresh={() => void facts.refetch()} />
-  <QueryError title="Could not count this month" query={facts} />
-{:else}
-  <div class="month-report">
-    <header class="toolbar"><ReflectionPeriod {choices} value={period} onchange={choose} /><button class="btn" type="button" disabled={report.isFetching} onclick={() => void report.refetch()}>Refresh evidence</button>{#if report.data}<button class="btn" type="button" onclick={() => editing = !editing}>{editing ? "Close setup" : "Customize report"}</button>{/if}</header>
-    {#if refused}<p role="alert">{refused}</p><button class="btn" type="button" onclick={() => void writing.refetch()}>Check writing status</button>{/if}
-    {#if writing.data?.state === "writing"}<p role="status">Writing your month… Each section will appear as it finishes.</p>{/if}
-    {#if writing.data?.state === "failed" && report.data?.data.sections.some(section => isWritten(section.kind) && section.result === null)}<p role="alert">{writing.data.reason}</p>{/if}
-    <QueryError title="Could not read your month" query={report} />
-    <QueryError title="Could not check monthly writing" query={writing} />
-    {#if report.data}
-      <div class="workspace" class:editing>
-        {#if editing}<aside aria-label="Report setup">{#key identity}<ReportEditor initial={report.data.prepared.report.definition} {timeZone} onsave={saved} oncancel={() => editing = false} />{/key}</aside>{/if}
-        <div class="reading"><ReportReader page={report.data} {mashy} oncomplete={() => void report.refetch()} /></div>
-      </div>
-    {:else if report.isPending}<Skeleton rows={5} />{/if}
-  </div>
-{/if}
+<div class="month-report">
+  <header class="toolbar"><ReflectionPeriod {choices} value={period} onchange={choose} /><button class="btn" type="button" disabled={report.isFetching} onclick={() => void report.refetch()}>Refresh evidence</button>{#if report.data}<button class="btn" type="button" onclick={() => editing = !editing}>{editing ? "Close setup" : "Customize report"}</button>{/if}</header>
+  {#if refused}<p role="alert">{refused}</p><button class="btn" type="button" onclick={() => void writing.refetch()}>Check writing status</button>{/if}
+  {#if writing.data?.state === "writing"}<p role="status">Writing your month… Each section will appear as it finishes.</p>{/if}
+  {#if writing.data?.state === "failed" && report.data?.data.sections.some(section => isWritten(section.kind) && section.result === null)}<p role="alert">{writing.data.reason}</p>{/if}
+  <QueryError title="Could not read your month" query={report} />
+  <QueryError title="Could not check monthly writing" query={writing} />
+  {#if report.data}
+    <div class="workspace" class:editing>
+      {#if editing}<aside aria-label="Report setup">{#key identity}<ReportEditor initial={report.data.prepared.report.definition} {timeZone} onsave={saved} oncancel={() => editing = false} />{/key}</aside>{/if}
+      <div class="reading"><ReportReader page={report.data} {mashy} oncomplete={() => void report.refetch()} /></div>
+    </div>
+  {:else if report.isPending}<Skeleton rows={5} />{/if}
+</div>
 
 <style>
   .month-report, .workspace { display: grid; gap: 24px; min-width: 0; }

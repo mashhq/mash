@@ -5,10 +5,8 @@ import {
   reflectionCurrent,
   reflectionNone,
   reflectionPeriod,
-  reflectionSqlFacts,
   reflectionStale,
   reflectionWriting,
-  runtimeMissingMessage,
 } from "../stories/reflectionFixtures";
 import ReflectionView from "./ReflectionView.svelte";
 
@@ -37,5 +35,3 @@ const { Story } = defineMeta({
 <Story name="Not written" args={{ reflection: reflectionNone, mashy: false }} />
 <Story name="Not written phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} args={{ reflection: reflectionNone }} />
 <Story name="Stale" args={{ reflection: reflectionStale, mashy: true }} />
-<Story name="Without the runtime" args={{ reflection: null, facts: reflectionSqlFacts, runtimeMissing: runtimeMissingMessage }} />
-<Story name="Without the runtime phone" tags={["phone"]} globals={{ viewport: { value: "phone" } }} args={{ reflection: null, facts: reflectionSqlFacts, runtimeMissing: runtimeMissingMessage }} />

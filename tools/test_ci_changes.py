@@ -34,15 +34,8 @@ class AreaTests(unittest.TestCase):
         # The binary embeds the user guides, so they are Rust's as well as the website's.
         self.assertEqual(answer("docs/search.md", "README.md"), {"rust", "docs"})
 
-    def test_insights_changes_run_the_tooling_job(self):
-        for path in (
-            "insights/src/mash/insights/engine.py",
-            "insights/tests/test_engine.py",
-            "insights/pyproject.toml",
-            "insights/uv.lock",
-        ):
-            with self.subTest(path=path):
-                self.assertIn("rust", answer(path))
+    def test_legacy_insights_reports_run_the_rust_tests(self):
+        self.assertEqual(answer("fixtures/insights/legacy_python_nmf_report.json"), {"rust"})
 
     def test_the_development_notes_run_only_the_website_checks(self):
         self.assertEqual(answer("docs/internal/development.md", "docs/internal/README.md"), {"docs"})

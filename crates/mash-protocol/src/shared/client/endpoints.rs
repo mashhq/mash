@@ -48,6 +48,7 @@ pub enum Endpoint {
     AnalyticsCatalog,
     AnalyticsSchema,
     AnalyticsQuery,
+    StoredTopics,
     AnalyticsRuntime,
     AnalyticsBuilderCatalog,
     AnalyticsBuilderInspect,
@@ -123,6 +124,7 @@ impl Endpoint {
             Self::AnalyticsCatalog => "analytics/catalog",
             Self::AnalyticsSchema => "analytics/schema",
             Self::AnalyticsQuery => "analytics/query",
+            Self::StoredTopics => "analytics/topics",
             Self::AnalyticsRuntime => "analytics/runtime",
             Self::AnalyticsBuilderCatalog => "analytics/builder/catalog",
             Self::AnalyticsBuilderInspect => "analytics/builder/inspect",
@@ -190,6 +192,7 @@ impl Endpoint {
                 | Self::AnnotationBackground
                 | Self::AnnotationBackgroundChange
                 | Self::Topics
+                | Self::StoredTopics
                 | Self::GraphNeighbourhood
                 | Self::GraphFind
                 | Self::RecordExtract

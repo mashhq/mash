@@ -25,12 +25,14 @@ let {
   onapply,
   onclose,
   initialSection = "",
+  categoriesOnly = false,
 }: {
   options: ThemeOptions;
   presentation: ThemePresentation;
   onapply: (options: ThemeOptions, presentation: ThemePresentation) => void;
   onclose: () => void;
   initialSection?: string;
+  categoriesOnly?: boolean;
 } = $props();
 let controls = $state(defaultThemeControls());
 let section = $state("");
@@ -60,7 +62,9 @@ let lastSection: string | null = null;
 let lastPresentation: ThemePresentation | null = null;
 const assignments = $derived(mode !== "categories" && controls.topic_algorithm === "bertopic");
 const topicMethod = $derived(
-  controls.topic_algorithm === "bertopic" ? "BERTopic" : controls.topic_algorithm.toUpperCase(),
+  controls.topic_algorithm === "bertopic"
+    ? "BERTopic"
+    : `Retired ${controls.topic_algorithm.toUpperCase()}`,
 );
 const clusterMethod = $derived(
   controls.cluster_algorithm === "semantic"
@@ -95,7 +99,10 @@ $effect(() => {
   controls = parseThemeControls(options.controls);
   section = initialSection;
   action = options.action === "clusters" ? "clusters" : "topics";
-  mode = controls.categories.length || initialSection === "categories" ? "categories" : "discover";
+  mode =
+    categoriesOnly || controls.categories.length || initialSection === "categories"
+      ? "categories"
+      : "discover";
   examples = Object.fromEntries(
     controls.categories.map((category) => [category.id, category.examples.join("\n")]),
   );
@@ -241,7 +248,7 @@ function apply(): void {
           </div>
           <p>Activity share runs from 0 to 1. These thresholds apply to each {options.timeline.interval}. Theme qualification applies across the full selection.</p>
         {:else if section === "categories"}
-          <ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Theme discovery"><ToggleGroup.Item value="discover">Discover themes</ToggleGroup.Item><ToggleGroup.Item value="categories">Use my categories</ToggleGroup.Item></ToggleGroup.Root>
+          {#if !categoriesOnly}<ToggleGroup.Root type="single" value={mode} onValueChange={(value) => { if (value) mode = value; }} aria-label="Theme discovery"><ToggleGroup.Item value="discover">Discover themes</ToggleGroup.Item><ToggleGroup.Item value="categories">Use my categories</ToggleGroup.Item></ToggleGroup.Root>{/if}
           {#if mode === "categories"}
             <p>Describe the subjects you care about. A chat may match several categories. Other chats remain unclassified.</p>
             {#each controls.categories as category, index (category.id)}<fieldset><div class="category-heading"><legend>Category {index + 1}</legend><button class="btn icon" type="button" aria-label={`Remove category ${index + 1}`} onclick={() => controls.categories.splice(index, 1)}><Icon icon={TrashIcon} size={16} /></button></div><label>Name<input bind:value={category.name} maxlength="200" required placeholder="Search and indexing" /></label><label>Description<textarea bind:value={category.description} rows="3" maxlength="4000" required placeholder="Improving retrieval, embedding inference and index performance"></textarea></label><label>Examples, one per line<textarea value={examples[category.id] ?? ""} oninput={(event) => examples[category.id] = event.currentTarget.value} rows="3" placeholder="Reducing the time to refresh an index"></textarea></label></fieldset>{/each}
@@ -249,7 +256,8 @@ function apply(): void {
             <label>Minimum category similarity<input type="number" min="0" max="1" step="0.01" bind:value={controls.category_threshold} required /></label><p>Matches use local embeddings. Similarity scores range from −1 to 1. This cutoff accepts scores from 0 to 1.</p>
           {:else}<p>Mash finds recurring subjects from the selected dialogue. Use qualification settings to decide which subjects deserve to appear.</p>{/if}
         {:else if section === "method"}
-          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "nmf" || value === "lda" || value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="nmf" label="NMF · weighted words" /><Select.Item value="lda" label="LDA · word counts" /><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
+          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
+            {#if controls.topic_algorithm !== "bertopic"}<p>NMF and LDA fitting has been retired. Existing saved results remain readable.</p>{/if}
             {#if assignments}<p>Groups chats or turns using local semantic embeddings. Each can belong to one theme or remain unassigned. Requires the optional BERTopic package on the machine running Insights.</p><ToggleGroup.Root type="single" value={topicCountMode} onValueChange={(value) => { if (value) topicCountMode = value; }} aria-label="Number of themes"><ToggleGroup.Item value="auto">Automatic</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed count</ToggleGroup.Item></ToggleGroup.Root>{/if}
             {#if !assignments || topicCountMode === "fixed"}<label>Number of themes<input type="number" min="1" max="50" bind:value={topicCount} required /></label>{:else}<p>Finds dense groups and leaves other dialogue unassigned. Needs at least 5 usable chats or turns. Choose a fixed count for a smaller selection.</p>{/if}
           {:else if action === "clusters"}<label>Clustering method<Select.Root type="single" value={controls.cluster_algorithm} onValueChange={(value) => { if (value === "semantic" || value === "auto" || value === "hdbscan" || value === "kmeans") controls.cluster_algorithm = value; }}><Select.Trigger aria-label="Clustering method">{clusterMethod}</Select.Trigger><Select.Content><Select.Item value="semantic" label="Semantic · experimental" /><Select.Item value="hdbscan" label="HDBSCAN · full embeddings" /><Select.Item value="kmeans" label="KMeans · fixed groups" /></Select.Content></Select.Root></label>

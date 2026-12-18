@@ -8,9 +8,6 @@ use super::super::selection::Platform;
 pub(crate) enum Program {
     Postgres,
     Qdrant,
-    /// Astral's `uv`, which `mash insights install` builds the Insights
-    /// runtime's environment with. Mash runs its own copy only.
-    Uv,
 }
 
 /// One downloadable archive and what it must hash to.
@@ -27,19 +24,15 @@ pub(super) const POSTGRES_MAJOR: &str = "19";
 pub(super) const POSTGRES_VERSION: &str = "19.0.0";
 /// The Qdrant the Compose file pins too.
 pub(super) const QDRANT_VERSION: &str = "1.20.0";
-/// The newest `uv` release when it was pinned, 2026-12-09.
-pub(super) const UV_VERSION: &str = "0.13.13";
 
 impl Program {
-    /// What the service itself runs; `uv` is downloaded only to install
-    /// the Insights runtime.
+    /// The external programs of the service.
     pub(super) const SERVICE: [Self; 2] = [Self::Postgres, Self::Qdrant];
 
     pub(super) const fn version(self) -> &'static str {
         match self {
             Self::Postgres => POSTGRES_VERSION,
             Self::Qdrant => QDRANT_VERSION,
-            Self::Uv => UV_VERSION,
         }
     }
 
@@ -48,7 +41,6 @@ impl Program {
         match self {
             Self::Postgres => "PostgreSQL 19.0",
             Self::Qdrant => "Qdrant 1.20.0",
-            Self::Uv => "uv 0.13.13",
         }
     }
 
@@ -57,7 +49,6 @@ impl Program {
         let name = match self {
             Self::Postgres => "postgresql",
             Self::Qdrant => "qdrant",
-            Self::Uv => "uv",
         };
         format!("{name}-{}", self.version())
     }
@@ -76,7 +67,6 @@ impl Program {
                 "bin/pg_upgrade",
             ],
             Self::Qdrant => &["qdrant"],
-            Self::Uv => &["uv"],
         }
     }
 
@@ -88,9 +78,6 @@ impl Program {
             ),
             Self::Qdrant => {
                 format!("https://github.com/qdrant/qdrant/releases/download/v{QDRANT_VERSION}")
-            }
-            Self::Uv => {
-                format!("https://github.com/astral-sh/uv/releases/download/{UV_VERSION}")
             }
         }
     }
@@ -113,11 +100,6 @@ impl Program {
     /// statically linked musl builds: the `x86_64` glibc build needs glibc
     /// 2.39, and aarch64 has only a musl build.
     ///
-    /// `uv`: release `0.13.13` of <https://github.com/astral-sh/uv>, sizes
-    /// and digests from GitHub's release API on the same day
-    /// (`gh api repos/astral-sh/uv/releases/tags/0.13.13`); the release's
-    /// own `NAME.sha256` files state the same digests. Linux uses the
-    /// statically linked musl builds, which run on any Linux.
     pub(super) const fn asset(self, platform: Platform) -> Option<Asset> {
         let (name, size, sha256) = match (self, platform) {
             (Self::Postgres, Platform::LinuxX86_64) => (
@@ -149,21 +131,6 @@ impl Program {
                 "qdrant-aarch64-apple-darwin.tar.gz",
                 29_070_255,
                 "531904e822050790bb8c1da6705f801ee48b91eb4c229d0d605ff06f6331b20a",
-            ),
-            (Self::Uv, Platform::LinuxX86_64) => (
-                "uv-x86_64-unknown-linux-musl.tar.gz",
-                19_066_733,
-                "926d1122d4033fc7ff0d710d65430d98fdb2fad1fd527ee7fb78ad244910a271",
-            ),
-            (Self::Uv, Platform::LinuxAarch64) => (
-                "uv-aarch64-unknown-linux-musl.tar.gz",
-                17_433_667,
-                "f6eab0649a3544e687ef5ecacac27130054fbbb53251f9bc97302bd10cd95fbe",
-            ),
-            (Self::Uv, Platform::MacosAarch64) => (
-                "uv-aarch64-apple-darwin.tar.gz",
-                14_775_736,
-                "9e859ab62a9ad9a37ad8f33bb6982fd1529f1d6cd166355b77eb30fec703a5e5",
             ),
             (_, Platform::MacosX86_64 | Platform::Windows | Platform::Other) => return None,
         };

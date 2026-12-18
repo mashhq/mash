@@ -1,11 +1,13 @@
-//! Canonical preparation and topic fitting under one admitted request.
+//! Canonical preparation under one admitted request.
 #[cfg(test)]
 mod admission_tests;
+mod category;
 mod native_topics;
-mod output;
-mod prepare;
+pub(in crate::insights) mod output;
+pub(in crate::insights) mod prepare;
 mod presentation;
 mod qualification;
+pub(in crate::insights) mod report;
 mod selectors;
 mod semantic;
 mod terms;
@@ -21,7 +23,7 @@ use super::{
 use crate::{ApiError, App, Identity, usage::Asking, window::Client};
 use mash_protocol::{
     analytics::{Dataset, SourceQuery},
-    insights::analysis::{Action, EmbeddingBatch, Options},
+    insights::analysis::{Action, Options},
 };
 use std::{
     sync::{
@@ -131,11 +133,24 @@ async fn execute(
             permit,
             deadline.saturating_duration_since(Instant::now()),
             move || {
+                if matches!(request.action, Action::Topics | Action::Clusters) {
+                    return category::encoded(
+                        canonical,
+                        claim,
+                        &request,
+                        batch.as_deref(),
+                        &topics::Work {
+                            deadline,
+                            cancelled: &signal,
+                            max_bytes: budget::DECODED_BYTES,
+                        },
+                        timeout_code,
+                    );
+                }
                 attempt(
                     canonical,
                     claim,
                     &request,
-                    batch.as_deref(),
                     &topics::Work {
                         deadline,
                         cancelled: &signal,
@@ -178,6 +193,21 @@ async fn execute(
     ))
 }
 
+fn reserve_batch<'a>(
+    embedding: Option<&mash_protocol::insights::analysis::EmbeddingBatch>,
+    work: &topics::Work<'a>,
+) -> topics::Result<topics::Work<'a>> {
+    let retained = embedding.map_or(Ok(0), |batch| semantic::batch_bytes(batch, work))?;
+    work.check()?;
+    Ok(topics::Work {
+        max_bytes: work
+            .max_bytes
+            .checked_sub(retained)
+            .ok_or(topics::Error::Budget)?,
+        ..*work
+    })
+}
+
 enum Attempt {
     Complete(Vec<u8>),
     Rejected(Vec<u8>),
@@ -188,16 +218,11 @@ fn attempt(
     mut data: Dataset,
     claim: Option<source::Claim>,
     options: &Options,
-    embedding: Option<&EmbeddingBatch>,
     work: &topics::Work<'_>,
     timeout: Code,
 ) -> Attempt {
-    let remaining_work = match reserve_batch(embedding, work) {
-        Ok(work) => work,
-        Err(error) => return Attempt::Rejected(work_failure(error, timeout)),
-    };
     if let Some(claim) = claim {
-        match claim.matches(&mut data, &remaining_work) {
+        match claim.matches(&mut data, work) {
             Ok(false) => return Attempt::Mismatch(Box::new(claim)),
             Err(source::Failure::Changed) => {
                 return Attempt::Rejected(dispatch::failure(
@@ -211,44 +236,27 @@ fn attempt(
             Ok(true) => {}
         }
     }
-    let prepared = match prepare::prepare(&data, options, &remaining_work) {
+    let prepared = match prepare::prepare(&data, options, work) {
         Ok(prepared) => prepared,
         Err(error) => return Attempt::Rejected(failure(&error, timeout)),
     };
-    // Preparation owns all selected dialogue and source metadata. Release the
-    // canonical corpus before fitting allocates its numerical workspace.
+    // Preparation owns the selected dialogue and source metadata. Release the
+    // canonical corpus before allocating the serialized response.
     drop(data);
-    let result = if options.action == Action::Prepare {
-        prepared.into_result()
-    } else {
-        match native_topics::fit(prepared, options, embedding, work, timeout) {
-            Ok(result) => result,
-            Err(error) => return Attempt::Rejected(error),
+    let result = match options.action {
+        Action::Prepare => prepared.into_result(),
+        Action::Preview => prepared.into_preview(),
+        _ => {
+            return Attempt::Rejected(dispatch::failure(
+                Code::InvalidOptions,
+                "Expected a preview or prepare request.",
+            ));
         }
     };
-    match output::encode(&result, &remaining_work, timeout) {
+    match output::encode(&result, work, timeout) {
         Ok(answer) => Attempt::Complete(answer),
         Err(answer) => Attempt::Rejected(answer),
     }
-}
-
-/// Non-fitting stages retain the supplied batch beside their own allocations.
-/// Fitting admits that same batch in its own complete phase baseline.
-fn reserve_batch<'a>(
-    embedding: Option<&EmbeddingBatch>,
-    work: &topics::Work<'a>,
-) -> topics::Result<topics::Work<'a>> {
-    let retained = embedding.map_or(Ok(0), |batch| semantic::batch_bytes(batch, work))?;
-    let max_bytes = work
-        .max_bytes
-        .checked_sub(retained)
-        .ok_or(topics::Error::Budget)?;
-    work.check()?;
-    Ok(topics::Work {
-        deadline: work.deadline,
-        cancelled: work.cancelled,
-        max_bytes,
-    })
 }
 
 pub(super) fn failure(error: &prepare::Failure, timeout: Code) -> Vec<u8> {
@@ -279,7 +287,7 @@ pub(super) fn work_failure(error: topics::Error, timeout: Code) -> Vec<u8> {
     failure(&prepare::Failure::Work(error), timeout)
 }
 
-fn source_failure(error: &ApiError) -> Vec<u8> {
+pub(in crate::insights) fn source_failure(error: &ApiError) -> Vec<u8> {
     use mash_model::ErrorKind;
     let (code, message) = match error.1.error.kind {
         ErrorKind::SourceChanged => (

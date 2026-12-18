@@ -431,30 +431,25 @@ test("without Mashy the month shows its facts and where to set Mashy up", async 
   expect(writes).toHaveLength(0);
 });
 
-test("without the Insights runtime the page counts what SQL can and says how to install it", async ({
-  page,
-}) => {
+test("the month shows upgrade guidance from an older service", async ({ page }) => {
   await serve(page, {
     answer: () => ({
       status: 503,
       json: {
         error: {
           kind: "configuration",
-          message: "This Mash server has no Mash Insights runtime running.",
-          recommended_action: "insights install",
+          message: "Upgrade the Mash server to a version with built-in Insights.",
           retryable: false,
         },
       },
     }),
   });
   await page.goto("/#/insights");
+  await expect(page.getByText("Could not read your month")).toBeVisible();
   await expect(
-    page.getByRole("heading", { name: "Install Insights to reflect on your month" }),
+    page.getByText("Upgrade the Mash server to a version with built-in Insights."),
   ).toBeVisible();
-  await expect(
-    page.getByText("This Mash server has no Mash Insights runtime running."),
-  ).toBeVisible();
-  await expect(page.getByText("mash insights install", { exact: true })).toBeVisible();
+  await expect(page.getByText("mash insights install", { exact: true })).toHaveCount(0);
 });
 
 test("another failure is shown as one, not as a missing runtime", async ({ page }) => {

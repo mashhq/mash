@@ -12,7 +12,7 @@ fn stopped() -> (tempfile::TempDir, Layout, State) {
     layout.create().unwrap();
     std::fs::write(directory.path().join(crate::SETTINGS), SETTINGS_TEXT).unwrap();
     std::fs::write(layout.lock(), b"").unwrap();
-    let ports = children::ports(SETTINGS_TEXT, false).unwrap();
+    let ports = children::ports(SETTINGS_TEXT).unwrap();
     let mut state = State::new("test", ports, &Child::ORDER);
     let mut child = std::process::Command::new("true").spawn().unwrap();
     state.pid = child.id();
@@ -32,7 +32,6 @@ fn staging_persists_gate_in_every_native_server_launch_without_exposing_token() 
         &layout,
         SETTINGS_TEXT,
         Path::new("/candidate/mash-server"),
-        None,
         &Search::Words,
         &[],
         "test",
@@ -66,7 +65,6 @@ fn staging_persists_gate_in_every_native_server_launch_without_exposing_token() 
             &layout,
             SETTINGS_TEXT,
             Path::new("/candidate/mash-server"),
-            None,
             &Search::Words,
             &[],
             "test",

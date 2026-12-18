@@ -29,7 +29,7 @@ New here? Follow the [quick start](../README.md#quick-start).
 - [Change dashboard settings](dashboard-settings.md)
 - [Ask Mashy about your chats and follow its sources](mashy.md)
 - [Explore activity, run analytical queries and save charts](insights.md)
-  - [Find recurring themes and group related chats](themes.md)
+  - [Explore stored dialogue topics](themes.md)
   - [Follow a project's phases over time](themes.md#follow-a-projects-phases)
 - [Open the dashboard from your phone or another computer](dashboard-access.md)
 - [Check and manage services](services.md)

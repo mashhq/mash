@@ -1,14 +1,9 @@
 #!/usr/bin/env bash
 # Installs or upgrades the Mash service on this computer with Docker Compose:
-# the Mash server, PostgreSQL, Qdrant and, when turned on, the Insights runtime.
+# the Mash server with built-in Insights, PostgreSQL and Qdrant.
 #
 #   ./install.sh            install, or upgrade to this bundle's release
 #   ./install.sh --check    only check this computer; change nothing
-#
-# The Insights runtime (charts, themes, timelines) is off on a new install.
-# Set MASH_INSIGHTS=on in .env, or in the environment, and run this again to
-# turn it on; MASH_INSIGHTS=off turns it off again. An upgrade from a release
-# that always ran it keeps it on.
 #
 # Run it from the unpacked service bundle. The first run writes .env with
 # freshly generated credentials (mode 600), downloads this release's images
@@ -54,7 +49,7 @@ case $architecture in
     x86_64 | amd64 | aarch64 | arm64) ;;
     *) die "the service's images are built for x86-64 and ARM64; Docker here reports $architecture" ;;
 esac
-# The four containers may use up to 2 GiB each. Less memory still starts, but
+# The three service containers may use up to 2 GiB each. Less memory still starts, but
 # large histories and Insights analyses can then be stopped by Docker.
 memory=$(docker info --format '{{.MemTotal}}')
 if [[ $memory =~ ^[0-9]+$ ]] && ((memory < 6 * 1024 * 1024 * 1024)); then
@@ -88,18 +83,11 @@ first_install=no
 # does not read. Its settings name that database's image.
 new_database=no
 case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_database=yes ;; esac
-# Settings from before the runtime could be turned off had it running.
-insights=${MASH_INSIGHTS:-$(setting MASH_INSIGHTS)}
-if [[ -z $insights ]]; then
-    if [[ $first_install == yes ]]; then insights=off; else insights=on; fi
-fi
-[[ $insights == on || $insights == off ]] || die "MASH_INSIGHTS must be on or off, not $insights"
 {
     say "# Written by install.sh for Mash $version. Keep this file private."
     # The images always follow the bundle, which is how an upgrade happens;
     # an image named in the environment wins, for a private registry or a test.
     say "MASH_SERVER_IMAGE=${MASH_SERVER_IMAGE:-$registry/mash-server:$version}"
-    say "MASH_INSIGHTS_IMAGE=${MASH_INSIGHTS_IMAGE:-$registry/mash-insights:$version}"
     # compose.yaml pins stock PostgreSQL.
     [[ -z ${MASH_POSTGRES_IMAGE:-} ]] || say "MASH_POSTGRES_IMAGE=$MASH_POSTGRES_IMAGE"
     for name in MASH_POSTGRES_PASSWORD MASH_ANALYTICS_POSTGRES_PASSWORD MASH_QDRANT_KEY MASH_NODE_TOKEN; do
@@ -107,11 +95,6 @@ fi
     done
     keep MASH_BIND_ADDRESS 127.0.0.1
     keep MASH_PORT 8787
-    say "MASH_INSIGHTS=$insights"
-    if [[ $insights == on ]]; then
-        say 'COMPOSE_PROFILES=insights'
-        say 'MASH_INSIGHTS_URL=http://insights:8790'
-    fi
     # The key of the model service server.toml's [annotation] names, kept;
     # one in the environment replaces it.
     annotation_key=${MASH_ANNOTATION_KEY:-$(setting MASH_ANNOTATION_KEY)}
@@ -130,11 +113,15 @@ mkdir -p "${models:-models}"
 
 # Compose pulls the images this release names when they are not here yet.
 say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."
-if [[ $insights == off ]]; then
-    # Turned off: its container goes; its saved reports stay in their volume.
-    docker compose --profile insights rm --stop --force insights > /dev/null
-fi
-docker compose up --detach --wait --wait-timeout 900 --remove-orphans
+# Private reports used to belong to the separate runtime's UID 10002. Both
+# writers now use UID 10001. A failed/interrupted handoff leaves them stopped;
+# rerunning resumes it without changing report bytes or permissions.
+docker compose --file compose.yaml --file retire-insights.yaml --profile maintenance stop mash insights
+docker compose --file compose.yaml --file retire-insights.yaml --profile maintenance rm --force insights
+docker compose --profile maintenance run --rm --no-deps insights-ownership
+# Explicit services prevent an inherited COMPOSE_PROFILES from starting the
+# privileged maintenance job beside an active report writer.
+docker compose up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash
 
 rm -f timescaledb-init.sql
 if [[ $new_database == yes ]]; then
@@ -152,12 +139,7 @@ if [[ $first_install == yes ]]; then
 else
     say "Mash is now running $version at http://$address"
 fi
-if [[ $insights == on ]]; then
-    say 'The Mash Insights runtime is on. MASH_INSIGHTS=off in .env turns it off at the next run.'
-else
-    say 'The Mash Insights runtime (themes, timelines, chart export) is off. To turn it on,'
-    say 'set MASH_INSIGHTS=on in .env and run ./install.sh again.'
-fi
+say 'Mash Insights is built into the Mash server.'
 cat << NEXT
 
 To connect this computer, put the machine's token where Mash can read it and

@@ -4,7 +4,6 @@ pub use crate::analytics::{
 
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(tag = "operation", rename_all = "snake_case")]
@@ -20,6 +19,7 @@ pub enum Request {
         nodes: Option<Vec<String>>,
     },
     Analysis(Box<super::analysis::Query>),
+    StoredTopics(Box<super::stored_topics::Query>),
     Embeddings(super::embeddings::Input),
     Status,
     Schema,
@@ -50,6 +50,7 @@ pub enum Response {
     Source(Box<crate::analytics::Dataset>),
     Revision(crate::analytics::Revision),
     Analysis(Box<super::analysis::Result>),
+    StoredTopics(Box<super::stored_topics::Result>),
     Embeddings(super::embeddings::Batch),
     Status(Status),
     Schema(Schema),
@@ -67,23 +68,9 @@ pub enum Response {
     ReflectionPrompts(Box<super::reflection::Candidates>),
 }
 
-#[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
-#[serde(deny_unknown_fields)]
-pub struct Query {
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub nodes: Option<Vec<String>>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub selection: Option<crate::analytics::QueryScope>,
-    pub sql: String,
-    #[serde(default)]
-    pub parameters: BTreeMap<String, Scalar>,
-    #[serde(default)]
-    pub limits: Limits,
-    pub chart: Option<Chart>,
-}
-
 pub use mash_protocol::insights::{
-    Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation, Provenance, ResultSet,
+    Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation, Provenance, Query,
+    ResultSet,
 };
 
 #[derive(Debug, Clone, Deserialize, Serialize, JsonSchema)]
@@ -186,5 +173,4 @@ pub(super) enum ProcessRequest {
     SavedQuestions {
         request: crate::core::saved_questions::Action,
     },
-    ReflectionForget(mash_protocol::insights::forget::Request),
 }

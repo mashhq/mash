@@ -41,7 +41,7 @@ import QueryError from "./QueryError.svelte";
 import Reflection from "./Reflection.svelte";
 import ReportDocuments from "./ReportDocuments.svelte";
 import Skeleton from "./Skeleton.svelte";
-import Themes from "./Themes.svelte";
+import Themes from "./StoredTopics.svelte";
 import Usage from "./Usage.svelte";
 
 let { params }: { params: string } = $props();

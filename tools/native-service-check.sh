@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # End-to-end check of the Mash service without containers, with the real
 # pinned PostgreSQL and Qdrant: start, index made-up chats, search, stop,
-# start again, and kill one program to see its owner start it again; and
-# `mash insights install` with the real `uv`, Python and packages.
+# start again, kill one program to see its owner start it again, and use
+# built-in Insights without Python or uv.
 #
 #   tools/native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]
 #
@@ -13,8 +13,8 @@
 # Everything happens in a throwaway home under WORK_DIRECTORY (default: a
 # new temporary directory), with MASH_SERVICE_SUPERVISOR=none, so nothing is
 # registered with this user's service manager and the real ~/.mash is not
-# touched. It downloads about 140 MB on Linux for the service and about
-# 230 MB for the Insights runtime, which it installs, uses and removes.
+# touched. It downloads about 140 MB on Linux for the service.
+# Insights is built into the server; no Python or uv is installed.
 set -euo pipefail
 
 mash_binary=${1:?usage: native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]}
@@ -160,34 +160,10 @@ echo "== idle memory (resident, after 20 s without requests)"
 sleep 20
 memory
 
-echo "== the Insights runtime: not installed, so the server says how to get it"
-printf '%s' '{"operation":"schema"}' > "$work/schema.json"
-[ "$(server "$work/schema.json")" = 503 ] || fail "a server without the runtime answered $(cat "$work/answer.json")"
-grep -q 'mash insights install' "$work/answer.json" || fail "the refusal does not name the command: $(cat "$work/answer.json")"
-mash doctor 2> /dev/null | grep -q 'The Mash Insights runtime is not installed' || fail "doctor does not say the runtime is missing"
-
-# Bytes this computer has received on every interface but loopback; where
-# that cannot be read, nothing. Other traffic counts too, so it is an upper
-# bound on what a step downloaded.
-received() { awk -F'[: ]+' 'NR > 2 && $2 != "lo" { sum += $3 } END { print sum + 0 }' /proc/net/dev 2> /dev/null || echo 0; }
-
-echo "== mash insights install"
-began=$(now)
-before=$(received)
-mash insights install > "$work/insights.json" || fail "insights install"
-echo "install took $(since "$began"); this computer received $(( ($(received) - before) / 1000000 )) MB meanwhile"
-echo "  packages installed: $(ls -d "$native"/insights/env-*/lib/python*/site-packages/*.dist-info | wc -l)"
-python3 -c 'import json, sys
-r = json.load(open(sys.argv[1]))
-assert r["outcome"] == "installed" and r["restarted"], r
-sizes = [r[key] // 1000000 for key in ("environment_bytes", "python_bytes", "uv_bytes")]
-print("  on disk: environment %d MB, Python %d MB, uv %d MB" % tuple(sizes))' "$work/insights.json"
-[ "$(children)" = "postgres qdrant insights server" ] || fail "the owner runs: $(children)"
-for left in .cache .local .config; do
-  [ ! -e "$home/$left" ] || fail "the install wrote $home/$left"
-done
-mash insights install > "$work/insights-again.json" 2> /dev/null
-grep -q '"outcome":"current"' "$work/insights-again.json" || fail "a second install was not a no-op: $(cat "$work/insights-again.json")"
+echo "== built-in Insights needs no Python, uv or fourth child"
+[ "$(children)" = "postgres qdrant server" ] || fail "the owner runs: $(children)"
+[ ! -e "$native/programs/python" ] || fail "Python was installed"
+[ -z "$(find "$native/programs" -maxdepth 1 -name 'uv-*' -print)" ] || fail "uv was installed"
 
 echo "== chart data and a validated chart hint, through the server"
 mash query --sql 'SELECT role, count(*) AS n FROM messages GROUP BY role' > "$work/rows.json"
@@ -199,17 +175,10 @@ r = json.load(open(sys.argv[1]))
 assert r["ok"] and r["result"]["visualization"]["type"] == "bar", r
 print("  the server returned a validated bar chart of", len(r["result"]["rows"]), "rows")' "$work/answer.json"
 
-echo "== the runtime's own port refuses a request without the server's token"
-port=$(setting MASH_INSIGHTS_PORT)
-reports=$(printf 'a%.0s' $(seq 64))
-direct() { curl --silent --output /dev/null --write-out '%{http_code}' --request POST "http://127.0.0.1:$port/run" --header "x-mash-reports: $reports" "$@" --data '{"operation":"schema"}'; }
-[ "$(direct)" = 401 ] || fail "the runtime answered a request with no token"
-[ "$(direct --header 'Authorization: Bearer wrong')" = 401 ] || fail "the runtime answered a wrong token"
-[ "$(direct --header "Authorization: Bearer $(setting MASH_INSIGHTS_TOKEN)")" = 200 ] || fail "the runtime refused its own token"
-[ "$(curl --silent --output /dev/null --write-out '%{http_code}' "http://127.0.0.1:$port/healthz")" = 200 ] || fail "the health check needs a token"
-echo "  no token: 401; wrong token: 401; the server's token: 200; health check: 200"
+echo "== built-in Insights adds no standalone runtime process"
+[ "$(children)" = "postgres qdrant server" ] || fail "unexpected runtime child"
 
-echo "== idle memory with the runtime (after 20 s without requests)"
+echo "== idle memory after native Insights requests (after 20 s without requests)"
 sleep 20
 memory
 
@@ -292,16 +261,10 @@ mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not
 owner=$(state 's["pid"]')
 echo "started once the port was free"
 
-echo "== mash insights uninstall: the service goes on without the runtime, saved reports stay"
-[ "$(server "$work/chart.json")" = 200 ] || fail "the chart request after the restarts: $(cat "$work/answer.json")"
-[ -d "$native/data/insights/reports" ] || fail "the runtime made no reports directory"
-mash insights uninstall > "$work/insights-removed.json" || fail "insights uninstall"
-grep -q '"outcome":"removed"' "$work/insights-removed.json" || fail "$(cat "$work/insights-removed.json")"
-[ "$(children)" = "postgres qdrant server" ] || fail "the owner still runs: $(children)"
-[ "$(server "$work/schema.json")" = 503 ] || fail "the server still reaches a runtime"
-[ ! -e "$native/programs/python" ] && [ -z "$(ls "$native/insights")" ] || fail "the runtime's files were left"
-[ -d "$native/data/insights/reports" ] || fail "uninstalling the runtime removed saved reports"
-mash search "$query" 2> /dev/null | grep -q "$expected" || fail "search does not answer after the runtime was removed"
+echo "== built-in Insights and saved reports survive service restarts"
+[ "$(server "$work/chart.json")" = 200 ] || fail "chart after restarts: $(cat "$work/answer.json")"
+[ -d "$native/data/insights/reports" ] || fail "saved reports directory missing"
+[ "$(children)" = "postgres qdrant server" ] || fail "unexpected runtime child"
 owner=$(state 's["pid"]')
 
 echo "== uninstall stops the service and removes the programs, not the history"

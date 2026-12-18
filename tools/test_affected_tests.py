@@ -209,8 +209,8 @@ class ChangedFilesTests(unittest.TestCase):
             affected_tests.within_dashboard(
                 [
                     "dashboard/src/lib/mapRegions.ts",
-                    "insights/src/mash/insights/cluster_regions.json",
-                    "insights/src/mash/insights/charts.py",
+                    "fixtures/insights/legacy_python_nmf_report.json",
+                    "crates/mash-server/src/insights/chart.rs",
                     "Cargo.toml",
                 ]
             ),

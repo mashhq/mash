@@ -9,8 +9,11 @@ use tokio::sync::OwnedSemaphorePermit;
 
 pub(super) enum Answer {
     Complete(Vec<u8>),
-    Forward(Bytes),
     Prepare(Box<analysis_input::Input>),
+    Reflection(Box<super::reflection::input::Input>),
+    Forget(Box<super::reflection::forget_request::Input>),
+    Reports(super::reports::runtime::Request),
+    Document(Box<super::reflection::documents::input::Input>),
 }
 
 #[derive(Deserialize)]
@@ -65,13 +68,29 @@ pub(super) enum Code {
     Cancelled,
     AnalysisTimeout,
     SchemaIncompatible,
+    InvalidWriteup,
+    InvalidReflection,
+    ReportsUnavailable,
+    ReflectionLimit,
+    ReportsBusy,
     EmptyAnalysis,
-    TopicCount,
-    NoVocabulary,
     TimelineTooLarge,
     EmbeddingsRequired,
     InvalidEmbeddings,
     InvalidCategory,
+    InvalidReportId,
+    InvalidReport,
+    InvalidReportDefinition,
+    ReportLimit,
+    ReportConflict,
+    ReportHistoryChanged,
+    ReportEvidenceChanged,
+    ReportNotFound,
+    UpgradeRequired,
+    QuestionConflict,
+    QueryRequired,
+    DatasetRequired,
+    ResultMismatch,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {
@@ -87,8 +106,8 @@ pub(super) fn invalid_request() -> Vec<u8> {
     )
 }
 
-fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
-    let operation = match serde_json::from_slice::<Operation<'_>>(&body) {
+fn decode(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Answer {
+    let operation = match serde_json::from_slice::<Operation<'_>>(body) {
         // reflection_prompts is the longest currently accepted runtime tag.
         Ok(operation) => match tag(operation.operation, "reflection_prompts".len()) {
             Ok(tag) => tag,
@@ -96,16 +115,57 @@ fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
         },
         Err(_) => return Answer::Complete(invalid_request()),
     };
-    if operation == "chart" {
-        Answer::Complete(chart::execute(&body))
+    if matches!(operation.as_ref(), "question_methods" | "question_patterns") {
+        // The retired request intentionally ignores its old plan payload.
+        // Neither the payload nor a Python process participates in the refusal.
+        Answer::Complete(failure(
+            Code::UpgradeRequired,
+            "Question plans have been retired. Update Mash on this computer to use direct evidence tools and saved question wording. Your saved questions have not been changed.",
+        ))
+    } else if operation == "chart" {
+        Answer::Complete(chart::execute(body))
     } else if operation == "analysis" {
-        match analysis_input::decode(&body, work) {
+        match analysis_input::decode(body, work) {
             Ok(Some(input)) => Answer::Prepare(Box::new(input)),
-            Ok(None) => Answer::Forward(body),
+            Ok(None) => Answer::Complete(invalid_request()),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "report" || operation == "report_inspect" {
+        match super::reports::service::decode(body, work) {
+            Ok(input) => Answer::Reports(super::reports::runtime::Request::Report(Box::new(input))),
+            Err(error) => Answer::Complete(super::reports::runtime::report_input_error(&error)),
+        }
+    } else if operation == "saved_questions" {
+        match super::reports::runtime::decode_questions(body, work) {
+            Ok(input) => Answer::Reports(super::reports::runtime::Request::Questions(input)),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if matches!(
+        operation.as_ref(),
+        "document_read" | "document_section" | "document_lookup"
+    ) {
+        match super::reflection::documents::input::decode(body, work) {
+            Ok(input) => Answer::Document(Box::new(input)),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "document" {
+        match super::reports::documents::service::decode(body, work) {
+            Ok(input) => {
+                Answer::Reports(super::reports::runtime::Request::Document(Box::new(input)))
+            }
+            Err(error) => Answer::Complete(super::reports::runtime::document_input_error(&error)),
+        }
+    } else if operation == "reflection_forget" {
+        match super::reflection::forget_request::decode(body, work) {
+            Ok(input) => Answer::Forget(Box::new(input)),
             Err(error) => Answer::Complete(error),
         }
     } else {
-        Answer::Forward(body)
+        match super::reflection::input::decode(body, work) {
+            Ok(Some(input)) => Answer::Reflection(Box::new(input)),
+            Ok(None) => Answer::Complete(invalid_request()),
+            Err(error) => Answer::Complete(error),
+        }
     }
 }
 
@@ -118,7 +178,7 @@ pub(super) async fn process(
 ) -> Result<(Answer, Option<OwnedSemaphorePermit>), ApiError> {
     work(permit, timeout_ms, move || {
         decode(
-            body,
+            &body,
             &super::analysis::topics::Work {
                 deadline,
                 cancelled: &cancelled,

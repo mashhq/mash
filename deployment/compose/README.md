@@ -1,7 +1,7 @@
 # Run Mash with Docker Compose
 
-This stack runs the Mash server, PostgreSQL 19, Qdrant and, when you turn it
-on, the Mash Insights runtime on one computer.
+This stack runs the Mash server with built-in Insights, PostgreSQL 19 and
+Qdrant on one computer.
 Mash stores history in PostgreSQL and builds its search index in Qdrant.
 PostgreSQL transactions update history and its analytical data
 together.
@@ -19,8 +19,7 @@ PostgreSQL is the public `postgres:19.0-alpine` image and Qdrant the public
 digest. Mash needs no PostgreSQL extension beyond two of the image's own
 contrib modules, preloaded on its command line: `pg_stat_statements` for
 [diagnosis](../../docs/troubleshooting.md#the-service-is-slow) and
-`pg_prewarm` to restore the shared buffers after a start. The two Mash images, `mash-server`
-and `mash-insights`, are published for Linux x86-64 and ARM64. To run
+`pg_prewarm` to restore the shared buffers after a start. The `mash-server` image is published for Linux x86-64 and ARM64. To run
 PostgreSQL from another registry, set `MASH_POSTGRES_IMAGE` in `.env` to an
 image of the same PostgreSQL 19 release built on Alpine Linux.
 
@@ -61,6 +60,57 @@ up. Back up first:
 An upgrade from 0.4.2 or earlier is different: it keeps `.env` and
 [starts a new, empty history database](#upgrade-from-04).
 
+### Preserve saved reports during an upgrade
+
+Keep the existing named `insights` volume. The Mash server mounts it; its
+`insights_reports_dir` names its existing
+`/var/lib/mash-insights/reports` directory. Do not replace it with an empty
+directory: it contains saved writeups and paid friction scores.
+
+Earlier Python containers used UID 10002; the Mash server uses UID 10001. `install.sh` and `mash services start` stop both writers, run the
+isolated `insights-ownership` maintenance job, and start the service only after
+it succeeds. New bundles overwrite the old Compose definition, so the fixed
+`retire-insights.yaml` maintenance overlay identifies the old service for
+stop/removal only. Never use this overlay with `up`, `start` or `pull`. A failed or ambiguous stop refuses ownership changes and startup. An ownership
+failure keeps both writers stopped. Resolve the reported error, then rerun the
+installer. The job changes
+ownership on this named volume only, keeping file contents, private directory
+and file modes, and the existing shared lock files. It writes the counted
+receipt `.mash-report-owner-v1.json` on that volume through a synced atomic
+rename. It downloads no Python image.
+
+Back up this volume before upgrading. The job requires regular files and
+directories owned by UID/GID 10001 or 10002 (the initial volume root may be
+root-owned); it refuses links, other filesystems, special permission bits,
+unknown owners, more than 16,384 data entries (plus its two fixed receipt files)
+or a depth over 64. Its retained file
+descriptors prevent a changed pathname from redirecting an ownership change.
+The maintenance container has no network or credentials, a read-only root
+filesystem, 128 MiB of memory, one CPU, at most 32 processes and 32,768 file
+descriptors. Work has a 120-second deadline and an external 130-second timeout.
+The normal containers gain no privileges.
+
+If the job refuses or is interrupted, keep both writers stopped and inspect
+its output. A failed preflight changes no existing ownership. An interrupted
+handoff may leave some entries owned by 10001 and others by 10002; rerunning
+the same job resumes it without rewriting report data. Do not restart an old
+UID-10002 runtime after a successful handoff. Custom bind mounts, runtime
+images with different users and remote/custom report directories need an
+explicit operator migration; this job does not change those paths.
+
+Operators who bypass the installer, including fleet commands, must stop both
+writers and run this step before their ordinary `up`:
+
+```bash
+docker compose -f compose.yaml -f retire-insights.yaml --profile maintenance stop mash insights
+docker compose -f compose.yaml -f retire-insights.yaml --profile maintenance rm --force insights
+docker compose --profile maintenance run --rm --no-deps insights-ownership
+```
+
+Use the matching new server image for the job. Inspect its successful receipt
+before starting either writer. Direct `docker compose up` alone does not
+perform the handoff. Source builds use the sequence below.
+
 The rest of this guide applies to both ways of installing. In a bundle,
 leave out `-f compose.build.yaml` and `--build` from its commands.
 
@@ -81,8 +131,7 @@ chmod 600 .env
 
 If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
 `release` folder instead. `compose.build.yaml` builds the server's image from
-that binary and the Insights image from the `insights` package, under the
-image names `.env` gives.
+that binary, under the image name `.env` gives.
 The server build also takes the numerical routines' upstream notices from
 `crates/mash-server/src/insights/analysis` and includes them in the image.
 
@@ -115,14 +164,17 @@ Compose `mash` service at it.
 ### Start a source build
 
 ```bash
-docker compose -f compose.yaml -f compose.build.yaml up --build --wait
+docker compose -f compose.yaml -f compose.build.yaml build mash insights-ownership
+docker compose -f compose.yaml -f retire-insights.yaml --profile maintenance stop mash insights
+docker compose -f compose.yaml -f retire-insights.yaml --profile maintenance rm --force insights
+docker compose -f compose.yaml -f compose.build.yaml --profile maintenance run --rm --no-deps insights-ownership
+docker compose -f compose.yaml -f compose.build.yaml up --build --wait postgres qdrant mash
 ```
 
 When its services are healthy, Mash is available at
 `http://127.0.0.1:8787`. Subsequent starts use the same command.
-With [the Insights runtime](#the-insights-runtime) turned on, the first start
-builds its image, which downloads its Python libraries and takes a few minutes.
-The stack uses up to 8 GiB across its four containers, with two CPU cores
+Insights is built into the Mash server and installs no Python or `uv`.
+The stack uses up to 6 GiB across its three containers, with two CPU cores
 available to each container. Adjust the limits in `compose.yaml` for your host.
 
 Set `MASH_NODE_TOKEN` in the environment where you run Mash to the value you
@@ -161,43 +213,11 @@ PostgreSQL, Qdrant and, when on, the Insights runtime are attached to the intern
 inside that network. An external PostgreSQL connection should use
 `sslmode=verify-full` with a trusted server certificate.
 
-## The Insights runtime
+## Insights
 
-The `insights` container draws charts and runs the numerical analysis behind
-Insights: themes, related chats and project timelines. It listens only on the internal network. It signs nobody in. Mash signs in each machine, then passes the
-machine's request to the runtime with the name of the group whose saved
-reports it may read and change.
-[What works without it](../../docs/insights.md#where-insights-runs)
-
-The container is in the Compose profile `insights`, which is off unless
-`.env` turns it on with these three lines:
-
-```sh
-MASH_INSIGHTS=on
-COMPOSE_PROFILES=insights
-MASH_INSIGHTS_URL=http://insights:8790
-```
-
-In a release bundle, set `MASH_INSIGHTS=on` in `.env` and run `./install.sh`
-again; it writes the other two. `MASH_INSIGHTS=off` and `./install.sh` remove
-the container again and keep its `insights` volume. A first install leaves it
-off; an upgrade from a release that always ran it keeps it on. For the service
-`mash services start` runs, `mash insights install` and
-`mash insights uninstall` do the same.
-
-`server.toml` names the environment variable that holds the runtime's address
-with `insights_url_env`. When `MASH_INSIGHTS_URL` is empty, the server's entry
-point leaves that setting out, and the server answers runtime requests by
-saying it has none, as any Mash server without the setting does. Its clients
-then need the runtime turned on, or [a local runtime](../../docs/insights.md#use-a-local-runtime-instead).
-
-To run the runtime outside this stack, start
-`mash-insights --serve HOST:PORT --reports-root DIRECTORY` where only the Mash
-server can reach it, and set that address in the server's environment. The
-runtime accepts any request that reaches it, so never publish its port.
-
-The image has no BERTopic. Theme discovery with BERTopic needs a local runtime
-installed with that extra.
+Insights runs inside the Mash server. There is no separate runtime container,
+profile, port or install command. The existing named `insights` volume keeps
+saved reports and paid results; see [upgrade preservation](#preserve-saved-reports-during-an-upgrade).
 
 ## Mashy
 
@@ -294,7 +314,7 @@ enrollment and status files. Added machines and service state survive restarts.
 Use `docker compose ps` for health and `docker compose logs mash` for errors.
 For Mash upgrades, back up PostgreSQL and the Mash state volume, replace the
 binary with the intended Linux build, then run
-`docker compose -f compose.yaml -f compose.build.yaml up --build --wait`.
+`docker compose -f compose.yaml -f compose.build.yaml up --build --wait postgres qdrant mash`.
 An installation from a release upgrades with `./install.sh` instead.
 Keep database major-version upgrades as a separate, planned operation:
 back up with `pg_dump` before installing a release whose image pins a newer
@@ -369,7 +389,7 @@ docker compose exec -T postgres pg_restore -U mash -d mash_restore \
 
 Set both database connection URLs in the Compose `mash` service to use
 `/mash_restore?sslmode=disable`, retaining their respective writer and reader
-credentials. Start Mash with `docker compose up --wait` after restoring its
+credentials. Start Mash with `docker compose up --wait postgres qdrant mash` after restoring its
 matching service state.
 
 A dump made while the stack ran Mash 0.4.2 or earlier contains TimescaleDB's
@@ -407,7 +427,7 @@ Mash container's memory limit if the installed model requires more than the
 starter allocation.
 
 After the replay succeeds, remove the override and run
-`docker compose up --wait` again. The history remains in PostgreSQL throughout recipe changes.
+`docker compose up --wait postgres qdrant mash` again. The history remains in PostgreSQL throughout recipe changes.
 
 ## Validate this setup
 

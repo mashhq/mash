@@ -1,0 +1,531 @@
+{
+  "sources": {
+    "insights/src/mash/insights/reports/models.py": "1cec03ae063546f10bbd6b1d1a675e02846ce4a02a011cfe31d00a2d80b078dd"
+  },
+  "cases": [
+    {
+      "name": "chart-null-orientation",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "orientation": null
+        }
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "chart",
+            "orientation"
+          ],
+          "msg": "Input should be 'vertical' or 'horizontal'",
+          "input": null,
+          "ctx": {
+            "expected": "'vertical' or 'horizontal'"
+          }
+        }
+      ]
+    },
+    {
+      "name": "chart-null-overflow",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "overflow": null
+        }
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "bool_type",
+          "loc": [
+            "chart",
+            "overflow"
+          ],
+          "msg": "Input should be a valid boolean",
+          "input": null
+        }
+      ]
+    },
+    {
+      "name": "chart-null-y",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "y": null
+        }
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "y": null,
+          "x_end": null,
+          "color": null,
+          "color_domain": null,
+          "title": null,
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": null
+        },
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "chart-null-title",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "title": null
+        }
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "y": null,
+          "x_end": null,
+          "color": null,
+          "color_domain": null,
+          "title": null,
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": null
+        },
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "chart-null-tooltip",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "tooltip": null
+        }
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "y": null,
+          "x_end": null,
+          "color": null,
+          "color_domain": null,
+          "title": null,
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": null
+        },
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "chart-null-bins",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "bins": null
+        }
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": {
+          "type": "bar",
+          "x": "x",
+          "y": null,
+          "x_end": null,
+          "color": null,
+          "color_domain": null,
+          "title": null,
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": null
+        },
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "definition-null-collection",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "collection": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "string_type",
+          "loc": [
+            "collection"
+          ],
+          "msg": "Input should be a valid string",
+          "input": null
+        }
+      ]
+    },
+    {
+      "name": "definition-null-time_zone",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "time_zone": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "string_type",
+          "loc": [
+            "time_zone"
+          ],
+          "msg": "Input should be a valid string",
+          "input": null
+        }
+      ]
+    },
+    {
+      "name": "definition-null-show_legend",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "show_legend": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "bool_type",
+          "loc": [
+            "show_legend"
+          ],
+          "msg": "Input should be a valid boolean",
+          "input": null
+        }
+      ]
+    },
+    {
+      "name": "definition-null-refresh",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "refresh": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "literal_error",
+          "loc": [
+            "refresh"
+          ],
+          "msg": "Input should be 'manual' or 'on_open'",
+          "input": null,
+          "ctx": {
+            "expected": "'manual' or 'on_open'"
+          }
+        }
+      ]
+    },
+    {
+      "name": "definition-null-parameters",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "parameters": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "dict_type",
+          "loc": [
+            "parameters"
+          ],
+          "msg": "Input should be a valid dictionary",
+          "input": null
+        }
+      ]
+    },
+    {
+      "name": "definition-null-analysis_presentation",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "analysis_presentation": null
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "model_type",
+          "loc": [
+            "analysis_presentation"
+          ],
+          "msg": "Input should be a valid dictionary or instance of AnalysisPresentation",
+          "input": null,
+          "ctx": {
+            "class_name": "AnalysisPresentation"
+          }
+        }
+      ]
+    },
+    {
+      "name": "definition-null-period",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "period": null
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": null,
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "definition-null-selection",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "selection": null
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": null,
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "definition-null-nodes",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "nodes": null
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": null,
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "definition-null-chart",
+      "input": {
+        "name": "A",
+        "sql": "SELECT 1",
+        "chart": null
+      },
+      "accepted": true,
+      "definition": {
+        "name": "A",
+        "collection": "My reports",
+        "sql": "SELECT 1",
+        "analysis": null,
+        "parameters": {},
+        "period": null,
+        "time_zone": "UTC",
+        "chart": null,
+        "show_legend": true,
+        "refresh": "manual",
+        "nodes": null,
+        "selection": null,
+        "analysis_presentation": {
+          "show_ungrouped": true,
+          "show_excluded": false,
+          "labels": [],
+          "wordcloud_color_mode": "single",
+          "word_colors": []
+        }
+      }
+    },
+    {
+      "name": "focus-null-threshold",
+      "input": {
+        "name": "A",
+        "analysis": {
+          "action": "topics",
+          "controls": {
+            "focus": {
+              "description": "Database",
+              "min_similarity": null
+            }
+          }
+        }
+      },
+      "accepted": false,
+      "errors": [
+        {
+          "type": "float_type",
+          "loc": [
+            "analysis",
+            "controls",
+            "focus",
+            "min_similarity"
+          ],
+          "msg": "Input should be a valid number",
+          "input": null
+        }
+      ]
+    }
+  ]
+}

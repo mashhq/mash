@@ -51,13 +51,12 @@ pub(super) fn stripped(value: char, output: &mut String) {
 }
 
 pub(super) fn prepare(text: &str, work: &Work<'_>) -> Result<String> {
-    transform(text, true, work)
+    transform::<true>(text, work)
 }
 
 /// Python3.12 str.lower, without accent stripping or compatibility normalization.
-#[cfg(test)]
 pub(crate) fn lower(text: &str, work: &Work<'_>) -> Result<String> {
-    transform(text, false, work)
+    transform::<false>(text, work)
 }
 
 /// Python3.12 str.casefold, including full multi-scalar mappings; no normalization.
@@ -91,7 +90,7 @@ pub(crate) fn casefold(text: &str, work: &Work<'_>) -> Result<String> {
     Ok(output)
 }
 
-fn transform(text: &str, normalize: bool, work: &Work<'_>) -> Result<String> {
+fn transform<const NORMALIZE: bool>(text: &str, work: &Work<'_>) -> Result<String> {
     work.allocation(text.len())?;
     let mut output = String::new();
     output.try_reserve(text.len()).map_err(|_| Error::Budget)?;
@@ -124,7 +123,7 @@ fn transform(text: &str, normalize: bool, work: &Work<'_>) -> Result<String> {
         } else {
             chunk.push(value);
         }
-        if normalize {
+        if NORMALIZE {
             let mut decomposed = String::new();
             for part in chunk.chars() {
                 stripped(part, &mut decomposed);

@@ -1,0 +1,3736 @@
+{
+  "source_sha256": "719434269acc82d43a49545ee949aa0131ebd55f608d9bff9fad998812b5bc3d",
+  "cases": [
+    {
+      "name": "current",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "result": {
+        "state": "current",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [],
+          "memory_fingerprint": null
+        }
+      }
+    },
+    {
+      "name": "layout",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "result": {
+        "state": "current",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [],
+          "memory_fingerprint": null
+        }
+      }
+    },
+    {
+      "name": "scope",
+      "scope_key": "0cbcf61c76dc05c386e5db65656194a3dad8d1c3d99178fda0f343056a67349a",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "result": null
+    },
+    {
+      "name": "grown",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m5",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "More work",
+            "dialogue_text": null,
+            "created_at": 1794502800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "result": {
+        "state": "stale",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [],
+          "memory_fingerprint": null
+        }
+      }
+    },
+    {
+      "name": "lost-chat",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {},
+      "result": null
+    },
+    {
+      "name": "lost-citation",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "observations",
+          "observations": [
+            {
+              "title": "Precise asks",
+              "detail": "You named the rule.",
+              "icon": null,
+              "evidence": [
+                {
+                  "source_id": "s-laptop",
+                  "chat_id": "billing",
+                  "message_id": "billing-m0",
+                  "quote": "half-even"
+                }
+              ]
+            }
+          ]
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "b2e665ca4f0852691235dc60be051de7648e6b675a6980a9c46a7e2fc9e96e52.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"observations\",\"observations\":[{\"title\":\"Precise asks\",\"detail\":\"You named the rule.\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\",\"quote\":\"half-even\"}]}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {},
+      "result": null
+    },
+    {
+      "name": "revision",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-2",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [],
+        "memory_fingerprint": null
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+      },
+      "result": {
+        "state": "stale",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [],
+          "memory_fingerprint": null
+        }
+      }
+    },
+    {
+      "name": "memory-changed",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-deploy",
+            "revision": 2,
+            "kind": "decision",
+            "body": "Deploy from release.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from main.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1795010400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "tabs",
+            "revision": 1,
+            "kind": "preference",
+            "body": "Statement of tabs.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793887200000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "weekly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of weekly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795615200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "december",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of december.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796356800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy",
+            "target_id": "old-deploy",
+            "linked_at": 1795010400000
+          }
+        ],
+        "reads": null
+      },
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "december"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "old-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "rounding"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "tabs"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "weekly"
+          }
+        ],
+        "memory_fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a"
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[{\"source_id\":\"s-laptop\",\"record_id\":\"december\"},{\"source_id\":\"s-laptop\",\"record_id\":\"new-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"old-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"rounding\"},{\"source_id\":\"s-laptop\",\"record_id\":\"tabs\"},{\"source_id\":\"s-laptop\",\"record_id\":\"weekly\"}],\"memory_fingerprint\":\"8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a\"}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[{\"source_id\":\"s-laptop\",\"record_id\":\"december\"},{\"source_id\":\"s-laptop\",\"record_id\":\"new-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"old-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"rounding\"},{\"source_id\":\"s-laptop\",\"record_id\":\"tabs\"},{\"source_id\":\"s-laptop\",\"record_id\":\"weekly\"}],\"memory_fingerprint\":\"8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a\"}"
+      },
+      "result": {
+        "state": "stale",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [
+            {
+              "source_id": "s-laptop",
+              "record_id": "december"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "new-deploy"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "old-deploy"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "rounding"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "tabs"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "weekly"
+            }
+          ],
+          "memory_fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a"
+        }
+      }
+    },
+    {
+      "name": "memory-lost",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from main.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1795010400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "tabs",
+            "revision": 1,
+            "kind": "preference",
+            "body": "Statement of tabs.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793887200000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "weekly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of weekly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795615200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "december",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of december.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796356800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy",
+            "target_id": "old-deploy",
+            "linked_at": 1795010400000
+          }
+        ],
+        "reads": null
+      },
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "december"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "old-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "rounding"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "tabs"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "weekly"
+          }
+        ],
+        "memory_fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a"
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[{\"source_id\":\"s-laptop\",\"record_id\":\"december\"},{\"source_id\":\"s-laptop\",\"record_id\":\"new-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"old-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"rounding\"},{\"source_id\":\"s-laptop\",\"record_id\":\"tabs\"},{\"source_id\":\"s-laptop\",\"record_id\":\"weekly\"}],\"memory_fingerprint\":\"8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a\"}"
+      },
+      "after": {},
+      "result": null
+    },
+    {
+      "name": "memory-unknown",
+      "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "revision-1",
+        "sources": [
+          {
+            "id": "s-laptop",
+            "node": "laptop",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          },
+          {
+            "id": "s-desk",
+            "node": "workstation",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 24,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing",
+            "agent": "claude-code",
+            "title": "Fix invoice rounding",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://github.com/acme/billing-api.git",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web",
+            "agent": "codex",
+            "title": null,
+            "project": "/home/me/src/web-app",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m0",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Round invoices half-even please",
+            "dialogue_text": null,
+            "created_at": 1793739600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m1",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "Done: rounding now uses half-even.",
+            "dialogue_text": null,
+            "created_at": 1793739900000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m2",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Now add a regression test",
+            "dialogue_text": null,
+            "created_at": 1793741400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m3",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "assistant",
+            "content": "Added the regression test.",
+            "dialogue_text": null,
+            "created_at": 1793742000000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "billing-m4",
+            "chat_id": "billing",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Ship it",
+            "dialogue_text": null,
+            "created_at": 1793804400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m0",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Make the header sticky",
+            "dialogue_text": null,
+            "created_at": 1794292200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m1",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "assistant",
+            "content": "The header is sticky.",
+            "dialogue_text": null,
+            "created_at": 1794292500000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m2",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "[Request interrupted by user]",
+            "dialogue_text": null,
+            "created_at": 1794292560000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-desk",
+            "id": "web-m3",
+            "chat_id": "web",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Undated thought",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "helper-m0",
+            "chat_id": "helper",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Subagent task text",
+            "dialogue_text": null,
+            "created_at": 1793743200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "s-laptop",
+            "id": "old-m0",
+            "chat_id": "old",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "October work",
+            "dialogue_text": null,
+            "created_at": 1793332800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "memory": null,
+      "saved": {
+        "format_version": 1,
+        "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+        "provenance": {
+          "period": {
+            "start": "2026-11-01T00:00:00-04:00",
+            "end": "2026-12-01T00:00:00-05:00",
+            "time_zone": "America/New_York"
+          },
+          "source_revision": "revision-1",
+          "generated_by": {
+            "via": "mashy",
+            "agent": null,
+            "model": "fixture/model"
+          },
+          "generated_at": "2026-12-02T10:00:00Z"
+        },
+        "content": {
+          "kind": "summary",
+          "headline": "Your work",
+          "summary": "You focused."
+        },
+        "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+        "chats": [
+          {
+            "source_id": "s-desk",
+            "chat_id": "web"
+          },
+          {
+            "source_id": "s-laptop",
+            "chat_id": "billing"
+          }
+        ],
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "december"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "old-deploy"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "rounding"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "tabs"
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "weekly"
+          }
+        ],
+        "memory_fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a"
+      },
+      "before": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[{\"source_id\":\"s-laptop\",\"record_id\":\"december\"},{\"source_id\":\"s-laptop\",\"record_id\":\"new-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"old-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"rounding\"},{\"source_id\":\"s-laptop\",\"record_id\":\"tabs\"},{\"source_id\":\"s-laptop\",\"record_id\":\"weekly\"}],\"memory_fingerprint\":\"8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a\"}"
+      },
+      "after": {
+        "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"Your work\",\"summary\":\"You focused.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[{\"source_id\":\"s-laptop\",\"record_id\":\"december\"},{\"source_id\":\"s-laptop\",\"record_id\":\"new-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"old-deploy\"},{\"source_id\":\"s-laptop\",\"record_id\":\"rounding\"},{\"source_id\":\"s-laptop\",\"record_id\":\"tabs\"},{\"source_id\":\"s-laptop\",\"record_id\":\"weekly\"}],\"memory_fingerprint\":\"8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a\"}"
+      },
+      "result": {
+        "state": "stale",
+        "saved": {
+          "format_version": 1,
+          "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+          "provenance": {
+            "period": {
+              "start": "2026-11-01T00:00:00-04:00",
+              "end": "2026-12-01T00:00:00-05:00",
+              "time_zone": "America/New_York"
+            },
+            "source_revision": "revision-1",
+            "generated_by": {
+              "via": "mashy",
+              "agent": null,
+              "model": "fixture/model"
+            },
+            "generated_at": "2026-12-02T10:00:00Z"
+          },
+          "content": {
+            "kind": "summary",
+            "headline": "Your work",
+            "summary": "You focused."
+          },
+          "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+          "chats": [
+            {
+              "source_id": "s-desk",
+              "chat_id": "web"
+            },
+            {
+              "source_id": "s-laptop",
+              "chat_id": "billing"
+            }
+          ],
+          "records": [
+            {
+              "source_id": "s-laptop",
+              "record_id": "december"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "new-deploy"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "old-deploy"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "rounding"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "tabs"
+            },
+            {
+              "source_id": "s-laptop",
+              "record_id": "weekly"
+            }
+          ],
+          "memory_fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a"
+        }
+      }
+    }
+  ],
+  "adoption": {
+    "scope_key": "a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa",
+    "saved": {
+      "format_version": 2,
+      "nodes": null,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "history_fingerprint": "4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda",
+      "source_revision": "revision-1",
+      "saved_at": "2026-12-01T12:00:00+00:00",
+      "chats": [
+        {
+          "source_id": "s-desk",
+          "chat_id": "web"
+        },
+        {
+          "source_id": "s-laptop",
+          "chat_id": "billing"
+        }
+      ],
+      "writeup": {
+        "kind": "reflection",
+        "format_version": 2,
+        "period": {
+          "start": "2026-11-01T00:00:00-04:00",
+          "end": "2026-12-01T00:00:00-05:00",
+          "time_zone": "America/New_York"
+        },
+        "source_revision": "revision-1",
+        "generated_by": {
+          "via": "mashy",
+          "agent": null,
+          "model": "fixture/model"
+        },
+        "generated_at": "2026-12-02T10:00:00Z",
+        "headline": "A month of billing fixes",
+        "summary": "Mostly invoices, some front end.",
+        "topics": [
+          {
+            "name": "Invoices",
+            "description": "Rounding.",
+            "icon": null,
+            "chats": [
+              {
+                "source_id": "s-laptop",
+                "chat_id": "billing"
+              }
+            ],
+            "share": null
+          },
+          {
+            "name": "Front end",
+            "description": "Header.",
+            "icon": null,
+            "chats": [
+              {
+                "source_id": "s-desk",
+                "chat_id": "web"
+              }
+            ],
+            "share": null
+          },
+          {
+            "name": "Everything",
+            "description": "All of it.",
+            "icon": null,
+            "chats": [
+              {
+                "source_id": "s-laptop",
+                "chat_id": "billing"
+              },
+              {
+                "source_id": "s-desk",
+                "chat_id": "web"
+              }
+            ],
+            "share": null
+          }
+        ],
+        "areas": [
+          {
+            "area": "reliability",
+            "chats": [
+              {
+                "source_id": "s-laptop",
+                "chat_id": "billing"
+              }
+            ],
+            "share": null,
+            "projects": []
+          },
+          {
+            "area": "ui_ux",
+            "chats": [
+              {
+                "source_id": "s-desk",
+                "chat_id": "web"
+              }
+            ],
+            "share": null,
+            "projects": []
+          }
+        ],
+        "observations": [
+          {
+            "title": "Precise asks",
+            "detail": "You named the rule.",
+            "icon": null,
+            "evidence": [
+              {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "half-even"
+              }
+            ]
+          }
+        ],
+        "projects": [],
+        "frictions": [
+          {
+            "title": "Rounding comes up again",
+            "detail": "You state the rule in each chat.",
+            "icon": null,
+            "evidence": [
+              {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "half-even"
+              }
+            ],
+            "fix": {
+              "title": "Write the rule down",
+              "detail": "Put rounding in AGENTS.md.",
+              "icon": null,
+              "actions": [
+                {
+                  "kind": "memory",
+                  "statement": "Invoices round half-even."
+                },
+                {
+                  "kind": "agents_md",
+                  "path": "billing-api/AGENTS.md",
+                  "diff": "+ x"
+                }
+              ]
+            }
+          }
+        ],
+        "automations": [],
+        "questions": [
+          {
+            "text": "Why half-even?",
+            "prompt": "Explain the rounding.",
+            "icon": null
+          },
+          {
+            "text": "What next?",
+            "prompt": "Plan the next step.",
+            "icon": null
+          }
+        ],
+        "time_pattern": null,
+        "time_pattern_icon": null
+      },
+      "month_fingerprint": null,
+      "records": [],
+      "memory_fingerprint": null
+    },
+    "files": {
+      "4117ec15acee3c82576ad717310e91af56d95250789ae1ca944ec49d1c2ea0e4.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"time_pattern\",\"time_pattern\":null,\"time_pattern_icon\":null},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "4c0d68ae8918e01bdeecfff505c47a8a4f29e5f8dff900b6bcc03a7109c45f88.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"automations\",\"automations\":[]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "56469f2bfe1aedf31894ca64ed0eae69c33d7bcc40d61d3244d97e8521504c31.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"summary\",\"headline\":\"A month of billing fixes\",\"summary\":\"Mostly invoices, some front end.\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "94f2bb53921ab09c2648ce7556c9696e3f0ed679b2efb83e687d950600868300.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"projects\",\"projects\":[]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "a2c3167d2e79b55b9a4ab1a10fa6f0f7d6bd1d1ee6ce905b40fedcd2bac899c9.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"questions\",\"questions\":[{\"text\":\"Why half-even?\",\"prompt\":\"Explain the rounding.\",\"icon\":null},{\"text\":\"What next?\",\"prompt\":\"Plan the next step.\",\"icon\":null}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "b2e665ca4f0852691235dc60be051de7648e6b675a6980a9c46a7e2fc9e96e52.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"observations\",\"observations\":[{\"title\":\"Precise asks\",\"detail\":\"You named the rule.\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\",\"quote\":\"half-even\"}]}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "c12cdc01083ebf98c4a17d7710339c445b1637bf8ac489cbddd59df9b36b4b95.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"topics\",\"topics\":[{\"name\":\"Invoices\",\"description\":\"Rounding.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"share\":null},{\"name\":\"Front end\",\"description\":\"Header.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":null},{\"name\":\"Everything\",\"description\":\"All of it.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"},{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":null}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "eb73f8e545dd99ca1293ce58ea7abad78d2c73e338932b93b2ca8551e1e02aba.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"priorities\",\"areas\":[{\"area\":\"reliability\",\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"share\":null,\"projects\":[]},{\"area\":\"ui_ux\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":null,\"projects\":[]}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}",
+      "efcbd2f96d02a7460cbb56ef04e2a983060c5615b3f7882ea709fc4b2787b2bd.json": "{\"format_version\":1,\"scope_key\":\"a6cd5af697ce176961c8e4f7a5d698eed34851ce2c26e0232ffe8d95c1ba7aaa\",\"provenance\":{\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\"},\"content\":{\"kind\":\"friction\",\"frictions\":[{\"title\":\"Rounding comes up again\",\"detail\":\"You state the rule in each chat.\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\",\"quote\":\"half-even\"}],\"fix\":{\"title\":\"Write the rule down\",\"detail\":\"Put rounding in AGENTS.md.\",\"icon\":null,\"actions\":[{\"kind\":\"memory\",\"statement\":\"Invoices round half-even.\"},{\"kind\":\"agents_md\",\"path\":\"billing-api/AGENTS.md\",\"diff\":\"+ x\"}]}}]},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"records\":[],\"memory_fingerprint\":null}"
+    }
+  }
+}

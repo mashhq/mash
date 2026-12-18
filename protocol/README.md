@@ -224,9 +224,39 @@ copy keyed by a fingerprint read through the restricted reader; they are not a
 views store, never certified, and a stale copy is only re-measured, so they add
 no modeled state either. Forgetting a chat deletes those copies and the written
 reflections that name it after the forget transaction commits, outside it and
-best effort, under the Insights reflections file lock; a copy it misses is
-invalidated when its period is next read, so this adds no modeled step. Releases through
-0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
+best effort, under the Insights reflections and written-sections file locks; a copy it misses is
+invalidated when its period is next read, so this adds no modeled step.
+
+The native reflection handler preserves this boundary:
+`mash-server::mutations::forget` and `memory::mutate` await
+`insights::forget_reflections` only after canonical commit, and
+`insights/reflection/forget.rs` first drains both existing native admission
+slots, then retains them through the blocking cleanup of both stores. This
+puts a successful scan after already-admitted native saves, while the fair
+admission queue holds later requests. A timeout does not retry or reverse the canonical mutation. It changes
+the implementation of the existing best-effort copy removal, not canonical
+acknowledgement ordering or the ingestion model's state transitions.
+
+`PrivateCopyCleanup` separately bounds this native private-copy interleaving to
+three requests and the actual two admission slots. It checks that a successful
+scan cannot be followed by a save of already-captured forgotten content.
+`reflection/service/paid.rs` checks committed group tombstones before merging
+an incoming scoring response; the history lookup returns only bounded numeric
+batch positions, and admission remains held across the lookup and durable save.
+This also covers an old response admitted as a new request after cleanup.
+The required `PrivateCopyCleanupNoDrain` counterexample shows why a file lock
+alone is insufficient; `PrivateCopyCleanupNoIncomingCheck` shows why draining
+existing writers cannot protect against future stale responses by itself.
+`reflection/forget.rs` tests exercise one and two admitted native writers,
+both stores, group isolation and admission timeout. The actual canonical
+late-response regression verifies forgotten score inputs stay absent while
+unrelated paid entries and token costs remain durable after source rejection.
+The model does not assert cleanup success after a timeout or filesystem failure,
+cover separate legacy Python writers, or prevent deliberate reintroduction
+under new identities. It assumes committed tombstones are visible to the
+lookup; the PostgreSQL implementation and its group scope require real tests.
+
+Releases through 0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
 (`history/writing.rs::derive`) brings it up to date after deriving turns and
 tool activity, by difference since schema 39, through the same transaction
 connection. The projection's chat foreign key cascades
@@ -582,8 +612,10 @@ is reported as unready by status and installation inspection.
 ### Saved analytical reports
 
 `AnalyticalReports` covers the private report-definition files in
-`insights/src/mash/insights/reports/store.py`. `Acquire` maps to the cross-process
-file lock, `Check` to the revision check, and `Commit` to atomic replacement,
+`insights/src/mash/insights/reports/store.py` and the staged native implementation
+in `crates/mash-server/src/insights/reports.rs` and `reports/files.rs`.
+`Acquire` maps to the cross-process `.lock` acquired by `files::lock`,
+`Check` to `check_revision`, and `Commit` to atomic replacement,
 unlink, or the final revision check before returning an in-memory query result.
 `Crash` covers interruption before replacement. Replacement followed by a lost
 response has the same durable state as `Commit`. Two edits, one deletion and one
@@ -592,7 +624,28 @@ is rejected, and its missing-guard variant must violate `RevisionChecked`.
 It assumes the filesystem's atomic replacement and the file lock work as
 specified. It does not establish power-loss durability or the freshness of a service query. Report result rows are never persisted. Python tests cover concurrent
 edits, delayed refresh after deletion, interruption before replacement, and
-definition-only persistence.
+definition-only persistence. The native store's `refreshed_definition` performs
+the final revision check under that same lock. Its caller retains its admitted
+query result across this check, attaches it immediately to the returned
+envelope and admits the combined response; the store neither copies nor
+persists that result. An edit after the check may proceed, as it could after
+the released `complete_refresh` returned. No ordering or atomicity change is
+made to this model. Native tests cover cross-instance concurrent edits,
+revision changes during external work, deleted refresh targets, preserved
+historical files and definition-only writes. The native module remains
+test-gated until service integration; the model does not assert activation.
+
+Full report definitions in `reports/document_store.py` follow the same lock,
+revision-check and atomic-replacement ordering. The staged native
+`insights/reports/documents/store.rs` reuses `reports/files.rs::lock` and the
+platform durable file operations. It stores definitions only in the separate
+`documents` directory, with its released four MiB limit. Its incoming and prior
+definition capability checks occur before replacement, so an older reader
+cannot erase an all-history question it cannot represent. Calendar preparation
+does not write a file. Native tests cover concurrent document revisions,
+unchanged reads, failed capability checks, symlink rejection and bounded
+definition-only writes. These map to the existing model without a semantic or
+ordering change; authenticated service orchestration remains separate.
 
 ### Supervisor actions
 
@@ -680,6 +733,72 @@ schema reporting adds observational data only and does not change the existing
 `RuntimeUpgrade` admission protocol.
 
 ## Service and client ordering
+
+### Dialogue topic publication
+
+`DialogueTopics` covers a service-owned hierarchy built outside canonical
+transactions. `Capture` maps to the repeatable-read snapshot in
+`mash-history/src/history/topics/dialogue.rs`: the full database machine
+roster, source revisions, chat and turn revisions, masked dialogue fingerprints,
+tombstones, exact preparation/embedding/grouping/keyword recipe and the expected
+hierarchy generation. Authorized sources with no history remain explicit in
+the certificate. All paths below are under `crates/`.
+
+`Compare` maps to `topics/dialogue/publication.rs`. Its transaction takes
+`SHARE` locks on `machines`, `chats`, `turns`, `messages`, `message_payloads`
+and `tombstones`, then the group publication advisory lock, recomputes the
+certificate and checks the expected generation. Every canonical mutation
+takes conflicting `ROW EXCLUSIVE` table locks. The transaction holds its
+locks through `COMMIT`, which atomically replaces topics, memberships, method
+provenance, mappings and the certificate. No Qdrant mutation is involved.
+`mash-server/src/roster.rs` separately holds an asynchronous write fence across
+admission, roster replacement and retirement; publication holds its matching
+read fence while comparing the authorized roster and committing. A source
+added without any chats is therefore consequential too.
+
+`Publish` is that database commit. `Abort` represents cancellation, refused
+certificates, lock/deadlock errors and transaction rollback before commit;
+none publishes partial state. A lost commit reply is ambiguous and never
+automatically retried as a mutation. Subsequent maintenance first reads the
+stored certificate. The model allows canonical writes, forgetting and roster
+changes between capture and comparison, but excludes them while the real
+publication fence is held. It checks publication-time source validity,
+generation monotonicity and absence of resurrection. `EarlyRelease` demonstrates
+why a check followed by releasing the fence is insufficient;
+`NoGenerationGuard` demonstrates two builds overwriting a newer generation.
+
+The bounds are two captured builds, two canonical revisions, one roster
+change and one forget. The model does not establish label quality, lock
+fairness, PostgreSQL power-loss durability, filesystem roster reload timing,
+vector correctness or masking. Disposable database tests exercise real
+snapshot/cache reuse, generation and source refusals, scoped labels/centroids,
+and publication racing forget. Work allocation is bounded before grouping:
+20,000 canonical turns and 64 MiB of prepared evidence. Reads never build or
+call a model; automatic maintenance requires an already installed local
+embedding model and does not initiate remote requests.
+
+Selected topic responses are a separate read boundary. The restricted
+snapshot in `history/analytics/topic_selection.rs` reads memberships and
+selected message identities together, then checks the canonical source
+revision again after centroid assembly and encoding bounds. The endpoint in
+`mash-server/src/stored_topics.rs` checks it once more after response shaping
+and masking, while still holding the authorized-roster read fence. A forget
+between the snapshot and that check refuses the response with `SourceChanged`;
+marking old evidence stale would be insufficient. The real HTTP regression
+`stored_topics_http_final_read_refuses_a_forget_after_shaping` pauses there,
+commits an actual canonical forget, and requires refusal without members.
+`DialogueTopics` models publication, not this response window. That read
+interleaving is covered by the deterministic backend test, not claimed as a
+TLC invariant. The final check is the read's freshness boundary; it cannot
+prevent a canonical write after the check or recall a response already sent.
+
+These are table locks, so publication can briefly block canonical writers in
+other groups. A canonical transaction that already holds a later table and
+then requests an earlier one can deadlock with publication; PostgreSQL aborts
+one transaction and the publisher returns the error without partial state.
+Its ten-second lock timeout bounds lock acquisition. The model establishes
+safety, not that every busy group eventually publishes or that every blocked
+writer completes within that timeout.
 
 ### Search materialization and replay
 

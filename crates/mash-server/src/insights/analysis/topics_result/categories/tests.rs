@@ -241,7 +241,7 @@ fn insights_category_vocabulary_limits_preserve_discovery_pruning() {
         .map(|row| format!("orchard ubiquitous apple variety{row}"))
         .collect();
     assert!(matches!(
-        vocabulary::build(&contents, false, &work),
+        vocabulary::with_limits(&contents, false, 2, 0.5, &work),
         Err(Error::Invalid("no_vocabulary"))
     ));
     let category = vocabulary::with_limits(&contents, false, 1, 1.0, &work).unwrap();

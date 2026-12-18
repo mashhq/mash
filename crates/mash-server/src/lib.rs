@@ -41,6 +41,7 @@ mod reads;
 mod references;
 mod roster;
 mod routes;
+mod stored_topics;
 mod topics;
 mod usage;
 pub mod window;
@@ -69,6 +70,7 @@ struct App {
     store: Store,
     /// The tokens accepted now; reread while the server runs.
     nodes: roster::Nodes,
+    topic_changes: Arc<tokio::sync::Notify>,
     /// The added-machines file this server follows, when it has one.
     live: Option<Arc<roster::Live>>,
     joins: Arc<tokio::sync::Semaphore>,
@@ -77,7 +79,8 @@ struct App {
     /// When each machine last checked in.
     presence: presence::Presence,
     /// This server's own Mash Insights runtime, when it has one.
-    insights: Option<Arc<insights::Runtime>>,
+    /// Explicit report root; shared with Python so paid scores stay available.
+    insights_reports: Option<Arc<std::path::PathBuf>>,
     /// Admission shared by Rust chart checks and forwarded numerical work.
     insights_capacity: Arc<tokio::sync::Semaphore>,
     #[cfg(test)]

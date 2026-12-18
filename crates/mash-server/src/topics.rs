@@ -14,8 +14,11 @@ use std::collections::BTreeMap;
 
 pub(crate) mod build;
 pub(crate) mod cluster;
+mod dialogue_build;
 pub(crate) mod embed;
 mod estimate;
+mod keywords;
+pub(crate) mod maintenance;
 use estimate::status as status_of;
 pub(crate) use estimate::{estimate, status};
 #[cfg(test)]

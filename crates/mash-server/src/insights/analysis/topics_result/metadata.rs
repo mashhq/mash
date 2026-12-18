@@ -1,9 +1,9 @@
 //! Fit memory admission, reproducibility and source-linked member leaves.
-use super::{Error, Fitted, Run, Work};
+use super::{Error, Run, Work};
 use crate::insights::analysis::prepare::Prepared;
 use mash_protocol::insights::analysis::{
-    AnalysisPresentation, EmbeddingBatch, Member, Operation, Options, PreparedUnit, Provenance,
-    TopicAlgorithm, Unit, UnitRef,
+    AnalysisPresentation, Member, Operation, Options, PreparedUnit, Provenance, TopicAlgorithm,
+    UnitRef,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -114,34 +114,6 @@ pub(in super::super) fn admit(
     Ok(bytes)
 }
 
-pub(super) fn fitted(
-    fit: &Fitted,
-    contents: &[String],
-    baseline: usize,
-    work: &Work<'_>,
-) -> Result<(), Error> {
-    let mut bytes = baseline;
-    for values in [
-        &fit.weights.values,
-        &fit.components.values,
-        &fit.evidence.values,
-    ] {
-        bytes = add(bytes, multiply(values.capacity(), 8 * 6)?)?;
-    }
-    let mut largest_word = 0;
-    for (index, value) in contents.iter().chain(&fit.words).enumerate() {
-        if index % 256 == 0 {
-            work.check()?;
-        }
-        bytes = add(bytes, add(value.capacity(), 64)?)?;
-    }
-    for word in &fit.words {
-        largest_word = largest_word.max(word.capacity());
-    }
-    bytes = add(bytes, multiply(largest_word, 1800)?)?;
-    work.allocation(bytes)
-}
-
 pub(in super::super) fn fingerprint(
     units: &[PreparedUnit],
     work: &Work<'_>,
@@ -216,53 +188,4 @@ pub(in super::super) fn provenance(
         presentation: AnalysisPresentation::default(),
         topic_merges: Vec::new(),
     }
-}
-
-pub(super) fn embedding(provenance: &mut Provenance, batch: Option<&EmbeddingBatch>) {
-    if let Some(batch) = batch {
-        provenance.embedding_recipe = Some(batch.recipe.clone());
-        provenance.embedding_model = Some(batch.model.clone());
-        provenance.device.clone_from(&batch.device);
-    }
-}
-
-pub(super) fn notices(
-    fit: &Fitted,
-    broad: &[bool],
-    options: &Options,
-    work: &Work<'_>,
-) -> Result<Vec<String>, Error> {
-    let mut notices = vec![
-        "Topic weights describe overlapping mixtures and sum to one per supported unit.".to_owned(),
-        "Supporting examples are chosen by how closely their wording matches each theme."
-            .to_owned(),
-    ];
-    if broad.iter().any(|broad| *broad) {
-        notices.push("Themes marked Broad each hold over 2.5 times an even share of the topic weight. They usually collect general conversation rather than one subject, so they are listed last; check their supporting dialogue.".to_owned());
-    }
-    if matches!(options.controls.topic_algorithm, TopicAlgorithm::Nmf) {
-        let mut unsupported = 0;
-        for row in 0..fit.weights.rows {
-            if row % 256 == 0 {
-                work.check()?;
-            }
-            if fit.weights.row(row).iter().all(|weight| *weight == 0.0) {
-                unsupported += 1;
-            }
-        }
-        if unsupported != 0 {
-            let unit = match options.unit {
-                Unit::Chat => "chat",
-                Unit::Turn => "turn",
-            };
-            let plural = if unsupported == 1 { "" } else { "s" };
-            notices.push(format!("Too little topic evidence to assign a theme to {unsupported} {unit}{plural}. Their original messages remain available as unclassified."));
-        }
-    }
-    if fit.nmf_iteration_limit {
-        notices.push(
-            "NMF reached its iteration limit. Inspect the themes before using them.".to_owned(),
-        );
-    }
-    Ok(notices)
 }

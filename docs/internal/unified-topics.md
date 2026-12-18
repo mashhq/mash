@@ -39,7 +39,7 @@ The baseline inspected for this note is main `731e2f2c`.
 | `mash-history/src/history/topics.rs` | Reuse topic identities, parents, centroids and group ownership. Existing `PhraseKey` identifies a chat phrase, not a dialogue turn; do not pretend it already represents both. |
 | `topics/writing.rs` | Reuse transactional publication and forget checks. Extend atomic publication to dialogue membership and the input revision; reject superseded builds. |
 | Schema 53 and analytical topic views | Keep released definitions immutable. Add a monotonic migration for explicit dialogue membership, per-topic methods and freshness. Update restricted scoped views and graph readers together. |
-| Insights analysis and reports | Read this hierarchy for semantic topics. Preserve explicit NMF/LDA numerical analyses separately as run-scoped analyses, not another stored semantic-topic catalog. |
+| Insights analysis and reports | Read this hierarchy for topics. NMF/LDA execution is retired; preserve historical saved results and their original algorithm provenance. |
 
 The existing hierarchy's build recipe records embedding and model/prompt
 identities, but `TopicRow` has no per-topic representation method. The
@@ -155,7 +155,12 @@ Do not retain a second ad-hoc semantic clustering system. “This selection”
 filters the stored hierarchy and exposes its coverage; it does not mean
 “fit a new model with exactly this many groups.” Semantic focus may narrow
 visible evidence without changing stored assignments. Explicit categories
-and NMF/LDA remain named analyses where required; none writes the catalog.
+remain named analyses where required; none writes the catalog. NMF and LDA
+are retired, including default legacy requests that omitted their algorithm.
+Keep their wire vocabulary and absent-field interpretation while current and
+previous clients and saved results still use it. Attempted fitting returns an
+explicit retirement error; never substitute BERTopic or stored topics for it.
+Reading historical results, charts and labels does not rerun or rename them.
 
 Legacy BERTopic/HDBSCAN/UMAP or fixed semantic-count settings cannot simply
 be renamed and executed as stored topics. Inventory the actual current and

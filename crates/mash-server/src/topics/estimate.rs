@@ -2,20 +2,16 @@
 //! would do of them, before it is started.
 use super::embed;
 use super::recipe::needs_rebuild;
-use super::{build, merging, naming};
+use super::{build, merging};
 use crate::{App, AppError};
 use mash_history::history::TopicKind;
 use mash_llm::spend::{count, input_tokens, overhead};
 use mash_protocol::shared::protocol::topics::{Estimate, Status};
 
-/// Topic phrases an annotated chat names on average, halved.
-const PHRASES_PER_CHAT: u64 = 7;
 /// Choice subjects an annotated chat names, at most on average.
 const SUBJECTS_PER_CHAT: u64 = 3;
-/// Characters a phrase, a spelling or a named topic takes in a request.
-const PHRASE_CHARACTERS: u64 = 32;
+/// Characters a subject spelling takes in a request.
 const SPELLING_CHARACTERS: u64 = 24;
-const TOPIC_CHARACTERS: u64 = 140;
 
 /// How the group's topics stand: counted from what is kept, and whether
 /// this service can embed.
@@ -25,6 +21,9 @@ pub(crate) async fn status(
     model: Option<&str>,
     kind: TopicKind,
 ) -> Result<Status, AppError> {
+    if kind == TopicKind::Topic {
+        return dialogue_status(app, group).await;
+    }
     let (models, execution) = app.store.embedding();
     let unavailable = embed::Embedder::of(models, execution).err();
     let history = app.store.history();
@@ -66,6 +65,41 @@ pub(crate) async fn status(
     })
 }
 
+async fn dialogue_status(app: &App, group: &str) -> Result<Status, AppError> {
+    let history = app.store.history();
+    let mut allowed: Vec<String> = app
+        .nodes
+        .current()
+        .tokens
+        .values()
+        .filter(|identity| identity.group_id == group)
+        .map(|identity| identity.node_id.clone())
+        .collect();
+    allowed.sort();
+    allowed.dedup();
+    let current = history
+        .dialogue_topics_certificate(group, &allowed, &super::maintenance::recipe())
+        .await?;
+    let stored = history.stored_dialogue_certificate(group).await?;
+    let (wanted, processed) = history.dialogue_topic_counts(group, &allowed).await?;
+    let hierarchy = history
+        .stored_topics(group, TopicKind::Topic, false)
+        .await?
+        .hierarchy;
+    Ok(Status {
+        built_at: hierarchy.as_ref().map(|hierarchy| hierarchy.built_at),
+        model: hierarchy
+            .filter(|hierarchy| hierarchy.model != "keywords")
+            .map(|hierarchy| hierarchy.model),
+        phrases: u64::try_from(wanted).unwrap_or(0),
+        unplaced: u64::try_from(wanted - processed).unwrap_or(0),
+        rebuild: stored
+            .as_ref()
+            .is_none_or(|stored| !super::maintenance::same_inputs(stored, &current)),
+        unavailable: super::maintenance::embedder(app).err(),
+    })
+}
+
 /// What a run that sends `chats` would do of topics or subjects: an upper
 /// bound, as if none of its new phrases joined and no name were kept.
 /// `rebuild` is false for a run that may only place phrases. Each request
@@ -84,12 +118,19 @@ pub(crate) async fn estimate(
         phrases: status.phrases,
         unplaced: status.unplaced,
         expected: match kind {
-            TopicKind::Topic => chats * PHRASES_PER_CHAT / 2,
+            TopicKind::Topic => 0,
             TopicKind::Subject => chats * SUBJECTS_PER_CHAT,
         },
         unavailable: status.unavailable,
         ..Estimate::default()
     };
+    if kind == TopicKind::Topic {
+        // Deterministic maintenance makes no naming/grouping requests. A
+        // confirmed annotation run only supplies refinement evidence.
+        estimate.expected = 0;
+        estimate.rebuild = false;
+        return Ok(estimate);
+    }
     if estimate.unavailable.is_some() || !rebuild {
         return Ok(estimate);
     }
@@ -104,38 +145,14 @@ pub(crate) async fn estimate(
     if !estimate.rebuild {
         return Ok(estimate);
     }
-    if kind == TopicKind::Subject {
-        // Every spelling sent once, in neighbourhoods; none merged before.
-        let spellings = estimate.phrases + estimate.expected;
-        let requests = spellings.div_ceil(count(build::NEIGHBOURHOOD));
-        estimate.requests = requests;
-        estimate.topics = spellings;
-        estimate.input_tokens = input_tokens(
-            requests * overhead(merging::MERGING, &merging::schema())
-                + spellings * SPELLING_CHARACTERS,
-        );
-        estimate.output_tokens = spellings * merging::OUTPUT_PER_SPELLING + requests * reasoning;
-        return Ok(estimate);
-    }
-    let phrases = estimate.phrases + estimate.expected;
-    let base = phrases.div_ceil(count(build::BASE_SIZE));
-    let naming_requests = base.div_ceil(count(naming::PER_REQUEST));
-    let shown = count(naming::PER_REQUEST * (naming::INSIDE + naming::NEARBY)) * PHRASE_CHARACTERS;
-    estimate.requests = naming_requests;
-    estimate.topics = base;
-    estimate.input_tokens =
-        naming_requests * input_tokens(overhead(naming::NAMING, &naming::naming_schema()) + shown);
-    estimate.output_tokens = naming_requests * naming::NAMING_OUTPUT;
-    let mut below = base;
-    for target in build::targets(usize::try_from(base).unwrap_or(usize::MAX)) {
-        let neighbourhoods = below.div_ceil(count(build::NEIGHBOURHOOD));
-        let grouped = overhead(naming::GROUPING, &naming::grouping_schema());
-        estimate.requests += neighbourhoods;
-        estimate.topics += count(target);
-        estimate.input_tokens += input_tokens(neighbourhoods * grouped + below * TOPIC_CHARACTERS);
-        estimate.output_tokens += below * naming::GROUPING_OUTPUT_PER_TOPIC;
-        below = count(target);
-    }
-    estimate.output_tokens += estimate.requests * reasoning;
+    // Every subject spelling sent once, in neighbourhoods; none merged before.
+    let spellings = estimate.phrases + estimate.expected;
+    let requests = spellings.div_ceil(count(build::NEIGHBOURHOOD));
+    estimate.requests = requests;
+    estimate.topics = spellings;
+    estimate.input_tokens = input_tokens(
+        requests * overhead(merging::MERGING, &merging::schema()) + spellings * SPELLING_CHARACTERS,
+    );
+    estimate.output_tokens = spellings * merging::OUTPUT_PER_SPELLING + requests * reasoning;
     Ok(estimate)
 }

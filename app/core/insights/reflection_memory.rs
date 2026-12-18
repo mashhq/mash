@@ -7,6 +7,7 @@
 use super::Period;
 use crate::{analytics, config::ResolvedConfig};
 pub use mash_protocol::insights::reflection::memory::*;
+use mash_protocol::insights::reflection::rows::{asked, link, record};
 use std::collections::BTreeMap;
 
 /// More rows than this are not counted: the facts then say nothing of memory.
@@ -95,68 +96,6 @@ async fn rows(
     .await
     .ok()?;
     (!result.truncated).then_some(result.rows)
-}
-
-fn text(value: Option<&analytics::Scalar>) -> Option<String> {
-    match value {
-        Some(analytics::Scalar::Text(value)) => Some(value.clone()),
-        _ => None,
-    }
-}
-
-fn integer(value: Option<&analytics::Scalar>) -> Option<i64> {
-    match value {
-        Some(analytics::Scalar::Integer(value)) => Some(*value),
-        Some(analytics::Scalar::Text(value)) => value.parse().ok(),
-        _ => None,
-    }
-}
-
-fn record(row: &[analytics::Scalar]) -> Option<MemoryRow> {
-    let evidence = match (text(row.get(12)), text(row.get(13)), text(row.get(14))) {
-        (Some(chat_id), Some(message_id), Some(quote)) => Some(RecordEvidence {
-            chat_id,
-            message_id,
-            quote,
-        }),
-        _ => None,
-    };
-    Some(MemoryRow {
-        source_id: text(row.first())?,
-        node: text(row.get(1))?,
-        id: text(row.get(2))?,
-        revision: integer(row.get(3))?,
-        kind: text(row.get(4))?,
-        body: text(row.get(5))?,
-        state: text(row.get(6)),
-        review: text(row.get(7)),
-        project: text(row.get(8)),
-        project_key: text(row.get(15)),
-        project_name: text(row.get(16)),
-        agent: text(row.get(9)),
-        first_saved_at: integer(row.get(10))?,
-        ended_at: integer(row.get(11)),
-        evidence,
-    })
-}
-
-fn link(row: &[analytics::Scalar]) -> Option<MemoryLink> {
-    Some(MemoryLink {
-        source_id: text(row.first())?,
-        record_id: text(row.get(1))?,
-        target_id: text(row.get(2))?,
-        linked_at: integer(row.get(3))?,
-    })
-}
-
-fn asked(row: &[analytics::Scalar]) -> Option<MemoryRead> {
-    Some(MemoryRead {
-        record: record(row)?,
-        asked: integer(row.get(17))?,
-        agents: text(row.get(18)).map_or_else(Vec::new, |agents| {
-            agents.lines().map(str::to_owned).collect()
-        }),
-    })
 }
 
 #[cfg(test)]

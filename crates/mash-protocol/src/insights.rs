@@ -5,7 +5,13 @@
 //! record, and every kept copy of a period's facts. The server asks its own
 //! runtime after the forget commits; a machine with a local runtime asks that
 //! one too, because its copies are kept beside its configuration.
+pub mod document_sections;
+pub mod documents;
+mod query;
+pub mod questions;
 pub mod reflection;
+pub mod reports;
+pub use query::Query;
 
 use crate::AppError;
 use serde::Deserialize;
@@ -15,6 +21,7 @@ use std::time::Duration;
 pub mod analysis;
 pub mod analysis_result;
 mod chart;
+pub mod stored_topics;
 pub use chart::{Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation};
 mod result;
 pub use result::{Provenance, ResultSet};

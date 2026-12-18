@@ -136,7 +136,6 @@ export const test = base.extend<{ service: Service }>({
   service: async ({ browserName }, use, info) => {
     const binary = required("MASH_TEST_CLI_BINARY");
     const serverBinary = required("MASH_TEST_SERVER_BINARY");
-    const insights = required("MASH_TEST_INSIGHTS_EXECUTABLE");
     for (const name of [
       "MASH_TEST_POSTGRES_URL",
       "MASH_TEST_ANALYTICS_POSTGRES_URL",
@@ -145,7 +144,7 @@ export const test = base.extend<{ service: Service }>({
     ])
       required(name);
     const root = info.outputPath("processes");
-    await mkdir(root, { recursive: true });
+    await mkdir(join(root, "reports"), { recursive: true });
     const group = `browser-${browserName}-${randomUUID()}`;
     const address = `http://127.0.0.1:${await unusedPort()}`;
     const url = `http://127.0.0.1:${await unusedPort()}`;
@@ -165,6 +164,7 @@ export const test = base.extend<{ service: Service }>({
       `version=1
 listen=${JSON.stringify(new URL(address).host)}
 data_dir=${JSON.stringify(join(root, "data"))}
+insights_reports_dir=${JSON.stringify(join(root, "reports"))}
 database_url_env='MASH_TEST_POSTGRES_URL'
 analytics_database_url_env='MASH_TEST_ANALYTICS_POSTGRES_URL'
 qdrant_url_env='MASH_TEST_QDRANT_URL'
@@ -191,8 +191,6 @@ token_env='MASH_BROWSER_SECOND_TOKEN'
 roots=[${JSON.stringify(history)}]
 [attachments]
 share_files=true
-[analytics]
-executable=${JSON.stringify(insights)}
 [server]
 api_url='${address}'
 group_id='${group}'

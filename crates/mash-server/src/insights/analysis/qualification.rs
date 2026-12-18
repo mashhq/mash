@@ -1,11 +1,13 @@
 //! Source-qualified support for fitted themes and supplied categories.
 #[path = "qualification/signature.rs"]
+#[cfg(test)]
 mod signature;
 use super::topics::{Error, Work};
 use mash_protocol::insights::analysis::{
     PreparedUnit, Qualification, QualificationReason, QualificationStatus, TopicQualification,
     UnitRef,
 };
+#[cfg(test)]
 pub(super) use signature::signature;
 use std::collections::BTreeSet;
 

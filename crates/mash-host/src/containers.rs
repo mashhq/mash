@@ -8,16 +8,39 @@ use std::{ffi::OsString, path::Path, time::Duration};
 
 /// What Compose said during the last start.
 const LOG_FILE: &str = "start.log";
+#[cfg(all(test, unix))]
+mod tests;
 /// Said once, on the first start after a release through 0.4.
 pub(super) const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
 const START: Duration = Duration::from_mins(30);
-/// The Compose profile the Insights runtime's container is in.
-pub(super) const INSIGHTS_PROFILE: &str = "insights";
 
-/// A Compose command for the stack. With `insights` the runtime's container
-/// is part of it, whatever the settings say: to start it when it is turned
-/// on, and to stop or remove it with the rest whether or not it is.
-pub(super) fn compose(directory: &Path, insights: bool, rest: &[&str]) -> Vec<OsString> {
+/// Old bundles are already overwritten on upgrade. The fixed overlay is
+/// restricted to quiescing/removing the historical writer, never starting it.
+fn retired_compose(directory: &Path, rest: &[&str]) -> Result<Vec<OsString>, AppError> {
+    if !matches!(rest.first(), Some(&"stop" | &"rm")) {
+        return Err(AppError::internal(
+            "historical container maintenance only stops or removes",
+        ));
+    }
+    let path = directory.join("retire-insights.yaml");
+    crate::platform::write_private(
+        &path,
+        include_str!("../../../deployment/compose/retire-insights.yaml"),
+        0o600,
+    )
+    .map_err(AppError::io)?;
+    let mut arguments = compose(directory, &[]);
+    arguments.extend([
+        "--file".into(),
+        path.into(),
+        "--profile".into(),
+        "maintenance".into(),
+    ]);
+    arguments.extend(rest.iter().map(Into::into));
+    Ok(arguments)
+}
+/// A command against the installed three-service stack.
+pub(super) fn compose(directory: &Path, rest: &[&str]) -> Vec<OsString> {
     let mut arguments: Vec<OsString> = vec![
         "compose".into(),
         "--project-directory".into(),
@@ -25,9 +48,6 @@ pub(super) fn compose(directory: &Path, insights: bool, rest: &[&str]) -> Vec<Os
         "--file".into(),
         directory.join("compose.yaml").into(),
     ];
-    if insights {
-        arguments.extend(["--profile".into(), INSIGHTS_PROFILE.into()]);
-    }
     arguments.extend(rest.iter().map(Into::into));
     arguments
 }
@@ -59,24 +79,22 @@ pub(super) async fn start(
         settings,
         new_database,
     } = prepare(host, version, save.then_some(found.runtime)).await?;
-    let insights = super::files::insights_on(&settings);
-    up(host, &found, insights, display, began, again).await?;
+    up(host, &found, display, began, again).await?;
     if new_database {
         eprintln!("{NEW_DATABASE}");
     }
     Ok((outcome, found.runtime, settings))
 }
 
-/// Have Compose bring the stack up, with the Insights runtime when
-/// `insights`, and wait until it is healthy.
+/// Bring the three-service stack up and wait until it is healthy.
 pub(super) async fn up(
     host: &Host,
     found: &Found,
-    insights: bool,
     mut display: progress::Display<std::io::Stderr>,
     began: std::time::Instant,
     again: &str,
 ) -> Result<(), AppError> {
+    report_ownership(host, found).await?;
     let Found {
         runtime,
         program,
@@ -89,9 +107,12 @@ pub(super) async fn up(
         "--wait-timeout",
         "900",
         "--remove-orphans",
+        "postgres",
+        "qdrant",
+        "mash",
     ];
     let said = if *events {
-        let mut arguments = compose(&host.directory, insights, &up);
+        let mut arguments = compose(&host.directory, &up);
         arguments.splice(1..1, ["--progress".into(), "json".into()]);
         let started =
             crate::platform::process::watch(program, &arguments, &host.directory, START, |line| {
@@ -115,7 +136,7 @@ pub(super) async fn up(
         })
     } else {
         // A Compose without the events format shows its own output.
-        let arguments = compose(&host.directory, insights, &up);
+        let arguments = compose(&host.directory, &up);
         let started =
             crate::platform::process::run(program, &arguments, &host.directory, true, START)
                 .await?;
@@ -131,6 +152,41 @@ pub(super) async fn up(
     }
 }
 
+/// Stop both report writers before the fixed-volume, isolated maintenance job.
+/// No later `up` runs on a failed or ambiguous handoff.
+async fn report_ownership(host: &Host, found: &Found) -> Result<(), AppError> {
+    for arguments in [
+        retired_compose(&host.directory, &["stop", "mash", "insights"])?,
+        retired_compose(&host.directory, &["rm", "--force", "insights"])?,
+        compose(
+            &host.directory,
+            &[
+                "--profile",
+                "maintenance",
+                "run",
+                "--rm",
+                "--no-deps",
+                "insights-ownership",
+            ],
+        ),
+    ] {
+        let result = crate::platform::process::run(
+            &found.program,
+            &arguments,
+            &host.directory,
+            true,
+            Duration::from_secs(150),
+        )
+        .await?;
+        if !result.success {
+            return Err(AppError::shared(
+                "Saved-report ownership handoff did not finish. Mash and Insights have not been restarted. Inspect the maintenance output, then run `mash services start` again; saved reports and paid scores are kept.",
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Remove the service's containers and network. Its volumes, which hold the
 /// history, stay. `only` is the runtime the service was set up with.
 pub(super) async fn remove(host: &Host, only: Option<Runtime>) -> Result<(), AppError> {
@@ -139,7 +195,7 @@ pub(super) async fn remove(host: &Host, only: Option<Runtime>) -> Result<(), App
     } = runtime(host, "mash uninstall", only).await?;
     let removed = crate::platform::process::run(
         &program,
-        &compose(&host.directory, true, &["down", "--remove-orphans"]),
+        &compose(&host.directory, &["down", "--remove-orphans"]),
         &host.directory,
         true,
         Duration::from_mins(5),
@@ -162,7 +218,10 @@ pub(super) async fn stop(host: &Host, only: Option<Runtime>) -> Result<(), AppEr
     } = runtime(host, "mash services stop", only).await?;
     let stopped = crate::platform::process::run(
         &program,
-        &compose(&host.directory, true, &["stop"]),
+        &retired_compose(
+            &host.directory,
+            &["stop", "mash", "insights", "postgres", "qdrant"],
+        )?,
         &host.directory,
         true,
         Duration::from_mins(5),

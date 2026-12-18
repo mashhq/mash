@@ -692,7 +692,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action "insights install". */
+        /** A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. */
         get: operations["getApiInsightsReflection"];
         put?: never;
         post?: never;
@@ -764,6 +764,23 @@ export interface paths {
         get: operations["getApiInsightsTimeZone"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/insights/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the selected service-owned dialogue topic hierarchy. */
+        post: operations["postApiInsightsTopics"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1431,11 +1448,6 @@ export interface components {
             wordcloud_color_mode: components["schemas"]["WordcloudColorMode"];
         };
         Analytics: {
-            /**
-             * @description A local runtime: an executable on PATH or an absolute path, invoked
-             *     without a shell. Unset, the Mash server's own runtime does the work.
-             */
-            executable?: string | null;
             /**
              * @description The IANA time zone Insights counts months, days and hours in, such as
              *     `Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this
@@ -2775,7 +2787,10 @@ export interface components {
             mode: "fixed";
             start: string;
         } | {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 30
+             */
             days: number;
             /** @constant */
             mode: "rolling";
@@ -3440,7 +3455,11 @@ export interface components {
              *     }
              */
             qualification: components["schemas"]["Qualification"];
-            /** @default nmf */
+            /**
+             * @description NMF/LDA and the absent-field NMF default are historical decode vocabulary.
+             *     Attempts to fit them are refused; supplied categories take precedence.
+             * @default nmf
+             */
             topic_algorithm: components["schemas"]["TopicAlgorithm"];
         };
         /** @enum {string} */
@@ -3598,6 +3617,7 @@ export interface components {
              */
             analysis_presentation: components["schemas"]["AnalysisPresentation"];
             chart?: components["schemas"]["Chart"] | null;
+            /** @default My reports */
             collection: string;
             name: string;
             /** @default null */
@@ -3607,10 +3627,13 @@ export interface components {
                 [key: string]: components["schemas"]["Scalar"];
             };
             period?: components["schemas"]["ChartPeriod"] | null;
+            /** @default manual */
             refresh: components["schemas"]["Refresh"];
             selection?: components["schemas"]["QueryScope"] | null;
+            /** @default true */
             show_legend: boolean;
             sql?: string | null;
+            /** @default UTC */
             time_zone: string;
         };
         /** @enum {string} */
@@ -3804,6 +3827,108 @@ export interface components {
              *     }
              */
             scope: components["schemas"]["ReportScope"];
+            /**
+             * @default [
+             *       {
+             *         "enabled": true,
+             *         "id": "summary",
+             *         "kind": "summary",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "numbers",
+             *         "kind": "numbers",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "topics",
+             *         "kind": "topics",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "chat_map",
+             *         "kind": "chat_map",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "priorities",
+             *         "kind": "priorities",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "observations",
+             *         "kind": "observations",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "projects",
+             *         "kind": "projects",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "memories",
+             *         "kind": "memories",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "leaned_on",
+             *         "kind": "leaned_on",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "friction",
+             *         "kind": "friction",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "automations",
+             *         "kind": "automations",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "questions",
+             *         "kind": "questions",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "time_pattern",
+             *         "kind": "time_pattern",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "activity",
+             *         "kind": "activity",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       }
+             *     ]
+             */
             sections: components["schemas"]["ReportSection"][];
             time_zone: string;
         };
@@ -3814,6 +3939,7 @@ export interface components {
         };
         Documents: {
             prepared?: components["schemas"]["PreparedDocument"] | null;
+            /** @default [] */
             reports: components["schemas"]["SavedDocument"][];
         };
         /**
@@ -4110,7 +4236,10 @@ export interface components {
         };
         Focus: {
             description: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @default 0.35
+             */
             min_similarity: number;
         };
         FocusChange: {
@@ -6346,7 +6475,10 @@ export interface components {
             start: string;
             through: string;
         } | {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 7
+             */
             days: number;
             /** @constant */
             mode: "rolling";
@@ -6533,6 +6665,7 @@ export interface components {
         };
         Reports: {
             deleted?: string | null;
+            /** @default [] */
             reports: components["schemas"]["Saved"][];
             resolved_analysis?: components["schemas"]["Options"] | null;
             resolved_query?: components["schemas"]["Query4"] | null;
@@ -6906,9 +7039,13 @@ export interface components {
         Saved: {
             created_at: string;
             definition: components["schemas"]["Definition"];
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 2
+             */
             format_version: number;
             id: string;
+            /** @default true */
             needs_refresh: boolean;
             result?: components["schemas"]["ReportResult"] | null;
             /** Format: uint64 */
@@ -6918,7 +7055,10 @@ export interface components {
         SavedDocument: {
             created_at: string;
             definition: components["schemas"]["DocumentDefinition"];
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 1
+             */
             format_version: number;
             id: string;
             /** Format: uint64 */
@@ -6926,7 +7066,10 @@ export interface components {
             updated_at: string;
         };
         SavedQuestion: {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 1
+             */
             format_version: number;
             id: string;
             /** @description The phrasings that name it, as asked. */
@@ -7512,6 +7655,98 @@ export interface components {
             message: string;
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
+        };
+        StoredDialogueMember: {
+            chat_id: string;
+            message_ids: string[];
+            node: string;
+            source_id: string;
+            /**
+             * Format: int64
+             * @description Earliest selected contributing dialogue message, if dated.
+             */
+            timestamp?: number | null;
+            title: string;
+            /** @description None means this processed dialogue input was an outlier. */
+            topic_id?: string | null;
+            turn_id: string;
+        };
+        StoredDialogueTopic: {
+            /** @description Recomputed from selected canonical members, never the global centroid. */
+            centroid: number[];
+            /** Format: uint64 */
+            chats: number;
+            description?: string | null;
+            id: string;
+            /** Format: uint32 */
+            level: number;
+            parent_id?: string | null;
+            title?: string | null;
+            /** Format: uint64 */
+            turns: number;
+        };
+        StoredTopicCoverage: {
+            /** Format: uint64 */
+            classified_turns: number;
+            /** Format: uint64 */
+            outlier_turns: number;
+            /** Format: uint64 */
+            processed_turns: number;
+            /** Format: uint64 */
+            selected_turns: number;
+        };
+        StoredTopicEmbeddings: {
+            /** @constant */
+            state: "installed";
+        } | {
+            message: string;
+            /** @constant */
+            state: "unavailable";
+        };
+        /** @enum {string} */
+        StoredTopicFreshness: "current" | "stale" | "missing";
+        StoredTopicMethods: {
+            embedding?: string | null;
+            /** @description Unknown when this binary cannot certify the stored recipe. */
+            grouping?: string | null;
+            keywords?: string | null;
+            preparation?: string | null;
+        };
+        /** @enum {string} */
+        StoredTopicsKind: "stored_topics";
+        StoredTopicsQuery: {
+            nodes?: string[] | null;
+            /**
+             * @default {
+             *       "agents": null,
+             *       "chats": null,
+             *       "end": null,
+             *       "exclude_subagents": false,
+             *       "projects": null,
+             *       "sources": null,
+             *       "start": null,
+             *       "turns": null
+             *     }
+             */
+            selection: components["schemas"]["QueryScope"];
+        };
+        StoredTopicsResult: {
+            coverage: components["schemas"]["StoredTopicCoverage"];
+            embeddings: components["schemas"]["StoredTopicEmbeddings"];
+            /** Format: uint32 */
+            format_version: number;
+            freshness: components["schemas"]["StoredTopicFreshness"];
+            /** Format: int64 */
+            generation: number;
+            kind: components["schemas"]["StoredTopicsKind"];
+            members: components["schemas"]["StoredDialogueMember"][];
+            methods: components["schemas"]["StoredTopicMethods"];
+            recipe?: string | null;
+            scope: components["schemas"]["QueryScope"];
+            source_revision: string;
+            sources: components["schemas"]["Source2"][];
+            topics: components["schemas"]["StoredDialogueTopic"][];
+            warnings: string[];
         };
         /** @description A subject: the spellings of choices' subjects that name one thing. */
         Subject: {
@@ -10210,6 +10445,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeTimeZone"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoredTopicsQuery"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredTopicsResult"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

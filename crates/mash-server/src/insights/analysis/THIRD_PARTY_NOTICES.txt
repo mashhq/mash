@@ -1,7 +1,8 @@
 Mash Insights numerical translations: retained upstream notices
 
-These notices cover the following adapted routines, not a claim that the
-Python packages or their bundled native libraries implement Mash Rust fits.
+These retained notices record adapted routines, including historical NMF/LDA
+code removed when those fits were retired. They are not a claim that removed
+routines remain executable or that Python libraries implement Mash Rust fits.
 Paths below are relative to crates/mash-server/src/insights/analysis/.
 
 NumPy 2.5.5:

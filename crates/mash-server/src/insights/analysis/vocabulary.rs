@@ -31,16 +31,6 @@ fn counts(text: &str, work: &Work<'_>) -> Result<BTreeMap<String, u64>> {
     Ok(result)
 }
 
-pub(in super::super) fn build(
-    contents: &[String],
-    raw_counts: bool,
-    work: &Work<'_>,
-) -> Result<Vocabulary> {
-    let min_df = if contents.len() >= 20 { 2 } else { 1 };
-    let max_share = if contents.len() >= 10 { 0.5 } else { 1.0 };
-    with_limits(contents, raw_counts, min_df, max_share, work)
-}
-
 /// Supplied categories retain rare and ubiquitous display words; discovery
 /// retains its original adaptive document-frequency limits through `build`.
 #[expect(clippy::cast_precision_loss, reason = "at most100000 admitted units")]

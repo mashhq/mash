@@ -132,9 +132,13 @@ service is not set up to annotate.
 
 ## Find themes and related conversations
 
-Use `analyze_history` for local topic modelling and clustering. Preview the
-selection, then request `topics` for overlapping recurring subjects or `clusters`
-for groups of related items. Use chats as the unit across conversations and
+Preview the selection with `analyze_history`. NMF and LDA fitting is retired,
+including the historical omitted-algorithm default. Existing saved results
+remain readable; never reinterpret an old definition as another method.
+The separate semantic fit currently requires explicit
+`controls.topic_algorithm` `bertopic`, or supplied categories for overlapping
+matches. Request `clusters` for groups of related items. Use chats as the unit
+across conversations and
 turns to examine a conversation in detail. Keep source-qualified identities
 when narrowing to selected chats or turns. Date filters apply to messages.
 Use the person's messages by default and include assistant dialogue when the

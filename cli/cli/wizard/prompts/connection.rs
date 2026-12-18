@@ -6,19 +6,6 @@ use inquire::Select;
 
 /// The connection for a computer that has none configured, and whether it is
 /// the service on this computer, which setup then makes sure is running.
-/// Whether to install the Mash Insights runtime now.
-pub(in crate::cli::wizard) fn insights() -> bool {
-    inquire::Confirm::new("Install the Mash Insights runtime now?")
-        .with_default(false)
-        .with_help_message(&format!(
-            "Themes, clusters, the project timeline and chart export need it; everything else works without it. It downloads {} and takes {} on disk. `mash insights install` installs it later.",
-            crate::core::host::sizes::INSIGHTS_DOWNLOAD,
-            crate::core::host::sizes::INSIGHTS_DISK
-        ))
-        .prompt()
-        .unwrap_or(false)
-}
-
 pub(super) fn choose() -> Result<(config::SharedConfig, bool), Failure> {
     let local = crate::core::host()
         .ok()

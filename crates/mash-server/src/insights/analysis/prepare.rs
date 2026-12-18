@@ -6,12 +6,12 @@ mod budget_tests;
 pub(in crate::insights::analysis) mod clean;
 mod finish;
 mod footprint;
-mod identity;
-mod notices;
-pub(in crate::insights::analysis) mod phrases;
+pub(in crate::insights) mod identity;
+pub(in crate::insights) mod notices;
+pub(in crate::insights) mod phrases;
 #[cfg(test)]
 mod primitive_tests;
-pub(in crate::insights::analysis) mod python;
+pub(in crate::insights) mod python;
 #[cfg(test)]
 mod reference_tests;
 mod select;
@@ -71,6 +71,21 @@ pub(crate) struct Prepared {
 }
 
 impl Prepared {
+    pub(super) fn into_preview(self) -> mash_protocol::insights::analysis_result::Result {
+        mash_protocol::insights::analysis_result::Result::Preview {
+            source_revision: self.source_revision,
+            scope: self.scope,
+            excluded_undated_messages: self.excluded_undated_messages,
+            excluded_automated_messages: self.excluded_automated_messages,
+            unit: self.unit,
+            text: self.text,
+            coverage: self.coverage,
+            sources: self.sources,
+            warnings: self.warnings,
+            preparation_changes: self.preparation_changes,
+        }
+    }
+
     /// Encode through the actual shared response type, not a second wire model.
     pub(crate) fn into_result(self) -> mash_protocol::insights::analysis_result::Result {
         mash_protocol::insights::analysis_result::Result::Prepare {

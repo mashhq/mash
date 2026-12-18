@@ -15,7 +15,7 @@ pub(in crate::native::deployment) fn fixture() -> (tempfile::TempDir, PathBuf, L
     std::fs::write(layout.lock(), b"").unwrap();
     let mut state = State::new(
         "test",
-        children::ports(SETTINGS_TEXT, false).unwrap(),
+        children::ports(SETTINGS_TEXT).unwrap(),
         &Child::ORDER,
     );
     let mut process = std::process::Command::new("true").spawn().unwrap();

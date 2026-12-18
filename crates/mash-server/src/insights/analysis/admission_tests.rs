@@ -1,6 +1,6 @@
 //! Batch buffers remain live during preparation, including spare capacity.
 use super::*;
-use mash_protocol::insights::analysis::EmbeddingVector;
+use mash_protocol::insights::analysis::{EmbeddingBatch, EmbeddingVector};
 
 fn data() -> Dataset {
     Dataset {
@@ -36,7 +36,7 @@ fn insights_categories_preparation_reserves_real_batch_capacity_before_preparing
     // Preparation itself fits; retaining a currently empty vector with a real
     // allocation must still be refused under the same request's budget.
     assert!(matches!(
-        attempt(data(), None, &options, None, &work, Code::Deadline),
+        attempt(data(), None, &options, &work, Code::Deadline),
         Attempt::Complete(_)
     ));
     let batch = EmbeddingBatch {
@@ -50,9 +50,15 @@ fn insights_categories_preparation_reserves_real_batch_capacity_before_preparing
         dimensions: 2,
     };
     options.action = Action::Topics;
-    let Attempt::Rejected(error) =
-        attempt(data(), None, &options, Some(&batch), &work, Code::Deadline)
-    else {
+    let category::Attempt::Rejected(error) = category::attempt(
+        data(),
+        None,
+        &options,
+        Some(&batch),
+        None,
+        &work,
+        Code::Deadline,
+    ) else {
         panic!("retained batch must be admitted before preparation")
     };
     let error: serde_json::Value = serde_json::from_slice(&error).unwrap();

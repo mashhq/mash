@@ -7,6 +7,12 @@ retries = 0
 slow-timeout = { period = "30s", terminate-after = 2 }
 
 [[profile.default.overrides]]
+# Two protocol versions each perform canonical reads, durable section writes,
+# and stale/forged-evidence refusals against real disposable services.
+filter = 'test(=insights::http_tests::reports::sections::native_document_http_reads_writes_and_refuses_forged_evidence_for_both_clients) | test(=insights::http_tests::reports::categories::native_categories_and_saved_refresh_use_canonical_history_for_both_clients)'
+slow-timeout = { period = "60s", terminate-after = 3 }
+
+[[profile.default.overrides]]
 # 256 generated histories each persist and reopen a cache on real disk.
 # This includes fsync boundaries; keep the cases and bound slow disks at 3 min.
 filter = 'test(=parsers::fold_tests::a_resumed_read_equals_a_whole_read)'

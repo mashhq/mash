@@ -224,24 +224,16 @@ history.
 </details>
 
 <details class="mash-tool read" id="tool-analyze_history">
-<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Discover themes or cluster related chats and turns from canonical dialogue, or reflect on a period.</span></summary>
+<summary><span class="badge">READ</span><code>analyze_history</code><span class="about">Read the service-owned dialogue topic hierarchy with request.action=stored_topics and request.selection (inclusive start/exclusive end UTC epoch milliseconds, machines, projects, agents, chats or turns).</span></summary>
 <ul>
-<li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone, normally the home zone status reports as configuration.home_time_zone, which the dashboard's Your month uses: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale).</li>
-<li>Mash writes reflections itself in the dashboard; agents only read them.</li>
-<li>Preview the selected scope first.</li>
-<li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>
-<li>BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping.</li>
-<li>BERTopic, clusters, focus and supplied categories require installed local embeddings.</li>
-<li>Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches.</li>
-<li>Controls also set input and label exclusions and supporting-chat/day/project thresholds.</li>
-<li>Returns measured support, source-linked exclusions, provenance and charts, each its rows with a renderer-neutral visualization hint.</li>
-<li>No model key or downloads.</li>
+<li>Returns stable topic IDs, parents, scoped keyword labels and centroids, real member references, measured coverage and current/stale/missing state.</li>
+<li>Reading never fits another model, downloads or spends.</li>
+<li>Missing local embeddings include the install instruction; an existing stale hierarchy stays readable.</li>
+<li>Legacy NMF/LDA/BERTopic and ad-hoc cluster fitting are retired without reinterpreting their defaults; saved historical results keep their methods and labels.</li>
+<li>Explicit supplied categories remain named analyses.</li>
+<li>For a reflection use the legacy request.action=reflection with RFC3339 selection.start/end and time_zone: agents read facts and the saved writeup, while Mash writes reflections in the dashboard.</li>
 </ul>
-<h4>Parameters</h4>
-<div class="params">
-<div class="param"><span class="name"><code>request</code><small>object</small><b>required</b></span><span class="about"></span></div>
-<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about"></span></div>
-</div>
+<p class="none">Takes no parameters.</p>
 </details>
 
 <details class="mash-tool write" id="tool-annotate">

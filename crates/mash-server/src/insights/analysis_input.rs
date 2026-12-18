@@ -1,7 +1,7 @@
 //! The old operation's defaults at ingress; canonical models stay shared.
 mod embedding;
-mod options;
-mod records;
+pub(in crate::insights) mod options;
+pub(in crate::insights) mod records;
 #[cfg(test)]
 mod tests;
 
@@ -11,10 +11,7 @@ use super::{
     dispatch::{self, Code},
     source::Claim,
 };
-use mash_protocol::{
-    analytics::Dataset,
-    insights::analysis::{EmbeddingBatch, Options, TopicAlgorithm},
-};
+use mash_protocol::{analytics::Dataset, insights::analysis::Options};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -22,7 +19,7 @@ pub(super) struct Input {
     pub(super) options: Options,
     pub(super) claim: Option<Claim>,
     pub(super) nodes: Option<Vec<String>>,
-    pub(super) embedding: Option<std::sync::Arc<EmbeddingBatch>>,
+    pub(super) embedding: Option<std::sync::Arc<mash_protocol::insights::analysis::EmbeddingBatch>>,
 }
 
 pub(super) fn decode(
@@ -33,8 +30,6 @@ pub(super) fn decode(
     struct Probe<'a> {
         #[serde(borrow)]
         request: &'a RawValue,
-        #[serde(default, borrow)]
-        embedding_batch: Option<&'a RawValue>,
     }
     #[derive(Deserialize)]
     struct Action<'a> {
@@ -49,7 +44,10 @@ pub(super) fn decode(
     };
     let action = dispatch::tag(action.action, "reflection".len())
         .map_err(|()| dispatch::invalid_request())?;
-    if action != "prepare" && action != "topics" {
+    if !matches!(
+        action.as_ref(),
+        "preview" | "prepare" | "topics" | "clusters"
+    ) {
         return Ok(None);
     }
     match budget::records(body, budget::DECODED_BYTES) {
@@ -62,21 +60,29 @@ pub(super) fn decode(
             ));
         }
     }
-    if action == "topics" {
+    if action == "topics" || action == "clusters" {
         let options = options::decode(probe.request)?;
-        // Categories and focused lexical fits have genuine native consumers.
-        // BERTopic and unused lexical batch metadata still use the old runtime.
-        if options.controls.categories.is_empty()
-            && (matches!(options.controls.topic_algorithm, TopicAlgorithm::Bertopic)
-                || (options.controls.focus.is_none() && probe.embedding_batch.is_some()))
-        {
-            return Ok(None);
+        if options.controls.uses_retired_topic_model(options.action) {
+            envelope(body)?;
+            return Err(dispatch::failure(
+                Code::InvalidOptions,
+                "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+            ));
         }
+        if options.controls.uses_retired_catalog_fit(options.action) {
+            envelope(body)?;
+            return Err(dispatch::failure(
+                Code::InvalidOptions,
+                "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy through /v1/analytics/topics. Existing saved results keep their original methods and labels.",
+            ));
+        }
+        // Explicit categories remain named analyses, outside the stored catalog.
+        return decoded(body, work).map(Some);
     }
     decoded(body, work).map(Some)
 }
 
-fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Input, Vec<u8>> {
+fn envelope(body: &[u8]) -> Result<Fields<'_>, Vec<u8>> {
     let Fields(fields) = serde_json::from_slice(body).map_err(|_| dispatch::invalid_request())?;
     if fields.keys().any(|field| {
         !matches!(
@@ -86,21 +92,32 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
     }) {
         return Err(dispatch::invalid_request());
     }
+    Ok(Fields(fields))
+}
+
+fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Input, Vec<u8>> {
+    let Fields(fields) = envelope(body)?;
     let options = options::decode(
         fields
             .get("request")
             .ok_or_else(dispatch::invalid_request)?,
     )?;
-    let embedding = fields
-        .get("embedding_batch")
-        .map(|raw| embedding::decode(raw))
-        .transpose()?
-        .flatten();
-    // Prepare validates but does not retain an unused inference result.
-    let embedding = if options.action == mash_protocol::insights::analysis::Action::Prepare {
+    if let Some(raw) = fields.get("embedding_batch") {
+        embedding(raw)?;
+    }
+    let batch = if matches!(
+        options.action,
+        mash_protocol::insights::analysis::Action::Prepare
+            | mash_protocol::insights::analysis::Action::Preview
+    ) {
         None
     } else {
-        embedding.map(std::sync::Arc::new)
+        fields
+            .get("embedding_batch")
+            .map(|raw| embedding::decode(raw))
+            .transpose()?
+            .flatten()
+            .map(std::sync::Arc::new)
     };
     let nodes: Option<Vec<String>> = fields
         .get("nodes")
@@ -129,6 +146,52 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
         options,
         claim,
         nodes,
-        embedding,
+        embedding: batch,
     })
+}
+
+fn embedding(raw: &RawValue) -> Result<(), Vec<u8>> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Batch<'a> {
+        #[serde(borrow)]
+        vectors: Vec<Vector<'a>>,
+        recipe: std::borrow::Cow<'a, str>,
+        device: std::borrow::Cow<'a, str>,
+        model: std::borrow::Cow<'a, str>,
+        dimensions: u32,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Vector<'a> {
+        fingerprint: std::borrow::Cow<'a, str>,
+        values: Vec<f64>,
+    }
+    if raw.get() == "null" {
+        return Ok(());
+    }
+    records::object(raw).map_err(|_| dispatch::invalid_request())?;
+    let Fields(fields) =
+        serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
+    if let Some(raw) = fields.get("vectors") {
+        let vectors: Vec<&RawValue> =
+            serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
+        for vector in vectors {
+            records::object(vector).map_err(|_| dispatch::invalid_request())?;
+        }
+    }
+    let batch: Batch<'_> =
+        serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
+    if !(1..=65536).contains(&batch.dimensions) {
+        return Err(dispatch::invalid_request());
+    }
+    // Validate even ignored Prepare embeddings, as the old typed request did.
+    let _ = (batch.recipe, batch.device, batch.model);
+    for vector in batch.vectors {
+        let _ = vector.fingerprint;
+        if vector.values.iter().any(|value| !value.is_finite()) {
+            return Err(dispatch::invalid_request());
+        }
+    }
+    Ok(())
 }

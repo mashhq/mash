@@ -19,7 +19,7 @@ use dashboard::dash;
 mod models;
 use models::ModelsCommand;
 mod services;
-use services::{InsightsCommand, ServicesCommand};
+use services::ServicesCommand;
 mod response;
 pub(super) use response::{Response, asks_for_json};
 mod request;
@@ -552,9 +552,8 @@ mod tests {
         assert!(start.contains(sizes::SERVICE_DOWNLOAD), "{start}");
         assert!(start.contains(sizes::SERVICE_DISK), "{start}");
         assert!(help(&["init"]).contains(sizes::SERVICE_DOWNLOAD));
-        let install = help(&["insights", "install"]);
-        assert!(install.contains(sizes::INSIGHTS_DOWNLOAD), "{install}");
-        assert!(install.contains(sizes::INSIGHTS_DISK), "{install}");
+        assert!(Cli::try_parse_from(["mash", "insights", "install"]).is_err());
+        assert!(Cli::try_parse_from(["mash", "insights", "uninstall"]).is_err());
     }
 
     #[test]
@@ -581,7 +580,6 @@ mod tests {
                 "import",
                 "models",
                 "services",
-                "insights",
                 "uninstall",
                 "usage",
                 "mcp",

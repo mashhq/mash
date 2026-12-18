@@ -34,6 +34,9 @@ pub(crate) struct Roster {
 #[derive(Clone, Default)]
 pub(crate) struct Nodes {
     current: Arc<RwLock<Arc<Roster>>>,
+    /// Publication holds a read guard through its database commit; roster
+    /// reloads hold the write guard across admission, swapping and retirement.
+    pub(crate) publication: Arc<tokio::sync::RwLock<()>>,
 }
 
 impl Nodes {
@@ -146,6 +149,7 @@ pub(crate) async fn refresh(app: &App, live: &Live, force: bool) -> Result<(), A
     if !force && applied.as_deref() == Some(text.as_str()) {
         return Ok(());
     }
+    let _publication = app.nodes.publication.write().await;
     let config = configuration::load(&live.configuration).await?;
     let mut tokens = configuration::identities(&config)?;
     let mut restart_needed = Vec::new();

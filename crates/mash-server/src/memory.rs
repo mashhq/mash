@@ -16,7 +16,7 @@ pub(super) async fn mutate(
     Extension(identity): Extension<Identity>,
     request: Request,
 ) -> Result<Json<records::Receipt>, ApiError> {
-    let runtime = app.insights.clone();
+    let copies = app.clone();
     let group = identity.group_id.clone();
     let (receipt, forgot) = mutations::run(
         app,
@@ -32,9 +32,8 @@ pub(super) async fn mutate(
     .await?;
     // The record is gone from canonical history: now the Insights copies written with
     // it, as after a chat is forgotten.
-    if forgot && let Some(runtime) = runtime {
-        runtime
-            .forget_reflections(&group, Forgot::Record(&receipt.record_id))
+    if forgot {
+        super::insights::forget_reflections(&copies, &group, Forgot::Record(&receipt.record_id))
             .await;
     }
     Ok(Json(receipt))
