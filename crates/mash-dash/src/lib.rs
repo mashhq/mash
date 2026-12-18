@@ -62,8 +62,6 @@ struct Dash {
     live: live::Live,
     /// Questions the assistant may be answering at once.
     questions: Arc<tokio::sync::Semaphore>,
-    /// Months Mashy is writing, one at a time each.
-    reflections: insights::Writings,
 }
 
 /// How other devices reach this dashboard.

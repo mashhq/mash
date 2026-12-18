@@ -1,6 +1,9 @@
 //! Written documents re-read authorized history and signals before using saved prose.
 pub(in crate::insights) mod input;
+pub(in crate::insights) mod native;
+pub(in crate::insights) mod scoring;
 mod state;
+pub(in crate::insights) mod writer;
 
 use super::{Work, reads::Reader};
 use crate::insights::{analysis, budget, dispatch, source};

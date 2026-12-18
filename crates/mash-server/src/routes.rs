@@ -132,6 +132,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
                 operation.input::<Json<mash_history::history::analytics::builder::Request>>()
             }),
         )
+        .api_route(
+            "/v1/analytics/report-writing",
+            post_with(super::insights::report_writing, |operation| {
+                operation.input::<Json<mash_protocol::insights::report_writing::Action>>()
+            }),
+        )
         .api_route("/v1/fingerprints", get(fingerprints))
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))

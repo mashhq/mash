@@ -21,6 +21,7 @@ mod document_sections_tests;
 pub mod documents;
 pub mod embeddings;
 pub mod reflection;
+pub use mash_protocol::insights::report_writing;
 #[cfg(test)]
 #[path = "insights/reflection_tests.rs"]
 mod reflection_tests;

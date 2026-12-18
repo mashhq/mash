@@ -1,10 +1,10 @@
-//! The decision service's requests, against a made-up service.
-use super::{CONCURRENCY, Refusal, THRESHOLD, score, scorer};
+//! The decision service's requests, against a local test endpoint.
+use super::{CONCURRENCY, Refusal, THRESHOLD, score, score_missing, scorer};
 use axum::{Json, Router, extract::State, http::StatusCode, routing::post};
-use mash_app::{
-    config::{DecisionService, Decisions},
-    core::insights::reflection::{CandidatePrompt, MessageRef},
+use mash_protocol::insights::reflection::{
+    CandidatePrompt, Candidates, MessageRef, PromptsKind, Skipped,
 };
+use mash_search::config::{DecisionService, Decisions};
 use serde_json::{Value, json};
 use std::{
     sync::{
@@ -254,7 +254,7 @@ async fn a_slow_answer_times_out_and_is_not_asked_again() {
 }
 
 #[tokio::test]
-async fn a_service_that_cannot_be_reached_is_tried_once_more() {
+async fn a_service_that_cannot_be_reached_refuses_scoring() {
     // A port nothing listens on: the connection fails before anything is sent.
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
     let address = listener.local_addr().unwrap();
@@ -279,4 +279,26 @@ fn the_scorer_changes_with_the_model() {
     };
     assert_ne!(scorer(&decisions()), scorer(&other));
     assert_eq!(scorer(&decisions()), scorer(&decisions()));
+}
+
+#[tokio::test]
+async fn an_over_limit_month_stays_unmeasured_without_contacting_the_provider() {
+    let decisions = decisions();
+    let found = Candidates {
+        kind: PromptsKind::ReflectionPromptsResult,
+        prompts: u64::from(decisions.max_prompts_per_month) + 1,
+        candidates: month(1),
+        reused: 0,
+        dropped: 0,
+    };
+    let result = score_missing(&decisions, found, scorer(&decisions), "http://127.0.0.1:0")
+        .await
+        .unwrap();
+    assert!(matches!(
+        result.pushback.skipped,
+        Some(Skipped::TooManyPrompts)
+    ));
+    assert!(result.pushback.scores.is_empty());
+    assert_eq!(result.pushback.input_tokens, 0);
+    assert_eq!(result.stopped, None);
 }

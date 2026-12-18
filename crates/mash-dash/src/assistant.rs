@@ -693,7 +693,7 @@ mod lookup;
 pub(crate) mod lookups;
 use answer::{answer, say};
 use lookups::{Reader, clip, ends};
-pub(crate) use mash_app::model::{Call, Completion, Definition, Function, Message, Tool};
+pub(crate) use mash_app::model::{Call, Definition, Function, Message, Tool};
 
 #[cfg(test)]
 mod tests;

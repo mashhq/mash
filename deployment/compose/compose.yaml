@@ -103,6 +103,7 @@ services:
       # [assistant] when that sets annotate = true; a server's operator sets
       # it there by hand. Empty, the server annotates nothing, and says so.
       MASH_ANNOTATION_KEY: ${MASH_ANNOTATION_KEY:-}
+      MASH_DECISIONS_KEY: ${MASH_DECISIONS_KEY:-}
       # Changes with server.toml (`mash services start` writes it), so
       # Compose recreates the server to read a changed file.
       MASH_SERVER_REVISION: ${MASH_SERVER_REVISION:-}

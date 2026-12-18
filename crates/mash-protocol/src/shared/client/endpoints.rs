@@ -63,6 +63,7 @@ pub enum Endpoint {
     UsageQuestionFeedback,
     Archive,
     ArchiveImport,
+    ReportWriting,
 }
 
 impl Endpoint {
@@ -147,6 +148,7 @@ impl Endpoint {
             Self::UsageQuestionFeedback => "usage/question/feedback",
             Self::Archive => "archive",
             Self::ArchiveImport => "archive/import",
+            Self::ReportWriting => "analytics/report-writing",
         }
     }
 
@@ -179,7 +181,7 @@ impl Endpoint {
             // A selection's chats are listed and its model service's prices
             // read before the answer.
             Duration::from_secs(60)
-        } else if matches!(self, Self::AnalyticsRuntime) {
+        } else if matches!(self, Self::AnalyticsRuntime | Self::ReportWriting) {
             // The longest analysis the runtime accepts, and room to answer.
             Duration::from_secs(185)
         } else if matches!(

@@ -17,6 +17,7 @@ use mash_search::config;
 mod checked;
 mod client;
 mod completion;
+pub mod decisions;
 pub mod gateway;
 pub mod pricing;
 pub mod reflection;

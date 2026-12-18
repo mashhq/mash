@@ -28,6 +28,31 @@ fn assisting() -> Option<NodeAssistant> {
     Some(NodeAssistant::from_assistant(assistant))
 }
 
+#[test]
+fn decisions_are_configured_for_the_same_group_in_native_and_compose() {
+    let mut node = assisting().unwrap();
+    node.decisions = Some(toml::from_str(
+        "service = 'typesafe'\nmodel = 'fixture/scorer'\ntoken_env = 'MASH_TEST_DECISIONS_KEY'\nmax_prompts_per_month = 123\n",
+    ).unwrap());
+    for (table, env) in [
+        (node.native_table(), "MASH_TEST_DECISIONS_KEY"),
+        (
+            format!(
+                "{}{}",
+                node.table(CONTAINER_KEY),
+                node.decisions_table(Some(super::CONTAINER_DECISIONS_KEY))
+            ),
+            super::CONTAINER_DECISIONS_KEY,
+        ),
+    ] {
+        let value: toml::Value = toml::from_str(&table).unwrap();
+        let decisions = &value["assistant"]["groups"]["personal"]["decisions"];
+        assert_eq!(decisions["model"].as_str(), Some("fixture/scorer"));
+        assert_eq!(decisions["token_env"].as_str(), Some(env));
+        assert_eq!(decisions["max_prompts_per_month"].as_integer(), Some(123));
+    }
+}
+
 #[tokio::test]
 async fn a_service_in_containers_is_told_to_annotate_and_given_the_key_by_name() {
     let mut fixture = Fixture::new(&["docker"], "none");

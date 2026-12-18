@@ -8,6 +8,8 @@ mod query;
 mod retired;
 #[cfg(feature = "test-support")]
 mod sections;
+#[cfg(feature = "test-support")]
+mod writing;
 
 async fn post(server: &Served, token: &str, protocol: u32, body: Value) -> Value {
     post_with_timeout(server, token, protocol, body, 30_000).await

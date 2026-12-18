@@ -3,28 +3,24 @@
 //!
 //! The key stays here. Requests are bounded: at most [`CONCURRENCY`] at
 //! once, each within [`REQUEST_DEADLINE`], all within [`TOTAL_DEADLINE`].
-//! A request that never reached the service (no connection) is tried once
-//! more; any other failure, including a timeout, which may have been
-//! billed, stops the scoring, and the month is not written. The scores that
-//! arrived before it are still handed back to be kept, so the next writing
-//! asks only for the rest.
-use crate::AppError;
+//! Each candidate is sent once. On failure, return the scores already received
+//! so the next explicit writing can send only the remaining candidates.
 use futures_util::{StreamExt, stream};
-use mash_app::{
-    config::Decisions,
-    core::insights::reflection::{CandidatePrompt, PromptScore, Pushback},
+use mash_model::AppError;
+use mash_protocol::insights::reflection::{
+    CandidatePrompt, Candidates, Context, FrictionUnmeasured, PromptScore, Pushback, Skipped,
 };
+use mash_search::config::Decisions;
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
 #[cfg(test)]
-#[path = "scoring_tests.rs"]
 mod tests;
 
 /// A prompt scored at least this pushes back (GitHub issue #256: F1 0.69).
-pub(super) const THRESHOLD: f64 = 0.5;
-pub(super) const CONCURRENCY: usize = 4;
-pub(super) const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
+pub const THRESHOLD: f64 = 0.5;
+const CONCURRENCY: usize = 4;
+const REQUEST_DEADLINE: Duration = Duration::from_secs(30);
 const TOTAL_DEADLINE: Duration = Duration::from_mins(15);
 const MAX_RESPONSE: usize = 64 * 1024;
 const INSTRUCTIONS: &str = "A person is working with an AI coding agent. `agent_said` is the end of the agent's \
@@ -43,7 +39,7 @@ const NO: &str = "A new request, continuation, approval, answer, information or 
 /// Why scoring stopped. The month is not written; the scores that arrived
 /// first are kept.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Refusal {
+pub enum Refusal {
     /// 401 or 403: the key is wrong or revoked.
     Unauthorized,
     /// 402: the account needs credits.
@@ -84,7 +80,7 @@ impl From<Refusal> for AppError {
 /// Names the scorer: the service, model, question and threshold. A prompt's
 /// kept score by this scorer is reused; prompts scored by another are scored
 /// again.
-pub(super) fn scorer(decisions: &Decisions) -> String {
+pub fn scorer(decisions: &Decisions) -> String {
     let identity = serde_json::json!({
         "endpoint": decisions.endpoint(),
         "model": decisions.model,
@@ -167,14 +163,14 @@ struct Usage {
 }
 
 /// The scores that came back, and why scoring stopped early if it did.
-pub(super) struct Scoring {
-    pub(super) pushback: Pushback,
-    pub(super) stopped: Option<Refusal>,
+pub struct Scoring {
+    pub pushback: Pushback,
+    pub stopped: Option<Refusal>,
 }
 
 /// Score every candidate, or stop at the first refusal with the scores that
 /// arrived before it. Nothing refused is asked again.
-pub(super) async fn score(
+async fn score(
     endpoint: &str,
     token: &str,
     decisions: &Decisions,
@@ -182,7 +178,7 @@ pub(super) async fn score(
     deadline: Duration,
 ) -> Scoring {
     let mut scored = Vec::new();
-    let stopped = match mash_app::model::CLIENT.as_ref() {
+    let stopped = match crate::CLIENT.as_ref() {
         Ok(client) => {
             let asking = ask_all(
                 client,
@@ -249,23 +245,20 @@ async fn ask(
         },
         questions: Questions::new(),
     };
-    let mut retried = false;
-    let response = loop {
-        let sent = client
-            .post(endpoint)
-            .bearer_auth(token)
-            .timeout(deadline)
-            .json(&body)
-            .send()
-            .await;
-        match sent {
-            Ok(response) => break response,
-            // It never reached the service, so it was not billed.
-            Err(error) if error.is_connect() && !retried => retried = true,
-            Err(error) if error.is_timeout() => return Err(Refusal::Timeout),
-            Err(_) => return Err(Refusal::Unreachable),
-        }
-    };
+    let response = client
+        .post(endpoint)
+        .bearer_auth(token)
+        .timeout(deadline)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|error| {
+            if error.is_timeout() {
+                Refusal::Timeout
+            } else {
+                Refusal::Unreachable
+            }
+        })?;
     match response.status().as_u16() {
         200..=299 => {}
         401 | 403 => return Err(Refusal::Unauthorized),
@@ -304,4 +297,53 @@ async fn read(mut response: reqwest::Response) -> Result<Vec<u8>, Refusal> {
         bytes.extend_from_slice(&chunk);
     }
     Ok(bytes)
+}
+
+pub async fn score_missing(
+    decisions: &Decisions,
+    found: Candidates,
+    scorer: String,
+    endpoint: &str,
+) -> Result<Scoring, AppError> {
+    let over = found.prompts > u64::from(decisions.max_prompts_per_month);
+    if over || found.candidates.is_empty() {
+        return Ok(Scoring {
+            pushback: Pushback {
+                service: decisions.service,
+                model: decisions.model.clone(),
+                scorer,
+                threshold: THRESHOLD,
+                input_tokens: 0,
+                scores: Vec::new(),
+                skipped: over.then_some(Skipped::TooManyPrompts),
+            },
+            stopped: None,
+        });
+    }
+    let token = decisions.token().ok_or_else(|| {
+        AppError::configuration(format!(
+            "Set the decision service's key in {} or remove [decisions] to write without friction counts.",
+            decisions.token_env
+        ))
+    })?;
+    Ok(score(
+        endpoint,
+        &token,
+        decisions,
+        found.candidates,
+        REQUEST_DEADLINE,
+    )
+    .await)
+}
+
+/// Whether the facts count friction by `scorer`, or say the month had too
+/// many prompts when it was skipped.
+pub fn carries(context: &Context, scorer: &str, skipped: bool) -> bool {
+    if skipped {
+        return context.friction_unmeasured == Some(FrictionUnmeasured::TooManyPrompts);
+    }
+    context
+        .friction
+        .as_ref()
+        .is_some_and(|friction| friction.scorer == scorer)
 }

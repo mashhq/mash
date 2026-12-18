@@ -25,6 +25,8 @@ mod http_tests;
 mod reflection;
 mod reports;
 mod source;
+mod writing;
+pub(super) use writing::run as report_writing;
 
 /// A concrete per-instance test boundary before canonical final reads.
 #[cfg(test)]

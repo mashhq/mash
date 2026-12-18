@@ -10,6 +10,7 @@ pub mod documents;
 mod query;
 pub mod questions;
 pub mod reflection;
+pub mod report_writing;
 pub mod reports;
 pub use query::Query;
 

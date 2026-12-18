@@ -15,23 +15,31 @@ use crate::config::Assistant;
 
 /// The variable the server in containers reads the model service's key from.
 pub(super) const CONTAINER_KEY: &str = "MASH_ANNOTATION_KEY";
+pub(super) const CONTAINER_DECISIONS_KEY: &str = "MASH_DECISIONS_KEY";
 
 /// The node's assistant, which the service here uses for every model request
 /// and, when it sets `annotate = true`, to annotate.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NodeAssistant {
     pub(super) assistant: Assistant,
+    decisions: Option<crate::config::Decisions>,
 }
 
 impl NodeAssistant {
     /// From the node's configuration file, when it has an `[assistant]`.
     pub fn configured() -> Option<Self> {
         let node = crate::config::load(None).ok()?;
-        Some(Self::from_assistant(node.assistant?))
+        Some(Self {
+            decisions: node.decisions,
+            ..Self::from_assistant(node.assistant?)
+        })
     }
 
     pub(super) const fn from_assistant(assistant: Assistant) -> Self {
-        Self { assistant }
+        Self {
+            assistant,
+            decisions: None,
+        }
     }
 
     /// The key, as Mash's own configuration finds it: the node's variable or
@@ -120,7 +128,27 @@ impl NodeAssistant {
     /// from the node's own variable.
     #[cfg(unix)]
     pub(super) fn native_table(&self) -> String {
-        self.table(&self.assistant.token_env)
+        format!(
+            "{}{}",
+            self.table(&self.assistant.token_env),
+            self.decisions_table(None)
+        )
+    }
+
+    fn decisions_table(&self, token_env: Option<&str>) -> String {
+        let Some(decisions) = &self.decisions else {
+            return String::new();
+        };
+        let service = match decisions.service {
+            crate::config::DecisionService::Typesafe => "typesafe",
+        };
+        let text = |value: &str| toml::Value::String(value.to_owned()).to_string();
+        format!(
+            "\n[assistant.groups.{GROUP}.decisions]\nservice = {service:?}\nmodel = {}\ntoken_env = {}\nmax_prompts_per_month = {}\n",
+            text(&decisions.model),
+            text(token_env.unwrap_or(&decisions.token_env)),
+            decisions.max_prompts_per_month,
+        )
     }
 }
 
@@ -157,13 +185,24 @@ pub(super) const CONTAINER_REVISION: &str = "MASH_SERVER_REVISION";
 pub(super) fn compose_files(base: &str, assistant: Option<&NodeAssistant>) -> (String, String) {
     use std::fmt::Write as _;
     let server = match assistant {
-        Some(assistant) => format!("{base}{}", assistant.table(CONTAINER_KEY)),
+        Some(assistant) => format!(
+            "{base}{}{}",
+            assistant.table(CONTAINER_KEY),
+            assistant.decisions_table(Some(CONTAINER_DECISIONS_KEY))
+        ),
         None => base.to_owned(),
     };
     let revision = blake3::hash(server.as_bytes()).to_hex();
     let mut settings = format!("{CONTAINER_REVISION}={}\n", &revision[..16]);
     if let Some(key) = assistant.and_then(NodeAssistant::key) {
         let _ = writeln!(settings, "{CONTAINER_KEY}={key}");
+    }
+    if let Some(key) = assistant
+        .and_then(|assistant| assistant.decisions.as_ref())
+        .and_then(crate::config::Decisions::token)
+        .filter(|key| !key.contains(['\n', '\r']))
+    {
+        let _ = writeln!(settings, "{CONTAINER_DECISIONS_KEY}={key}");
     }
     (server, settings)
 }

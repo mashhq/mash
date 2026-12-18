@@ -17,6 +17,7 @@ pub mod projects;
 mod query_error;
 mod reads;
 pub mod records;
+pub mod report_writing;
 mod revocation;
 pub mod usage;
 pub use reads::{
