@@ -228,14 +228,21 @@ WITH mash_query_nodes AS MATERIALIZED (
     -- it never borrows terms or a vector from excluded messages of that turn.
     SELECT d.* FROM mash_analytics_v1.topic_dialogue d
     JOIN mash_query_data_chats c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
-    WHERE NOT EXISTS(SELECT 1 FROM unnest(d.message_ids) id
+    WHERE NOT EXISTS(SELECT 1 FROM unnest(d.message_ids) AS contributing(message_id)
         WHERE NOT EXISTS(SELECT 1 FROM mash_query_selected_messages m
-            WHERE(m.node_id,m.chat_id,m.id)=(d.node_id,d.chat_id,id)
+            WHERE(m.node_id,m.chat_id,m.id)=(d.node_id,d.chat_id,contributing.message_id)
               AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR m.role='user')))
-), mash_query_topic_members AS NOT MATERIALIZED (
-    SELECT d.* FROM mash_analytics_v1.dialogue_topic_members d
-    JOIN mash_query_dialogue_inputs selected USING(node_id,chat_id,turn_id)
-), mash_query_topic_labels AS NOT MATERIALIZED (
+), mash_query_dialogue_keys AS MATERIALIZED (
+    -- Evaluate the complete-turn selection once. Inlining this authorized
+    -- selection into the ancestor join repeats its message/chat probes for
+    -- every member. Keep only keys here, not another copy of terms/vectors.
+    SELECT node_id,chat_id,turn_id FROM mash_query_dialogue_inputs
+), mash_query_topic_members AS MATERIALIZED (
+    SELECT d.node_id,d.source_id,d.chat_id,d.turn_id,d.message_ids,d.topic_id,
+           d.terms,d.ancestor_id,d.level,d.parent_id
+    FROM mash_analytics_v1.dialogue_topic_members d
+    JOIN mash_query_dialogue_keys selected USING(node_id,chat_id,turn_id)
+), mash_query_topic_labels AS MATERIALIZED (
     SELECT ancestor_id AS topic_id,string_agg(word,' · ' ORDER BY score DESC,word) AS title
     FROM (
         SELECT topic_id,word,score,row_number() OVER(PARTITION BY topic_id ORDER BY score DESC,word) AS rank

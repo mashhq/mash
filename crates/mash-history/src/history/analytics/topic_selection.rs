@@ -9,6 +9,10 @@ use serde::{Deserialize, Serialize};
 use sqlx::{AssertSqlSafe, types::Json};
 use std::collections::{BTreeMap, BTreeSet};
 
+const METADATA: &str = "SELECT row_to_json(x) FROM(SELECT DISTINCT d.ancestor_id AS topic_id,d.level,d.parent_id,l.title,'Dialogue about '||l.title||'.' AS description
+    FROM mash_query_topic_members d LEFT JOIN mash_query_topic_labels l ON l.topic_id=d.ancestor_id
+    ORDER BY d.level,d.ancestor_id LIMIT 5001) x";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TopicFreshness {
@@ -103,7 +107,10 @@ impl HistoryStore {
             if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.title.len()+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
                 return Err(AppError::usage("selected topics exceed the complete-result limit; select fewer chats or a shorter period"));
             }
-            let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT topic_id,level,parent_id,title,description FROM mash_query_data_topics ORDER BY level,topic_id LIMIT 5001) x");
+            // Metadata comes from the same selected authorized ancestors as
+            // membership. The legacy catalog also computes global labels and
+            // chat counts, neither of which belongs in this selected result.
+            let sql=format!("{SCOPE} {METADATA}");
             let topics:Vec<Json<TopicRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
             if topics.len()>5_000 { return Err(AppError::usage("selected topics exceed the 5000-topic map limit")); }
             // Generation and recipe are read through a scope-safe view in the
@@ -133,6 +140,41 @@ impl HistoryStore {
             }
             Ok(result)
         }).await.map_err(|_|AppError::usage("selected topic read exceeded its time limit"))?
+    }
+
+    /// Development-only EXPLAIN of the exact selected metadata statement.
+    #[cfg(any(test, feature = "test-support"))]
+    pub async fn selected_dialogue_topics_plan(
+        &self,
+        identity: &Identity,
+        allowed: &[String],
+        request: &SourceQuery,
+    ) -> Result<serde_json::Value, AppError> {
+        if let Some(selection) = &request.selection {
+            selection.validate()?;
+        }
+        let context = source::context(
+            allowed,
+            request.nodes.as_deref(),
+            request.selection.as_ref(),
+        )?;
+        let mut session = self
+            .analytics_session(
+                &identity.group_id,
+                request.nodes.as_deref().unwrap_or(allowed),
+                10_000,
+            )
+            .await?;
+        let result: Result<Json<serde_json::Value>, AppError> = sqlx::query_scalar(AssertSqlSafe(
+            format!("EXPLAIN(ANALYZE,BUFFERS,VERBOSE,FORMAT JSON) {SCOPE} {METADATA}"),
+        ))
+        .bind(&identity.group_id)
+        .bind(Json(&context))
+        .fetch_one(session.connection())
+        .await
+        .map_err(database);
+        session.finish().await?;
+        result.map(|value| value.0)
     }
 }
 

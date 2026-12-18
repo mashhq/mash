@@ -2,6 +2,10 @@ use super::*;
 use crate::test_support::{Service, client};
 use mash_history::history::{DialogueMember, TopicRow};
 
+mod corpus;
+mod equivalence;
+mod scaled;
+
 fn chat(id: &str, text: &str) -> mash_ingest::Chat {
     mash_ingest::Chat {
         id: id.into(),
@@ -102,6 +106,7 @@ async fn read(
     query: &stored_topics::Query,
     protocol: u32,
 ) -> stored_topics::Result {
+    let started = std::time::Instant::now();
     let response = client()
         .post(format!("{}/v1/analytics/topics", fixture.url))
         .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
@@ -113,6 +118,11 @@ async fn read(
         .send()
         .await
         .unwrap();
+    println!(
+        "stored_topic_http protocol={protocol} status={} elapsed_ms={}",
+        response.status(),
+        started.elapsed().as_millis()
+    );
     assert_eq!(
         response.status(),
         reqwest::StatusCode::OK,
