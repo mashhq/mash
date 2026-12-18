@@ -44,7 +44,10 @@ pub(super) fn decode(
     };
     let action = dispatch::tag(action.action, "reflection".len())
         .map_err(|()| dispatch::invalid_request())?;
-    if action != "prepare" && action != "topics" && action != "clusters" {
+    if !matches!(
+        action.as_ref(),
+        "preview" | "prepare" | "topics" | "clusters"
+    ) {
         return Ok(None);
     }
     match budget::records(body, budget::DECODED_BYTES) {
@@ -102,7 +105,11 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
     if let Some(raw) = fields.get("embedding_batch") {
         embedding(raw)?;
     }
-    let batch = if options.action == mash_protocol::insights::analysis::Action::Prepare {
+    let batch = if matches!(
+        options.action,
+        mash_protocol::insights::analysis::Action::Prepare
+            | mash_protocol::insights::analysis::Action::Preview
+    ) {
         None
     } else {
         fields

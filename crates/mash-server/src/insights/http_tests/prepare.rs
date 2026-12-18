@@ -45,6 +45,7 @@ async fn forget_race(action: &str) {
         blake3::hash(b"fixture-token"),
         fixture.identity.clone(),
     )]));
+    preview_matches_preparation(&serve(application.clone(), Probe::default()).await).await;
     application.prepare_pause = Some(pause.clone());
     let server = serve(application, Probe::default()).await;
     eprintln!("Prepare race: request admitted preparation");
@@ -87,6 +88,46 @@ async fn forget_race(action: &str) {
     assert_eq!(response["error"]["code"], "source_changed");
     eprintln!("Prepare race: refusal checked; retire fixture");
     fixture.cleanup().await;
+}
+
+async fn preview_matches_preparation(server: &Served) {
+    let request = |action, protocol: u32| {
+        client()
+            .post(&server.url)
+            .bearer_auth("fixture-token")
+            .header(
+                mash_model::service_protocol::PROTOCOL_HEADER,
+                protocol.to_string(),
+            )
+            .timeout(Duration::from_secs(30))
+            .json(&serde_json::json!({"operation":"analysis","request":{"action":action}}))
+            .send()
+    };
+    for protocol in [
+        mash_model::service_protocol::PROTOCOL,
+        mash_model::service_protocol::OLDEST_CLIENT,
+    ] {
+        let prepare: serde_json::Value = request("prepare", protocol)
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        let preview: serde_json::Value = request("preview", protocol)
+            .await
+            .unwrap()
+            .json()
+            .await
+            .unwrap();
+        assert_eq!(prepare["ok"], true, "{prepare}");
+        let mut expected = prepare;
+        let result = expected["result"].as_object_mut().unwrap();
+        for field in ["units", "guidance", "acknowledgement_excluded"] {
+            result.remove(field);
+        }
+        result.insert("kind".into(), serde_json::json!("preview"));
+        assert_eq!(preview, expected);
+    }
 }
 
 #[tokio::test]

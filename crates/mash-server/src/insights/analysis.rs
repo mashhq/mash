@@ -131,7 +131,7 @@ async fn execute(
             permit,
             deadline.saturating_duration_since(Instant::now()),
             move || {
-                if request.action != Action::Prepare {
+                if matches!(request.action, Action::Topics | Action::Clusters) {
                     return category::encoded(
                         canonical,
                         claim,
@@ -241,13 +241,16 @@ fn attempt(
     // Preparation owns the selected dialogue and source metadata. Release the
     // canonical corpus before allocating the serialized response.
     drop(data);
-    if options.action != Action::Prepare {
-        return Attempt::Rejected(dispatch::failure(
-            Code::InvalidOptions,
-            "Native preparation requires a prepare request.",
-        ));
-    }
-    let result = prepared.into_result();
+    let result = match options.action {
+        Action::Prepare => prepared.into_result(),
+        Action::Preview => prepared.into_preview(),
+        _ => {
+            return Attempt::Rejected(dispatch::failure(
+                Code::InvalidOptions,
+                "Expected a preview or prepare request.",
+            ));
+        }
+    };
     match output::encode(&result, work, timeout) {
         Ok(answer) => Attempt::Complete(answer),
         Err(answer) => Attempt::Rejected(answer),
