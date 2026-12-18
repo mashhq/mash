@@ -3,7 +3,7 @@ use super::*;
 use jiff::{civil::Date, tz::TimeZone};
 use std::collections::{BTreeMap, BTreeSet};
 
-fn zone(view: &View<'_>) -> Result<TimeZone> {
+pub(super) fn zone(view: &View<'_>) -> Result<TimeZone> {
     let name = view
         .provenance
         .request
@@ -16,7 +16,7 @@ fn zone(view: &View<'_>) -> Result<TimeZone> {
     TimeZone::get(name).map_err(|_| Error::Invalid("unavailable analysis time zone"))
 }
 
-fn period(
+pub(super) fn period(
     timestamp: i64,
     interval: &TimelineInterval,
     zone: &TimeZone,

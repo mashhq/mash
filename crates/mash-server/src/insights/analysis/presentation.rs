@@ -2,6 +2,7 @@
 mod bounds;
 mod calendar;
 mod charts;
+mod phases;
 #[cfg(test)]
 mod tests;
 mod timeline;
@@ -26,7 +27,8 @@ pub(super) enum Error {
     WrongResult,
     UnknownTopic,
     TermsUnavailable { filtered: bool },
-    PhasesPending,
+    InvalidTopics(&'static str),
+    TimelineTooLarge,
     Invalid(&'static str),
     ResponseBudget,
 }
@@ -41,10 +43,8 @@ impl std::fmt::Display for Error {
             } else {
                 "rerun this analysis to obtain measured term weights"
             }),
-            Self::PhasesPending => {
-                formatter.write_str("project phase presentation is not implemented yet")
-            }
-            Self::Invalid(message) => formatter.write_str(message),
+            Self::InvalidTopics(message) | Self::Invalid(message) => formatter.write_str(message),
+            Self::TimelineTooLarge => formatter.write_str("the timeline exceeds 10000 periods or phases; choose a wider interval or narrower date selection"),
             Self::ResponseBudget => {
                 formatter.write_str("analysis response exceeds its byte budget")
             }
@@ -69,6 +69,9 @@ struct View<'a> {
     charts: &'a BTreeMap<String, ResultSet>,
     score_kind: &'a ScoreKind,
     input_bytes: usize,
+    run_id: &'a str,
+    coverage: &'a mash_protocol::insights::analysis::Coverage,
+    warnings: &'a [String],
 }
 impl<'a> View<'a> {
     fn new(result: &'a AnalysisResult, work: &Work<'_>) -> Result<Self> {
@@ -81,6 +84,9 @@ impl<'a> View<'a> {
             provenance,
             charts,
             score_kind,
+            run_id,
+            coverage,
+            warnings,
             ..
         } = result
         else {
@@ -96,6 +102,9 @@ impl<'a> View<'a> {
             charts,
             score_kind,
             input_bytes,
+            run_id,
+            coverage,
+            warnings,
         })
     }
 
@@ -213,9 +222,6 @@ pub(super) fn with_presentation(
 ) -> Result<AnalysisResult> {
     let view = View::new(result, work)?;
     let presentation = view.presentation(presentation, work)?;
-    if view.provenance.request.timeline.is_some() {
-        return Err(Error::PhasesPending);
-    }
     bounds::combined(&view, &presentation, work)?;
     let mut charts = BTreeMap::new();
     charts.insert(
@@ -233,6 +239,14 @@ pub(super) fn with_presentation(
             charts::wordcloud(&view, &topic.id, &presentation, work)?,
         );
     }
+    let phase_data = if let Some(options) = &view.provenance.request.timeline {
+        let retained = bounds::retained(&charts, work)?;
+        let (data, chart) = phases::build(&view, options, &presentation, retained, work)?;
+        charts.insert("phases".to_owned(), chart);
+        Some(Box::new(data))
+    } else {
+        None
+    };
     let mut copy = result.clone();
     if let AnalysisResult::Topics {
         charts: target,
@@ -241,7 +255,7 @@ pub(super) fn with_presentation(
     } = &mut copy
     {
         *target = charts;
-        *phases = None;
+        *phases = phase_data;
     }
     bounds::response(
         &copy,
@@ -249,4 +263,20 @@ pub(super) fn with_presentation(
         work,
     )?;
     Ok(copy)
+}
+
+/// Derived phase data and its chart. Standalone legacy member-envelope wiring
+/// remains the service adapter's responsibility; original members are unchanged.
+pub(super) fn project_timeline(
+    result: &AnalysisResult,
+    options: &mash_protocol::insights::analysis::TimelineOptions,
+    presentation: Option<&AnalysisPresentation>,
+    work: &Work<'_>,
+) -> Result<(
+    mash_protocol::insights::analysis::ProjectTimeline,
+    ResultSet,
+)> {
+    let view = View::new(result, work)?;
+    let presentation = view.presentation(presentation, work)?;
+    phases::build(&view, options, &presentation, 0, work)
 }
