@@ -121,3 +121,7 @@ pub enum ReportResult {
     Query(Box<ResultSet>),
     Analysis(Box<analysis::Result>),
 }
+
+#[cfg(test)]
+#[path = "report_preservation_tests.rs"]
+mod preservation_tests;

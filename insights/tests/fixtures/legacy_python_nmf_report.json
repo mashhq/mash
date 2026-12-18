@@ -1,0 +1,814 @@
+{
+  "format_version": 2,
+  "id": "8cd201a08e3d49f9bb1358b13af6bb8e",
+  "revision": 1,
+  "created_at": "2026-12-18T00:36:56.401417+00:00",
+  "updated_at": "2026-12-18T00:36:56.401417+00:00",
+  "definition": {
+    "name": "Legacy orchard",
+    "collection": "My reports",
+    "sql": null,
+    "analysis": {
+      "action": "topics",
+      "unit": "chat",
+      "text": "user",
+      "selection": {
+        "chats": null,
+        "turns": null,
+        "start": null,
+        "end": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": false,
+        "topics": null,
+        "subjects": null
+      },
+      "sample_size": null,
+      "seed": 42,
+      "limits": {
+        "max_units": 10000,
+        "max_text_bytes": 8000000,
+        "timeout_ms": 120000,
+        "max_response_bytes": 1000000
+      },
+      "topic_count": 1,
+      "group_count": "auto",
+      "embeddings": {
+        "recipe": "configured",
+        "device": "auto"
+      },
+      "controls": {
+        "topic_algorithm": "nmf",
+        "cluster_algorithm": "auto",
+        "min_cluster_size": null,
+        "min_samples": null,
+        "projection": "pca",
+        "exclude_subagents": false,
+        "exclude_repeated_paragraphs": false,
+        "exclude_runtime_notices": false,
+        "acknowledgement_mode": "keep",
+        "exclude_terms": [],
+        "exclude_paths": false,
+        "label_exclude_terms": [],
+        "label_exclude_paths": false,
+        "keyword_diversity": 0.0,
+        "focus": null,
+        "categories": [],
+        "category_threshold": 0.35,
+        "qualification": {
+          "min_units": 1,
+          "min_chats": 1,
+          "min_days": 0,
+          "min_projects": 0,
+          "min_weight": 0.0
+        }
+      },
+      "timeline": null,
+      "time_zone": null
+    },
+    "parameters": {},
+    "period": null,
+    "time_zone": "UTC",
+    "chart": null,
+    "show_legend": true,
+    "refresh": "manual",
+    "nodes": null,
+    "selection": null,
+    "analysis_presentation": {
+      "show_ungrouped": true,
+      "show_excluded": false,
+      "labels": [
+        {
+          "signature": "f3b21ad22bba6c889b161300c40f3e61ff62aa474e5b6231ab834a707fd12bdb",
+          "label": "My orchard work"
+        }
+      ],
+      "wordcloud_color_mode": "single",
+      "word_colors": []
+    }
+  },
+  "result": {
+    "kind": "topics",
+    "format_version": 1,
+    "run_id": "b45c0a4adb574c8fa39d854ae03dd553",
+    "unit": "chat",
+    "text": "user",
+    "topics": [
+      {
+        "id": "topic-1",
+        "label": "apple · apple fruit · fruit",
+        "label_method": "keywords",
+        "keywords": [
+          "apple",
+          "apple fruit",
+          "fruit",
+          "fruit harvest",
+          "harvest",
+          "orchard"
+        ],
+        "terms": [
+          {
+            "term": "apple",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "apple fruit",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "fruit",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "fruit harvest",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "harvest",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "orchard",
+            "weight": 0.14285714285714288
+          },
+          {
+            "term": "orchard apple",
+            "weight": 0.14285714285714288
+          }
+        ],
+        "weighted_units": 1.0,
+        "representative_units": [
+          {
+            "source_id": "fixture",
+            "chat_id": "orchard",
+            "turn_id": null
+          }
+        ],
+        "matched_units": null,
+        "signature": "f3b21ad22bba6c889b161300c40f3e61ff62aa474e5b6231ab834a707fd12bdb",
+        "qualification": {
+          "status": "qualified",
+          "chats": 1,
+          "days": 1,
+          "projects": 0,
+          "projects_complete": true,
+          "units": 1,
+          "threshold": 0.0,
+          "reasons": []
+        },
+        "term_basis": "model"
+      }
+    ],
+    "units": [
+      {
+        "ref": {
+          "source_id": "fixture",
+          "chat_id": "orchard",
+          "turn_id": null
+        },
+        "title": "orchard",
+        "timestamps": [
+          1735689600000
+        ],
+        "first_message_id": "prompt",
+        "project": null,
+        "project_known": true,
+        "context_refs": [],
+        "weight": null,
+        "cluster_id": null,
+        "ungrouped_reason": null,
+        "x": null,
+        "y": null
+      }
+    ],
+    "topic_weights": {
+      "topic-1": [
+        1.0
+      ]
+    },
+    "coverage": {
+      "selected_units": 1,
+      "empty_units": 0,
+      "eligible_units": 1,
+      "sampled_out_units": 0,
+      "attempted_units": 1,
+      "unusable_units": 0,
+      "analysed_units": 1,
+      "unknown_time_messages": 0,
+      "selected_messages": 1,
+      "text_bytes": 27,
+      "sampled": false,
+      "subagent_excluded_units": 0,
+      "cleaned_empty_units": 0,
+      "acknowledgement_excluded_units": 0,
+      "focus_excluded_units": 0,
+      "unclassified_units": 0
+    },
+    "provenance": {
+      "operation": "topics",
+      "source_revision": "synthetic-legacy-python-v1",
+      "sources": [
+        {
+          "id": "fixture",
+          "node": "fixture",
+          "revision": 1,
+          "record_revision": "r1",
+          "schema_version": 68,
+          "coverage": "unknown"
+        }
+      ],
+      "scope": null,
+      "excluded_undated_messages": 0,
+      "excluded_automated_messages": 0,
+      "executed_at": "2026-12-18T00:36:56.398971+00:00",
+      "run_id": "b45c0a4adb574c8fa39d854ae03dd553",
+      "request": {
+        "action": "topics",
+        "unit": "chat",
+        "text": "user",
+        "selection": {
+          "chats": null,
+          "turns": null,
+          "start": null,
+          "end": null,
+          "projects": null,
+          "agents": null,
+          "exporters": null,
+          "sources": null,
+          "exclude_subagents": false,
+          "topics": null,
+          "subjects": null
+        },
+        "sample_size": null,
+        "seed": 42,
+        "limits": {
+          "max_units": 10000,
+          "max_text_bytes": 8000000,
+          "timeout_ms": 120000,
+          "max_response_bytes": 1000000
+        },
+        "topic_count": 1,
+        "group_count": "auto",
+        "embeddings": {
+          "recipe": "configured",
+          "device": "auto"
+        },
+        "controls": {
+          "topic_algorithm": "nmf",
+          "cluster_algorithm": "auto",
+          "min_cluster_size": null,
+          "min_samples": null,
+          "projection": "pca",
+          "exclude_subagents": false,
+          "exclude_repeated_paragraphs": false,
+          "exclude_runtime_notices": false,
+          "acknowledgement_mode": "keep",
+          "exclude_terms": [],
+          "exclude_paths": false,
+          "label_exclude_terms": [],
+          "label_exclude_paths": false,
+          "keyword_diversity": 0.0,
+          "focus": null,
+          "categories": [],
+          "category_threshold": 0.35,
+          "qualification": {
+            "min_units": 1,
+            "min_chats": 1,
+            "min_days": 0,
+            "min_projects": 0,
+            "min_weight": 0.0
+          }
+        },
+        "timeline": null,
+        "time_zone": null
+      },
+      "input_fingerprint": "475269cdee7979c0627142412635e2239a96a1fcf71eef00c674fd80efddc9fa",
+      "algorithm": "tfidf-unicode-1-2gram-20000-english-conversational-v1-stopwords-mindf1-maxdf1;nmf-nndsvda-500;nmf-zero-baseline-eps-v1;distinctive-labels-v1;broad-last-2.5x-v1;row-normalized",
+      "software": {
+        "scikit-learn": "1.9.1",
+        "numpy": "2.5.5"
+      },
+      "recipe": "canonical-dialogue-v1;ordered-messages;no-tool-content",
+      "embedding_recipe": null,
+      "embedding_model": null,
+      "device": "cpu",
+      "precision": "float64",
+      "presentation": {
+        "show_ungrouped": true,
+        "show_excluded": false,
+        "labels": [],
+        "wordcloud_color_mode": "single",
+        "word_colors": []
+      },
+      "topic_merges": []
+    },
+    "warnings": [
+      "Topic weights describe overlapping mixtures and sum to one per supported unit.",
+      "Supporting examples are chosen by how closely their wording matches each theme.",
+      "NMF reached its iteration limit. Inspect the themes before using them."
+    ],
+    "charts": {
+      "summary": {
+        "columns": [
+          {
+            "name": "topic_id",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "label",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "weighted_units",
+            "type": "DOUBLE"
+          }
+        ],
+        "rows": [
+          [
+            "topic-1",
+            "My orchard work",
+            1.0
+          ]
+        ],
+        "truncated": false,
+        "provenance": {
+          "operation": "topics",
+          "source_revision": "synthetic-legacy-python-v1",
+          "sources": [
+            {
+              "id": "fixture",
+              "node": "fixture",
+              "revision": 1,
+              "record_revision": "r1",
+              "schema_version": 68,
+              "coverage": "unknown"
+            }
+          ],
+          "scope": null,
+          "excluded_undated_messages": 0,
+          "excluded_automated_messages": 0,
+          "executed_at": "2026-12-18T00:36:56.398971+00:00",
+          "run_id": "b45c0a4adb574c8fa39d854ae03dd553",
+          "request": {
+            "action": "topics",
+            "unit": "chat",
+            "text": "user",
+            "selection": {
+              "chats": null,
+              "turns": null,
+              "start": null,
+              "end": null,
+              "projects": null,
+              "agents": null,
+              "exporters": null,
+              "sources": null,
+              "exclude_subagents": false,
+              "topics": null,
+              "subjects": null
+            },
+            "sample_size": null,
+            "seed": 42,
+            "limits": {
+              "max_units": 10000,
+              "max_text_bytes": 8000000,
+              "timeout_ms": 120000,
+              "max_response_bytes": 1000000
+            },
+            "topic_count": 1,
+            "group_count": "auto",
+            "embeddings": {
+              "recipe": "configured",
+              "device": "auto"
+            },
+            "controls": {
+              "topic_algorithm": "nmf",
+              "cluster_algorithm": "auto",
+              "min_cluster_size": null,
+              "min_samples": null,
+              "projection": "pca",
+              "exclude_subagents": false,
+              "exclude_repeated_paragraphs": false,
+              "exclude_runtime_notices": false,
+              "acknowledgement_mode": "keep",
+              "exclude_terms": [],
+              "exclude_paths": false,
+              "label_exclude_terms": [],
+              "label_exclude_paths": false,
+              "keyword_diversity": 0.0,
+              "focus": null,
+              "categories": [],
+              "category_threshold": 0.35,
+              "qualification": {
+                "min_units": 1,
+                "min_chats": 1,
+                "min_days": 0,
+                "min_projects": 0,
+                "min_weight": 0.0
+              }
+            },
+            "timeline": null,
+            "time_zone": null
+          },
+          "input_fingerprint": "475269cdee7979c0627142412635e2239a96a1fcf71eef00c674fd80efddc9fa",
+          "algorithm": "tfidf-unicode-1-2gram-20000-english-conversational-v1-stopwords-mindf1-maxdf1;nmf-nndsvda-500;nmf-zero-baseline-eps-v1;distinctive-labels-v1;broad-last-2.5x-v1;row-normalized",
+          "software": {
+            "scikit-learn": "1.9.1",
+            "numpy": "2.5.5"
+          },
+          "recipe": "canonical-dialogue-v1;ordered-messages;no-tool-content",
+          "embedding_recipe": null,
+          "embedding_model": null,
+          "device": "cpu",
+          "precision": "float64",
+          "presentation": {
+            "show_ungrouped": true,
+            "show_excluded": false,
+            "labels": [
+              {
+                "signature": "f3b21ad22bba6c889b161300c40f3e61ff62aa474e5b6231ab834a707fd12bdb",
+                "label": "My orchard work"
+              }
+            ],
+            "wordcloud_color_mode": "single",
+            "word_colors": []
+          },
+          "topic_merges": []
+        },
+        "visualization": {
+          "type": "bar",
+          "x": "label",
+          "y": "weighted_units",
+          "x_end": null,
+          "color": "label",
+          "color_domain": [
+            "My orchard work"
+          ],
+          "title": "Themes",
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": "Chat contribution"
+        },
+        "warnings": []
+      },
+      "timeline": {
+        "columns": [
+          {
+            "name": "period",
+            "type": "DATE"
+          },
+          {
+            "name": "topic_id",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "label",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "weighted_units",
+            "type": "DOUBLE"
+          }
+        ],
+        "rows": [
+          [
+            "2024-12-30",
+            "topic-1",
+            "My orchard work",
+            1.0
+          ]
+        ],
+        "truncated": false,
+        "provenance": {
+          "operation": "topics",
+          "source_revision": "synthetic-legacy-python-v1",
+          "sources": [
+            {
+              "id": "fixture",
+              "node": "fixture",
+              "revision": 1,
+              "record_revision": "r1",
+              "schema_version": 68,
+              "coverage": "unknown"
+            }
+          ],
+          "scope": null,
+          "excluded_undated_messages": 0,
+          "excluded_automated_messages": 0,
+          "executed_at": "2026-12-18T00:36:56.398971+00:00",
+          "run_id": "b45c0a4adb574c8fa39d854ae03dd553",
+          "request": {
+            "action": "topics",
+            "unit": "chat",
+            "text": "user",
+            "selection": {
+              "chats": null,
+              "turns": null,
+              "start": null,
+              "end": null,
+              "projects": null,
+              "agents": null,
+              "exporters": null,
+              "sources": null,
+              "exclude_subagents": false,
+              "topics": null,
+              "subjects": null
+            },
+            "sample_size": null,
+            "seed": 42,
+            "limits": {
+              "max_units": 10000,
+              "max_text_bytes": 8000000,
+              "timeout_ms": 120000,
+              "max_response_bytes": 1000000
+            },
+            "topic_count": 1,
+            "group_count": "auto",
+            "embeddings": {
+              "recipe": "configured",
+              "device": "auto"
+            },
+            "controls": {
+              "topic_algorithm": "nmf",
+              "cluster_algorithm": "auto",
+              "min_cluster_size": null,
+              "min_samples": null,
+              "projection": "pca",
+              "exclude_subagents": false,
+              "exclude_repeated_paragraphs": false,
+              "exclude_runtime_notices": false,
+              "acknowledgement_mode": "keep",
+              "exclude_terms": [],
+              "exclude_paths": false,
+              "label_exclude_terms": [],
+              "label_exclude_paths": false,
+              "keyword_diversity": 0.0,
+              "focus": null,
+              "categories": [],
+              "category_threshold": 0.35,
+              "qualification": {
+                "min_units": 1,
+                "min_chats": 1,
+                "min_days": 0,
+                "min_projects": 0,
+                "min_weight": 0.0
+              }
+            },
+            "timeline": null,
+            "time_zone": null
+          },
+          "input_fingerprint": "475269cdee7979c0627142412635e2239a96a1fcf71eef00c674fd80efddc9fa",
+          "algorithm": "tfidf-unicode-1-2gram-20000-english-conversational-v1-stopwords-mindf1-maxdf1;nmf-nndsvda-500;nmf-zero-baseline-eps-v1;distinctive-labels-v1;broad-last-2.5x-v1;row-normalized",
+          "software": {
+            "scikit-learn": "1.9.1",
+            "numpy": "2.5.5"
+          },
+          "recipe": "canonical-dialogue-v1;ordered-messages;no-tool-content",
+          "embedding_recipe": null,
+          "embedding_model": null,
+          "device": "cpu",
+          "precision": "float64",
+          "presentation": {
+            "show_ungrouped": true,
+            "show_excluded": false,
+            "labels": [
+              {
+                "signature": "f3b21ad22bba6c889b161300c40f3e61ff62aa474e5b6231ab834a707fd12bdb",
+                "label": "My orchard work"
+              }
+            ],
+            "wordcloud_color_mode": "single",
+            "word_colors": []
+          },
+          "topic_merges": []
+        },
+        "visualization": {
+          "type": "stacked_area",
+          "x": "period",
+          "y": "weighted_units",
+          "x_end": null,
+          "color": "label",
+          "color_domain": [
+            "My orchard work"
+          ],
+          "title": "Themes over time",
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": "Weighted chat-weeks"
+        },
+        "warnings": [
+          "Each unit contributes its topic weight in every period containing selected dialogue; totals may exceed the summary."
+        ]
+      },
+      "wordcloud:topic-1": {
+        "columns": [
+          {
+            "name": "term",
+            "type": "VARCHAR"
+          },
+          {
+            "name": "weight",
+            "type": "DOUBLE"
+          },
+          {
+            "name": "topic_id",
+            "type": "VARCHAR"
+          }
+        ],
+        "rows": [
+          [
+            "apple",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "apple fruit",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "fruit",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "fruit harvest",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "harvest",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "orchard",
+            0.14285714285714288,
+            "topic-1"
+          ],
+          [
+            "orchard apple",
+            0.14285714285714288,
+            "topic-1"
+          ]
+        ],
+        "truncated": false,
+        "provenance": {
+          "operation": "topics",
+          "source_revision": "synthetic-legacy-python-v1",
+          "sources": [
+            {
+              "id": "fixture",
+              "node": "fixture",
+              "revision": 1,
+              "record_revision": "r1",
+              "schema_version": 68,
+              "coverage": "unknown"
+            }
+          ],
+          "scope": null,
+          "excluded_undated_messages": 0,
+          "excluded_automated_messages": 0,
+          "executed_at": "2026-12-18T00:36:56.398971+00:00",
+          "run_id": "b45c0a4adb574c8fa39d854ae03dd553",
+          "request": {
+            "action": "topics",
+            "unit": "chat",
+            "text": "user",
+            "selection": {
+              "chats": null,
+              "turns": null,
+              "start": null,
+              "end": null,
+              "projects": null,
+              "agents": null,
+              "exporters": null,
+              "sources": null,
+              "exclude_subagents": false,
+              "topics": null,
+              "subjects": null
+            },
+            "sample_size": null,
+            "seed": 42,
+            "limits": {
+              "max_units": 10000,
+              "max_text_bytes": 8000000,
+              "timeout_ms": 120000,
+              "max_response_bytes": 1000000
+            },
+            "topic_count": 1,
+            "group_count": "auto",
+            "embeddings": {
+              "recipe": "configured",
+              "device": "auto"
+            },
+            "controls": {
+              "topic_algorithm": "nmf",
+              "cluster_algorithm": "auto",
+              "min_cluster_size": null,
+              "min_samples": null,
+              "projection": "pca",
+              "exclude_subagents": false,
+              "exclude_repeated_paragraphs": false,
+              "exclude_runtime_notices": false,
+              "acknowledgement_mode": "keep",
+              "exclude_terms": [],
+              "exclude_paths": false,
+              "label_exclude_terms": [],
+              "label_exclude_paths": false,
+              "keyword_diversity": 0.0,
+              "focus": null,
+              "categories": [],
+              "category_threshold": 0.35,
+              "qualification": {
+                "min_units": 1,
+                "min_chats": 1,
+                "min_days": 0,
+                "min_projects": 0,
+                "min_weight": 0.0
+              }
+            },
+            "timeline": null,
+            "time_zone": null
+          },
+          "input_fingerprint": "475269cdee7979c0627142412635e2239a96a1fcf71eef00c674fd80efddc9fa",
+          "algorithm": "tfidf-unicode-1-2gram-20000-english-conversational-v1-stopwords-mindf1-maxdf1;nmf-nndsvda-500;nmf-zero-baseline-eps-v1;distinctive-labels-v1;broad-last-2.5x-v1;row-normalized",
+          "software": {
+            "scikit-learn": "1.9.1",
+            "numpy": "2.5.5"
+          },
+          "recipe": "canonical-dialogue-v1;ordered-messages;no-tool-content",
+          "embedding_recipe": null,
+          "embedding_model": null,
+          "device": "cpu",
+          "precision": "float64",
+          "presentation": {
+            "show_ungrouped": true,
+            "show_excluded": false,
+            "labels": [
+              {
+                "signature": "f3b21ad22bba6c889b161300c40f3e61ff62aa474e5b6231ab834a707fd12bdb",
+                "label": "My orchard work"
+              }
+            ],
+            "wordcloud_color_mode": "single",
+            "word_colors": []
+          },
+          "topic_merges": []
+        },
+        "visualization": {
+          "type": "wordcloud",
+          "x": "term",
+          "y": "weight",
+          "x_end": null,
+          "color": "topic_id",
+          "color_domain": [
+            "topic-1"
+          ],
+          "title": "My orchard work",
+          "facet": null,
+          "layout": null,
+          "orientation": "vertical",
+          "tooltip": null,
+          "bins": null,
+          "overflow": false,
+          "normalize": null,
+          "x_title": null,
+          "y_title": null
+        },
+        "warnings": [
+          "Word placement can vary with the renderer and fonts. Terms that do not fit remain available in the table."
+        ]
+      }
+    },
+    "phases": null,
+    "score_kind": "mixture",
+    "unclassified": [],
+    "focus_excluded": [],
+    "acknowledgement_excluded": [],
+    "preparation_changes": {
+      "removed_paths": 0,
+      "removed_terms": 0,
+      "repeated_paragraphs": 0,
+      "affected_units": 0,
+      "runtime_notices": 0,
+      "acknowledgement_messages": 0,
+      "contextualized_units": 0,
+      "context_unavailable_units": 0
+    }
+  },
+  "needs_refresh": false
+}
