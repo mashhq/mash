@@ -38,6 +38,7 @@ pub use rehearsal::rehearse_database;
 mod reading;
 mod records;
 mod references;
+pub mod report_writing;
 mod rows;
 mod search;
 mod starting;
