@@ -18,6 +18,8 @@ use mash_protocol::{
 };
 use std::path::Path;
 
+pub(in crate::insights) use super::bounds::{options as options_bytes, saved as saved_bytes};
+pub(in crate::insights) use capacity::{analysis_provenance_bytes, result_bytes};
 pub(in crate::insights) use input::{Operation, Request, decode};
 
 #[derive(Debug)]

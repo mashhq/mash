@@ -85,10 +85,7 @@ fn sources(values: &Vec<mash_protocol::analytics::Source>) -> usize {
         }))
 }
 
-pub(in crate::insights::reports::service) fn result(
-    value: &ResultSet,
-    work: &Work<'_>,
-) -> Result<usize> {
+pub(in crate::insights) fn result(value: &ResultSet, work: &Work<'_>) -> Result<usize> {
     let mut bytes = size_of_val(value)
         .saturating_add(
             value
@@ -169,82 +166,88 @@ fn provenance(value: &Provenance, work: &Work<'_>) -> Result<usize> {
                     .map(|row| row.field.capacity())
                     .sum::<usize>(),
             ),
-        Provenance::Analysis(analysis) => {
-            let mut retained = size_of_val(analysis.as_ref())
-                .saturating_add(crate::insights::reports::bounds::options(
-                    &analysis.request,
-                    work,
-                )?)
-                .saturating_add(sources(&analysis.sources))
-                .saturating_add(analysis.scope.as_ref().map_or(0, scope));
-            for value in [
-                &analysis.source_revision,
-                &analysis.executed_at,
-                &analysis.run_id,
-                &analysis.input_fingerprint,
-                &analysis.algorithm,
-                &analysis.recipe,
-                &analysis.device,
-                &analysis.precision,
-            ] {
-                retained = retained.saturating_add(value.capacity());
-            }
-            for value in [&analysis.embedding_model, &analysis.embedding_recipe]
-                .into_iter()
-                .flatten()
-            {
-                retained = retained.saturating_add(value.capacity());
-            }
-            retained = retained.saturating_add(
-                analysis
-                    .software
-                    .len()
-                    .saturating_add(1)
-                    .saturating_mul(12 * size_of::<(String, String)>() + 256),
-            );
-            for (key, value) in &analysis.software {
-                retained = retained
-                    .saturating_add(key.capacity())
-                    .saturating_add(value.capacity());
-            }
-            retained =
-                retained
-                    .saturating_add(analysis.presentation.labels.capacity().saturating_mul(
-                        size_of::<mash_protocol::insights::analysis::DisplayLabel>(),
-                    ))
-                    .saturating_add(
-                        analysis
-                            .presentation
-                            .word_colors
-                            .capacity()
-                            .saturating_mul(
-                                size_of::<mash_protocol::insights::analysis::WordColor>(),
-                            ),
-                    );
-            for label in &analysis.presentation.labels {
-                retained = retained
-                    .saturating_add(label.signature.capacity())
-                    .saturating_add(label.label.capacity());
-            }
-            for color in &analysis.presentation.word_colors {
-                retained = retained
-                    .saturating_add(color.term.capacity())
-                    .saturating_add(color.color.capacity());
-            }
-            retained = retained.saturating_add(
-                analysis
-                    .topic_merges
-                    .capacity()
-                    .saturating_mul(size_of::<mash_protocol::insights::analysis::TopicMerge>()),
-            );
-            for merge in &analysis.topic_merges {
-                retained = retained
-                    .saturating_add(merge.parent_run_id.capacity())
-                    .saturating_add(merge.merged_topic_id.capacity())
-                    .saturating_add(merge.label.capacity())
-                    .saturating_add(strings(&merge.topic_ids));
-            }
-            retained
-        }
+        Provenance::Analysis(analysis) => analysis_provenance(analysis, work)?,
     })
+}
+
+pub(in crate::insights) fn analysis_provenance(
+    analysis: &mash_protocol::insights::analysis::Provenance,
+    work: &Work<'_>,
+) -> Result<usize> {
+    let mut retained = size_of_val(analysis)
+        .saturating_add(crate::insights::reports::bounds::options(
+            &analysis.request,
+            work,
+        )?)
+        .saturating_add(sources(&analysis.sources))
+        .saturating_add(analysis.scope.as_ref().map_or(0, scope));
+    for value in [
+        &analysis.source_revision,
+        &analysis.executed_at,
+        &analysis.run_id,
+        &analysis.input_fingerprint,
+        &analysis.algorithm,
+        &analysis.recipe,
+        &analysis.device,
+        &analysis.precision,
+    ] {
+        retained = retained.saturating_add(value.capacity());
+    }
+    for value in [&analysis.embedding_model, &analysis.embedding_recipe]
+        .into_iter()
+        .flatten()
+    {
+        retained = retained.saturating_add(value.capacity());
+    }
+    retained = retained.saturating_add(
+        analysis
+            .software
+            .len()
+            .saturating_add(1)
+            .saturating_mul(12 * size_of::<(String, String)>() + 256),
+    );
+    for (key, value) in &analysis.software {
+        retained = retained
+            .saturating_add(key.capacity())
+            .saturating_add(value.capacity());
+    }
+    retained = retained
+        .saturating_add(
+            analysis
+                .presentation
+                .labels
+                .capacity()
+                .saturating_mul(size_of::<mash_protocol::insights::analysis::DisplayLabel>()),
+        )
+        .saturating_add(
+            analysis
+                .presentation
+                .word_colors
+                .capacity()
+                .saturating_mul(size_of::<mash_protocol::insights::analysis::WordColor>()),
+        );
+    for label in &analysis.presentation.labels {
+        retained = retained
+            .saturating_add(label.signature.capacity())
+            .saturating_add(label.label.capacity());
+    }
+    for color in &analysis.presentation.word_colors {
+        retained = retained
+            .saturating_add(color.term.capacity())
+            .saturating_add(color.color.capacity());
+    }
+    retained = retained.saturating_add(
+        analysis
+            .topic_merges
+            .capacity()
+            .saturating_mul(size_of::<mash_protocol::insights::analysis::TopicMerge>()),
+    );
+    for merge in &analysis.topic_merges {
+        retained = retained
+            .saturating_add(merge.parent_run_id.capacity())
+            .saturating_add(merge.merged_topic_id.capacity())
+            .saturating_add(merge.label.capacity())
+            .saturating_add(strings(&merge.topic_ids));
+    }
+    Ok(retained)
 }

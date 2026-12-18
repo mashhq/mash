@@ -117,4 +117,6 @@ pub(super) fn response(value: &Reports, work: &Work<'_>) -> Result<usize> {
     Ok(bytes)
 }
 
-pub(super) use result::result as result_bytes;
+pub(in crate::insights) use result::{
+    analysis_provenance as analysis_provenance_bytes, result as result_bytes,
+};

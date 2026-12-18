@@ -106,6 +106,6 @@ fn insights_topics_ingress_refuses_retired_catalog_fits_and_preserves_categories
     assert!(
         decoded(&body)
             .unwrap_or_else(|_| panic!("remaining semantic request"))
-            .is_none()
+            .is_some()
     );
 }

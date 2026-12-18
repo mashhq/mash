@@ -42,7 +42,7 @@ impl Count<'_, '_> {
     }
 }
 
-pub(super) fn saved(value: &Saved, work: &Work<'_>) -> Result<usize> {
+pub(in crate::insights) fn saved(value: &Saved, work: &Work<'_>) -> Result<usize> {
     // Store outputs always have result=None. Already admitted query results
     // remain the caller's responsibility through refreshed_definition.
     let mut counter = Count {
@@ -213,7 +213,7 @@ fn chart_heap(value: &Chart, count: &mut Count<'_, '_>) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn options(value: &analysis::Options, work: &Work<'_>) -> Result<usize> {
+pub(in crate::insights) fn options(value: &analysis::Options, work: &Work<'_>) -> Result<usize> {
     let mut counter = Count {
         bytes: size_of_val(value),
         work,
