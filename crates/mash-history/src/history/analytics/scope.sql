@@ -247,8 +247,16 @@ WITH mash_query_nodes AS MATERIALIZED (
 ), mash_query_topic_members AS MATERIALIZED (
     SELECT d.node_id,d.source_id,d.chat_id,d.turn_id,d.message_ids,d.topic_id,
            d.terms,d.ancestor_id,d.level,d.parent_id
-    FROM mash_analytics_v1.dialogue_topic_members d
-    JOIN mash_query_dialogue_keys selected USING(node_id,chat_id,turn_id)
+    FROM mash_query_dialogue_keys selected
+    CROSS JOIN LATERAL (
+        -- Bind this complete turn's identity inside the restricted view
+        -- before expanding its ancestors. Flattening the lookup can compare
+        -- every authorized member with every selected key instead.
+        SELECT member.* FROM mash_analytics_v1.dialogue_topic_members member
+        WHERE(member.node_id,member.chat_id,member.turn_id)=
+             (selected.node_id,selected.chat_id,selected.turn_id)
+        OFFSET 0
+    ) d
 ), mash_query_topic_labels AS MATERIALIZED (
     SELECT ancestor_id AS topic_id,string_agg(word,' · ' ORDER BY score DESC,word) AS title
     FROM (

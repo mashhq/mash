@@ -59,6 +59,34 @@ pub(super) fn assert_identity_plan(artifact: &std::path::Path) {
         identity_index_probe(&plan),
         "message identity must bind the index probe"
     );
+    assert!(
+        member_index_probe(&plan),
+        "complete turn identity must bind the restricted membership probe"
+    );
+}
+
+fn member_index_probe(value: &serde_json::Value) -> bool {
+    match value {
+        serde_json::Value::Object(fields) => {
+            fields.get("Index Name").and_then(serde_json::Value::as_str)
+                == Some("topic_dialogue_pkey")
+                && fields
+                    .get("Index Cond")
+                    .and_then(serde_json::Value::as_str)
+                    .is_some_and(|condition| {
+                        ["group_id", "node_id", "chat_id", "turn_id", "selected."]
+                            .iter()
+                            .all(|key| condition.contains(key))
+                    })
+                && fields
+                    .get("Actual Loops")
+                    .and_then(serde_json::Value::as_u64)
+                    .is_some_and(|loops| loops > 0)
+                || fields.values().any(member_index_probe)
+        }
+        serde_json::Value::Array(values) => values.iter().any(member_index_probe),
+        _ => false,
+    }
 }
 
 fn identity_index_probe(value: &serde_json::Value) -> bool {
