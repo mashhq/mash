@@ -57,12 +57,13 @@ For sharing between machines, see [multi-machine setup](shared-index.md).
 Mash records every command and tool call in `usage.sqlite3`, beside the configuration
 (by default `~/.mash/usage.sqlite3`): searches, reads, memory lookups and
 actions, from the terminal, connected agents and the dashboard, with the
-arguments each was given and what it returned. It never leaves this machine,
-keeps 90 days, and drops the calls that named a chat or memory you forget.
+arguments each was given and what it returned. The SQLite file stays on this
+machine and its calls expire after 90 days by default.
 [What it holds and how to turn it off](privacy.md#the-usage-log)
-The service keeps a separate [log of the history reads it answers](privacy.md#the-services-log-of-history-reads)
-for every machine, also for 90 days and also following `forget`,
-which `mash query --sql` reads from the `usage` and `usage_results` views.
+The service keeps [history reads](privacy.md#the-services-log-of-history-reads)
+and delivered client diagnostics for each connected machine. Use
+`mash query --sql` over `usage`, `usage_results`, `usage_client`, and
+`usage_client_results`.
 
 The log is a plain SQLite file. Query it with any SQLite tool, such as
 `sqlite3` or Python's `sqlite3` module. Mash writes in short transactions in
@@ -77,6 +78,7 @@ them may change.
 | `id` | The call's number in this log. |
 | `at`, `at_ms` | When it started: ISO 8601 UTC text, and milliseconds since 1970. |
 | `surface` | `cli`, `mcp` or `dashboard`. |
+| `delivery` | `pending` for a queued client observation or `local_only` for a call held locally. |
 | `client`, `client_version` | The MCP client and its version, the agent a command ran under (`claude-code`, `codex`, or `MASH_CLIENT`), or the browser family. Mash's own checks name themselves: `mash-doctor`, and `mash-dashboard` for the Tool explorer. |
 | `tool` | The tool or command (`search`, `list-chats`), or the dashboard route (`/api/search`). |
 | `arguments` | JSON text of the arguments as given, so `json_extract(arguments, '$.query')` works. Agents and the CLI name the query `query`; the dashboard names it `q`. Recognizable credentials are masked. |

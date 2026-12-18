@@ -78,7 +78,10 @@ pub fn forget(configuration: &Path, forgotten: Forgotten<'_>) -> Result<u64, App
         "{named} UNION SELECT id FROM call_rows WHERE instr(arguments, ?1) > 0
          AND EXISTS (SELECT 1 FROM json_tree(call_rows.arguments) WHERE atom = ?1)"
     );
-    let transaction = connection.transaction().map_err(|error| io(&error))?;
+    let transaction = connection
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(|error| io(&error))?;
+    super::store::note_erasure(&transaction)?;
     transaction
         .execute(
             &format!("CREATE TEMP TABLE forgotten_calls AS {calls}"),

@@ -128,10 +128,8 @@ pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
             None => break,
         }
     }
-    if matches!(
-        names.first().map(String::as_str),
-        Some("mcp" | "dash" | "usage" | "uninstall")
-    ) {
+    let command = names.first().map(String::as_str);
+    if matches!(command, Some("usage" | "uninstall")) {
         return None;
     }
     let configuration = matches
@@ -139,6 +137,10 @@ pub(crate) fn start(arguments: &[OsString]) -> Option<Pending> {
         .cloned()
         .map_or_else(crate::config::default_path, Ok)
         .ok()?;
+    usage::resume_delivery(&configuration);
+    if matches!(command, Some("mcp" | "dash")) {
+        return None;
+    }
     Some(Pending {
         started,
         configuration,

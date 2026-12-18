@@ -132,6 +132,16 @@ pub fn schema() -> Schema {
             "source_id,id,occurred_at,operation,caller,client,client_version,mash_version,caller_session,query,parameters,outcome,error_kind,result_count,latency_ms,node,call_id",
         ),
         (
+            "usage_client",
+            "Final usage observations reported by the requesting machine. Join with usage by source_id and call_id to inspect a call's service reads alongside its client outcome. A call can cause several service reads. Diagnostics contains the client surface and optional ranking scores.",
+            "source_id,call_id,occurred_at,operation,diagnostics,outcome,error_kind,result_count,latency_ms,node",
+        ),
+        (
+            "usage_client_results",
+            "Chat and memory references reported by the requesting machine, restricted to machines in the selection. Match usage_source_id and call_id to usage_client. A diagnostic rank's subject_index gives its position here.",
+            "usage_source_id,call_id,position,source_id,node,chat_id,record_id",
+        ),
+        (
             "usage_results",
             "The chats, messages and memories each usage event named, in answer order; rank is null for one the request named.",
             "usage_source_id,usage_id,position,source_id,node,chat_id,message_id,record_id,rank,via",

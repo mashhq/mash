@@ -13,6 +13,8 @@ use mash_model::caller::Kind;
 use serde::{Deserialize, Serialize};
 use sqlx::PgConnection;
 
+mod client;
+
 #[cfg(test)]
 mod tests;
 
@@ -295,6 +297,7 @@ impl HistoryStore {
     pub async fn clear_usage(&self, group: &str) -> Result<u64, AppError> {
         let mut transaction = self.pool.begin().await.map_err(database)?;
         super::projects::lookup::lock(&mut transaction, group).await?;
+        client::advance(&mut transaction, group).await?;
         let removed = sqlx::query("DELETE FROM mash.usage_events WHERE group_id=$1")
             .bind(group)
             .execute(&mut *transaction)
@@ -321,9 +324,17 @@ pub(super) async fn forget_chat(
     let named = serde_json::json!([{ "node": node, "chat": chat }]);
     forget_named(connection, group, named).await?;
     sqlx::query(
-        "DELETE FROM mash.usage_events WHERE group_id=$1 AND node_id=$2 AND caller_session IN
-             (SELECT $3::text UNION SELECT source_session FROM mash.chats
-              WHERE group_id=$1 AND node_id=$2 AND id=$3 AND source_session IS NOT NULL)",
+        "WITH named AS (
+             SELECT id,call_id FROM mash.usage_events
+             WHERE group_id=$1 AND node_id=$2 AND caller_session IN
+                 (SELECT $3::text UNION SELECT source_session FROM mash.chats
+                  WHERE group_id=$1 AND node_id=$2 AND id=$3 AND source_session IS NOT NULL)
+         )
+         DELETE FROM mash.usage_events e WHERE e.group_id=$1 AND e.node_id=$2 AND EXISTS (
+             SELECT 1 FROM named n WHERE n.id=e.id OR (
+                 e.client_event_id IS NOT NULL AND n.call_id=e.call_id
+             )
+         )",
     )
     .bind(group)
     .bind(node)
@@ -351,11 +362,21 @@ async fn forget_named(
     named: serde_json::Value,
 ) -> Result<(), AppError> {
     super::projects::lookup::lock(connection, group).await?;
-    sqlx::query("DELETE FROM mash.usage_events WHERE group_id=$1 AND results @> $2")
-        .bind(group)
-        .bind(sqlx::types::Json(named))
-        .execute(connection)
-        .await
-        .map_err(database)?;
+    client::advance(connection, group).await?;
+    sqlx::query(
+        "WITH named AS (
+             SELECT id,node_id,call_id FROM mash.usage_events WHERE group_id=$1 AND results @> $2
+         )
+         DELETE FROM mash.usage_events e WHERE e.group_id=$1 AND EXISTS (
+             SELECT 1 FROM named n WHERE n.id=e.id OR (
+                 e.client_event_id IS NOT NULL AND n.node_id=e.node_id AND n.call_id=e.call_id
+             )
+         )",
+    )
+    .bind(group)
+    .bind(sqlx::types::Json(named))
+    .execute(connection)
+    .await
+    .map_err(database)?;
     Ok(())
 }

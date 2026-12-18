@@ -18,6 +18,7 @@ mod query_error;
 mod reads;
 pub mod records;
 mod revocation;
+pub mod usage;
 pub use reads::{
     catalog, chapters, chat_page, clear_usage, coverage, events, fingerprints, forget, freshness,
     get_record, list_chats, list_records, log_question, query, query_with_token, question_feedback,
@@ -33,6 +34,7 @@ mod retry_tests;
 struct Admission {
     interactive: Semaphore,
     bulk: Semaphore,
+    usage: Semaphore,
 }
 
 impl Admission {
@@ -40,6 +42,7 @@ impl Admission {
         Self {
             interactive: Semaphore::const_new(interactive),
             bulk: Semaphore::const_new(bulk),
+            usage: Semaphore::const_new(1),
         }
     }
 }
@@ -70,14 +73,18 @@ pub use endpoints::Endpoint;
 // Keep the transport pool alive across MCP calls and watch refreshes. Identity
 // headers belong to each request so configuration/token changes cannot retain
 // another node's credentials in a cached client.
-static HTTP_CLIENT: LazyLock<Result<reqwest::Client, reqwest::Error>> = LazyLock::new(|| {
+fn http_builder() -> reqwest::ClientBuilder {
     reqwest::Client::builder()
         .gzip(true)
         .redirect(reqwest::redirect::Policy::none())
         .connect_timeout(Duration::from_secs(5))
         .timeout(super::BULK_TIMEOUT)
-        .build()
-});
+}
+
+static HTTP_CLIENT: LazyLock<Result<reqwest::Client, reqwest::Error>> =
+    LazyLock::new(|| http_builder().build());
+static USAGE_CLIENT: LazyLock<Result<reqwest::Client, reqwest::Error>> =
+    LazyLock::new(|| http_builder().no_proxy().build());
 
 pub(super) fn request(
     config: &SharedConfig,
@@ -115,9 +122,13 @@ fn request_with_token(
     );
     window::insert(&mut headers);
     caller::insert(&mut headers);
-    let client = HTTP_CLIENT
-        .as_ref()
-        .map_err(|_| AppError::shared("could not configure HTTP client"))?;
+    let client = if endpoint.usage_delivery() {
+        &USAGE_CLIENT
+    } else {
+        &HTTP_CLIENT
+    }
+    .as_ref()
+    .map_err(|_| AppError::shared("could not configure HTTP client"))?;
     Ok(client
         .request(
             method,

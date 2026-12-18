@@ -349,8 +349,8 @@ a refused command is not resent.
 
 `UsageOutbox.tla` models one durably captured event and its stable ID through
 offline capture, reconnect, delivery, acknowledgement loss, replay, erasure
-and expiry. Delivery requires either verified locality or remote opt-in.
-The model starts with that authorization decision and checks the resulting
+and expiry. Delivery follows the node's configured delivery setting.
+The model starts with that decision and checks the resulting
 transport behavior. Erasing or expiring an event removes its stored row.
 The service checks the same fence before accepting a delayed send.
 

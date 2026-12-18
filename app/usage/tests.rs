@@ -30,7 +30,7 @@ fn the_log_is_created_at_the_current_version_and_reopens() {
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     let journal: String = connection
         .pragma_query_value(None, "journal_mode", |row| row.get(0))
         .unwrap();
@@ -369,6 +369,7 @@ fn readers_query_the_views_while_the_writer_holds_the_log_open() {
             "caller_session",
             "details",
             "call_id",
+            "delivery",
         ],
         "the documented columns of `calls`"
     );
@@ -437,7 +438,7 @@ fn a_version_one_log_is_upgraded_in_place_with_its_rows_and_setting() {
     let version: i64 = second
         .pragma_query_value(None, "user_version", |row| row.get(0))
         .unwrap();
-    assert_eq!(version, 4);
+    assert_eq!(version, 5);
     let kept: (String, String, Option<String>, Option<String>) = first
         .query_row(
             "SELECT tool, build, details, platform FROM calls WHERE id = 1",
@@ -459,6 +460,42 @@ fn a_version_one_log_is_upgraded_in_place_with_its_rows_and_setting() {
 type Scored = (String, Option<f64>, Option<bool>, Option<i64>);
 
 #[test]
+fn dashboard_trace_keeps_distinct_scores_for_the_same_chat_id_on_two_machines() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut connection = store::open(&directory.path().join(FILE_NAME)).unwrap();
+    let mut row = Started::now().call(Surface::Dashboard, "/api/search", serde_json::json!({}));
+    row.details = Some(Details {
+        ranked: [("first", 0.9), ("second", 0.2)]
+            .into_iter()
+            .map(|(node, score)| super::trace::Ranked {
+                kind: "chat",
+                id: "shared-id".into(),
+                node: Some(node.into()),
+                score: Some(score),
+                fusion_score: None,
+                rerank_score: None,
+                lexical_score: None,
+                semantic_score: None,
+                lexical_match: false,
+                matches: None,
+            })
+            .collect(),
+        ..Details::default()
+    });
+    store::insert(&mut connection, &[row], 0).unwrap();
+    let scores = connection
+        .prepare("SELECT node,score FROM call_results ORDER BY position")
+        .unwrap()
+        .query_map([], |row| {
+            Ok((row.get::<_, String>(0)?, row.get::<_, f64>(1)?))
+        })
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(scores, [("first".into(), 0.9), ("second".into(), 0.2)]);
+}
+
+#[test]
 fn what_the_core_noted_is_stored_with_the_call_and_its_results() {
     use super::trace::{IndexState, Ranked};
     let directory = tempfile::tempdir().unwrap();
@@ -467,6 +504,7 @@ fn what_the_core_noted_is_stored_with_the_call_and_its_results() {
     let scores = |id: &str, fusion: f64| Ranked {
         kind: "chat",
         id: id.to_owned(),
+        node: None,
         score: Some(0.5),
         fusion_score: Some(fusion),
         rerank_score: None,

@@ -191,7 +191,21 @@ fn write(
     let Some(log) = logs.get_mut(configuration) else {
         return Ok(());
     };
-    super::store::insert(&mut log.connection, rows, dropped)?;
+    let target = crate::config::load(Some(configuration))
+        .ok()
+        .as_ref()
+        .and_then(super::outbox::target);
+    let written =
+        super::store::insert_with_outbox(&mut log.connection, rows, dropped, target.as_deref());
+    let pending: bool = log
+        .connection
+        .query_row("SELECT EXISTS(SELECT 1 FROM usage_outbox)", [], |row| {
+            row.get(0)
+        })
+        .unwrap_or(false);
+    if target.is_some() || pending {
+        super::outbox::schedule(configuration);
+    }
     if Instant::now() >= log.prune_at {
         let cutoff = now_ms().saturating_sub(log.retention_ms);
         // The calls are written either way; a failed pass is tried again
@@ -206,7 +220,7 @@ fn write(
             }
         }
     }
-    Ok(())
+    written
 }
 
 /// The retention the configuration sets, read once per log by this thread;
@@ -217,7 +231,7 @@ fn retention_ms(configuration: &Path) -> i64 {
         .retention_ms()
 }
 
-fn now_ms() -> i64 {
+pub(super) fn now_ms() -> i64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| {

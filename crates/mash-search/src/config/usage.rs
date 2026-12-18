@@ -13,12 +13,15 @@ const MAX_RETENTION_DAYS: u32 = 3650;
 pub struct Usage {
     /// Delete calls older than this many days.
     pub retention_days: u32,
+    /// Deliver new client diagnostics to the configured Mash server.
+    pub upload_diagnostics: bool,
 }
 
 impl Default for Usage {
     fn default() -> Self {
         Self {
             retention_days: DEFAULT_USAGE_RETENTION_DAYS,
+            upload_diagnostics: true,
         }
     }
 }
@@ -64,7 +67,8 @@ mod tests {
         for days in [0, 3651] {
             assert!(
                 Usage {
-                    retention_days: days
+                    retention_days: days,
+                    ..Usage::default()
                 }
                 .validate()
                 .is_err(),
@@ -81,6 +85,9 @@ mod tests {
         assert_eq!(parse(base).unwrap().usage, Usage::default());
         let configured = parse(&format!("{base}[usage]\nretention_days = 30\n")).unwrap();
         assert_eq!(configured.usage.retention_days, 30);
+        assert!(configured.usage.upload_diagnostics);
+        let opted_out = parse(&format!("{base}[usage]\nupload_diagnostics = false\n")).unwrap();
+        assert!(!opted_out.usage.upload_diagnostics);
         assert!(parse(&format!("{base}[usage]\nretention_days = 0\n")).is_err());
         assert!(parse(&format!("{base}[usage]\nrecord = false\n")).is_err());
     }

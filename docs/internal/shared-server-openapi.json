@@ -5234,6 +5234,49 @@
         "minimum": 0,
         "type": "integer"
       },
+      "ErrorKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "shared-index",
+              "qdrant-unavailable",
+              "qdrant-failure",
+              "configuration",
+              "usage",
+              "database-missing",
+              "index-busy",
+              "model-busy",
+              "database",
+              "io",
+              "internal",
+              "model",
+              "search-not-ready",
+              "schema-incompatible",
+              "remote-inference",
+              "conflict",
+              "source-changed",
+              "search-timeout",
+              "not-found"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "credential-revoked",
+            "description": "The shared server no longer accepts this machine's credential: its\noperator removed the machine or replaced the credential.",
+            "type": "string"
+          },
+          {
+            "const": "not-admin",
+            "description": "A management request without a valid admin key for the shared server.",
+            "type": "string"
+          },
+          {
+            "const": "query-timeout",
+            "description": "An analytical query ran out of its own time limit and was stopped;\nthe same query would stop again.",
+            "type": "string"
+          }
+        ]
+      },
       "Evidence": {
         "additionalProperties": false,
         "properties": {
@@ -12645,6 +12688,284 @@
         ],
         "type": "string"
       },
+      "UsageClient": {
+        "enum": [
+          "codex",
+          "claude_code",
+          "copilot",
+          "open_code",
+          "cursor",
+          "antigravity",
+          "raycast",
+          "chrome",
+          "edge",
+          "firefox",
+          "safari",
+          "web_kit",
+          "other"
+        ],
+        "type": "string"
+      },
+      "UsageCommand": {
+        "enum": [
+          "search",
+          "view",
+          "list_chats",
+          "list_records",
+          "get_record",
+          "recall_records",
+          "query",
+          "analyze",
+          "index",
+          "status",
+          "forget",
+          "other"
+        ],
+        "type": "string"
+      },
+      "UsageFence": {
+        "additionalProperties": false,
+        "description": "Scope for a queue recorded by one installation of a machine. The service\nderives it from the authenticated credential and its storage.",
+        "properties": {
+          "generation": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "generation"
+        ],
+        "type": "object"
+      },
+      "UsageObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "call_id": {
+            "description": "The ID the client already put on any service requests for this call.",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageClient"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "$ref": "#/components/schemas/UsageCommand"
+          },
+          "duration_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/UsageOutcome"
+          },
+          "ranks": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRank"
+            },
+            "type": "array"
+          },
+          "result_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/UsageSubject"
+            },
+            "type": "array"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/UsageSurface"
+          }
+        },
+        "required": [
+          "call_id",
+          "at_ms",
+          "command",
+          "surface",
+          "outcome",
+          "duration_ms"
+        ],
+        "type": "object"
+      },
+      "UsageOutcome": {
+        "enum": [
+          "ok",
+          "error",
+          "incomplete"
+        ],
+        "type": "string"
+      },
+      "UsageRank": {
+        "additionalProperties": false,
+        "description": "Scores in final result order. IDs and text stay out of this projection.",
+        "properties": {
+          "fusion_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lexical_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rerank_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "semantic_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "subject_index": {
+            "description": "The zero-based position of this result in the observation's subjects.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UsageReceipt": {
+        "additionalProperties": false,
+        "description": "A durable acknowledgement. An erased or expired event can be discarded\nfrom the queue as soon as the server acknowledges it.",
+        "properties": {
+          "acknowledged": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "type": "object"
+      },
+      "UsageSubject": {
+        "description": "Exact references that let the service forget a diagnostic with its history.\nThe service checks that these names exist under the caller's group.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "chat": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "chat",
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node",
+              "chat"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "record",
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              },
+              "record": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node",
+              "record"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "UsageSurface": {
+        "enum": [
+          "cli",
+          "mcp",
+          "dashboard"
+        ],
+        "type": "string"
+      },
+      "UsageUpload": {
+        "additionalProperties": false,
+        "properties": {
+          "fence": {
+            "$ref": "#/components/schemas/UsageFence"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/UsageObservation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fence",
+          "observations"
+        ],
+        "type": "object"
+      },
       "View": {
         "additionalProperties": false,
         "properties": {
@@ -15794,6 +16115,85 @@
               }
             },
             "description": "How many events a clear deleted."
+          }
+        }
+      }
+    },
+    "/v1/usage/fence": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UsageFence"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/usage/observations": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReceipt"
+                }
+              }
+            },
+            "description": "A durable acknowledgement. An erased or expired event can be discarded\nfrom the queue as soon as the server acknowledges it."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

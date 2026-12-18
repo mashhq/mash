@@ -25,10 +25,11 @@ use mash_storage::{
 /// The history database schema this release's service installs: its newest
 /// migration, which `mash-history` checks this agrees with. Clients report
 /// it (`mash --version`, the MCP contract) without the history store.
-pub const POSTGRES_SCHEMA: i64 = 57;
+pub const POSTGRES_SCHEMA: i64 = 58;
 
 pub mod analytics;
 pub mod delivery;
 pub mod insights;
 pub mod openapi;
 pub mod shared;
+pub mod usage;

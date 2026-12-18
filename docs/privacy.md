@@ -80,13 +80,15 @@ Ordinary analysis stays on the service and needs no model key. Optional
 
 ## The usage log
 
-Mash keeps two logs of how it is used, and neither holds message text:
+Mash keeps a usage stream in the service's history database. The stream
+includes reads the service answered and diagnostics from connected clients.
+Each client keeps a local SQLite log and a bounded queue for delivery.
 
-| | Usage log on this computer | [The service's log of history reads](#the-services-log-of-history-reads) |
+| | Usage log on this computer | Usage stream on the Mash service |
 | --- | --- | --- |
-| Records | Every command and tool call made on this computer, including ones that failed before reaching the service, and each search's final ranking with its scores. | The history reads the service answered, from every machine connected to it, and its analytics requests by measure, relation and period, never their text. |
-| Kept in | `usage.sqlite3` on this computer; it never leaves it. | The service's history database, beside your history. |
-| Read with | Any SQLite tool. | `mash query --sql`, through the `usage` and `usage_results` views. |
+| Records | Calls and their local details, including failures before reaching the service. | Service reads and a bounded diagnostic record for eligible new client calls, including failures. |
+| Kept in | `usage.sqlite3`, beside this computer's configuration. | The service's history database, beside your history. |
+| Read with | Any SQLite tool. The `calls.delivery` column shows `pending` or `local_only`. | `mash query --sql` over `usage`, `usage_results`, `usage_client` and `usage_client_results`. |
 | Kept for | 90 days. | 90 days. |
 | `mash forget` | Deletes this computer's calls that named the chat or memory. | Deletes every machine's events that named it. |
 
@@ -99,8 +101,12 @@ also holds this machine's name, the calling agent's ID for its session, and
 what Mash measured while answering: how a search was run, how long each stage
 took, each result's scores, and the size of the index at that moment.
 Recognizable credentials are masked, and join strings and keys are never
-stored. The log is readable only by you and never leaves this machine. It is
-a plain SQLite file you can query yourself.
+stored. The SQLite file stays on this computer. The diagnostic record sent
+to the configured Mash service includes the operation, outcome, duration,
+result count, final ranking scores and bounded chat or memory references
+for forgetting. Search text, raw arguments and error messages stay in
+their original log. Delivery is enabled for new events on both fresh and
+upgraded installations. Previously recorded local calls stay local.
 [Query the usage log](cli.md#usage-log)
 
 - **How long:** 90 days. Mash deletes older calls as it records new ones; to
@@ -116,16 +122,23 @@ a plain SQLite file you can query yourself.
   the forget deleted because it cited the chat.
 - Stop recording with `mash usage off`, and start again with `mash usage on`.
   Setting `MASH_USAGE=0` in the environment also turns it off.
+- To keep client diagnostics local, set `upload_diagnostics = false` under
+  `[usage]` in the node configuration.
 - Delete everything recorded with `mash usage clear`. It asks first; pass
   `--yes` in a script. It also clears the service's log below.
 
 ### Compare service candidates with the final ranking
 
-The two logs share a random `call_id`. It identifies one local call without
-containing chat text, a machine name or credentials. Mash sends that ID with
-the call's service requests; the local log itself stays on this computer.
-You or a script can read both logs and match their non-null `call_id` values.
-The service never opens your local SQLite file or performs that join.
+The client and the service share a random `call_id`. One final observation
+can correspond to several service reads. Match `source_id` and `call_id`
+between `usage_client` and `usage` to compare them. Acknowledged observations
+leave the local queue and are available through the service. The service
+counts authoritative reads in `usage`.
+
+The `diagnostics` column of `usage_client` contains the final scores in
+rank order. Join `usage_client_results` by `usage_source_id` and `call_id`
+to resolve a rank's `subject_index` to its result position, where the
+result's machine is in scope.
 
 Read the service's search candidates through Mash:
 
@@ -136,7 +149,7 @@ WHERE u.operation = '\''search'\'' AND u.call_id IS NOT NULL
 ORDER BY u.occurred_at DESC,r.position LIMIT 100'
 ```
 
-On the computer that made the call, read the final ranking and scores:
+On the computer that made the call, inspect any calls still held locally:
 
 ```sh
 sqlite3 -header -csv ~/.mash/usage.sqlite3 'SELECT c.call_id,c.node,r.node AS result_node,r.id,r.position,r.score,r.fusion_score,r.rerank_score

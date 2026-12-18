@@ -153,11 +153,14 @@ this to another agent.
   `mash usage clear`, and read only
   through the scoped `usage` analytical views. Its query text is history:
   it never leaves the service.
-- The local usage log (`~/.mash/usage.sqlite3`) is the other of the two
-  usage logs: this machine's SQLite diagnostic trace of every call it made,
-  client failures and each search's final ranking with scores included, not
-  history. It never leaves the machine, keeps 90 days by default (the node's
-  `[usage] retention_days`) and follows `forget`, as the service's log does.
+- The usage stream keeps service reads and client observations in one table.
+  `usage` counts service reads and `usage_client` holds client observations.
+  Match them by authenticated machine source and call ID. The local
+  `~/.mash/usage.sqlite3` trace holds local diagnostics and the bounded outbox.
+  Connected clients deliver eligible new diagnostics by default, including
+  on upgrade. `[usage] upload_diagnostics = false` keeps diagnostics local.
+  Query text, raw arguments and error messages stay in their original log.
+  Clear and forget fence delayed delivery; local calls default to 90 days.
   Only the `mash` program writes the one in `~/.mash`, which it claims at
   its start (`usage::claim_home_log`); a test records beside a configuration
   it names or nowhere, and starts `mash` only through `mash_command()` or

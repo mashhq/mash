@@ -84,6 +84,8 @@ pub struct Searched {
 pub struct Ranked {
     pub kind: &'static str,
     pub id: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub node: Option<String>,
     pub score: Option<f64>,
     pub fusion_score: Option<f64>,
     pub rerank_score: Option<f64>,
@@ -211,6 +213,7 @@ pub(crate) fn ranked(results: &Results) -> Vec<Ranked> {
                 Ranked {
                     kind: "chat",
                     id: chat.chat_id.clone(),
+                    node: chat.node_id.clone(),
                     score: Some(f64::from(chat.score)),
                     fusion_score: best.map(|best| f64::from(best.fusion_score)),
                     rerank_score: best.and_then(|best| best.rerank_score).map(f64::from),
@@ -227,6 +230,7 @@ pub(crate) fn ranked(results: &Results) -> Vec<Ranked> {
             .map(|hit| Ranked {
                 kind: "chat",
                 id: hit.chat_id.clone(),
+                node: hit.node_id.clone(),
                 score: None,
                 fusion_score: Some(f64::from(hit.fusion_score)),
                 rerank_score: hit.rerank_score.map(f64::from),

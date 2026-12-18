@@ -21,6 +21,7 @@ use crate::AppError;
 use crate::core::Response;
 
 mod location;
+mod outbox;
 mod references;
 mod retention;
 mod store;
@@ -28,51 +29,13 @@ pub(crate) mod trace;
 mod writer;
 
 pub use location::claim_home_log;
+pub use mash_protocol::usage::{Outcome, Surface};
 pub use retention::{Forgotten, forget};
 pub use store::{clear, enabled, set_enabled};
 pub use trace::{Details, Trace};
 
 /// The file name of the log, beside the client configuration.
 pub const FILE_NAME: &str = "usage.sqlite3";
-
-/// Where a call came from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Surface {
-    Cli,
-    Mcp,
-    Dashboard,
-}
-
-impl Surface {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Cli => "cli",
-            Self::Mcp => "mcp",
-            Self::Dashboard => "dashboard",
-        }
-    }
-}
-
-/// How a call ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Outcome {
-    Ok,
-    Error,
-    /// The call answered, but asked to be retried (an index still catching up).
-    Incomplete,
-}
-
-impl Outcome {
-    const fn as_str(self) -> &'static str {
-        match self {
-            Self::Ok => "ok",
-            Self::Error => "error",
-            Self::Incomplete => "incomplete",
-        }
-    }
-}
 
 /// One recorded call.
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -238,6 +201,14 @@ pub fn result_count(response: &Response) -> Option<u64> {
 #[must_use]
 pub fn path_for(configuration: &Path) -> PathBuf {
     configuration.with_file_name(FILE_NAME)
+}
+
+/// Let this process drain a previously captured outbox in the background.
+/// A command can continue while another process has the database open.
+pub fn resume_delivery(configuration: &Path) {
+    if !off_by_environment() && location::kept(configuration) {
+        outbox::schedule(configuration);
+    }
 }
 
 /// Queue `call` for the log beside `configuration`. Never blocks and never fails:

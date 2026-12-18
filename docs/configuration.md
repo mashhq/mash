@@ -363,6 +363,16 @@ Mash deletes older calls as it records new ones, a few hundred at a time, so
 a shorter period takes effect over the next calls rather than at once.
 `mash usage clear` deletes everything at any time.
 
+Mash delivers diagnostics for eligible new calls to the configured Mash
+server, including after an upgrade. To keep client diagnostics local:
+
+```toml
+[usage]
+upload_diagnostics = false
+```
+
+The service's own log of answered reads is configured on the server.
+
 ## GPU embedding on Windows
 
 When the embedding process runs natively on Windows, it can use DirectML. It works

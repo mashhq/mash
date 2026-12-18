@@ -6,6 +6,7 @@ use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::shared::server::Identity;
 use mash_model::caller::Kind;
 
+mod client;
 mod ordering;
 
 async fn store() -> HistoryStore {

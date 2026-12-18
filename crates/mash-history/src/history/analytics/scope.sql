@@ -147,6 +147,19 @@ WITH mash_query_nodes AS MATERIALIZED (
            r.record_id,r.rank,r.via
     FROM mash_analytics_v1.usage_results r
     JOIN mash_query_data_usage u ON (u.source_id,u.id)=(r.usage_source_id,r.usage_id)
+), mash_query_data_usage_client AS NOT MATERIALIZED (
+    SELECT u.source_id,u.call_id,u.occurred_at,u.operation,u.diagnostics,u.outcome,
+           u.error_kind,u.result_count,u.latency_ms,u.node_id AS node
+    FROM mash_analytics_v1.usage_client u JOIN mash_query_nodes n USING(group_id,node_id)
+    WHERE ($2->'selection'->>'start' IS NULL
+           OR u.occurred_at>=to_timestamp(($2->'selection'->>'start')::bigint/1000.0))
+      AND ($2->'selection'->>'end' IS NULL
+           OR u.occurred_at<to_timestamp(($2->'selection'->>'end')::bigint/1000.0))
+), mash_query_data_usage_client_results AS NOT MATERIALIZED (
+    SELECT r.usage_source_id,r.call_id,r.position,r.source_id,r.node,r.chat_id,r.record_id
+    FROM mash_analytics_v1.usage_client_results r
+    JOIN mash_query_data_usage_client u ON (u.source_id,u.call_id)=(r.usage_source_id,r.call_id)
+    JOIN mash_query_nodes n ON n.instance=r.source_id
 ), mash_query_data_memory_records AS NOT MATERIALIZED (
     -- A selection keeps the records saved in its chats: those whose saving
     -- chat has a selected message.

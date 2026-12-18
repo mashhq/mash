@@ -58,7 +58,7 @@ fn distance(left: &str, right: &str) -> usize {
 #[cfg(test)]
 mod tests;
 
-pub const TABLES: [&str; 32] = [
+pub const TABLES: [&str; 34] = [
     "references",
     "sessions",
     "activity_spans",
@@ -82,6 +82,8 @@ pub const TABLES: [&str; 32] = [
     "memories",
     "evidence",
     "usage",
+    "usage_client",
+    "usage_client_results",
     "usage_results",
     "memory_records",
     "memory_events",

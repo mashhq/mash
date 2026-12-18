@@ -57,6 +57,8 @@ pub enum Endpoint {
     Ingestion,
     Forget,
     UsageClear,
+    UsageFence,
+    UsageObservations,
     UsageQuestion,
     UsageQuestionFeedback,
     Archive,
@@ -68,8 +70,14 @@ impl Endpoint {
         matches!(self, Self::Ingestion | Self::Archive | Self::ArchiveImport)
     }
 
+    pub(super) const fn usage_delivery(self) -> bool {
+        matches!(self, Self::UsageFence | Self::UsageObservations)
+    }
+
     pub(super) fn capacity(self, admission: &'static Admission) -> &'static Semaphore {
-        if self.bulk() {
+        if self.usage_delivery() {
+            &admission.usage
+        } else if self.bulk() {
             &admission.bulk
         } else {
             &admission.interactive
@@ -133,6 +141,8 @@ impl Endpoint {
             Self::Ingestion => "ingestion",
             Self::Forget => "forget",
             Self::UsageClear => "usage/clear",
+            Self::UsageFence => "usage/fence",
+            Self::UsageObservations => "usage/observations",
             Self::UsageQuestion => "usage/question",
             Self::UsageQuestionFeedback => "usage/question/feedback",
             Self::Archive => "archive",
@@ -148,6 +158,8 @@ impl Endpoint {
             Duration::from_secs(3600)
         } else if matches!(self, Self::Attachment) {
             Duration::from_secs(15)
+        } else if self.usage_delivery() {
+            Duration::from_secs(5)
         } else if matches!(self, Self::Fingerprints | Self::Catalog) {
             // These enumerate the fleet. Catalogs include provider titles,
             // which may be full opening prompts rather than short labels.

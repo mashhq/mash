@@ -6,132 +6,15 @@ use std::path::Path;
 
 use super::Call;
 use crate::AppError;
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OptionalExtension, TransactionBehavior, params};
 
-const SCHEMA_VERSION: i64 = 4;
+mod schema;
 
-/// The tables are internal and may change between versions. The `calls` and
-/// `call_results` views are the documented surface people query (see
-/// `docs/usage-log.md`): their columns keep their names and meaning across
-/// upgrades, and a migration that changes the tables recreates the views to
-/// match.
-pub(super) const SCHEMA: &str = "
-CREATE TABLE call_rows (
-    id INTEGER PRIMARY KEY,
-    at_ms INTEGER NOT NULL,
-    surface TEXT NOT NULL,
-    client TEXT,
-    client_version TEXT,
-    tool TEXT NOT NULL,
-    arguments TEXT NOT NULL,
-    outcome TEXT NOT NULL,
-    error_kind TEXT,
-    error_message TEXT,
-    duration_ms INTEGER NOT NULL,
-    result_count INTEGER,
-    response_bytes INTEGER,
-    results_total INTEGER,
-    session TEXT,
-    process_id INTEGER NOT NULL,
-    build TEXT NOT NULL,
-    cwd TEXT
-);
-CREATE INDEX call_rows_at ON call_rows (at_ms);
-CREATE INDEX call_rows_tool ON call_rows (tool, at_ms);
-CREATE TABLE result_rows (
-    call_id INTEGER NOT NULL REFERENCES call_rows (id) ON DELETE CASCADE,
-    position INTEGER NOT NULL,
-    kind TEXT NOT NULL,
-    record_kind TEXT,
-    item_id TEXT NOT NULL,
-    node TEXT,
-    PRIMARY KEY (call_id, position)
-);
-CREATE INDEX result_rows_item ON result_rows (kind, record_kind);
-CREATE TABLE settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-CREATE TABLE counters (key TEXT PRIMARY KEY, value INTEGER NOT NULL);
-";
+#[cfg(test)]
+pub(super) use schema::{SCHEMA, VERSION_2, VERSION_3};
 
-/// Version 2 adds what the core notes about a call (`details`), the machine
-/// and the calling agent's session, and each result's scores.
-pub(super) const VERSION_2: &str = "
-ALTER TABLE call_rows ADD COLUMN node TEXT;
-ALTER TABLE call_rows ADD COLUMN platform TEXT;
-ALTER TABLE call_rows ADD COLUMN caller_session TEXT;
-ALTER TABLE call_rows ADD COLUMN details TEXT;
-ALTER TABLE result_rows ADD COLUMN score REAL;
-ALTER TABLE result_rows ADD COLUMN fusion_score REAL;
-ALTER TABLE result_rows ADD COLUMN rerank_score REAL;
-ALTER TABLE result_rows ADD COLUMN lexical_score REAL;
-ALTER TABLE result_rows ADD COLUMN semantic_score REAL;
-ALTER TABLE result_rows ADD COLUMN lexical_match INTEGER;
-ALTER TABLE result_rows ADD COLUMN matches INTEGER;
-CREATE INDEX call_rows_caller ON call_rows (caller_session, at_ms);
-";
-
-/// Version 3 keeps the chat a returned message or attachment belongs to, so
-/// forgetting a chat finds every call that returned part of it, and indexes
-/// what forgetting looks up.
-pub(super) const VERSION_3: &str = "
-ALTER TABLE result_rows ADD COLUMN chat_id TEXT;
-CREATE INDEX result_rows_named ON result_rows (item_id);
-CREATE INDEX result_rows_chat ON result_rows (chat_id) WHERE chat_id IS NOT NULL;
-";
-
-/// Version 4 links a call to the service requests made while serving it.
-pub(super) const VERSION_4: &str = "
-ALTER TABLE call_rows ADD COLUMN call_id TEXT;
-CREATE INDEX call_rows_call ON call_rows (call_id) WHERE call_id IS NOT NULL;
-";
-
-/// The views over the current tables; a migration drops and recreates them.
-const VIEWS: &str = "
-DROP VIEW IF EXISTS calls;
-DROP VIEW IF EXISTS call_results;
-CREATE VIEW calls AS SELECT
-    id,
-    strftime('%Y-%m-%dT%H:%M:%fZ', at_ms / 1000.0, 'unixepoch') AS at,
-    at_ms,
-    surface,
-    client,
-    client_version,
-    tool,
-    arguments,
-    outcome,
-    error_kind,
-    error_message,
-    duration_ms,
-    result_count,
-    response_bytes,
-    results_total,
-    results_total > (SELECT COUNT(*) FROM result_rows WHERE call_id = call_rows.id) AS results_truncated,
-    session,
-    process_id AS pid,
-    build,
-    cwd AS project,
-    node,
-    platform,
-    caller_session,
-    details,
-    call_id
-FROM call_rows;
-CREATE VIEW call_results AS SELECT
-    call_id,
-    position,
-    kind,
-    record_kind,
-    item_id AS id,
-    node,
-    score,
-    fusion_score,
-    rerank_score,
-    lexical_score,
-    semantic_score,
-    lexical_match,
-    matches,
-    chat_id
-FROM result_rows;
-";
+const MAX_DATABASE_BYTES: i64 = 128 * 1024 * 1024;
+const MAX_JOURNAL_BYTES: i64 = 16 * 1024 * 1024;
 
 fn io(error: &rusqlite::Error) -> AppError {
     AppError::internal(format!("usage log: {error}"))
@@ -159,7 +42,16 @@ pub(super) fn open(path: &Path) -> Result<Connection, AppError> {
     connection
         .pragma_update(None, "journal_mode", "WAL")
         .map_err(|error| io(&error))?;
-    migrate(&connection)?;
+    schema::migrate(&connection)?;
+    let page_size: i64 = connection
+        .pragma_query_value(None, "page_size", |row| row.get(0))
+        .map_err(|error| io(&error))?;
+    connection
+        .pragma_update(None, "max_page_count", MAX_DATABASE_BYTES / page_size)
+        .map_err(|error| io(&error))?;
+    connection
+        .pragma_update(None, "journal_size_limit", MAX_JOURNAL_BYTES)
+        .map_err(|error| io(&error))?;
     Ok(connection)
 }
 
@@ -170,50 +62,6 @@ pub(super) fn existing(path: &Path) -> Result<Option<Connection>, AppError> {
         return Ok(None);
     }
     open(path).map(Some)
-}
-
-fn version(connection: &Connection) -> Result<i64, AppError> {
-    connection
-        .pragma_query_value(None, "user_version", |row| row.get(0))
-        .map_err(|error| io(&error))
-}
-
-fn migrate(connection: &Connection) -> Result<(), AppError> {
-    match version(connection)? {
-        SCHEMA_VERSION => return Ok(()),
-        newer if newer > SCHEMA_VERSION => {
-            return Err(AppError::configuration(format!(
-                "the usage log is version {newer}, newer than this Mash ({SCHEMA_VERSION}); upgrade Mash to read it"
-            )));
-        }
-        _ => {}
-    }
-    // Another process may upgrade the log at the same moment, so the steps
-    // are chosen from the version read once the write lock is held.
-    connection
-        .execute_batch("BEGIN IMMEDIATE")
-        .map_err(|error| io(&error))?;
-    let upgraded = version(connection).and_then(|version| {
-        let steps = match version {
-            0 => format!("{SCHEMA} {VERSION_2} {VERSION_3} {VERSION_4} {VIEWS}"),
-            1 => format!("{VERSION_2} {VERSION_3} {VERSION_4} {VIEWS}"),
-            2 => format!("{VERSION_3} {VERSION_4} {VIEWS}"),
-            3 => format!("{VERSION_4} {VIEWS}"),
-            _ => String::new(),
-        };
-        let stamp = if steps.is_empty() {
-            String::new()
-        } else {
-            format!("PRAGMA user_version = {SCHEMA_VERSION};")
-        };
-        connection
-            .execute_batch(&format!("{steps} {stamp} COMMIT;"))
-            .map_err(|error| io(&error))
-    });
-    if upgraded.is_err() {
-        let _ = connection.execute_batch("ROLLBACK");
-    }
-    upgraded
 }
 
 fn setting_enabled(connection: &Connection) -> Result<bool, AppError> {
@@ -232,23 +80,50 @@ fn setting_enabled(connection: &Connection) -> Result<bool, AppError> {
 /// to the count of rows lost before they could be queued. A log turned off
 /// stores neither. One short transaction per batch, so a reader is never
 /// kept waiting.
+#[cfg(test)]
 pub(super) fn insert(
     connection: &mut Connection,
     rows: &[Call],
     dropped: u64,
 ) -> Result<(), AppError> {
-    if !setting_enabled(connection)? {
+    insert_with_outbox(connection, rows, dropped, None)
+}
+
+pub(super) fn insert_with_outbox(
+    connection: &mut Connection,
+    rows: &[Call],
+    dropped: u64,
+    target: Option<&str>,
+) -> Result<(), AppError> {
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| io(&error))?;
+    if !setting_enabled(&transaction)? {
         return Ok(());
     }
-    let transaction = connection.transaction().map_err(|error| io(&error))?;
+    let erased_at: Option<i64> = transaction
+        .query_row(
+            "SELECT CAST(value AS INTEGER) FROM settings WHERE key='erased_at_ms'",
+            [],
+            |row| row.get(0),
+        )
+        .optional()
+        .map_err(|error| io(&error))?;
     for row in rows {
+        if erased_at.is_some_and(|floor| row.at_ms <= floor) {
+            continue;
+        }
         let parsed = match &row.response {
             Some(super::Returned::Text(text)) => serde_json::from_str(text).ok(),
             Some(super::Returned::Json(value)) => Some(value.clone()),
             None => None,
         };
+        let ranked = row
+            .details
+            .as_ref()
+            .map_or(&[][..], |details| details.ranked.as_slice());
         let (references, total) = parsed.map_or_else(
-            || (Vec::new(), None),
+            || super::references::from_ranking(ranked),
             |value: serde_json::Value| {
                 let (references, total) = super::references::extract(&value);
                 (references, Some(total))
@@ -293,10 +168,16 @@ pub(super) fn insert(
                 ])
             })
             .map_err(|error| io(&error))?;
-        let ranked = row
-            .details
-            .as_ref()
-            .map_or(&[][..], |details| &details.ranked);
+        if let Some(target) = target {
+            super::outbox::persist(
+                &transaction,
+                transaction.last_insert_rowid(),
+                row,
+                &references,
+                target,
+            )
+            .map_err(|error| io(&error))?;
+        }
         insert_results(&transaction, &references, ranked)?;
     }
     if dropped > 0 {
@@ -329,9 +210,14 @@ fn insert_results(
         )
         .map_err(|error| io(&error))?;
     for (position, reference) in references.iter().enumerate() {
-        let scores = ranked
-            .iter()
-            .find(|ranked| ranked.kind == reference.kind && ranked.id == reference.id);
+        let scores = ranked.iter().find(|ranked| {
+            ranked.kind == reference.kind
+                && ranked.id == reference.id
+                && ranked
+                    .node
+                    .as_ref()
+                    .is_none_or(|node| reference.node.as_ref() == Some(node))
+        });
         statement
             .execute(params![
                 call_id,
@@ -377,21 +263,40 @@ pub fn set_enabled(configuration: &Path, on: bool) -> Result<(), AppError> {
     Ok(())
 }
 
+/// Keep an earlier call still waiting in any process from reviving a local row.
+pub(super) fn note_erasure(connection: &Connection) -> Result<(), AppError> {
+    connection
+        .execute(
+            "INSERT INTO settings (key,value) VALUES ('erased_at_ms',?1)
+             ON CONFLICT(key) DO UPDATE SET value=max(
+                 CAST(settings.value AS INTEGER),CAST(excluded.value AS INTEGER)
+             )",
+            [super::writer::now_ms()],
+        )
+        .map_err(|error| io(&error))?;
+    Ok(())
+}
+
 /// Delete every recorded call and the drop count; returns how many calls were
 /// deleted. The on/off setting is kept.
 pub fn clear(configuration: &Path) -> Result<u64, AppError> {
-    let Some(connection) = existing(&super::path_for(configuration))? else {
+    let Some(mut connection) = existing(&super::path_for(configuration))? else {
         return Ok(0);
     };
-    connection
+    let transaction = connection
+        .transaction_with_behavior(TransactionBehavior::Immediate)
+        .map_err(|error| io(&error))?;
+    note_erasure(&transaction)?;
+    transaction
         .execute("DELETE FROM result_rows", [])
         .map_err(|error| io(&error))?;
-    let deleted = connection
+    let deleted = transaction
         .execute("DELETE FROM call_rows", [])
         .map_err(|error| io(&error))?;
-    connection
+    transaction
         .execute("DELETE FROM counters", [])
         .map_err(|error| io(&error))?;
+    transaction.commit().map_err(|error| io(&error))?;
     connection
         .execute_batch("VACUUM")
         .map_err(|error| io(&error))?;

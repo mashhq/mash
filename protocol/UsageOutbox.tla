@@ -4,10 +4,10 @@ CONSTANTS ResendWritesAgain, AcceptStale, SendWithoutPermission
 VARIABLE state
 vars == <<state>>
 
-Modes == {"verified-local", "remote-opt-in", "local-only"}
+Modes == {"configured", "local-only"}
 
 \* One stable event ID. The client can retry indefinitely with the same ID.
-\* Authorization here is the result of transport verification or opt-in.
+\* Authorization here means delivery is enabled to the configured server.
 Init == \E mode \in Modes:
     state = [mode |-> mode, captured |-> FALSE, queued |-> FALSE,
         wire |-> FALSE, reply |-> FALSE, stored |-> 0,

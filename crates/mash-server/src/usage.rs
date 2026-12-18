@@ -21,6 +21,8 @@ use mash_protocol::shared::server::configuration::Usage;
 
 use super::{ApiError, App, Identity};
 
+pub(crate) mod client;
+
 /// Events waiting for the writer; more are dropped.
 const QUEUE: usize = 1024;
 /// The most events written in one transaction.
@@ -36,6 +38,7 @@ const PRUNE_FIRST: Duration = Duration::from_mins(1);
 pub(crate) struct Recorder {
     sender: Option<tokio::sync::mpsc::Sender<Event>>,
     dropped: Arc<AtomicU64>,
+    retention_ms: i64,
 }
 
 impl Recorder {
@@ -73,6 +76,7 @@ impl Recorder {
         Self {
             sender: Some(sender),
             dropped: Arc::default(),
+            retention_ms: settings.retention_ms(),
         }
     }
 

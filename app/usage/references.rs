@@ -40,6 +40,25 @@ pub(super) fn extract(response: &Value) -> (Vec<Reference>, usize) {
     (found, total)
 }
 
+/// Dashboard search supplies scores and exact chat identities through its
+/// trace, without consuming the caller's HTTP response body.
+pub(super) fn from_ranking(ranked: &[super::trace::Ranked]) -> (Vec<Reference>, Option<usize>) {
+    let mut seen = std::collections::HashSet::new();
+    let mut references = Vec::new();
+    for row in ranked {
+        if seen.insert((&row.node, &row.id)) && references.len() < CAP {
+            references.push(Reference {
+                kind: row.kind,
+                record_kind: None,
+                id: row.id.clone(),
+                node: row.node.clone(),
+                chat: None,
+            });
+        }
+    }
+    (references, (!ranked.is_empty()).then_some(seen.len()))
+}
+
 fn walk(value: &Value, emit: &mut impl FnMut(Reference)) {
     match value {
         Value::Object(fields) => match identify(fields) {

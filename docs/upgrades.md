@@ -39,6 +39,11 @@ Some upgrades also change how Mash reads your agents' history, and the first
 
 ## Upgrade an existing installation
 
+After the usage outbox upgrade, Mash delivers diagnostics for eligible new
+calls to its configured server. Existing SQLite rows stay local. Set
+`[usage] upload_diagnostics = false` on a node to keep its new diagnostics local.
+[What the usage log keeps](privacy.md#the-usage-log)
+
 1. Stop client watchers and let active indexing finish. Close connected agents
    and dashboards so they restart with the updated executable.
 2. Export each machine's retained history using its configuration. Keep the
