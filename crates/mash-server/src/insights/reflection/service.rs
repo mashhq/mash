@@ -1,5 +1,6 @@
 //! Authenticated request orchestration; uploads describe selections, never facts.
 mod canonical;
+mod paid;
 mod state;
 #[cfg(test)]
 mod tests;
@@ -54,10 +55,13 @@ impl Request<'_> {
     )]
     async fn execute(
         self,
-        input: Input,
+        mut input: Input,
         mut permit: OwnedSemaphorePermit,
     ) -> Result<Vec<u8>, ApiError> {
         let allowed = crate::analytics::nodes(self.app, self.identity);
+        if let Some(error) = paid::current(&self, &mut input, &allowed).await? {
+            return Ok(error);
+        }
         let reports = self.reports.map(|root| {
             root.join(
                 blake3::hash(self.identity.group_id.as_bytes())

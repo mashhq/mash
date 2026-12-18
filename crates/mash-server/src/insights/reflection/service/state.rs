@@ -36,14 +36,7 @@ impl State {
         reports: Option<&Path>,
         work: &Work<'_>,
     ) -> std::result::Result<Self, Vec<u8>> {
-        if input.nodes.as_ref().is_some_and(|nodes| {
-            nodes.len() > 1024 || nodes.iter().any(|node| !allowed.contains(node))
-        }) {
-            return Err(dispatch::failure(
-                Code::UnknownSelection,
-                "Selected reflection machines are unavailable.",
-            ));
-        }
+        allowed_nodes(&input, allowed)?;
         Self::opened(input, reports, work).map_err(|error| failure(&error))
     }
     fn opened(mut input: Input, reports: Option<&Path>, work: &Work<'_>) -> Result<Self> {
@@ -231,6 +224,21 @@ impl State {
             }
             Operation::Facts { .. } => Ok(missing()),
         }
+    }
+}
+
+pub(super) fn allowed_nodes(input: &Input, allowed: &[String]) -> std::result::Result<(), Vec<u8>> {
+    if input
+        .nodes
+        .as_ref()
+        .is_some_and(|nodes| nodes.len() > 1024 || nodes.iter().any(|node| !allowed.contains(node)))
+    {
+        Err(dispatch::failure(
+            Code::UnknownSelection,
+            "Selected reflection machines are unavailable.",
+        ))
+    } else {
+        Ok(())
     }
 }
 

@@ -239,12 +239,22 @@ acknowledgement ordering or the ingestion model's state transitions.
 
 `PrivateCopyCleanup` separately bounds this native private-copy interleaving to
 three requests and the actual two admission slots. It checks that a successful
-scan cannot be followed by a save of already-captured forgotten content; the
-required `PrivateCopyCleanupNoDrain` counterexample shows why a file lock alone
-does not establish that property. `reflection/forget.rs` tests exercise one and
-two admitted native writers, both stores, group isolation and admission timeout.
+scan cannot be followed by a save of already-captured forgotten content.
+`reflection/service/paid.rs` checks committed group tombstones before merging
+an incoming scoring response; the history lookup returns only bounded numeric
+batch positions, and admission remains held across the lookup and durable save.
+This also covers an old response admitted as a new request after cleanup.
+The required `PrivateCopyCleanupNoDrain` counterexample shows why a file lock
+alone is insufficient; `PrivateCopyCleanupNoIncomingCheck` shows why draining
+existing writers cannot protect against future stale responses by itself.
+`reflection/forget.rs` tests exercise one and two admitted native writers,
+both stores, group isolation and admission timeout. The actual canonical
+late-response regression verifies forgotten score inputs stay absent while
+unrelated paid entries and token costs remain durable after source rejection.
 The model does not assert cleanup success after a timeout or filesystem failure,
-cover separate legacy Python writers, or prevent deliberate future reuploads.
+cover separate legacy Python writers, or prevent deliberate reintroduction
+under new identities. It assumes committed tombstones are visible to the
+lookup; the PostgreSQL implementation and its group scope require real tests.
 
 Releases through 0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
 (`history/writing.rs::derive`) brings it up to date after deriving turns and

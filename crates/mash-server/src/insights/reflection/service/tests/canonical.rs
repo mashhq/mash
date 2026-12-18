@@ -2,6 +2,7 @@
 use super::*;
 use crate::insights::source;
 use mash_protocol::analytics::{QueryScope, SourceQuery, Text};
+mod privacy;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and Qdrant endpoints"]

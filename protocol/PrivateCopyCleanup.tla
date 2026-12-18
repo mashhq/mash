@@ -1,6 +1,6 @@
 ------------------------- MODULE PrivateCopyCleanup -------------------------
 EXTENDS Naturals, FiniteSets
-CONSTANT Drain
+CONSTANTS Drain, FilterIncoming
 Writers == {"first", "second", "later"}
 VARIABLES phase, forgotten, cleanup, privateCopy
 vars == <<phase, forgotten, cleanup, privateCopy>>
@@ -23,6 +23,12 @@ Begin(w) == /\ phase[w] = "new"
 Capture(w) == /\ phase[w] = "admitted"
               /\ phase' = [phase EXCEPT ![w] = IF forgotten THEN "clean" ELSE "dirty"]
               /\ UNCHANGED <<forgotten, cleanup, privateCopy>>
+
+\* An old scoring response can arrive as a new request after cleanup. Its
+\* committed-tombstone check runs before saving, under the same admission.
+Incoming(w) == /\ phase[w] = "admitted"
+               /\ phase' = [phase EXCEPT ![w] = IF forgotten /\ FilterIncoming THEN "clean" ELSE "dirty"]
+               /\ UNCHANGED <<forgotten, cleanup, privateCopy>>
 
 \* The store's file lock excludes a save during its scan, not after its return.
 Finish(w) == /\ phase[w] \in {"dirty", "clean"}
@@ -51,7 +57,7 @@ Fail == /\ cleanup \in {"waiting", "scanning"}
         /\ cleanup' = "failed"
         /\ UNCHANGED <<phase, forgotten, privateCopy>>
 
-Next == (\E w \in Writers: Begin(w) \/ Capture(w) \/ Finish(w) \/ Exit(w))
+Next == (\E w \in Writers: Begin(w) \/ Capture(w) \/ Incoming(w) \/ Finish(w) \/ Exit(w))
         \/ Forget \/ Acquire \/ Scan \/ Fail
 Spec == Init /\ [][Next]_vars
 TypeOK == /\ phase \in [Writers -> {"new", "admitted", "dirty", "clean", "done"}]

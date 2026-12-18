@@ -115,6 +115,7 @@ for model in "${models[@]}"; do
     case "$model" in
         PrivateCopyCleanup)
             check PrivateCopyCleanup PrivateCopyCleanupNoDrain NoLatePrivateCopy
+            check PrivateCopyCleanup PrivateCopyCleanupNoIncomingCheck NoLatePrivateCopy
             ;;
         DialogueTopics)
             check DialogueTopics DialogueTopicsEarlyRelease CertifiedAtPublication

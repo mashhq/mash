@@ -11,6 +11,42 @@ use sqlx::PgConnection;
 pub(super) const LOCK_ROUNDS: usize = 4;
 
 impl HistoryStore {
+    /// Positions in a bounded incoming batch whose chat was forgotten anywhere
+    /// in this group. Return positions rather than copying potentially large
+    /// untrusted IDs back through the database result buffers.
+    pub async fn forgotten_chat_positions(
+        &self,
+        identity: &Identity,
+        chats: &[&str],
+    ) -> Result<Vec<usize>, AppError> {
+        if chats.len() > 12_000 {
+            return Err(AppError::usage("too many incoming scored chat IDs"));
+        }
+        if chats.is_empty() {
+            return Ok(Vec::new());
+        }
+        let positions: Vec<i64> = sqlx::query_scalar(
+            "SELECT candidate.position FROM unnest($2::text[]) WITH ORDINALITY AS candidate(chat_id,position)
+             WHERE EXISTS(SELECT 1 FROM mash.tombstones t WHERE t.group_id=$1 AND t.chat_id=candidate.chat_id)
+             ORDER BY candidate.position LIMIT 12000",
+        )
+        .bind(&identity.group_id)
+        .bind(chats)
+        .fetch_all(&self.pool)
+        .await
+        .map_err(database)?;
+        positions
+            .into_iter()
+            .map(|position| {
+                position
+                    .checked_sub(1)
+                    .and_then(|position| usize::try_from(position).ok())
+                    .filter(|position| *position < chats.len())
+                    .ok_or_else(|| AppError::database_data("invalid forgotten chat position"))
+            })
+            .collect()
+    }
+
     /// Delete one chat and every memory that cited it, including old revisions.
     pub async fn forget(&self, identity: &Identity, id: &str) -> Result<ForgetResult, AppError> {
         crate::records::bounded(id, 512, "chat ID")?;
