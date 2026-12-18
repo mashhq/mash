@@ -45,8 +45,11 @@ Mash is shaped by what people build on it, for example:
 ## 5. Observability and debugging
 
 Mash's history is live. Its normalized events can be hooked into and forwarded
-to other systems, such as OpenTelemetry collectors, webhooks or local
-commands.
+to other systems: as telemetry over OTLP to OpenTelemetry collectors, Datadog,
+Elastic APM and similar backends; as documents to search engines such as
+Elasticsearch or OpenSearch; or to webhooks and local commands. Forwarding is
+opt-in and metadata-only unless message text is explicitly enabled, masked,
+with the plain statement that `forget` cannot recall what was already sent.
 
 The same history explains agent work after the fact: where an agent went wrong
 while working on a project, and why. Mash sees what off-the-shelf agents
