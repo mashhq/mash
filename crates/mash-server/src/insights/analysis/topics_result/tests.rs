@@ -98,7 +98,7 @@ fn compare(actual: &Value, expected: &Value, path: &str) {
 }
 
 #[test]
-fn insights_topic_results_match_actual_python_evidence_coverage_and_summaries() {
+fn insights_topic_results_match_actual_python_evidence_and_presented_charts() {
     let signal = AtomicBool::new(false);
     let work = work(&signal);
     let cases = cases();
@@ -126,10 +126,22 @@ fn insights_topic_results_match_actual_python_evidence_coverage_and_summaries() 
             "mash-server".to_owned(),
             "checked-against-running-crate".to_owned(),
         );
+        let mut core = case.expected.clone();
+        let AnalysisResult::Topics { charts, .. } = &mut core else {
+            panic!("expected topics")
+        };
+        charts.clear();
         compare(
-            &serde_json::to_value(result).unwrap(),
-            &serde_json::to_value(case.expected).unwrap(),
+            &serde_json::to_value(&result).unwrap(),
+            &serde_json::to_value(core).unwrap(),
             &case.name,
+        );
+        let presented =
+            super::super::presentation::with_presentation(&result, None, &work).unwrap();
+        compare(
+            &serde_json::to_value(presented).unwrap(),
+            &serde_json::to_value(case.expected).unwrap(),
+            &format!("{}.presented", case.name),
         );
     }
 }
