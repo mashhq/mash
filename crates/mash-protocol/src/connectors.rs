@@ -175,7 +175,7 @@ impl Process {
         &mut self,
         source: Source,
         mut staged: S,
-        mut stage: impl FnMut(S, Vec<NormalizedMessage>) -> F + Send,
+        mut stage: impl FnMut(S, &Chat, Vec<NormalizedMessage>) -> F + Send,
     ) -> Result<(Snapshot, S), AppError>
     where
         S: Send,
@@ -200,11 +200,9 @@ impl Process {
                 Event::Messages {
                     request_id: id,
                     rows,
-                } if id == request_id
-                    && chat.is_some()
-                    && (1..=MAX_BATCH_ROWS).contains(&rows.len()) =>
-                {
-                    staged = stage(staged, rows).await?;
+                } if id == request_id && (1..=MAX_BATCH_ROWS).contains(&rows.len()) => {
+                    let metadata = chat.as_deref().ok_or_else(protocol_error)?;
+                    staged = stage(staged, metadata, rows).await?;
                 }
                 Event::ReadFinished {
                     request_id: id,
@@ -213,11 +211,15 @@ impl Process {
                     malformed_records,
                 } if id == request_id
                     && observed == source
-                    && (outcome == ReadOutcome::Complete) == chat.is_some() =>
+                    && match outcome {
+                        ReadOutcome::Complete => chat.is_some(),
+                        ReadOutcome::Empty => chat.is_none(),
+                        ReadOutcome::Incomplete => true,
+                    } =>
                 {
                     return Ok((
                         Snapshot {
-                            chat,
+                            chat: chat.filter(|_| outcome == ReadOutcome::Complete),
                             outcome,
                             malformed_records,
                         },
@@ -235,6 +237,7 @@ impl Process {
 
     pub async fn stop(mut self) -> Result<(), AppError> {
         self.send(&Request::Stop {}).await?;
+        drop(self.input);
         let status = timeout(STARTUP, self.child.wait())
             .await
             .map_err(|_| stalled())?
@@ -284,6 +287,7 @@ fn validate_source(source: &Source) -> Result<(), AppError> {
         .into_iter()
         .any(|value| value.is_empty() || value.len() > 256 || value.contains(char::is_control))
         || source.size_bytes.is_some_and(|size| size < 0)
+        || source.activity_ns.is_some_and(|time| time < 0)
     {
         return Err(protocol_error());
     }

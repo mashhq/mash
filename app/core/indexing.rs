@@ -20,7 +20,13 @@ pub(super) async fn run(
         request.all_history,
     )?;
     let reread = request.full || request.reading == super::Reading::Everything;
-    deliver(configuration, options, reread).await
+    deliver(
+        configuration,
+        options,
+        reread,
+        reads_custom(&request.provider),
+    )
+    .await
 }
 
 /// Index only the histories that hold `sessions`, whatever their age, and of
@@ -40,7 +46,7 @@ pub(super) async fn sessions(
         since_days: None,
         reach: history::discovery::Reach::Sessions(sessions),
     };
-    let response = deliver(configuration, options, false).await?;
+    let response = deliver(configuration, options, false, true).await?;
     if response.summary.scanned_sources == 0 {
         return run(configuration, IndexRequest::default()).await;
     }
@@ -51,6 +57,7 @@ async fn deliver(
     configuration: &ResolvedConfig,
     options: history::IndexOptions,
     reread: bool,
+    custom: bool,
 ) -> Result<IndexResponse, AppError> {
     let server = required_shared(configuration)?;
     let directory = configuration
@@ -70,6 +77,7 @@ async fn deliver(
             reread,
             parallel_reads: configuration.parallel_reads,
         },
+        custom.then_some(&configuration.connectors),
     )
     .await?;
     let result = IndexResponse {
@@ -112,6 +120,11 @@ fn resolve_index_options(
     } else {
         requested_providers
             .iter()
+            .filter(|&&provider| {
+                provider != Provider::Custom
+                    || configuration.providers.contains_key(&provider)
+                    || configuration.connectors.is_empty()
+            })
             .map(|&provider| {
                 configuration
                     .providers
@@ -147,6 +160,10 @@ fn resolve_index_options(
     })
 }
 
+fn reads_custom(requested: &[Provider]) -> bool {
+    requested.is_empty() || requested.contains(&Provider::Custom)
+}
+
 pub(crate) fn watch_targets(
     request: &Request,
 ) -> Result<(crate::watch::Targets, Vec<crate::watch::connectors::Spec>), AppError> {
@@ -167,6 +184,17 @@ pub(crate) fn watch_targets(
             && let Some(roots) = options.providers.remove(&provider)
         {
             planned.push(crate::watch::connectors::Spec { connector, roots });
+        }
+    }
+    if reads_custom(provider) {
+        for (id, configured) in &configuration.connectors {
+            planned.push(crate::watch::connectors::Spec {
+                connector: mash_protocol::connectors::manifest::configured(
+                    id,
+                    &configured.package,
+                )?,
+                roots: configured.roots.clone(),
+            });
         }
     }
     let mut roots = history::watch_roots(&options);

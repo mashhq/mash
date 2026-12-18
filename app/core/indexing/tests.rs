@@ -21,6 +21,7 @@ fn test_configuration(
         path: root.join("config.toml"),
         loaded: true,
         shared: None,
+        connectors: std::collections::BTreeMap::new(),
         providers: [
             (Provider::ClaudeCode, claude_enabled, "claude"),
             (Provider::Codex, codex_enabled, "codex"),

@@ -1,14 +1,79 @@
 # Bring another agent's chats into Mash
 
-Use the Python exporter SDK to write an unsupported agent's conversations to
-Mash's local inbox. Mash then indexes those files alongside your other agent
-histories. This is for agent chats, including their tool activity; documents,
-notes and other general content are outside the inbox contract.
+Use the Python exporter SDK to bring another agent's conversations into Mash.
+You can run a connector over a local pipe or index existing exports from the
+local inbox. Both accept agent chats and their tool activity.
 
 The SDK uses Pydantic for validation and filelock for writer exclusion. It
 shares the `mash` namespace with Insights, but does not depend on Insights.
 Installing the exporter does not install Insights' numerical
 packages. PyPI publication is deferred; use the package from a Mash checkout.
+
+## Run a pipe connector
+
+Install the SDK in the Python environment that runs your connector. Use
+`exporter.serve(discover, read)` as the entry point:
+
+```python
+from mash import exporter
+
+source = exporter.Source(key="checkout-session", revision="1")
+
+
+def discover(roots):
+    return [source], True
+
+
+def read(roots, offered):
+    chat = exporter.Chat(id="checkout", title="Fix checkout")
+    chat.add(exporter.Message(id="m1", role="user", text="Fix checkout"))
+    return source, chat
+
+
+exporter.serve(discover, read)
+```
+
+In a real connector, `discover` reads the supplied roots and returns stable
+source keys and revisions. Change the revision when the source changes.
+`read` returns the revision it actually read. Return a chat with the same
+stable chat and message IDs on each read. Raise `exporter.InvalidChat` for
+an incomplete read so Mash retains the previous history. To remove an
+individual contribution, keep advertising the source with a new revision
+and return `None` as its chat. Simply omitting a source from discovery
+leaves its history in Mash.
+
+Place the executable and a `connectors.toml` manifest in a directory you
+control. On Linux and macOS the executable can be a script with an absolute
+shebang pointing to the SDK's Python interpreter. On Windows use the
+executable launcher for your Python entry point.
+
+```toml
+protocol = 1
+
+[[connectors]]
+id = "my-agent"
+executable = "read-history"
+```
+
+Then name the package and history roots in Mash's configuration:
+
+```toml
+[connectors.my-agent]
+package = "/home/you/connectors/my-agent"
+roots = ["/home/you/.my-agent/history"]
+```
+
+Run `mash index --provider custom` and find the result with
+`mash list-chats --exporter my-agent`. Mash runs the configured executable
+with your local permissions. Reserve stdout for the protocol. Use
+`Attachment.embedded` or `Attachment.external`
+for attachments sent through the pipe.
+
+Pipe connectors and the inbox use the configured exporter ID and the
+source's original chat and message IDs to identify the same history.
+Use one transport per exporter. While pipe connectors or their history are
+present, deleting an inbox file leaves its indexed copy until explicitly
+forgotten.
 
 ## Try the reference exporter
 
@@ -21,19 +86,23 @@ m1,user,How should we fix checkout?,1797100000000
 m2,assistant,Start with the validation bug.,1797100001000
 ```
 
-Run the reference exporter:
+On Linux or macOS, install the SDK into its checkout environment with
+`uv sync --project exporter --locked`. Create an executable `read-history`
+script in the connector package, replacing the checkout path:
 
 ```bash
-uv run --project exporter python exporter/examples/reference.py history.csv --session checkout
+#!/bin/sh
+exec /path/to/mash/exporter/.venv/bin/python /path/to/mash/exporter/examples/reference.py
 ```
 
-It writes a private snapshot under `~/.mash/inbox/reference`. In your Mash
-configuration, add the custom provider's inbox root alongside your existing
-provider settings, using your own absolute home path:
+Run `chmod +x read-history` in the package, then use the manifest above with
+`id = "reference"`. Add the package and CSV under the same ID in Mash's
+configuration:
 
 ```toml
-[providers.custom]
-roots = ["/home/you/.mash/inbox"]
+[connectors.reference]
+package = "/home/you/connectors/reference"
+roots = ["/home/you/history.csv"]
 ```
 
 Keep the other histories already listed there. Then index and search:
@@ -44,17 +113,8 @@ mash search checkout --exporter reference
 mash list-chats --exporter reference
 ```
 
-An existing opted-in `mash index --watch` process follows configured inbox
-changes too. The exporter itself starts no watcher or service.
-
-For an append-only CSV source, start a separate session in append mode:
-
-```bash
-uv run --project exporter python exporter/examples/reference.py history.csv --session growing --append
-```
-
-Repeat it as rows are added. It skips source IDs already committed to that
-session. Sources that edit or delete earlier rows should use snapshot mode.
+Repeat the index as the CSV changes. Keep the filename and existing row IDs
+stable so updates preserve the chat and message identities.
 
 ## Export Hermes Engineer
 
@@ -69,8 +129,9 @@ uv run --project exporter/examples/hermes_engineer mash-hermes-engineer \
 ```
 
 It writes private snapshots under `INBOX/hermes-engineer` and prints a JSON
-report with the exported chat count and any rejected sessions. Configure that
-inbox root as shown above, then run `mash index --provider custom`. Use
+report with the exported chat count and any rejected sessions. Add
+`[providers.custom]` with `roots = ["/path/to/mash/inbox"]` to Mash's
+configuration, then run `mash index --provider custom`. Use
 `--exporter hermes-engineer` to find these chats.
 
 The example supports Hermes history schema 14, as used by Hermes v2026.6.5.

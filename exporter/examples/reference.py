@@ -1,11 +1,9 @@
-"""Export a simple agent's CSV history through the SDK.
+"""Read a simple agent's CSV history over the connector pipe.
 
 CSV columns: id,role,text,at (Unix milliseconds; at may be empty).
-The source must preserve IDs. --append is only for append-only sources;
-the default snapshot mode also carries corrections to earlier messages.
+Configure each CSV file as a root. The file stem is the stable chat ID.
 """
 
-import argparse
 import csv
 from collections.abc import Iterator
 from pathlib import Path
@@ -29,25 +27,43 @@ def messages(path: Path) -> Iterator[exporter.Message]:
             )
 
 
-def main() -> None:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("history", type=Path)
-    parser.add_argument("--session", required=True, help="stable source session ID")
-    parser.add_argument("--append", action="store_true")
-    parser.add_argument("--inbox", type=Path, help="override ~/.mash/inbox")
-    args = parser.parse_args()
-    inbox = exporter.Inbox("reference", root=args.inbox)
-    chat = exporter.Chat(id=args.session, title="Reference agent")
-    if args.append:
-        with inbox.append(chat.id, chat) as log:
-            for message in messages(args.history):
-                if not log.contains(message.id):
-                    log.add(message)
-    else:
-        for message in messages(args.history):
-            chat.add(message)
-        inbox.write(chat, complete=True)
+def source(path: Path) -> exporter.Source:
+    stat = path.stat()
+    return exporter.Source(
+        key=path.stem,
+        revision=f"{stat.st_size}:{stat.st_mtime_ns}:{stat.st_ctime_ns}",
+        size_bytes=stat.st_size,
+        activity_ns=stat.st_mtime_ns,
+    )
+
+
+def discover(roots: tuple[Path, ...]) -> tuple[list[exporter.Source], bool]:
+    sources = [source(path) for path in roots]
+    if len({item.key for item in sources}) != len(sources):
+        raise exporter.InvalidChat("each CSV must have a distinct file stem")
+    return sources, True
+
+
+def read(
+    roots: tuple[Path, ...], offered: exporter.Source
+) -> tuple[exporter.Source, exporter.Chat | None]:
+    path = next((path for path in roots if path.stem == offered.key), None)
+    if path is None:
+        raise exporter.InvalidChat("unknown CSV history")
+    before = source(path)
+    if before != offered:
+        return before, None
+    try:
+        chat = exporter.Chat(
+            id=offered.key, title="Reference agent", messages=list(messages(path))
+        )
+    except (ValueError, csv.Error) as error:
+        raise exporter.InvalidChat("invalid CSV history") from error
+    after = source(path)
+    if after != before:
+        return after, None
+    return after, chat
 
 
 if __name__ == "__main__":
-    main()
+    exporter.serve(discover, read)
