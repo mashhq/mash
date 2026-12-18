@@ -139,3 +139,14 @@ pub(super) fn response<T: Serialize>(value: &T, limit: u32, work: &Work<'_>) -> 
     size(value, limit as usize, work)?;
     Ok(())
 }
+
+pub(super) fn retained(
+    charts: &std::collections::BTreeMap<String, super::ResultSet>,
+    work: &Work<'_>,
+) -> Result<usize> {
+    size(charts, work.max_bytes, work)
+}
+
+pub(super) fn presentation(value: &AnalysisPresentation, work: &Work<'_>) -> Result<usize> {
+    size(value, work.max_bytes, work)
+}
