@@ -146,9 +146,9 @@ for lda, seed, excluded, turn in [
         topic.signature = signature(
             algorithm, result.units, result.topic_weights[topic.id]
         )
-    # This component assembles the actual result. The separately ported shared
-    # presentation pass owns charts/phases; none is silently omitted on serving.
-    result.charts = {}
+    # Rebuild actual presentation after the explicitly versioned engine identity
+    # so charts retain truthful provenance as well as the measured rows.
+    result = result.with_presentation()
     cases.append(
         {
             "name": (
@@ -179,6 +179,7 @@ Path(__file__).with_name("goldens.json").write_bytes(
                     "qualification.py",
                     "semantic.py",
                     "results.py",
+                    "result_common.py",
                 ]
             },
             "cases": cases,
