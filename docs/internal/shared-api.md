@@ -615,8 +615,8 @@ revisions, counters and normalized descriptive metadata must agree. Execution
 and returned coverage come from the matching canonical source. A final same-node
 revision read refuses changes during preparation with `source_changed`.
 
-Lexical Topics requests (NMF or LDA, without semantic focus or supplied
-categories) use this same canonical authority and final revision check. The
+Lexical Topics requests (NMF or LDA, including semantic focus) use this
+same canonical authority and final revision check. The
 service releases the canonical dataset after preparing its owned dialogue,
 then fits topics and builds evidence, labels and renderer-neutral charts on
 the admitted blocking worker. New runs identify `mash-rust-topic-v1` and the
@@ -632,8 +632,13 @@ retain original source provenance, focus exclusions and zero-match summaries,
 use stable `category:{id}` signatures, and identify `mash-rust-semantic-v1`
 with the supplied batch's real recipe, model and device. Preparation reserves
 the retained batch's allocation alongside canonical history; fitting accounts
-for it once in its own phase. Focus-only lexical topics, BERTopic discovery and
-other numerical operations continue forwarding during the migration.
+for it once in its own phase. Focused lexical fits use the same validated
+batch and focus selection before fitting NMF or LDA. Their provenance retains
+the original selection and request, including excluded members. A focus that
+excludes every unit returns an empty result with its warning and a truthful
+no-fit recipe. BERTopic discovery, an unused embedding batch on a lexical
+request without focus, and other numerical operations continue forwarding
+during the migration.
 
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse

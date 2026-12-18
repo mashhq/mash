@@ -101,7 +101,7 @@ fn insights_topics_ingress_keeps_unported_semantic_operations_on_the_runtime() {
     }
     for controls in [
         serde_json::json!({"topic_algorithm":"bertopic"}),
-        serde_json::json!({"focus":{"description":"orchard"}}),
+        serde_json::json!({"topic_algorithm":"bertopic","focus":{"description":"orchard"}}),
     ] {
         let body = serde_json::json!({"operation":"analysis","request":{
             "action":"topics","controls":controls
@@ -119,6 +119,29 @@ fn insights_topics_ingress_keeps_unported_semantic_operations_on_the_runtime() {
             .unwrap_or_else(|_| panic!("existing batch metadata"))
             .is_none()
     );
+}
+
+#[test]
+fn insights_focused_lexical_ingress_owns_missing_and_actual_batch_requests() {
+    for algorithm in ["nmf", "lda"] {
+        let mut body = serde_json::json!({"operation":"analysis","request":{
+            "action":"topics","topic_count":1,
+            "controls":{"topic_algorithm":algorithm,"focus":{"description":"orchard"}}
+        }});
+        let input = decoded(&body)
+            .unwrap_or_else(|_| panic!("focused lexical ingress"))
+            .unwrap();
+        assert!(input.options.controls.focus.is_some());
+        assert!(input.embedding.is_none());
+        body["embedding_batch"] = serde_json::json!({"vectors":[{"fingerprint":"unit","values":[1.0]}],
+            "dimensions":1,"recipe":"real-recipe","device":"cpu","model":"real-model"});
+        let input = decoded(&body)
+            .unwrap_or_else(|_| panic!("focused batch ingress"))
+            .unwrap();
+        assert_eq!(input.embedding.unwrap().recipe, "real-recipe");
+        body["embedding_batch"]["vectors"] = serde_json::json!([["unit", [1.0]]]);
+        assert_eq!(error(&body)["error"]["code"], "invalid_request");
+    }
 }
 
 #[test]

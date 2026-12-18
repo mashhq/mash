@@ -13,7 +13,7 @@ use super::{
 };
 use mash_protocol::{
     analytics::Dataset,
-    insights::analysis::{EmbeddingBatch, Options},
+    insights::analysis::{EmbeddingBatch, Options, TopicAlgorithm},
 };
 use serde::Deserialize;
 use serde_json::value::RawValue;
@@ -64,11 +64,11 @@ pub(super) fn decode(
     }
     if action == "topics" {
         let options = options::decode(probe.request)?;
-        // Categories have a genuine native consumer, including their focus.
-        // Other semantic discovery requests still use the existing runtime.
+        // Categories and focused lexical fits have genuine native consumers.
+        // BERTopic and unused lexical batch metadata still use the old runtime.
         if options.controls.categories.is_empty()
-            && (options.controls.requires_embeddings(options.action)
-                || probe.embedding_batch.is_some())
+            && (matches!(options.controls.topic_algorithm, TopicAlgorithm::Bertopic)
+                || (options.controls.focus.is_none() && probe.embedding_batch.is_some()))
         {
             return Ok(None);
         }

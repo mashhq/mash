@@ -32,11 +32,21 @@ pub(super) fn fit(
         executed_at: jiff::Timestamp::now().to_string(),
         id,
     };
-    let result = if options.controls.categories.is_empty() {
+    let result = if !options.controls.categories.is_empty() {
+        supplied(prepared, options, embedding, run, work, timeout)?
+    } else if options.controls.focus.is_some() {
+        use topics_result::focused::Failure;
+        topics_result::focused::lexical(prepared, options.clone(), embedding, run, work).map_err(
+            |error| match error {
+                Failure::Work(error) => super::work_failure(error, timeout),
+                Failure::Semantic(error) => semantic_failure(&error, timeout),
+                Failure::Lexical(error) => failure(&error, timeout),
+                Failure::Empty => failure(&topics_result::Failure::Empty, timeout),
+            },
+        )?
+    } else {
         topics_result::lexical(prepared, options.clone(), run, work)
             .map_err(|error| failure(&error, timeout))?
-    } else {
-        supplied(prepared, options, embedding, run, work, timeout)?
     };
     let remaining_work = super::reserve_batch(embedding, work)
         .map_err(|error| super::work_failure(error, timeout))?;

@@ -5,7 +5,7 @@ use mash_protocol::insights::{
     analysis_result::Result as AnalysisResult,
 };
 
-fn application(fixture: &crate::test_support::Service) -> App {
+pub(super) fn application(fixture: &crate::test_support::Service) -> App {
     let mut application = app(None);
     application.store = fixture.store.clone();
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
@@ -15,7 +15,7 @@ fn application(fixture: &crate::test_support::Service) -> App {
     application
 }
 
-async fn seeded() -> (tempfile::TempDir, crate::test_support::Service) {
+pub(super) async fn seeded() -> (tempfile::TempDir, crate::test_support::Service) {
     let directory = tempfile::tempdir().unwrap();
     let fixture = crate::test_support::Service::start(directory.path()).await;
     for (index, content) in [
@@ -32,7 +32,7 @@ async fn seeded() -> (tempfile::TempDir, crate::test_support::Service) {
     (directory, fixture)
 }
 
-async fn bytes(server: &Served, protocol: u32, body: &serde_json::Value) -> Vec<u8> {
+pub(super) async fn bytes(server: &Served, protocol: u32, body: &serde_json::Value) -> Vec<u8> {
     let response = client()
         .post(&server.url)
         .bearer_auth("fixture-token")

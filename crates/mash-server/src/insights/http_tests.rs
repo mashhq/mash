@@ -2,6 +2,8 @@ use super::*;
 #[cfg(feature = "test-support")]
 mod categories;
 #[cfg(feature = "test-support")]
+mod focused;
+#[cfg(feature = "test-support")]
 #[path = "http_tests/prepare.rs"]
 mod prepare;
 #[cfg(feature = "test-support")]
