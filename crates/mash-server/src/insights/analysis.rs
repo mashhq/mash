@@ -1,6 +1,8 @@
 //! Canonical preparation and topic fitting under one admitted request.
 #[cfg(test)]
 mod admission_tests;
+#[cfg(test)]
+mod density;
 mod native_topics;
 mod output;
 mod prepare;

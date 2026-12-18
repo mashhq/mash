@@ -13,6 +13,10 @@ NumPy 2.5.5:
   summation in terms/sum.rs.
 
 scikit-learn 1.9.1:
+- sklearn/cluster/_hdbscan/{hdbscan.py,_linkage.pyx,_tree.pyx}: self-inclusive
+  core distances, mutual-reachability Prim MST, single-linkage, condensation,
+  stability/EOM selection and noise labelling in density/{graph,tree,select}.rs.
+  Rust density-v1 uses stable MST-discovery-order ties at equal edge weights.
 - sklearn/utils/extmath.py: randomized range finder/SVD and sign orientation
   in topics/decompose.rs.
 - sklearn/decomposition/_nmf.py and _cdnmf_fast.pyx: NNDSVDa initialization,
