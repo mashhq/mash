@@ -198,6 +198,23 @@ history.
 </div>
 </details>
 
+<details class="mash-tool read" id="tool-insights_activity_chart">
+<summary><span class="badge">READ</span><code>insights_activity_chart</code><span class="about">Count the chats started each day over a period of up to 30 days, excluding subagents.</span></summary>
+<ul>
+<li>Supply start (inclusive) and end (exclusive) as UTC epoch milliseconds.</li>
+<li>Render the interactive Mash Insights chart when the host supports MCP Apps.</li>
+<li>Set detail to true for a bounded list of chats over a range of up to 24 hours.</li>
+<li>Results include rows, coverage and warnings.</li>
+</ul>
+<h4>Parameters</h4>
+<div class="params">
+<div class="param"><span class="name"><code>end</code><small>whole number</small><b>required</b></span><span class="about">Exclusive UTC epoch milliseconds, at most 30 days after start.</span></div>
+<div class="param"><span class="name"><code>start</code><small>whole number</small><b>required</b></span><span class="about">Inclusive UTC epoch milliseconds, at or after 1970.</span></div>
+<div class="param"><span class="name"><code>detail</code><small>true or false</small></span><span class="about">List up to 32 chats from a range of at most 24 hours.</span></div>
+<div class="param"><span class="name"><code>nodes</code><small>list of text</small></span><span class="about">Up to 16 authorized machines. Omit for all authorized machines.</span></div>
+</div>
+</details>
+
 <details class="mash-tool read" id="tool-describe_analytics">
 <summary><span class="badge">READ</span><code>describe_analytics</code><span class="about">Describe Mash Insights analytical views and their columns.</span></summary>
 <ul>

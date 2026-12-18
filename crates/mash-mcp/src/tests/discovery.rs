@@ -155,6 +155,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
             "help",
             "import_history",
             "index",
+            "insights_activity_chart",
             "inspect_analytics_query",
             "list_attachments",
             "list_chats",

@@ -41,6 +41,24 @@ its next call, and a new build that fails to start is reported by name. Agents
 that do not refresh their tool list mid-session, such as Codex by default, reach
 tools added by the upgrade through `mash_call`.
 
+## Chart your chat activity
+
+Ask your agent to use Mash to chart the chats you started over the past
+30 days. The `insights_activity_chart` tool counts chats by UTC day and
+excludes subagents. In an MCP Apps host, select a day to see up to 32
+matching chats with their titles, agents and IDs. You can ask the agent to
+limit the chart to a particular machine.
+
+The same tool returns rows, chart settings, coverage and warnings in a
+regular MCP client. The chart and daily chat list use your existing Mash
+history permissions and masking settings. If the current session started
+before Mash offered charts, reconnect once to discover the app.
+When building Mash from source, run `pnpm build` in `dashboard/` before
+building the binary to include the app.
+
+The chart and its day-by-day drill-down were tested in Chromium with the
+[MCP Apps reference host v1.1.2](https://github.com/modelcontextprotocol/ext-apps/tree/v1.1.2/examples/basic-host).
+
 ## What your agent can do
 
 Your agent can search chats, list conversations, read messages (`view` takes

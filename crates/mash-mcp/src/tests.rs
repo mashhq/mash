@@ -11,6 +11,7 @@ mod export;
 mod fusion;
 mod guidance;
 mod incomplete;
+mod insights_app;
 mod output;
 mod paging;
 mod rebuild;
