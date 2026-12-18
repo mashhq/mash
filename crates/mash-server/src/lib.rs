@@ -79,7 +79,6 @@ struct App {
     /// When each machine last checked in.
     presence: presence::Presence,
     /// This server's own Mash Insights runtime, when it has one.
-    insights: Option<Arc<insights::Runtime>>,
     /// Explicit report root; shared with Python so paid scores stay available.
     insights_reports: Option<Arc<std::path::PathBuf>>,
     /// Admission shared by Rust chart checks and forwarded numerical work.

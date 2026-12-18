@@ -4,7 +4,7 @@ use super::*;
 #[tokio::test]
 async fn native_report_http_inspection_and_query_refresh_preserve_exact_values_without_python() {
     let directory = tempfile::tempdir().unwrap();
-    let mut configured = app(None);
+    let mut configured = app();
     configured.insights_reports = Some(Arc::new(directory.path().to_path_buf()));
     let server = serve(configured, Probe::default()).await;
     for protocol in protocols() {

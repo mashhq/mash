@@ -134,7 +134,7 @@ fn original_saved_results_are_validated_but_never_adopted_as_current_caches() {
     let store = Store::open(temp.path(), &work).unwrap();
     for algorithm in ["nmf", "lda"] {
         let fixture = Path::new(env!("CARGO_MANIFEST_DIR")).join(format!(
-            "../../insights/tests/fixtures/legacy_python_{algorithm}_report.json"
+            "../../fixtures/insights/legacy_python_{algorithm}_report.json"
         ));
         let original = std::fs::read(fixture).unwrap();
         let mut historical: Saved = serde_json::from_slice(&original).unwrap();

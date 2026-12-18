@@ -5,7 +5,7 @@ use serde_json::json;
 
 #[tokio::test]
 async fn native_retired_question_operations_discard_old_plans_for_both_clients() {
-    let server = serve(app(None), Probe::default()).await;
+    let server = serve(app(), Probe::default()).await;
     for protocol in protocols() {
         for operation in ["question_methods", "question_patterns"] {
             let result = post(

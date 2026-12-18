@@ -173,5 +173,4 @@ pub(super) enum ProcessRequest {
     SavedQuestions {
         request: crate::core::saved_questions::Action,
     },
-    ReflectionForget(mash_protocol::insights::forget::Request),
 }

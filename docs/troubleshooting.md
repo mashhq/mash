@@ -146,13 +146,12 @@ without containers, which of its programs keeps exiting.
 | `mash services start` asks for Docker or Podman on Linux or an Apple-silicon Mac | The service on this computer was set up in containers, by Mash 0.4 or with `--runtime docker`, and stays there. Start Docker or Podman, or [move it to the native runtime](upgrades.md#move-a-container-service-to-the-native-runtime). |
 | The start says the service "was set up with" another runtime | `--runtime` named a runtime other than the service's. Run `mash services start` without it. [A service keeps its runtime](local-search.md#a-service-keeps-its-runtime) |
 | The start says the service cannot run without containers on Windows | Run `mash services start` without `--runtime native`, with Docker or Podman installed. |
-| The start, or `mash insights install`, says Mash supports macOS on Apple silicon only | This is an Intel Mac, which Mash does not support with any runtime. Run the service on an Apple-silicon Mac, Linux or Windows. |
+| The service start says Mash supports macOS on Apple silicon only | This is an Intel Mac, which Mash does not support with any runtime. Run the service on an Apple-silicon Mac, Linux or Windows. |
 | A download fails or "is not the pinned" build | Check that this computer reaches github.com and run the command again. Nothing is installed from a download that does not match. |
 | PostgreSQL "was downloaded and does not run on this system" | Nothing was set up. Run the service in containers with `mash services start --runtime docker`, and [report it](#get-help). |
 | The service is gone after you log out of a Linux machine, or after it restarts | systemd stops a user's services at logout. Run `loginctl enable-linger`. [Starting at login](local-search.md#starting-at-login) |
 | The service is gone after a restart in a container, CI job or sandbox | There is no service manager to start it. Run `mash services start`. |
-| Themes, clusters, the project timeline or chart export say the server has no Mash Insights runtime | Run `mash insights install` on the computer that runs the service. [Where Insights runs](insights.md#where-insights-runs) |
-| The start says the Insights runtime could not be rebuilt | The service runs without it. Read the reason it gives, then run `mash insights install`. |
+| Insights says to upgrade the Mash server | [Upgrade the service](upgrades.md#move-from-the-separate-insights-runtime) on the computer that runs it. |
 
 ## The service is slow
 

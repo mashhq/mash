@@ -2,7 +2,7 @@
 
 The Mash service is the Mash server, PostgreSQL for your history and Qdrant
 for search, and, once you install it, the
-[Insights runtime](insights.md#where-insights-runs) for themes and charts.
+[Insights analysis](insights.md#where-insights-runs) for themes and charts.
 On a new computer [`mash init`](installation.md#start-the-mash-service)
 starts it as part of setup. To start it by itself, or to start a stopped service or upgrade it:
 
@@ -121,18 +121,9 @@ when it applies.
 loginctl enable-linger
 ```
 
-### The Insights runtime
+### Insights
 
-Usage charts, the query builder, `mash query` and the trace view work as
-soon as the service runs. Themes, clusters, the project timeline and chart
-export need the Insights runtime, which any service gets from one more
-command:
-
-```sh
-mash insights install
-```
-
-[Install the Insights runtime](insights.md#install-the-runtime)
+The service runs [Insights](insights.md) when it starts.
 
 ### Logs and files
 
@@ -141,10 +132,9 @@ Everything a service without containers keeps is under
 
 | Path | Holds |
 | --- | --- |
-| `programs/` | The downloaded PostgreSQL and Qdrant, and `uv` and Python when the Insights runtime is installed. They hold no history: `mash services start` downloads the first two again, and `mash insights install` the others. |
+| `programs/` | The downloaded PostgreSQL and Qdrant programs. They hold no history. |
 | `data/` | Your history (`postgres`), the search data (`qdrant`), the server's state and machine enrollment (`server`) and saved Insights reports (`insights`). **Deleting it deletes the history.** |
-| `logs/` | What each program said: `owner.log`, `postgres.log`, `qdrant.log`, `server.log` and, with the runtime, `insights.log`. |
-| `insights/` | The installed Insights runtime. |
+| `logs/` | What each program said: `owner.log`, `postgres.log`, `qdrant.log` and `server.log`. |
 
 The credentials and settings stay beside it in `~/.mash/service/.env`.
 
@@ -156,8 +146,7 @@ and the next `mash services start` tries again.
 ## In containers
 
 On Windows, and for a service that an earlier release set up,
-the service runs Mash, PostgreSQL, Qdrant and, once installed, the Insights
-runtime as containers, so the computer needs
+the service runs Mash, PostgreSQL and Qdrant as containers, so the computer needs
 [Docker](https://docs.docker.com/get-started/get-docker/) or Podman with
 Compose. To run a new service in containers on Linux or Apple-silicon macOS
 instead of without them, name the runtime on its first start:

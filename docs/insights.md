@@ -5,17 +5,14 @@ short reflection on a month of your agent chats, with what you worked on and
 prioritized, where you work well, your habits in your largest projects, the
 friction you kept running into with a fix for each, what you keep asking
 agents for and could automate, and a few questions, each backed by quotes
-from your messages. [Read your month](#your-month) It and the analysis
-tabs need the Insights runtime: run `mash insights install` once.
+from your messages. [Read your month](#your-month)
 
 The tabs after it go further: **Usage** charts activity across agents,
 projects and machines. Use
 **Explore** to ask a quantitative question with SQL, choose a chart and save
 the query as a saved chart. **Themes** finds recurring subjects and groups related
-chats. SQL executes in the Mash service against PostgreSQL logical views. A
-Python runtime beside the service runs numerical analysis on bounded
-selections returned by that service. Results are data with a chart hint; the
-dashboard and your agent draw the charts.
+chats. The Mash service runs SQL and numerical analysis on scoped history.
+It returns data with a chart hint that the dashboard or your agent can draw.
 
 ## Make a report for your work
 
@@ -209,13 +206,12 @@ titles, projects or starts, or the machines' coverage, forgetting a chat, and
 any change to the memory saved, replaced or withdrawn in the month, a
 review that keeps or withdraws one of them included,
 changes the fingerprint and has the facts measured again; so does a new
-version of the Insights runtime.
+version of the report analysis.
 
 `mash forget` deletes at once every written reflection whose month held the
 forgotten chat and every month's kept facts, so nothing from forgotten history
 stays. Forgetting a memory does the same for every month written with it: the
-months it was saved, replaced or withdrawn in. If the Insights runtime cannot
-be reached then, or a month being read or written at that moment still holds
+months it was saved, replaced or withdrawn in. If cleanup is interrupted, or a month being read or written at that moment still holds
 the chat or the memory, its copy is deleted or measured again when the month
 is next opened.
 
@@ -316,8 +312,7 @@ one of those again. Commands you ask agents to run are not counted, because
 recorded tool calls keep a tool's name, not its command.
 
 A month written before these sections existed is written again by Mashy when
-you open it, in the current form, and replaces the old one. Your month needs the Insights runtime: run `mash insights install`
-on the computer that runs the Mash service. [Where Insights runs](#where-insights-runs)
+you open it and replaces the old one.
 
 ## See what memory holds and whether agents use it
 
@@ -350,7 +345,7 @@ shows where and when it happened, never what was looked for.
 
 The page reads four SQL queries over `memory_records`, `memory_events`,
 `memory_reads` and `memory_misses`, described under
-[Use Python](#use-python); an agent can ask the same with `/mash:analyze`.
+[Query from the command line](#query-from-the-command-line); an agent can ask the same with `/mash:analyze`.
 
 ## Annotate chats
 
@@ -701,171 +696,19 @@ Agents read one thing's links with the `explore_links` tool.
 
 ## Where Insights runs
 
-SQL runs in the Mash server, so most of Insights works as soon as the service
-runs. Themes, clusters, the project timeline and saved charts also need the
-Insights runtime: a Python program beside the server that runs the numerical
-analysis and checks chart hints against their rows. The runtime is off until you install it, on every
-kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
+The Mash server runs report analysis, validates chart hints and answers SQL
+against the same history it serves to the dashboard. Open **Insights** on a
+running service to use these features. Saved charts and reports live on the
+service and are shared by machines in the same group.
 
-| Feature | Without the runtime | With the runtime |
-| --- | --- | --- |
-| SQL in **Explore** and `mash query` | Works | Works |
-| Measures and the query builder | Works | Works |
-| Usage charts in the dashboard and the trace view | Works | Works |
-| Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_history`) | Rows work; a requested chart says the server has no runtime | Works |
-| **Your month** and `analyze_history` reflections | Says to install the runtime | Works |
-| Stored dialogue topics (`analyze_history` action `stored_topics`) and Themes | Reads the stored hierarchy | Reads the same hierarchy |
-| The [topic timeline](themes.md#follow-a-projects-phases) | Reads stored turn membership | Reads the same membership |
-| Explicit supplied-category analysis | Says the server has no runtime | Works |
-| Saved charts | Says the server has no runtime | Works |
-| Python analyses with `from mash import insights` | Run in a [local runtime](#use-a-local-runtime-instead) | Run in a local runtime |
+Themes and the project timeline read the stored topic hierarchy. It uses the
+service's configured embeddings. If the service needs models, install them
+explicitly with `mash models install`. Ordinary activity charts and SQL need
+no model service or API key. Model-assisted interpretation uses the service
+configured for [Mashy](mashy.md).
 
-`mash insights install` turns the runtime on for the service on this
-computer:
-
-- **Without containers** (a new service on Linux or Apple-silicon macOS), it
-  installs the runtime beside the service's other programs.
-  [Install the runtime](#install-the-runtime)
-- **In containers** (Windows, a service set up by Mash 0.4, or
-  `--runtime docker`), it turns on the runtime's container, which Docker or
-  Podman downloads. [In containers](#in-containers)
-- **From the release bundle** on a server, set `MASH_INSIGHTS=on` in the
-  bundle's `.env` and run `./install.sh` again.
-  [The Insights runtime](../deployment/compose/README.md#the-insights-runtime)
-
-Each computer keeps computing embeddings with its own installed model and
-sends its requests through the Mash server, which signs the machine in and
-passes them to the runtime.
-
-Saved charts are kept on the service, one set for each group, so every
-computer in the group sees the same charts.
-
-If the dashboard or a command says the server has no Mash Insights runtime
-running, run `mash insights install` on the computer that runs the service.
-A Mash server you run yourself outside both needs the runtime's address in
-its configuration.
-[Run the Insights runtime](../deployment/compose/README.md#the-insights-runtime)
-
-### Install the runtime
-
-On a service that runs [without containers](local-search.md#without-containers):
-
-```sh
-mash insights install
-```
-
-```text
-Installing the Mash Insights runtime 0.5.0 for the Mash service on this computer. A first install downloads Python and the analysis libraries, about 230 MB on Linux and 170 MB on macOS; they take about 0.7 GB on Linux and 0.5 GB on macOS on disk.
-[1/5] The service here runs without containers (0:00)
-[2/5] Downloaded uv 0.13.13, 20 MB (0:01)
-[3/5] Installed Python 3.12 and the analysis libraries, 653 MB (0:05)
-[4/5] The runtime runs (0:06)
-[5/5] Restarted the service; it now runs the runtime (0:07)
-The Mash Insights runtime 0.5.0 is installed.
-```
-
-The install:
-
-1. Downloads Mash's own copy of [uv](https://docs.astral.sh/uv/), pinned in
-   your `mash` and checked against a SHA-256 built into it.
-2. Has that `uv` install a Python 3.12 of its own and the analysis libraries
-   at the exact versions locked for your Mash release, from pypi.org and
-   GitHub. The Insights package itself is built into `mash` and is not
-   downloaded. Everything goes under `~/.mash/service/native`.
-3. Checks that the runtime starts, then restarts the service so it runs the
-   runtime as a fourth program beside PostgreSQL, Qdrant and the server.
-
-It downloads about 230 MB on Linux and 170 MB on macOS and takes about 0.7 GB
-on disk on Linux and 0.5 GB on macOS. The disk figures were measured on Linux
-x86-64 and an Apple-silicon Mac; the download figures were measured on Linux
-x86-64 and computed from the published packages for the others. The install
-took 8 seconds on that Linux machine and 13 on the Mac with a fast connection;
-allow a few minutes on a slower one. It has not yet been run on Linux arm64.
-
-The install never uses or changes a Python or `uv` that you have: it reads no
-`uv` configuration of yours, keeps no download cache and puts nothing on
-your `PATH`. The runtime listens on 127.0.0.1 only and answers only requests
-that carry a token generated for this service, which the Mash server holds,
-so other programs on the computer cannot use it.
-
-Only this command installs the runtime. The terminal wizard of `mash init`
-asks once whether to run it; `mash init --yes` and the dashboard never do.
-
-| Situation | What happens |
-| --- | --- |
-| Run again | Repairs a runtime that no longer starts; otherwise changes nothing. |
-| After upgrading Mash | `mash services start` rebuilds the runtime for the new release as one of its steps. If that fails, the service starts without the runtime and says why; run `mash insights install` again. |
-| The service is stopped | The runtime is installed, and the next `mash services start` runs it. |
-| The service was last started by another Mash release | Refused: run `mash services start` first. |
-| The service runs in containers | Turns on the runtime's container. [In containers](#in-containers) |
-| No service on this computer | Refused: run `mash services start` or `mash init` first. |
-| Intel macOS | Refused: Mash supports macOS on Apple silicon only. |
-
-`mash doctor` notes a service without containers that has no runtime, with
-this command as the repair.
-
-To remove the runtime and keep using the service without it:
-
-```sh
-mash insights uninstall
-```
-
-It removes the environment, its Python and `uv`, restarts the service
-without the runtime and says how much space it freed. Saved charts stay in
-`~/.mash/service/native/data/insights` and are there again after a later
-install.
-
-### In containers
-
-On a service in containers, `mash insights install` records `MASH_INSIGHTS=on`
-in `~/.mash/service/.env` and, if the service is running, starts the
-runtime's container and restarts the server so it uses it. Docker or Podman
-downloads the runtime's image on that first start. A stopped service starts
-with the runtime at the next `mash services start`, and every later start
-keeps it. Run the command again to start a runtime container that stopped.
-
-`mash insights uninstall` records `MASH_INSIGHTS=off`, removes the runtime's
-container and image and restarts the server without it. Saved charts stay in
-the service's `insights` volume and are there again after a later install.
-
-A container service that an earlier Mash release set up ran the runtime
-always. Its settings record no choice, so it keeps the runtime on until you
-run `mash insights uninstall`.
-
-### Use a local runtime instead
-
-To work on Insights itself, or to use BERTopic theme discovery, install the
-runtime on your computer from a source checkout of Mash. It requires Python
-3.12 or later and [uv](https://docs.astral.sh/uv/getting-started/installation/).
-
-```sh
-just analytics-install
-```
-
-Then name the executable in your node's TOML configuration and restart the
-dashboard. Use the path shown by `uv tool dir --bin`, or the bare name when it
-is on your `PATH`.
-
-```toml
-[analytics]
-executable = "/home/you/.local/bin/mash-insights"
-```
-
-With this setting Mash runs that program for charts and analysis and leaves
-the service's runtime alone. Its saved charts are files beside your
-configuration, separate from the service's. Remove the setting to go back.
-
-New topic views read the service-owned hierarchy through `analyze_history`
-with `request.action = "stored_topics"`. They require no numerical runtime.
-Automatic topic maintenance needs the service's installed local embedding
-model; install missing assets explicitly with `mash models install`.
-The service refuses retired ad hoc topic and cluster fitting requests rather
-than replacing their meaning. Historical results retain their original
-methods. See the [Themes guide](themes.md).
-
-Ordinary activity charts and SQL need no model service or API key. Optional
-model-assisted interpretation uses the service configured for [Mashy](mashy.md)
-and asks for permission before sending selected excerpts.
+If you are upgrading an installation that ran Insights separately, follow the
+[report storage handoff](upgrades.md#move-from-the-separate-insights-runtime).
 
 ## Start with a useful question
 
@@ -876,7 +719,7 @@ and asks for permission before sending selected excerpts.
   machine.
 - **Themes** shows recurring subjects over time and groups related chats or
   turns. Choose all chats, selected chats or one conversation. Read the
-  [Themes guide](themes.md) for dashboard and Python examples.
+  [Themes guide](themes.md) for dashboard and agent examples.
 - **Project timeline** shows overlapping phases of work with dated activity
   and links to the conversations behind each phase. Explore a shorter period,
   revise suggested labels and save the view.
@@ -913,7 +756,7 @@ to return to the last 30 days across machines.
 Use **Show conversations** to open the latest 100 conversations contributing to
 the selected question. **Data and query** shows the SQL, source revisions and
 coverage, service timings and query advice. Usage compiles its questions through
-the same analytical builder available to Python and agent tools. History changes
+the same analytical builder available to agent tools. History changes
 clear affected results until you refresh.
 
 | Question | Measurement |
@@ -975,61 +818,19 @@ Saved chart files store definitions. Results are recomputed when you refresh or 
 a chart configured to refresh on opening. Changing indexed history clears
 displayed analytical results so you can request an updated view.
 
-## Use Python
+## Query from the command line
 
-Add the package from your checkout to your own Python project.
+Run read-only SQL with `mash query` and use the JSON result in your own tools.
+For example, to count chats by agent:
 
 ```sh
-uv add /path/to/mash/insights
+mash query --sql 'SELECT agent, count(*) AS chats FROM chats GROUP BY agent ORDER BY chats DESC'
 ```
 
-Compose a query from named measures in a script or notebook. The Mash service
-validates the request and compiles parameterized PostgreSQL SQL with SeaQuery.
+In **Explore**, run the same query, choose a chart and use **SVG** or **PNG** to
+save the chart. Results may include sensitive history. Choose what to share.
 
-```python
-from mash import insights
-
-with insights.connect() as mash:
-    query = (
-        mash.query()
-        .measure("prompts")
-        .between("2026-11-01T00:00:00Z", "2026-12-01T00:00:00Z")
-        .group_by("agent")
-        .share("percent", "prompts", scale=100)
-        .order_by("prompts", descending=True)
-    )
-    inspection = query.inspect()
-    print(inspection.query.sql)
-    activity = query.run()
-    print(activity.metadata.timing_ms)
-
-activity.to_pandas().plot.bar(x="agent", y="prompts")
-activity.save_csv("activity.csv")
-```
-
-Use `mash.builder_catalog()` for discoverable definitions, fields, units and worked
-examples. Builder methods return independent queries. Connection scope and
-query scope intersect, and dates include the start and exclude the end.
-`query.run()` returns the usual result with additional
-`metadata.timing_ms` and `metadata.advice`. Continue using `mash.sql(sql,
-params=...)` for queries written directly against the logical views.
-
-Named measures cover prompts, model usage, response characters, recorded turn
-spans, session counts, active time (`active_minutes`, the sessions' spans),
-busy time (`busy_minutes`, time within sessions when a tool call was running),
-measured tool runtimes, and shell runs by the program they ran (`shell_runs`
-and `failed_runs`, grouped by `program`). Custom aggregates, per-measure
-filters, time buckets, duration bins and arithmetic expressions support additional
-questions. Discover valid fields for the chosen row grain before composing a
-request. The [SDK reference](../insights/README.md) includes more examples.
-
-The SDK returns data, not pictures: draw a result with any library, as above
-with pandas (its plotting needs `matplotlib`). For an image file, chart the
-query in the dashboard's **Explore** and use its **SVG** or **PNG** button.
-Results and CSV files may include sensitive history. Choose what to share.
-Add the package's `dataframes` extra to use `activity.to_pandas()`.
-
-Use `mash.tables()` and `mash.describe("messages")` to discover the analytical
+Open the schema in **Explore** or use `describe_analytics` to discover the analytical
 views. They cover sources, chats, messages, turns, tool calls, working sessions,
 activity spans and their coverage, memories and evidence,
 the history of saved memory in `memory_records`, `memory_events` and
@@ -1221,14 +1022,7 @@ picture: the chart `type`, the columns for `x`, `y` and `color` (the series,
 or a heatmap's cell value), a suggested `title`, and `x_title` and `y_title`
 with units. Any renderer can draw it from the rows. Keep the rows' order,
 except that a heatmap's numeric and date axes ascend, and stack each `color`
-group from zero for `stacked_bar` and `stacked_area`. The dashboard draws the
-same hint. In Python, `r.visualization` holds it, so a notebook can draw with
-any library:
-
-```python
-v = r.visualization
-r.to_pandas().pivot(index=v.x, columns=v.color, values=v.y).plot.bar(stacked=True)
-```
+group from zero for `stacked_bar` and `stacked_area`. The dashboard draws the same hint.
 
 Agents should check truncation, missing measurements and source revisions before
 answering. A request's own `limit` is not truncation: when it leaves rows out,
@@ -1238,158 +1032,6 @@ session acquisition, preparation, provenance, execution and decoding. `total`
 also includes compilation and excludes transport. Static
 advice identifies potentially expensive operations such as exact percentiles,
 text filters and session windows. Execution timings measure the completed request.
-
-### Select history before loading it
-
-For a project or a date range, put the selection on the connection. The service
-applies it to each analytical query. The same selection applies to
-later queries, themes and clusters on that connection.
-
-```python
-from mash import insights
-
-scope = insights.AnalysisScope(
-    projects=["/path/to/your/project"],
-    start="2026-11-01T00:00:00Z",
-    end="2026-12-01T00:00:00Z",
-)
-
-with insights.connect(scope=scope, exclude_subagents=True) as mash:
-    prompts = mash.sql("""
-        SELECT c.agent, count(*) AS prompts
-        FROM messages m
-        JOIN chats c ON c.source_id = m.source_id AND c.id = m.chat_id
-        WHERE m.role = 'user'
-          AND m.origin = 'person'
-          AND nullif(coalesce(m.dialogue_text, m.content), '') IS NOT NULL
-        GROUP BY c.agent
-        ORDER BY prompts DESC
-    """)
-
-prompts.to_pandas().plot.bar(x="agent", y="prompts")
-```
-
-Use the project value recorded in `chats.project`. You can also select agents,
-source IDs, or source-qualified chat or turn IDs. Dates include the start and
-exclude the end. Messages with missing timestamps are excluded by date filters,
-and the result reports how many were excluded. Prompt counts measure recorded
-user messages containing dialogue, which can include instructions inserted by the
-agent application. `coalesce(dialogue_text, content)` selects dialogue while
-supporting older records whose dialogue projection is absent. An empty projection
-identifies an activity-only message.
-
-Scoped connections retain chats and turns that have selected messages. Their
-original start and end times remain available. Memories are included when they
-have evidence among those selected messages, and only selected evidence is
-returned. The result's provenance records the scope alongside source revisions.
-
-### Measure working sessions
-
-Use an explicit idle threshold to split a chat into periods of recorded activity.
-
-```python
-with insights.connect(scope=scope, exclude_subagents=True) as mash:
-    sessions = mash.activity_sessions(idle_minutes=30)
-
-sessions.save_csv("working-sessions.csv")
-```
-
-Show the distribution with explicit duration ranges. Normalizing each agent's
-column compares the proportion of its sessions, even when their session counts
-differ.
-
-```python
-import pandas as pd
-
-frame = sessions.to_pandas()
-ranges = pd.cut(
-    frame["elapsed_minutes"], [0, 5, 15, 30, 60, 120, 240, float("inf")], right=False
-)
-pd.crosstab(ranges, frame["agent"], normalize="columns").plot.bar(
-    xlabel="Session duration in minutes", ylabel="Share of sessions"
-)
-```
-
-A `histogram` chart hint, in **Explore** or from `query_analytics`, takes the
-raw observations and explicit `bins` edges. Its ranges include their lower edge
-and exclude their upper edge, with the last range including its upper edge.
-`overflow` adds ranges below and above the edges; without it, an observation
-outside them is refused. `normalize: "within_color"` shows each group's share.
-
-Each row contains the source, chat, session number, agent, project, machine label,
-first and last event times, message count and `elapsed_minutes`. A gap greater
-than 30 minutes begins a new session. Chats and machines are grouped separately.
-A session with one event has zero elapsed time. Missing timestamps are omitted
-and reported in warnings. At 30 minutes the sessions stored with each chat
-answer, each in the period its start falls in, whole; another idle time
-splits only the selected messages, so a date selection clips its sessions.
-
-For total chat span, subtract `chats.started_at` from `chats.updated_at`. That
-measurement includes idle time. Turn timestamps likewise describe recorded
-message boundaries. Their duration can include pauses, and `turns.closed` means
-that a following turn established a boundary. Tool runtimes require explicit
-execution measurements from the originating agent.
-
-`messages.context_parent` exposes native branch ancestry by message ID within
-the same source and chat: null means linear continuation, an empty string
-means an explicit root, and a nonempty value names the parent. Compare that
-parent with preceding messages to detect a rewind; an assistant beginning a
-turn alone does not establish one.
-
-`messages.turn_id` deliberately describes semantic turns. Empty dialogue
-projections (often tool traffic) and injected instruction records have no
-turn ID. To associate such activity with prior dialogue, follow its explicit
-parent, or the preceding ordinal for a linear message, until reaching a
-message with a turn ID. Stop at an explicit root, a missing parent or a repeated
-ID. Activity before any semantic
-prompt may remain unassigned. This preserves turn identities and distinguishes
-a branch change from an assistant continuing work without visible text.
-
-### Show shares and rankings
-
-Use the prompting query above to show each agent's share. Each row represents
-one category, and its numeric value determines the share.
-
-```python
-counts = prompts.to_pandas().set_index("agent")["prompts"]
-counts.plot.pie(title="My recorded prompts by agent")
-counts.plot.barh()
-```
-
-The `pie` and `donut` chart hints draw the same shares; their values must be
-finite, nonnegative and have a positive total, one row per category. A
-horizontal `bar` hint uses a numeric x and a category or date y.
-
-### Count prompts and automated messages
-
-A prompt is a dated user message with dialogue that you wrote. Agents also
-store their own text on your side of a chat: hook output, task notifications,
-messages from other sessions or from the agent that started a subagent,
-scripted and scheduled prompts, and markers such as “[Request interrupted by
-user]”. The `prompts` measure leaves those out and the `automated_messages`
-measure counts them, so the two together cover every dated user message with
-dialogue. Themes and other text selections leave automated messages out too,
-and report how many they left out.
-
-The `origin` field of `messages` says who put each message into the chat:
-`person`, or for user messages an agent or program wrote, `harness`,
-`notification`, `agent`, `program` or `schedule`. Group by it to see where your
-user messages come from:
-
-```python
-with insights.connect(scope=scope) as mash:
-    origins = mash.sql("""
-        SELECT origin, count(*) AS messages
-        FROM messages
-        WHERE role = 'user' AND has_dialogue
-        GROUP BY origin
-        ORDER BY messages DESC
-    """)
-    split = mash.query().measure("prompts", "automated_messages").group_by("agent").run()
-```
-
-History indexed before Mash recorded origins counts as `person` until the first
-`mash index` after the upgrade has read it again.
 
 ### Tell chats you opened from headless runs
 
@@ -1407,14 +1049,11 @@ through the same SDK front end as scripts, so for Claude Code the first
 prompt's own record decides; an SDK chat whose first prompt says neither
 stays `unknown`. Other agents record no start and read `unknown`.
 
-```python
-with insights.connect(scope=scope) as mash:
-    starts = mash.sql("""
-        SELECT agent, started, started_via, count(*) AS chats
-        FROM chats
-        GROUP BY agent, started, started_via
-        ORDER BY chats DESC
-    """)
+```sql
+SELECT agent, started, started_via, count(*) AS chats
+FROM chats
+GROUP BY agent, started, started_via
+ORDER BY chats DESC
 ```
 
 Your month counts headless chats and places them in topics, but leaves their
@@ -1431,29 +1070,28 @@ their kind, so Mash names them `commandExecution`, `fileChange`, `webSearch`
 and `imageGeneration`. Codex chats indexed before Mash recorded those names
 read without one until the first `mash index` after the upgrade.
 
-```python
-with insights.connect(scope=scope, exclude_subagents=True) as mash:
-    tools = mash.sql("""
-        SELECT coalesce(tool_name, tool_kind, 'Unknown tool') AS tool,
-               count(*) AS activities,
-               count(duration_ms) AS measured,
-               (avg(duration_ms) / 1000.0)::DOUBLE PRECISION AS average_seconds
-        FROM tool_calls
-        GROUP BY tool
-        ORDER BY average_seconds DESC NULLS LAST
-    """)
-    models = mash.sql("""
-        SELECT coalesce(model_id, 'Unknown model') AS model,
-               count(*) AS messages
-        FROM messages
-        WHERE role = 'assistant'
-          AND has_dialogue
-        GROUP BY model_id
-        ORDER BY messages DESC
-    """)
+Tools with recorded durations:
 
-tools.save_csv("tool-runtimes.csv")
-models.to_pandas().plot.barh(x="model", y="messages")
+```sql
+SELECT coalesce(tool_name, tool_kind, 'Unknown tool') AS tool,
+       count(*) AS activities,
+       count(duration_ms) AS measured,
+       (avg(duration_ms) / 1000.0)::DOUBLE PRECISION AS average_seconds
+FROM tool_calls
+GROUP BY tool
+ORDER BY average_seconds DESC NULLS LAST
+```
+
+Response model counts:
+
+```sql
+SELECT coalesce(model_id, 'Unknown model') AS model,
+       count(*) AS messages
+FROM messages
+WHERE role = 'assistant'
+  AND has_dialogue
+GROUP BY model_id
+ORDER BY messages DESC
 ```
 
 `model_id` identifies the recorded response model. `requested_model_id` preserves
@@ -1518,13 +1156,3 @@ distinguish stored annotation claims from the original dialogue.
 An agent can read [your month](#your-month), its facts and Mashy's writeup,
 with `analyze_history` (`action: "reflection"`); Mashy writes it in the
 dashboard.
-
-## Remove a local runtime
-
-```sh
-uv tool uninstall mash-insights
-```
-
-Remove `[analytics].executable` from your configuration as well, so Mash uses
-the service's runtime again. Your indexed conversations and the reports saved
-on the service are unaffected.

@@ -121,13 +121,6 @@ async fn serve(
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
         waiters: Arc::new(tokio::sync::Semaphore::new(admission::MAX_WAITERS)),
         presence: presence::Presence::default(),
-        insights: match config.insights_url()? {
-            Some(url) => Some(Arc::new(insights::Runtime::new(
-                url,
-                config.insights_token()?,
-            )?)),
-            None => None,
-        },
         insights_capacity: insights::capacity(),
         insights_reports: config
             .insights_reports_dir()?

@@ -182,12 +182,8 @@ first start: do not pass `--runtime` to an existing service, and never move
 or delete `~/.mash/service` to change it, because the history lives there or
 in the container volumes its credentials belong to.
 
-Without containers, themes, clusters, the project timeline and chart export
-need the Insights runtime, which only `mash insights install` installs
-(about 230 MB on Linux and 170 MB on macOS to download, about 0.7 GB on Linux and
-0.5 GB on macOS on disk). `mash init --yes` never installs it. Search, transcripts, usage
-charts and SQL work without it, so leave it out unless the person asks for
-those features, and ask before that download.
+Insights runs in the Mash service and is available after setup.
+
 If `mash init` answers `No Mash service is set up`, the installed release is
 an earlier one: run `mash services start`, then `mash init` again. If
 `mash services start` is not a command of the installed release either, follow

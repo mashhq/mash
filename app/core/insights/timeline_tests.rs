@@ -256,30 +256,3 @@ fn analytics_requests_carry_the_zone_their_days_are_counted_in() {
         assert!(!written.as_object().unwrap().contains_key("time_zone"));
     }
 }
-
-#[cfg(unix)]
-#[tokio::test]
-async fn analytics_project_timeline_process_preserves_payload() {
-    use std::os::unix::fs::PermissionsExt;
-    let directory = tempfile::tempdir().unwrap();
-    let executable = directory.path().join("engine");
-    let wire = result();
-    let output = json!({"ok":true, "result":wire});
-    let script = format!("#!/bin/sh\ncat >/dev/null\ncat <<'RESULT'\n{output}\nRESULT\n");
-    std::fs::write(&executable, script).unwrap();
-    std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let parsed: analysis::Result = super::runtime::invoke(
-        &super::tests::local_runtime(directory.path(), &executable),
-        super::types::ProcessRequest::ReportInspect {
-            request: super::reports::Action::List,
-        },
-        1000,
-    )
-    .await
-    .unwrap();
-    parsed.validate_timeline().unwrap();
-    assert_eq!(
-        serde_json::to_value(parsed).unwrap()["phases"],
-        wire["phases"]
-    );
-}

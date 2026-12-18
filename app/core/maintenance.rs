@@ -1,5 +1,4 @@
 //! Explicit model installation and canonical service forgetting.
-use super::insights::forget::Forgot;
 use super::models::{ForgetResponse, ModelsInstallResponse};
 use super::required_shared;
 use crate::AppError;
@@ -20,12 +19,6 @@ pub(super) async fn forget(
         &shared::protocol::Forget { id, node_id: None },
     )
     .await?;
-    // The server removes its own runtime's reflection copies; a local runtime
-    // keeps its copies here. The forget has committed either way, and a copy
-    // left behind is still deleted when its period is next read.
-    if result.forgotten {
-        forget_reflections(configuration, Forgot::Chat(&result.id)).await;
-    }
     forget_usage(configuration, result.id.clone(), false).await;
     Ok(result)
 }
@@ -42,21 +35,9 @@ pub(super) async fn mutate_record(
         super::session_evidence::mutate(configuration, request).await?
     };
     if matches!(request.change, crate::records::Change::Forget { .. }) {
-        // As for a chat: the months written with the record, and every kept
-        // copy of a month's facts, which may show its statement.
-        forget_reflections(configuration, Forgot::Record(&receipt.record_id)).await;
         forget_usage(configuration, receipt.record_id.clone(), true).await;
     }
     Ok(receipt)
-}
-
-async fn forget_reflections(configuration: &ResolvedConfig, forgot: Forgot<'_>) {
-    if let Err(error) = super::insights::forget::local(configuration, forgot).await {
-        tracing::warn!(
-            error = %error.error.message,
-            "the local Insights runtime did not remove its reflection copies"
-        );
-    }
 }
 
 /// Delete the calls in this machine's usage log that name the forgotten chat

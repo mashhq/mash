@@ -3,7 +3,7 @@ use super::*;
 
 #[tokio::test]
 async fn insights_retired_topic_models_refuse_current_and_previous_clients_without_python() {
-    let server = serve(app(None), Probe::default()).await;
+    let server = serve(app(), Probe::default()).await;
     for protocol in [
         mash_model::service_protocol::PROTOCOL,
         mash_model::service_protocol::OLDEST_CLIENT,

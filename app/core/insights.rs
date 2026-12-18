@@ -20,7 +20,6 @@ pub mod document_sections;
 mod document_sections_tests;
 pub mod documents;
 pub mod embeddings;
-pub mod forget;
 pub mod reflection;
 #[cfg(test)]
 #[path = "insights/reflection_tests.rs"]

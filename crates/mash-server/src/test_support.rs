@@ -155,7 +155,6 @@ impl Service {
             uploads: mutations.clone(),
             waiters: waiters.clone(),
             presence: presence::Presence::default(),
-            insights: None,
             insights_reports: None,
             insights_capacity: crate::insights::capacity(),
             usage: crate::usage::Recorder::start(

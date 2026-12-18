@@ -92,7 +92,7 @@ async fn reflection_late_paid_response_cannot_restore_forgotten_score_input() {
     }
     fixture.seed(&kept).await;
     let root = tempfile::tempdir().unwrap();
-    let mut app = crate::insights::http_tests::app(None);
+    let mut app = crate::insights::http_tests::app();
     app.store = fixture.store.clone();
     app.insights_reports = Some(Arc::new(root.path().to_path_buf()));
     app.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(

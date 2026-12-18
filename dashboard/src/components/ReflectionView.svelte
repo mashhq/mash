@@ -1,13 +1,10 @@
 <script lang="ts">
-import ChartBarIcon from "phosphor-svelte/lib/ChartBarIcon";
-import Icon from "$lib/components/Icon.svelte";
 import type { Reflection } from "../lib/api";
 import { topicsOf } from "../lib/reflection";
 import { monthSources } from "../lib/reflectionCharts";
-import { contextFacts, type Facts } from "../lib/reflectionFacts";
+import { contextFacts } from "../lib/reflectionFacts";
 import type { Period } from "../lib/reflectionPeriod";
 import { sectionIcons } from "../lib/reflectionTints";
-import CommandCopy from "./CommandCopy.svelte";
 import ReflectionActivity from "./ReflectionActivity.svelte";
 import ReflectionAutomations from "./ReflectionAutomations.svelte";
 import ReflectionFooter from "./ReflectionFooter.svelte";
@@ -27,8 +24,7 @@ import ReflectionWrite from "./ReflectionWrite.svelte";
 import TopicTile from "./TopicTile.svelte";
 
 // "Your month" as it is drawn: the period, the written part or how its
-// writing stands, and the facts Mash counts. Without the Insights runtime only the
-// facts SQL can count are shown, with how to install it. On a phone the
+// writing stands, and the facts Mash counts. On a phone the
 // sections are one column, in reading order: what the month went to, what
 // it prioritized, where you work well and your habits by project, then
 // what the month settled in memory, friction and fixes, what you keep asking
@@ -41,8 +37,6 @@ let {
   period,
   choices,
   reflection,
-  facts = null,
-  runtimeMissing = "",
   mashy,
   refused = "",
   refreshing = false,
@@ -54,10 +48,6 @@ let {
   period: Period;
   choices: readonly Period[];
   reflection: Reflection | null;
-  /** The facts counted without the runtime, when `reflection` is null. */
-  facts?: Facts | null;
-  /** Why there is no reflection: the server's word that the runtime is missing. */
-  runtimeMissing?: string;
   /** Whether Mashy is set up and on. */
   mashy: boolean;
   /** Why the server would not start writing, when it would not. */
@@ -70,7 +60,7 @@ let {
   onrefresh: () => void;
 } = $props();
 const writeup = $derived(reflection?.writeup ?? null);
-const shown = $derived(reflection ? contextFacts(reflection.context) : facts);
+const shown = $derived(reflection ? contextFacts(reflection.context) : null);
 const topics = $derived(reflection && writeup ? topicsOf(reflection.context, writeup) : null);
 const sources = $derived(monthSources(reflection?.context ?? null));
 // Memory the month saved, replaced or withdrew; a month with none has no section.
@@ -131,14 +121,7 @@ const sections = $derived(
   {#if writeup && sections.length > 2}<ReflectionIndex {sections} />{/if}
   <div class="m-cols">
     <div class="m-col">
-      {#if runtimeMissing}
-        <section class="card runtime" style:order="1" aria-labelledby="reflection-runtime">
-          <h2 id="reflection-runtime"><Icon icon={ChartBarIcon} size={18} />Install Insights to reflect on your month</h2>
-          <p>{runtimeMissing}</p>
-          <p>The numbers below need only Mash. What you worked on, where you work well and what to try next are read by the Insights runtime. Run this on the computer that runs the Mash service:</p>
-          <CommandCopy text="mash insights install" />
-        </section>
-      {:else if writeup}
+      {#if writeup}
         <section class="card hero" style:order="1" aria-labelledby="reflection-headline"><h2 id="reflection-headline">{writeup.headline}</h2><p>{writeup.summary}</p></section>
       {/if}
       {#if reflection && (reflection.state !== "current" || !writeup)}
@@ -193,10 +176,7 @@ const sections = $derived(
   /* A section the index scrolls to stops below the sticky top bar. */
   .month :global(section) { scroll-margin-top: 68px; }
   .hero h2 { margin: 0 0 8px; font-size: 26px; line-height: 1.2; letter-spacing: -0.03em; color: var(--text-strong); text-wrap: balance; }
-  .hero p, .runtime p, .pattern p { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
-  .runtime { display: grid; gap: 10px; }
-  .runtime h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 17px; color: var(--text-strong); }
-  .runtime p { font-size: 13.5px; }
+  .hero p, .pattern p { margin: 0; color: var(--text-muted); font-size: 15px; line-height: 1.6; }
   .pattern { display: grid; gap: 12px; }
   .pattern h2 { margin: 0; }
   .pattern p { display: flex; align-items: center; gap: 12px; color: var(--text-body); }

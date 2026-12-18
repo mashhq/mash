@@ -37,8 +37,7 @@ What the service needs depends on the computer:
   asks; Mash does not do this step for you.
 
 On macOS, Mash supports Apple silicon only. No release is built for Intel
-Macs, and on one `mash init`, `mash services start` and
-`mash insights install` stop and say so, whichever runtime you name.
+Macs. On Intel, `mash init` and `mash services start` refuse every runtime.
 
 The service without containers has been run end to end on Linux x86-64 and
 on an Apple-silicon Mac, and not yet on Linux arm64. The container service
@@ -60,12 +59,7 @@ changing anything and says how to install one. The installer's `--dashboard`
 and `--setup` options start the service for you too.
 [Run the Mash service](local-search.md)
 
-Without containers, the terminal wizard then asks once whether to install the
-[Insights runtime](insights.md#install-the-runtime), which themes, clusters,
-the project timeline and chart export need; everything else works without
-it, and `mash insights install` installs it later. `mash init --yes` and the
-dashboard never install it. A service in containers starts without it too;
-`mash insights install` turns it on there.
+Insights is built into the Mash service. [Open Insights](insights.md) in the dashboard after setup.
 
 To set up in your browser instead, start the service by itself with
 `mash services start`, then [open the dashboard](#set-up-in-your-browser):

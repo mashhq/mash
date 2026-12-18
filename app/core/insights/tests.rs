@@ -151,28 +151,6 @@ async fn analytics_embeddings_missing_assets_do_not_install() {
 }
 
 #[test]
-fn analytics_reports_are_namespaced_by_full_configuration_path_and_service() {
-    let root = tempfile::tempdir().unwrap();
-    let root_path = root.path().canonicalize().unwrap();
-    let path = root_path.join("node.toml");
-    std::fs::write(&path, "version=1\nproviders={}\n[server]\napi_url=\"http://127.0.0.1:8787\"\ngroup_id=\"personal\"\nnode_id=\"desktop\"\ntoken_env=\"MASH_TEST_API_TOKEN\"\n").unwrap();
-    let mut configuration = crate::config::load(Some(&path)).unwrap();
-    let first = reports::directory(&configuration);
-    assert_eq!(
-        first.parent().unwrap(),
-        root_path.join("node.toml.insights-reports")
-    );
-    configuration.path = root_path.join("node.config");
-    assert_ne!(first, reports::directory(&configuration));
-    configuration.path = path;
-    configuration.shared.as_mut().unwrap().group_id = "work".into();
-    assert_ne!(first, reports::directory(&configuration));
-    configuration.shared.as_mut().unwrap().group_id = "personal".into();
-    configuration.shared.as_mut().unwrap().api_url = "http://127.0.0.1:8788".into();
-    assert_ne!(first, reports::directory(&configuration));
-}
-
-#[test]
 fn analytics_query_preserves_machine_selection_and_rejects_invalid_limits() {
     let mut query: Query =
         serde_json::from_str(r#"{"sql":"SELECT 1","nodes":["desktop"]}"#).unwrap();
@@ -193,60 +171,4 @@ fn analytics_query_preserves_machine_selection_and_rejects_invalid_limits() {
         })
         .is_err()
     );
-}
-
-/// A configuration whose runtime is the local `executable`.
-pub(super) fn local_runtime(
-    directory: &std::path::Path,
-    executable: &std::path::Path,
-) -> crate::config::ResolvedConfig {
-    let path = directory.join("node.toml");
-    std::fs::write(
-        &path,
-        format!(
-            "version=1\nproviders={{}}\n[analytics]\nexecutable='{}'\n",
-            executable.display()
-        ),
-    )
-    .unwrap();
-    crate::config::load(Some(&path)).unwrap()
-}
-
-#[tokio::test]
-async fn analytics_unavailable_runtime_is_explicit() {
-    let directory = tempfile::tempdir().unwrap();
-    let result = runtime::invoke::<Schema>(
-        &local_runtime(directory.path(), &directory.path().join("missing")),
-        types::ProcessRequest::ReportInspect {
-            request: reports::Action::List,
-        },
-        1,
-    )
-    .await
-    .unwrap_err();
-    assert!(result.error.message.contains("[analytics].executable"));
-}
-
-#[cfg(unix)]
-#[tokio::test]
-async fn analytics_runtime_validates_process_success_marker() {
-    use std::os::unix::fs::PermissionsExt;
-    let directory = tempfile::tempdir().unwrap();
-    let executable = directory.path().join("engine");
-    for (marker, valid) in [("true", true), ("false", false)] {
-        let script = format!(
-            "#!/bin/sh\ncat >/dev/null\nprintf '%s' '{{\"ok\":{marker},\"result\":{{\"format_version\":1,\"tables\":[]}}}}'\n"
-        );
-        std::fs::write(&executable, script).unwrap();
-        std::fs::set_permissions(&executable, std::fs::Permissions::from_mode(0o700)).unwrap();
-        let result = runtime::invoke::<Schema>(
-            &local_runtime(directory.path(), &executable),
-            types::ProcessRequest::ReportInspect {
-                request: reports::Action::List,
-            },
-            1000,
-        )
-        .await;
-        assert_eq!(result.is_ok(), valid);
-    }
 }

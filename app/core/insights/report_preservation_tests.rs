@@ -7,11 +7,11 @@ fn analytics_legacy_python_topic_reports_preserve_identity_and_applied_labels() 
     for (algorithm, raw) in [
         (
             "nmf",
-            include_str!("../../../insights/tests/fixtures/legacy_python_nmf_report.json"),
+            include_str!("../../../fixtures/insights/legacy_python_nmf_report.json"),
         ),
         (
             "lda",
-            include_str!("../../../insights/tests/fixtures/legacy_python_lda_report.json"),
+            include_str!("../../../fixtures/insights/legacy_python_lda_report.json"),
         ),
     ] {
         let original: Value = serde_json::from_str(raw).unwrap();

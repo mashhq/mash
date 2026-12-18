@@ -51,14 +51,11 @@ Some upgrades also change how Mash reads your agents' history, and the first
 
 3. Back up PostgreSQL and the Mash service-state volume. Preserve the client
    configuration, credentials and pending-upload state.
-4. Replace the Compose server binary and start the updated stack. Run these
-   commands from `deployment/compose` after copying the intended Linux binary
-   into `bin/mash-server`.
-
-   ```sh
-   docker compose up --build --wait
-   docker compose ps
-   ```
+4. Upgrade the service in its existing installation directory. If this upgrade
+   removes the separate Insights runtime, follow the
+   [report storage handoff](#move-from-the-separate-insights-runtime) before
+   starting the new service. For a Compose source build, use the
+   [Compose upgrade procedure](../deployment/compose/README.md#preserve-saved-reports-during-an-upgrade).
 
 5. [Update each client](#install-the-new-version), then check the service and
    refresh native history.
@@ -74,6 +71,25 @@ Some upgrades also change how Mash reads your agents' history, and the first
 Service startup applies supported PostgreSQL migrations under database locking.
 Readiness and diagnostic requests inspect the schema without migrating it.
 Search data is reused when its recipe and canonical inputs remain compatible.
+
+### Move from the separate Insights runtime
+
+Insights runs in the Mash server after the upgrade. Upgrade a local
+installation with `mash services start`. For a Compose release bundle, unpack
+it in the existing bundle directory and run `./install.sh`. The upgrade stops
+the old Insights writer and keeps the reports and paid results in their
+existing service storage. Keep your backups until you have opened a saved
+report on the upgraded service.
+
+If you maintain your own server configuration, remove the old
+`insights_url_env` and `insights_token_env` entries. Keep
+`insights_reports_dir` pointing to the existing reports directory. For Compose,
+follow the [saved report upgrade instructions](../deployment/compose/README.md#preserve-saved-reports-during-an-upgrade).
+
+If you configured a separate local executable, remove `executable` from the
+`[analytics]` section of your node configuration. Keep a backup of any local
+reports beside that configuration. The service uses its own saved reports.
+Scripts that used the Python SDK can submit SQL through [mash query](insights.md#query-from-the-command-line).
 
 ### The desktop app updates itself
 
@@ -265,8 +281,7 @@ For a service that `mash services start` set up, upgrade the `mash` command and 
 credentials and history. It keeps the service's runtime too: a service in
 containers stays in containers, and one without stays without. For a service
 without containers, the same start downloads any newer PostgreSQL or Qdrant
-build the release pins and rebuilds an installed
-[Insights runtime](insights.md#install-the-runtime) for the release. When
+build the release pins. When
 the release pins a newer PostgreSQL major version, that start also
 [upgrades the history database](#postgresql-major-upgrades) in place.
 
@@ -623,11 +638,6 @@ started the service or indexed on this computer:
    mash search 'a word you remember' --intent exact-mention
    ```
 
-6. If you use themes, clusters, the project timeline or chart export, run
-   `mash insights install`: the container service included the Insights
-   runtime, and a service without containers has it only once installed.
-   Reports saved on the container service do not cross.
-
 The 0.4 containers and volumes are untouched. To go back, stop the new
 service, move its directory aside and the old one back, and run
 `mash services start`. When you no longer want them, remove the containers by
@@ -745,38 +755,6 @@ The converter reads the index 0.3.0 through 0.3.3 wrote (schema 71). For an
 older release, upgrade to 0.3.3 and run `mash index` once first.
 
 ## Other changes you may meet
-
-### Upgrade the Insights runtime
-
-If you installed the optional Python runtime under its earlier `mashlytics`
-name, install its replacement from your updated Mash source checkout.
-
-```sh
-just analytics-install
-uv tool uninstall mashlytics
-```
-
-Mash now uses the Mash service's Insights runtime, once
-[installed](insights.md#where-insights-runs), unless your node configuration
-names a local one. Reports you saved with a local runtime
-stay in files beside your configuration; keep `[analytics].executable` set to
-go on using them, since the service keeps its own reports.
-
-If your node configuration sets `[analytics].executable`, update it to the
-`mash-insights` executable shown by `uv tool dir --bin`. Restart the dashboard
-and connected agents to use the new runtime. Your saved report definitions
-remain in the same location.
-
-For Python projects, replace the dependency and import.
-
-```sh
-uv remove mashlytics
-uv add /path/to/mash/insights
-```
-
-Use `from mash import insights` and `insights.connect()` in your scripts.
-See the [Insights guide](insights.md#use-python) for a complete example.
-
 
 ### Qdrant upgrades
 

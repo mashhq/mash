@@ -21,7 +21,7 @@ async fn native_categories_and_saved_refresh_use_canonical_history_for_both_clie
     let fixture = crate::test_support::Service::start(directory.path()).await;
     fixture.seed(&sections::chat()).await;
     let root = tempfile::tempdir().unwrap();
-    let mut application = app(None);
+    let mut application = app();
     application.store = fixture.store.clone();
     application.insights_reports = Some(Arc::new(root.path().to_path_buf()));
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(

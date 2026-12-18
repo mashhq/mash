@@ -39,7 +39,7 @@ async fn forget_race(action: &str) {
     eprintln!("Prepare race: seed canonical chat");
     fixture.seed(&chat()).await;
     let pause = Arc::new(PreparePause::default());
-    let mut application = app(None);
+    let mut application = app();
     application.store = fixture.store.clone();
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
         blake3::hash(b"fixture-token"),
@@ -159,7 +159,7 @@ async fn stored_topics_http_final_read_refuses_a_forget_after_shaping() {
         .unwrap();
     assert_eq!(before["members"].as_array().unwrap().len(), 1);
     let pause = Arc::new(PreparePause::default());
-    let mut application = app(None);
+    let mut application = app();
     application.store = fixture.store.clone();
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
         blake3::hash(b"fixture-token"),

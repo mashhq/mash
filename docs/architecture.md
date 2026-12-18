@@ -41,6 +41,6 @@ Read [how to connect machines](shared-index.md) and
 
 Insights queries versioned logical views of the PostgreSQL history.
 The server applies machine authorization and masking before returning data.
-The dashboard and Python SDK use the same analytical contract, including
+The dashboard, CLI and agent tools use the same analytical contract, including
 source identities, revisions and coverage. Saved reports are tied to the
 history they analyzed.

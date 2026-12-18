@@ -32,14 +32,9 @@ Qdrant builds downloaded by this command alone, and the `mash-server` beside
 `mash __service-owner DIRECTORY`, which is not part of the command line.
 On Windows it runs through Docker or Podman Compose from the files built into
 the executable, as it does on Linux and Apple-silicon macOS when a container
-runtime is named. Intel macOS is not supported: there the start, and
-`insights install`, are refused for every runtime. The runtime is saved as `MASH_RUNTIME` and never changed or
+runtime is named. Intel macOS is not supported. The runtime is saved as `MASH_RUNTIME` and never changed or
 mixed: history moves between runtimes only by `export` and `import`) with its
-matching `services stop` (stops it; never deletes data), `insights install`
-(the one command that first installs the Mash Insights runtime into a native
-service: Mash's own pinned `uv`, a uv-managed Python and the locked packages,
-built from the package embedded in `mash`; a container service already
-includes it) with its matching `insights uninstall` (saved reports stay),
+matching `services stop` (stops it; never deletes data),
 `uninstall` (a plan unless `--yes`: removes Mash's
 services, agent connections, index, models and configuration, never the executable,
 the agents' own histories or files in `~/.mash` it did not create), `mcp`, and `dash`
@@ -234,30 +229,13 @@ this to another agent.
   on a period; measures, SQL, themes, clusters and saved reports are the
   evidence behind it (the tabs after it in the dashboard), and agents keep the
   question-answering tools (`/mash:analyze`, `query_analytics`).
-  The Insights migration (`mash-477u`) moves its implementation into the Rust
-  service and removes both its Python runtime and its Python SDK. Do not keep
-  `from mash import insights` as another client API. The independent history
-  exporter SDK stays. Preserve the underlying analytical behavior and migrate
-  saved reports and paid work. The Python runtime rules below describe the
-  current implementation and apply only until that cutover.
-  Mash Insights uses PostgreSQL analytical queries and the Python SDK in
-  `insights/`, installed as `mash-insights` and imported with `from mash import insights`.
-  PostgreSQL analytical queries execute through the service over versioned
-  logical views. The Python SDK and numerical analysis obtain bounded results
-  and canonical selections from that service. Keep masking and schema validation
-  at the service boundary. Results are data with a renderer-neutral chart hint
-  (`ChartSpec`, `visualization`) that each surface draws itself; the runtime
-  checks the hint against the rows and never draws, renders or exports images.
-  The numerical runtime ships in the Compose stack as
-  the `insights` container, reached only through `mash-server`'s authenticated
-  `/v1/analytics/runtime` route, which handles `chart` and analysis `prepare`
-  in Rust without Python and forwards other operations unchanged, once, with
-  the name of the group's
-  saved-report directory. A node that sets
-  `[analytics].executable` runs a local runtime instead. The runtime
-  authenticates nobody: keep it on the internal network and never publish its
-  port. Keep provider files and ingestion checkpoints outside
-  the analytical contract. Remove DuckDB and full-history JSON snapshot loading.
+  Insights runs in the Rust service. The independent history exporter SDK
+  stays separate. Preserve analytical behavior, saved reports and paid work.
+  The authenticated `/v1/analytics/runtime` route serves analysis and report
+  operations in the Mash server. The server checks chart hints (`ChartSpec`,
+  `visualization`) against their rows and each surface draws the result itself.
+  Keep masking and schema validation at the service boundary and keep provider
+  files and ingestion checkpoints outside the analytical contract.
   Logical views evolve independently of physical tables.
   Queries are parameterized and read-only, with bounded execution and output;
   enforce group scope and restricted database privileges independently of query
@@ -288,9 +266,7 @@ this to another agent.
   shares and checks every citation. Only explicit actions persist (Save
   memory, Draft skill, an AGENTS.md change the person's agent applies); the
   dashboard never writes files. Build the reflection's facts and checks in
-  the Python runtime; it may require `mash insights install`, and without the
-  runtime the page shows its facts and the install step. Never score, rank or
-  compare people.
+  the Mash server. Never score, rank or compare people.
 - CLI and MCP call the typed application core, which accesses the authenticated
   service. `mash mcp` is a thin front that holds the agent's stdio session
   and forwards MCP to the installed `mash` in the internal `__mcp-back-end`
@@ -327,22 +303,14 @@ this to another agent.
   collection shared by configuration, routing, watching, and ingestion. Do not
   add provider traits, registries, plugin systems, or guessed format aliases.
 - Never download models outside the explicit `models install` command.
-- The native service never uses or touches a PostgreSQL, Qdrant, Python or
-  `uv` already on the machine, and nothing but `services start`, `init` and
-  `insights install` downloads its programs. Its owner restarts a program only
+- The native service never uses or touches a PostgreSQL or Qdrant already on
+  the machine. Only `services start` and `init` download its programs. Its owner restarts a program only
   because it exited, with a capped pause and a crash-loop limit, never for
   being slow; the server starts last and stops first. Children are an enum
   with a concrete launch each (`crates/mash-host/src/native/children.rs`); do not add
   a service framework, and keep the container and native descriptions of the
   server's settings in step (a test compares them). Check it with
   `just native-check`.
-- The Insights runtime on a loopback port authenticates with
-  `MASH_INSIGHTS_TOKEN`, which only it and the Mash server are given; the
-  Compose stack's runtime, reachable only by the server, has none.
-  `init --yes` and the dashboard never install the runtime. The package
-  embedded for `insights install` is the explicit list in
-  `crates/mash-host/src/native/insights/source.rs`: add a file there when adding one
-  under `insights/src` (a test fails otherwise).
 - Install service dependencies through the explicit Compose workflow: `mash
   start` on the person's own computer, or `deployment/compose` on a server.
   Nothing else downloads or starts the service's containers. Qdrant image

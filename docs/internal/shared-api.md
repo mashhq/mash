@@ -336,9 +336,9 @@ derived fields, the NUL warning) are planned with hash joins: their scoped
 chats are estimated at a few rows, and a nested loop then compared every
 candidate message with every chat, an undated count of 20 ms taking 2.9 s.
 
-Results include selected source identities, revisions and coverage. The Python
-SDK requests bounded canonical datasets for numerical work and rendering.
-Its public contract is maintained in [insights/README.md](../../insights/README.md).
+Results include selected source identities, revisions and coverage. The Mash
+server performs numerical work under the authenticated analysis route. Each
+client renders the chart hint returned with the rows.
 
 ## Annotation
 

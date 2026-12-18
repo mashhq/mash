@@ -13,7 +13,7 @@
 # Everything happens in a throwaway home under WORK_DIRECTORY (default: a
 # new temporary directory), with MASH_SERVICE_SUPERVISOR=none, so nothing is
 # registered with this user's service manager and the real ~/.mash is not
-# touched. It downloads about 140 MB on Linux for the service and about
+# touched. It downloads about 140 MB on Linux for the service.
 # Insights is built into the server; no Python or uv is installed.
 set -euo pipefail
 

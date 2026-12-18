@@ -72,7 +72,7 @@ fn reflection_service_identity_matches_released_json_memory_term() {
 }
 #[tokio::test]
 async fn reflection_service_refuses_other_machine_before_creating_group_storage() {
-    let app = crate::insights::http_tests::app(None);
+    let app = crate::insights::http_tests::app();
     let identity = app.nodes.current().tokens.values().next().unwrap().clone();
     let root = tempfile::tempdir().unwrap();
     let signal = Arc::new(AtomicBool::new(false));
@@ -99,7 +99,7 @@ async fn reflection_service_refuses_other_machine_before_creating_group_storage(
 }
 #[tokio::test]
 async fn reflection_service_transport_deadline_precedes_storage_or_database_work() {
-    let app = crate::insights::http_tests::app(None);
+    let app = crate::insights::http_tests::app();
     let identity = app.nodes.current().tokens.values().next().unwrap().clone();
     let root = tempfile::tempdir().unwrap();
     let signal = Arc::new(AtomicBool::new(false));
@@ -126,7 +126,7 @@ async fn reflection_service_transport_deadline_precedes_storage_or_database_work
 
 #[tokio::test]
 async fn reflection_service_identity_propagates_stopped_work_instead_of_a_cache_miss() {
-    let app = crate::insights::http_tests::app(None);
+    let app = crate::insights::http_tests::app();
     let identity = app.nodes.current().tokens.values().next().unwrap().clone();
     let signal = Arc::new(AtomicBool::new(false));
     let state = state::State::open(

@@ -9,7 +9,7 @@ fn read() -> Value {
 
 #[tokio::test]
 async fn native_document_read_needs_configured_storage_without_requiring_python() {
-    let server = serve(app(None), Probe::default()).await;
+    let server = serve(app(), Probe::default()).await;
     for protocol in protocols() {
         let response = post(&server, "fixture-token", protocol, read()).await;
         assert_eq!(
@@ -29,7 +29,7 @@ async fn native_document_read_needs_configured_storage_without_requiring_python(
 #[tokio::test]
 async fn native_document_read_refuses_other_machine_before_creating_group_storage() {
     let root = tempfile::tempdir().unwrap();
-    let mut application = app(None);
+    let mut application = app();
     application.insights_reports = Some(Arc::new(root.path().to_path_buf()));
     let server = serve(application, Probe::default()).await;
     for protocol in protocols() {

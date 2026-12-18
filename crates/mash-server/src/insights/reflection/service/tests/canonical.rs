@@ -10,7 +10,7 @@ async fn reflection_service_measures_canonical_rows_and_refuses_uploaded_text() 
     let directory = tempfile::tempdir().unwrap();
     let fixture = crate::test_support::Service::start(directory.path()).await;
     fixture.seed(&chat()).await;
-    let mut app = crate::insights::http_tests::app(None);
+    let mut app = crate::insights::http_tests::app();
     app.store = fixture.store.clone();
     app.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
         blake3::hash(b"fixture-token"),

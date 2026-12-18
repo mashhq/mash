@@ -285,23 +285,20 @@ tools/native-service-check.sh MASH_BINARY [HISTORY_DIRECTORY|-] [WORK_DIRECTORY]
 It works in a throwaway home under the work directory, with a bare
 environment and `MASH_SERVICE_SUPERVISOR=none`, so it registers nothing with
 the user's service manager and never touches the real `~/.mash`. Every run
-downloads about 140 MB for the service and about 230 MB for the Insights
-runtime on Linux, so it is not part of CI or `just validate-dev`. To index
+downloads about 140 MB for the service on Linux, so it is not part of CI or `just validate-dev`. To index
 other chats, name one Claude Code project folder as the history, which is
 copied and never changed, and set `MASH_CHECK_QUERY` and `MASH_CHECK_TITLE`
 to a search and the chat title it must find.
 
 In order it checks: a first start (download, database creation, the server
 answering); that another `--runtime` is refused; `init`, index, search and
-`list-chats`; `mash query`; that a request needing the Insights runtime says
-how to install it; `mash insights install`, a chart through the server, and
-that the runtime's own port refuses a request without the server's token;
+`list-chats`; `mash query`; and that the server answers the Insights requests
+without a separate installed runtime;
 stop and start again with the history still there; a start while running
 restarting nothing; each program killed and started again by the owner; a
 killed owner's programs replaced by the next start; a start that cannot work
 naming the program that failed, in the error and in `mash doctor`;
-`mash insights uninstall` keeping saved reports; and `mash uninstall`
-removing the programs and keeping the history. It prints timings, sizes on
+and `mash uninstall` removing the programs and keeping the history and saved reports. It prints timings, sizes on
 disk and idle resident memory, and ends with `PASSED`.
 
 It has passed on Linux x86-64 and on an Apple-silicon Mac (macOS 26). Linux

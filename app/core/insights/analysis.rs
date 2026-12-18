@@ -36,7 +36,7 @@ pub(super) async fn run(
             "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy with analyze_history request.action=stored_topics, or open Themes. Existing saved results keep their original methods and labels.",
         ));
     }
-    if query.request.action == Action::Prepare && configuration.analytics.executable.is_none() {
+    if query.request.action == Action::Prepare {
         let nodes = query.nodes.clone();
         let result = runtime::prepare(configuration, query).await?;
         let Result::Prepare {

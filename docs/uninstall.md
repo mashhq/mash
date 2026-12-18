@@ -52,8 +52,7 @@ is and what would delete it.
 
 - **A service without containers** is stopped. Its registration with your
   user's service manager is removed, and so are the downloaded programs in
-  `~/.mash/service/native/programs` and an installed Insights runtime with
-  its Python and `uv`. Its history, search data, service state and saved
+  `~/.mash/service/native/programs`. Its history, search data, service state and saved
   Insights reports stay in `~/.mash/service/native/data`, and its credentials
   in `~/.mash/service`. Deleting `~/.mash/service` deletes the history for
   good.
@@ -63,8 +62,7 @@ is and what would delete it.
 
 A later `mash services start` finds the history and credentials again; for a
 service without containers it downloads the programs once more. To stop the
-service while keeping it installed, run `mash services stop`. To remove only
-the Insights runtime, run `mash insights uninstall`.
+service while keeping it installed, run `mash services stop`.
 
 To remove the containers of any Compose deployment while keeping its history,
 run this in `~/.mash/service` or in the directory you installed it in.

@@ -75,10 +75,6 @@ export const reflectionSqlFacts: Facts = {
   ],
 };
 
-/** The runtime's absence as the server words it. */
-export const runtimeMissingMessage =
-  "The Mash server has no Insights runtime running, so it cannot read this month's chats.";
-
 /** The machines the month's charts cover: those its reflection read. */
 export const reflectionSources = monthSources(context);
 /** The writeup's topics in the order the page lists them, which colours the map. */

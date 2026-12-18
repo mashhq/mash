@@ -12,7 +12,7 @@ fn facts() -> serde_json::Value {
 #[tokio::test]
 async fn insights_native_forget_serves_both_clients_without_python() {
     let probe = Probe::default();
-    let server = serve(app(None), probe.clone()).await;
+    let server = serve(app(), probe.clone()).await;
     for protocol in [
         mash_model::service_protocol::PROTOCOL,
         mash_model::service_protocol::OLDEST_CLIENT,
@@ -48,7 +48,7 @@ async fn insights_native_forget_serves_both_clients_without_python() {
 
 #[tokio::test]
 async fn insights_native_reflection_facts_serve_current_and_previous_clients_without_python() {
-    let server = serve(app(None), Probe::default()).await;
+    let server = serve(app(), Probe::default()).await;
     for protocol in [
         mash_model::service_protocol::PROTOCOL,
         mash_model::service_protocol::OLDEST_CLIENT,
@@ -80,7 +80,7 @@ async fn insights_native_reflection_facts_serve_current_and_previous_clients_wit
 #[tokio::test]
 async fn insights_native_reflection_machine_filter_cannot_select_another_group() {
     let root = tempfile::tempdir().unwrap();
-    let mut application = app(None);
+    let mut application = app();
     application.insights_reports = Some(Arc::new(root.path().to_path_buf()));
     let server = serve(application, Probe::default()).await;
     let mut body = facts();
@@ -130,7 +130,7 @@ mod canonical {
         let fixture = crate::test_support::Service::start(directory.path()).await;
         fixture.seed(&chat()).await;
         let root = tempfile::tempdir().unwrap();
-        let mut application = app(None);
+        let mut application = app();
         application.store = fixture.store.clone();
         application.insights_reports = Some(Arc::new(root.path().to_path_buf()));
         application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(

@@ -13,7 +13,7 @@ async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_
     let fixture = crate::test_support::Service::start(directory.path()).await;
     fixture.seed(&chat()).await;
     let root = tempfile::tempdir().unwrap();
-    let mut application = app(None);
+    let mut application = app();
     application.store = fixture.store.clone();
     application.insights_reports = Some(Arc::new(root.path().to_path_buf()));
     application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(

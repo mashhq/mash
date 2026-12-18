@@ -42,7 +42,7 @@ fn protocols() -> [u32; 2] {
 #[tokio::test]
 async fn native_document_http_lifecycle_preserves_revision_conflicts_for_both_clients() {
     let directory = tempfile::tempdir().unwrap();
-    let mut configured = app(None);
+    let mut configured = app();
     configured.insights_reports = Some(Arc::new(directory.path().to_path_buf()));
     let server = serve(configured, Probe::default()).await;
     for protocol in protocols() {
@@ -112,13 +112,13 @@ async fn native_document_http_lifecycle_preserves_revision_conflicts_for_both_cl
 async fn native_document_month_needs_configured_storage_but_does_not_open_it() {
     let body = json!({"operation":"document","request":{"action":"month",
         "preset":{"month":"2026-12-01","time_zone":"Europe/Berlin"}}});
-    let missing = serve(app(None), Probe::default()).await;
+    let missing = serve(app(), Probe::default()).await;
     let result = post(&missing, "fixture-token", protocols()[0], body.clone()).await;
     assert_eq!(result["error"]["code"], "reports_unavailable");
     let directory = tempfile::tempdir().unwrap();
     let file = directory.path().join("configured-file");
     std::fs::write(&file, b"month is pure").unwrap();
-    let mut configured = app(None);
+    let mut configured = app();
     configured.insights_reports = Some(Arc::new(file.clone()));
     let server = serve(configured, Probe::default()).await;
     for protocol in protocols() {
@@ -137,7 +137,7 @@ async fn native_document_month_needs_configured_storage_but_does_not_open_it() {
 #[tokio::test]
 async fn native_saved_question_http_keeps_wording_and_group_isolation_without_plans() {
     let directory = tempfile::tempdir().unwrap();
-    let mut configured = app(None);
+    let mut configured = app();
     configured.insights_reports = Some(Arc::new(directory.path().to_path_buf()));
     configured.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([
         (

@@ -69,31 +69,14 @@ queue under its Mash directory. Unacknowledged payloads can contain history
 and remain available for retry. Acknowledged source checkpoints track what
 was accepted. [See what uninstall removes](uninstall.md)
 
-## The Insights runtime
+## Insights
 
-The Insights runtime is the Python program that draws charts and runs the
-numerical analysis behind themes, clusters, the project timeline and chart
-export. It is off until you run `mash insights install`, on every kind of
-service, and `mash insights uninstall` turns it off again.
-[What needs the runtime](insights.md#where-insights-runs)
-
-- **Where it runs:** on the computer that runs the Mash service, never on a
-  third-party service. Without containers it is a program of your user that
-  listens on 127.0.0.1 and answers only requests carrying a token that only
-  the Mash server holds. In containers it is a container on the stack's
-  internal network, with no published port and no route to the internet.
-- **What it reads:** only what the Mash server passes it for one request,
-  such as the rows of a query, a bounded selection of dialogue or the
-  embeddings your computer sent. It holds no database credentials and does
-  not read PostgreSQL or Qdrant itself.
-- **What it keeps:** saved reports and their results, one set for each group,
-  in `~/.mash/service/native/data/insights` or the `insights` volume, and for
-  each month opened in Your month its written reflection and its measured
-  facts, which include chat titles, first prompts and a sample of messages.
-  Reports can contain history excerpts. Uninstalling the runtime keeps them.
-- **What it sends:** nothing leaves the service. Analysis needs no model key
-  and downloads nothing; installing it downloads Python and the analysis
-  libraries, or the runtime's container image, once.
+The Mash server runs analytical queries and report analysis over authorized
+history. It keeps saved reports and results per group, in
+`~/.mash/service/native/data/insights` or the Compose `insights` volume.
+Reports can contain history excerpts, chat titles and first prompts.
+Ordinary analysis stays on the service and needs no model key. Optional
+[Mashy](mashy.md) requests may send selected evidence to the model service you configured.
 
 ## The usage log
 
@@ -282,8 +265,7 @@ mash forget CHAT_ID
 Mash removes the owning machine's retained chat and its associated memory
 evidence, then updates search data. It also deletes every written
 [Your month](insights.md#your-month) reflection whose month held the chat, and
-every month's kept facts, on the service and on a computer with its own
-Insights runtime, every event in the service's
+every month's kept facts on the service. It deletes every event in the service's
 [log of history reads](#the-services-log-of-history-reads) that named the chat,
 and every call in this computer's [usage log](#the-usage-log) that named it, and the
 summary and chapter names Mashy wrote for it. It also resets the service's

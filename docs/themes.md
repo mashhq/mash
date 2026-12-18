@@ -22,8 +22,7 @@ hierarchies are labelled honestly; opening this page never rebuilds them.
 
 The service maintains topics after canonical history changes. It needs its
 local installed embedding model for new assignments. Install models explicitly
-with `mash models install` on the computer running the service. Reads need
-neither an API key nor the optional numerical Insights runtime. A remote-only
+with `mash models install` on the computer running the service. Reads need no API key. A remote-only
 embedding configuration does not enable automatic topic maintenance.
 
 From and Through use the home time zone shown on the page. The default is
@@ -65,7 +64,7 @@ phases or change the hierarchy.
 **Use my categories** opens the separate supplied-category analysis. Describe
 the categories you care about and review their similarity thresholds. A chat
 may match several categories; others remain unclassified. This explicit
-analysis uses the numerical Insights runtime and installed embeddings.
+analysis uses the Mash server and installed embeddings.
 It does not replace the service's topic hierarchy.
 
 **Historical saved analyses** reads existing definitions and results with

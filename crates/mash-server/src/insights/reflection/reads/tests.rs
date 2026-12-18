@@ -8,7 +8,7 @@ async fn asking() -> Asking {
 
 #[tokio::test]
 async fn reflection_canonical_reads_refuse_expired_work_before_database_access() {
-    let app = crate::insights::http_tests::app(None);
+    let app = crate::insights::http_tests::app();
     let identity = app.nodes.current().tokens.values().next().unwrap().clone();
     let period = Period {
         start: "2026-11-01T00:00:00Z".into(),
@@ -73,7 +73,7 @@ async fn reflection_canonical_signals_are_group_scoped_and_change_after_forget()
     let other_directory = tempfile::tempdir().unwrap();
     let other = crate::test_support::Service::start(other_directory.path()).await;
     other.seed(&chat()).await;
-    let mut app = crate::insights::http_tests::app(None);
+    let mut app = crate::insights::http_tests::app();
     app.store = fixture.store.clone();
     app.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
         blake3::hash(b"fixture-token"),

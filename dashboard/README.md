@@ -91,13 +91,12 @@ specs side by side (see "Browser specs in several worktrees" in
 
 `just dashboard-service-browser` runs desktop Chromium and phone WebKit against
 real `mash-server` and `mash dash` processes. Build the dashboard into the CLI,
-install Mash Insights for charts and install both matching Playwright browser engines. Supply
+and install both matching Playwright browser engines. Supply
 the test binaries and disposable backend connections in the environment.
 
 ```bash
 export MASH_TEST_CLI_BINARY=/absolute/path/to/mash
 export MASH_TEST_SERVER_BINARY=/absolute/path/to/mash-server
-export MASH_TEST_INSIGHTS_EXECUTABLE=/absolute/path/to/mash-insights
 export MASH_TEST_POSTGRES_URL=postgres://OWNER:PASSWORD@127.0.0.1:5432/browser_test
 export MASH_TEST_ANALYTICS_POSTGRES_URL=postgres://mash_analytics_reader:PASSWORD@127.0.0.1:5432/browser_test
 export MASH_TEST_QDRANT_URL=http://127.0.0.1:6333

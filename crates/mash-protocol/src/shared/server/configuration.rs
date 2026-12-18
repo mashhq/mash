@@ -99,13 +99,7 @@ pub struct Configuration {
     pub database_url_env: String,
     /// Separate least-privilege PostgreSQL login for analytical SELECT queries.
     pub analytics_database_url_env: String,
-    /// Environment variable naming where this server's own Mash Insights
-    /// runtime listens. Unset, machines need a local runtime for charts.
-    pub insights_url_env: Option<String>,
-    /// Environment variable holding the token that runtime asks of every
-    /// request. Unset where only this server can reach the runtime.
-    pub insights_token_env: Option<String>,
-    /// Existing saved-report root shared with the numerical runtime, when local.
+    /// Existing saved-report root, when configured.
     /// Never inferred from `data_dir`: paid results may live elsewhere.
     insights_reports_dir: Option<std::path::PathBuf>,
     /// Private service state and the exclusive service owner lock.
@@ -272,7 +266,7 @@ fn validate_settings(config: &Configuration) -> Result<(), AppError> {
     config.data_dir()?;
     env_name(&config.database_url_env)?;
     env_name(&config.analytics_database_url_env)?;
-    insights::validate(config)?;
+    config.insights_reports_dir()?;
     config.usage.validate()?;
     config.diagnostics.validate()?;
     if let Some(annotation) = &config.annotation {

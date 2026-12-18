@@ -142,7 +142,7 @@ async fn insights_category_report_cannot_use_untrusted_upload_without_canonical_
     let before = std::fs::read(root.path().join(format!("{}.json", saved.id))).unwrap();
     let dataset=serde_json::from_value(serde_json::json!({"format_version":1,"source_revision":"uploaded","sources":[{"id":"s","node":"forbidden-machine","revision":1,"record_revision":"r","schema_version":1,"coverage":"complete"}],"chats":[],"messages":[],"turns":[],"memories":[],"evidence":[]})).unwrap();
     let claim = crate::insights::source::Claim::new(dataset, &work).unwrap();
-    let app = crate::insights::http_tests::app(None);
+    let app = crate::insights::http_tests::app();
     let identity = crate::Identity {
         group_id: "chart-fixture".into(),
         node_id: "machine".into(),
