@@ -143,8 +143,36 @@ pub(in super::super) fn with_shares(
             names.push(project.repository.as_str());
         }
     }
+    area_shares(&mut writeup.areas, history, &names, work)
+}
+
+/// A priorities section has no project-habits prose. Its project columns come
+/// from the measured context, as in the released independent-section writer.
+#[cfg(test)]
+pub(in super::super) fn with_priority_shares(
+    writeup: &mut Writeup,
+    history: &PeriodHistory<'_>,
+    facts: &Context,
+    work: &Work<'_>,
+) -> Result<()> {
+    bounds::admit(writeup, history, facts, work)?;
+    let names = facts
+        .projects
+        .iter()
+        .map(|project| project.name.as_str())
+        .collect::<Vec<_>>();
+    area_shares(&mut writeup.areas, history, &names, work)
+}
+
+fn area_shares(
+    areas: &mut [mash_protocol::insights::reflection::AreaTag],
+    history: &PeriodHistory<'_>,
+    names: &[&str],
+    work: &Work<'_>,
+) -> Result<()> {
+    let total = history.chats.len();
     let mut by_project = BTreeMap::<&str, BTreeSet<_>>::new();
-    for name in &names {
+    for name in names {
         work.check()?;
         by_project.insert(*name, BTreeSet::new());
     }
@@ -156,7 +184,7 @@ pub(in super::super) fn with_shares(
             chats.insert(*key);
         }
     }
-    for area in &mut writeup.areas {
+    for area in areas {
         work.check()?;
         let mut keys = BTreeSet::new();
         for chat in &area.chats {
@@ -168,7 +196,7 @@ pub(in super::super) fn with_shares(
         }
         area.share = Some(share(keys.len(), total)?);
         let mut projects = Vec::with_capacity(names.len());
-        for name in &names {
+        for name in names {
             work.check()?;
             let chats = &by_project[name];
             let mut count = 0;
