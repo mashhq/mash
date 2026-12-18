@@ -204,14 +204,32 @@ async fn postgres_message_analytics_failure_between_canonical_and_projection_rol
 }
 
 #[test]
-fn message_analytics_projection_routes_only_candidate_scans() {
+fn message_analytics_projection_routes_only_scoped_candidate_and_date_scans() {
     let scope = include_str!("../analytics/scope.sql");
-    assert_eq!(
-        scope
-            .matches("FROM mash_analytics_v1.message_analytics m")
-            .count(),
-        1
-    );
+    let authorized_view = "mash_analytics_v1.message_analytics";
+    assert!(!scope.contains("mash.message_analytics"));
+    assert!(!scope.contains("mash.authorized_message_analytics"));
+    assert_eq!(scope.matches(authorized_view).count(), 2);
+    let mut scans = scope
+        .split("\n), ")
+        .filter(|cte| cte.contains(authorized_view));
+    let candidate = scans.next().unwrap();
+    assert!(candidate.starts_with("mash_query_candidate_messages AS "));
+    assert!(candidate.contains("FROM mash_analytics_v1.message_analytics m"));
+    assert!(candidate.contains("WHERE m.group_id=$1"));
+    assert!(candidate.contains("FROM mash_query_candidate_chats c"));
+    assert!(candidate.contains("(c.group_id,c.node_id,c.id)=(m.group_id,m.node_id,m.chat_id)"));
+    let dated = scans.next().unwrap();
+    assert!(dated.starts_with("mash_query_date_chat_keys AS "));
+    assert!(dated.contains("SELECT DISTINCT m.group_id,m.node_id,m.chat_id"));
+    assert!(dated.contains("FROM mash_analytics_v1.message_analytics m"));
+    assert!(dated.contains("WHERE m.group_id=$1 AND m.created_at_ms IS NOT NULL"));
+    assert!(dated.contains("m.partition_key>=($2->'selection'->>'start')::bigint"));
+    assert!(dated.contains("m.partition_key<($2->'selection'->>'end')::bigint"));
+    assert!(scans.next().is_none());
+    assert!(scope.contains(
+        "(c.group_id,c.node_id,c.id) IN (SELECT group_id,node_id,chat_id FROM mash_query_date_chat_keys)"
+    ));
     assert_eq!(
         scope.matches("FROM mash_analytics_v1.messages m").count(),
         2
