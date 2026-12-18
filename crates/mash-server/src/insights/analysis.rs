@@ -6,6 +6,8 @@ mod native_topics;
 pub(in crate::insights) mod output;
 pub(in crate::insights) mod prepare;
 mod presentation;
+#[cfg(test)]
+mod projection;
 mod qualification;
 pub(in crate::insights) mod report;
 mod selectors;
