@@ -2,11 +2,12 @@
 //! reader's Downloads folder, numbered so nothing is replaced, and when one
 //! finishes the app says where it went and offers to show it.
 
+use crate::runtime::AppHandle;
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, PoisonError};
 use tauri::webview::DownloadEvent;
-use tauri::{AppHandle, Manager, Url};
+use tauri::{Manager, Url};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_opener::OpenerExt;
 

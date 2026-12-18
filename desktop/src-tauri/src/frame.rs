@@ -7,9 +7,10 @@
 //! title bar, dark like the app. The window opens where the reader last left
 //! it, as a native app's does.
 
+use crate::runtime::Shell;
 use tauri::plugin::TauriPlugin;
 use tauri::window::Color;
-use tauri::{Manager, Runtime, WebviewWindowBuilder, Wry};
+use tauri::{Manager, Runtime, WebviewWindowBuilder};
 use tauri_plugin_window_state::StateFlags;
 
 /// The dashboard's page ground (`--surface-page`), so a window never shows
@@ -48,7 +49,7 @@ pub fn fit<'a, R: Runtime, M: Manager<R>>(
 /// a window closed into the menu bar must still open on the next start. The
 /// search panel takes its place under the menu bar icon each time, and print
 /// windows come and go, so neither is kept.
-pub fn remembered() -> TauriPlugin<Wry> {
+pub fn remembered() -> TauriPlugin<Shell> {
     tauri_plugin_window_state::Builder::default()
         .with_state_flags(StateFlags::all() & !StateFlags::VISIBLE)
         .with_denylist(&[crate::menubar::PANEL])

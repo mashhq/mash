@@ -26,6 +26,7 @@ mod previous;
 mod release;
 mod settings;
 
+use crate::runtime::AppHandle;
 use channel::Channel;
 pub use install::{engine_failed, engine_started};
 pub use menu::Holder;
@@ -33,7 +34,7 @@ use settings::{Pending, Settings};
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use tauri::{AppHandle, Manager};
+use tauri::Manager;
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_updater::Update;
 

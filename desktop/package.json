@@ -11,6 +11,6 @@
     "icons": "tauri icon icons/mash-app.png --output src-tauri/icons && rm -rf src-tauri/icons/android src-tauri/icons/ios src-tauri/icons/Square*Logo.png src-tauri/icons/StoreLogo.png"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.12.4"
+    "@tauri-apps/cli": "3.0.0-alpha.7"
   }
 }

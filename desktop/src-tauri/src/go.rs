@@ -5,9 +5,9 @@
 //! forward and find run in the page itself. On Windows and Linux the system's
 //! own keys (Alt+Left, Ctrl+F) reach the page without a menu.
 
-use tauri::AppHandle;
+use crate::runtime::AppHandle;
 #[cfg(target_os = "macos")]
-use tauri::Wry;
+use crate::runtime::Shell;
 #[cfg(target_os = "macos")]
 use tauri::menu::{IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 
@@ -62,8 +62,8 @@ const ITEMS: &[(&str, &str, &str, Act)] = &[
 
 /// Adds the Go menu to the app's menus, after View, as macOS apps place it.
 #[cfg(target_os = "macos")]
-pub fn with_go_menu(app: &AppHandle, menu: Menu<Wry>) -> tauri::Result<Menu<Wry>> {
-    let mut items: Vec<Box<dyn IsMenuItem<Wry>>> = Vec::new();
+pub fn with_go_menu(app: &AppHandle, menu: Menu<Shell>) -> tauri::Result<Menu<Shell>> {
+    let mut items: Vec<Box<dyn IsMenuItem<Shell>>> = Vec::new();
     for (id, title, keys, _) in ITEMS {
         if id.is_empty() {
             items.push(Box::new(PredefinedMenuItem::separator(app)?));
@@ -77,7 +77,7 @@ pub fn with_go_menu(app: &AppHandle, menu: Menu<Wry>) -> tauri::Result<Menu<Wry>
             )?));
         }
     }
-    let items: Vec<&dyn IsMenuItem<Wry>> = items.iter().map(|item| item.as_ref()).collect();
+    let items: Vec<&dyn IsMenuItem<Shell>> = items.iter().map(|item| item.as_ref()).collect();
     let go = Submenu::with_items(app, "Go", true, &items)?;
     // After View: App, File, Edit, View, then Go, Window and Help.
     let at = menu.items()?.len().min(4);

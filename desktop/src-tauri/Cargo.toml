@@ -15,30 +15,34 @@ publish = false
 name = "mash_desktop"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
+[features]
+# Windows evaluation with a disposable profile and synthetic history.
+cef-windows-preview = []
+
 [build-dependencies]
-tauri-build = { version = "=2.7.4", features = [] }
+tauri-build = "=3.0.0-alpha.5"
 
 [dependencies]
-# tray-icon: the menu bar icon; image-png: its picture; macos-private-api: a
-# clear window behind the search panel's rounded edge.
-tauri = { version = "=2.12.5", features = ["tray-icon", "image-png", "macos-private-api"] }
-tauri-plugin-deep-link = "=2.6.3"
-tauri-plugin-opener = "=2.7.2"
+# tray-icon supplies the menu bar icon and image-png loads its picture.
+tauri = { version = "=3.0.0-alpha.7", features = ["tray-icon", "image-png"] }
+tauri-runtime-cef = "=3.0.0-alpha.8"
+tauri-plugin-deep-link = "=3.0.0-alpha.3"
+tauri-plugin-opener = "=3.0.0-alpha.3"
 # Native notices: where a download went, and the command-line tool's result.
-tauri-plugin-dialog = "=2.8.4"
+tauri-plugin-dialog = "=3.0.0-alpha.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 url = "2"
 semver = "1"
-tauri-plugin-window-state = "=2.5.0"
+tauri-plugin-window-state = "=3.0.0-alpha.2"
 auto-launch = "=0.6.0"
 
 [target.'cfg(any(target_os = "linux", target_os = "macos", windows))'.dependencies]
-tauri-plugin-single-instance = { version = "=2.5.5", features = ["deep-link"] }
-tauri-plugin-global-shortcut = "=2.4.1"
+tauri-plugin-single-instance = { version = "=3.0.0-alpha.3", features = ["deep-link"] }
+tauri-plugin-global-shortcut = "=3.0.0-alpha.3"
 # Self-update: checks a channel's latest.json, verifies the download against
 # the public key in tauri.conf.json, and replaces the installed app.
-tauri-plugin-updater = "=2.14.1"
+tauri-plugin-updater = "=3.0.0-alpha.3"
 # Reading GitHub's record of the latest release in a build that does not
 # update itself: the updater's own HTTP client and TLS provider, named here
 # only because the plugin does not hand them on. No features of their own.
