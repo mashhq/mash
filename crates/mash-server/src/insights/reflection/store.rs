@@ -116,8 +116,23 @@ impl Store {
         period: &Resolved,
         work: &Work<'_>,
     ) -> Result<Option<SavedReflection>> {
+        let lock = self.writeup_lock(work)?;
+        self.get_locked(nodes, period, &lock, work)
+    }
+
+    /// The caller retains this old-writeup lock across section adoption.
+    pub(super) fn writeup_lock(&self, work: &Work<'_>) -> Result<mash_model::file_lock::FileLock> {
+        files::lock(&self.directory, work)
+    }
+
+    pub(super) fn get_locked(
+        &self,
+        nodes: Option<&[String]>,
+        period: &Resolved,
+        _lock: &mash_model::file_lock::FileLock,
+        work: &Work<'_>,
+    ) -> Result<Option<SavedReflection>> {
         let path = self.path(nodes, period, ".json", work)?;
-        let _lock = files::lock(&self.directory, work)?;
         let Some(raw) = files::read(&path, WRITEUP_BYTES, work)? else {
             return Ok(None);
         };
@@ -259,9 +274,20 @@ impl Store {
         period: &Resolved,
         work: &Work<'_>,
     ) -> Result<()> {
+        let lock = self.writeup_lock(work)?;
+        self.retire_locked(nodes, period, &lock, work)
+    }
+
+    /// Retire prose and disposable facts only after every section was kept.
+    pub(super) fn retire_locked(
+        &self,
+        nodes: Option<&[String]>,
+        period: &Resolved,
+        _lock: &mash_model::file_lock::FileLock,
+        work: &Work<'_>,
+    ) -> Result<()> {
         let writeup = self.path(nodes, period, ".json", work)?;
         let facts = self.path(nodes, period, FACTS_SUFFIX, work)?;
-        let _lock = files::lock(&self.directory, work)?;
         mash_model::platform::durable::remove_file(&writeup)?;
         mash_model::platform::durable::remove_file(&facts)?;
         Ok(())

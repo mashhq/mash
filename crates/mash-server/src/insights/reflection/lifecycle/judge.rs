@@ -79,38 +79,14 @@ impl Judging<'_, '_> {
             .transpose()
     }
     fn removed(&self, saved: &store::SavedReflection, work: &Work<'_>) -> Result<bool> {
-        let saved_bytes = saved.retained_bytes(work)?;
-        let held = self.held(work)?.saturating_add(saved_bytes);
-        work.allocation(held)?;
-        for chat in &saved.chats {
-            work.check()?;
-            if !self
-                .history
-                .chats
-                .contains_key(&(chat.source_id.as_str(), chat.chat_id.as_str()))
-            {
-                return Ok(true);
-            }
-        }
-        let child = remaining(
-            work,
-            held.saturating_sub(self.history.retained_bytes(work)?)
-                .saturating_sub(checks::writeup_bytes(&saved.writeup, work)?),
-        )?;
-        if !checks::still_cited(&saved.writeup, self.history, &child)? {
-            return Ok(true);
-        }
-        if let Some(rows) = self.memory {
-            let child = remaining(work, held.saturating_sub(memory::input_bytes(rows, work)?))?;
-            let names = memory::names(rows, &child)?;
-            for record in &saved.records {
-                work.check()?;
-                if !names.contains(&(record.source_id.as_str(), record.record_id.as_str())) {
-                    return Ok(true);
-                }
-            }
-        }
-        Ok(false)
+        let memory = self
+            .memory
+            .map_or(Ok(0), |rows| memory::input_bytes(rows, work))?;
+        let other = self
+            .external(work)?
+            .saturating_sub(memory)
+            .saturating_add(context_size::retained_bytes(self.facts, work)?);
+        removed(saved, self.history, self.memory, &remaining(work, other)?)
     }
     fn shares(&self, saved: &mut store::SavedReflection, work: &Work<'_>) -> Result<()> {
         let other = self
@@ -330,4 +306,46 @@ impl Judging<'_, '_> {
         self.save(&saved, work)?;
         self.served(saved, false, work)
     }
+}
+
+/// Evidence loss alone, shared with monthly adoption before facts exist.
+pub(in super::super) fn removed(
+    saved: &store::SavedReflection,
+    history: &PeriodHistory<'_>,
+    rows: Option<&MemoryRows>,
+    work: &Work<'_>,
+) -> Result<bool> {
+    let held = history
+        .retained_bytes(work)?
+        .saturating_add(saved.retained_bytes(work)?)
+        .saturating_add(rows.map_or(Ok(0), |rows| memory::input_bytes(rows, work))?);
+    work.allocation(held)?;
+    for chat in &saved.chats {
+        work.check()?;
+        if !history
+            .chats
+            .contains_key(&(chat.source_id.as_str(), chat.chat_id.as_str()))
+        {
+            return Ok(true);
+        }
+    }
+    let child = remaining(
+        work,
+        held.saturating_sub(history.retained_bytes(work)?)
+            .saturating_sub(checks::writeup_bytes(&saved.writeup, work)?),
+    )?;
+    if !checks::still_cited(&saved.writeup, history, &child)? {
+        return Ok(true);
+    }
+    if let Some(rows) = rows {
+        let child = remaining(work, held.saturating_sub(memory::input_bytes(rows, work)?))?;
+        let names = memory::names(rows, &child)?;
+        for record in &saved.records {
+            work.check()?;
+            if !names.contains(&(record.source_id.as_str(), record.record_id.as_str())) {
+                return Ok(true);
+            }
+        }
+    }
+    Ok(false)
 }

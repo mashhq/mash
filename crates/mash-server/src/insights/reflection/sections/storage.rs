@@ -10,6 +10,10 @@ mod forget;
 mod lifecycle;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+pub(super) use bounds::saved as retained_bytes;
+#[cfg(test)]
+pub(super) use lifecycle::Sources;
 
 #[cfg(test)]
 use super::super::checks;
@@ -36,7 +40,15 @@ pub(in crate::insights::reflection) enum StorageError {
     #[cfg(test)]
     Check(checks::Error),
 }
-type StorageResult<T> = Result<T, StorageError>;
+pub(super) type StorageResult<T> = Result<T, StorageError>;
+
+#[cfg(test)]
+impl Store {
+    pub(super) fn retained_bytes(&self, work: &Work<'_>) -> StorageResult<usize> {
+        work.check()?;
+        Ok(size_of::<Self>().saturating_add(self.directory.capacity()))
+    }
+}
 
 impl From<topics::Error> for StorageError {
     fn from(error: topics::Error) -> Self {

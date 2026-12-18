@@ -4,6 +4,8 @@ mod judge;
 pub(super) mod scores;
 pub(super) use cache::Cache;
 pub(super) use judge::Judging;
+#[cfg(test)]
+pub(super) use judge::removed;
 
 use super::{Work, checks, store, topics};
 use mash_protocol::insights::reflection::{Reflection, StaleReason, Writeup, WriteupState};

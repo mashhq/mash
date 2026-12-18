@@ -19,7 +19,7 @@ pub(super) fn provenance(value: &Provenance, work: &Work<'_>) -> Result<usize> {
     Ok(size.bytes)
 }
 
-pub(super) fn saved(value: &mut Saved, work: &Work<'_>) -> Result<usize> {
+pub(in super::super) fn saved(value: &mut Saved, work: &Work<'_>) -> Result<usize> {
     let mut size = Size::new(size_of::<Saved>(), work)?;
     for text in [
         &value.scope_key,

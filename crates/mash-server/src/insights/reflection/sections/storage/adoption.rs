@@ -9,7 +9,7 @@ use mash_protocol::insights::{
 impl Store {
     /// Retire the legacy file only after this returns successfully. Existing
     /// matching sections survive; corruption is never overwritten by adoption.
-    pub(super) fn adopt(
+    pub(in super::super) fn adopt(
         &self,
         scope_key: &str,
         saved: store::SavedReflection,
