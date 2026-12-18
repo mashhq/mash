@@ -1,9 +1,10 @@
-"""Inbox encoding and sequence validation, shared by both writing modes."""
+"""Strict message encoding and ancestry validation for history exporters."""
 
 # Recovery uses duplicate-key/constant hooks; keep the same strict JSON bytes
 # for both writers and Rust's existing cross-language fixtures.
 import json
 from dataclasses import dataclass, field
+from typing import cast
 
 from .models import JSON
 from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat, identifier
@@ -19,6 +20,29 @@ def encode(value: JSON) -> bytes:
     if len(encoded) > MAX_BYTES:
         raise InvalidChat("inbox file exceeds 256 MiB")
     return encoded
+
+
+def _object(pairs: list[tuple[str, JSON]]) -> dict[str, JSON]:
+    result: dict[str, JSON] = {}
+    for key, value in pairs:
+        if key in result:
+            raise InvalidChat("duplicate JSON field")
+        result[key] = value
+    return result
+
+
+def _constant(value: str) -> JSON:
+    raise InvalidChat("non-finite JSON value")
+
+
+def decode_object(data: bytes) -> dict[str, JSON]:
+    try:
+        value = json.loads(data, object_pairs_hook=_object, parse_constant=_constant)
+    except (ValueError, UnicodeError, RecursionError) as error:
+        raise InvalidChat("invalid JSON record") from error
+    if not isinstance(value, dict):
+        raise InvalidChat("a history record must be an object")
+    return cast(dict[str, JSON], value)
 
 
 @dataclass

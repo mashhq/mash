@@ -165,6 +165,34 @@ pub fn sync_file(path: &Path) -> io::Result<()> {
     file.sync_all()
 }
 
+/// A connector receives configuration over its pipe and needs no credentials
+/// or configuration inherited from the Mash process.
+pub fn connector_command(program: &Path) -> tokio::process::Command {
+    use std::process::Stdio;
+
+    let mut command = tokio::process::Command::new(program);
+    command
+        .env_clear()
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .kill_on_drop(true);
+    for key in [
+        "PATH",
+        "LANG",
+        "LC_ALL",
+        "SYSTEMROOT",
+        "TEMP",
+        "TMP",
+        "TMPDIR",
+    ] {
+        if let Some(value) = std::env::var_os(key) {
+            command.env(key, value);
+        }
+    }
+    command
+}
+
 /// Whether a regular file can be run: an execute bit on Unix; on Windows the
 /// extension decides, which PATH lookups apply through PATHEXT.
 pub fn is_executable(metadata: &fs::Metadata) -> bool {

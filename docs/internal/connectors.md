@@ -1,0 +1,23 @@
+# History connectors
+
+This is the design for [issue #458](https://github.com/mashhq/mash/issues/458). Mash distributions will install six connector packages alongside the host. A package identifies its executable, version, supported protocol and required input roots in a manifest. Mash's ingestion host selects a connector through that manifest. The same protocol and supervision apply to separately installed packages. Existing provider IDs remain part of the stored history and public API.
+
+## Process and data boundaries
+
+One long-lived child runs per enabled connector. The pipe to its standard input carries configuration and commands. Standard output carries frames with a four-byte little-endian length and a typed JSON payload. Standard error carries diagnostics. The host checks a frame's length before allocating its payload and checks its message type before handling it. Diagnostics shown to users are bounded and masked.
+
+An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read. Under `index --watch`, a connector reports changes and the host schedules bounded reads. It can stop granting work when the queue is full.
+
+The host maps connector identities to canonical source and chat identities. The host validates ancestry and attachment references, applies masking, computes deltas, and writes to the existing durable upload queue. Connector code receives no service token or database connection. Mash commits its source checkpoint after the corresponding service receipt, and can replay unacknowledged items after a restart. Outbound calls to the authenticated Mash service keep their existing protocol.
+
+## Existing installations
+
+Ship the six reader packages through the normal installers and service artifacts. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
+
+The Python `mash.exporter` package provides a process entry point for custom readers. It keeps the chat and message models and their identity rules. Migrate existing inbox contents through a read-only import path before retiring the snapshot and append-log writers. The SDK's process entry point takes its roots and read requests through stdin and writes the same frames as other connectors.
+
+## Supervision and measurement
+
+Supervise startup, exit, timeouts and crash loops per connector. Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately. A stopped connector must release its pipes and leave no unresolved source in a completed scan.
+
+Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.

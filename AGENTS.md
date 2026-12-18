@@ -223,8 +223,8 @@ this to another agent.
   literal-verification evidence. Default to HNSW vector retrieval with ef_runtime=200;
   permit explicit exact search. Never report uncertified views as current, and
   fail closed on incompatible existing schemas or superseded views settings.
-- Do not add provider traits, registries, compatibility
-  shims, alternate output modes, or a TUI. Portable canonical export/import
+- Keep connector discovery in the process framework below. Do not add
+  in-process provider plugins, alternate output modes, or a TUI. Portable canonical export/import
   is supported; exclude deployment credentials, models and provider files.
   Clearly document that exports preserve sensitive canonical history.
 - Mash Insights is reflection: it helps a person understand and improve how
@@ -289,22 +289,20 @@ this to another agent.
   systemd/launchd supervision for `index --watch`; local setup never installs it.
   Superseded long-lived
   runtimes refuse new writes; already admitted operations may finish.
-- Use concrete, enum-selected history adapters with typed input models. The
-  provider set includes Claude Code, Codex, OpenCode, GitHub Copilot, Cursor,
-  and Antigravity, plus one concrete `custom` inbox adapter for agent chats
-  exported by other agents. Its versioned Rust contract admits only normalized
-  chats and messages: atomic JSON snapshots or committed JSONL prefixes under
-  per-exporter folders in `~/.mash/inbox`. Keep exporter identities namespaced,
-  incomplete sources retained, and files, messages and diagnostics bounded.
-  The independent Python `mash.exporter` package writes this contract, using
-  Pydantic and filelock without depending on `mash-insights`;
-  Rust-generated schema and fixtures are tested from both languages. It is not
-  a service client, a daemon or a registry of third-party adapters. Non-agent
-  content remains outside the product boundary.
-  Read upstream application databases without writing to them; respect their
-  WAL files and session identities. Keep provider settings in the enum-keyed
-  collection shared by configuration, routing, watching, and ingestion. Do not
-  add provider traits, registries, plugin systems, or guessed format aliases.
+- Move source discovery and reading to the supervised process connector
+  framework in [History connectors](docs/internal/connectors.md). Distributions
+  include Claude Code, Codex, OpenCode, GitHub Copilot, Cursor and Antigravity
+  connector packages. The Mash host discovers and configures connectors through
+  the same manifests and wire protocol for every package. Keep provider-specific
+  source parsing and watch logic in the connector programs. Preserve the six
+  historical provider IDs and existing source identities at the canonical
+  data boundary during upgrades.
+- Read upstream application databases without writing to them. Respect their
+  WAL files and session identities. The connector host owns canonical identity,
+  masking, checkpoints, mutations and publication. Keep the existing custom
+  inbox format and Python `mash.exporter` working until equivalent process
+  connector behavior and recovery are verified. Non-agent content remains
+  outside the product boundary.
 - Never download models outside the explicit `models install` command.
 - The native service never uses or touches a PostgreSQL or Qdrant already on
   the machine. Only `services start` and `init` download its programs. Its owner restarts a program only

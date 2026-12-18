@@ -1,0 +1,31 @@
+protocol = 1
+
+[[connectors]]
+id = "claude-code"
+executable = "mash-agent-connector"
+arguments = ["claude-code"]
+
+[[connectors]]
+id = "codex"
+executable = "mash-agent-connector"
+arguments = ["codex"]
+
+[[connectors]]
+id = "opencode"
+executable = "mash-agent-connector"
+arguments = ["opencode"]
+
+[[connectors]]
+id = "copilot"
+executable = "mash-agent-connector"
+arguments = ["copilot"]
+
+[[connectors]]
+id = "cursor"
+executable = "mash-agent-connector"
+arguments = ["cursor"]
+
+[[connectors]]
+id = "antigravity"
+executable = "mash-agent-connector"
+arguments = ["antigravity"]

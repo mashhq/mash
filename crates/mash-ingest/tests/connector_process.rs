@@ -1,0 +1,120 @@
+use mash_ingest::connector::{self, Event, Failure, ReadOutcome, Request};
+use std::{
+    io::Write,
+    path::PathBuf,
+    process::{Command, Stdio},
+};
+
+#[test]
+fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() {
+    let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures/claude-native-tools-2.1.296.jsonl");
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mash-agent-connector"))
+        .arg("claude-code")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let mut buffer = Vec::new();
+    let mut send = |request| {
+        connector::send(&mut input, &mut buffer, &request).unwrap();
+        input.flush().unwrap();
+    };
+    send(Request::Hello {
+        version: connector::VERSION,
+    });
+    send(Request::Configure {
+        roots: vec![fixture.clone()],
+        authoritative: true,
+    });
+    send(Request::Scan {
+        request_id: 1,
+        sessions: None,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Hello {
+            version: connector::VERSION,
+            ..
+        })
+    ));
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Configured {})
+    ));
+    let Some(Event::Source {
+        request_id: 1,
+        source,
+    }) = connector::receive(&mut output).unwrap()
+    else {
+        panic!("expected a source");
+    };
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::ScanFinished {
+            request_id: 1,
+            complete: true
+        })
+    ));
+
+    let mut stale = source.clone();
+    stale.revision.push('0');
+    send(Request::Read {
+        request_id: 2,
+        source: stale,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Failed {
+            request_id: Some(2),
+            reason: Failure::SourceChanged
+        })
+    ));
+
+    send(Request::Read {
+        request_id: 3,
+        source: source.clone(),
+    });
+    let Some(Event::Chat {
+        request_id: 3,
+        chat,
+    }) = connector::receive(&mut output).unwrap()
+    else {
+        panic!("expected chat metadata");
+    };
+    let native = mash_ingest::parsers::parse_claude(&fixture)
+        .unwrap()
+        .chat
+        .unwrap();
+    assert_eq!(native.id, chat.id);
+    let mut messages = Vec::new();
+    loop {
+        match connector::receive(&mut output).unwrap() {
+            Some(Event::Messages {
+                request_id: 3,
+                rows,
+            }) => messages.extend(rows),
+            Some(Event::ReadFinished {
+                request_id: 3,
+                source: observed,
+                outcome: ReadOutcome::Complete,
+                ..
+            }) => {
+                assert_eq!(observed, source);
+                break;
+            }
+            other => panic!("expected a message or the final receipt, got {other:?}"),
+        }
+    }
+    let expected: Vec<_> = native
+        .messages
+        .into_rows()
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(messages, expected);
+    send(Request::Stop {});
+    assert!(child.wait().unwrap().success());
+}
