@@ -1,5 +1,7 @@
 //! Independently written sections reuse the reflection's evidence checks.
 #[cfg(test)]
+pub(in crate::insights::reflection) mod lookup;
+#[cfg(test)]
 pub(in crate::insights) mod service;
 pub(super) mod storage;
 #[cfg(test)]

@@ -1,0 +1,241 @@
+{
+  "metadata": {
+    "python": "3.12.13 (main, Jul 23 2026, 14:43:28) [Clang 22.1.3 ]",
+    "implementation": "CPython",
+    "unicode": "15.0.0",
+    "packages": {
+      "pydantic": "2.14.4",
+      "orjson": "3.13.0",
+      "filelock": "4.3.2",
+      "tzdata": "2026.6",
+      "pytz": "2026.6"
+    }
+  },
+  "cases": [
+    {
+      "name": "noncanonical-duplicate-ordinal",
+      "input": {
+        "operation": "document_lookup",
+        "definition": {
+          "name": "Report",
+          "scope": {
+            "nodes": null,
+            "projects": null,
+            "agents": null,
+            "exporters": null,
+            "sources": null,
+            "exclude_subagents": true,
+            "topics": null,
+            "subjects": null
+          },
+          "period": {
+            "mode": "month",
+            "month": null,
+            "offset": -1
+          },
+          "time_zone": "UTC",
+          "sections": [
+            {
+              "type": "builtin",
+              "id": "summary",
+              "kind": "summary",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "numbers",
+              "kind": "numbers",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "topics",
+              "kind": "topics",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "chat_map",
+              "kind": "chat_map",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "priorities",
+              "kind": "priorities",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "observations",
+              "kind": "observations",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "projects",
+              "kind": "projects",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "memories",
+              "kind": "memories",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "leaned_on",
+              "kind": "leaned_on",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "friction",
+              "kind": "friction",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "automations",
+              "kind": "automations",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "questions",
+              "kind": "questions",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "time_pattern",
+              "kind": "time_pattern",
+              "enabled": true,
+              "width": "normal"
+            },
+            {
+              "type": "builtin",
+              "id": "activity",
+              "kind": "activity",
+              "enabled": true,
+              "width": "normal"
+            }
+          ]
+        },
+        "period": {
+          "start": "2026-11-01T00:00:00Z",
+          "end": "2026-12-01T00:00:00Z",
+          "time_zone": "UTC"
+        },
+        "dataset": {
+          "format_version": 1,
+          "source_revision": "revision-1",
+          "sources": [
+            {
+              "id": "s-a",
+              "node": "s-a",
+              "revision": 1,
+              "record_revision": "r",
+              "schema_version": 24,
+              "coverage": "complete"
+            },
+            {
+              "id": "s-b",
+              "node": "s-b",
+              "revision": 1,
+              "record_revision": "r",
+              "schema_version": 24,
+              "coverage": "complete"
+            }
+          ],
+          "warnings": [],
+          "chats": [
+            {
+              "source_id": "s-a",
+              "id": "chat",
+              "agent": "codex",
+              "title": null,
+              "project": null,
+              "project_key": null,
+              "project_name": null,
+              "repository": null,
+              "started_at": null,
+              "updated_at": null,
+              "is_subagent": false,
+              "started": "unknown",
+              "started_via": null
+            }
+          ],
+          "messages": [
+            {
+              "source_id": "s-a",
+              "id": "chat-m2",
+              "chat_id": "chat",
+              "turn_id": null,
+              "ordinal": 2,
+              "role": "user",
+              "content": "second input",
+              "dialogue_text": null,
+              "created_at": 1793491260000,
+              "model_id": null,
+              "requested_model_id": null,
+              "origin": "person"
+            },
+            {
+              "source_id": "s-a",
+              "id": "chat-m1",
+              "chat_id": "chat",
+              "turn_id": null,
+              "ordinal": 2,
+              "role": "user",
+              "content": "first input",
+              "dialogue_text": null,
+              "created_at": 1793491260000,
+              "model_id": null,
+              "requested_model_id": null,
+              "origin": "person"
+            }
+          ],
+          "tool_calls": [],
+          "turns": [],
+          "memories": [],
+          "evidence": [],
+          "scope": null,
+          "excluded_undated_messages": 0,
+          "excluded_automated_messages": 0
+        },
+        "lookup": {
+          "kind": "read_chat",
+          "source_id": "s-a",
+          "chat_id": "chat"
+        },
+        "expected_source_revision": "revision-1",
+        "expected_history_fingerprint": "unreached-invalid-dataset"
+      },
+      "validated_lookup": {
+        "kind": "read_chat",
+        "source_id": "s-a",
+        "chat_id": "chat",
+        "message_id": null
+      },
+      "output": null,
+      "error": {
+        "code": "invalid_dataset",
+        "message": "Duplicate message ordinal."
+      }
+    }
+  ]
+}

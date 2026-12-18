@@ -3,7 +3,7 @@ use super::super::topics::unicode::{simple_lower, word};
 use super::{Result, Work};
 use std::collections::BTreeMap;
 
-fn canonical(ch: char) -> char {
+pub(in crate::insights) fn canonical(ch: char) -> char {
     // Frozen CPython 3.12 re._casefix equivalence classes after simple lowercase.
     match simple_lower(ch) {
         'ı' => 'i',
