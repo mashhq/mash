@@ -9,7 +9,8 @@ WITH mash_query_nodes AS MATERIALIZED (
       AND ($2->'selection'->'sources' IS NULL OR $2->'selection'->'sources'='null'::jsonb
            OR c.source_id IN (SELECT jsonb_array_elements_text($2->'selection'->'sources')))
       AND ($2->'selection'->'projects' IS NULL OR $2->'selection'->'projects'='null'::jsonb
-           OR c.project IN (SELECT jsonb_array_elements_text($2->'selection'->'projects')))
+           OR EXISTS (SELECT 1 FROM jsonb_array_elements_text($2->'selection'->'projects') project(key)
+                      WHERE project.key IN (c.project_key,c.project)))
       AND ($2->'selection'->'agents' IS NULL OR $2->'selection'->'agents'='null'::jsonb
            OR c.agent IN (SELECT jsonb_array_elements_text($2->'selection'->'agents')))
       AND ($2->'selection'->'exporters' IS NULL OR $2->'selection'->'exporters'='null'::jsonb

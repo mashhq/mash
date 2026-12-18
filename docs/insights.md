@@ -900,6 +900,9 @@ To count renamed or linked repositories as one project, group by
 `project_key` and display `project_name`. Both columns are available in
 `chats`, `memory_records` and `memory_misses`; the original `project` and
 `repository` columns keep what was recorded. Names need not be unique.
+For the SQL and query builder selection, pass the catalogue key in
+`selection.projects` to include linked checkouts. An exact recorded folder
+selects that folder.
 
 ```sql
 SELECT project_key, project_name, count(*) AS chats

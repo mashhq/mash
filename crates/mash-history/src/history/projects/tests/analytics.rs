@@ -1,8 +1,80 @@
 use super::lookup::{fixture, key, query, read};
 use super::*;
 use crate::AppError;
-use crate::history::analytics::Scalar;
+use crate::history::analytics::{QueryScope, Scalar};
 use crate::message_context::MessageContext;
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and analytical reader URLs"]
+async fn postgres_analytical_project_selection_accepts_catalogue_keys_and_folders() {
+    let (store, identity) = fixture().await;
+    let peer = machine(&store, &identity.group_id, "peer").await;
+    ran(
+        &store,
+        &identity,
+        "primary",
+        1000,
+        Some("/mine"),
+        Some(MASHHQ),
+    )
+    .await;
+    ran(&store, &peer, "fork", 2000, Some("/elsewhere"), Some(KOJAH)).await;
+    ran(
+        &store,
+        &identity,
+        "unrelated",
+        3000,
+        Some("/other"),
+        Some("other/repo"),
+    )
+    .await;
+    store
+        .change_project(
+            &identity,
+            &Change::Join {
+                identifier: address(KOJAH),
+                project: address(MASHHQ),
+            },
+        )
+        .await
+        .unwrap();
+    let nodes = [identity.node_id.clone(), peer.node_id.clone()];
+    let mut request = query("SELECT chat_id FROM messages ORDER BY chat_id");
+    for (projects, allowed, expected) in [
+        (
+            vec!["github.com/mashhq/mash"],
+            nodes.as_slice(),
+            vec!["fork", "primary"],
+        ),
+        (vec!["github.com/mashhq/mash"], &nodes[..1], vec!["primary"]),
+        (vec!["/mine"], nodes.as_slice(), vec!["primary"]),
+        (
+            vec!["/mine", "github.com/mashhq/mash"],
+            nodes.as_slice(),
+            vec!["fork", "primary"],
+        ),
+        (vec![], nodes.as_slice(), vec![]),
+    ] {
+        request.selection = Some(QueryScope {
+            start: Some(500),
+            end: Some(2_000),
+            projects: Some(projects.into_iter().map(str::to_owned).collect()),
+            ..Default::default()
+        });
+        let rows = store
+            .analyze(&identity, allowed, &request)
+            .await
+            .unwrap()
+            .rows;
+        assert_eq!(
+            rows,
+            expected
+                .into_iter()
+                .map(|id| vec![Scalar::Text(id.into())])
+                .collect::<Vec<_>>(),
+        );
+    }
+}
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL owner and analytical reader URLs"]
