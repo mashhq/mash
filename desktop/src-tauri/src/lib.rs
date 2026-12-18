@@ -32,7 +32,7 @@ use crate::runtime::{AppHandle, WebviewWindow};
 #[cfg(windows)]
 pub use cli::installer_request;
 use engine::Engine;
-pub(crate) use navigation::{navigate, open_outside};
+pub(crate) use navigation::{navigate, open_outside, open_route, page};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -50,6 +50,8 @@ struct Shared {
     dashboard: Option<Url>,
     /// The route a mash:// link asked for before the dashboard was ready.
     waiting: Option<String>,
+    /// The main browser has finished its initial navigation.
+    window_ready: bool,
     /// Whether an engine is being started.
     starting: bool,
     /// The engine's last lines of output, for the error page.
@@ -162,6 +164,12 @@ pub(crate) fn other_choice(app: &AppHandle, id: &str) {
 
 /// The window, first showing the app's loading page.
 fn open_window(app: &AppHandle) -> tauri::Result<()> {
+    {
+        let state = app.state::<State>();
+        let mut shared = lock(&state);
+        shared.window_ready = false;
+        shared.waiting.get_or_insert_with(|| "#/".into());
+    }
     let navigation = app.clone();
     let popups = app.clone();
     let downloads = app.clone();
@@ -175,6 +183,7 @@ fn open_window(app: &AppHandle) -> tauri::Result<()> {
         // sets the whole app's appearance, so the panel and notices are dark too.
         .theme(Some(Theme::Dark))
         .initialization_script(window_script())
+        .on_page_load(navigation::loading_finished)
         .on_navigation(move |url| navigate(&navigation, url, false))
         .on_new_window(move |url, features| {
             // An empty window is the one the dashboard writes a chat into for
@@ -249,35 +258,6 @@ pub(crate) fn follow(app: &AppHandle, link: &str) {
     open_route(app, &route);
 }
 
-/// Show a dashboard route in the main window, or keep it until the engine is
-/// ready.
-pub(crate) fn open_route(app: &AppHandle, route: &str) {
-    let route = route.to_owned();
-    let state = app.state::<State>();
-    let mut shared = lock(&state);
-    match shared.dashboard.clone() {
-        Some(dashboard) => {
-            drop(shared);
-            show_route(app, &dashboard, &route);
-        }
-        None => shared.waiting = Some(route),
-    }
-    show(app);
-}
-
-/// The dashboard page for a route such as `#/chat/abc?node=laptop`.
-pub(crate) fn page(dashboard: &Url, route: &str) -> Url {
-    let mut page = dashboard.clone();
-    page.set_fragment(Some(route.trim_start_matches('#')));
-    page
-}
-
-fn show_route(app: &AppHandle, dashboard: &Url, route: &str) {
-    if let Some(window) = app.get_webview_window(WINDOW) {
-        let _ = window.navigate(page(dashboard, route));
-    }
-}
-
 /// Bring the window forward, opening it again if it was closed. None when
 /// there is no window to show.
 pub(crate) fn show(app: &AppHandle) -> Option<WebviewWindow> {
@@ -287,10 +267,6 @@ pub(crate) fn show(app: &AppHandle) -> Option<WebviewWindow> {
             if let Err(error) = open_window(app) {
                 eprintln!("Mash couldn’t open its window: {error}");
                 return None;
-            }
-            let dashboard = lock(&app.state::<State>()).dashboard.clone();
-            if let Some(dashboard) = dashboard {
-                show_route(app, &dashboard, "#/");
             }
             app.get_webview_window(WINDOW)?
         }
@@ -328,14 +304,14 @@ fn engine_thread(app: &AppHandle, state: &State, log: &engine::Log, pid_file: Op
     match Engine::start(log, pid_file) {
         Ok(engine) => {
             let dashboard = engine.address.clone();
-            let route = {
+            {
                 let mut shared = lock(state);
                 shared.dashboard = Some(dashboard.clone());
                 shared.engine = Some(engine);
                 shared.starting = false;
-                shared.waiting.take()
-            };
-            show_route(app, &dashboard, route.as_deref().unwrap_or("#/"));
+                shared.waiting.get_or_insert_with(|| "#/".into());
+            }
+            navigation::open_waiting_route(app);
             if let Err(error) = menubar::create(app, &dashboard) {
                 eprintln!("Mash couldn’t prepare its search panel: {error}");
             }
