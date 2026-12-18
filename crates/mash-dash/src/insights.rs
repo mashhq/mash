@@ -45,6 +45,16 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
         ),
     )
     .api_route(
+        "/api/insights/topics",
+        post_with(
+            stored_topics,
+            changes::<insights::stored_topics::Result>(
+                "/api/insights/topics",
+                "Read the selected service-owned dialogue topic hierarchy.",
+            ),
+        ),
+    )
+    .api_route(
         "/api/insights/reports",
         post_with(
             reports,
@@ -148,5 +158,15 @@ async fn analysis(
     match input {
         Ok(Json(query)) => run(state, insights::Request::Analysis(Box::new(query))).await,
         Err(_) => crate::json_result(Err(AppError::usage("invalid analysis request"))),
+    }
+}
+
+async fn stored_topics(
+    State(state): State<Arc<Dash>>,
+    input: Result<Json<insights::stored_topics::Query>, JsonRejection>,
+) -> Response {
+    match input {
+        Ok(Json(query)) => run(state, insights::Request::StoredTopics(Box::new(query))).await,
+        Err(_) => crate::json_result(Err(AppError::usage("invalid stored-topic request"))),
     }
 }

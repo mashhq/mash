@@ -25,6 +25,8 @@ pub struct SelectedDialogueMember {
     pub turn_id: String,
     pub message_ids: Vec<String>,
     pub topic_id: Option<String>,
+    pub title: String,
+    pub timestamp: Option<i64>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
@@ -71,6 +73,9 @@ struct TopicRow {
 impl HistoryStore {
     /// Membership and names are intersected inside the restricted transaction.
     /// Global stored vectors are never returned or used to position a scope.
+    /// Callers must certify `recipe` against their active preparation, masking
+    /// and embedding recipe before exposing terms or vectors. The store cannot
+    /// know the active service binary's model recipe.
     pub async fn selected_dialogue_topics(
         &self,
         identity: &Identity,
@@ -90,10 +95,12 @@ impl HistoryStore {
             let mut session=self.analytics_session(&identity.group_id,request.nodes.as_deref().unwrap_or(allowed),30_000).await?;
             let connection=session.connection();
             let revision=provenance::revision(connection,&identity.group_id,&context).await?;
-            let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT DISTINCT node_id AS node,source_id,chat_id,turn_id,message_ids,topic_id,vector
-                FROM mash_query_dialogue_inputs ORDER BY source_id,chat_id,turn_id LIMIT 20001) x");
+            let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT DISTINCT d.node_id AS node,d.source_id,d.chat_id,d.turn_id,d.message_ids,d.topic_id,d.vector,c.title,
+                (SELECT min(m.created_at_ms) FROM mash_query_selected_messages m WHERE(m.node_id,m.chat_id,m.turn_id)=(d.node_id,d.chat_id,d.turn_id) AND m.id=ANY(d.message_ids)) AS timestamp
+                FROM mash_query_dialogue_inputs d JOIN mash_query_candidate_chats c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
+                ORDER BY d.source_id,d.chat_id,d.turn_id LIMIT 20001) x");
             let members:Vec<Json<MemberRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
-            if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
+            if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.title.len()+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
                 return Err(AppError::usage("selected topics exceed the complete-result limit; select fewer chats or a shorter period"));
             }
             let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT topic_id,level,parent_id,title,description FROM mash_query_data_topics ORDER BY level,topic_id LIMIT 5001) x");
@@ -119,6 +126,10 @@ impl HistoryStore {
             result.freshness=match canonical {None=>TopicFreshness::Missing,Some(canonical) if canonical==actual.canonical && generation==actual.generation && stored.as_ref().is_some_and(|stored|stored.sources==actual.sources && stored.recipe==actual.recipe)=>TopicFreshness::Current,Some(_)=>TopicFreshness::Stale};
             if serde_json::to_vec(&result).map_err(|_|AppError::internal("selected topics could not be encoded"))?.len()>16*1024*1024 {
                 return Err(AppError::usage("selected topic output exceeds 16 MiB; select fewer chats or a shorter period"));
+            }
+            let actual=self.analytics_revision(identity,allowed,&super::RevisionQuery{nodes:request.nodes.clone()}).await?;
+            if actual.source_revision!=result.source_revision {
+                return Err(AppError::new(9,mash_model::ErrorKind::SourceChanged,"History changed while reading topics. Read topics again for current evidence.",false));
             }
             Ok(result)
         }).await.map_err(|_|AppError::usage("selected topic read exceeded its time limit"))?

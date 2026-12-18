@@ -25,12 +25,12 @@ mod http_tests;
 mod reflection;
 mod source;
 
-/// A concrete per-instance test boundary after preparation, before freshness.
+/// A concrete per-instance test boundary before canonical final reads.
 #[cfg(test)]
 #[derive(Default)]
 pub(super) struct PreparePause {
-    arrived: tokio::sync::Notify,
-    resume: tokio::sync::Notify,
+    pub(crate) arrived: tokio::sync::Notify,
+    pub(crate) resume: tokio::sync::Notify,
 }
 
 /// The largest request a runtime accepts, as for a local runtime's input.

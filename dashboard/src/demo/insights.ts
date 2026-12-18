@@ -15,6 +15,7 @@ import { chartEvidence, numericalChart, pinnedDefinition } from "./reportCharts"
 import { documentDemo, questionDemo } from "./reportDocuments";
 import { excerptActivity } from "./reportEvidence";
 import { monthReportDemo } from "./reportMonths";
+import { storedTopicFixture } from "./storedTopics";
 import { themeCatalogFixture, themeDemo, themeSavedFixtures } from "./themes";
 import { traceDemo } from "./trace";
 import { usageDemo } from "./usage";
@@ -199,6 +200,8 @@ export function insightDemo(
   now: number,
 ): { status: number; body: unknown } {
   try {
+    if (path === "/api/insights/topics")
+      return { status: 200, body: storedTopicFixture(body, now) };
     const request = object(body);
     const month = monthReportDemo(path, request, now);
     if (month) return month;

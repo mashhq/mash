@@ -42,7 +42,7 @@ pub(super) fn decode(
     };
     let action = dispatch::tag(action.action, "reflection".len())
         .map_err(|()| dispatch::invalid_request())?;
-    if action != "prepare" && action != "topics" {
+    if action != "prepare" && action != "topics" && action != "clusters" {
         return Ok(None);
     }
     match budget::records(body, budget::DECODED_BYTES) {
@@ -55,7 +55,7 @@ pub(super) fn decode(
             ));
         }
     }
-    if action == "topics" {
+    if action == "topics" || action == "clusters" {
         let options = options::decode(probe.request)?;
         if options.controls.uses_retired_topic_model(options.action) {
             envelope(body)?;
@@ -64,7 +64,14 @@ pub(super) fn decode(
                 "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
             ));
         }
-        // Categories and the separately supported semantic path stay on the runtime.
+        if options.controls.uses_retired_catalog_fit(options.action) {
+            envelope(body)?;
+            return Err(dispatch::failure(
+                Code::InvalidOptions,
+                "Ad-hoc topic and cluster fitting has retired. Read the stored hierarchy through /v1/analytics/topics. Existing saved results keep their original methods and labels.",
+            ));
+        }
+        // Explicit categories remain named analyses, outside the stored catalog.
         return Ok(None);
     }
     decoded(body, work).map(Some)

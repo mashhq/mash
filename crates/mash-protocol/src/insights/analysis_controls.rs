@@ -159,6 +159,11 @@ impl Default for Controls {
 }
 
 impl Controls {
+    /// A legacy request asks to fit another catalog rather than read stored IDs.
+    pub fn uses_retired_catalog_fit(&self, action: Action) -> bool {
+        action == Action::Clusters || (action == Action::Topics && self.categories.is_empty())
+    }
+
     /// Categories do not execute the historical topic-model setting.
     pub fn uses_retired_topic_model(&self, action: Action) -> bool {
         action == Action::Topics

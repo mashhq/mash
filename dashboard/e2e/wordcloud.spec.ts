@@ -1,13 +1,14 @@
 import { expect } from "@playwright/test";
 import { cloudPhrases } from "../src/stories/wordcloudFixture";
 import { test } from "./routes";
-import { fixture } from "./themes.fixture";
+import { fixture, openStoredTopics } from "./themes.fixture";
 
 test("phone theme cards retain their six preview terms at actual card widths", async ({ page }) => {
-  await fixture(page);
+  await fixture(page, "", false, true, false, null, true);
   await page.setViewportSize({ width: 390, height: 900 });
-  await page.goto("/#/insights?tab=themes");
-  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await openStoredTopics(page);
+  await page.getByRole("button", { name: "Historical saved analyses" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   const cards = page.locator(".cloud-thumbnail");
   await expect(cards.first().locator(".cloud_words text")).toHaveCount(6);
   for (const width of [390, 320, 1280, 390]) {
@@ -36,9 +37,10 @@ test("phone theme cards retain their six preview terms at actual card widths", a
 });
 
 test("all measured phrases survive phone resizing", async ({ page }) => {
-  await fixture(page, "", false, false, false, { terms: cloudPhrases });
-  await page.goto("/#/insights?tab=themes");
-  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await fixture(page, "", false, true, false, { terms: cloudPhrases }, true);
+  await openStoredTopics(page);
+  await page.getByRole("button", { name: "Historical saved analyses" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   const words = page.locator(".cloud-plot .cloud_words text");
   for (const width of [320, 390, 1280, 320, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -85,10 +87,11 @@ test("an unplaceable cloud discloses its weighted alternative and keeps complete
   page,
 }) => {
   const terms = cloudPhrases.map((term) => `${term} ${"extended description ".repeat(12)}`);
-  await fixture(page, "", false, false, false, { terms });
+  await fixture(page, "", false, true, false, { terms }, true);
   await page.setViewportSize({ width: 320, height: 900 });
-  await page.goto("/#/insights?tab=themes");
-  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await openStoredTopics(page);
+  await page.getByRole("button", { name: "Historical saved analyses" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
   const plot = page.locator(".cloud-plot");
   await expect(plot).toContainText("Cloud could not fit every term.");
   await expect(plot).toContainText("long labels shortened");

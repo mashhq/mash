@@ -714,8 +714,9 @@ kind of service. [What the runtime can read](privacy.md#the-insights-runtime)
 | Usage charts in the dashboard and the trace view | Works | Works |
 | Agent query tools (`describe_analytics`, `query_analytics`, the builder tools, `query_history`) | Rows work; a requested chart says the server has no runtime | Works |
 | **Your month** and `analyze_history` reflections | Says to install the runtime | Works |
-| Themes, clusters and related chats (`analyze_history`) | Says the server has no runtime | Works |
-| The [project timeline](themes.md#follow-a-projects-phases) (experimental) | Says the server has no runtime | Works |
+| Stored dialogue topics (`analyze_history` action `stored_topics`) and Themes | Reads the stored hierarchy | Reads the same hierarchy |
+| The [topic timeline](themes.md#follow-a-projects-phases) | Reads stored turn membership | Reads the same membership |
+| Explicit supplied-category analysis | Says the server has no runtime | Works |
 | Saved charts | Says the server has no runtime | Works |
 | Python analyses with `from mash import insights` | Run in a [local runtime](#use-a-local-runtime-instead) | Run in a local runtime |
 
@@ -854,15 +855,13 @@ With this setting Mash runs that program for charts and analysis and leaves
 the service's runtime alone. Its saved charts are files beside your
 configuration, separate from the service's. Remove the setting to go back.
 
-For BERTopic, install its extra from the same checkout root.
-
-```sh
-uv tool install --force './insights[bertopic]'
-```
-
-BERTopic uses Mash's installed local embedding model. Install missing model
-assets with `mash models install`. The [Themes guide](themes.md#use-bertopic-from-python)
-shows how to run it from Python.
+New topic views read the service-owned hierarchy through `analyze_history`
+with `request.action = "stored_topics"`. They require no numerical runtime.
+Automatic topic maintenance needs the service's installed local embedding
+model; install missing assets explicitly with `mash models install`.
+The service refuses retired ad hoc topic and cluster fitting requests rather
+than replacing their meaning. Historical results retain their original
+methods. See the [Themes guide](themes.md).
 
 Ordinary activity charts and SQL need no model service or API key. Optional
 model-assisted interpretation uses the service configured for [Mashy](mashy.md)

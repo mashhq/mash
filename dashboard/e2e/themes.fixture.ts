@@ -1,6 +1,18 @@
 import type { Page } from "@playwright/test";
 import { route as fixtureRoute } from "./routes";
 
+/** Wait for the app's initial service response after Vite's module compilation. */
+export async function openStoredTopics(
+  page: Page,
+  tab: "themes" | "timeline" = "themes",
+): Promise<void> {
+  const ready = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/insights/status",
+  );
+  await page.goto(`/#/insights?tab=${tab}`);
+  await ready;
+}
+
 export async function fixture(
   page: Page,
   longTitle = "",
@@ -8,6 +20,7 @@ export async function fixture(
   legacy = false,
   clusterNoise = false,
   cloud: { terms: readonly string[]; legacy?: boolean } | null = null,
+  historicalResult: boolean | number = false,
 ): Promise<void> {
   await page.addInitScript(() => {
     let change: ((event: MessageEvent) => void) | undefined;
@@ -33,19 +46,48 @@ export async function fixture(
       return route.fulfill({
         json: { available: true, message: "Ready" },
       });
+    if (path === "/api/insights/topics") {
+      const body: unknown = route.request().postDataJSON();
+      const response = await page.evaluate(async (body) => {
+        const path = "/src/demo/storedTopics.ts";
+        const { storedTopicFixture } = await import(/* @vite-ignore */ path);
+        return storedTopicFixture(body, Date.now());
+      }, body);
+      return route.fulfill({ json: response });
+    }
     if (["/api/insights/chats", "/api/insights/analysis", "/api/insights/reports"].includes(path)) {
       const body: unknown = route.request().postDataJSON();
       const response = await page.evaluate(
-        async ({ path, body, longTitle, quality, legacy, clusterNoise, cloud }) => {
+        async ({
+          path,
+          body,
+          longTitle,
+          quality,
+          legacy,
+          clusterNoise,
+          cloud,
+          historicalResult,
+        }) => {
           const fixturePath = "/src/demo/themes.ts";
           const modelPath = "/src/lib/themes.ts";
           const fixtures = await import(/* @vite-ignore */ fixturePath);
           const { parseThemeOptions } = await import(/* @vite-ignore */ modelPath);
           const request = body as { action?: string; request?: unknown } | null;
           if (path.endsWith("/chats")) return fixtures.themeCatalogFixture(Date.now());
-          if (path.endsWith("/analysis")) {
-            const options = parseThemeOptions(request?.request);
-            const result = fixtures.themeFixture(options, Date.now());
+          const historical =
+            request?.action === "get" && historicalResult
+              ? (fixtures.themeSavedFixtures()[0] as
+                  | { definition: { analysis: unknown } }
+                  | undefined)
+              : undefined;
+          if (path.endsWith("/analysis") || historical) {
+            const options = parseThemeOptions(historical?.definition.analysis ?? request?.request);
+            let result = fixtures.themeFixture(options, Date.now());
+            if (historical && typeof historicalResult === "number") {
+              const scalePath = "/src/stories/clusterScaleFixture.ts";
+              const { clusterScaleFixture } = await import(/* @vite-ignore */ scalePath);
+              result = clusterScaleFixture(Date.now(), historicalResult);
+            }
             if (cloud && result.topics?.length) {
               const cloudPath = "/src/demo/themeClouds.ts";
               const { themeCloudFixture } = await import(/* @vite-ignore */ cloudPath);
@@ -106,7 +148,9 @@ export async function fixture(
               }
             }
             if (longTitle && result.units?.length) result.units[0].title = longTitle;
-            return result;
+            return historical
+              ? { reports: [{ ...historical, result, needs_refresh: false }], deleted: null }
+              : result;
           }
           if (request?.action === "list" && legacy && fixtures.themeSavedFixtures().length === 0) {
             fixtures.themeDemo(
@@ -118,7 +162,7 @@ export async function fixture(
                   collection: "Themes",
                   scope: "local",
                   analysis: {
-                    action: "topics",
+                    action: typeof historicalResult === "number" ? "clusters" : "topics",
                     unit: "chat",
                     text: "user",
                     selection: {},
@@ -144,7 +188,7 @@ export async function fixture(
             fixtures.themeDemo(path, request, Date.now())?.body ?? { reports: [], deleted: null }
           );
         },
-        { path, body, longTitle, quality, legacy, clusterNoise, cloud },
+        { path, body, longTitle, quality, legacy, clusterNoise, cloud, historicalResult },
       );
       return route.fulfill({ json: response });
     }

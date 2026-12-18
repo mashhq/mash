@@ -41,6 +41,7 @@ mod reads;
 mod references;
 mod roster;
 mod routes;
+mod stored_topics;
 mod topics;
 mod usage;
 pub mod window;
