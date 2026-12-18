@@ -23,6 +23,10 @@ faulty connector cannot take down the others or Mash), speaks one batched
 protocol, can be installed, updated and restarted without a Mash release, and
 can be written in a familiar language with its own ecosystem. Mash keeps the
 hard parts in the host: checkpoints, diffing, uploads, masking and `forget`.
+Connectors can be viewed and managed from the dashboard: their health, what
+they last read, their errors, and installing, updating, enabling, disabling
+or restarting them, behind the same sign-in and origin rules as other
+dashboard changes.
 
 ## 2. Understanding how you and your team use agents
 
