@@ -2,6 +2,7 @@ use super::*;
 use crate::test_support::{Service, client};
 use mash_history::history::{DialogueMember, TopicRow};
 
+mod capacity;
 mod corpus;
 mod equivalence;
 mod scaled;

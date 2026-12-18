@@ -222,16 +222,23 @@ WITH mash_query_nodes AS MATERIALIZED (
            s.node_id AS node
     FROM mash_analytics_v1.chat_summaries s JOIN mash_query_data_chats c
       ON (c.source_id,c.id)=(s.source_id,s.chat_id)
+), mash_query_topic_chat_keys AS MATERIALIZED (
+    -- Resolve the authorized chat selection once before probing each turn.
+    -- Keep only keys; message text and vectors stay in their restricted views.
+    SELECT source_id,id FROM mash_query_data_chats
 ), mash_query_dialogue_inputs AS NOT MATERIALIZED (
     -- A turn is indivisible topic evidence. A narrower time/message scope
     -- includes it only when every contributing dialogue message is selected;
     -- it never borrows terms or a vector from excluded messages of that turn.
     SELECT d.* FROM mash_analytics_v1.topic_dialogue d
-    JOIN mash_query_data_chats c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
+    JOIN mash_query_topic_chat_keys c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
     WHERE NOT EXISTS(SELECT 1 FROM unnest(d.message_ids) AS contributing(message_id)
         WHERE NOT EXISTS(SELECT 1 FROM mash_query_selected_messages m
             WHERE(m.node_id,m.chat_id,m.id)=(d.node_id,d.chat_id,contributing.message_id)
-              AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR m.role='user')))
+              AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR m.role='user')
+            -- Preserve a first-match identity probe. Flattening this EXISTS
+            -- can scan a chat's messages and test the ID only after the join.
+            OFFSET 0))
 ), mash_query_dialogue_keys AS MATERIALIZED (
     -- Evaluate the complete-turn selection once. Inlining this authorized
     -- selection into the ancestor join repeats its message/chat probes for
