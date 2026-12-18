@@ -7,7 +7,7 @@ mod conversation;
 mod scoring;
 #[cfg(test)]
 pub(in crate::insights) mod tests;
-pub(in crate::insights) use conversation::{correctable, write, write_bounded};
+pub(in crate::insights) use conversation::{FreshConversation, correctable, write, write_bounded};
 
 #[derive(Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]

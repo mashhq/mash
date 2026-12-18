@@ -17,6 +17,7 @@ mod scoring_tests;
 pub(in crate::insights) enum Mode {
     Writes,
     Corrects,
+    NeedsFreshConversation,
     Rejects,
     Changed,
     Looks,
@@ -95,6 +96,8 @@ async fn answer(
                         .to_string()
                 } else if matches!(server.mode, Mode::Corrects) && number == 1 {
                     "not JSON".into()
+                } else if matches!(server.mode, Mode::NeedsFreshConversation) && number != 3 {
+                    "not a draft".into()
                 } else if matches!(server.mode, Mode::Gendered) && number == 1 {
                     json!({"kind":"summary","headline":"Your work","summary":"She focused on the export."})
                         .to_string()
@@ -133,6 +136,29 @@ async fn answer(
         }}}),
     };
     (StatusCode::OK, Json(result))
+}
+
+#[tokio::test]
+async fn explicit_section_stops_after_the_correction() {
+    let fixture = fixture(Mode::NeedsFreshConversation).await;
+    assert!(
+        write(&fixture.dash, &page(), ReportSectionKind::Summary)
+            .await
+            .is_err()
+    );
+    let requests = fixture.server.requests.lock().unwrap();
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|(path, _)| path == "/chat/completions")
+            .count(),
+        2
+    );
+    assert!(
+        !requests
+            .iter()
+            .any(|(_, request)| request["operation"] == "document_section")
+    );
 }
 
 pub(in crate::insights) struct Fixture {
@@ -301,6 +327,7 @@ async fn configured_allowance_is_used_for_an_explicit_section_but_month_budget_r
         ReportSectionKind::Summary,
         3_000,
         0,
+        None,
     )
     .await
     .unwrap();
