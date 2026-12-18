@@ -10,7 +10,8 @@ fn assert_narrow_plan(value: &serde_json::Value) {
                 match name {
                     Some("mash_query_nodes") => {}
                     Some(
-                        "mash_query_topic_chat_keys"
+                        "mash_query_date_chat_keys"
+                        | "mash_query_topic_chat_keys"
                         | "mash_query_dialogue_keys"
                         | "mash_query_topic_members"
                         | "mash_query_topic_labels",
@@ -86,6 +87,82 @@ async fn postgres_analytics_metadata_plans_prune_history_text_and_inline_scope()
             .await
             .unwrap();
         assert_narrow_plan(&plan.0);
+    }
+    session.finish().await.unwrap();
+    store.retire(&identity).await.unwrap();
+}
+
+fn executes_date_chat_keys(plan: &serde_json::Value) -> bool {
+    (plan["Subplan Name"] == "CTE mash_query_date_chat_keys"
+        && plan["Actual Loops"].as_u64().unwrap_or_default() > 0)
+        || plan["Plans"]
+            .as_array()
+            .is_some_and(|children| children.iter().any(executes_date_chat_keys))
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL owner and restricted analytics reader URLs"]
+async fn postgres_analytics_chat_counts_use_date_membership_only_for_short_periods() {
+    let (store, identity) = fixture().await;
+    let nodes = [identity.node_id.clone()];
+    let first = store.chat(&identity, "chat").await.unwrap().unwrap();
+    let mut empty = first;
+    empty.id = "without-messages".into();
+    let mut write = store.write(&identity).await.unwrap();
+    crate::history::replace_chat(&mut write, &identity, &empty, &[])
+        .await
+        .unwrap();
+    write.commit().await.unwrap();
+
+    let statement = format!(
+        "{} SELECT count(*) FROM mash_query_data_chats",
+        super::SCOPE
+    );
+    let explain = format!("EXPLAIN (ANALYZE,FORMAT JSON) {statement}");
+    let mut session = store
+        .analytics_session(&identity.group_id, &nodes, 10_000)
+        .await
+        .unwrap();
+    for (selection, expected, date_first) in [
+        (serde_json::json!({"start": 1000, "end": 1001}), 1, true),
+        (serde_json::json!({"start": 0, "end": 1000}), 0, true),
+        (serde_json::json!({"start": 2000}), 1, false),
+        (
+            serde_json::json!({"start": 0, "end": 2_764_800_000_i64}),
+            1,
+            false,
+        ),
+        (
+            serde_json::json!({"start": 1000, "end": 1001, "chats": []}),
+            0,
+            false,
+        ),
+        (
+            serde_json::json!({"start": 1000, "end": 1001, "turns": []}),
+            0,
+            false,
+        ),
+        (serde_json::Value::Null, 2, false),
+    ] {
+        let context = serde_json::json!({"nodes": nodes, "selection": selection});
+        let count: i64 = sqlx::query_scalar(AssertSqlSafe(statement.as_str()))
+            .bind(&identity.group_id)
+            .bind(Json(&context))
+            .fetch_one(session.connection())
+            .await
+            .unwrap();
+        assert_eq!(count, expected, "{selection}");
+        let plan: Json<serde_json::Value> = sqlx::query_scalar(AssertSqlSafe(explain.as_str()))
+            .bind(&identity.group_id)
+            .bind(Json(&context))
+            .fetch_one(session.connection())
+            .await
+            .unwrap();
+        assert_eq!(
+            executes_date_chat_keys(&plan.0[0]["Plan"]),
+            date_first,
+            "{selection}"
+        );
     }
     session.finish().await.unwrap();
     store.retire(&identity).await.unwrap();

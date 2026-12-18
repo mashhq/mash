@@ -62,11 +62,26 @@ WITH mash_query_nodes AS MATERIALIZED (
            OR EXISTS (SELECT 1 FROM mash_query_selected_messages m
                       WHERE (m.group_id,m.node_id,m.id)=(r.group_id,r.node_id,r.message_id)
                         AND m.chat_id=r.chat_id))
+), mash_query_date_chat_keys AS MATERIALIZED (
+    -- For short periods, find chat membership once from the indexed message
+    -- range. A probe per historical chat reads messages outside that range.
+    SELECT DISTINCT m.group_id,m.node_id,m.chat_id
+    FROM mash_analytics_v1.message_analytics m
+    WHERE m.group_id=$1 AND m.created_at_ms IS NOT NULL
+      AND m.partition_key>=($2->'selection'->>'start')::bigint
+      AND m.partition_key<($2->'selection'->>'end')::bigint
 ), mash_query_data_chats AS NOT MATERIALIZED (
     SELECT c.source_id,c.id,c.agent,c.title,c.project,c.repository,c.started_at,c.updated_at,c.is_subagent,c.node_id AS node,c.started,c.started_via,c.project_key,c.project_name
     FROM mash_query_candidate_chats c
     WHERE ($2->'selection' IS NULL OR $2->'selection'='null'::jsonb
-           OR EXISTS (SELECT 1 FROM mash_analytics_v1.messages m
+           OR CASE
+               -- A day or month benefits from date-first membership. Keep
+               -- first-match probes for wide, open or precisely keyed scopes.
+               WHEN ($2->'selection'->>'end')::numeric-($2->'selection'->>'start')::numeric<=31*86400000::numeric
+                 AND coalesce($2->'selection'->'chats','null'::jsonb)='null'::jsonb
+                 AND coalesce($2->'selection'->'turns','null'::jsonb)='null'::jsonb
+               THEN (c.group_id,c.node_id,c.id) IN (SELECT group_id,node_id,chat_id FROM mash_query_date_chat_keys)
+               ELSE EXISTS (SELECT 1 FROM mash_analytics_v1.messages m
                       WHERE (m.group_id,m.node_id,m.chat_id)=(c.group_id,c.node_id,c.id)
                         AND ($2->'selection'->>'start' IS NULL OR m.created_at_ms>=($2->'selection'->>'start')::bigint)
                         AND ($2->'selection'->>'end' IS NULL OR m.created_at_ms<($2->'selection'->>'end')::bigint)
@@ -75,7 +90,8 @@ WITH mash_query_nodes AS MATERIALIZED (
                                         WHERE ref->>'source_id'=m.source_id AND ref->>'chat_id'=m.chat_id
                                           AND ref->>'turn_id'=m.turn_id))
                       -- Preserve a first-match probe through the canonical chat index.
-                      OFFSET 0))
+                      OFFSET 0)
+               END)
 ), mash_query_data_turns AS NOT MATERIALIZED (
     SELECT t.source_id,t.id,t.chat_id,t.revision,t.boundary,t.closed,t.created_at,t.updated_at
     FROM mash_analytics_v1.turns t JOIN mash_query_candidate_chats c
