@@ -56,7 +56,16 @@ fn init_starts_the_service_here_unless_it_needs_none_or_is_told_not_to() {
         up.starts_with("compose --progress json --project-directory "),
         "{up}"
     );
-    assert!(up.ends_with(" up --detach --wait --wait-timeout 900 --remove-orphans"));
+    assert!(
+        up.ends_with(
+            " up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash"
+        )
+    );
+    assert!(
+        calls
+            .lines()
+            .any(|line| line.ends_with(" run --rm --no-deps insights-ownership"))
+    );
     assert!(home.join(".mash/service/.env").exists());
     assert!(
         error["error"]["message"]
@@ -100,23 +109,20 @@ fn init_without_a_container_runtime_changes_nothing_and_says_how_to_get_one() {
     assert!(!home.join("calls.log").exists());
 }
 
-/// The Insights runtime is installed into a service: with none set up the
-/// command says what to run first, and downloads nothing.
 #[test]
-fn insights_commands_need_a_service_and_leave_a_computer_without_one_alone() {
+fn retired_insights_installer_does_not_change_the_computer() {
     let (root, env) = fixture(false);
     let home = root.path();
-    let (code, stdout, error) = mash(&env, &["insights", "install"]);
-    assert_ne!(code, 0);
-    assert!(stdout.is_null(), "{stdout}");
-    assert_eq!(error["error"]["kind"], "configuration", "{error}");
-    let message = error["error"]["message"].as_str().unwrap();
-    assert!(
-        message.contains("Run `mash services start` or `mash init` first"),
-        "{message}"
-    );
-    let (code, removed, _) = mash(&env, &["insights", "uninstall"]);
-    assert_eq!(code, 0);
-    assert_eq!(removed["outcome"], "not_installed", "{removed}");
+    for action in ["install", "uninstall"] {
+        let (code, stdout, error) = mash(&env, &["insights", action]);
+        assert_ne!(code, 0);
+        assert!(stdout.is_null(), "{stdout}");
+        assert_eq!(error["error"]["kind"], "usage", "{error}");
+        let message = error["error"]["message"].as_str().unwrap();
+        assert!(
+            message.contains("unrecognized subcommand 'insights'"),
+            "{message}"
+        );
+    }
     assert!(!home.join(".mash/service").exists());
 }

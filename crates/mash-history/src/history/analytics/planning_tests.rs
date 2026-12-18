@@ -6,10 +6,23 @@ fn assert_narrow_plan(value: &serde_json::Value) {
     match value {
         serde_json::Value::Object(fields) => {
             if fields.get("Node Type").and_then(|v| v.as_str()) == Some("CTE Scan") {
-                assert_eq!(
-                    fields.get("CTE Name").and_then(|v| v.as_str()),
-                    Some("mash_query_nodes")
-                );
+                let name = fields.get("CTE Name").and_then(|v| v.as_str());
+                match name {
+                    Some("mash_query_nodes") => {}
+                    Some(
+                        "mash_query_topic_chat_keys"
+                        | "mash_query_dialogue_keys"
+                        | "mash_query_topic_members"
+                        | "mash_query_topic_labels",
+                    ) => assert_eq!(
+                        fields
+                            .get("Actual Loops")
+                            .and_then(serde_json::Value::as_u64),
+                        Some(0),
+                        "a metadata read must not execute {name:?}"
+                    ),
+                    _ => panic!("unexpected materialized selection {name:?}"),
+                }
             }
             if let Some(output) = fields.get("Output").and_then(|v| v.as_array()) {
                 for expression in output {
@@ -62,7 +75,7 @@ async fn postgres_analytics_metadata_plans_prune_history_text_and_inline_scope()
         "SELECT c.agent,m.node,count(*) FROM mash_query_data_messages m JOIN mash_query_data_chats c ON(c.source_id,c.id)=(m.source_id,m.chat_id) WHERE m.role='user' AND m.has_dialogue GROUP BY c.agent,m.node",
     ] {
         let statement = format!(
-            "EXPLAIN (VERBOSE,FORMAT JSON) {} {} {query}",
+            "EXPLAIN (ANALYZE,VERBOSE,FORMAT JSON) {} {} {query}",
             super::SCOPE,
             include_str!("tools.sql")
         );
