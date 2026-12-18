@@ -168,28 +168,7 @@ impl HistoryStore {
             "{opening}{query}) mash_query_result LIMIT {}",
             request.limits.max_rows + 1
         );
-        if ["sessions", "activity_spans", "coverage"]
-            .iter()
-            .any(|table| checked.tables.contains(*table))
-        {
-            // The scoped chats a stored relation is checked against are
-            // estimated at a few rows, so the planner compares each of
-            // thousands of sessions with every chat in a nested loop. A hash
-            // join is linear in both; the bounds of this transaction hold.
-            sqlx::query("SELECT set_config('enable_nestloop','off',true)")
-                .execute(&mut *transaction)
-                .await
-                .map_err(database)?;
-        }
-        if checked.uses_tool_calls {
-            // Scoped endpoint estimates can be far below their columnar row counts.
-            // Batched hash joins avoid repeated wide endpoint merge sorts while
-            // retaining this transaction's existing memory and execution bounds.
-            sqlx::query("SELECT set_config('enable_mergejoin','off',true)")
-                .execute(&mut *transaction)
-                .await
-                .map_err(database)?;
-        }
+        prefer_result_joins(transaction, checked).await?;
         let mut stream =
             sqlx::query_with(AssertSqlSafe(bounded), arguments).fetch(&mut *transaction);
         while let Some(row) = stream
@@ -221,9 +200,83 @@ impl HistoryStore {
     }
 }
 
+async fn prefer_result_joins(
+    transaction: &mut sqlx::PgConnection,
+    checked: &super::sql::CheckedQuery,
+) -> Result<(), AppError> {
+    let note_citations = ["chapter_notes", "messages", "chats"]
+        .iter()
+        .all(|table| checked.tables.contains(*table));
+    if note_citations
+        || ["sessions", "activity_spans", "coverage"]
+            .iter()
+            .any(|table| checked.tables.contains(*table))
+    {
+        // Scoped chats are estimated at a few rows, so nested loops compare
+        // each stored session with every chat. Note/message/chat citations
+        // have the same underestimate: one estimated note row repeatedly
+        // scans the message side (#447). Prefer a batched join within this
+        // transaction's existing bounds; simple note reads retain their plan.
+        sqlx::query("SELECT set_config('enable_nestloop','off',true)")
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+    }
+    if checked.uses_tool_calls {
+        // Scoped endpoint estimates can be far below their columnar row counts.
+        // Avoid repeated wide endpoint merge sorts within the same bounds.
+        sqlx::query("SELECT set_config('enable_mergejoin','off',true)")
+            .execute(&mut *transaction)
+            .await
+            .map_err(database)?;
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use crate::history::analytics::{Scalar, sql::CheckedQuery, tests};
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+    async fn postgres_analytics_note_join_plan_preference_is_transaction_local() {
+        let (store, identity) = tests::fixture().await;
+        let nodes = [identity.node_id.clone()];
+        let context = serde_json::json!({"nodes": nodes});
+        let request = tests::query("SELECT 1");
+        for (tables, expected) in [
+            (vec!["chapter_notes"], "on"),
+            (vec!["chapter_notes", "messages"], "on"),
+            (vec!["chapter_notes", "messages", "chats"], "off"),
+            (vec!["messages", "chats"], "on"),
+            (vec!["chapter_notes", "messages", "chats"], "off"),
+            (vec!["chapter_notes"], "on"),
+        ] {
+            // The public allowlist still rejects current_setting. Inspect the
+            // real executor's transaction-local policy through trusted SQL,
+            // then ensure another query on the reader pool sees its default.
+            let checked = CheckedQuery {
+                sql: "SELECT current_setting('enable_nestloop') AS setting".into(),
+                parameters: Vec::new(),
+                uses_tool_calls: false,
+                ctes: std::collections::BTreeMap::new(),
+                tables: tables.into_iter().map(str::to_owned).collect(),
+            };
+            let result = store
+                .execute_analysis(
+                    &identity.group_id,
+                    &nodes,
+                    &context,
+                    &request,
+                    &checked,
+                    true,
+                )
+                .await
+                .unwrap();
+            assert_eq!(result.rows, vec![vec![Scalar::Text(expected.into())]]);
+        }
+        store.retire(&identity).await.unwrap();
+    }
 
     #[tokio::test]
     #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
