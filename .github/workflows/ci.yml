@@ -235,6 +235,12 @@ jobs:
           cargo nextest run -p mash-integration --lib --profile ci --run-ignored only
           --no-tests fail -j 2
           -E 'test(native_postgres_) or test(qdrant_partial_index_result)'
+      - name: Verify consented Insights requests against disposable history
+        run: >-
+          cargo nextest run -p mash-server --lib --features test-support --profile ci
+          --run-ignored only --no-tests fail -j 1
+          -E 'test(service_writes_a_scoped_section_once_and_an_existing_month_stays_idle)
+          or test(interpretation_reads_canonical_dialogue_and_calls_the_model_once_with_consent)'
       - run: cargo test --doc
       - run: sccache --show-stats
 

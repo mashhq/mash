@@ -3,7 +3,7 @@ use crate::history::analytics::tests::fixture;
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
-async fn automatic_month_child_reuses_parent_admission() {
+async fn postgres_automatic_month_child_reuses_parent_admission() {
     let (store, identity) = fixture().await;
     let scope_key = "a".repeat(64);
     let instance = "b".repeat(32);
@@ -98,7 +98,7 @@ async fn automatic_month_child_reuses_parent_admission() {
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL"]
-async fn report_receipts_bound_paid_work_and_survive_process_restarts() {
+async fn postgres_report_receipts_bound_paid_work_and_survive_process_restarts() {
     let (store, identity) = fixture().await;
     let peer = Identity {
         node_id: "peer".to_owned(),
