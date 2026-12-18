@@ -1,6 +1,8 @@
 //! Period identity and dialogue selected from already-authorized masked history.
+mod facts;
 mod footprint;
 pub(super) mod history;
+mod lineage;
 mod memory;
 pub(super) mod period;
 #[cfg(test)]
