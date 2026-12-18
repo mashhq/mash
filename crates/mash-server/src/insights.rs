@@ -22,6 +22,8 @@ mod dates;
 mod dispatch;
 #[cfg(test)]
 mod http_tests;
+#[cfg(test)]
+mod reflection;
 mod source;
 
 /// A concrete per-instance test boundary after preparation, before freshness.
