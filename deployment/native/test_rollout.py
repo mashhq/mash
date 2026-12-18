@@ -360,6 +360,51 @@ class RolloutTests(unittest.TestCase):
             self.assertFalse(self.rollout.healthy(60))
         self.assertNotIn("probe", self.io.calls)
 
+    def run_cold_candidate(self, ready_after: float, *, admitted: bool) -> float:
+        now = 0.0
+        original = self.io.command
+
+        def sleep(seconds: float) -> None:
+            nonlocal now
+            now += seconds
+
+        def command(step, arguments, timeout=600, *, check=True):
+            result = original(step, arguments, timeout, check=check)
+            if step == "probe":
+                result.returncode = int(now < ready_after)
+                result.stdout = json.dumps(
+                    {
+                        "phase": "pending",
+                        "revision": arguments[-2],
+                        "operation": arguments[-1],
+                    }
+                ).encode()
+            return result
+
+        with (
+            patch.object(Path, "home", return_value=self.root),
+            patch("native.rollout.time.monotonic", side_effect=lambda: now),
+            patch("native.rollout.time.sleep", side_effect=sleep),
+            patch.object(self.io, "command", side_effect=command),
+        ):
+            if admitted:
+                self.rollout.run()
+            else:
+                with self.assertRaisesRegex(Failure, "previous service was restored"):
+                    self.rollout.run()
+        return now
+
+    def test_candidate_can_finish_recovery_after_one_minute(self):
+        self.assertEqual(self.run_cold_candidate(90, admitted=True), 90)
+        self.assertEqual(self.io.phase, "active")
+        self.assertNotIn("restore", self.io.calls)
+
+    def test_cold_candidate_has_no_probe_beyond_the_ten_minute_cap(self):
+        # Six seconds at the end must be reserved for an individual probe.
+        self.assertEqual(self.run_cold_candidate(600, admitted=False), 594)
+        self.assertNotIn("activate", self.io.calls)
+        self.assertIn("restore", self.io.calls)
+
     def test_artifact_mismatch_and_non_symlink_pointer_are_refused(self):
         path = stage(
             self.config.artifact_mash,

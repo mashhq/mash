@@ -21,6 +21,11 @@ from .operations import (
 from .supervisors import require_persistent
 
 
+# Match the native `services start` answer limit. Qdrant may still be
+# recovering when the server's first startup attempt exits.
+CANDIDATE_ADMISSION_SECONDS = 10 * 60
+
+
 @dataclass(frozen=True)
 class Identity:
     build: str
@@ -281,7 +286,7 @@ class Rollout:
             "stage", self.hook("stage-deployment", config.revision, self.operation)
         )
         point(config.launch, self.candidate, self.old_program)
-        deadline = time.monotonic() + 60
+        deadline = time.monotonic() + CANDIDATE_ADMISSION_SECONDS
         try:
             started = self.io.start(config.launch)
         except StartFailed:
@@ -311,8 +316,8 @@ class Rollout:
         self.io.command(
             "candidate-stop", [str(config.launch), "services", "stop"], 1800
         )
-        # The health decision has been made within one minute. Wait for any
-        # preparation to drain before stop/restore; never restore under a writer.
+        # The health decision has been made. Wait for any preparation to drain
+        # before stop/restore; never restore under a writer.
         wait_start(started, 660)
         # A preparation still running at the first stop may have launched the
         # owner afterward. Reconcile only after that preparation has exited.
