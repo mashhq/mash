@@ -955,20 +955,15 @@ Use `chats.node` or `messages.node` to group or filter by machine. For example,
 machine. Continue joining chat and message identities with `source_id` and the
 relevant ID.
 
-Each operation reads current service history and returns its source identities,
-revisions and coverage. Use `insights.connect(nodes=["laptop", "workstation"])`
-to select machines, or omit `nodes` for the group. `mash.revision()` reads
-current revisions without transferring history. Materialized results remain
-usable after the connection closes.
-
-SQL runs directly on authorized, masked PostgreSQL views. The server applies
-scope, read-only execution and result limits before returning bounded rows.
-The SDK uses your Mash service credential. `mash.tables()` and
-`mash.describe()` expose the versioned logical schema.
+Each query reads current service history and returns the source identities,
+revisions and coverage. Add `--node laptop` to a `mash query --sql` command
+to query one machine. With no machine filter, the CLI queries every machine
+you can read in the group. Explore and `query_analytics` can select several
+machines.
 
 ### SQL access and limits
 
-`mash.sql()` accepts one read-only query over the documented views and approved
+Mash accepts one read-only query over the documented views and approved
 functions. The service validates its syntax and complexity, binds parameter
 values, and executes through a separate restricted PostgreSQL login. Database
 views enforce the caller's authorized group and machines using transaction-bound
@@ -981,7 +976,7 @@ Choose a scope matching the question and inspect coverage before sharing results
 
 ### Query errors
 
-`mash query --sql`, `query_analytics`, `mash.sql()` and Explore report a query
+`mash query --sql`, `query_analytics` and Explore report a query
 that cannot run as a `usage` error that is not retryable: running it unchanged
 fails the same way. The message is PostgreSQL's, about the query as you wrote
 it, with the line and column it points to and the database's hint:
