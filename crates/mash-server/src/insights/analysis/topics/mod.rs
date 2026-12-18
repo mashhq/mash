@@ -13,7 +13,6 @@ mod stopwords;
 mod support;
 pub(crate) mod unicode;
 #[path = "../vocabulary.rs"]
-#[cfg(test)]
 mod vocabulary;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -55,7 +54,6 @@ impl Work<'_> {
         Ok(())
     }
 
-    #[cfg(test)]
     pub(crate) fn elements(&self, rows: usize, columns: usize) -> Result<usize> {
         let count = rows.checked_mul(columns).ok_or(Error::Budget)?;
         self.allocation(count.checked_mul(size_of::<f64>()).ok_or(Error::Budget)?)?;

@@ -3,8 +3,8 @@
 mod signature;
 use super::topics::{Error, Work};
 use mash_protocol::insights::analysis::{
-    Member, PreparedUnit, Qualification, QualificationReason, QualificationStatus,
-    TopicQualification, UnitRef,
+    PreparedUnit, Qualification, QualificationReason, QualificationStatus, TopicQualification,
+    UnitRef,
 };
 pub(super) use signature::signature;
 use std::collections::BTreeSet;
@@ -37,8 +37,9 @@ pub(super) fn prepared(
     )
 }
 
+#[cfg(test)]
 pub(super) fn members(
-    units: &[Member],
+    units: &[mash_protocol::insights::analysis::Member],
     weights: &[f64],
     settings: &Qualification,
     category_threshold: Option<f64>,

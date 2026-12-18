@@ -165,6 +165,7 @@ fn label<'a>(topic: &'a Topic, presentation: &'a AnalysisPresentation) -> &'a st
         .map_or(topic.label.as_str(), |entry| entry.label.as_str())
 }
 
+#[cfg(test)]
 pub(super) fn visible_topics(
     result: &AnalysisResult,
     presentation: &AnalysisPresentation,
@@ -177,12 +178,13 @@ pub(super) fn visible_topics(
     for topic in view.visible(&presentation) {
         work.check()?;
         let mut copy = topic.clone();
-        copy.label = label(topic, &presentation).to_owned();
+        label(topic, &presentation).clone_into(&mut copy.label);
         topics.push(copy);
     }
     Ok(topics)
 }
 
+#[cfg(test)]
 pub(super) fn table(
     result: &AnalysisResult,
     presentation: Option<&AnalysisPresentation>,
@@ -193,6 +195,7 @@ pub(super) fn table(
     charts::table(&view, &presentation, work)
 }
 
+#[cfg(test)]
 pub(super) fn wordcloud(
     result: &AnalysisResult,
     topic_id: &str,
@@ -204,6 +207,7 @@ pub(super) fn wordcloud(
     charts::wordcloud(&view, topic_id, &presentation, work)
 }
 
+#[cfg(test)]
 pub(super) fn timeline(
     result: &AnalysisResult,
     interval: &TimelineInterval,
@@ -267,6 +271,7 @@ pub(super) fn with_presentation(
 
 /// Derived phase data and its chart. Standalone legacy member-envelope wiring
 /// remains the service adapter's responsibility; original members are unchanged.
+#[cfg(test)]
 pub(super) fn project_timeline(
     result: &AnalysisResult,
     options: &mash_protocol::insights::analysis::TimelineOptions,

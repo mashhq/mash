@@ -1,5 +1,8 @@
 //! A leader changes only across adjacent observed bins with unambiguous shares.
-use super::*;
+use super::{
+    BTreeMap, BTreeSet, FocusChange, FocusChangeKind, Periods, ProjectPhase, Result,
+    TimelineInterval, Work, admit, bounded, observe,
+};
 
 pub(super) fn build(
     phases: &[ProjectPhase],

@@ -32,9 +32,7 @@ fn chat() -> mash_ingest::Chat {
     }
 }
 
-#[tokio::test]
-#[ignore = "requires disposable PostgreSQL/Qdrant"]
-async fn insights_prepare_final_read_refuses_a_forget_after_cpu_work() {
+async fn forget_race(action: &str) {
     let directory = tempfile::tempdir().unwrap();
     eprintln!("Prepare race: initialize disposable service");
     let fixture = crate::test_support::Service::start(directory.path()).await;
@@ -51,12 +49,15 @@ async fn insights_prepare_final_read_refuses_a_forget_after_cpu_work() {
     let server = serve(application, Probe::default()).await;
     eprintln!("Prepare race: request admitted preparation");
     let url = server.url.clone();
+    let body = serde_json::json!({"operation":"analysis","request":{
+        "action":action,"topic_count":1
+    }});
     let request = tokio::spawn(async move {
         client()
             .post(url)
             .bearer_auth("fixture-token")
             .timeout(Duration::from_secs(30))
-            .json(&serde_json::json!({"operation":"analysis","request":{"action":"prepare"}}))
+            .json(&body)
             .send()
             .await
             .unwrap()
@@ -86,4 +87,16 @@ async fn insights_prepare_final_read_refuses_a_forget_after_cpu_work() {
     assert_eq!(response["error"]["code"], "source_changed");
     eprintln!("Prepare race: refusal checked; retire fixture");
     fixture.cleanup().await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL/Qdrant"]
+async fn insights_prepare_final_read_refuses_a_forget_after_cpu_work() {
+    forget_race("prepare").await;
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL/Qdrant"]
+async fn insights_native_topics_final_read_refuses_a_forget_after_cpu_work() {
+    forget_race("topics").await;
 }

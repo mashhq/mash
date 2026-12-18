@@ -55,6 +55,7 @@ pub(super) fn prepare(text: &str, work: &Work<'_>) -> Result<String> {
 }
 
 /// Python3.12 str.lower, without accent stripping or compatibility normalization.
+#[cfg(test)]
 pub(crate) fn lower(text: &str, work: &Work<'_>) -> Result<String> {
     transform(text, false, work)
 }

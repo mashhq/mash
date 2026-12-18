@@ -1,5 +1,8 @@
 //! Summary and word-cloud tables keep model evidence and weights unchanged.
-use super::*;
+use super::{
+    AnalysisPresentation, Chart, ChartKind, ChartOrientation, Column, Error, Result,
+    ResultProvenance, ResultSet, Scalar, ScoreKind, Unit, View, Work, bounds, label,
+};
 use mash_protocol::insights::analysis::TermBasis;
 
 pub(super) fn column(name: &str, kind: &str) -> Column {

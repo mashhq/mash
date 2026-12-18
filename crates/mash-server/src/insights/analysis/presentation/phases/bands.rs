@@ -1,5 +1,8 @@
 //! Stable identities and contiguous observed activity within each real topic.
-use super::*;
+use super::{
+    AnalysisPresentation, Error, Periods, PhaseActivity, ProjectPhase, Result, ScoreKind,
+    TimelineOptions, Topic, View, Work, admit, bounded, fsum, label, observe,
+};
 use sha2::{Digest, Sha256};
 const HEX: &[u8; 16] = b"0123456789abcdef";
 

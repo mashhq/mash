@@ -1,4 +1,5 @@
 use super::*;
+use mash_protocol::insights::analysis::Member;
 use mash_protocol::insights::analysis::Options;
 use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};

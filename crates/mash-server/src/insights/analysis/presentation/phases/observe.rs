@@ -1,5 +1,8 @@
 //! Only observed selected dialogue contributes bins; gaps never invent units.
-use super::*;
+use super::{
+    BTreeSet, Date, Error, Periods, Result, TimelineActivity, TimelineGap, TimelineGapLabel,
+    TimelineInterval, TimelineOptions, View, Work, admit, bounded, timeline,
+};
 
 pub(super) fn end(start: Date, interval: &TimelineInterval) -> Result<Date> {
     let span = match interval {

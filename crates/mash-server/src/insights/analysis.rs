@@ -1,9 +1,12 @@
-//! Authenticated canonical Prepare; other numerical actions still forward once.
+//! Canonical preparation and lexical fitting under one admitted request.
+mod native_topics;
 mod output;
 mod prepare;
 mod presentation;
 mod qualification;
 mod selectors;
+#[cfg(test)]
+mod semantic;
 mod terms;
 pub(super) mod topics;
 mod topics_result;
@@ -17,7 +20,7 @@ use super::{
 use crate::{ApiError, App, Identity, usage::Asking, window::Client};
 use mash_protocol::{
     analytics::{Dataset, SourceQuery},
-    insights::analysis::Options,
+    insights::analysis::{Action, Options},
 };
 use std::{
     sync::{
@@ -199,12 +202,24 @@ fn attempt(
             Ok(true) => {}
         }
     }
-    match prepare::prepare(&data, options, work) {
-        Ok(prepared) => match output::encode(&prepared.into_result(), work, timeout) {
-            Ok(answer) => Attempt::Complete(answer),
-            Err(answer) => Attempt::Rejected(answer),
-        },
-        Err(error) => Attempt::Rejected(failure(&error, timeout)),
+    let prepared = match prepare::prepare(&data, options, work) {
+        Ok(prepared) => prepared,
+        Err(error) => return Attempt::Rejected(failure(&error, timeout)),
+    };
+    // Preparation owns all selected dialogue and source metadata. Release the
+    // canonical corpus before fitting allocates its numerical workspace.
+    drop(data);
+    let result = if options.action == Action::Prepare {
+        prepared.into_result()
+    } else {
+        match native_topics::fit(prepared, options, work, timeout) {
+            Ok(result) => result,
+            Err(error) => return Attempt::Rejected(error),
+        }
+    };
+    match output::encode(&result, work, timeout) {
+        Ok(answer) => Attempt::Complete(answer),
+        Err(answer) => Attempt::Rejected(answer),
     }
 }
 

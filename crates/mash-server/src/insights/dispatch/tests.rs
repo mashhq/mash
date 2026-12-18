@@ -86,13 +86,27 @@ fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed
 fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() {
     for raw in [
         r#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#,
-        r#"{"operation":"analysis","request":{"action":"top\u0069cs"},"opaque":1}"#,
+        r#"{"operation":"analysis","request":{"action":"clu\u0073ters"},"opaque":1}"#,
     ] {
         let Answer::Forward(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
             panic!("forwarded valid tag");
         };
         assert_eq!(&bytes[..], raw.as_bytes());
     }
+    let escaped = br#"{"operation":"analysis","request":{"action":"top\u0069cs"}}"#;
+    let Answer::Prepare(input) = decoded(Bytes::from_static(escaped)) else {
+        panic!("escaped topics reach canonical execution")
+    };
+    assert_eq!(
+        input.options.action,
+        mash_protocol::insights::analysis::Action::Topics
+    );
+    let unknown = br#"{"operation":"analysis","request":{"action":"top\u0069cs"},"opaque":1}"#;
+    let Answer::Complete(bytes) = decoded(Bytes::from_static(unknown)) else {
+        panic!("canonical execution refuses unknown fields")
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_request");
     for field in ["operation", "action"] {
         let huge = "\\u0061".repeat(1024);
         let body = if field == "operation" {

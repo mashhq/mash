@@ -1,4 +1,5 @@
 use super::*;
+use mash_protocol::insights::analysis_result::Result as AnalysisResult;
 use serde::Deserialize;
 use std::{
     sync::atomic::AtomicBool,
