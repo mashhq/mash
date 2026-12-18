@@ -3,9 +3,61 @@
 //! the main window, a web, mail or agent-app address goes to the program the
 //! reader uses for it, and every other scheme is dropped.
 
-use crate::runtime::{AppHandle, loading_page};
-use tauri::Url;
+use crate::runtime::{AppHandle, WebviewWindow, loading_page};
+use crate::{Shared, State, WINDOW, lock};
+use tauri::webview::{PageLoadEvent, PageLoadPayload};
+use tauri::{Manager, Url};
 use tauri_plugin_opener::OpenerExt;
+
+/// Open the requested route when both the dashboard and the main window are ready.
+pub(crate) fn open_route(app: &AppHandle, route: &str) {
+    lock(&app.state::<State>()).waiting = Some(route.to_owned());
+    crate::show(app);
+    open_waiting_route(app);
+}
+
+pub(super) fn loading_finished(window: WebviewWindow, payload: PageLoadPayload<'_>) {
+    let loading = loading_page();
+    let url = payload.url();
+    if matches!(payload.event(), PageLoadEvent::Finished)
+        && url.origin() == loading.origin()
+        && url.path() == loading.path()
+    {
+        let app = window.app_handle();
+        lock(&app.state::<State>()).window_ready = true;
+        open_waiting_route(app);
+    }
+}
+
+/// Either the browser or the dashboard process may start first.
+pub(super) fn open_waiting_route(app: &AppHandle) {
+    let handle = app.clone();
+    let _ = app.run_on_main_thread(move || {
+        let Some(window) = handle.get_webview_window(WINDOW) else {
+            return;
+        };
+        let url = take_ready_page(&mut lock(&handle.state::<State>()));
+        if let Some(url) = url {
+            let _ = window.navigate(url);
+        }
+    });
+}
+
+fn take_ready_page(shared: &mut Shared) -> Option<Url> {
+    if !shared.window_ready {
+        return None;
+    }
+    let dashboard = shared.dashboard.as_ref()?;
+    let route = shared.waiting.take()?;
+    Some(page(dashboard, &route))
+}
+
+/// The dashboard page for a route such as `#/chat/abc?node=laptop`.
+pub(crate) fn page(dashboard: &Url, route: &str) -> Url {
+    let mut page = dashboard.clone();
+    page.set_fragment(Some(route.trim_start_matches('#')));
+    page
+}
 
 /// What a window does with an address it is asked to load.
 #[derive(Debug, PartialEq, Eq)]
@@ -72,11 +124,32 @@ fn opens_outside(url: &Url) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::{Navigation, navigation, opens_outside};
+    use super::{Navigation, Shared, navigation, opens_outside, take_ready_page};
     use tauri::Url;
 
     fn url(text: &str) -> Url {
         Url::parse(text).unwrap()
+    }
+
+    #[test]
+    fn a_waiting_route_opens_once_in_either_startup_order() {
+        for window_first in [true, false] {
+            let dashboard = url("http://127.0.0.1:47290/");
+            let mut shared = Shared {
+                waiting: Some("#/settings".into()),
+                window_ready: window_first,
+                dashboard: (!window_first).then(|| dashboard.clone()),
+                ..Shared::default()
+            };
+            assert!(take_ready_page(&mut shared).is_none());
+            shared.dashboard = Some(dashboard);
+            shared.window_ready = true;
+            assert_eq!(
+                take_ready_page(&mut shared),
+                Some(url("http://127.0.0.1:47290/#/settings"))
+            );
+            assert!(take_ready_page(&mut shared).is_none());
+        }
     }
 
     #[test]
