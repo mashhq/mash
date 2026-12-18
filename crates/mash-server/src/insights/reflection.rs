@@ -3,6 +3,7 @@ mod footprint;
 pub(super) mod history;
 mod memory;
 pub(super) mod period;
+mod store;
 #[cfg(test)]
 mod tests;
 

@@ -1,0 +1,303 @@
+{
+  "python": "3.14.6",
+  "source_sha256": {
+    "/home/james/scratch/mash-worktrees/insights-reflection-store/insights/src/mash/insights/reflection/service.py": "14d965759e037a90d05ac7f03bb8d006df7b55e3318c43ec1463f3b02745a3f4",
+    "/home/james/scratch/mash-worktrees/insights-reflection-store/crates/mash-server/src/insights/reflection/store/oracles.py": "7f1a198ad0b053862cdd79c69155fb31ae567e9117077be52c3db69f41c367ef",
+    "/home/james/scratch/mash-worktrees/insights-reflection-store/insights/src/mash/insights/reports/reflections.py": "192382ea270aacad8d3546832f1a948d3e3b1333a0a54764a4c7e7035b093c11",
+    "/home/james/scratch/mash-worktrees/insights-reflection-store/insights/src/mash/insights/reports/document_scope.py": "38e970f39bb5dac18e9434defdae15027d9064d96874dc5fb462ea5342f4aa7f",
+    "/home/james/scratch/mash-worktrees/insights-reflection-store/insights/src/mash/insights/reports/store.py": "ec283d660208eccb879a21d9266780831c82efc11f891eab73b84921a657819e"
+  },
+  "period": {
+    "start": "2026-11-01T00:00:00-04:00",
+    "end": "2026-12-01T00:00:00-05:00",
+    "time_zone": "America/New_York"
+  },
+  "initial": {
+    "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee.facts.json": "{\"format_version\":2,\"nodes\":null,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"fingerprint\":\"synthetic-history-fingerprint\",\"code\":\"366b2259263cf2cdb135eccad735912e766232a26dc2aafa810fe9bcb974e238\",\"saved_at\":\"2026-12-01T12:00:00+00:00\",\"context\":{\"kind\":\"reflection_context\",\"format_version\":2,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"coverage\":{\"sources\":[{\"id\":\"s-laptop\",\"node\":\"laptop\",\"revision\":1,\"record_revision\":\"r\",\"schema_version\":24,\"coverage\":\"complete\"},{\"id\":\"s-desk\",\"node\":\"workstation\",\"revision\":1,\"record_revision\":\"r\",\"schema_version\":24,\"coverage\":\"complete\"}],\"warnings\":[],\"chats_in_period\":2,\"chats_listed\":2,\"subagent_chats_excluded\":1,\"undated_messages\":1,\"messages_read\":8,\"sample_messages\":6},\"read\":{\"chats\":2,\"agents\":[\"claude-code\",\"codex\"],\"machines\":[\"laptop\",\"workstation\"]},\"numbers\":{\"busiest_weekday\":\"tuesday\",\"peak_hour\":16,\"days_active\":3,\"days_in_period\":30,\"prompts\":4,\"automated_messages_excluded\":0,\"copied_prompts_excluded\":0},\"repositories\":[{\"name\":\"billing-api\",\"share\":0.75,\"chats\":1,\"prompts\":3},{\"name\":\"web-app\",\"share\":0.25,\"chats\":1,\"prompts\":1}],\"agents\":[{\"agent\":\"claude-code\",\"share\":0.75,\"chats\":1,\"prompts\":3},{\"agent\":\"codex\",\"share\":0.25,\"chats\":1,\"prompts\":1}],\"machines\":[{\"node\":\"laptop\",\"share\":0.75,\"chats\":1,\"prompts\":3},{\"node\":\"workstation\",\"share\":0.25,\"chats\":1,\"prompts\":1}],\"chats\":[{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"},\"title\":\"Fix invoice rounding\",\"first_prompt\":\"Round invoices half-even please\",\"repository\":\"billing-api\",\"agent\":\"claude-code\",\"machine\":\"laptop\",\"prompts\":3,\"started_at\":\"2026-11-03T16:00:00-05:00\",\"started\":null,\"cluster\":null,\"interruptions\":null,\"pushback\":2},{\"ref\":{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},\"title\":\"web\",\"first_prompt\":\"Make the header sticky\",\"repository\":\"web-app\",\"agent\":\"codex\",\"machine\":\"workstation\",\"prompts\":1,\"started_at\":\"2026-11-10T01:30:00-05:00\",\"started\":null,\"cluster\":null,\"interruptions\":null,\"pushback\":0}],\"repeated_instructions\":[],\"similar_instructions\":[],\"repeated_commands\":[],\"interruptions\":null,\"friction\":{\"service\":\"typesafe\",\"model\":\"jev-latest\",\"scorer\":\"scorer-1\",\"threshold\":0.5,\"prompts_scored\":2,\"input_tokens\":1150,\"pushback\":{\"prompts\":2,\"chats\":1},\"sample\":[{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m2\"},\"score\":0.9,\"text\":\"Now add a regression test\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m4\"},\"score\":0.9,\"text\":\"Ship it\",\"truncated\":false}]},\"friction_unmeasured\":null,\"projects\":[],\"late_sessions\":{\"after_hour\":0,\"before_hour\":5,\"sessions\":1,\"top_repository\":\"web-app\"},\"sample\":[{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\"},\"role\":\"user\",\"text\":\"Round invoices half-even please\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m1\"},\"role\":\"assistant\",\"text\":\"Done: rounding now uses half-even.\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-desk\",\"chat_id\":\"web\",\"message_id\":\"web-m0\"},\"role\":\"user\",\"text\":\"Make the header sticky\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-desk\",\"chat_id\":\"web\",\"message_id\":\"web-m1\"},\"role\":\"assistant\",\"text\":\"The header is sticky.\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m2\"},\"role\":\"user\",\"text\":\"Now add a regression test\",\"truncated\":false},{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m3\"},\"role\":\"assistant\",\"text\":\"Added the regression test.\",\"truncated\":false}]},\"stale_writeup\":null,\"scores\":\"33bbabcbb0c4586dc5061a3e7bd153dbac82011fd0ede4792b90e20fe9019ee9\"}",
+    "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee.json": "{\"format_version\":2,\"nodes\":null,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"history_fingerprint\":\"4bd258213d8f979e03203fa6939c5a315780e7c08586c6ea311d874b3bdfbfda\",\"source_revision\":\"revision-1\",\"saved_at\":\"2026-12-01T12:00:00+00:00\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"},{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"writeup\":{\"kind\":\"reflection\",\"format_version\":2,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"source_revision\":\"revision-1\",\"generated_by\":{\"via\":\"mashy\",\"agent\":null,\"model\":\"fixture/model\"},\"generated_at\":\"2026-12-02T10:00:00Z\",\"headline\":\"A month of billing fixes\",\"summary\":\"Mostly invoices, some front end.\",\"topics\":[{\"name\":\"Invoices\",\"description\":\"Rounding.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"share\":0.5},{\"name\":\"Front end\",\"description\":\"Header.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":0.5},{\"name\":\"Everything\",\"description\":\"All of it.\",\"icon\":null,\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"},{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":1.0}],\"areas\":[{\"area\":\"reliability\",\"chats\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\"}],\"share\":0.5,\"projects\":[]},{\"area\":\"ui_ux\",\"chats\":[{\"source_id\":\"s-desk\",\"chat_id\":\"web\"}],\"share\":0.5,\"projects\":[]}],\"observations\":[{\"title\":\"Precise asks\",\"detail\":\"You named the rule.\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\",\"quote\":\"half-even\"}]}],\"projects\":[],\"frictions\":[{\"title\":\"Rounding comes up again\",\"detail\":\"You state the rule in each chat.\",\"icon\":null,\"evidence\":[{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m0\",\"quote\":\"half-even\"}],\"fix\":{\"title\":\"Write the rule down\",\"detail\":\"Put rounding in AGENTS.md.\",\"icon\":null,\"actions\":[{\"kind\":\"memory\",\"statement\":\"Invoices round half-even.\"},{\"kind\":\"agents_md\",\"path\":\"billing-api/AGENTS.md\",\"diff\":\"+ x\"}]}}],\"automations\":[],\"questions\":[{\"text\":\"Why half-even?\",\"prompt\":\"Explain the rounding.\",\"icon\":null},{\"text\":\"What next?\",\"prompt\":\"Plan the next step.\",\"icon\":null}],\"time_pattern\":null,\"time_pattern_icon\":null},\"month_fingerprint\":\"synthetic-history-fingerprint\",\"records\":[],\"memory_fingerprint\":null}",
+    "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee.scores.json": "{\"format_version\":1,\"nodes\":null,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"saved_at\":\"2026-12-01T12:00:00+00:00\",\"pushback\":{\"service\":\"typesafe\",\"model\":\"jev-latest\",\"scorer\":\"scorer-1\",\"threshold\":0.5,\"input_tokens\":1150,\"scores\":[{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m2\"},\"score\":0.9,\"input\":\"2f6a139e02eeca4fbf3684345b7b8453627814de7177465a5fe46735d7137a3c\"},{\"ref\":{\"source_id\":\"s-laptop\",\"chat_id\":\"billing\",\"message_id\":\"billing-m4\"},\"score\":0.9,\"input\":\"4280c54ce93b54eeb61c817bba611b0ce3591e91941623147c487a9a140530bf\"}],\"skipped\":null}}"
+  },
+  "keys": [
+    {
+      "name": "monthly",
+      "nodes": null,
+      "scope": null,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee"
+    },
+    {
+      "name": "empty-machines",
+      "nodes": [],
+      "scope": null,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "3678cc1b20e3465e4739813a0f2da8ed5e6fbd15b29e22ed14f7a90d7b984889"
+    },
+    {
+      "name": "duplicate-machines",
+      "nodes": [
+        "b",
+        "a",
+        "a"
+      ],
+      "scope": null,
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "2bb561c8b8ac2de07bff9ecfdf1a3422d1e69b736bad0184a6d2a87df32269f9"
+    },
+    {
+      "name": "default-scope",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee"
+    },
+    {
+      "name": "machines-only",
+      "nodes": [
+        "a",
+        "b"
+      ],
+      "scope": {
+        "nodes": [
+          "a",
+          "b"
+        ],
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "8de6c8bb67457d0125ab79b0b9fceea898bd067c9067e7a9e3e32dc14da500cc"
+    },
+    {
+      "name": "projects",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": [
+          "a",
+          "b"
+        ],
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "a1ce2ef319994512eea98921c422e0aa5670800d5ace944f855cfba49a45dfe4"
+    },
+    {
+      "name": "exporters",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": [
+          "custom"
+        ],
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "3432f92d0c69cfc48997a15497604f4ea2a094dcc254adeaaa2d3145912ac5d4"
+    },
+    {
+      "name": "agents",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": [
+          "codex"
+        ],
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "b096033fd8eedc51fcdf82d7b4e1b79e2a54739a755b4793d392f57c3655e757"
+    },
+    {
+      "name": "sources",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": [
+          "s-laptop"
+        ],
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "11e0bfd8d86ac7e1fd978cf5f7ed873c2b62361192fd4c7231deb1fb94df7531"
+    },
+    {
+      "name": "topics",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": [
+          "topic"
+        ],
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "942cfddcb2bfb1f32746e8ea2dc6a0ef19a1c2bf48c847c0ac57a555ba6f0ee5"
+    },
+    {
+      "name": "subjects",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": [
+          "subject"
+        ]
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "3136d7f61e0f9c701421ace3ca33fbc2e46836d76d093034ec8c7cc546c899a6"
+    },
+    {
+      "name": "subagents",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": null,
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": false,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "7956a0a6a412cd12179637c42969d1bb12dfa941f6812e8d2cab143e8b17f657"
+    },
+    {
+      "name": "equivalent-instants",
+      "nodes": null,
+      "scope": null,
+      "period": {
+        "start": "2026-11-01T04:00:00Z",
+        "end": "2026-12-01T05:00:00.000+00:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee"
+    },
+    {
+      "name": "unicode",
+      "nodes": null,
+      "scope": {
+        "nodes": null,
+        "projects": [
+          "a",
+          "café",
+          "🍵"
+        ],
+        "agents": null,
+        "exporters": null,
+        "sources": null,
+        "exclude_subagents": true,
+        "topics": null,
+        "subjects": null
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "key": "a6af2a8ec44210d33bd403aa5b3c6ce878e7187d4727b18a0397201fcc10e97f"
+    }
+  ],
+  "scores_digest": "33bbabcbb0c4586dc5061a3e7bd153dbac82011fd0ede4792b90e20fe9019ee9",
+  "after_delete": [
+    "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee.scores.json"
+  ],
+  "forgotten_chat": "billing",
+  "forgotten_count": 3,
+  "after_forget": {
+    "6b06725a6f423e6bd331ed0891de9c10d7c589f6b2ff770d5caaa125d09fa7ee.scores.json": "{\"format_version\":1,\"nodes\":null,\"period\":{\"start\":\"2026-11-01T00:00:00-04:00\",\"end\":\"2026-12-01T00:00:00-05:00\",\"time_zone\":\"America/New_York\"},\"saved_at\":\"2026-12-01T12:00:00+00:00\",\"pushback\":{\"service\":\"typesafe\",\"model\":\"jev-latest\",\"scorer\":\"scorer-1\",\"threshold\":0.5,\"input_tokens\":1150,\"scores\":[],\"skipped\":null}}"
+  },
+  "after_forget_digest": "172749c6b715623c2e9a93a50cc0c41ad0ebfc8920c3b66e33be20e85bf15992"
+}
