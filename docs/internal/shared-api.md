@@ -622,8 +622,18 @@ then fits topics and builds evidence, labels and renderer-neutral charts on
 the admitted blocking worker. New runs identify `mash-rust-topic-v1` and the
 actual numerical recipe; they do not claim scikit-learn provenance. This fitting
 does not rewrite saved report definitions or user-applied labels. Current and
-previous clients can still submit the earlier dataset envelope. Semantic topics and other numerical
-operations continue forwarding during the migration.
+previous clients can still submit the earlier dataset envelope.
+
+Supplied categories also run natively, with or without semantic focus. They
+consume the actual embedding batch joined to canonical unit and guidance
+fingerprints; the batch never authorizes supplied history text. Categories
+take precedence over the requested fitting algorithm and count. Their results
+retain original source provenance, focus exclusions and zero-match summaries,
+use stable `category:{id}` signatures, and identify `mash-rust-semantic-v1`
+with the supplied batch's real recipe, model and device. Preparation reserves
+the retained batch's allocation alongside canonical history; fitting accounts
+for it once in its own phase. Focus-only lexical topics, BERTopic discovery and
+other numerical operations continue forwarding during the migration.
 
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse
@@ -659,7 +669,7 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
 table to add next. Runtime requests are not themselves history reads. Rust
-Prepare and lexical Topics' canonical source reads are recorded as
+Prepare and native Topics' canonical source reads are recorded as
 `analytics_source`; chart checks and forwarded numerical requests add no
 history-read event. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue

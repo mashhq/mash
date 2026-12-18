@@ -1,4 +1,5 @@
 //! The old operation's defaults at ingress; canonical models stay shared.
+mod embedding;
 mod options;
 mod records;
 #[cfg(test)]
@@ -10,7 +11,10 @@ use super::{
     dispatch::{self, Code},
     source::Claim,
 };
-use mash_protocol::{analytics::Dataset, insights::analysis::Options};
+use mash_protocol::{
+    analytics::Dataset,
+    insights::analysis::{EmbeddingBatch, Options},
+};
 use serde::Deserialize;
 use serde_json::value::RawValue;
 
@@ -18,6 +22,7 @@ pub(super) struct Input {
     pub(super) options: Options,
     pub(super) claim: Option<Claim>,
     pub(super) nodes: Option<Vec<String>>,
+    pub(super) embedding: Option<std::sync::Arc<EmbeddingBatch>>,
 }
 
 pub(super) fn decode(
@@ -59,9 +64,12 @@ pub(super) fn decode(
     }
     if action == "topics" {
         let options = options::decode(probe.request)?;
-        // Only actual replacements leave the Python path. The embedding
-        // contract also covers semantic focus and supplied categories.
-        if options.controls.requires_embeddings(options.action) || probe.embedding_batch.is_some() {
+        // Categories have a genuine native consumer, including their focus.
+        // Other semantic discovery requests still use the existing runtime.
+        if options.controls.categories.is_empty()
+            && (options.controls.requires_embeddings(options.action)
+                || probe.embedding_batch.is_some())
+        {
             return Ok(None);
         }
     }
@@ -83,9 +91,17 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
             .get("request")
             .ok_or_else(dispatch::invalid_request)?,
     )?;
-    if let Some(raw) = fields.get("embedding_batch") {
-        embedding(raw)?;
-    }
+    let embedding = fields
+        .get("embedding_batch")
+        .map(|raw| embedding::decode(raw))
+        .transpose()?
+        .flatten();
+    // Prepare validates but does not retain an unused inference result.
+    let embedding = if options.action == mash_protocol::insights::analysis::Action::Prepare {
+        None
+    } else {
+        embedding.map(std::sync::Arc::new)
+    };
     let nodes: Option<Vec<String>> = fields
         .get("nodes")
         .map(|raw| serde_json::from_str(raw.get()))
@@ -113,51 +129,6 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
         options,
         claim,
         nodes,
+        embedding,
     })
-}
-
-fn embedding(raw: &RawValue) -> Result<(), Vec<u8>> {
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Batch<'a> {
-        #[serde(borrow)]
-        vectors: Vec<Vector<'a>>,
-        recipe: std::borrow::Cow<'a, str>,
-        device: std::borrow::Cow<'a, str>,
-        model: std::borrow::Cow<'a, str>,
-        dimensions: u32,
-    }
-    #[derive(Deserialize)]
-    #[serde(deny_unknown_fields)]
-    struct Vector<'a> {
-        fingerprint: std::borrow::Cow<'a, str>,
-        values: Vec<f64>,
-    }
-    if raw.get() == "null" {
-        return Ok(());
-    }
-    records::object(raw).map_err(|_| dispatch::invalid_request())?;
-    let Fields(fields) =
-        serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
-    if let Some(raw) = fields.get("vectors") {
-        let vectors: Vec<&RawValue> =
-            serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
-        for vector in vectors {
-            records::object(vector).map_err(|_| dispatch::invalid_request())?;
-        }
-    }
-    let batch: Batch<'_> =
-        serde_json::from_str(raw.get()).map_err(|_| dispatch::invalid_request())?;
-    if !(1..=65536).contains(&batch.dimensions) {
-        return Err(dispatch::invalid_request());
-    }
-    // Validate even ignored Prepare embeddings, as the old typed request did.
-    let _ = (batch.recipe, batch.device, batch.model);
-    for vector in batch.vectors {
-        let _ = vector.fingerprint;
-        if vector.values.iter().any(|value| !value.is_finite()) {
-            return Err(dispatch::invalid_request());
-        }
-    }
-    Ok(())
 }

@@ -1,5 +1,5 @@
 //! Bounded signed numerical leaves; no inference or external model access.
-use super::*;
+use super::{EmbeddingBatch, Error, Options, Prepared, Result, Work, topics};
 use std::io::{self, Write};
 
 struct Count<'a, 'b> {

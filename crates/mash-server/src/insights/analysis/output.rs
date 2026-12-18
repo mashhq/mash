@@ -51,8 +51,37 @@ fn bounded(
                 self.overflow = true;
                 return Err(io::Error::other("analysis output exceeds transport budget"));
             }
-            if self.bytes.try_reserve(bytes.len()).is_err() {
+            let previous = self.bytes.capacity();
+            let needed = self.bytes.len() + bytes.len();
+            let grows = needed > previous;
+            let capacity = if grows {
+                needed
+                    .max(previous.saturating_mul(2))
+                    .max(8)
+                    .min(self.maximum)
+            } else {
+                previous
+            };
+            // A reallocation can retain the old and new buffers together.
+            let retained = if grows { previous } else { 0 };
+            if let Err(error) = self.work.allocation(capacity.saturating_add(retained)) {
+                self.interrupted = Some(error);
+                return Err(io::Error::other("analysis allocation refused"));
+            }
+            if grows
+                && self
+                    .bytes
+                    .try_reserve_exact(capacity - self.bytes.len())
+                    .is_err()
+            {
                 self.interrupted = Some(super::topics::Error::Budget);
+                return Err(io::Error::other("analysis allocation refused"));
+            }
+            if let Err(error) = self
+                .work
+                .allocation(self.bytes.capacity().saturating_add(retained))
+            {
+                self.interrupted = Some(error);
                 return Err(io::Error::other("analysis allocation refused"));
             }
             self.bytes.extend_from_slice(bytes);
@@ -91,6 +120,26 @@ mod tests {
         sync::atomic::AtomicBool,
         time::{Duration, Instant},
     };
+    #[test]
+    fn insights_categories_output_respects_remaining_allocation_below_transport_bound() {
+        let signal = AtomicBool::new(false);
+        let value = serde_json::json!({"value":"a complete response exceeding the retained-batch remainder"});
+        let mut work = Work {
+            deadline: Instant::now() + Duration::from_secs(2),
+            cancelled: &signal,
+            max_bytes: 4096,
+        };
+        assert_eq!(
+            bounded(&value, 4096, &work, Code::Deadline).unwrap(),
+            serde_json::to_vec(&value).unwrap()
+        );
+        work.max_bytes = 16;
+        let refused = bounded(&value, 4096, &work, Code::Deadline).unwrap_err();
+        let refused: serde_json::Value = serde_json::from_slice(&refused).unwrap();
+        assert_eq!(refused["error"]["code"], "analysis_budget");
+        assert!(refused.get("result").is_none());
+    }
+
     #[test]
     fn insights_prepare_full_envelope_budget_counts_metadata_without_trimming() {
         let signal = AtomicBool::new(false);
