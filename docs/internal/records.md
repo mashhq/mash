@@ -144,12 +144,10 @@ holds each against the others on PostgreSQL.
 
 A record body may carry `icon`, one name of a fixed list of 49
 (`crates/mash-model/src/topic_icons.json`: name, label, group and the words
-the nearest-label match reads). The file is the list's one source. Three
-typed copies are each tested against it: `mash_model::topic_icon::TopicIcon`,
-`ICONS` in `insights/src/mash/insights/reflection/icons.py`, and
-`dashboard/src/lib/topicIcons.ts`, whose names come from the generated
-contract. Agents send these names, so the list only grows; never remove or
-rename one.
+the nearest-label match reads). Tests check `mash_model::topic_icon::TopicIcon`
+and `dashboard/src/lib/topicIcons.ts` against that list. The dashboard names
+come from the generated contract. Agents send these names, so the list only
+grows.
 
 - **Write.** `Body::validate` refuses a name outside the list. The icon is
   part of the body's JSON, so it needed no migration, and it is not among the

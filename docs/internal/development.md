@@ -965,7 +965,6 @@ with a cold cache) to a change of the MCP surface:
 | `dashboard/src/` | `src/theme/theme.test.ts` | Name a role token; remove unused ones |
 | `dashboard/src/` sources, `openapi.json`, package files | `svelte-check` (as `pnpm run check`) | Fix the types; answer a new contracted read route in `src/demo/backend.ts` and the stories |
 | `dashboard/src/`, `dashboard/e2e/` | `tools/test_affected_tests.py` | Map a new spec in `e2e/affected.json`; keep a page from importing another page's code |
-| `insights/src/`, its project and lock | `python3 tools/check_insights_package.py` | List the file in `crates/mash-host/src/native/insights/source.rs` |
 | `crates/mash-mcp/`, `app/core/`, `plugins/mash/`, `docs/tools.md` | `tools/generate-history-skill.sh --check` | Regenerate it (`just generate-skills`); the plugins' version is the release's to raise |
 | Rust | `cargo fmt --check` (workspace, and `desktop/src-tauri`) | `cargo fmt` |
 | `raycast/src/` | Prettier and ESLint on the changed files | `npm run fix-lint` |
@@ -1620,15 +1619,15 @@ restarts supervised Mash jobs still running the old binary and lists the
 hand-started ones. The details and the inventory settings are in
 [deployment/README.md](../../deployment/README.md#deploying-built-artifacts).
 
-A release also publishes the service: `release.yml` builds
-`ghcr.io/mashhq/mash-server` from the release archive's own `mash-server` and
-`ghcr.io/mashhq/mash-insights` from the `insights` package, for x86-64 and
-ARM64, joins each pair under the version tag, and attaches the service bundle
+A release also publishes the service. In `release.yml`, each architecture's
+release archive supplies the executable for `ghcr.io/mashhq/mash-server`.
+The workflow joins the x86-64 and ARM64 images under the version tag and
+attaches the service bundle
 `mash-service.tar.gz` (`tools/service-bundle.sh`), whose `install.sh` names
-those tags. The images are pushed before the release is published, so a
-published bundle always has its images. The first time each image is pushed
-its package is private: make both public once in the organization's package
-settings, or the bundle's first start cannot pull them. `just compose-check`
+that tag. The service image is pushed before the release is published, so the
+bundle can pull it as soon as the release is available. The first push creates
+a private package. Make it public in the organization's package settings so
+the bundle can pull it. `just compose-check`
 tests the bundle and the installer against a stand-in for Docker;
 `deployment/compose/smoke.sh` boots a source build.
 `just native-check` (`tools/native-service-check.sh`) does the same for the service without
