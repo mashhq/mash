@@ -1,7 +1,7 @@
 //! Canonical preparation and lexical fitting under one admitted request.
 mod native_topics;
 mod output;
-mod prepare;
+pub(in crate::insights) mod prepare;
 mod presentation;
 mod qualification;
 mod selectors;

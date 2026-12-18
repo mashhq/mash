@@ -1,0 +1,1861 @@
+{
+  "source_revision": "706418b16ac7f7a7441dd91c6eeb419a40a743aa",
+  "python": "3.14.6",
+  "packages": {
+    "pydantic": "2.14.4",
+    "orjson": "3.13.0"
+  },
+  "source_sha256": {
+    "insights/src/mash/insights/reflection/models.py": "6cf8022c47bf4abfa9e8c03a7d10a3b9fa2763177b4447af1bd6ad5fc07d8f18",
+    "insights/src/mash/insights/reflection/history.py": "100ea2ce483f151402d1c6532a15a8c5b24db9b8f4e6b350afb859567a97eff4",
+    "insights/src/mash/insights/analysis/runtime_notices.py": "ba0e5901646df172920470288194500d25b2eb6aee84532b54869e64544af326",
+    "insights/src/mash/insights/reports/reflections.py": "192382ea270aacad8d3546832f1a948d3e3b1333a0a54764a4c7e7035b093c11"
+  },
+  "generator_sha256": "d4f5cb61b972874085732f7f755558ffe4d59b41d16b7b9af4d7e4b4bcaa49ab",
+  "periods": [
+    {
+      "name": "utc",
+      "period": {
+        "start": "2026-11-01T00:00:00Z",
+        "end": "2026-12-01T00:00:00Z",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "2026-11-01T00:00:00+00:00",
+        "2026-12-01T00:00:00+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        1793491200000,
+        1796083200000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1793491200000,
+          "fields": [
+            2026,
+            11,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1796083199999,
+          "fields": [
+            2026,
+            11,
+            30,
+            23,
+            59,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "7fe2fc0a5d999ec91f3548d6a8526a42257fb8169ff4ea8ecc7e3c2ba02696ec",
+        "43335cf5dbdf10e4c5c2314eb1c2b5f07602c18339ff82a2c9584e479796739a",
+        "b06e366f1adc3b5c4cda6010a5861e69ad023f35cae5869e891e981415b47b7e"
+      ]
+    },
+    {
+      "name": "alias",
+      "period": {
+        "start": "2026-11-01T00:00:00+07:00",
+        "end": "2026-12-01T00:00:00+07:00",
+        "time_zone": "Asia/Saigon"
+      },
+      "identity": [
+        "2026-10-31T17:00:00+00:00",
+        "2026-11-30T17:00:00+00:00",
+        "25200@0"
+      ],
+      "bounds_ms": [
+        1793466000000,
+        1796058000000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1793466000000,
+          "fields": [
+            2026,
+            11,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1796057999999,
+          "fields": [
+            2026,
+            11,
+            30,
+            23,
+            59,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "14697db96d648548f3b6441c7ea2908d816b1685295b5c23133a21719284b336",
+        "0c0877fbd79538ae40c6cb58b7c7d5e82cbe0b05fb950dc88ed04cc4d728c0cc",
+        "9b8abf9aff7d5c54d05e1fc11b34d85a910c0a25114272819ebb15162264897e"
+      ]
+    },
+    {
+      "name": "alias-target",
+      "period": {
+        "start": "2026-10-31T17:00:00Z",
+        "end": "2026-11-30T17:00:00Z",
+        "time_zone": "Asia/Ho_Chi_Minh"
+      },
+      "identity": [
+        "2026-10-31T17:00:00+00:00",
+        "2026-11-30T17:00:00+00:00",
+        "25200@0"
+      ],
+      "bounds_ms": [
+        1793466000000,
+        1796058000000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1793466000000,
+          "fields": [
+            2026,
+            11,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1796057999999,
+          "fields": [
+            2026,
+            11,
+            30,
+            23,
+            59,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "14697db96d648548f3b6441c7ea2908d816b1685295b5c23133a21719284b336",
+        "0c0877fbd79538ae40c6cb58b7c7d5e82cbe0b05fb950dc88ed04cc4d728c0cc",
+        "9b8abf9aff7d5c54d05e1fc11b34d85a910c0a25114272819ebb15162264897e"
+      ]
+    },
+    {
+      "name": "dst",
+      "period": {
+        "start": "2026-03-01T00:00:00+01:00",
+        "end": "2026-04-01T00:00:00+02:00",
+        "time_zone": "Europe/Berlin"
+      },
+      "identity": [
+        "2026-02-28T23:00:00+00:00",
+        "2026-03-31T22:00:00+00:00",
+        "3600@0;7200@674"
+      ],
+      "bounds_ms": [
+        1772319600000,
+        1774994400000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1772319600000,
+          "fields": [
+            2026,
+            3,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1774994399999,
+          "fields": [
+            2026,
+            3,
+            31,
+            23,
+            59,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "b9af16f10b89c687e6a33a5e9930e27be830571a3d3d9f384006fe7c8ceb4d06",
+        "3866d34c38f13c95801237c6489314c302f7635c634cd7ac498c23f15c7636b2",
+        "4c108f6c481dcad4ad8deedaf5730f6239f5b2dc245c4dfe4f87ae7aae9d59c8"
+      ]
+    },
+    {
+      "name": "fall",
+      "period": {
+        "start": "2026-10-24T00:30:00Z",
+        "end": "2026-10-26T00:30:00Z",
+        "time_zone": "Europe/Berlin"
+      },
+      "identity": [
+        "2026-10-24T00:30:00+00:00",
+        "2026-10-26T00:30:00+00:00",
+        "7200@0;3600@25"
+      ],
+      "bounds_ms": [
+        1792801800000,
+        1792974600000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1792801800000,
+          "fields": [
+            2026,
+            10,
+            24,
+            2,
+            30,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1792974599999,
+          "fields": [
+            2026,
+            10,
+            26,
+            1,
+            29,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "33f60a0f5c5829b98db226b74259749d42d18ec32b8992b084b464811c376b35",
+        "2fd3a3e79ae861e6cfdf5c69e8912bf4f76bb862aa946578c713937855a18ae5",
+        "1be7a5815e07aea6dec3e441ee7d87fb8a1b3523276874efd7d97469a1014a4d"
+      ]
+    },
+    {
+      "name": "historical-seconds",
+      "period": {
+        "start": "1900-01-01T00:00:00Z",
+        "end": "1900-01-02T00:00:00Z",
+        "time_zone": "Europe/Paris"
+      },
+      "identity": [
+        "1900-01-01T00:00:00+00:00",
+        "1900-01-02T00:00:00+00:00",
+        "561@0"
+      ],
+      "bounds_ms": [
+        -2208988800000,
+        -2208902400000
+      ],
+      "locals": [
+        {
+          "milliseconds": -2208988800000,
+          "fields": [
+            1900,
+            1,
+            1,
+            0,
+            9,
+            21,
+            0
+          ]
+        },
+        {
+          "milliseconds": -2208902400001,
+          "fields": [
+            1900,
+            1,
+            2,
+            0,
+            9,
+            20,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "bd0f84d22415bda0c74730de0782d268c0a0df9f499bdfd4ca8bdc2736e80b22",
+        "56c6165bbd909650da54e97a80616481c2fe6c7e59becb50b2902624eb29e21e",
+        "78eb7fe128d56fcede1a4fe41e56d1ebb8c8890572fc59739c3edec5df51ae4e"
+      ]
+    },
+    {
+      "name": "microseconds",
+      "period": {
+        "start": "1969-12-31T23:59:59.999999Z",
+        "end": "1970-01-01T00:00:00.001001Z",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "1969-12-31T23:59:59.999999+00:00",
+        "1970-01-01T00:00:00.001001+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        0,
+        1
+      ],
+      "locals": [
+        {
+          "milliseconds": 0,
+          "fields": [
+            1970,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 0,
+          "fields": [
+            1970,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "keys": [
+        "4284927cea143f1a186a6ef7577a79dcbc5ad05fb2167a3d5479c4d212ba5089",
+        "bfa2544f70803ebb0e4b128aa1c393d60e668716c830b93353c835dbefb45ce1",
+        "1c56e5e110ecfb01edc05a1d487fb335defa38bf7ec5b7d1d9b6b066d5392073"
+      ]
+    },
+    {
+      "name": "basic-week",
+      "period": {
+        "start": "2026W441T010203,123456+010203.5",
+        "end": "2026W442T010203+01",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "2026-10-25T23:59:59.623456+00:00",
+        "2026-10-27T00:02:03+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        1792972799623,
+        1793059323000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1792972799623,
+          "fields": [
+            2026,
+            10,
+            25,
+            23,
+            59,
+            59,
+            623000
+          ]
+        },
+        {
+          "milliseconds": 1793059322999,
+          "fields": [
+            2026,
+            10,
+            27,
+            0,
+            2,
+            2,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "c700b5c0b89bf12e7add83dae4aa7abf3211d23b288c94922bd12b0f347c80e6",
+        "1e41204b783c2b3546414faf8d82f6d9de6e1731d2fb24b501e1fe5dec5acf03",
+        "5641d5440c0a84a97e43df831baba1605419a3fe15df1815f057324571f6cfb6"
+      ]
+    },
+    {
+      "name": "leap-year",
+      "period": {
+        "start": "2024-01-01T00:00:00Z",
+        "end": "2025-01-01T00:00:00Z",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "2024-01-01T00:00:00+00:00",
+        "2025-01-01T00:00:00+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        1704067200000,
+        1735689600000
+      ],
+      "locals": [
+        {
+          "milliseconds": 1704067200000,
+          "fields": [
+            2024,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 1735689599999,
+          "fields": [
+            2024,
+            12,
+            31,
+            23,
+            59,
+            59,
+            999000
+          ]
+        }
+      ],
+      "keys": [
+        "bf6e060f97862d2418482c400b686b628c17104f76b61c338ba385522793b744",
+        "af707b9db61b853cc01f9813f22a726a760d97f1878a8031ce6222c2ac64f749",
+        "9c0a2da802226e409b29e086825b20d2c2d28da88dd943d9bfa64a1266463f75"
+      ]
+    },
+    {
+      "name": "first-year",
+      "period": {
+        "start": "0001-01-01T00:00:00Z",
+        "end": "0001-01-02T00:00:00Z",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "0001-01-01T00:00:00+00:00",
+        "0001-01-02T00:00:00+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        -62135596800000,
+        -62135510400000
+      ],
+      "locals": [
+        {
+          "milliseconds": -62135596800000,
+          "fields": [
+            1,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": -62135510400001,
+          "fields": [
+            1,
+            1,
+            1,
+            23,
+            59,
+            59,
+            999001
+          ]
+        }
+      ],
+      "keys": [
+        "19124e00d006b5c651a098051c8dc77959fdf3fa95d96b89e0761b8f6dd8578c",
+        "8a20e0245d145580c7cb1ebf245720c7d7ce1ec3685e96c0931b878079e3ef45",
+        "dba9b7c6930c98fdddac8a08816add3895fc4c39f73455b33a61d1a2b414aebd"
+      ]
+    },
+    {
+      "name": "last-year",
+      "period": {
+        "start": "9999-12-30T23:00:00Z",
+        "end": "9999-12-31T23:59:59.999999Z",
+        "time_zone": "UTC"
+      },
+      "identity": [
+        "9999-12-30T23:00:00+00:00",
+        "9999-12-31T23:59:59.999999+00:00",
+        "0@0"
+      ],
+      "bounds_ms": [
+        253402210800000,
+        253402300800000
+      ],
+      "locals": [
+        {
+          "milliseconds": 253402210800000,
+          "fields": [
+            9999,
+            12,
+            30,
+            23,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "milliseconds": 253402300799999,
+          "fields": [
+            9999,
+            12,
+            31,
+            23,
+            59,
+            59,
+            998993
+          ]
+        }
+      ],
+      "keys": [
+        "aeab21c8309cdeaacc8671a2d2b9c31cc6978e494b6cc44665c69ebf876dc422",
+        "74632d8e7aef978df74715954af6c00b4fb24861c05e7bc0f19fcad495143f43",
+        "c0ffa6129932e3bbe3afee2c3f1536820c180a3f3148b62f326ecb5184277b08"
+      ]
+    }
+  ],
+  "histories": [
+    {
+      "exclude_subagents": true,
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "r1",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "subagent",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "subagent",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "extra-7",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "outside",
+            "dialogue_text": null,
+            "created_at": 0,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-6",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "undated",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-5",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "automated",
+            "dialogue_text": null,
+            "created_at": 1793491200005,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "agent"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-4",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "raw structured",
+            "dialogue_text": "masked dialogue",
+            "created_at": 1793491200004,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-3",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "raw tool envelope",
+            "dialogue_text": "",
+            "created_at": 1793491200003,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-2",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-1",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-0",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-2",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-1",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "[Request interrupted by user]\n",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-0",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only-2",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only-0",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-2",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-1",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-2",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-1",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-0",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-2",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-1",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "[Request interrupted by user]\n",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-0",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only-2",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only-0",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-2",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00Z",
+        "end": "2026-12-01T00:00:00Z",
+        "time_zone": "Europe/Berlin"
+      },
+      "fingerprint": "cd316a1e96b0f2d60c166fbe5262a640f293c16ab109e3261156c62d0622e955",
+      "chats": [
+        [
+          "a",
+          "chat"
+        ],
+        [
+          "b",
+          "chat"
+        ]
+      ],
+      "messages": [
+        [
+          "a",
+          "chat",
+          "chat-0",
+          "Before prompt"
+        ],
+        [
+          "a",
+          "chat",
+          "chat-1",
+          "hello\u001cworld"
+        ],
+        [
+          "a",
+          "chat",
+          "chat-2",
+          "After prompt"
+        ],
+        [
+          "a",
+          "chat",
+          "extra-4",
+          "masked dialogue"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-0",
+          "Before prompt"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-1",
+          "hello\u001cworld"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-2",
+          "After prompt"
+        ]
+      ],
+      "prompts": [
+        {
+          "key": [
+            "a",
+            "chat",
+            "chat-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        },
+        {
+          "key": [
+            "a",
+            "chat",
+            "extra-4"
+          ],
+          "text": "masked dialogue",
+          "local": "2026-11-01T01:00:00.004000+01:00"
+        },
+        {
+          "key": [
+            "b",
+            "chat",
+            "chat-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        }
+      ],
+      "undated_messages": 1,
+      "subagent_chats_excluded": 2
+    },
+    {
+      "exclude_subagents": false,
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "r1",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "chat",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "subagent",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "chat",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "subagent",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:α",
+            "project_name": "Résumé",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": true,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "a",
+            "id": "extra-7",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "outside",
+            "dialogue_text": null,
+            "created_at": 0,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-6",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "undated",
+            "dialogue_text": null,
+            "created_at": null,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-5",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "automated",
+            "dialogue_text": null,
+            "created_at": 1793491200005,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "agent"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-4",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "raw structured",
+            "dialogue_text": "masked dialogue",
+            "created_at": 1793491200004,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "extra-3",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "raw tool envelope",
+            "dialogue_text": "",
+            "created_at": 1793491200003,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-2",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-1",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "subagent-0",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-2",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-1",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "[Request interrupted by user]\n",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "notice-only-0",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only-2",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "assistant-only-0",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-2",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-1",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "chat-0",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-2",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-1",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "subagent-0",
+            "chat_id": "subagent",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-2",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-1",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "[Request interrupted by user]\n",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "notice-only-0",
+            "chat_id": "notice-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only-2",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "assistant-only-0",
+            "chat_id": "assistant-only",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-2",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "assistant",
+            "content": "After prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200002,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-1",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "hello\u001cworld",
+            "dialogue_text": null,
+            "created_at": 1793491200001,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "chat-0",
+            "chat_id": "chat",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "assistant",
+            "content": "Before prompt",
+            "dialogue_text": null,
+            "created_at": 1793491200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 0
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00Z",
+        "end": "2026-12-01T00:00:00Z",
+        "time_zone": "Europe/Berlin"
+      },
+      "fingerprint": "4372e2924c9ca25a90882cd19ade6a1d2ebfcb9644ab97c1e56eee3192e6d3a6",
+      "chats": [
+        [
+          "a",
+          "chat"
+        ],
+        [
+          "a",
+          "subagent"
+        ],
+        [
+          "b",
+          "chat"
+        ],
+        [
+          "b",
+          "subagent"
+        ]
+      ],
+      "messages": [
+        [
+          "a",
+          "chat",
+          "chat-0",
+          "Before prompt"
+        ],
+        [
+          "a",
+          "chat",
+          "chat-1",
+          "hello\u001cworld"
+        ],
+        [
+          "a",
+          "chat",
+          "chat-2",
+          "After prompt"
+        ],
+        [
+          "a",
+          "chat",
+          "extra-4",
+          "masked dialogue"
+        ],
+        [
+          "a",
+          "subagent",
+          "subagent-0",
+          "Before prompt"
+        ],
+        [
+          "a",
+          "subagent",
+          "subagent-1",
+          "hello\u001cworld"
+        ],
+        [
+          "a",
+          "subagent",
+          "subagent-2",
+          "After prompt"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-0",
+          "Before prompt"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-1",
+          "hello\u001cworld"
+        ],
+        [
+          "b",
+          "chat",
+          "chat-2",
+          "After prompt"
+        ],
+        [
+          "b",
+          "subagent",
+          "subagent-0",
+          "Before prompt"
+        ],
+        [
+          "b",
+          "subagent",
+          "subagent-1",
+          "hello\u001cworld"
+        ],
+        [
+          "b",
+          "subagent",
+          "subagent-2",
+          "After prompt"
+        ]
+      ],
+      "prompts": [
+        {
+          "key": [
+            "a",
+            "chat",
+            "chat-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        },
+        {
+          "key": [
+            "a",
+            "chat",
+            "extra-4"
+          ],
+          "text": "masked dialogue",
+          "local": "2026-11-01T01:00:00.004000+01:00"
+        },
+        {
+          "key": [
+            "a",
+            "subagent",
+            "subagent-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        },
+        {
+          "key": [
+            "b",
+            "chat",
+            "chat-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        },
+        {
+          "key": [
+            "b",
+            "subagent",
+            "subagent-1"
+          ],
+          "text": "hello\u001cworld",
+          "local": "2026-11-01T01:00:00.001000+01:00"
+        }
+      ],
+      "undated_messages": 1,
+      "subagent_chats_excluded": 0
+    }
+  ]
+}
