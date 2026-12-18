@@ -203,10 +203,10 @@ jobs:
         run: ./.github/scripts/windows-qdrant.ps1 start
       # Test processes start Mash constantly, so they keep the executable in
       # place (no relocation).
-      - name: CLI contract tests
+      - name: CLI and connector process tests
         env:
           MASH_KEEP_EXECUTABLE: "1"
-        run: cargo nextest run --profile ci --locked --test cli_contract
+        run: cargo nextest run --profile ci --locked --test cli_contract --test connector_process
       - name: Show disposable Qdrant state after a failure
         if: failure()
         shell: pwsh
@@ -354,7 +354,7 @@ jobs:
         run: |
           cargo build --locked --bin mash --bin mash-server
           cargo nextest run --profile ci --locked --lib --no-run
-          cargo nextest run --profile ci --locked --test cli_contract --no-run
+          cargo nextest run --profile ci --locked --test cli_contract --test connector_process --no-run
 
   # The one status the ruleset for main requires of this workflow, on a pull
   # request and in the merge queue: it passes when every job above passed or
