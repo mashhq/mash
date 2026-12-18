@@ -345,6 +345,18 @@ pass. The tests in `shared/client/ingestion/tests.rs` check one write per
 command across busy answers before and after a commit, the deadline, and that
 a refused command is not resent.
 
+### Usage diagnostics outbox
+
+`UsageOutbox.tla` models one durably captured event and its stable ID through
+offline capture, reconnect, delivery, acknowledgement loss, replay, erasure
+and expiry. Delivery requires either verified locality or remote opt-in.
+The model starts with that authorization decision and checks the resulting
+transport behavior. Erasing or expiring an event removes its stored row.
+The service checks the same fence before accepting a delayed send.
+
+The three counterexamples allow duplicate writes, accept stale events or
+send local-only events. Each violates its corresponding invariant.
+
 ### Rejected source delivery
 
 `RejectedSourceDelivery` covers a conflicting source commit followed by a

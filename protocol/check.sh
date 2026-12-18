@@ -50,6 +50,7 @@ verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; 
 
 models=(AnalyticalReports PrivateCopyCleanup ServiceControl NativeShutdown WatcherShutdown NativeRehearsal NativeRollout QueueFlakeRetry CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordLocks RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta ParserCache DialogueTopics)
 positive=true
+models+=(UsageOutbox)
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
     positive=false
@@ -139,6 +140,11 @@ for model in "${models[@]}"; do
             check RejectedSourceDelivery RejectedSourceDeliverySplit AtomicRejection
             check RejectedSourceDelivery RejectedSourceDeliveryCheckpoint CheckpointOnlyApplied
             check RejectedSourceDelivery RejectedSourceDeliveryReplay ImmutableOutcome
+            ;;
+        UsageOutbox)
+            check UsageOutbox UsageOutboxDuplicate OneCopy
+            check UsageOutbox UsageOutboxStale NoResurrection
+            check UsageOutbox UsageOutboxLocalOnly LocalOnlyStaysLocal
             ;;
         SourceViewReadiness)
             check SourceViewReadiness SourceViewReadinessNoReadGuard CurrentRequiresEligibleSource
