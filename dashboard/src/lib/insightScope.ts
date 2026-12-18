@@ -16,6 +16,8 @@ export interface HistorySelection {
   readonly exporters?: readonly string[] | null;
   readonly sources?: readonly string[] | null;
   readonly exclude_subagents?: boolean;
+  readonly topics?: readonly string[] | null;
+  readonly subjects?: readonly string[] | null;
 }
 
 function epoch(value: unknown): number | null {
@@ -47,6 +49,8 @@ export function parseHistorySelection(value: unknown): HistorySelection | null {
     "exporters",
     "sources",
     "exclude_subagents",
+    "topics",
+    "subjects",
   ];
   if (Object.keys(row).some((key) => !fields.includes(key)))
     throw new Error("This history selection requires a newer dashboard.");
@@ -55,6 +59,12 @@ export function parseHistorySelection(value: unknown): HistorySelection | null {
   if (row.exclude_subagents !== undefined && typeof row.exclude_subagents !== "boolean")
     throw new Error("Mash returned an invalid subagent selection.");
   const scope: HistorySelection = {
+    ...(row.topics === undefined
+      ? {}
+      : { topics: row.topics === null ? null : list(row.topics).map(text) }),
+    ...(row.subjects === undefined
+      ? {}
+      : { subjects: row.subjects === null ? null : list(row.subjects).map(text) }),
     ...(row.chats === undefined
       ? {}
       : { chats: row.chats === null ? null : list(row.chats).map(reference) }),

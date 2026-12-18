@@ -15,6 +15,7 @@ use std::time::Duration;
 pub mod analysis;
 pub mod analysis_result;
 mod chart;
+pub mod stored_topics;
 pub use chart::{Chart, ChartKind, ChartLayout, ChartNormalization, ChartOrientation};
 mod result;
 pub use result::{Provenance, ResultSet};

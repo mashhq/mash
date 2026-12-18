@@ -1,43 +1,21 @@
 import { expect } from "@playwright/test";
-import { mapReady } from "./mapPoints";
 import { test } from "./routes";
-import { fixture } from "./themes.fixture";
+import { fixture, openStoredTopics } from "./themes.fixture";
 
-test("saved cluster panels are drawn on one canvas at every width", async ({ page }) => {
+test("empty selected scope stays empty rather than fitting a new catalog", async ({ page }) => {
   await fixture(page);
-  await page.route("**/api/insights/analysis", async (route) => {
-    if (route.request().postDataJSON().request.action !== "clusters") return route.fallback();
-    const result = await page.evaluate(async () => {
-      const path = "/src/stories/clusterSpreadFixture.ts";
-      const { clusterSpreadFixture } = await import(/* @vite-ignore */ path);
-      return clusterSpreadFixture(Date.now());
-    });
-    await route.fulfill({ json: result });
+  await openStoredTopics(page);
+  await expect(page.getByText(/selected turns processed/)).toBeVisible();
+  await page.getByRole("textbox", { name: "Project", exact: true }).fill("no-such-project");
+  const request = page.waitForRequest(
+    (r) =>
+      r.url().endsWith("/api/insights/topics") &&
+      r.postDataJSON()?.selection?.projects?.[0] === "no-such-project",
+  );
+  await page.getByRole("button", { name: "Read topics", exact: true }).click();
+  expect((await request).postDataJSON()).toEqual({
+    selection: expect.objectContaining({ projects: ["no-such-project"] }),
   });
-  await page.goto("/#/insights?tab=themes");
-  await page.getByRole("button", { name: "Find related chats", exact: true }).click();
-  await expect(page.getByText("arranged by group membership", { exact: false })).toBeVisible();
-  for (const width of [1280, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    // Every chat is drawn on one canvas that fills its column; mapLayout.test.ts
-    // checks that the groups are compact and apart.
-    const map = page.locator(".cluster-map");
-    const stage = await mapReady(map);
-    await expect(stage).toHaveAttribute("data-points", "8");
-    await expect(map.locator("canvas")).toHaveCount(1);
-    await expect
-      .poll(() =>
-        map.evaluate(
-          (element) =>
-            Math.abs(
-              (element.querySelector("canvas")?.getBoundingClientRect().width ?? 0) -
-                (element.parentElement?.clientWidth ?? 0),
-            ) < 2,
-        ),
-      )
-      .toBe(true);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
-      true,
-    );
-  }
+  await expect(page.getByText("No stored topics cover this selection yet.")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Topic map" })).toHaveCount(0);
 });

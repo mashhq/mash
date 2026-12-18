@@ -84,15 +84,17 @@ fn insights_discriminator_preserves_other_operations_bytes_and_refuses_malformed
 
 #[test]
 fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() {
-    for raw in [
-        r#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#,
-        r#"{"operation":"analysis","request":{"action":"clu\u0073ters"},"opaque":1}"#,
-    ] {
-        let Answer::Forward(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
-            panic!("forwarded valid tag");
-        };
-        assert_eq!(&bytes[..], raw.as_bytes());
-    }
+    let raw = r#"{"operation":"reflec\u0074ion_prompts","opaque":1}"#;
+    let Answer::Forward(bytes) = decoded(Bytes::copy_from_slice(raw.as_bytes())) else {
+        panic!("forwarded valid tag");
+    };
+    assert_eq!(&bytes[..], raw.as_bytes());
+    let escaped = br#"{"operation":"analysis","request":{"action":"clu\u0073ters"},"opaque":1}"#;
+    let Answer::Complete(bytes) = decoded(Bytes::from_static(escaped)) else {
+        panic!("retired cluster fitting validates and refuses its envelope")
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_request");
     let escaped = br#"{"operation":"analysis","request":{"action":"top\u0069cs"}}"#;
     let Answer::Complete(bytes) = decoded(Bytes::from_static(escaped)) else {
         panic!("escaped retired topics are refused before execution")

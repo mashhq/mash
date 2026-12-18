@@ -367,8 +367,24 @@ export function themeDemo(
   request: Record<string, unknown>,
   now: number,
 ): { status: number; body: unknown } | null {
-  if (path === "/api/insights/analysis")
-    return { status: 200, body: themeFixture(parseThemeOptions(request.request), now) };
+  if (path === "/api/insights/analysis") {
+    const options = parseThemeOptions(request.request);
+    if (
+      options.action === "clusters" ||
+      (options.action === "topics" && !options.controls?.categories.length)
+    )
+      return {
+        status: 400,
+        body: {
+          error: {
+            kind: "usage",
+            message:
+              "Ad hoc topic and cluster fitting has retired. Open stored topics for a new view.",
+          },
+        },
+      };
+    return { status: 200, body: themeFixture(options, now) };
+  }
   const id = typeof request.id === "string" ? request.id : "";
   const existing = saved.get(id);
   const definition = request.definition == null ? null : object(request.definition);

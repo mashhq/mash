@@ -3,24 +3,16 @@ import process from "node:process";
 import { type CDPSession, expect, type Page } from "@playwright/test";
 import { findPoint, mapReady, mapScale } from "./mapPoints";
 import { test } from "./routes";
-import { fixture } from "./themes.fixture";
+import { fixture, openStoredTopics } from "./themes.fixture";
 
 // Where the pictures of a run go when asked for; they show made-up chats only.
 const shots = process.env.MASH_CLUSTER_MAP_SHOTS;
 
 async function open(page: Page, count: number): Promise<void> {
-  await fixture(page);
-  await page.route("**/api/insights/analysis", async (route) => {
-    if (route.request().postDataJSON().request.action !== "clusters") return route.fallback();
-    const result = await page.evaluate(async (count) => {
-      const path = "/src/stories/clusterScaleFixture.ts";
-      const { clusterScaleFixture } = await import(/* @vite-ignore */ path);
-      return clusterScaleFixture(Date.now(), count);
-    }, count);
-    await route.fulfill({ json: result });
-  });
-  await page.goto("/#/insights?tab=themes");
-  await page.getByRole("button", { name: "Find related chats", exact: true }).click();
+  await fixture(page, "", false, true, false, null, count);
+  await openStoredTopics(page);
+  await page.getByRole("button", { name: "Historical saved analyses" }).click();
+  await page.getByRole("button", { name: "Open", exact: true }).click();
 }
 async function shot(page: Page, name: string): Promise<void> {
   if (!shots) return;

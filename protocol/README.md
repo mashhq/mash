@@ -724,6 +724,21 @@ and publication racing forget. Work allocation is bounded before grouping:
 call a model; automatic maintenance requires an already installed local
 embedding model and does not initiate remote requests.
 
+Selected topic responses are a separate read boundary. The restricted
+snapshot in `history/analytics/topic_selection.rs` reads memberships and
+selected message identities together, then checks the canonical source
+revision again after centroid assembly and encoding bounds. The endpoint in
+`mash-server/src/stored_topics.rs` checks it once more after response shaping
+and masking, while still holding the authorized-roster read fence. A forget
+between the snapshot and that check refuses the response with `SourceChanged`;
+marking old evidence stale would be insufficient. The real HTTP regression
+`stored_topics_http_final_read_refuses_a_forget_after_shaping` pauses there,
+commits an actual canonical forget, and requires refusal without members.
+`DialogueTopics` models publication, not this response window. That read
+interleaving is covered by the deterministic backend test, not claimed as a
+TLC invariant. The final check is the read's freshness boundary; it cannot
+prevent a canonical write after the check or recall a response already sent.
+
 These are table locks, so publication can briefly block canonical writers in
 other groups. A canonical transaction that already holds a later table and
 then requests an earlier one can deadlock with publication; PostgreSQL aborts

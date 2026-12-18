@@ -1025,6 +1025,28 @@ point; API processes with superseded settings fail closed. Keep PostgreSQL on pe
 
 ## Status and admin routes
 
+`POST /v1/analytics/topics` is a distinct additive stored-hierarchy read,
+available to current and previous protocol clients that explicitly request
+it. Its strict `StoredTopicsQuery` accepts machine names and an analytical
+selection; it never accepts a fitting method, topic count or uploaded vectors.
+`StoredTopicsResult` format 1 includes stable IDs, selected-member centroids,
+source-qualified turn/message evidence, canonical revision, generation,
+recipe, current/stale/missing state and actual selected coverage. It does not
+extend any legacy strict analysis-result model. The same typed application
+request serves the dashboard and MCP `stored_topics` action without invoking
+the numerical runtime. The live authorization roster is fenced during the
+bounded canonical read. Reads have a 30-second deadline and 16-MiB response
+bound; filtering never rebuilds or spends on model work.
+An incompatible stored recipe exposes its certificate and coverage state,
+but no old terms, vectors or members; older masking/preparation cannot be
+assumed safe. A stale hierarchy with the current recipe may still show its
+revision-matching selected members.
+
+Legacy topic discovery and cluster fitting are explicitly refused, including
+BERTopic. Supplied-category analyses remain distinct; historical result
+readers retain their original semantics. No protocol number was raised for
+this additive endpoint.
+
 `GET /v1/status` answers any machine's ordinary token with its own group: the
 server's build and start time and each machine's state, credential time,
 four-character fingerprint of the stored hash, and what it published. A

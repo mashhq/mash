@@ -770,6 +770,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/insights/topics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Read the selected service-owned dialogue topic hierarchy. */
+        post: operations["postApiInsightsTopics"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/open-in": {
         parameters: {
             query?: never;
@@ -3440,7 +3457,11 @@ export interface components {
              *     }
              */
             qualification: components["schemas"]["Qualification"];
-            /** @default nmf */
+            /**
+             * @description NMF/LDA and the absent-field NMF default are historical decode vocabulary.
+             *     Attempts to fit them are refused; supplied categories take precedence.
+             * @default nmf
+             */
             topic_algorithm: components["schemas"]["TopicAlgorithm"];
         };
         /** @enum {string} */
@@ -7513,6 +7534,98 @@ export interface components {
             remediation?: string | null;
             state: components["schemas"]["SetupState"];
         };
+        StoredDialogueMember: {
+            chat_id: string;
+            message_ids: string[];
+            node: string;
+            source_id: string;
+            /**
+             * Format: int64
+             * @description Earliest selected contributing dialogue message, if dated.
+             */
+            timestamp?: number | null;
+            title: string;
+            /** @description None means this processed dialogue input was an outlier. */
+            topic_id?: string | null;
+            turn_id: string;
+        };
+        StoredDialogueTopic: {
+            /** @description Recomputed from selected canonical members, never the global centroid. */
+            centroid: number[];
+            /** Format: uint64 */
+            chats: number;
+            description?: string | null;
+            id: string;
+            /** Format: uint32 */
+            level: number;
+            parent_id?: string | null;
+            title?: string | null;
+            /** Format: uint64 */
+            turns: number;
+        };
+        StoredTopicCoverage: {
+            /** Format: uint64 */
+            classified_turns: number;
+            /** Format: uint64 */
+            outlier_turns: number;
+            /** Format: uint64 */
+            processed_turns: number;
+            /** Format: uint64 */
+            selected_turns: number;
+        };
+        StoredTopicEmbeddings: {
+            /** @constant */
+            state: "installed";
+        } | {
+            message: string;
+            /** @constant */
+            state: "unavailable";
+        };
+        /** @enum {string} */
+        StoredTopicFreshness: "current" | "stale" | "missing";
+        StoredTopicMethods: {
+            embedding?: string | null;
+            /** @description Unknown when this binary cannot certify the stored recipe. */
+            grouping?: string | null;
+            keywords?: string | null;
+            preparation?: string | null;
+        };
+        /** @enum {string} */
+        StoredTopicsKind: "stored_topics";
+        StoredTopicsQuery: {
+            nodes?: string[] | null;
+            /**
+             * @default {
+             *       "agents": null,
+             *       "chats": null,
+             *       "end": null,
+             *       "exclude_subagents": false,
+             *       "projects": null,
+             *       "sources": null,
+             *       "start": null,
+             *       "turns": null
+             *     }
+             */
+            selection: components["schemas"]["QueryScope"];
+        };
+        StoredTopicsResult: {
+            coverage: components["schemas"]["StoredTopicCoverage"];
+            embeddings: components["schemas"]["StoredTopicEmbeddings"];
+            /** Format: uint32 */
+            format_version: number;
+            freshness: components["schemas"]["StoredTopicFreshness"];
+            /** Format: int64 */
+            generation: number;
+            kind: components["schemas"]["StoredTopicsKind"];
+            members: components["schemas"]["StoredDialogueMember"][];
+            methods: components["schemas"]["StoredTopicMethods"];
+            recipe?: string | null;
+            scope: components["schemas"]["QueryScope"];
+            source_revision: string;
+            sources: components["schemas"]["Source2"][];
+            topics: components["schemas"]["StoredDialogueTopic"][];
+            warnings: string[];
+        };
         /** @description A subject: the spellings of choices' subjects that name one thing. */
         Subject: {
             /**
@@ -10210,6 +10323,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HomeTimeZone"];
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiInsightsTopics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoredTopicsQuery"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoredTopicsResult"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
                 };
             };
             /** @description What a failed request answers with, whatever the route. */

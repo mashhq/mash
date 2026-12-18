@@ -8,7 +8,7 @@ async fn insights_retired_topic_models_refuse_current_and_previous_clients_witho
         mash_model::service_protocol::PROTOCOL,
         mash_model::service_protocol::OLDEST_CLIENT,
     ] {
-        for algorithm in [None, Some("nmf"), Some("lda")] {
+        for algorithm in [None, Some("nmf"), Some("lda"), Some("bertopic")] {
             for focus in [false, true] {
                 let mut body = serde_json::json!({"operation":"analysis","request":{"action":"topics","topic_count":2}});
                 if let Some(algorithm) = algorithm {
