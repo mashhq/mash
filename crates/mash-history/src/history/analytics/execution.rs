@@ -1,11 +1,16 @@
-use super::{Query, ResultSet, SCOPE, TOOLS, failure, output, parameters, provenance};
+use super::{
+    Query, ResultSet, SCOPE, TOOLS, failure, output, parameters, provenance,
+    trace::{TracePhase, phase},
+};
 use crate::{
     AppError,
     history::{HistoryStore, database},
     shared::server::Identity,
 };
 use futures_util::TryStreamExt;
-use sqlx::{AssertSqlSafe, Executor, Row, SqlSafeStr, Statement};
+use sqlx::{
+    AssertSqlSafe, Executor, PgConnection, Row, SqlSafeStr, Statement, postgres::PgArguments,
+};
 use std::time::{Duration, Instant};
 use tokio::sync::Semaphore;
 
@@ -57,24 +62,44 @@ impl HistoryStore {
         request: &Query,
         covered: bool,
     ) -> Result<(ResultSet, super::BuilderTiming), AppError> {
+        phase(
+            TracePhase::Query,
+            Box::pin(self.analyze_scoped(identity, allowed_nodes, request, covered)),
+        )
+        .await
+    }
+
+    async fn analyze_scoped(
+        &self,
+        identity: &Identity,
+        allowed_nodes: &[String],
+        request: &Query,
+        covered: bool,
+    ) -> Result<(ResultSet, super::BuilderTiming), AppError> {
         let started = Instant::now();
-        request.validate()?;
         let nodes = request.nodes.as_deref().unwrap_or(allowed_nodes);
-        if nodes.len() > 1024 || nodes.iter().any(|node| !allowed_nodes.contains(node)) {
-            return Err(AppError::usage(
-                "analytical machine selection is unavailable",
-            ));
-        }
-        let checked = parameters::check(request)?;
+        let checked = phase(TracePhase::Validate, async {
+            request.validate()?;
+            if nodes.len() > 1024 || nodes.iter().any(|node| !allowed_nodes.contains(node)) {
+                return Err(AppError::usage(
+                    "analytical machine selection is unavailable",
+                ));
+            }
+            parameters::check(request)
+        })
+        .await?;
         let context = serde_json::json!({"nodes": nodes, "selection": request.selection});
         tokio::time::timeout(
             Duration::from_millis(u64::from(request.limits.timeout_ms)),
             async {
                 let waiting = Instant::now();
-                let _permit = CAPACITY
-                    .acquire()
-                    .await
-                    .map_err(|_| AppError::internal("analytical service is closed"))?;
+                let _permit = phase(TracePhase::Queue, async {
+                    CAPACITY
+                        .acquire()
+                        .await
+                        .map_err(|_| AppError::internal("analytical service is closed"))
+                })
+                .await?;
                 let queue = waiting.elapsed().as_secs_f64() * 1000.0;
                 let executing = Instant::now();
                 let result = self
@@ -112,9 +137,11 @@ impl HistoryStore {
         checked: &super::sql::CheckedQuery,
         covered: bool,
     ) -> Result<ResultSet, AppError> {
-        let mut session = self
-            .analytics_session(group, nodes, request.limits.timeout_ms)
-            .await?;
+        let mut session = phase(
+            TracePhase::Session,
+            self.analytics_session(group, nodes, request.limits.timeout_ms),
+        )
+        .await?;
         let transaction = session.connection();
         let (arguments, types) = parameters::arguments(group, context, checked, request)?;
         let opening = format!("{SCOPE}{TOOLS} SELECT * FROM (");
@@ -125,19 +152,29 @@ impl HistoryStore {
             offset: opening.chars().count(),
             timeout_ms: request.limits.timeout_ms,
         };
-        let statement = transaction
-            .prepare_with(AssertSqlSafe(query.clone()).into_sql_str(), &types)
-            .await
-            .map_err(|error| failure::explain(error, &sent))?;
-        let columns = output::columns(statement.columns())?;
-        let planner = provenance::hashed(transaction).await?;
-        let mut provenance = provenance::read(transaction, group, context, request).await?;
+        let columns = phase(TracePhase::Prepare, async {
+            let statement = transaction
+                .prepare_with(AssertSqlSafe(query.clone()).into_sql_str(), &types)
+                .await
+                .map_err(|error| failure::explain(error, &sent))?;
+            output::columns(statement.columns())
+        })
+        .await?;
+        let planner = phase(TracePhase::ProvenancePlan, provenance::hashed(transaction)).await?;
+        let mut provenance = phase(
+            TracePhase::Provenance,
+            provenance::read(transaction, group, context, request),
+        )
+        .await?;
         if covered {
-            provenance.coverage = super::derived_coverage::read(
-                transaction,
-                group,
-                context,
-                &super::derived_coverage::used(checked),
+            provenance.coverage = phase(
+                TracePhase::Coverage,
+                super::derived_coverage::read(
+                    transaction,
+                    group,
+                    context,
+                    &super::derived_coverage::used(checked),
+                ),
             )
             .await?;
         }
@@ -146,18 +183,22 @@ impl HistoryStore {
             rows: Vec::new(),
             truncated: false,
             provenance,
-            warnings: provenance::warnings(transaction, group, context).await?,
+            warnings: phase(
+                TracePhase::Warnings,
+                provenance::warnings(transaction, group, context),
+            )
+            .await?,
         };
-        provenance::restore(transaction, &planner).await?;
-        let mut bytes = serde_json::to_vec(&result)
-            .map_err(|_| AppError::internal("analytical result could not be encoded"))?
-            .len();
+        phase(
+            TracePhase::ProvenancePlanRestore,
+            provenance::restore(transaction, &planner),
+        )
+        .await?;
         let maximum_bytes = request.limits.max_bytes as usize;
-        if bytes > maximum_bytes {
-            return Err(AppError::usage(format!(
-                "the result's columns and sources alone exceed its {maximum_bytes}-byte limit; select fewer columns or allow more bytes (up to 16000000)"
-            )));
-        }
+        let bytes = phase(TracePhase::ResultSize, async {
+            bounded_result_size(&result, maximum_bytes)
+        })
+        .await?;
         // The wire receives at most one bounded scalar JSON row at a time.
         // Both LIMIT and the payload check are service-owned numeric values.
         let opening = format!(
@@ -168,36 +209,76 @@ impl HistoryStore {
             "{opening}{query}) mash_query_result LIMIT {}",
             request.limits.max_rows + 1
         );
-        prefer_result_joins(transaction, checked).await?;
-        let mut stream =
-            sqlx::query_with(AssertSqlSafe(bounded), arguments).fetch(&mut *transaction);
-        while let Some(row) = stream
-            .try_next()
-            .await
-            .map_err(|error| failure::explain(error, &sent))?
-        {
-            let text: Option<String> = row.try_get(0).map_err(database)?;
-            let Some(text) = text else {
-                result.truncated = true;
-                break;
-            };
-            let row = output::row(&text, &result.columns)?;
-            let size = serde_json::to_vec(&row)
-                .map_err(|_| AppError::internal("analytical row could not be encoded"))?
-                .len()
-                + 1;
-            if result.rows.len() >= request.limits.max_rows as usize || bytes + size > maximum_bytes
-            {
-                result.truncated = true;
-                break;
-            }
-            bytes += size;
-            result.rows.push(row);
-        }
-        drop(stream);
-        session.finish().await?;
+        phase(
+            TracePhase::ResultPlan,
+            prefer_result_joins(transaction, checked),
+        )
+        .await?;
+        phase(
+            TracePhase::Result,
+            fetch_result(
+                transaction,
+                bounded,
+                arguments,
+                request,
+                &sent,
+                &mut result,
+                bytes,
+            ),
+        )
+        .await?;
+        phase(TracePhase::Cleanup, session.finish()).await?;
         Ok(result)
     }
+}
+
+fn bounded_result_size(result: &ResultSet, maximum_bytes: usize) -> Result<usize, AppError> {
+    let bytes = serde_json::to_vec(result)
+        .map_err(|_| AppError::internal("analytical result could not be encoded"))?
+        .len();
+    if bytes > maximum_bytes {
+        return Err(AppError::usage(format!(
+            "the result's columns and sources alone exceed its {maximum_bytes}-byte limit; select fewer columns or allow more bytes (up to 16000000)"
+        )));
+    }
+    Ok(bytes)
+}
+
+async fn fetch_result(
+    transaction: &mut PgConnection,
+    bounded: String,
+    arguments: PgArguments,
+    request: &Query,
+    sent: &failure::Sent<'_>,
+    result: &mut ResultSet,
+    mut bytes: usize,
+) -> Result<(), AppError> {
+    let mut stream = sqlx::query_with(AssertSqlSafe(bounded), arguments).fetch(transaction);
+    while let Some(row) = stream
+        .try_next()
+        .await
+        .map_err(|error| failure::explain(error, sent))?
+    {
+        let text: Option<String> = row.try_get(0).map_err(database)?;
+        let Some(text) = text else {
+            result.truncated = true;
+            break;
+        };
+        let row = output::row(&text, &result.columns)?;
+        let size = serde_json::to_vec(&row)
+            .map_err(|_| AppError::internal("analytical row could not be encoded"))?
+            .len()
+            + 1;
+        if result.rows.len() >= request.limits.max_rows as usize
+            || bytes + size > request.limits.max_bytes as usize
+        {
+            result.truncated = true;
+            break;
+        }
+        bytes += size;
+        result.rows.push(row);
+    }
+    Ok(())
 }
 
 async fn prefer_result_joins(

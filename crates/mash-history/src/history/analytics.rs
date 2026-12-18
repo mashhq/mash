@@ -44,6 +44,7 @@ mod reflection_fingerprint_tests;
 mod security;
 #[cfg(test)]
 mod security_tests;
+mod trace;
 pub use security::AnalyticsSession;
 mod source;
 mod topic_selection;

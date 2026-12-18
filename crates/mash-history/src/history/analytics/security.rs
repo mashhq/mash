@@ -1,4 +1,5 @@
 //! Database privileges and transaction-bound authorization for analytical SQL.
+use super::trace::{TracePhase, phase};
 use crate::{
     AppError,
     history::{HistoryStore, connection_options, database, token},
@@ -156,7 +157,24 @@ impl HistoryStore {
         let pool = self.analytics_pool.as_ref().ok_or_else(|| {
             AppError::configuration("configure the restricted analytics database login")
         })?;
-        let mut connection = pool.acquire().await.map_err(database)?;
+        let connection = phase(TracePhase::ReaderAcquire, async {
+            pool.acquire().await.map_err(database)
+        })
+        .await?;
+        phase(
+            TracePhase::Authorize,
+            self.authorize_analytics(connection, group, nodes, timeout_ms),
+        )
+        .await
+    }
+
+    async fn authorize_analytics(
+        &self,
+        mut connection: PoolConnection<Postgres>,
+        group: &str,
+        nodes: &[String],
+        timeout_ms: u32,
+    ) -> Result<AnalyticsSession, AppError> {
         // Read PID before BEGIN. Installing context must precede the first
         // query snapshot of the repeatable-read transaction.
         let pid: i32 = sqlx::query_scalar("SELECT pg_catalog.pg_backend_pid()")

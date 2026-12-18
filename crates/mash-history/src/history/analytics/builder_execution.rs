@@ -1,5 +1,8 @@
 //! Execute compiled analytical requests through the scoped query boundary.
-use super::{BuilderResponse, ResultSet, bound_result_rows, builder, encoded_size};
+use super::{
+    BuilderResponse, ResultSet, bound_result_rows, builder, encoded_size,
+    trace::{TracePhase, phase},
+};
 use crate::{AppError, history::HistoryStore, shared::server::Identity};
 use std::time::{Duration, Instant};
 
@@ -14,12 +17,15 @@ impl HistoryStore {
             return Err(AppError::usage("invalid analytical execution deadline"));
         }
         let limit = Duration::from_millis(u64::from(request.limits.timeout_ms));
-        tokio::time::timeout(
-            limit,
-            self.execute_builder(identity, allowed_nodes, request),
-        )
+        phase(TracePhase::Builder, async {
+            tokio::time::timeout(
+                limit,
+                self.execute_builder(identity, allowed_nodes, request),
+            )
+            .await
+            .map_err(|_| AppError::query_timeout(limit))?
+        })
         .await
-        .map_err(|_| AppError::query_timeout(limit))?
     }
 
     async fn execute_builder(
@@ -29,8 +35,11 @@ impl HistoryStore {
         request: builder::Request,
     ) -> Result<BuilderResponse, AppError> {
         let started = Instant::now();
-        let (mut inspection, probe) =
-            crate::blocking(move || builder::compile_probing(&request)).await?;
+        let (mut inspection, probe) = phase(
+            TracePhase::BuilderCompile,
+            crate::blocking(move || builder::compile_probing(&request)),
+        )
+        .await?;
         let query = probe
             .as_ref()
             .map_or(&inspection.query, |probe| &probe.query);
@@ -52,13 +61,16 @@ impl HistoryStore {
             timing_ms,
             advice: inspection.advice,
         };
-        let size = encoded_size(&response)?;
-        bound_result_rows(
-            &mut response.result.rows,
-            &mut response.result.truncated,
-            size,
-            inspection.query.limits.max_bytes as usize,
-        )?;
+        phase(TracePhase::BuilderResultSize, async {
+            let size = encoded_size(&response)?;
+            bound_result_rows(
+                &mut response.result.rows,
+                &mut response.result.truncated,
+                size,
+                inspection.query.limits.max_bytes as usize,
+            )
+        })
+        .await?;
         Ok(response)
     }
 }
