@@ -14,7 +14,7 @@ use axum::response::{IntoResponse, Response};
 use mash_app::core::{self, Operation, Paths, Request};
 use mash_app::{
     build_revision, chat_catalog, config, observability, openapi, projects, records, runtime,
-    search_filter, search_results, shared, storage, views, watch, write_json,
+    search_filter, search_results, shared, views, watch, write_json,
 };
 use mash_mcp as mcp;
 use mash_model::{AppError, ErrorBody, ErrorKind, progress, provider, redaction};

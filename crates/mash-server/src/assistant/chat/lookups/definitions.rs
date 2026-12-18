@@ -1,6 +1,6 @@
 //! What each lookup is, as the model reads it: a plain description with a
 //! few plain arguments.
-use super::super::{Definition, Tool};
+use mash_llm::{Definition, Tool};
 use serde_json::{Value, json};
 
 /// Every lookup's name, in the order the model is offered them: the list the
@@ -31,6 +31,7 @@ fn tool(name: &str, description: &str, properties: &Value, required: &[&str]) ->
                 "type": "object",
                 "properties": properties,
                 "required": required,
+                "additionalProperties": false,
             }),
         },
     }

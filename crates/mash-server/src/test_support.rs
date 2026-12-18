@@ -58,6 +58,23 @@ impl Service {
             None,
             mash_model::redaction::Policy::ON,
             crate::annotations::Annotations::with_token(annotation, "fixture-key"),
+            crate::assistant::Gateway::default(),
+        )
+        .await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn start_with_assistant(directory: &Path, base_url: &str) -> Self {
+        let configuration: configuration::Assistant = toml::from_str(&format!(
+            "base_url={base_url:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\n[groups.\"{}\"]\n",
+            format_args!("mcp-{}", directory.file_name().unwrap().to_string_lossy())
+        )).unwrap();
+        Self::built(
+            directory,
+            None,
+            mash_model::redaction::Policy::ON,
+            crate::annotations::Annotations::default(),
+            crate::assistant::Gateway::with_token(configuration, "fixture-assistant-key"),
         )
         .await
     }
@@ -72,6 +89,7 @@ impl Service {
             models,
             policy,
             crate::annotations::Annotations::default(),
+            crate::assistant::Gateway::default(),
         )
         .await
     }
@@ -81,6 +99,7 @@ impl Service {
         models: Option<&Path>,
         policy: mash_model::redaction::Policy,
         annotations: crate::annotations::Annotations,
+        assistant: crate::assistant::Gateway,
     ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
         let representations = if models.is_some() {
@@ -113,6 +132,7 @@ impl Service {
             configuration::identities(&configuration).unwrap(),
             members[0].clone(),
             annotations,
+            assistant,
         )
         .await
     }
@@ -127,6 +147,7 @@ impl Service {
             identities,
             identity,
             crate::annotations::Annotations::default(),
+            crate::assistant::Gateway::default(),
         )
         .await
     }
@@ -136,6 +157,7 @@ impl Service {
         identities: std::collections::HashMap<blake3::Hash, Identity>,
         identity: Identity,
         annotations: crate::annotations::Annotations,
+        assistant: crate::assistant::Gateway,
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -163,7 +185,7 @@ impl Service {
                 crate::deployment::Gate::default(),
             ),
             annotations,
-            assistant: crate::assistant::Gateway::default(),
+            assistant,
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {

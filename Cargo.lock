@@ -2671,6 +2671,7 @@ version = "0.4.2"
 dependencies = [
  "aide",
  "assert_cmd",
+ "async-stream",
  "axum",
  "base64 0.22.1",
  "blake3",
@@ -2689,6 +2690,7 @@ dependencies = [
  "prost",
  "regex",
  "reqwest",
+ "rig-core",
  "schemars 1.2.2",
  "serde",
  "serde_json",

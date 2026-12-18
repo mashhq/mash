@@ -1,9 +1,9 @@
 //! One question, answered as a stream of events. The conversation runs inside
 //! the stream, so it advances only while the browser reads and stops when the
 //! response is dropped; how each question ended is logged once.
-use super::{Ask, Assistant, Dash, Event, Stop, converse};
-use std::sync::Arc;
+use super::{ANSWER_DEADLINE, Context, Event, Question, Reason, Stop, converse, failed};
 use tokio::sync::mpsc;
+use tracing::Instrument;
 
 /// One question's events, ending with `Done` or `Failed`. The conversation
 /// runs inside this stream: it only advances while the browser reads, and
@@ -12,18 +12,20 @@ use tokio::sync::mpsc;
 /// stream's life. `converse` writes to a bounded channel that this stream
 /// drains in the same task, so nothing outlives the response.
 pub(super) fn answer(
-    state: Arc<Dash>,
-    assistant: Assistant,
-    token: String,
-    node: String,
-    ask: Ask,
+    context: Context,
+    question: Question,
     permit: tokio::sync::OwnedSemaphorePermit,
 ) -> impl futures_util::Stream<Item = Event> {
+    let span = tracing::info_span!("mashy_answer");
     async_stream::stream! {
         let _permit = permit;
         let mut logged = Abandoned::new();
         let (events, mut receiver) = mpsc::channel(32);
-        let work = converse(&state, &assistant, &token, node, ask, &events);
+        let work = async {
+            tokio::time::timeout(ANSWER_DEADLINE, converse(&context, question, &events))
+                .await
+                .unwrap_or_else(|_| Err(failed(Reason::Unreachable, "The question took too long to answer.")))
+        }.instrument(span);
         let mut work = std::pin::pin!(work);
         let outcome = loop {
             let step = tokio::select! {
@@ -67,7 +69,7 @@ impl Abandoned {
 
     fn finish(&mut self, outcome: Result<bool, Stop>) -> Event {
         self.ended = true;
-        let elapsed_ms = crate::progress::milliseconds(self.started);
+        let elapsed_ms = mash_model::progress::milliseconds(self.started);
         match outcome {
             Ok(partial) => {
                 tracing::info!(

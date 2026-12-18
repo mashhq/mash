@@ -1,0 +1,325 @@
+//! Authenticated, read-only Mashy chat. The Mash service owns each model
+//! turn, lookup, and citation before relaying bounded events to the caller.
+use super::Service;
+use crate::{ApiError, App, AppError, Identity, usage::Asking};
+use axum::response::{
+    IntoResponse, Response,
+    sse::{KeepAlive, Sse},
+};
+use axum::{
+    Json,
+    extract::{Extension, State, rejection::JsonRejection},
+    http::StatusCode,
+};
+use futures_util::StreamExt;
+use mash_llm::{Call, Completion, Function, Message, Tool};
+use mash_protocol::shared::protocol::assistant::{
+    ANSWER_DEADLINE, Event, Question, Reason, Speaker,
+};
+use std::sync::{Arc, LazyLock};
+use std::time::Duration;
+use tokio::sync::{Semaphore, mpsc};
+
+mod answer;
+mod docs;
+mod links;
+mod lookups;
+mod prompt;
+#[cfg(all(test, feature = "test-support"))]
+mod tests;
+use answer::say;
+use links::Links;
+use lookups::{Reader, ends};
+use prompt::instructions;
+
+const MAX_LOOKUPS: usize = 8;
+const MAX_TURNS: usize = 24;
+const MAX_TURN: usize = 8_000;
+const MAX_REPLY_TOKENS: u32 = 8_000;
+const MAX_PROVIDER_REQUEST: usize = 512 * 1024;
+static QUESTIONS: LazyLock<Arc<Semaphore>> = LazyLock::new(|| Arc::new(Semaphore::new(4)));
+const ANSWER_NOW: &str = "You have used all your lookups for this question. Answer now from what you found, and do not ask for more.";
+/// What the reader is told when a reply hit its length limit before any text.
+const OUT_OF_ROOM: &str =
+    "The model ran out of room before it wrote an answer. Try again, or ask something narrower.";
+/// What the reader is told when the model still has nothing to say.
+const NOTHING_TO_SAY: &str =
+    "I couldn’t get to an answer in the lookups I had. Try asking about something narrower.";
+const INVALID_LOOKUP: &str =
+    "One of those lookups is unavailable. Use only a listed read-only lookup.";
+
+pub(crate) async fn ask(
+    State(app): State<App>,
+    Extension(identity): Extension<Identity>,
+    asking: Asking,
+    input: Result<Json<Question>, JsonRejection>,
+) -> Result<Response, ApiError> {
+    let question = crate::json(input)?;
+    question.ask.validate()?;
+    if question.local.agents.len() > 20 {
+        return Err(AppError::usage("too many machine status entries").into());
+    }
+    let service = app
+        .assistant
+        .service(&identity.group_id)
+        .map_err(|error| ApiError(StatusCode::CONFLICT, error))?;
+    let permit = QUESTIONS.clone().try_acquire_owned().map_err(|_| {
+        ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            AppError::shared("Mashy is answering other questions; try again in a moment"),
+        )
+    })?;
+    let context = Context {
+        app,
+        identity,
+        asking,
+        service,
+    };
+    let stream = answer::answer(context, question, permit).map(|event| {
+        let event = axum::response::sse::Event::default()
+            .json_data(&event)
+            .unwrap_or_default();
+        Ok::<_, std::convert::Infallible>(event)
+    });
+    Ok(Sse::new(stream)
+        .keep_alive(KeepAlive::new().interval(Duration::from_secs(15)))
+        .into_response())
+}
+
+struct Context {
+    app: App,
+    identity: Identity,
+    asking: Asking,
+    service: Service,
+}
+
+/// Why a conversation ended without an answer.
+enum Stop {
+    Failed(Reason, String),
+}
+
+fn failed(reason: Reason, message: &str) -> Stop {
+    Stop::Failed(reason, message.to_owned())
+}
+
+async fn converse(
+    context: &Context,
+    question: Question,
+    events: &mpsc::Sender<Event>,
+) -> Result<bool, Stop> {
+    let Question { ask, local } = question;
+    let tools = lookups::tools();
+    let mut reader = Reader::new(
+        ask.utc_offset.unwrap_or(0),
+        context.identity.node_id.clone(),
+    );
+    let skip = ask.messages.len().saturating_sub(MAX_TURNS);
+    let mut messages = vec![Message::text(
+        "system",
+        instructions(
+            &reader,
+            ask.open_chat.as_ref(),
+            ask.passage.as_deref(),
+            skip > 0,
+        ),
+    )];
+    messages.extend(ask.messages.iter().skip(skip).map(|turn| {
+        let role = match turn.role {
+            Speaker::User => "user",
+            Speaker::Assistant => "assistant",
+        };
+        // A long question often ends with what is being asked.
+        Message::text(role, ends(&turn.content, MAX_TURN / 2, MAX_TURN / 2))
+    }));
+    let mut lookups = 0;
+    let mut refused = false;
+    let mut seen_calls = std::collections::BTreeSet::new();
+    loop {
+        let (mut reply, cut) = complete(context, &messages, &tools, &reader, events).await?;
+        if cut {
+            // The reply hit its length limit: any lookup it was asking for is
+            // unfinished, and its text stops mid-sentence.
+            if reply.content.is_none() {
+                return Err(failed(Reason::Failed, OUT_OF_ROOM));
+            }
+            return Ok(true);
+        }
+        let exhausted = lookups >= MAX_LOOKUPS;
+        if reply.tool_calls.is_empty() || exhausted {
+            if reply.content.is_none() {
+                let delta = NOTHING_TO_SAY.to_owned();
+                say(events, Event::Text { delta }).await;
+            }
+            return Ok(refused || !reply.tool_calls.is_empty());
+        }
+        // Whatever the model wrote beside its request was a note to itself;
+        // this tells the browser to drop it.
+        say(events, Event::Searching).await;
+        let mut results = Vec::new();
+        let mut unknown = false;
+        reply.tool_calls.retain(|call| {
+            lookups += 1;
+            if call.id.is_empty()
+                || !lookups::offered(&call.function.name)
+                || !seen_calls.insert(call.id.clone())
+            {
+                unknown = true;
+                refused = true;
+                return false;
+            }
+            let over_limit = lookups > MAX_LOOKUPS;
+            refused |= over_limit;
+            results.push((call.clone(), over_limit));
+            true
+        });
+        if reply.content.is_some() || !reply.tool_calls.is_empty() {
+            messages.push(reply);
+        }
+        for (call, over_limit) in results {
+            let result = if over_limit {
+                "No more lookups for this question.".to_owned()
+            } else {
+                lookups::run(context, &mut reader, &local, &call.function).await
+            };
+            messages.push(Message {
+                role: "tool",
+                content: Some(result),
+                tool_calls: Vec::new(),
+                tool_call_id: Some(call.id),
+            });
+        }
+        if unknown {
+            messages.push(Message::text("user", INVALID_LOOKUP.to_owned()));
+        }
+        // Telling the service to forbid lookups makes some models say
+        // nothing at all, so the model is told in words instead.
+        if lookups >= MAX_LOOKUPS {
+            messages.push(Message::text("user", ANSWER_NOW.to_owned()));
+        }
+    }
+}
+
+async fn complete(
+    context: &Context,
+    messages: &[Message],
+    tools: &[Tool],
+    reader: &Reader,
+    events: &mpsc::Sender<Event>,
+) -> Result<(Message, bool), Stop> {
+    let unreachable = || failed(Reason::Unreachable, "Couldn’t reach the model.");
+    let started = std::time::Instant::now();
+    let service = &context.service;
+    let input = Completion {
+        model: &service.config.model,
+        messages,
+        tools,
+        tool_choice: "auto",
+        stream: true,
+        max_tokens: MAX_REPLY_TOKENS,
+        reasoning: service.config.reasoning(),
+    };
+    let transport = super::model::Transport {
+        app: context.app.clone(),
+        identity: context.identity.clone(),
+        service: service.clone(),
+        max_request: MAX_PROVIDER_REQUEST,
+    };
+    let mut stream =
+        mash_llm::stream_on(&service.config.base_url, &service.token, input, transport)
+            .map_err(|_| unreachable())?;
+    let mut text = String::new();
+    let mut links = Links::default();
+    let model_error = |error: rig_core::error::ProviderError| {
+        error
+            .provider_response_status()
+            .and_then(|status| turned_down(status.as_u16()))
+            .unwrap_or_else(unreachable)
+    };
+    while let Some(item) = stream.next().await {
+        let item = item.map_err(model_error)?;
+        if let rig_core::streaming::Item::Event(rig_core::streaming::StreamEvent::Text {
+            text: delta,
+            ..
+        }) = item
+        {
+            let delta = if text.is_empty() {
+                delta.trim_start().to_owned()
+            } else {
+                delta
+            };
+            if text.len() + delta.len() > 64 * 1024 {
+                return Err(failed(Reason::Failed, "The model’s reply was too long."));
+            }
+            text.push_str(&delta);
+            let delta = links.pass(&delta, reader);
+            if !delta.is_empty() {
+                say(events, Event::Text { delta }).await;
+            }
+        }
+    }
+    let response = stream.finish().await.map_err(model_error)?;
+    let calls = response
+        .tool_calls()
+        .take(MAX_LOOKUPS + 1)
+        .map(|call| Call {
+            id: call.id.to_string(),
+            r#type: "function",
+            function: Function {
+                name: call.function.name.to_string(),
+                arguments: call
+                    .function
+                    .raw_arguments()
+                    .chars()
+                    .take(MAX_TURN)
+                    .collect(),
+            },
+        })
+        .collect::<Vec<_>>();
+    let delta = links.rest(reader);
+    if !delta.is_empty() {
+        say(events, Event::Text { delta }).await;
+    }
+    // Sizes and the service's own words for why it stopped; never the text.
+    tracing::info!(
+        finish = ?response.finish_reason(),
+        text_chars = text.chars().count(),
+        lookups = calls.len(),
+        prompt_tokens = response.usage.input_tokens,
+        completion_tokens = response.usage.output_tokens,
+        elapsed_ms = mash_model::progress::milliseconds(started),
+        "assistant_model_reply"
+    );
+    let cut = response.finish_reason() == Some(rig_core::completion::FinishReason::Length);
+    Ok((
+        Message {
+            role: "assistant",
+            content: (!text.is_empty()).then_some(text),
+            tool_calls: calls,
+            tool_call_id: None,
+        },
+        cut,
+    ))
+}
+
+/// What a status other than success from the model's service means.
+fn turned_down(status: u16) -> Option<Stop> {
+    if (200..=299).contains(&status) {
+        return None;
+    }
+    tracing::warn!(status, "assistant_model_refused");
+    Some(match status {
+        401..=403 => failed(
+            Reason::Refused,
+            "The model’s service refused the key, or the account is out of credit.",
+        ),
+        429 => failed(
+            Reason::Limited,
+            "The model’s service is limiting requests. Try again in a moment.",
+        ),
+        404 => failed(
+            Reason::Failed,
+            "The model’s service does not know the configured model or address.",
+        ),
+        _ => failed(Reason::Failed, "The model’s service reported an error."),
+    })
+}

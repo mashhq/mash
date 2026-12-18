@@ -7,6 +7,7 @@ pub mod builder;
 mod builder_response;
 mod dataset;
 pub mod declarative;
+pub mod evidence;
 pub mod graph;
 pub mod logged;
 mod schema;

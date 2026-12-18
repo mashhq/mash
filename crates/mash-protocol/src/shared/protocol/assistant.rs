@@ -9,6 +9,128 @@
 use crate::config::ReasoningEffort;
 use serde::{Deserialize, Serialize};
 
+#[derive(Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "lowercase")]
+pub enum Speaker {
+    User,
+    Assistant,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Turn {
+    pub role: Speaker,
+    pub content: String,
+}
+
+/// The chat the reader has on screen, so "this chat" means something.
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OpenChat {
+    pub id: String,
+    #[serde(default)]
+    pub node: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
+}
+
+/// A conversation so far, ending with the reader's question.
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Ask {
+    pub messages: Vec<Turn>,
+    #[serde(default)]
+    pub open_chat: Option<OpenChat>,
+    /// Text the reader selected on screen and is asking about.
+    #[serde(default)]
+    pub passage: Option<String>,
+    /// Minutes the reader's clock is ahead of UTC, so "yesterday" is theirs.
+    #[serde(default)]
+    pub utc_offset: Option<i32>,
+}
+
+/// Why an answer could not be given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Reason {
+    /// The model's service could not be reached or did not answer in time.
+    Unreachable,
+    /// The service turned the key down, or the account has no credit.
+    Refused,
+    /// The service is limiting requests for now.
+    Limited,
+    Failed,
+}
+
+/// One step of an answer, as the browser reads it.
+#[derive(Debug, PartialEq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub enum Event {
+    /// History is being read; no text has arrived for this step yet.
+    Searching,
+    Text {
+        delta: String,
+    },
+    /// The answer is complete. `partial` says the lookups ran out first.
+    Done {
+        partial: bool,
+    },
+    Failed {
+        reason: Reason,
+        message: String,
+    },
+}
+
+/// Room for nine bounded provider turns and eight scoped reads.
+pub const ANSWER_DEADLINE: std::time::Duration = std::time::Duration::from_mins(18);
+
+/// A conversation submitted by an authenticated machine, with optional local status facts.
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Question {
+    pub ask: Ask,
+    #[serde(default)]
+    pub local: LocalStatus,
+}
+
+/// Facts about the reader's machine which only the dashboard can inspect.
+#[derive(Default, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(default, deny_unknown_fields)]
+pub struct LocalStatus {
+    pub watcher_running: Option<bool>,
+    pub pending_sources: Option<u64>,
+    pub agents: Vec<AgentStatus>,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AgentStatus {
+    pub agent: crate::config::Agent,
+    pub connection: Connection,
+    pub unverified: u64,
+}
+
+#[derive(Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "kebab-case")]
+pub enum Connection {
+    Full,
+    McpOnly,
+    Missing,
+}
+
+impl Ask {
+    pub fn validate(&self) -> Result<(), crate::AppError> {
+        if self
+            .messages
+            .last()
+            .is_none_or(|turn| turn.role != Speaker::User || turn.content.trim().is_empty())
+        {
+            return Err(crate::AppError::usage("ask a question"));
+        }
+        Ok(())
+    }
+}
+
 /// Mashy's lookups, in the order the model is offered them. Every lookup
 /// only reads history; the gateway refuses a request offering any other.
 pub const LOOKUPS: [&str; 13] = [
