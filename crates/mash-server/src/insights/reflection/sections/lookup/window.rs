@@ -1,5 +1,8 @@
 //! Source/chat identity and 13-message windows with 6000-scalar excerpts.
-use super::*;
+use super::{
+    Dialogue, LookupResult, MAX_MESSAGES, MAX_TEXT, Ordered, Result, Work, reflection,
+    response_bytes,
+};
 use mash_model::role::Role;
 use mash_protocol::insights::document_sections::Excerpt;
 

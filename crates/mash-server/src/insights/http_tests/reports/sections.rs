@@ -47,12 +47,16 @@ async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_
     .unwrap_or_else(|error| panic!("{}", error.1.error.message));
     assert_eq!(dataset.messages.len(), 1);
     let source_revision = dataset.source_revision.clone();
+    let mut lookup_app = application.clone();
+    lookup_app.insights_reports = None;
+    let lookup_server = serve(lookup_app, Probe::default()).await;
     let server = serve(application, Probe::default()).await;
     for protocol in protocols() {
         let body = json!({"operation":"document_read","definition":definition,"period":period,"dataset":dataset,
             "memory":{"records":[],"links":[]},"interruptions":[{"source_id":"machine","chat_id":"native-section","count":999}]});
         let read = post(&server, "fixture-token", protocol, body.clone()).await;
         assert_eq!(read["ok"], true, "{read}");
+        assert_lookup(&lookup_server, protocol, &body, &read, &source_revision).await;
         assert_eq!(read["result"]["context"]["read"]["chats"], 1);
         assert_eq!(read["result"]["context"]["chats"][0]["interruptions"], 0);
         let mut write = body.clone();
@@ -89,6 +93,40 @@ async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_
     );
     assert!(group.join("sections").is_dir());
     fixture.cleanup().await;
+}
+
+async fn assert_lookup(
+    server: &Served,
+    protocol: u32,
+    document: &Value,
+    read: &Value,
+    revision: &str,
+) {
+    let mut request = document.clone();
+    request["operation"] = json!("document_lookup");
+    request["lookup"] = json!({"kind":"search","query":" INDEXING ","by":"reader"});
+    request["expected_source_revision"] = json!(revision);
+    request["expected_history_fingerprint"] =
+        read["result"]["context"]["history_fingerprint"].clone();
+    let found = post(server, "fixture-token", protocol, request.clone()).await;
+    let source = &document["dataset"]["messages"][0]["source_id"];
+    assert_eq!(
+        found,
+        json!({"ok":true,"result":{"more":false,"messages":[{
+            "source_id":source,"chat_id":"native-section","message_id":"prompt",
+            "role":"user","text":"Explain the indexing stall.","clipped":false
+        }]}})
+    );
+    let mut stale = request.clone();
+    stale["expected_history_fingerprint"] = json!("stale");
+    let refused = post(server, "fixture-token", protocol, stale).await;
+    assert_eq!(
+        refused["error"]["code"], "report_evidence_changed",
+        "{refused}"
+    );
+    request["dataset"]["messages"][0]["content"] = json!("Forged indexing evidence");
+    let refused = post(server, "fixture-token", protocol, request).await;
+    assert_eq!(refused["error"]["code"], "invalid_dataset", "{refused}");
 }
 
 pub(super) fn chat() -> mash_ingest::Chat {

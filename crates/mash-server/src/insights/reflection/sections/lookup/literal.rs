@@ -1,5 +1,5 @@
 //! Linear literal matching with the existing audited Python3.12 case classes.
-use super::*;
+use super::{Error, LookupResult, MAX_MESSAGES, Ordered, Result, Work, remaining, window};
 use crate::insights::analysis::prepare::phrases::canonical as literal_case;
 use mash_model::role::Role;
 use mash_protocol::insights::document_sections::Speaker;

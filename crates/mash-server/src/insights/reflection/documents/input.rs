@@ -3,7 +3,7 @@ use super::super::{
     Work,
     context_size::Size,
     input, period,
-    sections::{service, storage},
+    sections::{lookup, service, storage},
 };
 use crate::insights::{
     analysis,
@@ -23,6 +23,7 @@ mod tests;
 pub(super) enum Operation {
     Read,
     Section(Box<service::Section>),
+    Lookup(lookup::Request),
 }
 
 pub(in crate::insights) struct Input {
@@ -86,7 +87,10 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
     })?;
     let fields: Fields<'_> = serde_json::from_slice(body).map_err(|_| invalid())?;
     let tag: String = required(&fields, "operation")?;
-    if !matches!(tag.as_str(), "document_read" | "document_section") {
+    if !matches!(
+        tag.as_str(),
+        "document_read" | "document_section" | "document_lookup"
+    ) {
         return Err(invalid());
     }
     for name in fields.0.keys() {
@@ -103,7 +107,12 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
                     | "expected_history_fingerprint"
                     | "expected_source_revision"
                     | "expected_memory_fingerprint"
-            )))
+            ))
+            || (tag == "document_lookup"
+                && matches!(
+                    name.as_str(),
+                    "lookup" | "expected_history_fingerprint" | "expected_source_revision"
+                )))
         {
             return Err(invalid());
         }
@@ -122,8 +131,16 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
     }
     let operation = if tag == "document_read" {
         Operation::Read
-    } else {
+    } else if tag == "document_section" {
         Operation::Section(Box::new(section(&fields, &child)?))
+    } else {
+        // Require an object rather than serde's positional struct representation.
+        let _: Fields<'_> = parsed(field(&fields, "lookup").ok_or_else(invalid)?)?;
+        Operation::Lookup(lookup::Request {
+            lookup: required(&fields, "lookup")?,
+            expected_source_revision: required(&fields, "expected_source_revision")?,
+            expected_history_fingerprint: required(&fields, "expected_history_fingerprint")?,
+        })
     };
     let raw = field(&fields, "dataset").ok_or_else(invalid)?;
     let mut decoder = serde_json::Deserializer::from_str(raw.get());
@@ -199,6 +216,14 @@ impl Input {
             size.add(
                 service::request_bytes(section, work)
                     .map_err(|error| super::state::failure(&error))?,
+            )
+            .map_err(|error| history_error(&error))?;
+        }
+        if let Operation::Lookup(request) = &self.operation {
+            size.add(
+                lookup::request_bytes(request, work)
+                    .map_err(|error| super::state::lookup_failure(&error))?
+                    .saturating_sub(size_of::<lookup::Request>()),
             )
             .map_err(|error| history_error(&error))?;
         }

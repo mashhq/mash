@@ -1,5 +1,5 @@
 //! Concrete owned capacities and the released Pydantic query/identifier bounds.
-use super::*;
+use super::{Error, Lookup, LookupResult, Request, Result, Work, reflection};
 use reflection::context_size::Size;
 
 pub(in crate::insights::reflection) fn request_bytes(

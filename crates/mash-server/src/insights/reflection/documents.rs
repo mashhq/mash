@@ -57,12 +57,13 @@ impl Request<'_> {
         input: input::Input,
         mut permit: OwnedSemaphorePermit,
     ) -> Result<Vec<u8>, ApiError> {
-        let Some(reports) = self.reports else {
+        let lookup = matches!(input.operation, input::Operation::Lookup(_));
+        if !lookup && self.reports.is_none() {
             return Ok(dispatch::failure(
                 dispatch::Code::ReportsUnavailable,
                 "Saved report storage is not configured.",
             ));
-        };
+        }
         let allowed = crate::analytics::nodes(self.app, self.identity);
         if input
             .definition
@@ -76,11 +77,13 @@ impl Request<'_> {
                 "Selected report machines are unavailable.",
             ));
         }
-        let directory = reports.join(
-            blake3::hash(self.identity.group_id.as_bytes())
-                .to_hex()
-                .as_str(),
-        );
+        let directory = self.reports.filter(|_| !lookup).map(|reports| {
+            reports.join(
+                blake3::hash(self.identity.group_id.as_bytes())
+                    .to_hex()
+                    .as_str(),
+            )
+        });
         let deadline = self.deadline;
         let signal = self.cancelled.clone();
         let Some((opened, returned)) = dispatch::task(permit, self.remaining(), move || {
@@ -151,28 +154,27 @@ impl Request<'_> {
                 "Report dataset does not match canonical history.",
             ));
         };
-        let reader = self.reader(&state);
-        let (memory, interruptions) =
-            tokio::join!(reader.memory(state.reading.memory.clone()), async {
+        let (memory, interruptions) = if let Some(reading) = &state.reading {
+            let reader = self.reader(&state);
+            tokio::join!(reader.memory(reading.memory.clone()), async {
                 if state.needs_interruptions() {
-                    reader
-                        .interruptions(Some(state.reading.period.clone()))
-                        .await
+                    reader.interruptions(Some(reading.period.clone())).await
                 } else {
                     Ok(None)
                 }
-            },);
+            })
+        } else {
+            (None, Ok(None))
+        };
         let interruptions = match interruptions {
             Ok(rows) => rows,
             Err(error) => return Ok(analysis::source_failure(&error)),
         };
-        if let Err(error) = source::current(
-            self.app,
-            self.identity,
-            state.input.definition.scope.nodes.clone(),
-            &data.source_revision,
-        )
-        .await
+        let nodes = state.input.definition.scope.nodes.clone();
+        let revision = data.source_revision.clone();
+        if !lookup
+            && let Err(error) =
+                source::current(self.app, self.identity, nodes.clone(), &revision).await
         {
             return Ok(analysis::source_failure(&error));
         }
@@ -193,6 +195,12 @@ impl Request<'_> {
         else {
             return Ok(dispatch::deadline());
         };
+        if lookup
+            && answer.is_ok()
+            && let Err(error) = source::current(self.app, self.identity, nodes, &revision).await
+        {
+            return Ok(analysis::source_failure(&error));
+        }
         Ok(answer.unwrap_or_else(|error| error))
     }
 }

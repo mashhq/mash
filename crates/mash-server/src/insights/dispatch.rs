@@ -85,6 +85,7 @@ pub(super) enum Code {
     ReportLimit,
     ReportConflict,
     ReportHistoryChanged,
+    ReportEvidenceChanged,
     ReportNotFound,
     UpgradeRequired,
     QuestionConflict,
@@ -140,7 +141,10 @@ fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
             Ok(input) => Answer::Reports(super::reports::runtime::Request::Questions(input)),
             Err(error) => Answer::Complete(error),
         }
-    } else if operation == "document_read" || operation == "document_section" {
+    } else if matches!(
+        operation.as_ref(),
+        "document_read" | "document_section" | "document_lookup"
+    ) {
         match super::reflection::documents::input::decode(&body, work) {
             Ok(input) => Answer::Document(Box::new(input)),
             Err(error) => Answer::Complete(error),

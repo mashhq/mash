@@ -1,5 +1,9 @@
 //! Own selection claims beside bounded canonical work, then release them before measuring.
-use super::super::{Work, footprint, history, sections::service, selection::Reading};
+use super::super::{
+    Work, footprint, history,
+    sections::{lookup, service},
+    selection::Reading,
+};
 use super::input::{Input, Operation};
 use crate::insights::{
     analysis,
@@ -9,7 +13,7 @@ use crate::insights::{
 use mash_protocol::{
     analytics::{Dataset, SourceQuery, Text},
     insights::{
-        document_sections::{Page, SectionResult},
+        document_sections::{LookupResult, Page, SectionResult},
         reflection::{InterruptedChat, MemoryRows},
     },
 };
@@ -17,10 +21,10 @@ use std::path::PathBuf;
 
 pub(super) struct State {
     pub input: Input,
-    pub reading: Reading,
+    pub reading: Option<Reading>,
     pub first: Option<SourceQuery>,
     pub projected: Option<SourceQuery>,
-    directory: PathBuf,
+    directory: Option<PathBuf>,
 }
 type Result<T> = std::result::Result<T, Vec<u8>>;
 
@@ -39,19 +43,26 @@ impl State {
         match &self.input.operation {
             Operation::Read => true,
             Operation::Section(section) => section.draft.is_some(),
+            Operation::Lookup(_) => false,
         }
     }
-    pub fn open(mut input: Input, directory: PathBuf, work: &Work<'_>) -> Result<Self> {
+    pub fn open(mut input: Input, directory: Option<PathBuf>, work: &Work<'_>) -> Result<Self> {
         let held = input.retained_bytes(work)?;
         work.allocation(
             held.saturating_mul(6)
-                .saturating_add(directory.capacity())
+                .saturating_add(directory.as_ref().map_or(0, PathBuf::capacity))
                 .saturating_add(64 * 1024 * 1024),
         )
         .map_err(work_error)?;
         let scope = service::scope(&input.definition, work).map_err(|error| failure(&error))?;
-        let reading = Reading::selected(&input.period, Some(&scope), held, work)
-            .map_err(|error| history_error(&error))?;
+        let reading = if matches!(input.operation, Operation::Lookup(_)) {
+            None
+        } else {
+            Some(
+                Reading::selected(&input.period, Some(&scope), held, work)
+                    .map_err(|error| history_error(&error))?,
+            )
+        };
         let mut first = input.claim.query();
         first.nodes.clone_from(&input.definition.scope.nodes);
         let projected = input.claim.projected(Text::Dialogue).map(|mut query| {
@@ -71,7 +82,7 @@ impl State {
             .input
             .retained_bytes(work)?
             .saturating_mul(6)
-            .saturating_add(self.directory.capacity())
+            .saturating_add(self.directory.as_ref().map_or(0, PathBuf::capacity))
             .saturating_add(64 * 1024 * 1024);
         let child = Work {
             max_bytes: work
@@ -105,7 +116,7 @@ impl State {
         let held = self
             .input
             .retained_bytes(work)?
-            .saturating_add(self.directory.capacity());
+            .saturating_add(self.directory.as_ref().map_or(0, PathBuf::capacity));
         let child = Work {
             max_bytes: work
                 .max_bytes
@@ -130,21 +141,35 @@ impl State {
         let result = {
             let history = history::read(&data, &period, definition.scope.exclude_subagents, &child)
                 .map_err(|error| history_error(&error))?;
-            let input = service::Inputs {
-                definition,
-                history: &history,
-                memory: memory.as_ref(),
-                interruptions: interruptions.as_ref(),
-                root: &directory,
-            };
-            match operation {
-                Operation::Read => Output::Read(Box::new(
-                    service::read(input, work).map_err(|error| failure(&error))?,
-                )),
-                Operation::Section(section) => Output::Section(Box::new(
-                    service::section(input, *section, jiff::Timestamp::now().to_string(), work)
-                        .map_err(|error| failure(&error))?,
-                )),
+            if let Operation::Lookup(request) = operation {
+                Output::Lookup(
+                    lookup::execute(&history, request, &child)
+                        .map_err(|error| lookup_failure(&error))?,
+                )
+            } else {
+                let directory = directory.as_ref().ok_or_else(|| {
+                    dispatch::failure(
+                        Code::ReportsUnavailable,
+                        "Saved report storage is not configured.",
+                    )
+                })?;
+                let input = service::Inputs {
+                    definition,
+                    history: &history,
+                    memory: memory.as_ref(),
+                    interruptions: interruptions.as_ref(),
+                    root: directory,
+                };
+                match operation {
+                    Operation::Read => Output::Read(Box::new(
+                        service::read(input, work).map_err(|error| failure(&error))?,
+                    )),
+                    Operation::Section(section) => Output::Section(Box::new(
+                        service::section(input, *section, jiff::Timestamp::now().to_string(), work)
+                            .map_err(|error| failure(&error))?,
+                    )),
+                    Operation::Lookup(_) => return Err(dispatch::invalid_request()),
+                }
             }
         };
         drop((data, period, memory, interruptions, directory));
@@ -155,6 +180,7 @@ impl State {
 enum Output {
     Read(Box<Page>),
     Section(Box<Option<SectionResult>>),
+    Lookup(LookupResult),
 }
 #[derive(serde::Serialize)]
 struct Success<'a, T> {
@@ -164,10 +190,14 @@ struct Success<'a, T> {
 impl Output {
     fn encode(mut self, work: &Work<'_>) -> Result<Vec<u8>> {
         let held = match &mut self {
-            Self::Read(page) => service::page_bytes(page, work),
-            Self::Section(section) => service::result_bytes(section, work),
-        }
-        .map_err(|error| failure(&error))?;
+            Self::Read(page) => service::page_bytes(page, work).map_err(|error| failure(&error))?,
+            Self::Section(section) => {
+                service::result_bytes(section, work).map_err(|error| failure(&error))?
+            }
+            Self::Lookup(result) => {
+                lookup::response_bytes(result, work).map_err(|error| lookup_failure(&error))?
+            }
+        };
         let child = Work {
             max_bytes: work
                 .max_bytes
@@ -189,7 +219,24 @@ impl Output {
                 &child,
                 Code::Deadline,
             ),
+            Self::Lookup(result) => analysis::output::bounded(
+                &Success { ok: true, result },
+                limit,
+                &child,
+                Code::Deadline,
+            ),
         }
+    }
+}
+
+pub(super) fn lookup_failure(error: &lookup::Error) -> Vec<u8> {
+    match error {
+        lookup::Error::History(error) => history_error(error),
+        lookup::Error::InvalidRequest => dispatch::invalid_request(),
+        lookup::Error::EvidenceChanged => dispatch::failure(
+            Code::ReportEvidenceChanged,
+            "The report's evidence changed. Reload before generating again.",
+        ),
     }
 }
 
