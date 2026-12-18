@@ -5,7 +5,9 @@ pub(super) use sum::sum as sum_values;
 #[cfg(test)]
 mod tests;
 
-use super::topics::{Error, Result, Work, matrix::Dense, unicode};
+#[cfg(test)]
+use super::topics::matrix::Dense;
+use super::topics::{Error, Result, Work, unicode};
 use mash_protocol::insights::analysis::{Controls, TopicTerm};
 use std::collections::BTreeSet;
 
@@ -135,6 +137,7 @@ pub(super) fn terms(
 }
 
 /// Labels use topic share times term exclusivity, never relabel model weights.
+#[cfg(test)]
 pub(super) fn distinctive_labels(
     components: &Dense,
     words: &[String],
@@ -203,6 +206,7 @@ pub(super) fn distinctive_labels(
 }
 
 /// Strictly above 2.5 times an even share; equality is not broad.
+#[cfg(test)]
 pub(super) fn broad_topics(mixtures: &Dense, work: &Work<'_>) -> Result<Vec<bool>> {
     work.check()?;
     if mixtures.rows.checked_mul(mixtures.columns) != Some(mixtures.values.len()) {

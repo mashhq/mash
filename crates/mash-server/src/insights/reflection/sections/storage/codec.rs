@@ -56,7 +56,11 @@ pub(super) fn decode(raw: &[u8], work: &Work<'_>) -> Result<Saved> {
     }
     let provenance: Provenance = required(&fields, "provenance")?;
     period::resolve(&provenance.period, work)?;
-    let content = draft(fields.0.get("content").ok_or_else(invalid)?, work)?;
+    let content = draft(
+        fields.0.get("content").ok_or_else(invalid)?,
+        work,
+        store::Mode::Stored,
+    )?;
     Ok(Saved {
         format_version: 1,
         scope_key: required(&fields, "scope_key")?,
@@ -70,25 +74,25 @@ pub(super) fn decode(raw: &[u8], work: &Work<'_>) -> Result<Saved> {
     })
 }
 
-fn areas(raw: &RawValue, work: &Work<'_>) -> Result<Vec<AreaTag>> {
+fn areas(raw: &RawValue, work: &Work<'_>, mode: store::Mode) -> Result<Vec<AreaTag>> {
     let mut values = Vec::new();
     for raw in parsed::<Vec<&RawValue>>(raw)? {
         work.check()?;
         values
             .try_reserve_exact(1)
             .map_err(|_| topics::Error::Budget)?;
-        values.push(store::area(raw, work, store::Mode::Stored)?);
+        values.push(store::area(raw, work, mode)?);
     }
     Ok(values)
 }
-fn automations(raw: &RawValue, work: &Work<'_>) -> Result<Vec<Automation>> {
+fn automations(raw: &RawValue, work: &Work<'_>, mode: store::Mode) -> Result<Vec<Automation>> {
     let mut values = Vec::new();
     for raw in parsed::<Vec<&RawValue>>(raw)? {
         work.check()?;
         values
             .try_reserve_exact(1)
             .map_err(|_| topics::Error::Budget)?;
-        let value = store::automation(raw, work, store::Mode::Stored)?;
+        let value = store::automation(raw, work, mode)?;
         if value.based_on.n == 0 {
             return Err(invalid());
         }
@@ -97,7 +101,15 @@ fn automations(raw: &RawValue, work: &Work<'_>) -> Result<Vec<Automation>> {
     Ok(values)
 }
 
-fn draft(raw: &RawValue, work: &Work<'_>) -> Result<Draft> {
+pub(in crate::insights::reflection) fn incoming_draft(
+    raw: &RawValue,
+    work: &Work<'_>,
+) -> Result<Draft> {
+    store::records(raw, work, 0)?;
+    draft(raw, work, store::Mode::Incoming)
+}
+
+fn draft(raw: &RawValue, work: &Work<'_>, mode: store::Mode) -> Result<Draft> {
     work.check()?;
     let fields: Fields<'_> = parsed(raw)?;
     let kind: Kind = required(&fields, "kind")?;
@@ -129,7 +141,7 @@ fn draft(raw: &RawValue, work: &Work<'_>) -> Result<Draft> {
             topics: required(&fields, "topics")?,
         }),
         Kind::Priorities => Ok(Draft::Priorities {
-            areas: areas(fields.0.get("areas").ok_or_else(invalid)?, work)?,
+            areas: areas(fields.0.get("areas").ok_or_else(invalid)?, work, mode)?,
         }),
         Kind::Observations => Ok(Draft::Observations {
             observations: required(&fields, "observations")?,
@@ -141,7 +153,7 @@ fn draft(raw: &RawValue, work: &Work<'_>) -> Result<Draft> {
             frictions: required(&fields, "frictions")?,
         }),
         Kind::Automations => Ok(Draft::Automations {
-            automations: automations(fields.0.get("automations").ok_or_else(invalid)?, work)?,
+            automations: automations(fields.0.get("automations").ok_or_else(invalid)?, work, mode)?,
         }),
         Kind::Questions => Ok(Draft::Questions {
             questions: required(&fields, "questions")?,

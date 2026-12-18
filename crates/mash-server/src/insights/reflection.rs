@@ -1,6 +1,7 @@
 //! Period identity and dialogue selected from already-authorized masked history.
 pub(super) mod checks;
 pub(super) mod context_size;
+pub(in crate::insights) mod documents;
 mod execution;
 mod facts;
 mod footprint;

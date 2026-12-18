@@ -104,7 +104,8 @@ fn remaining<'a>(work: &Work<'a>, held: usize) -> Result<Work<'a>> {
     })
 }
 
-pub(in crate::insights::reflection) use bounds::{page_bytes, request_bytes, result_bytes};
+pub(in crate::insights::reflection) use bounds::validate as validate_request;
+pub(in crate::insights::reflection) use bounds::{page_bytes, request_bytes, result_bytes, scope};
 
 /// No score mutation, fitting or model call occurs here. The timestamp is
 /// supplied once by the caller and becomes host-owned saved provenance.

@@ -1,5 +1,5 @@
 //! Stable selected-unit filtering; source evidence is moved, never re-created.
-use super::*;
+use super::{Dense, Error, FocusExcluded, Guidance, Prepared, Result, Work, math, member};
 
 pub(super) fn apply(
     mut prepared: Prepared,

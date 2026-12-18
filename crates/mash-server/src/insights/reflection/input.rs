@@ -1,6 +1,6 @@
 //! Runtime bodies describe a selection; their history and memory grant no authority.
-mod memory;
-mod selection;
+pub(super) mod memory;
+pub(super) mod selection;
 #[cfg(test)]
 mod tests;
 

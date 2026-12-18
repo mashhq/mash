@@ -1,11 +1,14 @@
 //! Hold the old lock until all paid sections are durable, then retire only prose.
-use super::*;
+use super::{Inputs, Result, Via, Work, bounds, documents, reflection, remaining, storage};
 use reflection::{lifecycle, store};
 
 pub(super) fn adopt(input: &Inputs<'_, '_>, work: &Work<'_>) -> Result<()> {
     let base = bounds::base(input, work)?;
     let sources = bounds::sources(input, work)?;
-    let scope = bounds::scope(input, &remaining(work, base.saturating_add(sources))?)?;
+    let scope = bounds::scope(
+        &input.definition,
+        &remaining(work, base.saturating_add(sources))?,
+    )?;
     let old = store::Store::open(
         input.root,
         Some(scope),

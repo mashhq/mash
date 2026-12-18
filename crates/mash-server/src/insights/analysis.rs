@@ -1,23 +1,15 @@
 //! Canonical preparation under one admitted request.
-#[cfg(test)]
 mod category;
-#[cfg(test)]
 mod native_topics;
 pub(in crate::insights) mod output;
 pub(in crate::insights) mod prepare;
-#[cfg(test)]
 mod presentation;
-#[cfg(test)]
 mod qualification;
-#[cfg(test)]
 pub(in crate::insights) mod report;
 mod selectors;
-#[cfg(test)]
 mod semantic;
-#[cfg(test)]
 mod terms;
 pub(super) mod topics;
-#[cfg(test)]
 mod topics_result;
 
 use super::{
@@ -87,7 +79,6 @@ pub(super) async fn run(
 
 #[expect(
     clippy::too_many_arguments,
-    clippy::too_many_lines,
     reason = "one admitted request's explicit authority and work bounds"
 )]
 async fn execute(
@@ -102,7 +93,6 @@ async fn execute(
     timeout_code: Code,
 ) -> Result<Vec<u8>, ApiError> {
     let options = Arc::new(input.options);
-    #[cfg(test)]
     let embedding = input.embedding;
     let mut claim = input.claim;
     let first = if let Some(claim) = &claim {
@@ -136,13 +126,11 @@ async fn execute(
         let expected = canonical.source_revision.clone();
         let request = options.clone();
         let signal = cancelled.clone();
-        #[cfg(test)]
         let batch = embedding.clone();
         let Some((attempt, returned)) = dispatch::task(
             permit,
             deadline.saturating_duration_since(Instant::now()),
             move || {
-                #[cfg(test)]
                 if request.action != Action::Prepare {
                     return category::encoded(
                         canonical,
@@ -203,7 +191,6 @@ async fn execute(
     ))
 }
 
-#[cfg(test)]
 fn reserve_batch<'a>(
     embedding: Option<&mash_protocol::insights::analysis::EmbeddingBatch>,
     work: &topics::Work<'a>,

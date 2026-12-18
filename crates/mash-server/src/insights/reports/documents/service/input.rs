@@ -1,8 +1,9 @@
 //! Bounded map-only document envelopes decoded into the actual shared Action.
-mod records;
-
 use super::{Request, Result, Work, request_bytes};
-use crate::insights::{budget, reports::documents::invalid};
+use crate::insights::{
+    budget,
+    reports::documents::{invalid, records},
+};
 use mash_protocol::insights::documents::Action;
 use serde::Deserialize;
 

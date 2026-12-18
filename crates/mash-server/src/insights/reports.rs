@@ -8,7 +8,7 @@ mod bounds;
 pub(super) mod documents;
 mod files;
 pub(super) mod questions;
-#[cfg(test)]
+pub(in crate::insights) mod runtime;
 pub(in crate::insights) mod service;
 mod shape;
 #[cfg(test)]
@@ -244,7 +244,7 @@ impl Store {
         shape::name(name)?;
         let held = bounds::saved(&saved, &child)?.saturating_add(name.len());
         child.allocation(held)?;
-        saved.definition.name = name.to_owned();
+        name.clone_into(&mut saved.definition.name);
         let next = Work {
             max_bytes: child
                 .max_bytes

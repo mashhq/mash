@@ -13,6 +13,8 @@ pub(super) enum Answer {
     Prepare(Box<analysis_input::Input>),
     Reflection(Box<super::reflection::input::Input>),
     Forget(Box<super::reflection::forget_request::Input>),
+    Reports(super::reports::runtime::Request),
+    Document(Box<super::reflection::documents::input::Input>),
 }
 
 #[derive(Deserialize)]
@@ -72,16 +74,23 @@ pub(super) enum Code {
     ReportsUnavailable,
     ReflectionLimit,
     ReportsBusy,
-    #[cfg(test)]
     EmptyAnalysis,
-    #[cfg(test)]
     TimelineTooLarge,
-    #[cfg(test)]
     EmbeddingsRequired,
-    #[cfg(test)]
     InvalidEmbeddings,
-    #[cfg(test)]
     InvalidCategory,
+    InvalidReportId,
+    InvalidReport,
+    InvalidReportDefinition,
+    ReportLimit,
+    ReportConflict,
+    ReportHistoryChanged,
+    ReportNotFound,
+    UpgradeRequired,
+    QuestionConflict,
+    QueryRequired,
+    DatasetRequired,
+    ResultMismatch,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {
@@ -106,13 +115,42 @@ fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
         },
         Err(_) => return Answer::Complete(invalid_request()),
     };
-    if operation == "chart" {
+    if matches!(operation.as_ref(), "question_methods" | "question_patterns") {
+        // The retired request intentionally ignores its old plan payload.
+        // Neither the payload nor a Python process participates in the refusal.
+        Answer::Complete(failure(
+            Code::UpgradeRequired,
+            "Question plans have been retired. Update Mash on this computer to use direct evidence tools and saved question wording. Your saved questions have not been changed.",
+        ))
+    } else if operation == "chart" {
         Answer::Complete(chart::execute(&body))
     } else if operation == "analysis" {
         match analysis_input::decode(&body, work) {
             Ok(Some(input)) => Answer::Prepare(Box::new(input)),
             Ok(None) => Answer::Forward(body),
             Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "report" || operation == "report_inspect" {
+        match super::reports::service::decode(&body, work) {
+            Ok(input) => Answer::Reports(super::reports::runtime::Request::Report(Box::new(input))),
+            Err(error) => Answer::Complete(super::reports::runtime::report_input_error(&error)),
+        }
+    } else if operation == "saved_questions" {
+        match super::reports::runtime::decode_questions(&body, work) {
+            Ok(input) => Answer::Reports(super::reports::runtime::Request::Questions(input)),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "document_read" || operation == "document_section" {
+        match super::reflection::documents::input::decode(&body, work) {
+            Ok(input) => Answer::Document(Box::new(input)),
+            Err(error) => Answer::Complete(error),
+        }
+    } else if operation == "document" {
+        match super::reports::documents::service::decode(&body, work) {
+            Ok(input) => {
+                Answer::Reports(super::reports::runtime::Request::Document(Box::new(input)))
+            }
+            Err(error) => Answer::Complete(super::reports::runtime::document_input_error(&error)),
         }
     } else if operation == "reflection_forget" {
         match super::reflection::forget_request::decode(&body, work) {

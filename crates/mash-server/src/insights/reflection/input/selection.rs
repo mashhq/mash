@@ -44,7 +44,7 @@ fn canonical<'a>(values: Option<&'a Vec<String>>, work: &Work<'_>) -> Result<Opt
         .transpose()
 }
 
-pub(super) fn matches(
+pub(in crate::insights::reflection) fn matches(
     data: &Dataset,
     period: &Resolved,
     scope: Option<&Scope>,
@@ -145,7 +145,10 @@ pub(super) fn matches(
     Ok(())
 }
 
-pub(super) fn interruptions(raw: &RawValue, work: &Work<'_>) -> Result<()> {
+pub(in crate::insights::reflection) fn interruptions(
+    raw: &RawValue,
+    work: &Work<'_>,
+) -> Result<()> {
     let rows: Vec<&RawValue> = parsed(raw)?;
     for raw in rows {
         work.check()?;

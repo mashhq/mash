@@ -1,5 +1,7 @@
 //! Read independent paid scores; ordinary section reads never prune them.
-use super::*;
+use super::{
+    Error, Generator, Inputs, Provenance, Result, Section, Via, Work, bounds, reflection, remaining,
+};
 use reflection::{facts, friction, memory, store};
 
 pub(super) fn provenance(
@@ -64,7 +66,10 @@ pub(super) fn build(
     input: &Inputs<'_, '_>,
     work: &Work<'_>,
 ) -> Result<mash_protocol::insights::reflection::Context> {
-    let scope = bounds::scope(input, &remaining(work, bounds::sources(input, work)?)?)?;
+    let scope = bounds::scope(
+        &input.definition,
+        &remaining(work, bounds::sources(input, work)?)?,
+    )?;
     let store = store::Store::open(
         input.root,
         Some(scope),

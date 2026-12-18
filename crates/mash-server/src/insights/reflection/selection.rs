@@ -1,5 +1,5 @@
 //! Canonical reads preserve the released period, machine and memory selectors.
-use super::{Error, Result, Work, input::Input};
+use super::{Error, Result, Work, input::Input, period::Resolved, store::Scope};
 use mash_protocol::analytics::{QueryScope, SourceQuery, Text};
 
 pub(super) struct Reading {
@@ -9,10 +9,24 @@ pub(super) struct Reading {
 }
 impl Reading {
     pub(super) fn of(input: &Input, work: &Work<'_>) -> Result<Self> {
+        Self::selected(
+            &input.period,
+            input.scope.as_ref(),
+            input.retained_bytes(work)?,
+            work,
+        )
+    }
+
+    /// Written documents use the same canonical period and memory selectors.
+    pub(super) fn selected(
+        resolved: &Resolved,
+        scope: Option<&Scope>,
+        retained: usize,
+        work: &Work<'_>,
+    ) -> Result<Self> {
         // The two owned scopes and subsequent source-query clones coexist with
         // the request; charge actual retained capacities before copying them.
-        work.allocation(input.retained_bytes(work)?.saturating_mul(4))?;
-        let scope = input.scope.as_ref();
+        work.allocation(retained.saturating_mul(4))?;
         let agents = scope
             .and_then(|scope| scope.agents.as_ref())
             .map(|agents| {
@@ -31,8 +45,8 @@ impl Reading {
             })
             .transpose()?;
         let period = QueryScope {
-            start: Some(input.period.bounds_ms.0),
-            end: Some(input.period.bounds_ms.1),
+            start: Some(resolved.bounds_ms.0),
+            end: Some(resolved.bounds_ms.1),
             projects: scope.and_then(|scope| scope.projects.clone()),
             agents,
             exporters: scope.and_then(|scope| scope.exporters.clone()),

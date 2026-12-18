@@ -108,7 +108,7 @@ fn row(raw: &RawValue, work: &Work<'_>) -> Result<()> {
     Ok(())
 }
 
-pub(super) fn validate(raw: &RawValue, work: &Work<'_>) -> Result<()> {
+pub(in crate::insights::reflection) fn validate(raw: &RawValue, work: &Work<'_>) -> Result<()> {
     let fields = parsed_fields(raw)?;
     names(&fields, &["records", "links", "reads"], work)?;
     for raw in rows(field(&fields, "records").ok_or_else(invalid)?, 2000)? {

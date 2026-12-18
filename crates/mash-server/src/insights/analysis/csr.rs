@@ -3,6 +3,7 @@ use super::{Error, Result, Work};
 
 #[derive(Debug, Clone)]
 pub(in super::super) struct Csr {
+    #[cfg(test)]
     pub rows: usize,
     pub offsets: Vec<usize>,
     pub indices: Vec<usize>,
@@ -64,6 +65,7 @@ impl Csr {
             }
         }
         Ok(Self {
+            #[cfg(test)]
             rows,
             offsets,
             indices,

@@ -3,6 +3,7 @@ use super::*;
 #[path = "http_tests/prepare.rs"]
 mod prepare;
 mod reflection;
+mod reports;
 mod topics;
 use axum::{body::Body, middleware::Next};
 use futures_util::StreamExt;

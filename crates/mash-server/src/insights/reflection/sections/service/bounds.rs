@@ -1,5 +1,8 @@
 //! Actual request and returned capacities; section prose uses its existing walk.
-use super::*;
+use super::{
+    Draft, Error, Generator, Inputs, Page, Provenance, Result, Section, SectionRead, SectionResult,
+    Via, Work, documents, reflection, storage,
+};
 use mash_protocol::insights::reflection::Period;
 use reflection::{
     checks,
@@ -93,7 +96,7 @@ pub(in crate::insights::reflection) fn request_bytes(
     }
     Ok(size.bytes)
 }
-pub(super) fn validate(value: &Section) -> Result<()> {
+pub(in crate::insights::reflection) fn validate(value: &Section) -> Result<()> {
     let written = value.draft.is_some();
     if written != value.model.is_some()
         || written != value.expected_history_fingerprint.is_some()
@@ -146,8 +149,11 @@ pub(in crate::insights::reflection) fn page_bytes(
 }
 
 /// Same actual scope vocabulary as legacy paid monthly storage, no model query.
-pub(super) fn scope(input: &Inputs<'_, '_>, work: &Work<'_>) -> Result<store::Scope> {
-    let value = &input.definition.scope;
+pub(in crate::insights::reflection) fn scope(
+    definition: &mash_protocol::insights::documents::Definition,
+    work: &Work<'_>,
+) -> Result<store::Scope> {
+    let value = &definition.scope;
     let mut agents = 0usize;
     if let Some(values) = &value.agents {
         for value in values {
@@ -158,7 +164,7 @@ pub(super) fn scope(input: &Inputs<'_, '_>, work: &Work<'_>) -> Result<store::Sc
         }
     }
     work.allocation(
-        documents::definition_bytes(&input.definition, work)?
+        documents::definition_bytes(definition, work)?
             .saturating_mul(2)
             .saturating_add(agents),
     )?;

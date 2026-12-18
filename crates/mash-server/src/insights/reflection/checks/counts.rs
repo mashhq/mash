@@ -148,7 +148,6 @@ pub(in super::super) fn with_shares(
 
 /// A priorities section has no project-habits prose. Its project columns come
 /// from the measured context, as in the released independent-section writer.
-#[cfg(test)]
 pub(in super::super) fn with_priority_shares(
     writeup: &mut Writeup,
     history: &PeriodHistory<'_>,

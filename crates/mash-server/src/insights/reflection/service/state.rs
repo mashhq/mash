@@ -303,7 +303,7 @@ pub(super) fn identity(
     Ok(Some(format!("{history}:{term}")))
 }
 
-pub(super) fn failure(error: &lifecycle::Error) -> Vec<u8> {
+pub(in crate::insights::reflection) fn failure(error: &lifecycle::Error) -> Vec<u8> {
     use lifecycle::Error;
     let (code, message) = match error {
         Error::History(super::super::Error::Work(error))

@@ -10,6 +10,7 @@ pub(in super::super) struct Dense {
 }
 
 impl Dense {
+    #[cfg(test)]
     pub fn new(rows: usize, columns: usize, values: Vec<f64>, work: &Work<'_>) -> Result<Self> {
         if values.len() != work.elements(rows, columns)?
             || values

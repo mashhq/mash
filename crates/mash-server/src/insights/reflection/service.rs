@@ -2,6 +2,7 @@
 mod canonical;
 mod paid;
 mod state;
+pub(super) use state::failure;
 #[cfg(test)]
 mod tests;
 use super::{Work, input::Input, reads::Reader};

@@ -8,7 +8,11 @@ fn invalid() -> Error {
     Error::InvalidReflection("The saved reflection format is unsupported.")
 }
 
-pub(super) fn records(raw: &RawValue, work: &Work<'_>, depth: usize) -> Result<()> {
+pub(in crate::insights::reflection) fn records(
+    raw: &RawValue,
+    work: &Work<'_>,
+    depth: usize,
+) -> Result<()> {
     work.check()?;
     if depth > 16 {
         return Err(invalid());

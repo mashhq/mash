@@ -49,6 +49,10 @@ pub(super) fn envelope(raw: &RawValue, work: &Work<'_>) -> Result<()> {
     one(&values, "request", Kind::Action, work)
 }
 
+pub(super) fn definition(raw: &RawValue, work: &Work<'_>) -> Result<()> {
+    record(raw, Kind::Definition, work)
+}
+
 fn record(raw: &RawValue, kind: Kind, work: &Work<'_>) -> Result<()> {
     let values = fields(raw, work)?;
     match kind {

@@ -18,8 +18,8 @@ pub(super) use codec::{area, automation};
 pub(super) use files::{lock, read};
 pub(super) use forget::forget;
 pub(super) use key::Scope;
+pub(super) use objects::records;
 pub(super) use saved::admit;
-#[cfg(test)]
 pub(super) use saved::encode;
 pub(super) use saved::{RecordRef, SavedFacts, SavedReflection, SavedScores, StaleWriteup};
 pub(super) use shape::{pushback_shape, writeup_shape};

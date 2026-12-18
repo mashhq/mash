@@ -5,7 +5,7 @@ use mash_protocol::insights::documents::{Definition, SavedDocument};
 mod bounds;
 mod calendar;
 mod files;
-#[cfg(test)]
+mod records;
 pub(in crate::insights) mod service;
 mod shape;
 mod store;
@@ -49,6 +49,19 @@ fn invalid(reason: &'static str) -> Error {
 
 pub(in crate::insights) fn definition_bytes(value: &Definition, work: &Work<'_>) -> Result<usize> {
     bounds::definition(value, work)
+}
+
+/// Document execution and definition storage validate the same shared schema.
+pub(in crate::insights) fn decode_definition(
+    raw: &serde_json::value::RawValue,
+    work: &Work<'_>,
+) -> Result<Definition> {
+    records::definition(raw, work)?;
+    let mut definition: Definition =
+        serde_json::from_str(raw.get()).map_err(|_| invalid("Invalid document definition."))?;
+    definition_bytes(&definition, work)?;
+    shape::canonical(&mut definition, work)?;
+    Ok(definition)
 }
 pub(in crate::insights) fn retained_bytes(value: &SavedDocument, work: &Work<'_>) -> Result<usize> {
     bounds::saved(value, work)
