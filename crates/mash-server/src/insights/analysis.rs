@@ -1,6 +1,6 @@
 //! Canonical preparation and lexical fitting under one admitted request.
 mod native_topics;
-mod output;
+pub(in crate::insights) mod output;
 pub(in crate::insights) mod prepare;
 mod presentation;
 mod qualification;
@@ -251,7 +251,7 @@ pub(super) fn work_failure(error: topics::Error, timeout: Code) -> Vec<u8> {
     failure(&prepare::Failure::Work(error), timeout)
 }
 
-fn source_failure(error: &ApiError) -> Vec<u8> {
+pub(in crate::insights) fn source_failure(error: &ApiError) -> Vec<u8> {
     use mash_model::ErrorKind;
     let (code, message) = match error.1.error.kind {
         ErrorKind::SourceChanged => (

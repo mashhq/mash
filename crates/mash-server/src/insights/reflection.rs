@@ -15,6 +15,7 @@ pub(super) mod period;
 mod reads;
 mod sample;
 mod selection;
+mod service;
 mod store;
 #[cfg(test)]
 mod tests;

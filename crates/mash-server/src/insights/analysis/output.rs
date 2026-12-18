@@ -9,7 +9,7 @@ use mash_protocol::{
 use serde::Serialize;
 use std::io::{self, Write};
 
-pub(super) fn encode(
+pub(in crate::insights) fn encode(
     result: &Result,
     work: &Work<'_>,
     timeout: Code,
@@ -28,7 +28,7 @@ pub(super) fn encode(
     bounded(&Success { ok: true, result }, maximum, work, timeout)
 }
 
-fn bounded(
+pub(in crate::insights) fn bounded(
     value: &impl Serialize,
     maximum: usize,
     work: &Work<'_>,
@@ -47,13 +47,32 @@ fn bounded(
                 self.interrupted = Some(error);
                 return Err(io::Error::other("analysis interrupted"));
             }
-            if bytes.len() > self.maximum.saturating_sub(self.bytes.len()) {
+            if bytes.len()
+                > self
+                    .maximum
+                    .min(self.work.max_bytes)
+                    .saturating_sub(self.bytes.len())
+            {
                 self.overflow = true;
                 return Err(io::Error::other("analysis output exceeds transport budget"));
             }
-            if self.bytes.try_reserve(bytes.len()).is_err() {
-                self.interrupted = Some(super::topics::Error::Budget);
-                return Err(io::Error::other("analysis allocation refused"));
+            let required = self.bytes.len().saturating_add(bytes.len());
+            if required > self.bytes.capacity() {
+                let capacity = required
+                    .max(self.bytes.capacity().saturating_mul(2).max(4096))
+                    .min(self.maximum.min(self.work.max_bytes));
+                if let Err(error) = self.work.allocation(capacity) {
+                    self.interrupted = Some(error);
+                    return Err(io::Error::other("analysis allocation refused"));
+                }
+                if self
+                    .bytes
+                    .try_reserve_exact(capacity - self.bytes.len())
+                    .is_err()
+                {
+                    self.interrupted = Some(super::topics::Error::Budget);
+                    return Err(io::Error::other("analysis allocation refused"));
+                }
             }
             self.bytes.extend_from_slice(bytes);
             Ok(bytes.len())
@@ -91,6 +110,35 @@ mod tests {
         sync::atomic::AtomicBool,
         time::{Duration, Instant},
     };
+
+    #[test]
+    fn insights_output_admits_capacity_within_remaining_live_allocation_budget() {
+        let signal = AtomicBool::new(false);
+        for length in [100, 4096, 10_000] {
+            let value = "x".repeat(length);
+            let exact = serde_json::to_vec(&value).unwrap();
+            let work = Work {
+                deadline: Instant::now() + Duration::from_secs(2),
+                cancelled: &signal,
+                max_bytes: exact.len(),
+            };
+            let result = bounded(&value, 64 * 1024, &work, Code::Deadline).unwrap();
+            assert_eq!(result, exact);
+            assert!(result.capacity() <= work.max_bytes);
+            let error = bounded(
+                &value,
+                64 * 1024,
+                &Work {
+                    max_bytes: exact.len() - 1,
+                    ..work
+                },
+                Code::Deadline,
+            )
+            .unwrap_err();
+            let error: serde_json::Value = serde_json::from_slice(&error).unwrap();
+            assert_eq!(error["error"]["code"], "result_too_large");
+        }
+    }
     #[test]
     fn insights_prepare_full_envelope_budget_counts_metadata_without_trimming() {
         let signal = AtomicBool::new(false);

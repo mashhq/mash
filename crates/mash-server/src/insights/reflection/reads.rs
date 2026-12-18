@@ -9,7 +9,7 @@ use mash_protocol::{
 use std::{collections::BTreeMap, time::Instant};
 
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 const INTERRUPTIONS: &str = "SELECT source_id, chat_id, count(*) AS interruptions FROM messages \
      WHERE role = 'user' AND created_at >= CAST($from AS TIMESTAMPTZ) \

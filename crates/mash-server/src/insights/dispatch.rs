@@ -69,6 +69,16 @@ pub(super) enum Code {
     TopicCount,
     NoVocabulary,
     TimelineTooLarge,
+    #[cfg(test)]
+    InvalidWriteup,
+    #[cfg(test)]
+    InvalidReflection,
+    #[cfg(test)]
+    ReportsUnavailable,
+    #[cfg(test)]
+    ReflectionLimit,
+    #[cfg(test)]
+    ReportsBusy,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {

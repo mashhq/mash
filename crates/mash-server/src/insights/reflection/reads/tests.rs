@@ -137,7 +137,7 @@ fn required<T>(result: Result<T, ApiError>) -> T {
 }
 
 #[cfg(feature = "test-support")]
-fn chat() -> mash_ingest::Chat {
+pub(in crate::insights::reflection) fn chat() -> mash_ingest::Chat {
     mash_ingest::Chat {
         id: "reflection-signals".into(),
         provider: mash_model::provider::Provider::Codex,
