@@ -2,6 +2,7 @@
 
 import json
 import os
+import stat
 import subprocess
 import tarfile
 import tempfile
@@ -32,6 +33,7 @@ class ReleaseNotices(unittest.TestCase):
             check=True,
             capture_output=True,
             timeout=30,
+            umask=0o077,
         )
         return destination
 
@@ -61,7 +63,7 @@ class ReleaseNotices(unittest.TestCase):
         environment = dict(os.environ)
         environment.pop("APT_SIGNING_KEY", None)
         environment["PATH"] = f"{tools}:{environment['PATH']}"
-        subprocess.run(
+        completed = subprocess.run(
             [
                 "bash",
                 str(ROOT / "packaging/apt/build-repo.sh"),
@@ -70,9 +72,15 @@ class ReleaseNotices(unittest.TestCase):
                 str(self.scratch / "repository"),
             ],
             env=environment,
-            check=True,
+            check=False,
             capture_output=True,
             timeout=30,
+            umask=0o077,
+        )
+        self.assertEqual(
+            completed.returncode,
+            0,
+            completed.stderr.decode("utf-8", errors="replace"),
         )
         for arch in ("amd64", "arm64"):
             destination = self.scratch / arch
@@ -94,6 +102,30 @@ class ReleaseNotices(unittest.TestCase):
                 NOTICE.read_bytes(),
             )
             self.assertFalse((destination / "usr/bin/THIRD_PARTY_NOTICES.txt").exists())
+            for directory in (
+                "usr",
+                "usr/bin",
+                "usr/share",
+                "usr/share/doc",
+                "usr/share/doc/mash-cli",
+            ):
+                self.assertEqual(
+                    stat.S_IMODE((destination / directory).stat().st_mode), 0o755
+                )
+            for binary in ("mash", "mash-server"):
+                self.assertEqual(
+                    stat.S_IMODE((destination / "usr/bin" / binary).stat().st_mode),
+                    0o755,
+                )
+            for document in ("copyright", "THIRD_PARTY_NOTICES.txt"):
+                self.assertEqual(
+                    stat.S_IMODE(
+                        (destination / "usr/share/doc/mash-cli" / document)
+                        .stat()
+                        .st_mode
+                    ),
+                    0o644,
+                )
 
     def test_desktop_resource_uses_the_same_notice_source(self) -> None:
         # Tauri owns this foreign configuration; resolve its actual resource map.

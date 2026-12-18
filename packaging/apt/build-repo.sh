@@ -13,6 +13,9 @@
 # release has them. Each depends on mash-cli at exactly its own version, so
 # the two are published together or the app's package could not be installed.
 set -euo pipefail
+# Packages and repository metadata are public, independently of the caller's
+# private-file policy. mktemp still creates its scratch directory with 0700.
+umask 022
 
 version=${1#v}
 # A pre-release sorts before its release in apt only when written with a tilde:
@@ -42,6 +45,7 @@ for pair in amd64:x86_64-unknown-linux-gnu arm64:aarch64-unknown-linux-gnu; do
   chmod 755 "$root/usr/bin/mash" "$root/usr/bin/mash-server"
   cp "$(dirname "$0")/copyright" "$root/usr/share/doc/mash-cli/copyright"
   tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/share/doc/mash-cli" THIRD_PARTY_NOTICES.txt
+  chmod 644 "$root/usr/share/doc/mash-cli/copyright" "$root/usr/share/doc/mash-cli/THIRD_PARTY_NOTICES.txt"
   cat > "$root/DEBIAN/control" <<CONTROL
 Package: mash-cli
 Version: $version
