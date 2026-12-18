@@ -153,11 +153,16 @@ impl Process {
 
     /// `stage` must only write disposable local staging. The caller may use
     /// staged records after a matching, complete snapshot has been returned.
-    pub async fn read(
+    pub async fn read<S, F>(
         &mut self,
         source: Source,
-        mut stage: impl AsyncFnMut(Vec<NormalizedMessage>) -> Result<(), AppError>,
-    ) -> Result<Snapshot, AppError> {
+        mut staged: S,
+        mut stage: impl FnMut(S, Vec<NormalizedMessage>) -> F + Send,
+    ) -> Result<(Snapshot, S), AppError>
+    where
+        S: Send,
+        F: Future<Output = Result<S, AppError>> + Send,
+    {
         validate_source(&source)?;
         let request_id = self.next_request()?;
         self.send(&Request::Read {
@@ -181,7 +186,7 @@ impl Process {
                     && chat.is_some()
                     && (1..=MAX_BATCH_ROWS).contains(&rows.len()) =>
                 {
-                    stage(rows).await?;
+                    staged = stage(staged, rows).await?;
                 }
                 Event::ReadFinished {
                     request_id: id,
@@ -192,11 +197,14 @@ impl Process {
                     && observed == source
                     && (outcome == ReadOutcome::Complete) == chat.is_some() =>
                 {
-                    return Ok(Snapshot {
-                        chat,
-                        outcome,
-                        malformed_records,
-                    });
+                    return Ok((
+                        Snapshot {
+                            chat,
+                            outcome,
+                            malformed_records,
+                        },
+                        staged,
+                    ));
                 }
                 Event::Failed {
                     request_id: Some(id),

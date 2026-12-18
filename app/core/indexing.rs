@@ -34,50 +34,17 @@ pub(super) async fn sessions(
     configuration: &ResolvedConfig,
     sessions: std::collections::BTreeSet<String>,
 ) -> Result<IndexResponse, AppError> {
-    let providers = configuration.providers.clone();
-    let (found, sessions) = crate::blocking(move || {
-        let found = session_roots(&providers, &sessions);
-        Ok((found, sessions))
-    })
-    .await?;
-    if found.is_empty() {
-        return run(configuration, IndexRequest::default()).await;
-    }
     let options = history::IndexOptions {
-        providers: found,
+        providers: configuration.providers.clone(),
         roots_are_authoritative: false,
         since_days: None,
         reach: history::discovery::Reach::Sessions(sessions),
     };
-    deliver(configuration, options, false).await
-}
-
-/// Each configured agent's files that hold one of `sessions`. An agent whose
-/// histories cannot be read here is left out; a whole pass reports why.
-fn session_roots(
-    providers: &crate::provider::ProviderRoots,
-    sessions: &std::collections::BTreeSet<String>,
-) -> crate::provider::ProviderRoots {
-    let mut found = crate::provider::ProviderRoots::new();
-    for (&provider, roots) in providers {
-        let mut paths = Vec::new();
-        for session in sessions {
-            match history::discovery::session_paths(provider, roots, session) {
-                Ok(held) => paths.extend(held),
-                Err(error) => tracing::warn!(
-                    provider = provider.as_str(),
-                    error = %error.error.message,
-                    "could not look for the cited session"
-                ),
-            }
-        }
-        paths.sort();
-        paths.dedup();
-        if !paths.is_empty() {
-            found.insert(provider, paths);
-        }
+    let response = deliver(configuration, options, false).await?;
+    if response.summary.scanned_sources == 0 {
+        return run(configuration, IndexRequest::default()).await;
     }
-    found
+    Ok(response)
 }
 
 async fn deliver(

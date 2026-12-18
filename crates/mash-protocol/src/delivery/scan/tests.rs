@@ -326,15 +326,8 @@ async fn delivery_a_pass_of_sessions_reads_only_those_of_a_shared_store() {
         parallel_reads: 3,
     };
     let queue = root.path().join("queue");
-    let paths = mash_ingest::discovery::session_paths(
-        crate::provider::Provider::Opencode,
-        std::slice::from_ref(&store),
-        "alpha",
-    )
-    .unwrap();
-    assert_eq!(paths, std::slice::from_ref(&store));
     let sessions = IndexOptions {
-        providers: [(crate::provider::Provider::Opencode, paths)].into(),
+        providers: [(crate::provider::Provider::Opencode, vec![store.clone()])].into(),
         roots_are_authoritative: false,
         since_days: None,
         reach: mash_ingest::discovery::Reach::Sessions(["alpha".to_owned()].into()),

@@ -6,13 +6,9 @@
 //! every source is read again), so the save indexes only the sources that
 //! hold the session: its own transcript file, or, from the store that keeps
 //! it beside the agent's other sessions, that session alone.
-use super::{HistorySource, discover_history_files};
-use crate::{AppError, ingestion::Selection, provider::Provider};
-use std::{
-    collections::BTreeSet,
-    ffi::OsStr,
-    path::{Path, PathBuf},
-};
+use super::HistorySource;
+use crate::{ingestion::Selection, provider::Provider};
+use std::{collections::BTreeSet, ffi::OsStr, path::Path};
 
 /// How much of each agent's history an indexing pass reads.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -22,8 +18,7 @@ pub enum Reach {
     Everything,
     /// A more recent range than the configured one (`--since-days`).
     Recent,
-    /// Only these sessions: the files `session_paths` names, and of a store
-    /// that keeps several sessions, only these.
+    /// Only these sessions, whether stored as transcripts or in a shared store.
     Sessions(BTreeSet<String>),
 }
 
@@ -38,73 +33,62 @@ impl Reach {
         }
     }
 
-    /// Whether the pass reads `source`, discovered under its roots. A store
-    /// shared by several sessions discovers each as a source of its own,
-    /// carrying its ID; a transcript of one session was chosen by its path.
+    /// Whether the pass reads a discovered transcript or store session.
     #[must_use]
-    pub fn reads(&self, source: &HistorySource) -> bool {
-        match (self, &source.identity.session) {
-            (Self::Sessions(sessions), Some(session)) => sessions.contains(session),
-            _ => true,
+    pub fn reads(&self, provider: Provider, source: &HistorySource) -> bool {
+        match self {
+            Self::Sessions(sessions) => {
+                session_id(provider, source).is_some_and(|id| sessions.contains(id))
+            }
+            Self::Everything | Self::Recent => true,
         }
     }
-}
-
-/// The history files under `roots` that hold `session`, as paths indexing
-/// discovers them at, so a scan of only these paths reads the same sources
-/// under the same identities as a scan of every root. Roots that are missing
-/// are skipped, as a scan that is not authoritative skips them.
-pub fn session_paths(
-    provider: Provider,
-    roots: &[PathBuf],
-    session: &str,
-) -> Result<Vec<PathBuf>, AppError> {
-    let discovered = discover_history_files(provider, roots, false)?;
-    let mut paths: Vec<PathBuf> = discovered
-        .sources
-        .iter()
-        .filter(|source| holds(provider, source, session))
-        .map(|source| source.identity.path.clone())
-        .collect();
-    paths.sort();
-    paths.dedup();
-    Ok(paths)
 }
 
 /// The length of the time a Codex rollout's name gives before the session.
 const ROLLOUT_TIME: &str = "2026-12-15T10-00-00-";
 
-/// Whether `source` is `session`'s: a session inside a shared store carries
-/// its ID, and a transcript file is named after it as its agent names it.
-fn holds(provider: Provider, source: &HistorySource, session: &str) -> bool {
+/// A session inside a shared store carries its ID. A transcript file is
+/// named after its session in the agent's own format.
+fn session_id(provider: Provider, source: &HistorySource) -> Option<&str> {
     if let Some(own) = &source.identity.session {
-        return own == session;
+        return Some(own);
     }
     let path = &source.identity.path;
     let stem = path.file_stem().and_then(OsStr::to_str);
     match provider {
         // `projects/<project>/<session>.jsonl`
-        Provider::ClaudeCode => stem == Some(session),
+        Provider::ClaudeCode => stem,
         // `sessions/YYYY/MM/DD/rollout-YYYY-MM-DDThh-mm-ss-<session>.jsonl`
         Provider::Codex => stem
             .and_then(|stem| stem.strip_prefix("rollout-"))
             .and_then(|rest| rest.split_at_checked(ROLLOUT_TIME.len()))
-            .is_some_and(|(time, id)| time.ends_with('-') && id == session),
+            .and_then(|(time, id)| time.ends_with('-').then_some(id)),
         // `session-state/<session>/events.jsonl`
-        Provider::Copilot => {
-            path.parent()
-                .and_then(Path::file_name)
-                .and_then(OsStr::to_str)
-                == Some(session)
-        }
-        Provider::Opencode | Provider::Cursor | Provider::Antigravity | Provider::Custom => false,
+        Provider::Copilot => path
+            .parent()
+            .and_then(Path::file_name)
+            .and_then(OsStr::to_str),
+        Provider::Opencode | Provider::Cursor | Provider::Antigravity | Provider::Custom => None,
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
+    use crate::discovery::discover_history_files;
+    use std::{fs, path::PathBuf};
+
+    fn session_paths(provider: Provider, roots: &[PathBuf], session: &str) -> Vec<PathBuf> {
+        let reach = Reach::Sessions([session.to_owned()].into());
+        discover_history_files(provider, roots, false)
+            .unwrap()
+            .sources
+            .into_iter()
+            .filter(|source| reach.reads(provider, source))
+            .map(|source| source.identity.path)
+            .collect()
+    }
 
     fn touch(path: &Path) {
         fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -125,12 +109,11 @@ mod tests {
                 Provider::ClaudeCode,
                 &[claude.clone(), missing],
                 "0b7c-session"
-            )
-            .unwrap(),
+            ),
             vec![own]
         );
         assert_eq!(
-            session_paths(Provider::ClaudeCode, &[claude], "0b7c").unwrap(),
+            session_paths(Provider::ClaudeCode, &[claude], "0b7c"),
             Vec::<PathBuf>::new()
         );
 
@@ -139,11 +122,11 @@ mod tests {
         touch(&rollout);
         touch(&codex.join("2026/12/15/rollout-2026-12-15T10-00-00-another.jsonl"));
         assert_eq!(
-            session_paths(Provider::Codex, std::slice::from_ref(&codex), "019b-thread").unwrap(),
+            session_paths(Provider::Codex, std::slice::from_ref(&codex), "019b-thread"),
             vec![rollout]
         );
         assert_eq!(
-            session_paths(Provider::Codex, &[codex], "thread").unwrap(),
+            session_paths(Provider::Codex, &[codex], "thread"),
             Vec::<PathBuf>::new(),
             "only a whole session ID after the time names the rollout"
         );
@@ -153,7 +136,7 @@ mod tests {
         touch(&events);
         touch(&copilot.join("6a2b/events.jsonl"));
         assert_eq!(
-            session_paths(Provider::Copilot, &[copilot], "5f1e").unwrap(),
+            session_paths(Provider::Copilot, &[copilot], "5f1e"),
             vec![events]
         );
     }
@@ -167,9 +150,10 @@ mod tests {
             },
             ..HistorySource::file("/unused")
         };
-        assert!(holds(Provider::Opencode, &source(Some("ses_1")), "ses_1"));
-        assert!(!holds(Provider::Opencode, &source(Some("ses_2")), "ses_1"));
-        assert!(!holds(Provider::Opencode, &source(None), "opencode"));
-        assert!(!holds(Provider::Codex, &source(Some("thread")), "opencode"));
+        let reach = Reach::Sessions(["ses_1".to_owned()].into());
+        assert!(reach.reads(Provider::Opencode, &source(Some("ses_1"))));
+        assert!(!reach.reads(Provider::Opencode, &source(Some("ses_2"))));
+        assert!(!reach.reads(Provider::Opencode, &source(None)));
+        assert!(!reach.reads(Provider::Codex, &source(Some("thread"))));
     }
 }
