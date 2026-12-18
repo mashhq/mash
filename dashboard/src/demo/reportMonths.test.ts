@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { object, parseResult } from "../lib/insights";
-import { parseThemeResult } from "../lib/themes";
+import { parseStoredTopics } from "../lib/storedTopics";
 import { transport } from "./backend";
 import { insightDemo } from "./insights";
 import { monthlyPage } from "./reportMonths";
@@ -50,15 +50,13 @@ describe("fictional monthly reports through the common API", () => {
   });
 
   it("limits map members to exactly the report's chat references", () => {
-    const result = parseThemeResult(call("chart", { ...identity, section_id: "chat_map" }).body);
+    const result = parseStoredTopics(call("chart", { ...identity, section_id: "chat_map" }).body);
     const allowed = new Set(page.data.context.chats.map((chat) => JSON.stringify(chat.ref)));
-    const members = Object.values(result.memberships).flat();
+    const members = result.members;
     expect(members.length).toBe(allowed.size);
     expect(
       members.every((member) =>
-        allowed.has(
-          JSON.stringify({ source_id: member.ref.source_id, chat_id: member.ref.chat_id }),
-        ),
+        allowed.has(JSON.stringify({ source_id: member.source_id, chat_id: member.chat_id })),
       ),
     ).toBe(true);
   });

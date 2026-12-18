@@ -77,10 +77,6 @@ export const reflectionSqlFacts: Facts = {
 
 /** The machines the month's charts cover: those its reflection read. */
 export const reflectionSources = monthSources(context);
-/** The writeup's topics in the order the page lists them, which colours the map. */
-export const reflectionMapTopics = [...written.topics].sort(
-  (a, b) => (b.share ?? -1) - (a.share ?? -1),
-);
 /** A machine with no history, for a chart's empty state. */
 export const emptySources = [{ id: "demo-nowhere", node: "nowhere" }];
 

@@ -70,10 +70,6 @@ const settled = $derived.by(() => {
 });
 // The records agents asked for most; none without a usage log for the month.
 const leaned = $derived(reflection?.context.memory?.leaned_on ?? []);
-// The map colours topics in the order the list shows them, largest first.
-const mapTopics = $derived(
-  writeup ? [...writeup.topics].sort((a, b) => (b.share ?? -1) - (a.share ?? -1)) : null,
-);
 // The sections the page shows, in phone reading order, for the row under
 // the heading. A month with only the counted facts is short and has none.
 const sections = $derived(
@@ -133,7 +129,7 @@ const sections = $derived(
           <ReflectionTopics {topics} facts={shown} context={reflection?.context ?? null}>
             {#if reflection}
               {#key period.start}
-                <ReflectionMap {period} {sources} topics={mapTopics} lazy={lazyCharts} />
+                <ReflectionMap {period} {sources} lazy={lazyCharts} />
               {/key}
             {/if}
           </ReflectionTopics>

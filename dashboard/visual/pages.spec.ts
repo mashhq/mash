@@ -64,12 +64,12 @@ const shots: readonly Shot[] = [
     prepare: async (page) => {
       for (const [chart, drawn] of [
         [".month-activity", ".month-activity .plot svg"],
-        [".month-map", ".month-map .stage[data-map-ready]"],
+        [".month-map", ".month-map [aria-label='Topic map'] button"],
       ] as const) {
         await page.locator(chart).scrollIntoViewIfNeeded();
         await expect(page.locator(drawn).first()).toBeVisible();
       }
-      await expect(page.getByRole("list", { name: "Map key" })).toBeVisible();
+      await expect(page.getByRole("list", { name: "Stored topics" })).toBeVisible();
     },
   },
   {
@@ -83,31 +83,32 @@ const shots: readonly Shot[] = [
   { name: "insights", route: "#/insights?tab=overview", shows: "Conversations by week" },
   { name: "insights-explore", route: "#/insights?tab=explore", shows: "Build a query" },
   { name: "insights-usage", route: "#/insights?tab=usage", shows: "Prompts over time" },
-  { name: "themes", route: "#/insights?tab=themes", shows: "What have I been working on?" },
-  { name: "project-timeline", route: "#/insights?tab=timeline", shows: "Build timeline" },
+  { name: "themes", route: "#/insights?tab=themes", shows: "Read topics" },
+  { name: "project-timeline", route: "#/insights?tab=timeline", shows: "Topics over time" },
   {
     name: "project-timeline-result",
     route: "#/insights?tab=timeline",
-    shows: "Build timeline",
+    shows: "Topics over time",
     prepare: async (page) => {
-      await page.getByRole("button", { name: "Build timeline", exact: true }).click();
+      await page
+        .getByRole("button", { name: /chats · .* turns/ })
+        .first()
+        .click();
       await expect(
-        page.getByRole("heading", { name: "Project timeline", exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByRole("region", { name: "Selection details" }).filter({ visible: true }),
+        page.getByRole("heading", { name: "Selected topic by day", exact: true }),
       ).toBeVisible();
     },
   },
   {
     name: "themes-result",
     route: "#/insights?tab=themes",
-    shows: "See themes",
+    shows: "Read topics",
     prepare: async (page) => {
-      await page.getByRole("button", { name: "See themes", exact: true }).click();
-      await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
-      await expect(page.locator(".cloud-plot svg text").first()).toHaveText("tests");
-      await expect(page.locator(".cloud-thumbnail svg")).toHaveCount(7);
+      await page
+        .getByRole("button", { name: /chats · .* turns/ })
+        .first()
+        .click();
+      await expect(page.getByRole("heading", { name: "Chats in this topic" })).toBeVisible();
     },
   },
   { name: "search", route: "#/search?q=checkout", shows: "Fix the flaky checkout test" },

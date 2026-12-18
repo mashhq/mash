@@ -1,13 +1,12 @@
 // Monthly report transport for the fictional demo; never calls a model.
 import { object, text } from "../lib/insights";
-import { monthThemes } from "../lib/reflectionCharts";
 import type { ReportPage } from "../lib/reportDocuments";
 import { dayStart, zoneMidnight } from "../lib/zoneDays";
 import { demoActivity, demoHourChats, reflectionContext } from "./reflection";
 import { reflectionWriteup } from "./reflectionWriteup";
 import { activityRows } from "./reportEvidence";
 import { reportPage } from "./reportPage";
-import { themeFixture } from "./themes";
+import { storedTopicFixture } from "./storedTopics";
 
 export function monthlyPage(value: unknown, now: number): ReportPage {
   const preset = object(value);
@@ -133,17 +132,12 @@ export function builtinChart(
   if (chosen.kind === "activity")
     return { status: 200, body: activity(page, request.hour, now, example) };
   if (chosen.kind !== "chat_map" || request.hour != null) throw new Error("Choose a report chart.");
-  const period = page.prepared.period;
-  const options = monthThemes(
-    { start: period.start, end: period.end, timeZone: period.time_zone, label: "", short: "" },
-    null,
-  );
   // The monthly fiction places these chats in the selected month in every zone.
   // Explicit references keep the map on exactly the report's chat set.
   return {
     status: 200,
-    body: themeFixture(
-      { ...options, selection: { chats: page.data.context.chats.map((chat) => chat.ref) } },
+    body: storedTopicFixture(
+      { selection: { chats: page.data.context.chats.map((chat) => chat.ref) } },
       now,
     ),
   };

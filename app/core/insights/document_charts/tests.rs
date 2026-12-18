@@ -1,11 +1,11 @@
-use super::{Plan, analysis, plan, reports};
+use super::{Plan, analysis, documents::ReportSectionKind, plan, reports};
 use crate::core::insights::document_sections_tests::prepared;
 use serde_json::json;
 
 #[tokio::test]
 #[expect(
     clippy::too_many_lines,
-    reason = "One scoped service fixture checks saved, activity and hourly reads against unchanged and changing revisions."
+    reason = "One scoped service fixture checks saved, activity, hourly and stored topic reads against unchanged and changing revisions."
 )]
 async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_history() {
     use axum::{
@@ -22,6 +22,18 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
         Json(request): Json<Value>,
     ) -> Json<Value> {
         let mut seen = seen.lock().unwrap();
+        if uri.path().ends_with("/topics") {
+            let selection = request["selection"].clone();
+            seen.push((uri.path().into(), request));
+            return Json(json!({
+                "kind":"stored_topics", "format_version":1, "source_revision":"snapshot",
+                "scope":selection, "generation":0, "recipe":null, "freshness":"missing",
+                "embeddings":{"state":"installed"},
+                "methods":{"grouping":null,"preparation":null,"keywords":null,"embedding":null},
+                "sources":[], "topics":[], "members":[], "warnings":[],
+                "coverage":{"selected_turns":0,"processed_turns":0,"classified_turns":0,"outlier_turns":0}
+            }));
+        }
         seen.push((uri.path().into(), request));
         if uri.path().ends_with("/revision") {
             let reads = seen
@@ -39,12 +51,14 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
         )
     }
     for (changed, builtin, hourly) in [
-        (false, false, false),
-        (true, false, false),
-        (false, true, false),
-        (true, true, false),
-        (false, true, true),
-        (true, true, true),
+        (false, None, false),
+        (true, None, false),
+        (false, Some(ReportSectionKind::Activity), false),
+        (true, Some(ReportSectionKind::Activity), false),
+        (false, Some(ReportSectionKind::Activity), true),
+        (true, Some(ReportSectionKind::Activity), true),
+        (false, Some(ReportSectionKind::ChatMap), false),
+        (true, Some(ReportSectionKind::ChatMap), false),
     ] {
         let seen = Seen::default();
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -56,13 +70,15 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
         let app = Router::new()
             .route("/v1/analytics/revision", post(answer))
             .route("/v1/analytics/query", post(answer))
+            .route("/v1/analytics/topics", post(answer))
             .with_state((seen.clone(), changed));
         let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let mut prepared = prepared();
-        let section = if builtin {
+        let map = builtin == Some(ReportSectionKind::ChatMap);
+        let section = if let Some(kind) = builtin {
             super::documents::ReportSection::Builtin {
                 id: "chart".into(),
-                kind: super::documents::ReportSectionKind::Activity,
+                kind,
                 enabled: true,
                 width: super::documents::ReportSectionWidth::Normal,
             }
@@ -93,10 +109,14 @@ async fn chart_execution_keeps_scope_at_service_boundary_and_rejects_changed_his
         .await;
         task.abort();
         assert_eq!(result.is_err(), changed, "{result:?}");
+        if !changed && map {
+            assert!(matches!(result, Ok(super::ResultSet::StoredTopics(_))));
+        }
         let seen = seen.lock().unwrap();
+        let endpoint = if map { "/topics" } else { "/query" };
         let (_, query) = seen
             .iter()
-            .find(|(path, _)| path.ends_with("/query"))
+            .find(|(path, _)| path.ends_with(endpoint))
             .unwrap();
         assert_eq!(query["nodes"], json!(["daikon"]));
         assert_eq!(query["selection"]["projects"], json!(["mash"]));

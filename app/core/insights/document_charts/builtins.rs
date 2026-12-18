@@ -1,5 +1,5 @@
 //! Built-in report charts use the same prepared scope and revision gate as saved charts.
-use super::{Plan, Query, Scalar, analysis, documents};
+use super::{Plan, Query, Scalar, documents, stored_topics};
 use crate::AppError;
 
 pub(super) fn hour(
@@ -39,29 +39,9 @@ pub(super) fn plan(
             limits: super::super::Limits::default(),
             chart: None,
         })),
-        documents::ReportSectionKind::ChatMap => Ok(Plan::Analysis(analysis::Query {
+        documents::ReportSectionKind::ChatMap => Ok(Plan::StoredTopics(stored_topics::Query {
             nodes,
-            request: analysis::Options {
-                action: analysis::Action::Clusters,
-                unit: analysis::Unit::Chat,
-                text: analysis::Text::User,
-                selection: definition.scope.selection(&prepared.period),
-                sample_size: None,
-                seed: 0,
-                limits: analysis::Limits {
-                    max_response_bytes: 16_000_000,
-                    ..analysis::Limits::default()
-                },
-                topic_count: analysis::GroupCount::Fixed(8),
-                group_count: analysis::GroupCount::default(),
-                embeddings: analysis::Embeddings::default(),
-                controls: analysis::Controls {
-                    projection: analysis::ProjectionMethod::Umap,
-                    ..analysis::Controls::default()
-                },
-                timeline: None,
-                time_zone: Some(prepared.period.time_zone.clone()),
-            },
+            selection: definition.scope.query_scope(&prepared.period)?,
         })),
         _ => Err(AppError::usage("This report section is not a chart.")),
     }
@@ -142,31 +122,13 @@ mod tests {
             Scalar::Text(prepared.period.time_zone.clone())
         );
         assert!(activity.sql.contains("m.origin = 'person'"));
-        let Plan::Analysis(map) = plan(&prepared, documents::ReportSectionKind::ChatMap).unwrap()
+        let Plan::StoredTopics(map) =
+            plan(&prepared, documents::ReportSectionKind::ChatMap).unwrap()
         else {
             panic!("expected chat map");
         };
         assert_eq!(map.nodes, scope.nodes);
-        assert_eq!(map.request.selection.projects, scope.projects);
-        assert_eq!(map.request.selection.agents, scope.agents);
-        assert_eq!(map.request.selection.exporters, scope.exporters);
-        assert_eq!(map.request.selection.sources, scope.sources);
-        assert_eq!(
-            map.request.selection.exclude_subagents,
-            scope.exclude_subagents
-        );
-        assert_eq!(
-            map.request.selection.start.as_deref(),
-            Some(prepared.period.start.as_str())
-        );
-        assert_eq!(
-            map.request.selection.end.as_deref(),
-            Some(prepared.period.end.as_str())
-        );
-        assert_eq!(
-            map.request.time_zone.as_deref(),
-            Some(prepared.period.time_zone.as_str())
-        );
+        assert_eq!(map.selection, scope.query_scope(&prepared.period).unwrap());
         assert!(plan(&prepared, documents::ReportSectionKind::Summary).is_err());
     }
 }

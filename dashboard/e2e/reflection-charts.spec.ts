@@ -3,7 +3,6 @@ import { reflectionContext } from "../src/demo/reflection";
 import { reflectionWriteup } from "../src/demo/reflectionWriteup";
 import { reportPage } from "../src/demo/reportPage";
 import type { Wire } from "../src/lib/routes";
-import { findPoint, mapReady } from "./mapPoints";
 
 // The Insights pictures on "Your month": the weekday and hour heatmap and the
 // map of chats, each asked for the month shown and
@@ -57,36 +56,7 @@ async function serve(
       // The demo's fixtures run in the page, where the dev server compiles them.
       const answer = await page.evaluate(async (request) => {
         const demo = await import(/* @vite-ignore */ `${"/src/demo/insights.ts"}`);
-        const charts = await import(/* @vite-ignore */ `${"/src/lib/reflectionCharts.ts"}`);
-        const preset = request.preset as { month: string; time_zone: string };
-        const start = new Date(`${preset.month}T00:00:00Z`);
-        const end = new Date(start);
-        end.setUTCMonth(end.getUTCMonth() + 1);
-        const period = {
-          start: start.toISOString(),
-          end: end.toISOString(),
-          timeZone: preset.time_zone,
-          label: "",
-          short: "",
-        };
-        if (request.section_id === "chat_map")
-          return demo.insightDemo(
-            "/api/insights/analysis",
-            { request: charts.monthThemes(period, null) },
-            Date.now(),
-          );
-        return demo.insightDemo(
-          "/api/insights/query",
-          {
-            sql: request.hour
-              ? "SELECT count(*) AS hour_prompts FROM messages"
-              : "SELECT count(*) AS weekday FROM messages",
-            parameters: request.hour
-              ? { tz: preset.time_zone, ...(request.hour as object) }
-              : { tz: preset.time_zone },
-          },
-          Date.now(),
-        );
+        return demo.insightDemo("/api/insights/documents/chart", request, Date.now());
       }, body);
       return route.fulfill({ status: answer.status, json: answer.body });
     }
@@ -118,7 +88,7 @@ test("the month shows its heatmap and map in their sections, for its period", as
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
 
   const pattern = page.getByRole("region", { name: "Activity", exact: true });
-  await pattern.locator(".month-activity").scrollIntoViewIfNeeded();
+  await pattern.scrollIntoViewIfNeeded();
   await expect(
     pattern.getByText("Prompts you typed, by weekday and hour, in UTC time"),
   ).toBeVisible();
@@ -128,10 +98,9 @@ test("the month shows its heatmap and map in their sections, for its period", as
 
   const worked = page.getByRole("region", { name: "Chat map", exact: true });
   await worked.locator(".month-map").scrollIntoViewIfNeeded();
-  const key = worked.getByRole("list", { name: "Map key" });
-  await expect(key).toContainText("Billing data and exports");
-  await expect(key).toContainText("In no topic");
-  await mapReady(worked.locator(".month-map .cluster-map"));
+  const key = worked.getByRole("list", { name: "Stored topics" });
+  await expect(key.getByRole("button").first()).toBeVisible();
+  await expect(worked.getByRole("region", { name: "Topic map" })).toBeVisible();
 
   // November 2026 in the home zone, on the machines the reflection read.
   const { query, map } = asked(sent);
@@ -155,17 +124,14 @@ test("the month shows its heatmap and map in their sections, for its period", as
     .toEqual({ month: "2026-10-01", time_zone: "UTC" });
 });
 
-test("a point on the month's map opens its chat", async ({ page }) => {
+test("a stored topic in the month's map links to its source chat", async ({ page }) => {
   await serve(page);
   await page.goto("/#/insights");
   const map = page.locator(".month-map");
   await map.scrollIntoViewIfNeeded();
-  const point = await findPoint(page, map.locator(".cluster-map"));
-  await page.mouse.click(point.x, point.y);
-  const chat = map.getByRole("complementary", { name: "Selected chat" });
-  await expect(chat.getByRole("link", { name: "Open chat" })).toHaveAttribute("href", /#\/chat\//);
-  await expect(chat.getByRole("button", { name: "View group" })).toHaveCount(0);
-  const link = chat.getByRole("link", { name: "Open chat" });
+  await map.getByRole("list", { name: "Stored topics" }).getByRole("button").first().click();
+  const link = map.getByRole("region", { name: "Chats in this topic" }).getByRole("link").first();
+  await expect(link).toHaveAttribute("href", /^#\/chat\/[^?]+\?node=/);
   const href = await link.getAttribute("href");
   await link.click();
   expect(await page.evaluate(() => location.hash)).toBe(href);
@@ -176,13 +142,10 @@ test("stale written topics do not label a current report map", async ({ page }) 
   await page.goto("/#/insights");
   const map = page.getByRole("region", { name: "Chat map", exact: true });
   await map.scrollIntoViewIfNeeded();
-  await mapReady(map.locator(".cluster-map"));
-  const key = map.getByRole("list", { name: "Map key" });
-  await expect(key).toContainText("tests · reliability");
+  const key = map.getByRole("list", { name: "Stored topics" });
+  await expect(key.getByRole("button").first()).toBeVisible();
   await expect(key).not.toContainText("Billing data and exports");
-  await expect(
-    map.getByText("Your chats placed by what they are about, in the groups Mash found"),
-  ).toBeVisible();
+  await expect(map.getByText(/Explore the stored dialogue topics for this period/)).toBeVisible();
 });
 
 test("the text is read while the slow charts are still being made", async ({ page }) => {
@@ -191,7 +154,7 @@ test("the text is read while the slow charts are still being made", async ({ pag
   await expect(page.getByRole("heading", { name: /Moving billing to safer ground/ })).toBeVisible();
   await page.locator(".month-map").scrollIntoViewIfNeeded();
   await expect(
-    page.getByRole("status").filter({ hasText: "Finding related chats…" }),
+    page.getByRole("status").filter({ hasText: "Reading stored topics…" }),
   ).toBeVisible();
   await expect(page.getByRole("region", { name: "Where you work well" })).toBeVisible();
 });

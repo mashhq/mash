@@ -1,23 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { insightFixture } from "../demo/insights";
-import { themeFixture } from "../demo/themes";
 import { heatmapGrid } from "./chartView";
-import { completeClusterCharts, mapChats } from "./clusterMap";
 import {
   activityPoints,
   activityQuery,
   monthSources,
-  monthThemes,
-  topicMap,
+  monthTopicSelection,
 } from "./reflectionCharts";
 import { hourChatsQuery } from "./reflectionChats";
 import { periodChoices } from "./reflectionPeriod";
 import type { ReportDefinition } from "./reportDocuments";
-import { defaultThemePresentation } from "./themeControls";
-import { chartRows } from "./themeGroups";
-import { presentThemes } from "./themePresentation";
-import { defaultThemeOptions } from "./themeScope";
-import { parseThemeResult } from "./themes";
 
 const now = Date.UTC(2026, 11, 9, 12);
 const [, november] = periodChoices(now, "Europe/Berlin");
@@ -90,80 +82,20 @@ describe("the month's weekday and hour heatmap", () => {
   });
 });
 
-describe("the month's Themes requests", () => {
+describe("the month's stored topic selection", () => {
   it("select the period and the reflection's sources", () => {
-    expect(monthThemes(november, sources).selection).toEqual({
-      start: november.start,
-      end: november.end,
+    expect(monthTopicSelection(november, sources)).toEqual({
+      start: Date.parse(november.start),
+      end: Date.parse(november.end),
       sources: ["demo-laptop", "demo-workstation"],
     });
-    const map = monthThemes(november, null);
-    expect(map).toMatchObject({
-      action: "clusters",
-      unit: "chat",
-      controls: { projection: "umap" },
+    expect(monthTopicSelection(november, null)).toEqual({
+      start: Date.parse(november.start),
+      end: Date.parse(november.end),
     });
-    expect(map.selection.sources).toBeNull();
-    expect(map.limits?.max_response_bytes).toBeGreaterThan(1_000_000);
   });
 
   it("take the sources from the reflection's coverage", () => {
     expect(monthSources(null)).toBeNull();
-  });
-});
-
-describe("the map coloured by the writeup's topics", () => {
-  const clusters = parseThemeResult(
-    themeFixture({ ...defaultThemeOptions("clusters"), selection: {} }, now),
-  );
-  const topics = [
-    {
-      name: "Sign-in",
-      description: "",
-      share: 0.2,
-      chats: [
-        { source_id: "demo-laptop", chat_id: "sign-in-tokens" },
-        { source_id: "demo-workstation", chat_id: "mobile-keychain-follow-up" },
-      ],
-    },
-    {
-      name: "Billing",
-      description: "",
-      share: 0.1,
-      chats: [{ source_id: "demo-laptop", chat_id: "sign-in-tokens" }],
-    },
-  ];
-
-  it("gives each chat its first topic and leaves the rest ungrouped, in place", () => {
-    const grouped = topicMap(clusters, topics);
-    expect(grouped.summaries.map((summary) => [summary.id, summary.label])).toEqual([
-      ["topic-0", "Sign-in"],
-      ["topic-1", "Billing"],
-    ]);
-    expect(grouped.memberships["topic-0"]?.map((member) => member.ref.chat_id).sort()).toEqual([
-      "mobile-keychain-follow-up",
-      "sign-in-tokens",
-    ]);
-    expect(grouped.memberships["topic-1"]).toBeUndefined();
-    const total = completeClusterCharts(clusters).charts.map?.rows.length ?? 0;
-    expect(grouped.ungrouped_count).toBe(total - 2);
-    const before = completeClusterCharts(clusters).charts.map?.rows ?? [];
-    const after = grouped.charts.map?.rows ?? [];
-    expect(after.map((row) => [row[0], row[1]])).toEqual(before.map((row) => [row[0], row[1]]));
-  });
-
-  it("draws topics in their colours and other chats in the neutral one", () => {
-    const grouped = topicMap(clusters, topics);
-    const shown = presentThemes(grouped, { ...defaultThemePresentation(), show_ungrouped: true });
-    const chart = shown.charts.map;
-    if (!chart) throw new Error("No map");
-    const chats = [...mapChats(grouped, chartRows(chart)).values()];
-    expect(chats).toHaveLength(chart.rows.length);
-    const signIn = chats.find((chat) => chat.title === "Move sign-in to short-lived tokens");
-    expect(signIn).toMatchObject({ group: "topic-0", label: "Sign-in", color: 0 });
-    expect(
-      chats.filter((chat) => chat.group === "ungrouped").every((chat) => chat.color === null),
-    ).toBe(true);
-    expect(signIn?.href).toContain("node=laptop");
   });
 });
