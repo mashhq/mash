@@ -63,6 +63,8 @@ Mash is shaped by what people build on it, for example:
 - interactive charts and timelines to embed in presentations;
 - summaries of what you did, for a resume or a status report;
 - provenance: which conversation produced a commit or pull request, and why.
+- a codebase's architecture diagram, worked out from history: the components
+  and files agents worked on, how they relate, and the decisions behind them.
 
 ## 5. Observability and debugging
 
