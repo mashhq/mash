@@ -11,9 +11,6 @@ use axum::{
 use futures_util::{StreamExt, stream};
 use std::collections::BTreeSet;
 
-// Multiple concurrent searches must not multiply the eight-read budget.
-static READS: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(8);
-
 pub(super) async fn read(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
@@ -46,14 +43,7 @@ pub(super) async fn read(
             let identity = identity.clone();
             let client = client.clone();
             async move {
-                let result = async {
-                    let _permit = READS
-                        .acquire()
-                        .await
-                        .map_err(|_| AppError::shared("shared context admission is unavailable"))?;
-                    store.view(&identity, input).await
-                }
-                .await;
+                let result = store.read_search_context(&identity, input).await;
                 let result = match result {
                     Ok(window) => {
                         let mut messages = window.messages;

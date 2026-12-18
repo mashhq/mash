@@ -55,6 +55,8 @@ pub struct SearchOutcome {
     pub context_error: Option<String>,
 }
 
+pub type ContextDocuments = HashMap<(String, String), String>;
+
 pub async fn require_dense(config: &SharedConfig) -> Result<(), AppError> {
     let freshness: super::Freshness = get(config, Endpoint::Freshness).await?;
     freshness
@@ -120,32 +122,57 @@ pub async fn search_prepared(
     filters: &crate::search_filter::Scope,
     prepared: PreparedSearch,
 ) -> Result<SearchOutcome, AppError> {
-    let PreparedSearch {
-        backend,
-        vector,
-        generation,
-    } = prepared;
-    let Options {
-        unit,
-        fusion: _,
-        ranking,
-        vector_search,
-        output_redaction: _,
-    } = options;
-    let request = protocol::Search {
-        match_mode: filters.match_mode,
-        vector_policy: vector_search,
-        intent: crate::views::exact::Intent::RelatedDiscussion,
-        query: query.to_owned(),
-        unit,
-        vector,
-        generation,
-        provider: None,
-        days: None,
-        filter: Some(filters.filter.clone()),
-        exclude_self: false,
-    };
+    let (request, backend) = prepared.into_request(query, options, filters);
     let candidates = request_candidates(config, &request).await?;
+    Box::pin(rank_candidates(
+        backend,
+        query,
+        options,
+        candidates,
+        async |hits| measured_context_documents(config, query, hits).await,
+    ))
+    .await
+}
+
+impl PreparedSearch {
+    pub fn into_request(
+        self,
+        query: &str,
+        options: Options,
+        filters: &crate::search_filter::Scope,
+    ) -> (protocol::Search, semantic::LoadedBackend) {
+        let Self {
+            backend,
+            vector,
+            generation,
+        } = self;
+        let request = protocol::Search {
+            match_mode: filters.match_mode,
+            vector_policy: options.vector_search,
+            intent: crate::views::exact::Intent::RelatedDiscussion,
+            query: query.to_owned(),
+            unit: options.unit,
+            vector,
+            generation,
+            provider: None,
+            days: None,
+            filter: Some(filters.filter.clone()),
+            exclude_self: false,
+        };
+        (request, backend)
+    }
+}
+
+/// Fuse and rerank one authorized candidate response using its local model
+/// and the caller's bounded read of the selected messages' context.
+pub async fn rank_candidates(
+    backend: semantic::LoadedBackend,
+    query: &str,
+    options: Options,
+    candidates: protocol::Candidates,
+    contexts: impl AsyncFnOnce(&[SearchHit]) -> Result<(ContextDocuments, Option<String>), AppError>,
+) -> Result<SearchOutcome, AppError> {
+    let Options { unit, ranking, .. } = options;
     let protocol::Candidates {
         mut lexical,
         mut semantic,
@@ -172,8 +199,7 @@ pub async fn search_prepared(
     if ranking == crate::views::config::Ranking::Fusion {
         return finish_fused(backend, selection.hits, options).await;
     }
-    let (context, context_error) =
-        measured_context_documents(config, &query, &selection.hits[..selection.count]).await?;
+    let (context, context_error) = contexts(&selection.hits[..selection.count]).await?;
     documents.extend(context);
     let pending = rerank_combined(&query, selection, &documents, options)?;
     let hits =
