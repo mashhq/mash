@@ -1,47 +1,36 @@
 <script lang="ts">
 import { createQuery } from "@tanstack/svelte-query";
 import { untrack } from "svelte";
-import { completeClusterCharts, mapChats } from "../lib/clusterMap";
 import { stableRead } from "../lib/queries";
-import type { ReflectionWriteup } from "../lib/reflection";
-import { type MonthSources, monthThemes, topicMap } from "../lib/reflectionCharts";
+import { type MonthSources, monthTopicSelection } from "../lib/reflectionCharts";
 import type { Period } from "../lib/reflectionPeriod";
 import { type ReportPage, readChart } from "../lib/reportDocuments";
+import { chatHref } from "../lib/route.svelte";
 import { onSeen } from "../lib/seen";
-import { defaultThemePresentation } from "../lib/themeControls";
-import { chartRows } from "../lib/themeGroups";
-import { presentThemes } from "../lib/themePresentation";
-import { parseThemeResult, runThemes } from "../lib/themes";
-import ClusterMap from "./ClusterMap.svelte";
+import { parseStoredTopics, readStoredTopics, topicMembers } from "../lib/storedTopics";
 import QueryError from "./QueryError.svelte";
+import TopicMap from "./TopicMap.svelte";
 
-// The month's chats on the Themes map of related chats, each placed by what
-// it is about. With a writeup, a chat takes the colour of the topic that
-// names it and a chat in no topic stays neutral; before one, the map keeps
-// the groups it found itself. Finding the places reads the month's dialogue
-// in the Insights runtime, so it starts only once the reader nears it.
 let {
   period,
   sources,
-  topics = null,
   report,
   lazy = true,
 }: {
   period: Period;
   sources: MonthSources;
-  /** The writeup's topics, in the order the page lists them; null before it is written. */
-  topics?: readonly ReflectionWriteup["topics"][number][] | null;
   report?: { page: ReportPage; sectionId: string };
   lazy?: boolean;
 } = $props();
 let seen = $state(untrack(() => !lazy));
-const options = $derived(monthThemes(period, sources));
-const analysis = createQuery(() => ({
+let selected = $state<string | null>(null);
+const selection = $derived(monthTopicSelection(period, sources));
+const topics = createQuery(() => ({
   ...stableRead,
   queryKey: [
     "insights",
     "reflection-map",
-    options,
+    selection,
     report
       ? [
           report.page.prepared.report.id,
@@ -56,72 +45,49 @@ const analysis = createQuery(() => ({
   retry: false,
   queryFn: async ({ signal }: { signal: AbortSignal }) =>
     report
-      ? parseThemeResult(await readChart(report.page, report.sectionId, signal))
-      : runThemes(options, signal),
+      ? parseStoredTopics(await readChart(report.page, report.sectionId, signal))
+      : readStoredTopics(selection, signal),
 }));
-const grouped = $derived(
-  analysis.data
-    ? topics
-      ? topicMap(analysis.data, topics)
-      : completeClusterCharts(analysis.data)
-    : null,
-);
-const shown = $derived(
-  grouped ? presentThemes(grouped, { ...defaultThemePresentation(), show_ungrouped: true }) : null,
-);
-const chart = $derived(shown?.charts.map);
-const chats = $derived(grouped && chart ? mapChats(grouped, chartRows(chart)) : new Map());
-// The map's colours, in the order ClusterMap and the chart give them.
-const colors = [
-  "var(--chart-1)",
-  "var(--chart-2)",
-  "var(--chart-3)",
-  "var(--chart-4)",
-  "var(--chart-5)",
-  "var(--chart-6)",
-  "var(--chart-7)",
-  "var(--chart-8)",
-];
-const key = $derived(
-  shown
+const chosen = $derived(topics.data?.topics.find((topic) => topic.id === selected));
+const chats = $derived(
+  topics.data && chosen
     ? [
-        ...shown.summaries.map((summary, index) => ({
-          label: summary.label,
-          color: colors[index % colors.length] ?? "var(--text-faint)",
-        })),
-        ...(shown.ungrouped_count
-          ? [{ label: topics ? "In no topic" : "Ungrouped", color: "var(--text-faint)" }]
-          : []),
+        ...new Map(
+          topicMembers(topics.data, chosen.id).map((member) => [
+            JSON.stringify([member.source_id, member.chat_id]),
+            member,
+          ]),
+        ).values(),
       ]
     : [],
 );
 </script>
 
-<figure class="month-map" {@attach onSeen(() => (seen = true))}>
-  <figcaption>{topics ? "Your chats placed by what they are about, coloured by topic" : "Your chats placed by what they are about, in the groups Mash found"}</figcaption>
-  <QueryError title="Could not place this period’s chats" query={analysis} />
-  {#if analysis.isFetching && !analysis.data}
-    <div class="running" role="status"><strong>Finding related chats…</strong><p>Reading the selected dialogue for this period.</p></div>
-  {:else if chart}
-    <ClusterMap {chart} {chats} unit="chat" title="Chats in this period" />
-    {#if key.length && chart.rows.length}
-      <ul class="key" aria-label="Map key">{#each key as item (item.label)}<li><i style:background={item.color}></i>{item.label}</li>{/each}</ul>
+<figure class="month-map grid min-w-0 gap-3" {@attach onSeen(() => (seen = true))}>
+  <figcaption class="text-sm text-(--text-muted)">Explore the stored dialogue topics for this period. Select a topic to open its chats.</figcaption>
+  <QueryError title="Could not read this period’s stored topics" query={topics} />
+  {#if topics.isFetching && !topics.data}
+    <p role="status">Reading stored topics…</p>
+  {:else if topics.data?.topics.length}
+    <TopicMap result={topics.data} onSelect={(id) => selected = id} />
+    <ul class="flex flex-wrap gap-2" aria-label="Stored topics">
+      {#each topics.data.topics.filter((topic) => topic.parent_id === null) as topic (topic.id)}
+        <li><button class="btn sm" type="button" aria-pressed={selected === topic.id} onclick={() => selected = topic.id}>{topic.title ?? "Unnamed topic"}</button></li>
+      {/each}
+    </ul>
+    {#if chosen}
+      <section aria-label="Chats in this topic">
+        <h3 class="text-sm font-semibold">{chosen.title ?? "Unnamed topic"}</h3>
+        <ul class="grid gap-1">
+          {#each chats as member (JSON.stringify([member.source_id, member.chat_id]))}
+            <li><a class="text-(--text-strong) decoration-(--link-line) underline" href={chatHref(member.chat_id, member.node, member.message_ids[0] ?? "")}>{member.title || "Untitled chat"}</a></li>
+          {/each}
+        </ul>
+      </section>
     {/if}
-  {:else if analysis.data}
-    <p class="empty">No map of this period’s chats.</p>
-  {:else if !analysis.error}
-    <div class="waiting" aria-hidden="true"></div>
+  {:else if topics.data}
+    <p>No stored topics cover this period yet.</p>
+  {:else if !topics.error}
+    <div class="min-h-60 rounded-(--radius-4) bg-(--surface-well)" aria-hidden="true"></div>
   {/if}
 </figure>
-
-<style>
-  .month-map { display: grid; gap: 10px; margin: 0; min-width: 0; }
-  figcaption { color: var(--text-muted); font-size: 12.5px; line-height: 1.5; }
-  .running { display: grid; gap: 4px; place-content: center; min-height: 240px; padding: 16px; border-radius: var(--radius-4); background: var(--surface-well); text-align: center; }
-  .running strong { color: var(--text-strong); font-size: 13.5px; }
-  .running p, .empty { margin: 0; color: var(--text-muted); font-size: 12.5px; }
-  .waiting { min-height: 240px; border-radius: var(--radius-4); background: var(--surface-well); }
-  .key { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0; padding: 0; list-style: none; color: var(--text-muted); font-size: 12px; }
-  .key li { display: flex; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
-  .key i { flex: none; width: 8px; height: 8px; border-radius: var(--radius-round); }
-</style>

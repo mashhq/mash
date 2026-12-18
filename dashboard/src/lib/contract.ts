@@ -3806,6 +3806,7 @@ export interface components {
             id: string;
             name: string;
         };
+        DocumentChartResult: components["schemas"]["ReportResult"] | components["schemas"]["StoredTopicsResult"];
         DocumentDefinition: {
             name: string;
             /**
@@ -9528,7 +9529,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ReportResult"];
+                    "application/json": components["schemas"]["DocumentChartResult"];
                 };
             };
             /** @description Failed to parse the request body as JSON */

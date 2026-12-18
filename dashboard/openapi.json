@@ -7728,6 +7728,16 @@
           }
         ]
       },
+      "DocumentChartResult": {
+        "anyOf": [
+          {
+            "$ref": "#/components/schemas/ReportResult"
+          },
+          {
+            "$ref": "#/components/schemas/StoredTopicsResult"
+          }
+        ]
+      },
       "DocumentDefinition": {
         "additionalProperties": false,
         "properties": {
@@ -22873,7 +22883,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ReportResult"
+                  "$ref": "#/components/schemas/DocumentChartResult"
                 }
               }
             },

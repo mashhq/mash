@@ -1,5 +1,5 @@
 //! Execute pinned saved charts within a report's scope, never widening it.
-use super::{Query, Scalar, analysis, documents, reports};
+use super::{Query, Scalar, analysis, documents, reports, stored_topics};
 use crate::{AppError, analytics::QueryScope, config::ResolvedConfig};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
@@ -24,13 +24,22 @@ pub struct ActivityHour {
 enum Plan {
     Sql(Query),
     Analysis(analysis::Query),
+    StoredTopics(stored_topics::Query),
+}
+
+#[derive(Debug, Clone, Serialize, schemars::JsonSchema)]
+#[serde(untagged)]
+#[schemars(rename = "DocumentChartResult")]
+pub enum ResultSet {
+    Chart(reports::ReportResult),
+    StoredTopics(Box<stored_topics::Result>),
 }
 
 pub(super) async fn run(
     configuration: &ResolvedConfig,
     models: &Path,
     request: Request,
-) -> Result<reports::ReportResult, AppError> {
+) -> Result<ResultSet, AppError> {
     let prepared = &request.prepared;
     let section = prepared
         .report
@@ -70,12 +79,15 @@ pub(super) async fn run(
     )
     .await?;
     let result = match plan {
-        Plan::Sql(query) => {
-            reports::ReportResult::Query(Box::new(super::run_query(configuration, query).await?))
-        }
-        Plan::Analysis(query) => reports::ReportResult::Analysis(Box::new(
+        Plan::Sql(query) => ResultSet::Chart(reports::ReportResult::Query(Box::new(
+            super::run_query(configuration, query).await?,
+        ))),
+        Plan::Analysis(query) => ResultSet::Chart(reports::ReportResult::Analysis(Box::new(
             analysis::run(configuration, models, query).await?,
-        )),
+        ))),
+        Plan::StoredTopics(query) => {
+            ResultSet::StoredTopics(Box::new(stored_topics::run(configuration, query).await?))
+        }
     };
     super::current(configuration, nodes, &request.expected_source_revision).await?;
     Ok(result)

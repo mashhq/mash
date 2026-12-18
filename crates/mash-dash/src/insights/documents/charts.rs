@@ -7,7 +7,7 @@ use axum::{
     extract::{State, rejection::JsonRejection},
     response::{IntoResponse, Response},
 };
-use mash_app::core::insights::{self, document_charts, documents::PreparedDocument, reports};
+use mash_app::core::insights::{self, document_charts, documents::PreparedDocument};
 use std::sync::Arc;
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -25,7 +25,7 @@ struct Request {
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
     router.api_route("/api/insights/documents/chart", post_with(handle,
-        crate::contract::changes::<reports::ReportResult>(
+        crate::contract::changes::<document_charts::ResultSet>(
             "/api/insights/documents/chart",
             "Read a built-in activity/chart-map section or a pinned saved chart under the report's scope and resolved period. Existing saved-chart filters narrow that scope; disjoint filters fail closed. Refuses results if the report's history revision changed.",
         )))
@@ -44,7 +44,7 @@ async fn handle(
     }
 }
 
-async fn read(state: &Dash, request: Request) -> Result<reports::ReportResult, AppError> {
+async fn read(state: &Dash, request: Request) -> Result<document_charts::ResultSet, AppError> {
     let prepared = prepare(
         state,
         ReadRequest {

@@ -720,9 +720,8 @@ If you are upgrading an installation that ran Insights separately, follow the
 - **Themes** shows recurring subjects over time and groups related chats or
   turns. Choose all chats, selected chats or one conversation. Read the
   [Themes guide](themes.md) for dashboard and agent examples.
-- **Project timeline** shows overlapping phases of work with dated activity
-  and links to the conversations behind each phase. Explore a shorter period,
-  revise suggested labels and save the view.
+- **Project timeline** shows the dialogue turns in a stored topic by day and
+  links to the conversations behind it. Choose a period and select a topic.
   [Follow a project's phases](themes.md#follow-a-projects-phases)
 - **Repeated instructions** finds exact repeated requests. Optional model
   assistance groups related guidance and links it to supporting messages.

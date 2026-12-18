@@ -62,7 +62,7 @@ pub enum Response {
     Document(Box<super::documents::Documents>),
     DocumentRead(Box<super::document_sections::Page>),
     DocumentLookup(Box<super::document_lookups::Result>),
-    DocumentChart(Box<super::reports::ReportResult>),
+    DocumentChart(Box<super::document_charts::ResultSet>),
     DocumentSection(Box<super::document_sections::SectionResult>),
     Reflection(Box<super::reflection::Reflection>),
     ReflectionPrompts(Box<super::reflection::Candidates>),
