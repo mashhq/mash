@@ -4,6 +4,26 @@ use mash_model::topic_icon::TopicIcon;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+#[derive(Debug, Clone, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
+#[serde(tag = "state", rename_all = "snake_case")]
+#[schemars(rename = "ReportSectionWriting")]
+pub enum WritingStatus {
+    Idle,
+    Writing {
+        attempt: String,
+        started_at: String,
+    },
+    Complete {
+        attempt: String,
+        at: String,
+    },
+    Failed {
+        attempt: String,
+        reason: String,
+        at: String,
+    },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum ReportSectionKind {
