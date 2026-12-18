@@ -1,5 +1,7 @@
 use super::*;
 
+mod drain;
+
 /// Every command a person or agent runs is one row in the usage log beside
 /// the client state, with the arguments Clap parsed; `mash usage off` stops that and
 /// `mash usage clear --yes` empties it.
@@ -72,7 +74,8 @@ async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared
     assert!(off.status.success(), "{off:?}");
     let answer: Value = serde_json::from_slice(&off.stdout).unwrap();
     assert_eq!(answer["recording"], false);
-    mash(home, &["--config", config, "list-chats"]);
+    let unrecorded = mash(home, &["--config", config, "list-chats"]);
+    assert!(unrecorded.status.success(), "{unrecorded:?}");
     assert_eq!(calls(home).len(), 1, "nothing is recorded while off");
 
     // Clearing needs a confirmation it cannot ask for without a terminal.
@@ -87,9 +90,11 @@ async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared
     assert_eq!(answer["deleted"], 1);
     assert_eq!(calls(home).len(), 0, "nothing is recorded while off");
 
-    mash(home, &["--config", config, "usage", "on"]);
-    mash(home, &["--config", config, "list-chats"]);
-    assert_eq!(calls(home).len(), 1, "recording resumes");
+    let enabled = mash(home, &["--config", config, "usage", "on"]);
+    assert!(enabled.status.success(), "{enabled:?}");
+    let resumed = mash(home, &["--config", config, "list-chats"]);
+    assert!(resumed.status.success(), "{resumed:?}");
+    assert_eq!(calls(home).len(), 1, "recording resumes: {resumed:?}");
     fixture.cleanup().await;
 }
 
