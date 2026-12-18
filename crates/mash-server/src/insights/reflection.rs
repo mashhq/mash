@@ -11,6 +11,7 @@ mod memory;
 pub(super) mod period;
 mod reads;
 mod sample;
+mod store;
 #[cfg(test)]
 mod tests;
 
