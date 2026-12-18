@@ -1,5 +1,7 @@
 use super::*;
-use rmcp::model::{ClientCapabilities, ClientConfig, Implementation, ReadResourceRequestParams};
+use rmcp::model::{
+    ClientCapabilities, ClientConfig, Implementation, ReadResourceRequestParams, Resource,
+};
 
 const TOOL: &str = "insights_activity_chart";
 const URI: &str = "ui://mash/insights-activity.html";
@@ -73,7 +75,7 @@ async fn insights_app_resource_is_advertised_only_to_app_hosts() {
         assert!(!html.contains("<script src="));
     } else {
         assert!(tool.meta.is_none());
-        assert!(resources.is_empty());
+        assert_eq!(resources, Vec::<Resource>::new());
         assert!(
             host.read_resource(ReadResourceRequestParams::new(URI))
                 .await
@@ -100,7 +102,10 @@ async fn insights_app_resource_is_advertised_only_to_app_hosts() {
         .find(|tool| tool.name == TOOL)
         .unwrap();
     assert!(tool.meta.is_none());
-    assert!(client.list_all_resources().await.unwrap().is_empty());
+    assert_eq!(
+        client.list_all_resources().await.unwrap(),
+        Vec::<Resource>::new()
+    );
     assert!(
         client
             .read_resource(ReadResourceRequestParams::new(URI))
