@@ -2792,7 +2792,10 @@ export interface components {
             mode: "fixed";
             start: string;
         } | {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 30
+             */
             days: number;
             /** @constant */
             mode: "rolling";
@@ -3619,6 +3622,7 @@ export interface components {
              */
             analysis_presentation: components["schemas"]["AnalysisPresentation"];
             chart?: components["schemas"]["Chart"] | null;
+            /** @default My reports */
             collection: string;
             name: string;
             /** @default null */
@@ -3628,10 +3632,13 @@ export interface components {
                 [key: string]: components["schemas"]["Scalar"];
             };
             period?: components["schemas"]["ChartPeriod"] | null;
+            /** @default manual */
             refresh: components["schemas"]["Refresh"];
             selection?: components["schemas"]["QueryScope"] | null;
+            /** @default true */
             show_legend: boolean;
             sql?: string | null;
+            /** @default UTC */
             time_zone: string;
         };
         /** @enum {string} */
@@ -4131,7 +4138,10 @@ export interface components {
         };
         Focus: {
             description: string;
-            /** Format: double */
+            /**
+             * Format: double
+             * @default 0.35
+             */
             min_similarity: number;
         };
         FocusChange: {
@@ -6554,6 +6564,7 @@ export interface components {
         };
         Reports: {
             deleted?: string | null;
+            /** @default [] */
             reports: components["schemas"]["Saved"][];
             resolved_analysis?: components["schemas"]["Options"] | null;
             resolved_query?: components["schemas"]["Query4"] | null;
@@ -6927,9 +6938,13 @@ export interface components {
         Saved: {
             created_at: string;
             definition: components["schemas"]["Definition"];
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 2
+             */
             format_version: number;
             id: string;
+            /** @default true */
             needs_refresh: boolean;
             result?: components["schemas"]["ReportResult"] | null;
             /** Format: uint64 */

@@ -6,7 +6,10 @@
 //! runtime after the forget commits; a machine with a local runtime asks that
 //! one too, because its copies are kept beside its configuration.
 pub mod document_sections;
+mod query;
 pub mod reflection;
+pub mod reports;
+pub use query::Query;
 
 use crate::AppError;
 use serde::Deserialize;

@@ -23,6 +23,8 @@ mod dispatch;
 #[cfg(test)]
 mod http_tests;
 mod reflection;
+#[cfg(test)]
+mod reports;
 mod source;
 
 /// A concrete per-instance test boundary before canonical final reads.
