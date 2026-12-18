@@ -39,7 +39,7 @@ pub use exact::search as search_exact;
 pub use output::FreshnessSummary;
 pub use retrieval::prepare_candidates;
 pub use retrieval::{SearchOutcome, require_dense, search};
-pub use words::{search_lexical, search_typing};
+pub use words::{finish_words, search_lexical, search_typing, word_request};
 
 /// Duplicate-history report across the group, keyed by canonical chat
 /// fingerprint. Fingerprints are content hashes; no plaintext is exposed.

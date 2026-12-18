@@ -43,29 +43,39 @@ pub async fn search(
             },
         )
         .await?;
-        if !candidates.semantic.is_empty()
-            || !candidates.documents.is_empty()
-            || candidates.lexical.len() > unit.candidate_limit()
-            || candidates.lexical.iter().any(|hit| {
-                hit.node_id.as_ref().is_none_or(String::is_empty)
-                    || hit.semantic_score.is_some()
-                    || hit.rerank_score.is_some()
-                    || hit.lexical_score.is_none_or(|s| !s.is_finite())
-            })
-        {
-            return Err(AppError::shared("invalid exact-mention response"));
-        }
-        let mut hits = crate::search_results::eligible(candidates.lexical);
-        if hits.iter().any(|hit| !literal.matches(&hit.content)) {
-            return Err(AppError::shared(
-                "shared exact-mention response contains a nonliteral match",
-            ));
-        }
-        for hit in &mut hits {
-            crate::views::matching::annotate(hit, &literal, output_redaction);
-        }
+        let hits = finish_exact(candidates, &literal, unit, output_redaction)?;
         measured.complete(None, Some(hits.len()));
         Ok(hits)
     };
-    Ok(exact::rank(remote.await?, unit))
+    remote.await
+}
+
+pub fn finish_exact(
+    candidates: protocol::Candidates,
+    literal: &Literal,
+    unit: SearchUnit,
+    output_redaction: crate::redaction::Policy,
+) -> Result<Vec<SearchHit>, AppError> {
+    if !candidates.semantic.is_empty()
+        || !candidates.documents.is_empty()
+        || candidates.lexical.len() > unit.candidate_limit()
+        || candidates.lexical.iter().any(|hit| {
+            hit.node_id.as_ref().is_none_or(String::is_empty)
+                || hit.semantic_score.is_some()
+                || hit.rerank_score.is_some()
+                || hit.lexical_score.is_none_or(|s| !s.is_finite())
+        })
+    {
+        return Err(AppError::shared("invalid exact-mention response"));
+    }
+    let mut hits = crate::search_results::eligible(candidates.lexical);
+    if hits.iter().any(|hit| !literal.matches(&hit.content)) {
+        return Err(AppError::shared(
+            "shared exact-mention response contains a nonliteral match",
+        ));
+    }
+    for hit in &mut hits {
+        crate::views::matching::annotate(hit, literal, output_redaction);
+    }
+    Ok(exact::rank(hits, unit))
 }

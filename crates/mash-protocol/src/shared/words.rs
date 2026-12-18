@@ -38,6 +38,21 @@ async fn retrieve(
         crate::observability::retrieval::Stage::SharedCandidates,
     );
     let candidates: protocol::Candidates = post(config, endpoint, &request).await?;
+    validate_words(&candidates, options)?;
+    measured.complete(None, Some(candidates.lexical.len()));
+    drop(measured);
+    Ok(order_words(candidates, options))
+}
+
+pub fn finish_words(
+    candidates: protocol::Candidates,
+    options: Options,
+) -> Result<Vec<SearchHit>, AppError> {
+    validate_words(&candidates, options)?;
+    Ok(order_words(candidates, options))
+}
+
+fn validate_words(candidates: &protocol::Candidates, options: Options) -> Result<(), AppError> {
     if !candidates.semantic.is_empty()
         || candidates.lexical.len() > options.unit.candidate_limit()
         || candidates.lexical.iter().any(|hit| {
@@ -47,15 +62,17 @@ async fn retrieve(
     {
         return Err(AppError::shared("invalid lexical response"));
     }
-    measured.complete(None, Some(candidates.lexical.len()));
-    drop(measured);
+    Ok(())
+}
+
+fn order_words(candidates: protocol::Candidates, options: Options) -> Vec<SearchHit> {
     let documents = projected_documents(candidates.documents);
     let mut hits = candidates.lexical;
     apply_projections(hits.iter_mut(), &documents);
-    Ok(rank_words(hits, options))
+    rank_words(hits, options)
 }
 
-fn word_request(
+pub fn word_request(
     query: &str,
     options: Options,
     filters: &crate::search_filter::Scope,

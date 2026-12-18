@@ -16,6 +16,8 @@ pub use annotations::{
     check_summary, current as current_notes, summary_text,
 };
 mod archive;
+mod assistant_search;
+pub use assistant_search::{AssistantSearch, AssistantSearchOptions};
 mod catalog;
 mod chapter_names;
 mod chapters;
