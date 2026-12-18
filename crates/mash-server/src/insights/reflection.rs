@@ -74,7 +74,7 @@ fn hex(bytes: &[u8]) -> String {
 }
 
 /// Hash actual typed JSON bytes with interruption checks during long strings.
-fn hash_json(
+pub(in crate::insights) fn hash_json(
     digest: &mut sha2::Sha256,
     value: &impl serde::Serialize,
     work: &Work<'_>,

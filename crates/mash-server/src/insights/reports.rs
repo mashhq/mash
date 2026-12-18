@@ -5,6 +5,7 @@ use mash_protocol::insights::reports::{Action, Definition, Saved};
 use std::path::{Path, PathBuf};
 
 mod bounds;
+pub(super) mod documents;
 mod files;
 mod shape;
 #[cfg(test)]
