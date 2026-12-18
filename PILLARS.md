@@ -42,11 +42,19 @@ Mash is shaped by what people build on it, for example:
 - summaries of what you did, for a resume or a status report;
 - provenance: which conversation produced a commit or pull request, and why.
 
-## 5. Observability
+## 5. Observability and debugging
 
 Mash's history is live. Its normalized events can be hooked into and forwarded
 to other systems, such as OpenTelemetry collectors, webhooks or local
 commands.
+
+The same history explains agent work after the fact: where an agent went wrong
+while working on a project, and why. Mash sees what off-the-shelf agents
+actually did, across sessions, machines and agents, with no instrumentation:
+a task's trajectory with its failing tool calls, retries, corrections and
+reverts; the first point where things went wrong; loops and thrashing; claims
+that the tool output contradicts; and what the detour cost. It compares agents
+and approaches, never people.
 
 ## 6. Trust and privacy
 
