@@ -9,7 +9,9 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 mod session;
+mod watch;
 pub use session::Reach;
+pub use watch::history_changed;
 
 pub struct Discovery {
     pub sources: Vec<HistorySource>,
@@ -18,37 +20,43 @@ pub struct Discovery {
 
 /// Provider-specific physical dependencies belong beside source discovery.
 pub fn watch_roots(options: &IndexOptions) -> Vec<PathBuf> {
+    options
+        .providers
+        .iter()
+        .flat_map(|(&provider, paths)| watch_roots_for(provider, paths))
+        .collect()
+}
+
+pub fn watch_roots_for(provider: Provider, paths: &[PathBuf]) -> Vec<PathBuf> {
     let mut roots = Vec::new();
-    for (&provider, paths) in &options.providers {
-        for path in paths {
-            if provider == Provider::Codex
-                && path
-                    .file_name()
-                    .is_some_and(|name| name == "thread_history_1.sqlite")
-            {
-                roots.push(path.with_file_name("state_5.sqlite"));
-            }
-            if provider == Provider::Copilot
-                && path.file_name().is_some_and(|name| name == "state.vscdb")
-                && let Some(parent) = path.parent()
-            {
-                roots.push(parent.into());
-            }
-            if provider == Provider::Copilot {
-                let global = if path.file_name().is_some_and(|name| name == "state.vscdb") {
-                    path.parent()
-                } else {
-                    Some(path.as_path())
-                };
-                if let Some(global) =
-                    global.filter(|p| p.file_name().is_some_and(|n| n == "globalStorage"))
-                    && let Some(user) = global.parent()
-                {
-                    roots.push(user.join("workspaceStorage/no-workspace/chatSessions"));
-                }
-            }
-            roots.push(path.clone());
+    for path in paths {
+        if provider == Provider::Codex
+            && path
+                .file_name()
+                .is_some_and(|name| name == "thread_history_1.sqlite")
+        {
+            roots.push(path.with_file_name("state_5.sqlite"));
         }
+        if provider == Provider::Copilot
+            && path.file_name().is_some_and(|name| name == "state.vscdb")
+            && let Some(parent) = path.parent()
+        {
+            roots.push(parent.into());
+        }
+        if provider == Provider::Copilot {
+            let global = if path.file_name().is_some_and(|name| name == "state.vscdb") {
+                path.parent()
+            } else {
+                Some(path.as_path())
+            };
+            if let Some(global) =
+                global.filter(|p| p.file_name().is_some_and(|n| n == "globalStorage"))
+                && let Some(user) = global.parent()
+            {
+                roots.push(user.join("workspaceStorage/no-workspace/chatSessions"));
+            }
+        }
+        roots.push(path.clone());
     }
     roots
 }

@@ -147,7 +147,9 @@ fn resolve_index_options(
     })
 }
 
-pub(crate) fn watch_targets(request: &Request) -> Result<crate::watch::Targets, AppError> {
+pub(crate) fn watch_targets(
+    request: &Request,
+) -> Result<(crate::watch::Targets, Vec<crate::watch::connectors::Spec>), AppError> {
     let configuration = config::load(request.paths.config.as_deref())?;
     let Operation::Index(IndexRequest {
         provider,
@@ -158,14 +160,25 @@ pub(crate) fn watch_targets(request: &Request) -> Result<crate::watch::Targets, 
     else {
         return Err(AppError::usage("watch requires an index request"));
     };
-    let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
+    let mut options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
+    let mut planned = Vec::new();
+    for connector in mash_protocol::connectors::manifest::bundled()? {
+        if let Ok(provider) = connector.id.parse::<Provider>()
+            && let Some(roots) = options.providers.remove(&provider)
+        {
+            planned.push(crate::watch::connectors::Spec { connector, roots });
+        }
+    }
     let mut roots = history::watch_roots(&options);
     roots.sort();
     roots.dedup();
-    Ok(crate::watch::Targets {
-        roots,
-        files: vec![configuration.path],
-    })
+    Ok((
+        crate::watch::Targets {
+            roots,
+            files: vec![configuration.path],
+        },
+        planned,
+    ))
 }
 
 #[cfg(test)]

@@ -112,6 +112,24 @@ impl Process {
         self.watch
     }
 
+    pub async fn subscribe(&mut self) -> Result<(), AppError> {
+        self.send(&Request::Watch { enabled: true }).await?;
+        match self.receive().await? {
+            Event::Watching {} => Ok(()),
+            Event::Failed { reason, .. } => Err(failed(reason)),
+            _ => Err(protocol_error()),
+        }
+    }
+
+    pub async fn wait_for_change(&mut self) -> Result<bool, AppError> {
+        self.send(&Request::WaitForChange {}).await?;
+        match self.receive().await? {
+            Event::Change { changed } => Ok(changed),
+            Event::Failed { reason, .. } => Err(failed(reason)),
+            _ => Err(protocol_error()),
+        }
+    }
+
     pub async fn scan(
         &mut self,
         sessions: Option<BTreeSet<String>>,

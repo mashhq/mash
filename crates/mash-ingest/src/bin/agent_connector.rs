@@ -15,6 +15,8 @@ use std::{
 
 const BATCH_ROWS: usize = 32;
 const BATCH_TEXT_BYTES: usize = 256 * 1024;
+#[path = "agent_connector/watch.rs"]
+mod watch;
 
 fn main() -> ExitCode {
     let mut args = std::env::args_os().skip(1);
@@ -60,18 +62,20 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
     }
     reply.send(&Event::Hello {
         version: connector::VERSION,
-        watch: false,
+        watch: true,
     })?;
     reply.flush()?;
 
     let mut roots = None;
     let mut sources = BTreeMap::new();
+    let mut watcher = None;
     while let Some(request) = connector::receive(&mut input)? {
         match request {
             Request::Configure {
                 roots: configured,
                 authoritative,
             } => {
+                watcher = None;
                 roots = Some((configured, authoritative));
                 sources.clear();
                 reply.send(&Event::Configured {})?;
@@ -103,8 +107,32 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
                     &mut reply,
                 )?;
             }
+            Request::Watch { enabled } => {
+                let result = if enabled {
+                    roots.as_ref().map_or_else(
+                        || Err(io::Error::other("configure roots before watching")),
+                        |(roots, _)| watch::Subscription::start(provider, roots).map(Some),
+                    )
+                } else {
+                    Ok(None)
+                };
+                match result {
+                    Ok(subscription) => {
+                        watcher = subscription;
+                        reply.send(&Event::Watching {})?;
+                    }
+                    Err(_) => reply.failed(None, Failure::InvalidConfiguration)?,
+                }
+            }
+            Request::WaitForChange {} => match watcher.as_mut() {
+                Some(subscription) => match subscription.wait() {
+                    Ok(changed) => reply.send(&Event::Change { changed })?,
+                    Err(_) => reply.failed(None, Failure::ReadFailed)?,
+                },
+                None => reply.failed(None, Failure::InvalidConfiguration)?,
+            },
             Request::Stop {} => break,
-            _ => reply.failed(None, Failure::InvalidConfiguration)?,
+            Request::Hello { .. } => reply.failed(None, Failure::InvalidConfiguration)?,
         }
         reply.flush()?;
     }
