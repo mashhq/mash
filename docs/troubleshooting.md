@@ -155,6 +155,24 @@ without containers, which of its programs keeps exiting.
 
 ## The service is slow
 
+Run the slow SQL query again with `MASH_TRACE=1` to capture its request
+timing. This example checks the path to the history database and returns
+one zero count.
+
+```sh
+MASH_TRACE=1 mash query --sql 'SELECT count(*) AS ready FROM chats WHERE false' 2>mash-trace.jsonl
+```
+
+Enable `MASH_TRACE=1` in the environment that starts the Mash server as well.
+For a native service, the server writes to `~/.mash/service/native/logs/server.log`.
+For Compose, read `docker compose logs mash`. Find the same `trace_id` in
+the client's `shared_http_request` and the server's `http_request` spans.
+The server's `analytics_phase` spans show how much of that request went to
+the queue, reader connection, provenance, coverage, or the result statement.
+Queue and network waits can overlap with other requests, so read the phases
+within a single trace. The trace carries timings and error kinds without the
+SQL or query results.
+
 The service's PostgreSQL keeps statistics on the statements it runs. On the
 computer that runs the service, list those that took it the most time since
 they were last reset (a `forget`, a usage clear or a restart that lost them):
@@ -187,6 +205,13 @@ its own log: `~/.mash/service/native/logs` for the native service, `docker
 compose logs postgres` for containers. The plan carries the query's text but
 not its parameters, and no per-step timing. Remove the setting when you are
 done and delete what it logged: a forget does not reach that log.
+
+For a slow search, look for `qdrant_native_query` and `qdrant_native_http`
+in the server trace. Those spans identify the query mode and separate the
+client's request and response work from the time Qdrant reports. Compare that
+time with Qdrant's optimizer activity and request histograms in its local
+[`/metrics` and `/telemetry` endpoints](https://qdrant.tech/documentation/ops-monitoring/monitoring/).
+Use the service's private connection to Qdrant.
 
 ## Nothing is indexed yet
 

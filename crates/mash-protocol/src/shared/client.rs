@@ -170,7 +170,7 @@ pub async fn response<T: serde::de::DeserializeOwned + Send + 'static>(
 }
 
 async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
-    mut request: reqwest::RequestBuilder,
+    request: reqwest::RequestBuilder,
     endpoint: Endpoint,
     admission: &'static Admission,
 ) -> Result<T, AppError> {
@@ -191,12 +191,7 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
             "interactive"
         },
     );
-    if !span.is_disabled()
-        && let Some(id) = crate::observability::http::TraceId::generate()
-    {
-        span.record("trace_id", id.as_str());
-        request = request.header(crate::observability::http::HEADER, id.as_str());
-    }
+    let request = correlate(request, &span);
     async {
         let started = std::time::Instant::now();
         let mut admitted = false;
@@ -223,6 +218,16 @@ async fn response_admitted<T: serde::de::DeserializeOwned + Send + 'static>(
     }
     .instrument(span)
     .await
+}
+
+fn correlate(request: reqwest::RequestBuilder, span: &tracing::Span) -> reqwest::RequestBuilder {
+    if !span.is_disabled()
+        && let Some(id) = crate::observability::http::TraceId::generate()
+    {
+        span.record("trace_id", id.as_str());
+        return request.header(crate::observability::http::HEADER, id.as_str());
+    }
+    request
 }
 
 #[expect(

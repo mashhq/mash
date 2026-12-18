@@ -300,12 +300,23 @@ reranking. Use `MASH_TRACE=1 mash mcp` for repeated requests or
 `MASH_TRACE=1 mash-server --server-config server.toml` on the shared server.
 Spans describe inclusive lifetimes, not CPU time; nested and concurrent timings
 must not be added together. Request IDs are
-local to a process, paired with process IDs. With tracing enabled, each shared
-HTTP call sends an opaque `x-mash-trace-id`; its `shared_http_request` client
+local to a process, paired with process IDs. With tracing enabled, shared
+search and ordinary HTTP calls as well as Insights SQL and builder queries
+send an opaque `x-mash-trace-id`. The `shared_http_request` client
 span and the server's `http_request` span record the same `trace_id`. Enable
 tracing on both processes and match that field to correlate status and timing.
 The server replaces missing, malformed or duplicate IDs with a fresh local ID;
 client tracing disabled sends no correlation header.
+
+For analytical queries, the server's `analytics_phase` spans report `phase`,
+`elapsed_ms`, `outcome`, and a typed `error_kind` when available. Start with
+`queue`, `session`, `prepare`, `provenance`, `coverage`, `warnings`, `result`,
+and `cleanup`. The `session` span includes `reader_acquire` and `authorize`.
+`result` measures the result fetch and bounded conversion of rows, and the
+builder adds a `builder_compile` span. An enclosing request can time out while
+its active child phase closes as cancelled. PostgreSQL statement statistics and
+diagnostic plan logs are a separate, owner-only source of evidence. See [the
+troubleshooting guide](../troubleshooting.md#the-service-is-slow).
 
 For async task and resource inspection, build with `--features console` and
 `RUSTFLAGS='--cfg tokio_unstable'`, then run that binary with `MASH_CONSOLE=1`.

@@ -2,7 +2,8 @@
 use super::{Endpoint, SharedConfig, request};
 use crate::{AppError, analytics};
 use serde::de::DeserializeOwned;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tracing::Instrument;
 
 /// Short requests answered by the service itself: queries, revisions and the
 /// schema.
@@ -63,10 +64,10 @@ pub async fn query(
     config: &SharedConfig,
     input: &analytics::Query,
 ) -> Result<analytics::ResultSet, AppError> {
-    receive(
+    receive_query(
         request(config, reqwest::Method::POST, Endpoint::AnalyticsQuery)?.json(input),
+        Endpoint::AnalyticsQuery,
         16_000_000,
-        &CAPACITY,
     )
     .await
 }
@@ -179,17 +180,42 @@ pub async fn builder_query(
     config: &SharedConfig,
     input: &analytics::builder::Request,
 ) -> Result<analytics::BuilderResponse, AppError> {
-    receive(
+    receive_query(
         request(
             config,
             reqwest::Method::POST,
             Endpoint::AnalyticsBuilderQuery,
         )?
         .json(input),
+        Endpoint::AnalyticsBuilderQuery,
         input.limits.max_bytes.min(16_000_000) as usize,
-        &CAPACITY,
     )
     .await
+}
+
+async fn receive_query<T: DeserializeOwned + Send + 'static>(
+    request: reqwest::RequestBuilder,
+    endpoint: Endpoint,
+    maximum: usize,
+) -> Result<T, AppError> {
+    let span = tracing::info_span!(
+        "shared_http_request",
+        endpoint = endpoint.route(),
+        admission = "analytics",
+        trace_id = tracing::field::Empty,
+        elapsed_ms = tracing::field::Empty,
+        queue_ms = tracing::field::Empty,
+        status = tracing::field::Empty,
+        outcome = tracing::field::Empty,
+    );
+    let started = Instant::now();
+    let request = super::correlate(request, &span);
+    let result = receive(request, maximum, &CAPACITY)
+        .instrument(span.clone())
+        .await;
+    span.record("elapsed_ms", crate::progress::milliseconds(started));
+    span.record("outcome", if result.is_ok() { "success" } else { "error" });
+    result
 }
 
 async fn receive<T: DeserializeOwned + Send + 'static>(
@@ -198,16 +224,19 @@ async fn receive<T: DeserializeOwned + Send + 'static>(
     capacity: &'static tokio::sync::Semaphore,
 ) -> Result<T, AppError> {
     tokio::time::timeout(Duration::from_secs(125), async {
+        let queued = Instant::now();
         let permit = capacity
             .acquire()
             .await
             .map_err(|_| AppError::shared("analytics transport is closed"))?;
+        tracing::Span::current().record("queue_ms", crate::progress::milliseconds(queued));
         let mut response = request
             .send()
             .await
             .map_err(|_| AppError::shared("Mash analytics service is unavailable"))?;
         super::window::check(&response)?;
         let status = response.status();
+        tracing::Span::current().record("status", status.as_u16());
         if status == reqwest::StatusCode::UNAUTHORIZED {
             return Err(super::revocation::unauthorized(response).await);
         }
@@ -229,10 +258,12 @@ async fn receive<T: DeserializeOwned + Send + 'static>(
             }
             bytes.extend_from_slice(&chunk);
         }
+        let span = tracing::info_span!("analytics_http_decode", bytes = bytes.len());
         crate::blocking(move || {
             let _permit = permit;
             decode(&bytes, status)
         })
+        .instrument(span)
         .await
     })
     .await
@@ -274,6 +305,63 @@ fn decode<T: DeserializeOwned>(bytes: &[u8], status: reqwest::StatusCode) -> Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn analytics_sql_trace_correlates_without_logging_payloads() {
+        use axum::{Json, Router, extract::State, http::HeaderMap, routing::post};
+        use std::sync::{Arc, Mutex};
+        use tracing::instrument::WithSubscriber;
+
+        type Requests = Arc<Mutex<Vec<Option<String>>>>;
+        let requests = Requests::default();
+        let route = post(
+            |State(requests): State<Requests>, headers: HeaderMap| async move {
+                let trace_id = headers
+                    .get(crate::observability::http::HEADER)
+                    .map(|value| value.to_str().unwrap().to_owned());
+                requests.lock().unwrap().push(trace_id);
+                Json("analytics-response-canary")
+            },
+        );
+        let app = Router::new()
+            .route("/query", route)
+            .with_state(requests.clone());
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/query", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let client = reqwest::Client::builder().no_proxy().build().unwrap();
+        let request = || client.post(&url).body("analytics-sql-canary");
+        let (trace, dispatcher) = crate::observability::test_support::capture();
+        let result = receive_query::<String>(request(), Endpoint::AnalyticsQuery, 1024)
+            .with_subscriber(dispatcher)
+            .await
+            .unwrap();
+        assert_eq!(result, "analytics-response-canary");
+        receive_query::<String>(request(), Endpoint::AnalyticsQuery, 1024)
+            .with_subscriber(tracing::subscriber::NoSubscriber::default())
+            .await
+            .unwrap();
+        server.abort();
+        let requests = requests.lock().unwrap();
+        let trace_id = requests[0].as_deref().unwrap();
+        assert!(crate::observability::http::TraceId::parse(trace_id.as_bytes()).is_some());
+        assert_eq!(requests[1], None);
+        let output = String::from_utf8(trace.lock().unwrap().clone()).unwrap();
+        let event = output
+            .lines()
+            .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+            .find(|event| {
+                event["fields"]["message"] == "close"
+                    && event["span"]["name"] == "shared_http_request"
+            })
+            .unwrap();
+        assert_eq!(event["span"]["trace_id"], trace_id);
+        assert_eq!(event["span"]["status"], 200);
+        assert!(event["span"]["queue_ms"].as_u64().is_some());
+        assert!(output.contains("analytics_http_decode"));
+        assert!(!output.contains("canary"));
+        assert!(!output.contains(&url));
+    }
 
     #[test]
     fn analytics_transport_preserves_bounded_validation_guidance() {
