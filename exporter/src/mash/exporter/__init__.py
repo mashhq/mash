@@ -5,6 +5,7 @@ Mash Insights or any of Insights' numerical dependencies.
 """
 
 from .attachments import Attachment
+from .connector import Source, serve
 from .inbox import Inbox
 from .models import Chat, InvalidChat, Message, ToolCall, ToolResult, derive_id
 from .provenance import ChatOrigin, Participant
@@ -20,7 +21,9 @@ __all__ = [
     "Participant",
     "Problem",
     "Status",
+    "Source",
     "ToolCall",
     "ToolResult",
     "derive_id",
+    "serve",
 ]

@@ -6,6 +6,10 @@ description = "Mash's provider-independent chat model and the native agent-histo
 license = "MIT OR Apache-2.0"
 publish = false
 
+[[bin]]
+name = "mash-agent-connector"
+path = "src/bin/agent_connector.rs"
+
 [features]
 # Fixtures and hooks the tests of other workspace crates need.
 test-support = []

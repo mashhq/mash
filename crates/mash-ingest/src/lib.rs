@@ -21,6 +21,7 @@ pub mod antigravity;
 pub mod certificate;
 pub mod claude;
 pub mod codex_store;
+pub mod connector;
 pub mod copilot;
 pub mod cursor;
 pub mod dialogue;

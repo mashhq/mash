@@ -28,6 +28,7 @@ use mash_storage::{
 pub const POSTGRES_SCHEMA: i64 = 59;
 
 pub mod analytics;
+pub mod connectors;
 pub mod delivery;
 pub mod insights;
 pub mod openapi;

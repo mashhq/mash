@@ -17,12 +17,12 @@ cites the messages it rests on and follows you into new sessions. This covers
 carrying context from one agent or machine to the next, recalling what you
 solved before, and not repeating decisions and corrections to your agents.
 
-Every source arrives through one connector framework, the built-in agent
-readers included: each connector runs in its own supervised process (so one
-faulty connector cannot take down the others or Mash), speaks one batched
-protocol, can be installed, updated and restarted without a Mash release, and
-can be written in a familiar language with its own ecosystem. Mash keeps the
-hard parts in the host: checkpoints, diffing, uploads, masking and `forget`.
+Every source arrives through one connector framework. Mash ships six agent
+connectors by default and discovers them from their manifests, the same way it
+discovers connectors people install. Each connector runs in its own supervised
+process, speaks one batched protocol, and can be installed, updated and restarted
+without a Mash release. Connector authors can use their language's ecosystem.
+Mash owns checkpoints, diffing, uploads, masking and `forget`.
 Connectors can be viewed and managed from the dashboard: their health, what
 they last read, their errors, and installing, updating, enabling, disabling
 or restarting them, behind the same sign-in and origin rules as other

@@ -23,6 +23,13 @@ pub struct Reading {
     pub base: Option<SourceBase>,
 }
 
+pub(super) struct Snapshot {
+    pub source: Source,
+    pub metadata: ingestion::Chat,
+    pub lineage: mash_ingest::claude::Lineage,
+    pub messages: mash_ingest::messages::Messages,
+}
+
 pub fn enqueue(
     queue: &mut Queue,
     scan: String,
@@ -31,33 +38,36 @@ pub fn enqueue(
     stamp: Stamp,
     reading: Reading,
 ) -> Result<(), AppError> {
-    let source = Source::from_native(chat.provider, &chat.source);
-    let mut metadata = ingestion::Chat::from_parsed(&chat)?;
-    if let Some(delivery) = &mut metadata.delivery {
-        delivery.map_strings(|text| reading.policy.text(&redaction::private(text)));
-    }
-    for text in [
-        &mut metadata.title,
-        &mut metadata.project,
-        &mut metadata.repository,
-    ]
-    .into_iter()
-    .chain(
-        metadata
-            .subagent
-            .iter_mut()
-            .flat_map(|subagent| [&mut subagent.label, &mut subagent.role]),
-    )
-    .flatten()
-    {
-        *text = reading.policy.text(&redaction::private(text));
-    }
-    let eligible = base::eligible(chat.provider);
+    let snapshot = Snapshot {
+        source: Source::from_native(chat.provider, &chat.source),
+        metadata: ingestion::Chat::from_parsed(&chat)?,
+        lineage: chat.claude_lineage.unwrap_or_default(),
+        messages: chat.messages,
+    };
+    enqueue_snapshot(queue, scan, attempt, snapshot, stamp, reading)
+}
+
+pub(super) fn enqueue_snapshot(
+    queue: &mut Queue,
+    scan: String,
+    attempt: String,
+    snapshot: Snapshot,
+    stamp: Stamp,
+    reading: Reading,
+) -> Result<(), AppError> {
+    let Snapshot {
+        source,
+        mut metadata,
+        lineage,
+        messages,
+    } = snapshot;
+    mask_metadata(&mut metadata, reading.policy);
+    let eligible = base::eligible(source.provider);
     // Read the prepared source once to find how much of the acknowledged
     // base it still begins with; only what follows is sent.
     let (start, tail) = match reading.base.as_ref().filter(|_| eligible) {
         Some(acknowledged) => {
-            let chain = chain(queue, &source, &chat, &attempt, &reading)?;
+            let chain = chain(queue, &source, &messages, &attempt, &reading)?;
             match acknowledged.continues(&chain) {
                 Some((messages, value)) => {
                     let position = usize::try_from(messages)
@@ -76,7 +86,6 @@ pub fn enqueue(
         }
         None => (None, Tail::new(0, &[])),
     };
-    let lineage = chat.claude_lineage.unwrap_or_default();
     // With a delta, a Claude lineage that only grew is sent as what changed.
     let mut start = start;
     let sent = match (
@@ -110,7 +119,7 @@ pub fn enqueue(
         header: Some(header),
         attempt,
         lineage: sent.into_iter(),
-        rows: chat.messages.into_rows()?,
+        rows: messages.into_rows()?,
         skip,
         attachments: reading.attachments,
         policy: reading.policy,
@@ -136,21 +145,38 @@ pub fn enqueue(
     )
 }
 
+fn mask_metadata(chat: &mut ingestion::Chat, policy: redaction::Policy) {
+    if let Some(delivery) = &mut chat.delivery {
+        delivery.map_strings(|text| policy.text(&redaction::private(text)));
+    }
+    for text in [&mut chat.title, &mut chat.project, &mut chat.repository]
+        .into_iter()
+        .chain(
+            chat.subagent
+                .iter_mut()
+                .flat_map(|subagent| [&mut subagent.label, &mut subagent.role]),
+        )
+        .flatten()
+    {
+        *text = policy.text(&redaction::private(text));
+    }
+}
+
 /// The chain value after each message of the source as it would be sent.
 /// A message as last sent is reused from `prepared` when it was read the
 /// same; the digests of this read are kept for the next.
 fn chain(
     queue: &Queue,
     source: &Source,
-    chat: &Chat,
+    messages: &mash_ingest::messages::Messages,
     attempt: &str,
     reading: &Reading,
 ) -> Result<Vec<Chain>, AppError> {
     let prepared = queue.prepared(source, &reading.recipe);
-    let mut chain = Vec::with_capacity(chat.messages.len());
-    let mut digests = Vec::with_capacity(chat.messages.len());
+    let mut chain = Vec::with_capacity(messages.len());
+    let mut digests = Vec::with_capacity(messages.len());
     let mut last = Chain::start();
-    for (position, message) in chat.messages.rows()?.enumerate() {
+    for (position, message) in messages.rows()?.enumerate() {
         let mut message = message?.into_owned();
         let read = super::reading::read_digest(&message)?;
         let sent = if let Some(sent) = prepared.sent(position, &message) {

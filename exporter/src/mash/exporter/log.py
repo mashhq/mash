@@ -1,43 +1,19 @@
 """Append-only histories with a complete-prefix marker after each addition."""
 
-import json
 import os
 from pathlib import Path
 from types import TracebackType
-from typing import BinaryIO, cast
+from typing import BinaryIO
 
 from . import files
-from .codec import Sequence, encode
+from .codec import Sequence, decode_object, encode
 from .models import JSON, Message, ToolCall, ToolResult
 from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat
 
 
-def _object(pairs: list[tuple[str, JSON]]) -> dict[str, JSON]:
-    result: dict[str, JSON] = {}
-    for key, value in pairs:
-        if key in result:
-            raise InvalidChat(f"duplicate JSON field: {key}")
-        result[key] = value
-    return result
-
-
-def _constant(value: str) -> JSON:
-    raise InvalidChat(f"non-finite JSON value: {value}")
-
-
-def _decode(line: bytes) -> dict[str, JSON]:
-    try:
-        value = json.loads(line, object_pairs_hook=_object, parse_constant=_constant)
-    except (ValueError, UnicodeError, RecursionError) as error:
-        raise InvalidChat("existing log contains an invalid complete record") from error
-    if not isinstance(value, dict):
-        raise InvalidChat("a log record must be an object")
-    return cast(dict[str, JSON], value)
-
-
 def _recover(stream: BinaryIO, header: dict[str, JSON]) -> tuple[int, Sequence]:
     """Find the last committed prefix without accepting an uncommitted suffix."""
-    if _decode(stream.readline(MAX_BYTES + 1)) != {"kind": "header", **header}:
+    if decode_object(stream.readline(MAX_BYTES + 1)) != {"kind": "header", **header}:
         raise InvalidChat("log metadata changed; replace the chat with inbox.write")
     sequence = Sequence()
     pending: list[dict[str, JSON]] = []
@@ -45,7 +21,7 @@ def _recover(stream: BinaryIO, header: dict[str, JSON]) -> tuple[int, Sequence]:
     while line := stream.readline(MAX_BYTES + 1):
         if not line.endswith(b"\n"):
             break
-        record = _decode(line)
+        record = decode_object(line)
         if record.get("kind") == "message" and set(record) == {"kind", "message"}:
             message = record["message"]
             if not isinstance(message, dict):
