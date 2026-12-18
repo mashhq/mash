@@ -5,6 +5,8 @@ use mash_protocol::insights::documents::{Definition, SavedDocument};
 mod bounds;
 mod calendar;
 mod files;
+#[cfg(test)]
+pub(in crate::insights) mod service;
 mod shape;
 mod store;
 #[cfg(test)]
