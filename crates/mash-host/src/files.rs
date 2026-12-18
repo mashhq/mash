@@ -14,6 +14,10 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("server.toml", SERVER_TOML),
     (
+        "retire-insights.yaml",
+        include_str!("../../../deployment/compose/retire-insights.yaml"),
+    ),
+    (
         "postgres-init.sh",
         include_str!("../../../deployment/compose/postgres-init.sh"),
     ),
@@ -65,23 +69,6 @@ pub(super) const NATIVE_PORTS: [&str; 3] = [
     "MASH_QDRANT_PORT",
     "MASH_QDRANT_GRPC_PORT",
 ];
-/// Where the Insights runtime of a service without containers listens once
-/// `mash insights install` installed it, and the token only it and the
-/// server hold: any local program can reach a loopback port.
-pub(super) const INSIGHTS_PORT: &str = "MASH_INSIGHTS_PORT";
-pub(super) const INSIGHTS_TOKEN: &str = "MASH_INSIGHTS_TOKEN";
-/// Whether a service in containers runs the Insights runtime: `on` or `off`.
-pub(super) const INSIGHTS: &str = "MASH_INSIGHTS";
-
-/// Whether these settings of a service in containers turn the Insights
-/// runtime on. Settings from before it could be turned off, which have a
-/// machine token and no choice, had it running and keep it; a new service
-/// starts without it.
-pub(super) fn insights_on(settings: &str) -> bool {
-    setting(settings, INSIGHTS)
-        .map_or_else(|| setting(settings, TOKEN).is_some(), |value| value == "on")
-}
-
 /// Ports nothing on this computer listens on, each different.
 fn free_ports<const N: usize>() -> Result<[u16; N], AppError> {
     let mut listeners = Vec::new();
@@ -119,25 +106,13 @@ fn settings(
         };
         let _ = writeln!(
             text,
-            "MASH_SERVER_IMAGE={}\nMASH_INSIGHTS_IMAGE={}",
+            "MASH_SERVER_IMAGE={}",
             image("mash-server", "MASH_SERVER_IMAGE"),
-            image("mash-insights", "MASH_INSIGHTS_IMAGE"),
         );
         // The Compose file pins stock PostgreSQL; only an image named in the
         // environment, for a private registry or a test, replaces it.
         if let Ok(image) = std::env::var("MASH_POSTGRES_IMAGE") {
             let _ = writeln!(text, "MASH_POSTGRES_IMAGE={image}");
-        }
-        // The runtime's container is in a Compose profile of its own, which
-        // `.env` turns on, and the server is told its address only then.
-        if insights_on(previous) {
-            let _ = writeln!(
-                text,
-                "{INSIGHTS}=on\nCOMPOSE_PROFILES={}\nMASH_INSIGHTS_URL=http://insights:8790",
-                super::containers::INSIGHTS_PROFILE
-            );
-        } else {
-            let _ = writeln!(text, "{INSIGHTS}=off");
         }
     }
     for name in SECRETS {
@@ -155,16 +130,11 @@ fn settings(
     let _ = writeln!(text, "MASH_BIND_ADDRESS={address}\nMASH_PORT={port}");
     if native {
         // Chosen free once and kept: the programs' own files name them.
-        let free = free_ports::<4>()?;
-        for (name, free) in NATIVE_PORTS.into_iter().chain([INSIGHTS_PORT]).zip(free) {
+        let free = free_ports::<3>()?;
+        for (name, free) in NATIVE_PORTS.into_iter().zip(free) {
             let port = setting(previous, name).map_or(free.to_string(), str::to_owned);
             let _ = writeln!(text, "{name}={port}");
         }
-        let token = match setting(previous, INSIGHTS_TOKEN) {
-            Some(token) => token.to_owned(),
-            None => secret()?,
-        };
-        let _ = writeln!(text, "{INSIGHTS_TOKEN}={token}");
     }
     // Settings the reader added: limits raised for a history too large for
     // the defaults, and search by meaning for a service without containers.

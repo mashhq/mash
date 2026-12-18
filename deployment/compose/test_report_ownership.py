@@ -65,14 +65,21 @@ class ReportOwnership(unittest.TestCase):
         result = fixture.install(bundle)
         self.assertEqual(result.returncode, 0, result.stderr)
         calls = fixture.log.read_text().splitlines()
-        stop = calls.index("compose --profile insights stop mash insights")
+        stop = calls.index(
+            "compose --file compose.yaml --file retire-insights.yaml --profile maintenance stop mash insights"
+        )
+        removal = calls.index(
+            "compose --file compose.yaml --file retire-insights.yaml --profile maintenance rm --force insights"
+        )
         handoff = calls.index(
             "compose --profile maintenance run --rm --no-deps insights-ownership"
         )
         up = calls.index(
-            "compose up --detach --wait --wait-timeout 900 --remove-orphans"
+            "compose up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash"
         )
         self.assertLess(stop, handoff)
+        self.assertLess(stop, removal)
+        self.assertLess(removal, handoff)
         self.assertLess(handoff, up)
         before = fixture.settings(bundle)
         fake = fixture.root / "tools/docker"

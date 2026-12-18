@@ -1,6 +1,6 @@
 //! Program installation, database preparation and bounded startup observation.
 use super::{
-    database, insights, install, launch,
+    database, install, launch,
     layout::Layout,
     release::{self, Program},
     state::{self, State},
@@ -154,37 +154,6 @@ pub(super) async fn answer(
             )));
         }
         tokio::time::sleep(POLL).await;
-    }
-}
-
-/// Build the Insights runtime again for this release, as step 4 of a start
-/// that found an earlier release's. Returns why it could not, when it could
-/// not: the service then starts without the runtime.
-pub(super) async fn rebuild_runtime(
-    host: &Host,
-    layout: &Layout,
-    display: &mut Display<std::io::Stderr>,
-    steps: u8,
-    began: Instant,
-) -> Option<String> {
-    let doing = "Rebuilding the Mash Insights runtime for this release";
-    display.note(&format!("[4/{steps}] {doing}; this takes a few minutes"));
-    display.doing(4, doing);
-    let mut progress = |what: String| display.doing(4, &format!("{doing}: {what}"));
-    let rebuilt = insights::rebuild(host, layout, &mut progress).await;
-    match rebuilt {
-        Ok(()) => {
-            display.did(4, "Rebuilt the Mash Insights runtime", began.elapsed());
-            None
-        }
-        Err(error) => {
-            display.did(
-                4,
-                "The Mash Insights runtime was not rebuilt; the service starts without it",
-                began.elapsed(),
-            );
-            Some(error.error.message)
-        }
     }
 }
 

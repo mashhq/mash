@@ -58,7 +58,7 @@ async fn native_deployment_rehearsal_real_dump_preserves_source_and_removes_clon
     std::fs::write(root.path().join(crate::SETTINGS), &settings).unwrap();
     std::fs::write(
         layout.server_config(),
-        children::server_config(&layout, &settings, false, &Search::Words, None).unwrap(),
+        children::server_config(&layout, &settings, &Search::Words, None).unwrap(),
     )
     .unwrap();
     let query = psql_arguments(

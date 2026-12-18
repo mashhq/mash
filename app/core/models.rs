@@ -150,10 +150,6 @@ pub enum Operation {
         runtime: super::host::Choice,
     },
     /// Install the Mash Insights runtime into that service, or repair or
-    /// upgrade it.
-    InsightsInstall,
-    /// Remove that runtime; saved reports stay.
-    InsightsUninstall,
     /// Stop that service; data and settings stay.
     ServiceStop,
     /// Remove what Mash created on this machine, or report that plan.
@@ -229,7 +225,6 @@ pub enum Response {
     ModelsInstall(ModelsInstallResponse),
     ServiceStart(super::host::StartResponse),
     ServiceStop(super::host::StopResponse),
-    Insights(super::host::insights::Response),
     Uninstall(super::uninstall::Response),
     ExportHistory(super::archive::Exported),
     ImportHistory(super::archive::Imported),

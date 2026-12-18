@@ -101,8 +101,8 @@ fn a_remote_worker_needs_an_https_address_and_its_token() {
 fn the_server_is_told_the_recipe_the_models_and_the_token_by_name_only() {
     let layout = Layout::new(Path::new("/home/ada/.mash/service"));
     let search = remote();
-    let text = super::super::children::server_config(&layout, SETTINGS_TEXT, false, &search, None)
-        .unwrap();
+    let text =
+        super::super::children::server_config(&layout, SETTINGS_TEXT, &search, None).unwrap();
     assert!(!text.contains("worker-secret"));
     let config: toml::Table = text.parse().unwrap();
     assert_eq!(
@@ -121,7 +121,6 @@ fn the_server_is_told_the_recipe_the_models_and_the_token_by_name_only() {
         &layout,
         SETTINGS_TEXT,
         Path::new("/opt/mash/mash-server"),
-        None,
         &search,
         &[OsString::from("--activate-views")],
         "9.9.9",

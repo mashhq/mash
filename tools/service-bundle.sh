@@ -29,7 +29,7 @@ trap 'rm -rf "$staging"' EXIT
 bundle=$staging/mash-service
 mkdir "$bundle"
 # Everything the service needs at run time, and nothing used only to build.
-for file in compose.yaml server.toml postgres-init.sh install.sh; do
+for file in compose.yaml retire-insights.yaml server.toml postgres-init.sh install.sh; do
     cp "$source/$file" "$bundle/$file"
 done
 cp "$root/crates/mash-server/src/insights/analysis/THIRD_PARTY_NOTICES.txt" "$bundle/THIRD_PARTY_NOTICES.txt"
@@ -39,7 +39,7 @@ cat > "$bundle/README.md" << README
 # Mash service $version
 
 This directory runs the Mash service with Docker Compose: the Mash server,
-PostgreSQL, Qdrant and the Insights runtime.
+PostgreSQL and Qdrant. Insights is built into the Mash server.
 
     ./install.sh --check    see whether this computer can run it
     ./install.sh            install it, or upgrade to this release

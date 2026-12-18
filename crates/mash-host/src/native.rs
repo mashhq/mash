@@ -15,7 +15,6 @@ mod cluster;
 mod database;
 mod deployment;
 mod entry;
-mod insights;
 mod install;
 mod launch;
 mod layout;
@@ -31,15 +30,13 @@ mod tests;
 mod upgrade;
 
 pub use entry::entry;
-pub(super) use insights::{install as insights_install, uninstall as insights_uninstall};
 pub use launch::ARGUMENT;
 pub(super) use layout::Layout;
-use preparation::{answer, history_database, programs, rebuild_runtime};
+use preparation::{answer, history_database, programs};
 use release::Program;
 use state::State;
 
-/// The numbered steps of a start; one more when it rebuilds the Insights
-/// runtime an earlier release installed.
+/// The numbered steps of a native start.
 const STEPS: u8 = 5;
 /// Only one start prepares the service at a time.
 fn start_lock(layout: &Layout) -> Result<mash_model::file_lock::FileLock, AppError> {
@@ -79,10 +76,7 @@ pub(super) async fn start(
         super::sizes::SERVICE_DOWNLOAD,
         super::sizes::SERVICE_DISK
     );
-    // A start is the upgrade of the whole service: a runtime an earlier
-    // release installed is built again for this one, as a step of its own.
-    let rebuild = insights::outdated(&Layout::new(&host.directory));
-    let steps = STEPS + u8::from(rebuild);
+    let steps = STEPS;
     let mut display =
         Display::with_steps(std::io::stderr(), std::io::stderr().is_terminal(), steps);
     display.doing(1, "Checking this computer");
@@ -102,21 +96,17 @@ pub(super) async fn start(
     let Prepared {
         outcome, settings, ..
     } = prepare(host, version, Some(Runtime::Native)).await?;
-    let ports = children::ports(&settings, insights::installed(&layout).is_some())?;
+    let ports = children::ports(&settings)?;
     // An owner from this release with these ports and all its programs, and
     // the annotation the node now asks for, is left running; any other is
-    // stopped first, and a new one started in
-    // its place, which also tries again a program the old one gave up on
-    // and runs the Insights runtime if that was installed meanwhile.
+    // stopped first, and a new one started in its place, which also tries
+    // again a program the old one gave up on.
     // An upgrade of the history database a stopped start left unfinished
     // is finished first, with the owner stopped.
     let current = !upgrade::pending(&layout)
         && launch::running(&layout)
-        && State::read(&layout).is_some_and(|state| {
-            state.version == version && state.ports == ports && state.failure().is_none()
-        })
-        && super::annotation::kept(&layout.server_config(), (host.annotation)().as_ref())
-        && !rebuild;
+        && State::read(&layout).is_some_and(|state| state.reusable(version, ports))
+        && super::annotation::kept(&layout.server_config(), (host.annotation)().as_ref());
     if !current {
         launch::stop(host, &layout).await?;
     }
@@ -142,11 +132,6 @@ pub(super) async fn start(
     } else {
         history_database(&database, &mut display, began).await?
     };
-    let without_runtime = if rebuild {
-        rebuild_runtime(host, &layout, &mut display, steps, began).await
-    } else {
-        None
-    };
     if current {
         display.did(steps - 1, "The service is already running", began.elapsed());
     } else {
@@ -164,11 +149,6 @@ pub(super) async fn start(
     if let Some(upgrade) = upgraded {
         eprintln!("{}", upgrade::told(&upgrade.finish(&layout, true)?));
     }
-    if let Some(why) = without_runtime {
-        eprintln!(
-            "The service runs without the Mash Insights runtime, which could not be rebuilt for this release. {why}\nRun `mash insights install` to install it again."
-        );
-    }
     if let Some(note) = launch::lingering_note(host).await {
         eprintln!("{note} Run `{}`.", launch::ENABLE_LINGERING);
     }
@@ -176,22 +156,6 @@ pub(super) async fn start(
     install::remove_others(&layout.programs());
     drop(lock);
     Ok((outcome, settings))
-}
-
-/// Stop the owner and start one again, for a change in what it runs, and
-/// wait until the server answers.
-async fn restart(
-    host: &Host,
-    layout: &Layout,
-    settings: &str,
-    again: &str,
-) -> Result<(), AppError> {
-    let earlier = State::read(layout).map(|state| state.pid);
-    launch::stop(host, layout).await?;
-    launch::start(host, layout).await?;
-    let token = setting(settings, TOKEN)
-        .ok_or_else(|| AppError::internal("the service settings hold no machine token"))?;
-    answer(host, layout, token, again, earlier).await
 }
 
 /// Stop the owner and, with it, the programs. Data and settings stay.
@@ -208,26 +172,11 @@ pub(super) async fn remove(host: &Host) -> Result<(), AppError> {
     let layout = Layout::new(&host.directory);
     launch::stop(host, &layout).await?;
     let programs = layout.programs();
-    crate::blocking(move || {
-        // The Insights runtime's environment goes with the programs it was
-        // built with; its saved reports are data and stay.
-        insights::remove_files(&layout);
-        match std::fs::remove_dir_all(programs) {
-            Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(AppError::io(error)),
-            _ => Ok(()),
-        }
+    crate::blocking(move || match std::fs::remove_dir_all(programs) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(AppError::io(error)),
+        _ => Ok(()),
     })
     .await
-}
-
-/// For `mash doctor`: what there is to say about the Insights runtime here.
-pub(super) fn insights_note(host: &Host) -> Option<(&'static str, bool)> {
-    insights::note(&Layout::new(&host.directory))
-}
-
-/// Whether no Insights runtime is installed in the service here.
-pub(super) fn insights_missing(host: &Host) -> bool {
-    insights::installed(&Layout::new(&host.directory)).is_none()
 }
 
 /// For `mash doctor`: a note about lingering and the command that turns it
