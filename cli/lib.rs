@@ -94,9 +94,10 @@ where
         let printed = String::from_utf8(counted.kept).ok();
         recording.finish(&result, Some(counted.bytes), printed, &trace);
     }
-    // Rows queued by this command, or by the MCP or dashboard server that is
-    // now stopping, are written before the process exits.
-    usage::flush(std::time::Duration::from_secs(1));
+    // Let queued writes finish before process exit, including SQLite's
+    // two-second lock wait and first-use schema creation. Recording remains
+    // best effort: a stalled or failed writer must not fail the command.
+    usage::flush(std::time::Duration::from_secs(5));
     code
 }
 

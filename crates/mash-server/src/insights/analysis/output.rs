@@ -73,6 +73,10 @@ pub(in crate::insights) fn bounded(
                     self.interrupted = Some(super::topics::Error::Budget);
                     return Err(io::Error::other("analysis allocation refused"));
                 }
+                if let Err(error) = self.work.allocation(self.bytes.capacity()) {
+                    self.interrupted = Some(error);
+                    return Err(io::Error::other("analysis allocation refused"));
+                }
             }
             self.bytes.extend_from_slice(bytes);
             Ok(bytes.len())

@@ -17,6 +17,23 @@ cites the messages it rests on and follows you into new sessions. This covers
 carrying context from one agent or machine to the next, recalling what you
 solved before, and not repeating decisions and corrections to your agents.
 
+Every source arrives through one connector framework, the built-in agent
+readers included: each connector runs in its own supervised process (so one
+faulty connector cannot take down the others or Mash), speaks one batched
+protocol, can be installed, updated and restarted without a Mash release, and
+can be written in a familiar language with its own ecosystem. Mash keeps the
+hard parts in the host: checkpoints, diffing, uploads, masking and `forget`.
+Connectors can be viewed and managed from the dashboard: their health, what
+they last read, their errors, and installing, updating, enabling, disabling
+or restarting them, behind the same sign-in and origin rules as other
+dashboard changes.
+
+Attachments are part of that history and easy to find: the images, PDFs and
+files shared in chats can be browsed in one place in the dashboard, previewed
+where possible, and opened in the chat they came from. Their contents, such as
+the text inside a PDF, become searchable too, extracted on the person's own
+service and masked like dialogue.
+
 ## 2. Understanding how you and your team use agents
 
 Analytics and BI over agent history, so you can see how you and your team work
@@ -42,11 +59,22 @@ Mash is shaped by what people build on it, for example:
 - summaries of what you did, for a resume or a status report;
 - provenance: which conversation produced a commit or pull request, and why.
 
-## 5. Observability
+## 5. Observability and debugging
 
 Mash's history is live. Its normalized events can be hooked into and forwarded
-to other systems, such as OpenTelemetry collectors, webhooks or local
-commands.
+to other systems: as telemetry over OTLP to OpenTelemetry collectors, Datadog,
+Elastic APM and similar backends; as documents to search engines such as
+Elasticsearch or OpenSearch; or to webhooks and local commands. Forwarding is
+opt-in and metadata-only unless message text is explicitly enabled, masked,
+with the plain statement that `forget` cannot recall what was already sent.
+
+The same history explains agent work after the fact: where an agent went wrong
+while working on a project, and why. Mash sees what off-the-shelf agents
+actually did, across sessions, machines and agents, with no instrumentation:
+a task's trajectory with its failing tool calls, retries, corrections and
+reverts; the first point where things went wrong; loops and thrashing; claims
+that the tool output contradicts; and what the detour cost. It compares agents
+and approaches, never people.
 
 ## 6. Trust and privacy
 

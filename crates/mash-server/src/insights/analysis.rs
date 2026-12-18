@@ -1,4 +1,6 @@
 //! Canonical preparation under one admitted request.
+#[cfg(test)]
+mod admission_tests;
 mod category;
 mod native_topics;
 pub(in crate::insights) mod output;

@@ -571,12 +571,8 @@ annotation-builder evaluation tools; they do not certify dialogue maintenance.
 
 ## Insights chart operation
 
-`POST /v1/analytics/runtime` handles `operation: "chart"` in Rust without an
-installed Python runtime, on the same route for current and previous clients.
-`analysis` requests with `action: "prepare"` also execute in Rust (below).
-The three reflection reads/writes execute in Rust as described below too.
-Other operations still forward their original bytes once to the configured
-runtime, with the authenticated group's saved-report directory name.
+`POST /v1/analytics/runtime` handles chart validation, analysis, reflections and
+reports in the service on the same route for current and previous clients.
 Authentication and a shared two-request admission limit precede the bounded
 257 MiB body read. A cancelled or timed-out Rust worker keeps its place until
 the blocking work actually finishes.
@@ -592,16 +588,15 @@ envelope's `limits.max_bytes`; metadata alone exceeding that budget returns
 `result_too_large`. Historical chart `max_rows` remains accepted but ignored.
 Malformed request models return `invalid_request`; refused chart predicates
 return `invalid_chart`. These are analytical JSON failures, distinct from
-transport/authentication failures or a missing runtime for other operations.
+transport or authentication failures.
 
 ## Insights preparation
 
-The same runtime route accepts Prepare with `request` and optional `nodes`,
+The same route accepts Preview or Prepare with `request` and optional `nodes`,
 without an uploaded `dataset`. It reads canonical data once through the same
 group authorization, masking, client-capability fitting and usage recording as
-`/v1/analytics/source`. Explicit application Prepare requests use this shape;
-an explicitly configured local executable and internal embedding preparation
-retain the earlier dataset envelope during the numerical migration.
+`/v1/analytics/source`. Explicit application Prepare requests use this shape.
+Preview returns the same coverage and provenance without the prepared text.
 
 Current and previous clients' dataset envelopes remain accepted. The upload is
 reduced to bounded selectors and a digest, then discarded. The service compares
@@ -623,9 +618,14 @@ and provenance are never refitted or renamed.
 An `on_open` GET of a retired definition reads it without fitting or rewriting
 its refresh setting; explicit refresh remains refused. Definitions still store
 no materialized result, so this does not restore a historical disk cache.
-Semantic topics and other numerical operations continue forwarding during the migration. New topic
-requests must be wired to the shared hierarchy before this transitional
-retirement slice is deployed; it does not invent a replacement wire default.
+Supplied categories run with or without semantic focus. They join embeddings
+to canonical unit and guidance fingerprints, retain original source provenance
+and focus exclusions, and keep stable `category:{id}` signatures. Their
+provenance records the actual embedding recipe, model and device. Preparation
+accounts for the live embedding batch before admitting canonical work.
+Stored hierarchy reads use `/v1/analytics/topics`. The service refuses retired
+discovery and cluster fits explicitly, and other supported Insights operations
+run in the authenticated server.
 
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse
@@ -680,13 +680,11 @@ writeups remain eligible for the released current/stale judgment, and disposing
 of facts never discards paid scores.
 
 After a canonical chat or memory forget commits, the server cleans the native
-group's reflection files even without a Python runtime. It removes every facts
+group's reflection files. It removes every facts
 copy, affected writeups and temporary files, and trims affected chat scores while
 retaining unrelated paid work. Admission and file work together have a 15-second
 deadline. Cleanup failure is logged without reversing the canonical forget;
-canonical identities still prevent stale facts from being reused. During the
-transition the configured Python runtime also receives its existing cleanup
-request, since a custom runtime may keep copies separately.
+canonical identities still prevent stale facts from being reused.
 
 ## Usage log
 
@@ -705,8 +703,8 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
 table to add next. Runtime requests are not themselves history reads. Rust
-Prepare and lexical Topics' canonical source reads are recorded as
-`analytics_source`; chart checks and forwarded numerical requests add no
+Preview, Prepare and supplied-category canonical source reads are recorded as
+`analytics_source`. A chart check reads its supplied rows and adds no
 history-read event. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
@@ -1079,7 +1077,7 @@ source-qualified turn/message evidence, canonical revision, generation,
 recipe, current/stale/missing state and actual selected coverage. It does not
 extend any legacy strict analysis-result model. The same typed application
 request serves the dashboard and MCP `stored_topics` action without invoking
-the numerical runtime. The live authorization roster is fenced during the
+the report analysis route. The live authorization roster is fenced during the
 bounded canonical read. Reads have a 30-second deadline and 16-MiB response
 bound; filtering never rebuilds or spends on model work.
 An incompatible stored recipe exposes its certificate and coverage state,

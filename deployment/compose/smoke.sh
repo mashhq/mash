@@ -82,8 +82,7 @@ assert result["truncated"] is False
 PY
 }
 check_query
-# The server's own Insights runtime draws a chart of a query's result and
-# keeps saved reports, both for a client that has no Python of its own.
+# The server validates a chart hint for a query's result and keeps saved reports.
 runtime() {
     "${compose[@]}" exec -T --env "MASH_PROTOCOL=$protocol" mash sh -ec '
         curl --fail --silent --max-time 120 \

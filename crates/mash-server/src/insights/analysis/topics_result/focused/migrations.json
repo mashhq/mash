@@ -1,0 +1,314 @@
+[
+  {
+    "case": "nmf-keep-all",
+    "topic": 1,
+    "python_representatives": [
+      {
+        "source_id": "source-1",
+        "chat_id": "chat-7",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-6",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-8",
+        "turn_id": null
+      }
+    ],
+    "native_representatives": [
+      {
+        "chat_id": "chat-7",
+        "source_id": "source-1",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-8",
+        "source_id": "source-0",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-6",
+        "source_id": "source-0",
+        "turn_id": null
+      }
+    ],
+    "python_terms": [
+      "jazz",
+      "music",
+      "piano",
+      "concert",
+      "melody",
+      "music piano",
+      "song",
+      "rhythm",
+      "jazz music",
+      "melody song",
+      "piano melody",
+      "song concert",
+      "concert song",
+      "instrument",
+      "jazz piano",
+      "jazz rhythm",
+      "melody instrument",
+      "music rhythm",
+      "piano jazz",
+      "piano music",
+      "rhythm concert",
+      "rhythm melody",
+      "database",
+      "query",
+      "table"
+    ],
+    "native_terms": [
+      "jazz",
+      "music",
+      "piano",
+      "concert",
+      "melody",
+      "music piano",
+      "song",
+      "rhythm",
+      "jazz music",
+      "melody song",
+      "piano melody",
+      "song concert",
+      "concert song",
+      "instrument",
+      "jazz piano",
+      "jazz rhythm",
+      "melody instrument",
+      "music rhythm",
+      "piano jazz",
+      "piano music",
+      "rhythm concert",
+      "rhythm melody",
+      "database",
+      "query",
+      "table"
+    ],
+    "evidence_rows": [
+      6,
+      8
+    ],
+    "evidence_column": 1,
+    "native_evidence_bits": [
+      4604662614669629637,
+      4604662614669629638
+    ],
+    "python_evidence_bits": [
+      4604662614669629638,
+      4604662614669629638
+    ],
+    "reason": "Existing mash-rust-topic-v1 numerical namespace: one-ULP symmetric NMF evidence/component ordering. No membership/qualification/signature/label/source change. Original Python result retained."
+  },
+  {
+    "case": "nmf-keep-some",
+    "topic": 0,
+    "python_representatives": [
+      {
+        "source_id": "source-1",
+        "chat_id": "chat-1",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-0",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-2",
+        "turn_id": null
+      }
+    ],
+    "native_representatives": [
+      {
+        "chat_id": "chat-0",
+        "source_id": "source-0",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-1",
+        "source_id": "source-1",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-2",
+        "source_id": "source-0",
+        "turn_id": null
+      }
+    ],
+    "python_terms": [
+      "fruit",
+      "harvest",
+      "orchard",
+      "apple",
+      "harvest tree",
+      "tree",
+      "fruit orchard",
+      "picking",
+      "apple fruit",
+      "growing",
+      "orchard harvest",
+      "tree growing",
+      "apple orchard",
+      "fruit picking",
+      "orchard fruit",
+      "picking harvest",
+      "citrus",
+      "citrus harvest",
+      "harvest picking",
+      "orange",
+      "orange fruit",
+      "orchard citrus"
+    ],
+    "native_terms": [
+      "fruit",
+      "harvest",
+      "orchard",
+      "apple",
+      "harvest tree",
+      "tree",
+      "fruit orchard",
+      "picking",
+      "apple orchard",
+      "fruit picking",
+      "orchard fruit",
+      "picking harvest",
+      "apple fruit",
+      "growing",
+      "orchard harvest",
+      "tree growing",
+      "citrus",
+      "citrus harvest",
+      "harvest picking",
+      "orange",
+      "orange fruit",
+      "orchard citrus"
+    ],
+    "evidence_rows": [
+      0,
+      1
+    ],
+    "evidence_column": 0,
+    "native_evidence_bits": [
+      4605242701099334626,
+      4605242701099334625
+    ],
+    "python_evidence_bits": [
+      4605242701099334626,
+      4605242701099334627
+    ],
+    "reason": "Existing mash-rust-topic-v1 numerical namespace: one-ULP symmetric NMF evidence/component ordering. No membership/qualification/signature/label/source change. Original Python result retained."
+  },
+  {
+    "case": "nmf-threshold-equality",
+    "topic": 1,
+    "python_representatives": [
+      {
+        "source_id": "source-1",
+        "chat_id": "chat-7",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-6",
+        "turn_id": null
+      },
+      {
+        "source_id": "source-0",
+        "chat_id": "chat-8",
+        "turn_id": null
+      }
+    ],
+    "native_representatives": [
+      {
+        "chat_id": "chat-7",
+        "source_id": "source-1",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-8",
+        "source_id": "source-0",
+        "turn_id": null
+      },
+      {
+        "chat_id": "chat-6",
+        "source_id": "source-0",
+        "turn_id": null
+      }
+    ],
+    "python_terms": [
+      "jazz",
+      "music",
+      "piano",
+      "concert",
+      "melody",
+      "music piano",
+      "song",
+      "rhythm",
+      "jazz music",
+      "melody song",
+      "piano melody",
+      "song concert",
+      "concert song",
+      "instrument",
+      "jazz piano",
+      "jazz rhythm",
+      "melody instrument",
+      "music rhythm",
+      "piano jazz",
+      "piano music",
+      "rhythm concert",
+      "rhythm melody",
+      "database",
+      "query",
+      "table"
+    ],
+    "native_terms": [
+      "jazz",
+      "music",
+      "piano",
+      "concert",
+      "melody",
+      "music piano",
+      "song",
+      "rhythm",
+      "jazz music",
+      "melody song",
+      "piano melody",
+      "song concert",
+      "concert song",
+      "instrument",
+      "jazz piano",
+      "jazz rhythm",
+      "melody instrument",
+      "music rhythm",
+      "piano jazz",
+      "piano music",
+      "rhythm concert",
+      "rhythm melody",
+      "database",
+      "query",
+      "table"
+    ],
+    "evidence_rows": [
+      6,
+      8
+    ],
+    "evidence_column": 1,
+    "native_evidence_bits": [
+      4604662614669629637,
+      4604662614669629638
+    ],
+    "python_evidence_bits": [
+      4604662614669629638,
+      4604662614669629638
+    ],
+    "reason": "Existing mash-rust-topic-v1 numerical namespace: one-ULP symmetric NMF evidence/component ordering. No membership/qualification/signature/label/source change. Original Python result retained."
+  }
+]
