@@ -303,9 +303,9 @@ async fn prefer_result_joins(
             .await
             .map_err(database)?;
     }
-    if checked.uses_tool_calls {
+    if note_citations || checked.uses_tool_calls {
         // Scoped endpoint estimates can be far below their columnar row counts.
-        // Avoid repeated wide endpoint merge sorts within the same bounds.
+        // Avoid wide merge sorts over the endpoint or cited-message side.
         sqlx::query("SELECT set_config('enable_mergejoin','off',true)")
             .execute(&mut *transaction)
             .await
@@ -337,7 +337,9 @@ mod tests {
             // real executor's transaction-local policy through trusted SQL,
             // then ensure another query on the reader pool sees its default.
             let checked = CheckedQuery {
-                sql: "SELECT current_setting('enable_nestloop') AS setting".into(),
+                sql: "SELECT current_setting('enable_nestloop') AS nested_loop,
+                             current_setting('enable_mergejoin') AS merge_join"
+                    .into(),
                 parameters: Vec::new(),
                 uses_tool_calls: false,
                 ctes: std::collections::BTreeMap::new(),
@@ -354,7 +356,13 @@ mod tests {
                 )
                 .await
                 .unwrap();
-            assert_eq!(result.rows, vec![vec![Scalar::Text(expected.into())]]);
+            assert_eq!(
+                result.rows,
+                vec![vec![
+                    Scalar::Text(expected.into()),
+                    Scalar::Text(expected.into())
+                ]]
+            );
         }
         store.retire(&identity).await.unwrap();
     }
