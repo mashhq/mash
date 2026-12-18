@@ -66,7 +66,7 @@ fn native_document_ingress_preserves_original_section_envelopes_and_rejects_unpr
         );
         let mut canonical: Dataset = serde_json::from_value(case.input["dataset"].clone()).unwrap();
         assert!(
-            input.claim.matches(&mut canonical, &work).unwrap(),
+            input.claim.unwrap().matches(&mut canonical, &work).unwrap(),
             "{}",
             case.name
         );
@@ -83,14 +83,66 @@ fn native_document_claim_discards_uploaded_history_and_memory_and_detects_change
     let mut input = decode(&raw, &work).unwrap_or_else(|_| panic!("valid bounded claim"));
     assert!(input.retained_bytes(&work).unwrap() < 16 * 1024);
     let mut data: Dataset = serde_json::from_value(body["dataset"].clone()).unwrap();
-    assert!(input.claim.matches(&mut data, &work).unwrap());
+    assert!(
+        input
+            .claim
+            .as_ref()
+            .unwrap()
+            .matches(&mut data, &work)
+            .unwrap()
+    );
     data.messages[0].content = "canonical dialogue differs".into();
-    assert!(!input.claim.matches(&mut data, &work).unwrap());
+    assert!(
+        !input
+            .claim
+            .as_ref()
+            .unwrap()
+            .matches(&mut data, &work)
+            .unwrap()
+    );
     let before = input.retained_bytes(&work).unwrap();
     let capacity = input.definition.name.capacity();
     input.definition.name.reserve_exact(1_000_000);
     let growth = input.definition.name.capacity() - capacity;
     assert_eq!(input.retained_bytes(&work).unwrap() - before, growth);
+}
+
+#[test]
+fn native_document_reads_derive_their_source_from_the_prepared_scope() {
+    let signal = AtomicBool::new(false);
+    let work = Work {
+        max_bytes: 128 * 1024 * 1024,
+        ..work(&signal)
+    };
+    let mut body = cases()
+        .into_iter()
+        .find(|case| case.input["operation"] == "document_read")
+        .unwrap()
+        .input;
+    let object = body.as_object_mut().unwrap();
+    for key in ["dataset", "memory", "interruptions"] {
+        object.remove(key);
+    }
+    body["definition"]["scope"] = json!({"nodes":["fixture"],"projects":["example/project"]});
+    let data = decode(&serde_json::to_vec(&body).unwrap(), &work).unwrap();
+    assert!(data.claim.is_none());
+    let state = super::super::state::State::open(data, None, &work).unwrap();
+    let request = state.first.unwrap();
+    assert_eq!(request.nodes.unwrap(), ["fixture"]);
+    let selection = request.selection.unwrap();
+    assert_eq!(selection.projects.unwrap(), ["example/project"]);
+    assert!(matches!(
+        selection.text,
+        Some(mash_protocol::analytics::Text::Dialogue)
+    ));
+    assert_eq!(selection.start, Some(state.input.period.bounds_ms.0));
+    assert_eq!(selection.end, Some(state.input.period.bounds_ms.1));
+    assert!(state.projected.is_none());
+    for (field, value) in [("memory", json!({})), ("dataset", Value::Null)] {
+        let mut bad = body.clone();
+        bad[field] = value;
+        assert_eq!(refused(&bad, &work)["error"]["code"], "invalid_request");
+    }
 }
 
 #[test]

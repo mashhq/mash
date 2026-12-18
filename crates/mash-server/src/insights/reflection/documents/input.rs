@@ -1,4 +1,4 @@
-//! Uploaded document rows identify a canonical selection, never supply its facts.
+//! Document inputs either claim existing evidence or ask for canonical evidence.
 use super::super::{
     Work,
     context_size::Size,
@@ -29,7 +29,7 @@ pub(super) enum Operation {
 pub(in crate::insights) struct Input {
     pub(super) definition: Definition,
     pub(super) period: period::Resolved,
-    pub(super) claim: Claim,
+    pub(super) claim: Option<Claim>,
     pub(super) operation: Operation,
 }
 
@@ -123,12 +123,6 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
     let raw = field(&fields, "period").ok_or_else(invalid)?;
     let _: Fields<'_> = parsed(raw)?;
     let resolved = period::resolve(&parsed(raw)?, &child).map_err(|error| history_error(&error))?;
-    if let Some(raw) = field(&fields, "memory") {
-        input::memory::validate(raw, &child).map_err(|error| history_error(&error))?;
-    }
-    if let Some(raw) = field(&fields, "interruptions") {
-        input::selection::interruptions(raw, &child).map_err(|error| history_error(&error))?;
-    }
     let operation = if tag == "document_read" {
         Operation::Read
     } else if tag == "document_section" {
@@ -142,20 +136,25 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
             expected_history_fingerprint: required(&fields, "expected_history_fingerprint")?,
         })
     };
-    let raw = field(&fields, "dataset").ok_or_else(invalid)?;
-    let mut decoder = serde_json::Deserializer::from_str(raw.get());
-    let data: Dataset = records::dataset(&mut decoder).map_err(|_| invalid())?;
-    let scope =
-        service::scope(&definition, &child).map_err(|error| super::state::failure(&error))?;
-    input::selection::matches(
-        &data,
-        &resolved,
-        Some(&scope),
-        definition.scope.nodes.as_deref(),
-        &child,
-    )
-    .map_err(|error| history_error(&error))?;
-    let claim = Claim::new(data, &child).map_err(work_error)?;
+    let claim = if fields.0.contains_key("dataset") {
+        if let Some(raw) = field(&fields, "memory") {
+            input::memory::validate(raw, &child).map_err(|error| history_error(&error))?;
+        }
+        if let Some(raw) = field(&fields, "interruptions") {
+            input::selection::interruptions(raw, &child).map_err(|error| history_error(&error))?;
+        }
+        Some(claim(&fields, &definition, &resolved, &child)?)
+    } else {
+        // Clients may omit the dataset for reads. The legacy HTTP write must
+        // still prove its selection until the service owns the model call.
+        if matches!(&operation, Operation::Section(section) if section.draft.is_some())
+            || field(&fields, "memory").is_some()
+            || field(&fields, "interruptions").is_some()
+        {
+            return Err(invalid());
+        }
+        None
+    };
     let mut input = Input {
         definition,
         period: resolved,
@@ -164,6 +163,27 @@ pub(in crate::insights) fn decode(body: &[u8], work: &Work<'_>) -> Result<Input>
     };
     input.retained_bytes(&child)?;
     Ok(input)
+}
+
+fn claim(
+    fields: &Fields<'_>,
+    definition: &Definition,
+    period: &period::Resolved,
+    work: &Work<'_>,
+) -> Result<Claim> {
+    let raw = field(fields, "dataset").ok_or_else(invalid)?;
+    let mut decoder = serde_json::Deserializer::from_str(raw.get());
+    let data: Dataset = records::dataset(&mut decoder).map_err(|_| invalid())?;
+    let scope = service::scope(definition, work).map_err(|error| super::state::failure(&error))?;
+    input::selection::matches(
+        &data,
+        period,
+        Some(&scope),
+        definition.scope.nodes.as_deref(),
+        work,
+    )
+    .map_err(|error| history_error(&error))?;
+    Claim::new(data, work).map_err(work_error)
 }
 
 fn section(fields: &Fields<'_>, work: &Work<'_>) -> Result<service::Section> {
@@ -205,13 +225,15 @@ impl Input {
         for text in &self.period.identity {
             size.string(text).map_err(|error| history_error(&error))?;
         }
-        size.add(
-            self.claim
-                .retained_bytes(work)
-                .map_err(work_error)?
-                .saturating_sub(size_of::<Claim>()),
-        )
-        .map_err(|error| history_error(&error))?;
+        if let Some(claim) = &self.claim {
+            size.add(
+                claim
+                    .retained_bytes(work)
+                    .map_err(work_error)?
+                    .saturating_sub(size_of::<Claim>()),
+            )
+            .map_err(|error| history_error(&error))?;
+        }
         if let Operation::Section(section) = &mut self.operation {
             size.add(
                 service::request_bytes(section, work)

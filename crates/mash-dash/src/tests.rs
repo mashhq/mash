@@ -28,7 +28,6 @@ async fn only_a_signed_in_caller_mints_a_code_that_signs_another_browser_in() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
@@ -82,7 +81,6 @@ async fn a_reachable_dashboard_serves_history_only_after_sign_in() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
@@ -181,7 +179,6 @@ async fn dashboard_chat_source_identity_reaches_the_service() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
@@ -232,7 +229,6 @@ async fn dashboard_records_expose_real_filtered_history_without_mutation() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
@@ -337,7 +333,6 @@ async fn dashboard_reports_status_read_only_and_compresses_responses() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     // A client that leaves the body as sent shows the encoding on the wire.
@@ -422,7 +417,6 @@ async fn dashboard_http_guards_host_methods_and_serves_real_catalogue() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();
@@ -590,7 +584,6 @@ async fn setup_runs_only_where_the_dashboard_is_private_and_against_the_file_it_
             services: super::services::Services::load(None).unwrap(),
             live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-            reflections: crate::insights::Writings::default(),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         addresses.push(address);
@@ -706,7 +699,6 @@ async fn settings_are_changed_only_where_the_dashboard_is_private() {
             services: super::services::Services::load(None).unwrap(),
             live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-            reflections: crate::insights::Writings::default(),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         addresses.push(address);
@@ -804,7 +796,6 @@ async fn project_choices_are_kept_beside_configuration_and_changed_only_where_pr
             services: super::services::Services::load(None).unwrap(),
             live: super::live::Live::new(None),
             questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-            reflections: crate::insights::Writings::default(),
         }));
         tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         addresses.push(address);
@@ -891,7 +882,6 @@ async fn an_open_network_dashboard_never_joins_or_manages_machines() {
         services: super::services::Services::load(None).unwrap(),
         live: super::live::Live::new(None),
         questions: std::sync::Arc::new(tokio::sync::Semaphore::new(2)),
-        reflections: crate::insights::Writings::default(),
     }));
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
     let client = reqwest::Client::new();

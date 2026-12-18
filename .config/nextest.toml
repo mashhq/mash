@@ -13,6 +13,12 @@ filter = 'test(=insights::http_tests::reports::sections::native_document_http_re
 slow-timeout = { period = "60s", terminate-after = 3 }
 
 [[profile.default.overrides]]
+# This session parity test runs more than 250 canonical reads and compares
+# them against the full sort. Each query retains its normal execution limit.
+filter = 'test(=history::analytics::builder_tests::reshape_tests::postgres_analytics_reshaped_sessions_return_what_the_full_sort_returned)'
+slow-timeout = { period = "60s", terminate-after = 3 }
+
+[[profile.default.overrides]]
 # 256 generated histories each persist and reopen a cache on real disk.
 # This includes fsync boundaries; keep the cases and bound slow disks at 3 min.
 filter = 'test(=parsers::fold_tests::a_resumed_read_equals_a_whole_read)'

@@ -2,6 +2,87 @@ use super::*;
 use crate::views::readiness::State;
 
 #[tokio::test]
+async fn service_assistant_pages_scoped_word_search_without_local_models() {
+    use crate::search_filter::{Filter, Scope as SearchScope, Subagents};
+    use crate::search_results::{Results, SearchUnit};
+    use crate::store::AssistantSearchOptions;
+    use crate::views::{exact::Intent, matching::Mode};
+
+    let fixture = Fixture::new(VectorIndex::default()).await;
+    ingest(
+        &fixture.server,
+        &fixture.identity,
+        fixture.uploads(1, "idempotency"),
+    )
+    .await
+    .unwrap();
+    let server = Server::new(
+        fixture.history.clone(),
+        fixture.store.clone(),
+        64 * 1024 * 1024,
+        std::slice::from_ref(&fixture.identity),
+    );
+    let mut scope = SearchScope {
+        match_mode: Mode::Flexible,
+        filter: Filter::Chat(vec!["thread".into()]),
+        node: fixture.identity.node_id.clone(),
+        subagents: Subagents::Excluded,
+    };
+    let page = |offset, intent| AssistantSearchOptions {
+        unit: SearchUnit::Messages,
+        intent,
+        limit: 1,
+        offset,
+    };
+    let first = server
+        .assistant_search(
+            &fixture.identity,
+            "idempotency",
+            &scope,
+            page(0, Intent::RelatedDiscussion),
+        )
+        .await
+        .unwrap();
+    assert!(first.lexical_reason.is_some());
+    assert_eq!(first.next_offset, Some(1));
+    let second = server
+        .assistant_search(
+            &fixture.identity,
+            "idempotency",
+            &scope,
+            page(1, Intent::ExactMention),
+        )
+        .await
+        .unwrap();
+    assert_eq!(second.lexical_reason, None);
+    assert_eq!(second.next_offset, None);
+    let (Results::Messages(first), Results::Messages(second)) = (first.results, second.results)
+    else {
+        panic!("assistant search must respect the requested message grain");
+    };
+    assert_ne!(first[0].id, second[0].id);
+    assert!(
+        first
+            .iter()
+            .chain(&second)
+            .all(|hit| hit.chat_id == "thread")
+    );
+
+    scope.filter = Filter::Chat(vec!["absent".into()]);
+    let excluded = server
+        .assistant_search(
+            &fixture.identity,
+            "idempotency",
+            &scope,
+            page(0, Intent::ExactMention),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(excluded.results, Results::Messages(hits) if hits.is_empty()));
+    fixture.cleanup().await;
+}
+
+#[tokio::test]
 async fn qdrant_flexible_lexical_search_matches_prefixes_and_typos() {
     use crate::views::matching::{Kind, Mode};
     let fixture = Fixture::new(VectorIndex::default()).await;

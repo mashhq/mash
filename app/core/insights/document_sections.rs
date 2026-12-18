@@ -2,7 +2,7 @@
 use super::{documents, reflection, runtime, types::ProcessRequest};
 use crate::{AppError, analytics, config::ResolvedConfig};
 pub use mash_protocol::insights::document_sections::{
-    Draft, Page, Provenance, RecordRef, Saved, SectionRead, SectionResult, State,
+    Draft, Page, Provenance, RecordRef, Saved, SectionRead, SectionResult, State, WritingStatus,
 };
 use serde::{Deserialize, Serialize};
 

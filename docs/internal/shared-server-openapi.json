@@ -165,6 +165,28 @@
         ],
         "type": "object"
       },
+      "AgentStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/SetupAgent"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/Connection"
+          },
+          "unverified": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent",
+          "connection",
+          "unverified"
+        ],
+        "type": "object"
+      },
       "Agents": {
         "additionalProperties": false,
         "description": "Native providers and named exporters are alternatives within this choice.\nThe separate `provider` and `exporter` selectors still intersect normally.",
@@ -2105,6 +2127,49 @@
           "metadata",
           "lexical",
           "dense"
+        ],
+        "type": "object"
+      },
+      "Ask": {
+        "additionalProperties": false,
+        "description": "A conversation so far, ending with the reader's question.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array"
+          },
+          "open_chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenChat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passage": {
+            "default": null,
+            "description": "Text the reader selected on screen and is asking about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utc_offset": {
+            "default": null,
+            "description": "Minutes the reader's clock is ahead of UTC, so \"yesterday\" is theirs.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "messages"
         ],
         "type": "object"
       },
@@ -4857,6 +4922,14 @@
         ],
         "type": "object"
       },
+      "Connection": {
+        "enum": [
+          "full",
+          "mcp-only",
+          "missing"
+        ],
+        "type": "string"
+      },
       "Contexts": {
         "additionalProperties": false,
         "description": "A bounded search-only batch; the explicit view API retains larger radii.",
@@ -4979,7 +5052,7 @@
           },
           "turns": {
             "items": {
-              "$ref": "#/components/schemas/Turn"
+              "$ref": "#/components/schemas/Turn2"
             },
             "type": "array"
           },
@@ -6498,6 +6571,246 @@
         ],
         "type": "object"
       },
+      "InsightsInterpretEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nodes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "InsightsInterpretGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretEvidence"
+            },
+            "type": "array"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretMeasurement"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "evidence",
+          "measurements"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretKind": {
+        "enum": [
+          "sql",
+          "repeated_instructions",
+          "recurring_problems",
+          "open_questions",
+          "experiments"
+        ],
+        "type": "string"
+      },
+      "InsightsInterpretMeasurement": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "A reported observation, preserved with its unit and experiment context.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "type": "boolean"
+          },
+          "filters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsInterpretFilters"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "from": null,
+              "nodes": [],
+              "projects": [],
+              "to": null
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "consent"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretResponse": {
+        "properties": {
+          "analyzed_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretGroup"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "matched_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretSource"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "model",
+          "source_revision",
+          "sources",
+          "analyzed_messages",
+          "matched_messages",
+          "truncated",
+          "groups"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretSource": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node"
+        ],
+        "type": "object"
+      },
       "Inspect": {
         "additionalProperties": false,
         "properties": {
@@ -6972,6 +7285,36 @@
           "message_id",
           "attachments"
         ],
+        "type": "object"
+      },
+      "LocalStatus": {
+        "additionalProperties": false,
+        "description": "Facts about the reader's machine which only the dashboard can inspect.",
+        "properties": {
+          "agents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AgentStatus"
+            },
+            "type": "array"
+          },
+          "pending_sources": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watcher_running": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Lookup": {
@@ -7663,6 +8006,33 @@
           "withdrawn"
         ],
         "type": "string"
+      },
+      "OpenChat": {
+        "additionalProperties": false,
+        "description": "The chat the reader has on screen, so \"this chat\" means something.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "Order": {
         "enum": [
@@ -8732,6 +9102,31 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "description": "A conversation submitted by an authenticated machine, with optional local status facts.",
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/Ask"
+          },
+          "local": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalStatus"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "pending_sources": null,
+              "watcher_running": null
+            }
+          }
+        },
+        "required": [
+          "ask"
+        ],
         "type": "object"
       },
       "QuestionFeedback": {
@@ -10012,6 +10407,226 @@
         ],
         "type": "string"
       },
+      "ReportMonthPreset": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "ReportSectionWriting": {
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "idle",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "attempt": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "state": {
+                "const": "writing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "started_at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "state": {
+                "const": "complete",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "reason",
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportWritingAction": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "start_section",
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "consent": {
+                "type": "boolean"
+              },
+              "require_decisions": {
+                "default": false,
+                "type": "boolean"
+              },
+              "target": {
+                "$ref": "#/components/schemas/ReportWritingSection"
+              }
+            },
+            "required": [
+              "action",
+              "target",
+              "attempt",
+              "consent"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "section_status",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/components/schemas/ReportWritingSection"
+              }
+            },
+            "required": [
+              "action",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "start_month",
+                "type": "string"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              "require_decisions": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action",
+              "preset"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "month_status",
+                "type": "string"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              }
+            },
+            "required": [
+              "action",
+              "preset"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportWritingSection": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_scope_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "expected_scope_key",
+          "section_id"
+        ],
+        "type": "object"
+      },
       "Representations": {
         "enum": [
           "lexical-and-dense",
@@ -11041,6 +11656,17 @@
         },
         "type": "object"
       },
+      "SetupAgent": {
+        "enum": [
+          "codex",
+          "claude-code",
+          "copilot",
+          "opencode",
+          "antigravity",
+          "cursor"
+        ],
+        "type": "string"
+      },
       "SharedCheckIn": {
         "description": "What a machine says when it checks in.",
         "properties": {
@@ -11481,6 +12107,13 @@
             "type": "string"
           }
         ]
+      },
+      "Speaker2": {
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "type": "string"
       },
       "StartMode": {
         "oneOf": [
@@ -12621,6 +13254,22 @@
       "Turn": {
         "additionalProperties": false,
         "properties": {
+          "content": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Speaker2"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "type": "object"
+      },
+      "Turn2": {
+        "additionalProperties": false,
+        "properties": {
           "boundary": {
             "type": "string"
           },
@@ -13446,6 +14095,62 @@
         }
       }
     },
+    "/v1/analytics/interpret": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsightsInterpretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsInterpretResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/analytics/query": {
       "post": {
         "requestBody": {
@@ -13464,6 +14169,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResultSet"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/report-writing": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportWritingAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSectionWriting"
                 }
               }
             },
@@ -14310,6 +15071,53 @@
               }
             },
             "description": "Whether the service makes model requests for this machine's group, with\nwhich models, and what the group spent through it this month (UTC)."
+          }
+        }
+      }
+    },
+    "/v1/assistant/ask": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "description": "A conversation submitted by an authenticated machine, with optional local status facts.",
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

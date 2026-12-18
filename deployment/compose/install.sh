@@ -95,10 +95,12 @@ case $(setting MASH_POSTGRES_IMAGE) in *mash-postgres* | *timescaledb*) new_data
     done
     keep MASH_BIND_ADDRESS 127.0.0.1
     keep MASH_PORT 8787
-    # The key of the model service server.toml's [annotation] names, kept;
-    # one in the environment replaces it.
+    # Keep configured model and decision service keys. An environment
+    # variable takes precedence over the stored value.
     annotation_key=${MASH_ANNOTATION_KEY:-$(setting MASH_ANNOTATION_KEY)}
     [[ -z $annotation_key ]] || say "MASH_ANNOTATION_KEY=$annotation_key"
+    decisions_key=${MASH_DECISIONS_KEY:-$(setting MASH_DECISIONS_KEY)}
+    [[ -z $decisions_key ]] || say "MASH_DECISIONS_KEY=$decisions_key"
     # Changes with server.toml, so Compose recreates the server to read it.
     say "MASH_SERVER_REVISION=$(openssl dgst -sha256 -r server.toml | cut -c1-16)"
     # The directory `mash models install` filled, which the server reads

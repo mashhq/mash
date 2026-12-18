@@ -5,6 +5,7 @@
       "**",
       "!dist",
       "!dist-demo",
+      "!dist-mcp-app",
       "!storybook-static",
       "!src/demo/tools.json",
       "!src/lib/contract.ts",

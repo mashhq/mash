@@ -125,7 +125,11 @@ fn the_server_gets_the_same_environment_in_containers_and_natively() {
     // from the node's own variable or Mash's saved copy, and the revision
     // that has Compose recreate the server for a changed server.toml, where
     // the native owner is started again (`annotation::kept`).
-    let container_only = BTreeSet::from(["MASH_ANNOTATION_KEY", "MASH_SERVER_REVISION"]);
+    let container_only = BTreeSet::from([
+        "MASH_ANNOTATION_KEY",
+        "MASH_DECISIONS_KEY",
+        "MASH_SERVER_REVISION",
+    ]);
     let mut expected = names(&compose);
     expected.retain(|name| !container_only.contains(name));
     expected.extend(&native_only);

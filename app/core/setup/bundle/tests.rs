@@ -35,11 +35,8 @@ fn bundle_table_lists_every_skill_hook_script_and_agent_file() {
         let script = Path::new(path).extension().is_some_and(|kind| kind == "py");
         path.matches('/').count() == 1 && (script || path == "hooks/python.sh")
     }));
-    let listed: BTreeSet<String> = SOURCES
-        .iter()
-        .map(|source| source.path.to_owned())
-        .collect();
-    assert_eq!(listed.len(), SOURCES.len(), "a file is listed twice");
+    let listed: BTreeSet<String> = sources().map(|source| source.path.to_owned()).collect();
+    assert_eq!(listed.len(), sources().count(), "a file is listed twice");
     assert_eq!(listed, expected);
     // Every script the three hooks import is among them.
     for script in ["session_start.py", "prompt_recall.py", "file_context.py"] {

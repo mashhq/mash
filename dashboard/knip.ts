@@ -20,6 +20,7 @@ const config: KnipConfig = {
   // Storybook reads its configuration and finds the stories by their names.
   entry: [
     "src/demo/main.ts",
+    "src/mcpApp/main.ts",
     ".storybook/*.ts",
     "src/**/*.stories.svelte",
     "e2e/**/*.live.ts",

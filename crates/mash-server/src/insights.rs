@@ -22,9 +22,14 @@ mod dates;
 mod dispatch;
 #[cfg(test)]
 mod http_tests;
+mod interpret;
 mod reflection;
 mod reports;
 mod source;
+mod writing;
+pub(super) use writing::run as report_writing;
+
+pub(super) use interpret::handle as interpret;
 
 /// A concrete per-instance test boundary before canonical final reads.
 #[cfg(test)]

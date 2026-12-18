@@ -7,9 +7,11 @@
 //! one too, because its copies are kept beside its configuration.
 pub mod document_sections;
 pub mod documents;
+pub mod interpret;
 mod query;
 pub mod questions;
 pub mod reflection;
+pub mod report_writing;
 pub mod reports;
 pub use query::Query;
 

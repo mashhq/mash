@@ -296,17 +296,23 @@ token_env = "TYPESAFE_API_KEY"
 - `service` is the decision service: `typesafe`, which answers at
   `https://api.typesafe.ai`.
 - `model` is the decision model's name as that service knows it.
-- `token_env` names the variable that holds the API key. Set it for the
-  process that runs `mash dash`, or keep the key in `~/.mash/node.env`, one
-  `NAME=key` line, readable only by you. A variable that is set wins.
+- `token_env` names the variable that holds the API key. For a service on
+  your computer, set it before running `mash services start`, or keep the
+  key in `~/.mash/node.env`, one `NAME=key` line, readable only by you. A
+  variable that is set wins.
 - `max_prompts_per_month` (optional, default 6000, at most 12000) bounds how
   many such prompts a month may hold, whether or not they were judged
   before. A month with more sends nothing and is written without friction
   counts; scores it already has are kept in case you raise the bound.
 
-A key alone never turns it on; the table does, and it needs Mashy on, since
-friction is counted only when Mashy writes a month. Opening a month never
-sends anything by itself.
+For a shared service, add the same settings under
+`[assistant.groups.<group>.decisions]` in the server configuration and set
+the key on the server. With Compose, put the key in the private `.env` file
+as `MASH_DECISIONS_KEY` and name that variable in `token_env`.
+
+The table enables friction scoring when Mashy writes a month with your
+configured model service. A month with an existing reflection sends prompts
+for scoring only when you explicitly ask Mashy to rewrite a section.
 
 **What is sent.** For each prompt you typed in a chat you began, except a
 chat's first prompt and prompts an app composed for you, Mash sends its first
@@ -325,12 +331,11 @@ then, and forgetting a chat removes its scores at once. Changing `model`
 judges every prompt again, as does a Mash release that changes the question
 the service is asked.
 
-Up to four requests run at once; one that never reached the service is tried
-once more, and any refusal, such as a key the service rejects (401), no
-credit left (402) or too many requests (429), stops the writing with that
-reason, and Mash does not ask again by itself. The scores that arrived before the
-refusal are kept, so Try again sends only the rest. Remove the
-table to write months without friction counts.
+Up to four requests run at once. A failed request stops the writing and
+the status explains the reason, such as a rejected key (401), no credit
+left (402) or too many requests (429). Mash keeps the scores it received
+before the failure. An explicit retry sends only the remaining prompts.
+Remove the table to write months without friction counts.
 
 ## Insights' home time zone
 

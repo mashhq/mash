@@ -12,6 +12,7 @@ mash-search = { path = "../mash-search" }
 mash-protocol = { path = "../mash-protocol" }
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "time", "sync", "fs", "net", "io-util", "process"] }
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+blake3 = "1.8.5"
 rig-core = { version = "=0.47.2", default-features = false }
 rig-http = "=0.47.2"
 futures-util = "0.3"
@@ -19,6 +20,7 @@ serde = { version = "1.0.228", features = ["derive"] }
 serde_json = { version = "1.0.149", features = ["raw_value"] }
 schemars = "1.2"
 serde_path_to_error = "0.1"
+tracing = "0.1"
 
 [dev-dependencies]
 tokio = { version = "1", features = ["test-util"] }

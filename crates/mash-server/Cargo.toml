@@ -18,6 +18,7 @@ mash-protocol = { path = "../mash-protocol" }
 mash-history = { path = "../mash-history" }
 mash-llm = { path = "../mash-llm" }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
+async-stream = "0.3.6"
 axum = { version = "0.8", features = ["ws"] }
 blake3 = "1.8.5"
 # The `mash-server` program's process arguments (`cli`).
@@ -25,6 +26,8 @@ clap = { version = "4.6.1", features = ["derive"] }
 futures-util = "0.3"
 getrandom = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "rustls-tls", "stream"] }
+rig-core = { version = "=0.47.2", default-features = false }
+rig-http = "=0.47.2"
 regex = "1.12"
 schemars = "1.2"
 serde = { version = "1.0.228", features = ["derive"] }

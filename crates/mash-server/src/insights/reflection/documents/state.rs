@@ -63,12 +63,29 @@ impl State {
                     .map_err(|error| history_error(&error))?,
             )
         };
-        let mut first = input.claim.query();
-        first.nodes.clone_from(&input.definition.scope.nodes);
-        let projected = input.claim.projected(Text::Dialogue).map(|mut query| {
-            query.nodes.clone_from(&input.definition.scope.nodes);
-            query
-        });
+        let definition_scope = &input.definition.scope;
+        let mut first = if let Some(claim) = &input.claim {
+            claim.query()
+        } else {
+            let scope = definition_scope
+                .query_scope(&input.period.original)
+                .map_err(|_| dispatch::invalid_request())?;
+            let mut selection = scope.selection();
+            selection.text = Some(Text::Dialogue);
+            SourceQuery {
+                nodes: None,
+                selection: Some(selection),
+            }
+        };
+        first.nodes.clone_from(&definition_scope.nodes);
+        let projected = input
+            .claim
+            .as_ref()
+            .and_then(|claim| claim.projected(Text::Dialogue))
+            .map(|mut query| {
+                query.nodes.clone_from(&input.definition.scope.nodes);
+                query
+            });
         Ok(Self {
             input,
             reading,
@@ -95,16 +112,16 @@ impl State {
         // Admit its actual capacities and history workspace before starting them.
         footprint::admit(data, &self.input.period, &child)
             .map_err(|error| history_error(&error))?;
-        self.input
-            .claim
-            .matches(data, &child)
-            .map_err(|error| match error {
-                source::Failure::Work(error) => work_error(error),
-                source::Failure::Changed => dispatch::failure(
-                    Code::SourceChanged,
-                    "History changed before this report was read. Reload it for current results.",
-                ),
-            })
+        let Some(claim) = &self.input.claim else {
+            return Ok(true);
+        };
+        claim.matches(data, &child).map_err(|error| match error {
+            source::Failure::Work(error) => work_error(error),
+            source::Failure::Changed => dispatch::failure(
+                Code::SourceChanged,
+                "History changed before this report was read. Reload it for current results.",
+            ),
+        })
     }
     pub fn finish(
         mut self,

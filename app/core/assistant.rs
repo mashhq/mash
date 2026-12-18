@@ -8,6 +8,29 @@ use crate::config::{Assistant, ResolvedConfig, SharedConfig};
 use crate::shared::protocol::assistant::AssistantStatus;
 use crate::{AppError, model::gateway};
 
+/// Machine-local, read-only status facts for the service-owned question.
+/// Performs no history or model request. Call on the blocking worker.
+pub fn local_status(config: &ResolvedConfig) -> crate::shared::protocol::assistant::LocalStatus {
+    let queue = config.path.with_file_name("ingestion");
+    let pending_sources = mash_protocol::delivery::inspect(&queue)
+        .ok()
+        .flatten()
+        .map(|status| status.pending_sources);
+    let watcher_running = crate::watch::service(&config.path)
+        .and_then(|watcher| watcher.running)
+        .or_else(|| match crate::watch::active(&queue) {
+            Ok(running) => Some(running),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Some(false),
+            Err(_) => None,
+        });
+    let agents = super::installation::summary(&config.connected_agents).assistant_agents();
+    crate::shared::protocol::assistant::LocalStatus {
+        watcher_running,
+        pending_sources,
+        agents,
+    }
+}
+
 /// The assistant through the service: its gateway's address, this machine's
 /// credential and the models the service names. `None` without a service,
 /// or when the service makes no model requests for this machine's group.

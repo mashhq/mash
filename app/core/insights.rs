@@ -21,6 +21,7 @@ mod document_sections_tests;
 pub mod documents;
 pub mod embeddings;
 pub mod reflection;
+pub use mash_protocol::insights::report_writing;
 #[cfg(test)]
 #[path = "insights/reflection_tests.rs"]
 mod reflection_tests;
@@ -38,6 +39,7 @@ mod topic_quality_tests;
 mod types;
 use crate::shared::client::analytics as client;
 use crate::{AppError, config::ResolvedConfig};
+pub use mash_protocol::insights::interpret;
 use std::path::Path;
 pub use types::*;
 /// Insights work, which can take minutes in the runtime: at most two at once.

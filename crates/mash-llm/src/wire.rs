@@ -50,7 +50,7 @@ pub struct Definition {
     pub parameters: serde_json::Value,
 }
 
-#[derive(serde::Serialize)]
+#[derive(Clone, Copy, serde::Serialize)]
 pub struct Completion<'a> {
     pub model: &'a str,
     pub messages: &'a [Message],

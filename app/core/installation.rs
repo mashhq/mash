@@ -11,6 +11,9 @@ pub(in crate::core) mod opencode;
 mod plugin;
 mod probe;
 mod resources;
+mod status;
+use status::ClientSummary;
+pub(crate) use status::Summary;
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -139,40 +142,6 @@ pub struct Report {
     scope: &'static str,
     runtime: &'static str,
     resources: Option<resources::Report>,
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-pub(crate) struct Summary {
-    attention: usize,
-    unverified: usize,
-    unconfigured: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    connection_note: Option<&'static str>,
-    clients: Vec<ClientSummary>,
-    /// The command that would make progress, or null when nothing is left.
-    next_action: Option<String>,
-}
-
-impl Summary {
-    /// How many findings need attention, and the command that addresses them.
-    pub(super) fn attention(&self) -> (usize, Option<&str>) {
-        (self.attention, self.next_action.as_deref())
-    }
-}
-
-#[derive(Debug, Serialize, schemars::JsonSchema)]
-struct ClientSummary {
-    agent: Agent,
-    expected: bool,
-    connection: Connection,
-    /// Parts of an expected integration that are not installed.
-    missing: Vec<Component>,
-    #[serde(skip)]
-    required: bool,
-    attention: usize,
-    unverified: usize,
-    /// What would repair this agent, or null when nothing needs attention.
-    next_action: Option<String>,
 }
 
 impl Report {
