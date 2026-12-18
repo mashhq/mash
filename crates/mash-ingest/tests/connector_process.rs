@@ -31,7 +31,7 @@ fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() 
     });
     send(Request::Scan {
         request_id: 1,
-        sessions: None,
+        sessions: Some(["claude-native-tools-2.1.296".to_owned()].into()),
     });
     assert!(matches!(
         connector::receive(&mut output).unwrap(),
@@ -115,6 +115,18 @@ fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() 
         .map(Result::unwrap)
         .collect();
     assert_eq!(messages, expected);
+
+    send(Request::Scan {
+        request_id: 4,
+        sessions: Some(["another-session".to_owned()].into()),
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::ScanFinished {
+            request_id: 4,
+            complete: true
+        })
+    ));
     send(Request::Stop {});
     assert!(child.wait().unwrap().success());
 }

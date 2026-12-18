@@ -147,7 +147,7 @@ fn scan(
     for history in discovery
         .sources
         .into_iter()
-        .filter(|source| reach.reads(source))
+        .filter(|source| reach.reads(provider, source))
     {
         let Ok(stamp) = history.stamp() else {
             complete = false;

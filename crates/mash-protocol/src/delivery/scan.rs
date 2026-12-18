@@ -124,13 +124,18 @@ async fn run_legacy(
             discovery::discover_history_files(provider, &scan_roots, authoritative)?;
         // Of a store shared by several sessions, a pass of named sessions
         // reads only those; it removes nothing, so the rest stay as they are.
-        discovered.sources.retain(|source| reach.reads(source));
+        discovered
+            .sources
+            .retain(|source| reach.reads(provider, source));
         let layout = discovery::source_layout(&discovered.sources);
         let sources = order::recent_first(discovered.sources);
         Ok((sources, discovered.complete, layout))
     })
     .await?;
     let (sources, discovered_complete, layout) = discovered;
+    if !prune && sources.is_empty() {
+        return Ok(queue);
+    }
     let prune_inbox_reports =
         provider == crate::provider::Provider::Custom && discovered_complete && prune;
     let mut pass = Pass {

@@ -45,6 +45,10 @@ pub(super) async fn run(
         Reach::Everything | Reach::Recent => None,
     };
     let mut discovered = process.scan(sessions.clone()).await?;
+    if sessions.is_some() && discovered.sources.is_empty() {
+        process.stop().await?;
+        return Ok(queue);
+    }
     discovered
         .sources
         .sort_by_key(|source| std::cmp::Reverse(source.activity_ns));
@@ -316,32 +320,11 @@ async fn read_source(
     offered: connector::Source,
     source: &Source,
 ) -> Result<(Read, u64), AppError> {
-    let mut staged = Some((Builder::default(), 0_u64));
-    let snapshot = process
-        .read(offered, async |rows: Vec<NormalizedMessage>| {
-            let (mut builder, mut bytes) = staged
-                .take()
-                .ok_or_else(|| AppError::internal("connector staging stopped"))?;
-            staged = Some(
-                crate::blocking(move || {
-                    for row in rows {
-                        bytes = bytes.saturating_add(builder.push(row)? as u64);
-                        if bytes > ingestion::MAX_SOURCE_BYTES {
-                            return Err(AppError::usage("connector source exceeds its byte limit"));
-                        }
-                    }
-                    Ok((builder, bytes))
-                })
-                .await?,
-            );
-            Ok(())
-        })
+    let (snapshot, (builder, _)) = process
+        .read(offered, (Builder::default(), 0), stage_rows)
         .await?;
     let read = match (snapshot.outcome, snapshot.chat) {
         (ReadOutcome::Complete, Some(chat)) => {
-            let (builder, _) = staged
-                .take()
-                .ok_or_else(|| AppError::internal("connector staging stopped"))?;
             let messages = crate::blocking(move || builder.finish()).await?;
             let enrichment = chat
                 .enrichment
@@ -372,4 +355,20 @@ async fn read_source(
         _ => return Err(AppError::usage("connector returned an invalid snapshot")),
     };
     Ok((read, snapshot.malformed_records))
+}
+
+async fn stage_rows(
+    (mut builder, mut bytes): (Builder, u64),
+    rows: Vec<NormalizedMessage>,
+) -> Result<(Builder, u64), AppError> {
+    crate::blocking(move || {
+        for row in rows {
+            bytes = bytes.saturating_add(builder.push(row)? as u64);
+            if bytes > ingestion::MAX_SOURCE_BYTES {
+                return Err(AppError::usage("connector source exceeds its byte limit"));
+            }
+        }
+        Ok((builder, bytes))
+    })
+    .await
 }
