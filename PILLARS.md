@@ -41,6 +41,11 @@ with agents and make data-informed improvements to agent workflows: measures,
 SQL, saved charts, reflections (Your month), cost and comparisons of agents
 and models. Never score, rank or compare people.
 
+It answers questions about cost by cause, not just totals: for example, what
+sorts of issues have been causing the most token usage, joining spend per
+session and turn to what the work was about (topics, goals, friction, the
+errors and retries along the way).
+
 Visualization belongs here, surfaced through the dashboard and an MCP App.
 
 ## 3. Fast, efficient answers over your data
