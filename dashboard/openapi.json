@@ -17403,6 +17403,7 @@
       "SavedQuestion": {
         "properties": {
           "format_version": {
+            "default": 1,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17425,7 +17426,6 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "phrasings",
           "saved_at",

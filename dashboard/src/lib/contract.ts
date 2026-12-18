@@ -7071,7 +7071,10 @@ export interface components {
             updated_at: string;
         };
         SavedQuestion: {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 1
+             */
             format_version: number;
             id: string;
             /** @description The phrasings that name it, as asked. */
