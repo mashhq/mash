@@ -70,6 +70,7 @@ async function serve(page: Page, written = true) {
     else if (path === "/api/insights/time-zone") json = { time_zone: zone, source: "configured" };
     else if (path === "/api/insights/chats") json = { sources: [], chats: [], truncated: false };
     else if (path === "/api/insights/reports") json = { reports: [] };
+    else if (path === "/api/insights/questions/saved") json = { questions: [] };
     else if (path === "/api/insights/documents/month" || path === "/api/insights/documents/read") {
       const monthly = path.endsWith("/month");
       if (monthly) reads.push(body);
@@ -134,6 +135,7 @@ test("monthly preset preserves its local calendar and customizes without generat
   expect(calls.reads[0]).toEqual({ month: "2026-11-01", time_zone: zone });
   expect(calls.starts).toHaveLength(0);
   await page.getByRole("button", { name: "Customize report" }).click();
+  await expect(page.getByText("No saved questions yet.")).toBeVisible();
   await page.getByLabel("Report title").fill("Engineering retrospective");
   await page.getByRole("button", { name: "Save and read", exact: true }).click();
   await expect(
