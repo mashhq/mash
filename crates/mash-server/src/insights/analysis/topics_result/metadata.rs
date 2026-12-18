@@ -53,7 +53,7 @@ fn encoded(value: &impl Serialize, work: &Work<'_>) -> Result<usize, Error> {
     Ok(counter.bytes)
 }
 
-pub(super) fn admit(
+pub(in super::super) fn admit(
     prepared: &Prepared,
     options: &Options,
     run: &Run,
@@ -142,7 +142,10 @@ pub(super) fn fitted(
     work.allocation(bytes)
 }
 
-pub(super) fn fingerprint(units: &[PreparedUnit], work: &Work<'_>) -> Result<String, Error> {
+pub(in super::super) fn fingerprint(
+    units: &[PreparedUnit],
+    work: &Work<'_>,
+) -> Result<String, Error> {
     let mut hash = Sha256::new();
     for (index, unit) in units.iter().enumerate() {
         if index % 256 == 0 {
@@ -161,7 +164,7 @@ pub(super) fn fingerprint(units: &[PreparedUnit], work: &Work<'_>) -> Result<Str
     Ok(value)
 }
 
-pub(super) fn member(unit: PreparedUnit) -> Member {
+pub(in super::super) fn member(unit: PreparedUnit) -> Member {
     Member {
         reference: unit.reference,
         title: unit.title,
@@ -178,7 +181,7 @@ pub(super) fn member(unit: PreparedUnit) -> Member {
     }
 }
 
-pub(super) fn provenance(
+pub(in super::super) fn provenance(
     prepared: &mut Prepared,
     options: Options,
     run: Run,

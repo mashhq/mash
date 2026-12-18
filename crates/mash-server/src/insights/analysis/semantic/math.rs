@@ -78,7 +78,7 @@ pub(super) fn admit(
 }
 
 /// Count real owned numeric buffers, not their much longer decimal encoding.
-fn batch_bytes(
+pub(in super::super) fn batch_bytes(
     batch: &EmbeddingBatch,
     work: &Work<'_>,
 ) -> std::result::Result<usize, topics::Error> {
