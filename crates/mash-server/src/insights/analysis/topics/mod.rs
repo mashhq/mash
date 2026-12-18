@@ -1,19 +1,9 @@
-//! Genuine NMF numerical pipeline, pending the authorized service dispatcher.
-//! The supplied-factor kernel is private; it is not an alternate public analysis API.
-mod decompose;
-pub(super) mod discover;
-mod initialize;
-mod lda;
+//! Shared bounded analytical work and Unicode handling, also used by reflection.
+//! Keep this original module path while its active consumers share these types.
 #[path = "../matrix.rs"]
+#[cfg(test)]
 pub(super) mod matrix;
-mod nmf;
-mod random;
-#[path = "../stopwords.rs"]
-mod stopwords;
-mod support;
 pub(crate) mod unicode;
-#[path = "../vocabulary.rs"]
-mod vocabulary;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Instant;
@@ -54,6 +44,7 @@ impl Work<'_> {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn elements(&self, rows: usize, columns: usize) -> Result<usize> {
         let count = rows.checked_mul(columns).ok_or(Error::Budget)?;
         self.allocation(count.checked_mul(size_of::<f64>()).ok_or(Error::Budget)?)?;

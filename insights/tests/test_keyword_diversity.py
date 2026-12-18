@@ -65,14 +65,12 @@ def test_selection_limits_and_deterministic_ties():
     assert all(term.weight == 1 / 40 for term in measured)
 
 
-@pytest.mark.parametrize("algorithm", ["nmf", "lda", "categories", "clusters"])
+@pytest.mark.parametrize("algorithm", ["categories", "clusters"])
 def test_diversity_preserves_fit_and_is_recorded(corpus, algorithm):
     controls = (
         category_controls()
         if algorithm == "categories"
-        else insights.AnalysisControls(
-            topic_algorithm="lda" if algorithm == "lda" else "nmf"
-        )
+        else insights.AnalysisControls()
     )
     clustering = algorithm == "clusters"
     options = AnalysisOptions(

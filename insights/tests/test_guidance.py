@@ -31,12 +31,13 @@ def test_multiline_guidance_and_id_controls():
 
 def test_focus_excluding_every_unit_returns_inspectable_empty_result(corpus):
     controls = insights.AnalysisControls(
-        focus=insights.SemanticFocus(description="database", min_similarity=0.99)
+        topic_algorithm="bertopic",
+        focus=insights.SemanticFocus(description="database", min_similarity=0.99),
     )
     options = AnalysisOptions(action="topics", topic_count=3, controls=controls)
     prepared = prepare(corpus, options)
     vectors = batch(prepared)
-    for vector in vectors.vectors[:-1]:
+    for vector in vectors.vectors[: len(prepared.units)]:
         vector.values = [1.0, 0.0, 0.0]
     result = topics(prepared, options, vectors)
     assert not result.topics and not result.table().rows
@@ -45,7 +46,16 @@ def test_focus_excluding_every_unit_returns_inspectable_empty_result(corpus):
     assert all(
         item.member.first_message_id is not None for item in result.focus_excluded
     )
-    options = options.model_copy(update={"action": "clusters"})
+    options = options.model_copy(
+        update={
+            "action": "clusters",
+            "controls": controls.model_copy(update={"categories": []}),
+        }
+    )
+    prepared = prepare(corpus, options)
+    vectors = batch(prepared)
+    for vector in vectors.vectors[: len(prepared.units)]:
+        vector.values = [1.0, 0.0, 0.0]
     grouped = clusters(prepared, options, vectors)
     assert not grouped.clusters and not grouped.membership
     assert grouped.coverage.focus_excluded_units == 9
@@ -76,13 +86,21 @@ def test_example_centroids_multilabel_matches_and_zero_centroid(corpus):
 def test_label_path_filter_changes_only_display_and_signature_stays(corpus):
     for message in corpus.messages:
         message.content += " /home/james/report.py"
-    options = AnalysisOptions(action="topics", topic_count=3)
+    options = AnalysisOptions(action="topics", controls=category_controls())
     prepared = prepare(corpus, options)
-    baseline = topics(prepared, options)
+    baseline = topics(prepared, options, batch(prepared))
     filtered_options = options.model_copy(
-        update={"controls": insights.AnalysisControls(label_exclude_paths=True)}
+        update={
+            "controls": options.controls.model_copy(
+                update={"label_exclude_paths": True}
+            )
+        }
     )
-    filtered = topics(prepare(corpus, filtered_options), filtered_options)
+    filtered = topics(
+        prepare(corpus, filtered_options),
+        filtered_options,
+        batch(prepare(corpus, filtered_options)),
+    )
     assert filtered.topic_weights == baseline.topic_weights
     assert [topic.signature for topic in filtered.topics] == [
         topic.signature for topic in baseline.topics
@@ -93,7 +111,7 @@ def test_label_path_filter_changes_only_display_and_signature_stays(corpus):
         for term in topic.terms
     )
     actual_options = options.model_copy(
-        update={"controls": insights.AnalysisControls(exclude_paths=True)}
+        update={"controls": options.controls.model_copy(update={"exclude_paths": True})}
     )
     actual = prepare(corpus, actual_options)
     assert actual.units[0].fingerprint != prepared.units[0].fingerprint
@@ -121,8 +139,8 @@ def test_ungrouped_presentation_never_changes_membership(corpus):
 
 
 def test_chart_exports_retain_display_settings_without_changing_measurements(corpus):
-    options = AnalysisOptions(action="topics", topic_count=3)
-    result = topics(prepare(corpus, options), options)
+    options = AnalysisOptions(action="topics", controls=category_controls())
+    result = topics(prepare(corpus, options), options, batch(prepare(corpus, options)))
     signature = result.topics[0].signature
     assert signature is not None
     presentation = insights.AnalysisPresentation(

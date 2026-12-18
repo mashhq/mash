@@ -1,6 +1,5 @@
 """Controls preserve evidence while changing explicit analytical choices."""
 
-import numpy as np
 import pytest
 from pydantic import ValidationError
 from test_analysis import corpus as corpus
@@ -133,11 +132,13 @@ def test_cleanup_boundaries_repetition_and_canonical_subagents(corpus):
 
 
 def test_empty_cleanup_and_label_only_preserve_membership(corpus):
-    base = AnalysisOptions(action="topics", topic_count=3)
-    before = topics(prepare(corpus, base), base)
-    controls = insights.AnalysisControls(label_exclude_terms=["apple", "orchard"])
+    base = AnalysisOptions(action="topics", controls=category_controls())
+    before = topics(prepare(corpus, base), base, batch(prepare(corpus, base)))
+    controls = base.controls.model_copy(
+        update={"label_exclude_terms": ["apple", "orchard"]}
+    )
     options = base.model_copy(update={"controls": controls})
-    after = topics(prepare(corpus, options), options)
+    after = topics(prepare(corpus, options), options, batch(prepare(corpus, options)))
     assert before.topic_weights == after.topic_weights
     assert before.provenance.input_fingerprint == after.provenance.input_fingerprint
     assert all(
@@ -157,18 +158,20 @@ def test_empty_cleanup_and_label_only_preserve_membership(corpus):
 
 
 def test_qualification_preserves_rejected_weights_and_source_support(corpus):
-    base = AnalysisOptions(action="topics", topic_count=3)
-    baseline = topics(prepare(corpus, base), base)
+    base = AnalysisOptions(action="topics", controls=category_controls())
+    baseline = topics(prepare(corpus, base), base, batch(prepare(corpus, base)))
     options = base.model_copy(
         update={
-            "controls": insights.AnalysisControls(
-                qualification=insights.TopicQualification(
-                    min_projects=2, min_weight=0.1
-                )
+            "controls": base.controls.model_copy(
+                update={
+                    "qualification": insights.TopicQualification(
+                        min_projects=2, min_weight=0.1
+                    )
+                }
             )
         }
     )
-    result = topics(prepare(corpus, options), options)
+    result = topics(prepare(corpus, options), options, batch(prepare(corpus, options)))
     assert result.topic_weights == baseline.topic_weights
     assert not result.table().rows
     assert all(
@@ -182,7 +185,7 @@ def test_qualification_preserves_rejected_weights_and_source_support(corpus):
                 presentation=insights.AnalysisPresentation(show_excluded=True)
             ).rows
         )
-        == 3
+        == 2
     )
     assert result.members(result.topics[0].id).members
     units = prepare(corpus, base).units[:3]
@@ -197,17 +200,7 @@ def test_qualification_preserves_rejected_weights_and_source_support(corpus):
     )
 
 
-def test_lda_and_density_projection_options(corpus):
-    options = AnalysisOptions(
-        action="topics",
-        topic_count=3,
-        controls=insights.AnalysisControls(topic_algorithm="lda"),
-    )
-    first = topics(prepare(corpus, options), options)
-    second = topics(prepare(corpus, options), options)
-    assert first.topic_weights == second.topic_weights
-    assert "count-" in first.provenance.algorithm
-    assert np.allclose(np.array(list(first.topic_weights.values())).sum(axis=0), 1)
+def test_density_projection_options(corpus):
     grouped = AnalysisOptions(action="clusters", group_count=3)
     prepared = prepare(corpus, grouped)
     pca = clusters(prepared, grouped, batch(prepared))

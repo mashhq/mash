@@ -229,7 +229,7 @@ history.
 <li>For a reflection, set action reflection with selection.start, selection.end (RFC 3339) and time_zone, normally the home zone status reports as configuration.home_time_zone, which the dashboard's Your month uses: it returns measured facts, a bounded dialogue sample and the saved writeup with its state (none, current or stale).</li>
 <li>Mash writes reflections itself in the dashboard; agents only read them.</li>
 <li>Preview the selected scope first.</li>
-<li>Choose NMF or LDA for overlapping word-based themes, or BERTopic for semantic topic assignments.</li>
+<li>NMF and LDA fitting has been retired. Existing saved results keep their original weights, evidence, labels and charts; reading them never reruns a model.</li>
 <li>BERTopic topic_count accepts auto for density-based discovery with unclassified units or an integer for fixed-count grouping.</li>
 <li>BERTopic, clusters, focus and supplied categories require installed local embeddings.</li>
 <li>Supplied categories take precedence over topic_algorithm and use cosine similarity with overlapping matches.</li>

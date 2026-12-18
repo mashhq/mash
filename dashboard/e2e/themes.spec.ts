@@ -8,6 +8,26 @@ function requestedOptions(value: unknown): ThemeOptions {
   return (value as { request: ThemeOptions }).request;
 }
 
+test("historical topic methods remain visible but cannot be selected for fitting", async ({
+  page,
+}) => {
+  await fixture(page);
+  await page.goto("/#/insights?tab=themes");
+  await page.getByRole("button", { name: "See themes", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Your recurring themes" })).toBeVisible();
+  await page.getByRole("button", { name: "Refine", exact: true }).click();
+  await page.getByRole("button", { name: /^Method/ }).click();
+  await expect(
+    page.getByText("NMF and LDA fitting has been retired. Existing saved results remain readable."),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Topic model" })).toContainText("Retired NMF");
+  await page.getByRole("combobox", { name: "Topic model" }).click();
+  await expect(page.getByRole("option")).toHaveCount(1);
+  await expect(page.getByRole("option", { name: "BERTopic · semantic groups" })).toBeVisible();
+  await page.getByRole("option", { name: "BERTopic · semantic groups" }).click();
+  await expect(page.getByRole("combobox", { name: "Topic model" })).toContainText("BERTopic");
+});
+
 test("Themes entry renders both previews and evidence stays source-linked", async ({ page }) => {
   await fixture(page);
   await page.goto("/#/insights?tab=themes");
@@ -37,7 +57,7 @@ test("Themes entry renders both previews and evidence stays source-linked", asyn
   await page.getByRole("radio", { name: "Summary", exact: true }).click();
   await expect(page.locator("figure .plot")).toHaveCount(1);
   await page.getByRole("button", { name: "Details", exact: true }).click();
-  await expect(page.getByText("Use the same settings in Python", { exact: true })).toBeVisible();
+  await expect(page.getByText("Historical Python settings", { exact: true })).toBeVisible();
   await expect(page.getByRole("dialog")).toContainText('chart(kind="stacked_area"');
   await expect(page.getByRole("dialog")).toContainText("topic_count=8");
   await page.keyboard.press("Escape");

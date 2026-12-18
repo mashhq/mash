@@ -28,8 +28,6 @@ pub(super) fn decode(
     struct Probe<'a> {
         #[serde(borrow)]
         request: &'a RawValue,
-        #[serde(default, borrow)]
-        embedding_batch: Option<&'a RawValue>,
     }
     #[derive(Deserialize)]
     struct Action<'a> {
@@ -59,16 +57,20 @@ pub(super) fn decode(
     }
     if action == "topics" {
         let options = options::decode(probe.request)?;
-        // Only actual replacements leave the Python path. The embedding
-        // contract also covers semantic focus and supplied categories.
-        if options.controls.requires_embeddings(options.action) || probe.embedding_batch.is_some() {
-            return Ok(None);
+        if options.controls.uses_retired_topic_model(options.action) {
+            envelope(body)?;
+            return Err(dispatch::failure(
+                Code::InvalidOptions,
+                "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+            ));
         }
+        // Categories and the separately supported semantic path stay on the runtime.
+        return Ok(None);
     }
     decoded(body, work).map(Some)
 }
 
-fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Input, Vec<u8>> {
+fn envelope(body: &[u8]) -> Result<Fields<'_>, Vec<u8>> {
     let Fields(fields) = serde_json::from_slice(body).map_err(|_| dispatch::invalid_request())?;
     if fields.keys().any(|field| {
         !matches!(
@@ -78,6 +80,11 @@ fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Inpu
     }) {
         return Err(dispatch::invalid_request());
     }
+    Ok(Fields(fields))
+}
+
+fn decoded(body: &[u8], work: &super::analysis::topics::Work<'_>) -> Result<Input, Vec<u8>> {
+    let Fields(fields) = envelope(body)?;
     let options = options::decode(
         fields
             .get("request")

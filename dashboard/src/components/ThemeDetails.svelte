@@ -25,6 +25,11 @@ let {
   clusterLayout?: "map" | "groups";
 } = $props();
 const controls = $derived(result.provenance.request.controls ?? defaultThemeControls());
+const retired = $derived(
+  result.kind === "topics" &&
+    controls.categories.length === 0 &&
+    controls.topic_algorithm !== "bertopic",
+);
 const projectionName = $derived(
   controls.projection === "tsne" ? "t-SNE" : controls.projection.toUpperCase(),
 );
@@ -91,7 +96,9 @@ function representatives(value: ThemeResult) {
   <h3>Effective settings</h3><dl><div><dt>Focus</dt><dd>{controls.focus?.description ?? "Everything selected"}</dd></div><div><dt>Supporting chats / days / projects</dt><dd>{controls.qualification.min_chats} / {controls.qualification.min_days} / {controls.qualification.min_projects}</dd></div>{#if result.score_kind !== "assignment"}<div><dt>Minimum association</dt><dd>{controls.qualification.min_weight}</dd></div>{/if}<div><dt>Random seed</dt><dd>{result.provenance.request.seed}</dd></div>{#if result.kind === "clusters"}<div><dt>Projection</dt><dd>{projectionName}</dd></div>{/if}{#if result.projection?.perplexity != null}<div><dt>Effective t-SNE perplexity</dt><dd>{result.projection.perplexity}</dd></div>{/if}</dl>
   {#if previous}<h3>Previous run and this run</h3><p>Both use the same source revisions. Selection and settings can differ.</p><div class="comparison">{#each [previous, result] as run, index (index)}<article><h4>{index === 0 ? "Previous" : "Current"}</h4><p>{scopeLabel(run.provenance.request, timeZone)}</p><p>{run.provenance.algorithm}</p><p>{settings(run)}</p><strong>{run.coverage.analysed_units} {run.unit}s · {qualified(run)} {run.kind === "topics" ? "qualified themes" : "groups"}</strong><p>{run.ungrouped_count} ungrouped · {run.coverage.unclassified_units} {run.score_kind === "assignment" ? "unassigned" : "unclassified"}</p><p>{run.summaries.filter((item) => item.qualification?.status !== "excluded").slice(0, 3).map((item) => item.label).join(" · ") || "No qualifying themes"}</p>{#each representatives(run) as evidence (evidence.id)}<a href={evidence.href}><strong>{evidence.label}</strong><span>{evidence.title}</span></a>{/each}</article>{/each}</div>{/if}
   <h3>Sources</h3>{#each result.provenance.sources as source (source.id)}<p>{source.node} · revision {source.revision} · {source.coverage}</p>{/each}
-  <h3>Use the same settings in Python</h3><Code language="python" text={themePython(result, presentation, clusterLayout)} class="themedetails-code" />
+  <h3>{retired ? "Historical Python settings" : "Use the same settings in Python"}</h3>
+  {#if retired}<p>These settings describe the saved result. NMF and LDA fitting has been retired, so rerunning them returns a retirement error.</p>{/if}
+  <Code language="python" text={themePython(result, presentation, clusterLayout)} class="themedetails-code" />
 </Dialog.Content></Dialog.Root>
 
 <style>

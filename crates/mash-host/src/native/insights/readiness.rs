@@ -1,6 +1,6 @@
 //! Whether a built runtime works: one real round trip of the process
 //! protocol over made-up history (`readiness/check.json`, never the user's), a
-//! preview and a small theme fit, each answer read with the types Mash reads
+//! preview and deterministic preparation, each answer read with the types Mash reads
 //! the runtime's answers with (the host's [`InsightsAnswers`]). A runtime
 //! that starts and then answers in a shape Mash cannot read fails here, not
 //! at the first analysis.

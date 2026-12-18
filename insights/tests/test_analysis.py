@@ -6,10 +6,13 @@ from datetime import UTC, datetime
 import numpy as np
 import orjson
 import pytest
+from category_fixture import batch as supplied_batch
+from category_fixture import controls as supplied_controls
+from category_fixture import fit as supplied_fit
 from pydantic import ValidationError
 
 from mash import insights
-from mash.insights.analysis.fit import clusters, topics, vocabulary
+from mash.insights.analysis.fit import clusters, vocabulary
 from mash.insights.analysis.models import (
     AnalysisOptions,
     AnalysisRequest,
@@ -199,22 +202,12 @@ def test_sampling_is_repeatable_and_budgets_are_explicit(corpus):
         )
 
 
-def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
-    options = AnalysisOptions(action="topics", topic_count=3, seed=42)
-    result = topics(prepare(corpus, options), options)
-    assert all(topic.weighted_units is not None for topic in result.topics)
-    assert sum(
-        topic.weighted_units
-        for topic in result.topics
-        if topic.weighted_units is not None
-    ) == pytest.approx(9)
-    for row in range(9):
-        assert sum(
-            weights[row] for weights in result.topic_weights.values()
-        ) == pytest.approx(1)
-    assert {word for topic in result.topics for word in topic.keywords} >= {
+def test_category_evidence_chart_and_cursor_validation(corpus):
+    result = supplied_fit(corpus)
+    assert result.topics[0].matched_units == 9
+    assert result.score_kind == "cosine_similarity"
+    assert {term.term for topic in result.topics for term in topic.terms} >= {
         "database",
-        "piano",
         "fruit",
     }
     _, words = vocabulary(["the apple and orchard", "the database and query"])
@@ -224,15 +217,15 @@ def test_topic_mixtures_evidence_chart_and_count_validation(corpus):
     next_page = result.members(result.topics[0].id, limit=2, cursor=page.next_cursor)
     assert page.members[0].ref != next_page.members[0].ref
     with pytest.raises(insights.AnalyticsError, match="another"):
-        result.members(result.topics[1].id, cursor=page.next_cursor)
+        result.members(
+            result.topics[0].id, qualifying_only=False, cursor=page.next_cursor
+        )
     table = result.table()
     assert table.visualization is not None
-    assert table.visualization.y_title == "Chat contribution"
-    assert (table.visualization.x, table.visualization.y) == ("label", "weighted_units")
+    assert table.visualization.y_title == "Chats"
+    assert (table.visualization.x, table.visualization.y) == ("label", "matched_units")
     timeline = result.timeline().visualization
-    assert timeline is not None and timeline.type == "stacked_area"
-    with pytest.raises(insights.AnalyticsError, match="between 1 and 9"):
-        topics(prepare(corpus, options), options.model_copy(update={"topic_count": 10}))
+    assert timeline is not None and timeline.type == "line"
 
 
 def embeddings(prepared):
@@ -287,13 +280,21 @@ def test_source_warnings_survive_analysis(corpus, action):
     warning = "Selected text represents NUL characters with ␀."
     corpus.warnings = [warning]
     options = AnalysisOptions(action=action, topic_count=3, group_count=3)
+    if action == "topics":
+        options.controls = supplied_controls()
     prepared = prepare(corpus, options)
     result = execute(
         AnalysisRequest(
             operation="analysis",
             dataset=corpus,
             request=options,
-            embedding_batch=embeddings(prepared) if action == "clusters" else None,
+            embedding_batch=(
+                embeddings(prepared)
+                if action == "clusters"
+                else supplied_batch(prepared)
+                if action == "topics"
+                else None
+            ),
         )
     )
     assert result.warnings.count(warning) == 1
@@ -328,15 +329,24 @@ def test_automatic_group_count_is_bounded(corpus, monkeypatch):
         clusters(prepared, options, batch)
 
 
-def test_sdk_native_work_is_cancellable_and_times_out(corpus, analysis_session):
+def test_sdk_native_work_is_cancellable_and_times_out(
+    corpus, analysis_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "mash.insights.analysis.runtime.embed",
+        lambda prepared, **kwargs: supplied_batch(prepared),
+    )
     cancelled = threading.Event()
     cancelled.set()
     with analysis_session(dataset=corpus) as session:
         with pytest.raises(insights.AnalyticsError, match="cancelled"):
-            session.topics(topic_count=3, cancel_event=cancelled)
+            session.topics(controls=supplied_controls(), cancel_event=cancelled)
         with pytest.raises(insights.AnalyticsError, match="time limit"):
-            session.topics(topic_count=3, limits=insights.AnalysisLimits(timeout_ms=1))
-        result = session.topics(topic_count=3)
+            session.topics(
+                controls=supplied_controls(),
+                limits=insights.AnalysisLimits(timeout_ms=1),
+            )
+        result = session.topics(controls=supplied_controls())
     assert result.coverage.analysed_units == 9
     assert 0 < len(result.members(result.topics[0].id).members) <= 9
     assert all(
@@ -416,9 +426,14 @@ def test_sdk_analysis_uses_current_service_result(corpus, monkeypatch):
 def test_analysis_process_and_saved_definitions_do_not_persist_results(
     corpus, tmp_path
 ):
-    options = AnalysisOptions(action="topics", topic_count=3)
+    options = AnalysisOptions(action="topics", controls=supplied_controls())
     response = execute(
-        AnalysisRequest(operation="analysis", dataset=corpus, request=options)
+        AnalysisRequest(
+            operation="analysis",
+            dataset=corpus,
+            request=options,
+            embedding_batch=supplied_batch(prepare(corpus, options)),
+        )
     )
     assert response.kind == "topics"
     store = ReportStore(tmp_path)
@@ -436,6 +451,7 @@ def test_analysis_process_and_saved_definitions_do_not_persist_results(
             request=action,
             resolved_analysis=inspected.resolved_analysis,
             resolved_revision=inspected.resolved_revision,
+            embedding_batch=supplied_batch(prepare(corpus, options)),
         ),
         tmp_path,
     )
@@ -454,7 +470,7 @@ def test_inspected_analysis_cannot_turn_into_sql_before_refresh(corpus, tmp_path
         Definition(
             name="Themes",
             refresh="on_open",
-            analysis=AnalysisOptions(action="topics", topic_count=3),
+            analysis=AnalysisOptions(action="topics", controls=supplied_controls()),
         )
     )
     action = GetReport(action="get", id=saved.id)

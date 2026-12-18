@@ -304,21 +304,22 @@ def test_minimum_units_qualifies_turn_topics_within_one_chat(result):
 
 
 def test_member_metadata_and_context_survive_fit_and_merge(dataset):
+    from category_fixture import batch, controls
+
     from mash.insights.analysis.selection import prepare
     from mash.insights.analysis.semantic import member
     from mash.insights.analysis.topic_fit import topics
 
     dataset.messages[0].content = "apple orchard orchard banana citrus"
-    options = AnalysisOptions(action="topics", topic_count=2)
+    options = AnalysisOptions(action="topics", controls=controls())
     prepared = prepare(dataset, options)
     context_ref = UnitRef(source_id="laptop", chat_id="same-chat", turn_id="context")
     prepared.units[0].context_refs = [context_ref]
     evidence = member(prepared.units[0])
     assert evidence.project == "mash" and evidence.project_known
     assert evidence.context_refs == [context_ref]
-    # Fitting one component exercises metadata preservation through the public result.
-    options.topic_count = 1
-    fitted = topics(prepared, options)
+    # Actual supplied categories preserve metadata through the public result.
+    fitted = topics(prepared, options, batch(prepared))
     assert fitted.units[0].context_refs == [context_ref]
     assert fitted.units[0].project == "mash"
 

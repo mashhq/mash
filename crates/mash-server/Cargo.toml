@@ -17,7 +17,6 @@ mash-search = { path = "../mash-search" }
 mash-protocol = { path = "../mash-protocol" }
 mash-history = { path = "../mash-history" }
 mash-llm = { path = "../mash-llm" }
-nalgebra = { version = "=0.35.0", default-features = false, features = ["std"] }
 aide = { version = "=0.16.0-alpha.4", features = ["axum", "axum-json", "axum-query", "axum-ws"] }
 axum = { version = "0.8", features = ["ws"] }
 blake3 = "1.8.5"
@@ -38,9 +37,9 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal", "tim
 toml = "1.1"
 tower-http = { version = "0.6", features = ["compression-gzip"] }
 tracing = "0.1"
-unicode-normalization = "=0.1.26"
 
 [dev-dependencies]
+unicode-normalization = "=0.1.26"
 hex = "0.4"
 assert_cmd = "2.2.2"
 base64 = "0.22.1"

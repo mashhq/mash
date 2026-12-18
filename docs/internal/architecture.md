@@ -58,8 +58,9 @@ The query language clients share (builder, SQL checker, datasets) lives in
 
 The Python package in `insights/` calls this service contract. It handles
 bounded numerical datasets and topic analysis, and checks each chart hint
-against its rows; it draws nothing. NMF and LDA use word
-statistics, while optional BERTopic uses canonical embedding batches.
+against its rows; it draws nothing. NMF and LDA fitting is retired; their
+historical results retain their original provenance. Optional BERTopic uses
+canonical embedding batches while the shared-topic consumer is integrated.
 Each chart result carries a renderer-neutral hint (`ChartSpec`, returned as
 `visualization`) that each surface draws itself: the dashboard draws every
 kind on LayerChart (`dashboard/src/components/ChartView.svelte`, with rows

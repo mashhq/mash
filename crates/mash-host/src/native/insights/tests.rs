@@ -76,7 +76,7 @@ fn the_embedded_package_is_the_one_in_the_repository() {
 /// A built `mash-insights` that answers the readiness check as the real one
 /// does, from the answers in `ANSWERS` (the fixture's `answers` directory).
 const WORKS: &str =
-    "case $(cat) in *preview*) cat ANSWERS/preview.json;; *) cat ANSWERS/topics.json;; esac";
+    "case $(cat) in *preview*) cat ANSWERS/preview.json;; *) cat ANSWERS/prepare.json;; esac";
 
 /// A service without containers that this release started, and a stand-in
 /// `uv` where the pinned one is unpacked.
@@ -102,7 +102,7 @@ impl Installation {
         std::fs::create_dir_all(&answers).unwrap();
         for (name, text) in [
             ("preview.json", include_str!("readiness/preview.json")),
-            ("topics.json", include_str!("readiness/topics.json")),
+            ("prepare.json", include_str!("readiness/prepare.json")),
         ] {
             std::fs::write(answers.join(name), text).unwrap();
         }
@@ -365,11 +365,11 @@ async fn a_runtime_whose_answers_mash_cannot_read_is_not_installed() {
 
     // It answers another request than the one asked.
     let message = refused(|answers| {
-        std::fs::copy(answers.join("preview.json"), answers.join("topics.json")).unwrap();
+        std::fs::copy(answers.join("preview.json"), answers.join("prepare.json")).unwrap();
     })
     .await;
     assert!(
-        message.contains("a theme fit failed: it answered a different request"),
+        message.contains("a preparation failed: it answered a different request"),
         "{message}"
     );
 

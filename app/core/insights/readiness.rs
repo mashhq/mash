@@ -8,6 +8,15 @@ use mash_host::InsightsAnswers;
 /// The application's reading of the check's answers.
 pub const ANSWERS: InsightsAnswers = InsightsAnswers { request, answers };
 
+const FINGERPRINTS: [&str; 6] = [
+    "99a41338c682697f1e8d6cdfbe5fa899958b0d6c2db88ca6f88a3977acc09cd6",
+    "9e247f99a3c813f5b457bf1d71c9d9d2babc2ad9dd1cef5c19a538433a39a22a",
+    "0a72591e3d3c53bfb186dffc8fa178c8edba84aa1d503c82a723b9027e6177f2",
+    "a3c6decc1a520d12fd5065210ac83c228a2c94dd9f48f864bac0d1235f32c75c",
+    "6ddd242e36b797735469468594a495acce4ff65c92221f77d0946736d5f31e83",
+    "af553eeb490c8eed06e1220e75981c2274f9c101322e786ee70ae0fdda995247",
+];
+
 fn request(written: &serde_json::Value) -> Result<(&'static str, serde_json::Value), String> {
     let options: analysis::Options =
         serde_json::from_value(written.clone()).map_err(|error| error.to_string())?;
@@ -32,15 +41,34 @@ fn answers(
         .action;
     let result: analysis::Result = serde_json::from_value(result)
         .map_err(|error| format!("Mash cannot read its answer ({error})"))?;
-    let answered = match &result {
-        analysis::Result::Preview {
-            source_revision, ..
-        } => action == Action::Preview && source_revision == revision,
-        analysis::Result::Topics { provenance, .. } => {
-            action == Action::Topics && provenance.source_revision == revision
-        }
-        _ => false,
-    };
+    let answered =
+        match &result {
+            analysis::Result::Preview {
+                source_revision, ..
+            } => action == Action::Preview && source_revision == revision,
+            analysis::Result::Prepare {
+                source_revision,
+                units,
+                guidance,
+                coverage,
+                ..
+            } => {
+                action == Action::Prepare
+                    && source_revision == revision
+                    && units.len() == 6
+                    && guidance.is_empty()
+                    && coverage.selected_units == 6
+                    && coverage.analysed_units == 0
+                    && units.iter().zip(FINGERPRINTS).enumerate().all(
+                        |(index, (unit, fingerprint))| {
+                            unit.reference.source_id == "check"
+                                && unit.reference.chat_id == format!("chat-{index}")
+                                && unit.fingerprint == fingerprint
+                        },
+                    )
+            }
+            _ => false,
+        };
     if answered {
         Ok(())
     } else {
@@ -56,8 +84,8 @@ mod tests {
         include_str!("../../../crates/mash-host/src/native/insights/readiness/check.json");
     const PREVIEW: &str =
         include_str!("../../../crates/mash-host/src/native/insights/readiness/preview.json");
-    const TOPICS: &str =
-        include_str!("../../../crates/mash-host/src/native/insights/readiness/topics.json");
+    const PREPARE: &str =
+        include_str!("../../../crates/mash-host/src/native/insights/readiness/prepare.json");
 
     /// The check's requests as Mash sends them, and the real runtime's
     /// answers to them, each as the check reads it.
@@ -79,8 +107,8 @@ mod tests {
     fn the_real_runtime_answers_the_check_in_a_shape_mash_reads() {
         let requests = requests();
         let names: Vec<_> = requests.iter().map(|(what, _)| *what).collect();
-        assert_eq!(names, ["a preview", "a theme fit"]);
-        for ((_, options), answer) in requests.iter().zip([PREVIEW, TOPICS]) {
+        assert_eq!(names, ["a preview", "a preparation"]);
+        for ((_, options), answer) in requests.iter().zip([PREVIEW, PREPARE]) {
             (ANSWERS.answers)(options, result(answer), "readiness-check").unwrap();
         }
     }
@@ -90,15 +118,21 @@ mod tests {
         let requests = requests();
         let topics = &requests[1].1;
         // A field Mash's types require is missing from the theme fit.
-        let mut missing = result(TOPICS);
-        missing.as_object_mut().unwrap().remove("provenance");
+        let mut missing = result(PREPARE);
+        missing.as_object_mut().unwrap().remove("units");
         assert_eq!(
             (ANSWERS.answers)(topics, missing, "readiness-check").unwrap_err(),
-            "Mash cannot read its answer (missing field `provenance`)"
+            "Mash cannot read its answer (missing field `units`)"
         );
         // It answers another request than the one asked.
         assert_eq!(
             (ANSWERS.answers)(topics, result(PREVIEW), "readiness-check").unwrap_err(),
+            "it answered a different request"
+        );
+        let mut changed = result(PREPARE);
+        changed["units"][0]["fingerprint"] = serde_json::json!("0".repeat(64));
+        assert_eq!(
+            (ANSWERS.answers)(topics, changed, "readiness-check").unwrap_err(),
             "it answered a different request"
         );
     }

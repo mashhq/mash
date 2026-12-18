@@ -1,6 +1,7 @@
 """Runtime cleanup is explicit, bounded by markup, and leaves canonical text intact."""
 
 import pytest
+from category_fixture import batch, controls
 from pydantic import ValidationError
 from test_analysis import corpus as corpus
 
@@ -92,12 +93,18 @@ def test_normal_preparation_default_compatibility_and_empty_units(corpus):
     assert corpus.model_dump_json() == before
 
 
-def test_saved_refresh_retains_cleanup_and_counts(corpus, tmp_path, analysis_session):
+def test_saved_refresh_retains_cleanup_and_counts(
+    corpus, tmp_path, analysis_session, monkeypatch
+):
+    monkeypatch.setattr(
+        "mash.insights.analysis.runtime.embed",
+        lambda prepared, **kwargs: batch(prepared),
+    )
     corpus.messages[0].content += "\n" + NOTICE
     options = AnalysisOptions(
         action="topics",
         topic_count=3,
-        controls=insights.AnalysisControls(exclude_runtime_notices=True),
+        controls=controls().model_copy(update={"exclude_runtime_notices": True}),
     )
     store = ReportStore(tmp_path)
     report = store.save(Definition(name="Clean themes", analysis=options))

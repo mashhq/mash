@@ -13,6 +13,7 @@ from .selection import prepare
 
 
 def execute(request: AnalysisRequest) -> AnalysisResult:
+    request.request.refuse_retired_topic_model()
     prepared = prepare(request.dataset, request.request)
     if request.request.action == "prepare":
         return prepared

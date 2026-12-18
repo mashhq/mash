@@ -7,6 +7,7 @@ interface ThemeCategory {
   examples: string[];
 }
 export interface ThemeControls {
+  // Historical values remain readable; NMF/LDA execution is retired.
   topic_algorithm: "nmf" | "lda" | "bertopic";
   cluster_algorithm: "auto" | "semantic" | "hdbscan" | "kmeans";
   min_cluster_size: number | null;
@@ -40,6 +41,7 @@ export interface ThemePresentation {
   word_colors: { term: string; color: string }[];
 }
 export function defaultThemeControls(): ThemeControls {
+  // The legacy absent-field interpretation. Do not reinterpret saved requests.
   return {
     topic_algorithm: "nmf",
     cluster_algorithm: "auto",

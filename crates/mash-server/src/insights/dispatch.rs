@@ -65,10 +65,6 @@ pub(super) enum Code {
     Cancelled,
     AnalysisTimeout,
     SchemaIncompatible,
-    EmptyAnalysis,
-    TopicCount,
-    NoVocabulary,
-    TimelineTooLarge,
     #[cfg(test)]
     InvalidWriteup,
     #[cfg(test)]

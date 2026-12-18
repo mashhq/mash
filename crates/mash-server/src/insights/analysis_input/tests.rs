@@ -88,36 +88,26 @@ fn insights_prepare_dataset_defaults_are_actual_shared_records_not_positional_ar
 }
 
 #[test]
-fn insights_topics_ingress_keeps_unported_semantic_operations_on_the_runtime() {
-    for algorithm in ["nmf", "lda"] {
-        let body = serde_json::json!({"operation":"analysis","request":{
-            "action":"topics","topic_count":2,"controls":{"topic_algorithm":algorithm}
-        }});
-        assert!(
-            decoded(&body)
-                .unwrap_or_else(|_| panic!("lexical request"))
-                .is_some()
-        );
+fn insights_topics_ingress_refuses_retired_fits_without_changing_semantic_routing() {
+    for algorithm in [None, Some("nmf"), Some("lda")] {
+        let mut body = serde_json::json!({"operation":"analysis","request":{"action":"topics","topic_count":2}});
+        if let Some(algorithm) = algorithm {
+            body["request"]["controls"] = serde_json::json!({"topic_algorithm":algorithm});
+        }
+        assert_eq!(error(&body)["error"]["code"], "invalid_options");
+        body["embedding_batch"] = serde_json::json!({"vectors":[],"dimensions":1,"recipe":"r","device":"cpu","model":"m"});
+        assert_eq!(error(&body)["error"]["code"], "invalid_options");
     }
     for controls in [
         serde_json::json!({"topic_algorithm":"bertopic"}),
-        serde_json::json!({"focus":{"description":"orchard"}}),
+        serde_json::json!({"topic_algorithm":"bertopic","focus":{"description":"orchard"}}),
         serde_json::json!({"categories":[{"id":"fruit","name":"Fruit","description":"orchard"}]}),
     ] {
-        let body = serde_json::json!({"operation":"analysis","request":{
-            "action":"topics","controls":controls
-        }});
+        let body = serde_json::json!({"operation":"analysis","request":{"action":"topics","controls":controls}});
         assert!(
             decoded(&body)
-                .unwrap_or_else(|_| panic!("existing semantic request"))
+                .unwrap_or_else(|_| panic!("remaining semantic request"))
                 .is_none()
         );
     }
-    let batch = serde_json::json!({"operation":"analysis","request":{"action":"topics"},
-        "embedding_batch":{"vectors":[],"dimensions":1,"recipe":"r","device":"cpu","model":"m"}});
-    assert!(
-        decoded(&batch)
-            .unwrap_or_else(|_| panic!("existing batch metadata"))
-            .is_none()
-    );
 }

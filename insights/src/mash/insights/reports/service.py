@@ -129,9 +129,7 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
     report = store.get(action.id)
     if isinstance(action, RefreshReport):
         store.check_revision(report, action.expected_revision)
-    refresh = (
-        isinstance(action, RefreshReport) or report.definition.refresh == "on_open"
-    )
+    refresh = isinstance(action, RefreshReport) or refresh_on_open(report.definition)
     return ReportResponse(
         reports=[report],
         resolved_analysis=resolve_analysis(report.definition) if refresh else None,
@@ -147,6 +145,14 @@ def inspect(request: ReportInspectRequest, directory: Path) -> ReportResponse:
             if refresh and report.definition.sql is not None
             else None
         ),
+    )
+
+
+def refresh_on_open(definition: Definition) -> bool:
+    """Reading a retired definition never attempts its old fit or rewrites it."""
+    return definition.refresh == "on_open" and not (
+        definition.analysis is not None
+        and definition.analysis.uses_retired_topic_model()
     )
 
 
@@ -173,6 +179,7 @@ def refresh_analysis(
                 "report_conflict",
                 "The resolved analysis differs from its saved definition.",
             )
+    options.refuse_retired_topic_model()
     analysis_request = AnalysisRequest(
         operation="analysis",
         dataset=request.dataset,
@@ -222,7 +229,7 @@ def execute(
     if isinstance(action, RefreshReport):
         store.check_revision(report, action.expected_revision)
     if isinstance(action, RefreshReport) or (
-        isinstance(action, GetReport) and report.definition.refresh == "on_open"
+        isinstance(action, GetReport) and refresh_on_open(report.definition)
     ):
         if report.definition.analysis is not None:
             return ReportResponse(

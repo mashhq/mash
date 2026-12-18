@@ -200,8 +200,7 @@
       "action": "preview"
     },
     {
-      "action": "topics",
-      "topic_count": 2
+      "action": "prepare"
     }
   ]
 }
