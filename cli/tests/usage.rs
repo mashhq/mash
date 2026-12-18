@@ -46,6 +46,7 @@ fn mash(home: &Path, arguments: &[&str]) -> std::process::Output {
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn each_command_is_recorded_once_and_the_log_can_be_turned_off_and_cleared() {
     let fixture = super::service::Fixture::new().await;
+    fixture.keep_usage_local();
     let home = fixture.path();
     let config = home.join("node.toml");
     let config = config.to_str().unwrap();

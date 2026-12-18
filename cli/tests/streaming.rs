@@ -4,6 +4,8 @@ use mash_model::provider::Provider;
 /// Three native chats, two of which mention the search terms.
 pub(super) async fn indexed() -> Fixture {
     let fixture = Fixture::new().await;
+    // Both streaming and Raycast verify the detailed SQLite traces.
+    fixture.keep_usage_local();
     let root = fixture.path().join("claude");
     std::fs::create_dir(&root).unwrap();
     for (session, text) in [

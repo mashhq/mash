@@ -51,13 +51,14 @@ async fn postgres_history_call_upgrade_preserves_events_and_appends_view_column(
         assert_eq!(ledger(scratch).await, applied());
         expected.push("call_id".into());
         assert_eq!(columns(&store.pool).await, expected);
-        let (after, call): (serde_json::Value, Option<String>) =
-            sqlx::query_as("SELECT to_jsonb(u)-'call_id',call_id FROM mash.usage_events u")
+        let (after, call, client_event): (serde_json::Value, Option<String>, Option<String>) =
+            sqlx::query_as("SELECT to_jsonb(u)-'call_id'-'client_event_id',call_id,client_event_id FROM mash.usage_events u")
                 .fetch_one(&store.pool)
                 .await
                 .unwrap();
         assert_eq!(after, before);
         assert_eq!(call, None);
+        assert_eq!(client_event, None);
         let secured: bool = sqlx::query_scalar(
             "SELECT reloptions @> ARRAY['security_barrier=true']
             FROM pg_class WHERE oid='mash_analytics_v1.usage'::regclass",

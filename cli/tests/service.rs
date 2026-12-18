@@ -46,6 +46,17 @@ impl Fixture {
         std::fs::write(path, toml::to_string(&configuration).unwrap()).unwrap();
     }
 
+    pub fn keep_usage_local(&self) {
+        self.configure(|config| {
+            config.insert(
+                "usage".into(),
+                toml::Value::Table(toml::toml! {
+                    upload_diagnostics = false
+                }),
+            );
+        });
+    }
+
     pub fn provider(&self, provider: Provider, root: &Path) {
         self.configure(|config| {
             config["providers"].as_table_mut().unwrap().insert(

@@ -51,7 +51,8 @@ async fn stored(scratch: &Scratch) -> serde_json::Value {
         "SELECT jsonb_build_object(
              'records',(SELECT jsonb_agg(to_jsonb(r) ORDER BY id) FROM mash.records r),
              'revisions',(SELECT jsonb_agg(to_jsonb(v)-'moved_from' ORDER BY record_id,revision) FROM mash.record_revisions v),
-             'usage',(SELECT jsonb_agg(to_jsonb(u)-'call_id' ORDER BY id) FROM mash.usage_events u))",
+             'usage',(SELECT jsonb_agg(to_jsonb(u)-'call_id'-'client_event_id' ORDER BY id)
+                      FROM mash.usage_events u))",
     )
     .fetch_one(&scratch.administrator)
     .await
@@ -90,11 +91,13 @@ async fn postgres_history_schema_30_adds_the_read_signal_views_and_keeps_every_r
             columns(scratch, "mash_analytics_v1.usage").await,
             linked_usage
         );
-        let linked: i64 =
-            sqlx::query_scalar("SELECT count(*) FROM mash.usage_events WHERE call_id IS NOT NULL")
-                .fetch_one(&scratch.administrator)
-                .await
-                .unwrap();
+        let linked: i64 = sqlx::query_scalar(
+            "SELECT count(*) FROM mash.usage_events
+             WHERE call_id IS NOT NULL OR client_event_id IS NOT NULL",
+        )
+        .fetch_one(&scratch.administrator)
+        .await
+        .unwrap();
         assert_eq!(linked, 0);
         // Schema 31 appends how a record reads once its reviews apply.
         let mut reviewed = records;
