@@ -25,6 +25,7 @@ pub(crate) const GROUPS: &[(&str, &[&str])] = &[
             "describe_analytics_builder",
             "inspect_analytics_query",
             "query_analytics_builder",
+            "insights_activity_chart",
             "describe_analytics",
             "query_analytics",
             "analyze_history",

@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "dev:demo": "vite --mode demo",
-    "build": "vite build",
+    "build": "vite build && vite build --mode mcp-app",
     "build:demo": "vite build --mode demo",
     "contract": "openapi-typescript openapi.json -o src/lib/contract.ts",
     "preview": "vite preview",

@@ -30,6 +30,7 @@ use serde::Deserialize;
 
 pub mod console;
 pub mod guidance;
+mod insights_app;
 mod listing;
 mod notify;
 use listing::ListRecords;
@@ -279,7 +280,10 @@ impl Mash {
     /// The tools as agents see them: every tool the SDK registered, each with
     /// its input schema reduced to what a model needs to call it.
     pub(crate) fn tools() -> rmcp::handler::server::router::tool::ToolRouter<Self> {
-        let mut router = Self::tool_router() + Self::analytics_tools() + Self::acting_routers();
+        let mut router = Self::tool_router()
+            + Self::analytics_tools()
+            + Self::acting_routers()
+            + Self::insights_app_router();
         for route in router.map.values_mut() {
             route.attr.input_schema = std::sync::Arc::new(schema::plain(&route.attr.input_schema));
         }
@@ -586,39 +590,6 @@ impl Mash {
             directory: request.directory.into(),
         })
         .await
-    }
-}
-
-// The SDK macro emits an immediate async tools/list handler.
-#[allow(clippy::unused_async_trait_impl)]
-#[rmcp::tool_handler(router = Self::served())]
-impl rmcp::ServerHandler for Mash {
-    async fn call_tool(
-        &self,
-        request: rmcp::model::CallToolRequestParams,
-        context: rmcp::service::RequestContext<rmcp::RoleServer>,
-    ) -> Result<rmcp::model::CallToolResponse, rmcp::ErrorData> {
-        usage::recorded(
-            self.paths.as_ref(),
-            request,
-            context,
-            |request, context| async move {
-                let call =
-                    rmcp::handler::server::tool::ToolCallContext::new(self, request, context);
-                Self::served().call(call).await
-            },
-        )
-        .await
-    }
-
-    fn get_info(&self) -> rmcp::model::ServerConfig {
-        let mut info = rmcp::model::ServerConfig::default();
-        info.capabilities = rmcp::model::ServerCapabilities::builder()
-            .enable_tools()
-            .build();
-        info.server_info = rmcp::model::Implementation::new("mash", env!("CARGO_PKG_VERSION"));
-        info.instructions = Some(guidance::instructions());
-        info
     }
 }
 

@@ -4,6 +4,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import tailwindcss from "@tailwindcss/vite";
 import type { Plugin } from "vite";
 import { defineConfig } from "vitest/config";
+import { mcpAppBuild } from "./mcpAppBuild.js";
 
 // A Phosphor icon carries the path data of all six weights. The dashboard
 // draws four (see IconWeight in src/lib/icon.svelte.ts), so the other two are
@@ -54,14 +55,17 @@ function readOnlyApi(): Plugin {
 // answered from made-up history in the browser (see src/demo).
 export default defineConfig(({ mode }) => {
   const demo = mode === "demo";
+  const mcpApp = mode === "mcp-app";
   const readOnly = Boolean(process.env.MASH_PREVIEW_READ_ONLY);
   const token = readOnly ? process.env.MASH_DASH_TOKEN : undefined;
   return {
     base: demo ? "/demo/" : "/",
+    ...(mcpApp ? { publicDir: false } : {}),
     plugins: [
       tailwindcss(),
       phosphorWeights(),
       svelte(),
+      ...(mcpApp ? [mcpAppBuild()] : []),
       ...(readOnly ? [readOnlyApi()] : []),
       ...(demo
         ? [
@@ -80,7 +84,21 @@ export default defineConfig(({ mode }) => {
     // Found before the first page load, so the dev server does not stop to
     // bundle the kit the first time a page that uses it opens.
     optimizeDeps: { include: ["bits-ui", "clsx", "tailwind-merge"] },
-    build: { outDir: demo ? "dist-demo" : "dist", emptyOutDir: true, sourcemap: false },
+    build: mcpApp
+      ? {
+          outDir: "dist-mcp-app",
+          emptyOutDir: true,
+          sourcemap: false,
+          lib: {
+            entry: "./src/mcpApp/main.ts",
+            name: "MashActivity",
+            formats: ["iife"],
+            fileName: () => "activity.js",
+            cssFileName: "activity",
+          },
+          rolldownOptions: { output: { codeSplitting: false } },
+        }
+      : { outDir: demo ? "dist-demo" : "dist", emptyOutDir: true, sourcemap: false },
     server: {
       proxy: demo
         ? {}
