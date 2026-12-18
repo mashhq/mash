@@ -3,6 +3,7 @@ mod facts;
 mod footprint;
 pub(super) mod history;
 mod lineage;
+mod memory;
 pub(super) mod period;
 #[cfg(test)]
 mod tests;
