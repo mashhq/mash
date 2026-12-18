@@ -1,5 +1,5 @@
 //! Stable selected-row evidence, genuine sparse TFIDF weighting and display terms.
-use super::*;
+use super::{BTreeMap, Error, Options, Result, Work, bounds};
 use crate::insights::analysis::{
     qualification, terms,
     topics::{matrix::Dense, vocabulary},

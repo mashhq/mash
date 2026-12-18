@@ -1,14 +1,18 @@
-//! Lexical topics on the canonical request's admitted blocking worker.
+//! Fitted topics on the canonical request's admitted blocking worker.
 use super::{
     super::dispatch::{self, Code},
     prepare::Prepared,
-    presentation, topics, topics_result,
+    presentation, semantic, topics, topics_result,
 };
-use mash_protocol::insights::{analysis::Options, analysis_result::Result as AnalysisResult};
+use mash_protocol::insights::{
+    analysis::{EmbeddingBatch, Options},
+    analysis_result::Result as AnalysisResult,
+};
 
 pub(super) fn fit(
     prepared: Prepared,
     options: &Options,
+    embedding: Option<&EmbeddingBatch>,
     work: &topics::Work<'_>,
     timeout: Code,
 ) -> Result<AnalysisResult, Vec<u8>> {
@@ -28,9 +32,15 @@ pub(super) fn fit(
         executed_at: jiff::Timestamp::now().to_string(),
         id,
     };
-    let result = topics_result::lexical(prepared, options.clone(), run, work)
-        .map_err(|error| failure(&error, timeout))?;
-    presentation::with_presentation(&result, None, work).map_err(|error| match error {
+    let result = if options.controls.categories.is_empty() {
+        topics_result::lexical(prepared, options.clone(), run, work)
+            .map_err(|error| failure(&error, timeout))?
+    } else {
+        supplied(prepared, options, embedding, run, work, timeout)?
+    };
+    let remaining_work = super::reserve_batch(embedding, work)
+        .map_err(|error| super::work_failure(error, timeout))?;
+    presentation::with_presentation(&result, None, &remaining_work).map_err(|error| match error {
         presentation::Error::Work(error) => super::work_failure(error, timeout),
         presentation::Error::ResponseBudget => dispatch::failure(
             Code::ResultTooLarge,
@@ -42,6 +52,41 @@ pub(super) fn fit(
         ),
         other => dispatch::failure(Code::InvalidRequest, &other.to_string()),
     })
+}
+
+fn supplied(
+    prepared: Prepared,
+    options: &Options,
+    embedding: Option<&EmbeddingBatch>,
+    run: topics_result::Run,
+    work: &topics::Work<'_>,
+    timeout: Code,
+) -> Result<AnalysisResult, Vec<u8>> {
+    use topics_result::categories::Failure;
+    if prepared.units.is_empty() {
+        return Err(failure(&topics_result::Failure::Empty, timeout));
+    }
+    let batch =
+        embedding.ok_or_else(|| semantic_failure(&semantic::Error::EmbeddingsRequired, timeout))?;
+    topics_result::categories::supplied(prepared, options.clone(), batch, run, work).map_err(
+        |error| match error {
+            Failure::Work(error) => failure(&topics_result::Failure::Work(error), timeout),
+            Failure::Empty => failure(&topics_result::Failure::Empty, timeout),
+            Failure::Semantic(error) => semantic_failure(&error, timeout),
+        },
+    )
+}
+
+fn semantic_failure(error: &semantic::Error, timeout: Code) -> Vec<u8> {
+    let code = match error {
+        semantic::Error::Work(error) => return super::work_failure(*error, timeout),
+        semantic::Error::EmbeddingsRequired => Code::EmbeddingsRequired,
+        semantic::Error::InvalidEmbeddings(_) | semantic::Error::MissingGuidance => {
+            Code::InvalidEmbeddings
+        }
+        semantic::Error::InvalidCategory => Code::InvalidCategory,
+    };
+    dispatch::failure(code, &error.to_string())
 }
 
 fn failure(error: &topics_result::Failure, timeout: Code) -> Vec<u8> {

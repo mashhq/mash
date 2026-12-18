@@ -69,6 +69,9 @@ pub(super) enum Code {
     TopicCount,
     NoVocabulary,
     TimelineTooLarge,
+    EmbeddingsRequired,
+    InvalidEmbeddings,
+    InvalidCategory,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {

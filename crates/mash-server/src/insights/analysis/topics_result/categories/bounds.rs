@@ -1,5 +1,5 @@
 //! Retained parent buffers remain charged while per-category vocabulary is live.
-use super::*;
+use super::{EmbeddingBatch, Error, Options, Prepared, Result, Run, Work, metadata, semantic};
 
 pub(super) fn admit(
     prepared: &Prepared,

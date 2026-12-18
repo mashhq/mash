@@ -2,7 +2,7 @@
 use super::*;
 use mash_protocol::insights::analysis_result::Result as AnalysisResult;
 
-fn chat(index: usize, content: &str) -> mash_ingest::Chat {
+pub(super) fn chat(index: usize, content: &str) -> mash_ingest::Chat {
     mash_ingest::Chat {
         id: format!("native-topic-{index}"),
         provider: mash_model::provider::Provider::Codex,
@@ -41,7 +41,7 @@ fn request(algorithm: &str) -> serde_json::Value {
     }})
 }
 
-async fn legacy_dataset(server: &Served, protocol: u32) -> Option<serde_json::Value> {
+pub(super) async fn legacy_dataset(server: &Served, protocol: u32) -> Option<serde_json::Value> {
     if protocol != mash_model::service_protocol::OLDEST_CLIENT {
         return None;
     }
