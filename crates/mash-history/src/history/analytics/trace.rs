@@ -24,6 +24,10 @@ pub(super) enum TracePhase {
     Builder,
     BuilderCompile,
     BuilderResultSize,
+    TopicMembers,
+    TopicMetadata,
+    TopicCoverage,
+    TopicCertificate,
 }
 
 impl TracePhase {
@@ -48,6 +52,10 @@ impl TracePhase {
             Self::Builder => "builder",
             Self::BuilderCompile => "builder_compile",
             Self::BuilderResultSize => "builder_result_size",
+            Self::TopicMembers => "topic_members",
+            Self::TopicMetadata => "topic_metadata",
+            Self::TopicCoverage => "topic_coverage",
+            Self::TopicCertificate => "topic_certificate",
         }
     }
 }
