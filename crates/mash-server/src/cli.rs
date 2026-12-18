@@ -165,6 +165,9 @@ struct Arguments {
 #[derive(Serialize)]
 #[serde(untagged)]
 enum Information {
+    InsightsOwnership {
+        insights_ownership: platform::insights_ownership::Receipt,
+    },
     Help {
         help: String,
     },
@@ -180,6 +183,17 @@ where
     T: Into<OsString> + Clone,
 {
     let args: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    // Maintenance container only: fixed volume, no configurable host path and
+    // no server startup. Extra arguments go through ordinary strict parsing.
+    if args.len() == 2 && args[1] == "__insights-volume-ownership" {
+        return platform::insights_ownership::run()
+            .map(|receipt| {
+                Some(Information::InsightsOwnership {
+                    insights_ownership: receipt,
+                })
+            })
+            .map_err(AppError::io);
+    }
     if args.iter().skip(1).any(|argument| argument == VERSION_INFO) {
         return Ok(Some(Information::Version {
             version: env!("CARGO_PKG_VERSION"),

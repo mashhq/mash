@@ -45,6 +45,7 @@ pub(in crate::insights) fn app(runtime: Option<Runtime>) -> App {
     };
     App {
         topic_changes: Arc::default(),
+        insights_reports: None,
         prepare_pause: None,
         deployment: crate::deployment::Gate::default(),
         activity: crate::shared::activity::Registry::default(),

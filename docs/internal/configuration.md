@@ -30,6 +30,25 @@ Only the service receives PostgreSQL and Qdrant credentials. Its state directory
 retains administration and runtime coordination data alongside the persistent
 database volumes. PostgreSQL stores canonical history and receipts.
 
+`insights_reports_dir` optionally names an absolute existing saved-report root
+on the server's filesystem. It is independent of `insights_url_env` and remains
+configured when the Python runtime is off. There is no default derived from
+`data_dir`: silently choosing an empty directory would lose access to paid
+friction scores and saved writeups. Configuration validation never creates,
+moves or changes ownership of this directory.
+
+Native service configuration uses `native/data/insights/reports` in the existing
+service directory, exactly the root passed to the installed runtime. Compose
+uses `/var/lib/mash-insights/reports` on its existing named `insights` volume.
+See the [Compose ownership handoff](../../deployment/compose/README.md#preserve-saved-reports-during-an-upgrade)
+before upgrading containers. A custom `[analytics].executable` may use a
+different local reports directory, and a remote runtime has its own filesystem.
+Neither can be inferred or imported automatically: the operator must inventory
+and back up the actual root, arrange an explicit copy/import to the service's
+chosen root while both writers are stopped, preserve group directories and
+private modes, and configure that absolute root. Until that is done, those
+reports and paid scores are not migrated.
+
 `[views.build]` defines the persisted search recipe. Conflicting startup
 settings require explicit activation. `[views.query.vector_search]` and
 per-group overrides control retrieval from existing dense views.

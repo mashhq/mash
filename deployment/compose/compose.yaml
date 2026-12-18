@@ -7,6 +7,28 @@
 name: mash
 
 services:
+  # Explicit maintenance only, after BOTH report writers have stopped. Never
+  # starts with ordinary `up`; upgrades run it before starting either writer.
+  insights-ownership:
+    profiles: [maintenance]
+    image: ${MASH_SERVER_IMAGE:?Set MASH_SERVER_IMAGE in .env}
+    user: '0:0'
+    entrypoint: [timeout, --signal=TERM, --kill-after=5s, 130s, mash-server, __insights-volume-ownership]
+    network_mode: none
+    read_only: true
+    cap_drop: [ALL]
+    cap_add: [CHOWN, DAC_OVERRIDE]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - insights:/var/lib/mash-insights
+    mem_limit: 128m
+    cpus: 1
+    pids_limit: 32
+    ulimits:
+      nofile:
+        soft: 32768
+        hard: 32768
+
   postgres:
     # Stock PostgreSQL, pinned.
     image: '${MASH_POSTGRES_IMAGE:-postgres:19.0-alpine@sha256:5486f5ec5895b1865a92723024e364ed90d09f3def5380251a0523df50608baa}'
@@ -120,6 +142,8 @@ services:
       MASH_SERVER_REVISION: ${MASH_SERVER_REVISION:-}
     volumes:
       - mash:/var/lib/mash
+      # The existing report volume, also used by the numerical runtime.
+      - insights:/var/lib/mash-insights
       - ./server.toml:/etc/mash/server.toml:ro
       # The models `mash models install` put in a directory, read-only: the
       # server embeds topic phrases with them, and builds search vectors with

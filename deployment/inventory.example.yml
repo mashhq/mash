@@ -29,7 +29,11 @@ all:
             - [docker, compose, --project-directory, /absolute/mash/deployment/compose, config, --quiet]
           mash_install:
             - [bash, tools/install-dev-binary.sh, /persistent/target/release/mash-server, /absolute/mash/deployment/compose/bin/mash-server]
-            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, up, --detach, --build, --wait]
+            # Build the new maintenance program before stopping both writers.
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, --file, /absolute/mash/deployment/compose/compose.yaml, --file, /absolute/mash/deployment/compose/compose.build.yaml, build, mash, insights-ownership]
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, --profile, insights, stop, mash, insights]
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, --profile, maintenance, run, --rm, --no-deps, insights-ownership]
+            - [docker, compose, --project-directory, /absolute/mash/deployment/compose, --file, /absolute/mash/deployment/compose/compose.yaml, --file, /absolute/mash/deployment/compose/compose.build.yaml, up, --detach, --build, --wait]
           mash_verify:
             # The launcher loads the enrolled controller's token environment.
             - [/absolute/credential-loading-launcher, --config, /private/controller.toml, status]

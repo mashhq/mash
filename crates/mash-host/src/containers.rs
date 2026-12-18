@@ -8,6 +8,8 @@ use std::{ffi::OsString, path::Path, time::Duration};
 
 /// What Compose said during the last start.
 const LOG_FILE: &str = "start.log";
+#[cfg(all(test, unix))]
+mod tests;
 /// Said once, on the first start after a release through 0.4.
 pub(super) const NEW_DATABASE: &str = "This release keeps history in a new PostgreSQL database, which starts empty. The history the earlier release indexed is untouched in its own volumes (`mash_postgres` and `mash_qdrant`), which this release does not read. Run `mash index` to index your agents' histories again. To bring saved notes across, or to remove the old volumes, see https://getmash.io/upgrades/#upgrade-from-mash-04";
 const START: Duration = Duration::from_mins(30);
@@ -77,6 +79,7 @@ pub(super) async fn up(
     began: std::time::Instant,
     again: &str,
 ) -> Result<(), AppError> {
+    report_ownership(host, found).await?;
     let Found {
         runtime,
         program,
@@ -129,6 +132,41 @@ pub(super) async fn up(
             settings = host.directory.join(SETTINGS).display(),
         ))),
     }
+}
+
+/// Stop both report writers before the fixed-volume, isolated maintenance job.
+/// No later `up` runs on a failed or ambiguous handoff.
+async fn report_ownership(host: &Host, found: &Found) -> Result<(), AppError> {
+    for arguments in [
+        compose(&host.directory, true, &["stop", "mash", "insights"]),
+        compose(
+            &host.directory,
+            false,
+            &[
+                "--profile",
+                "maintenance",
+                "run",
+                "--rm",
+                "--no-deps",
+                "insights-ownership",
+            ],
+        ),
+    ] {
+        let result = crate::platform::process::run(
+            &found.program,
+            &arguments,
+            &host.directory,
+            true,
+            Duration::from_secs(150),
+        )
+        .await?;
+        if !result.success {
+            return Err(AppError::shared(
+                "Saved-report ownership handoff did not finish. Mash and Insights have not been restarted. Inspect the maintenance output, then run `mash services start` again; saved reports and paid scores are kept.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 /// Remove the service's containers and network. Its volumes, which hold the

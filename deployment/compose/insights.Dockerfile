@@ -24,7 +24,7 @@ RUN find /opt/insights/lib -type d \( -name tests -o -name test \) -prune -exec 
 # The same base image, so the environment's interpreter is where it expects.
 FROM python:3.12-slim-bookworm
 COPY --from=build /opt/insights /opt/insights
-RUN useradd --uid 10002 --create-home insights \
+RUN useradd --uid 10001 --create-home insights \
     && install -d -o insights -g insights /var/lib/mash-insights
 USER insights
 # Saved reports, spooled requests and numba's compiled cache stay on the volume.
