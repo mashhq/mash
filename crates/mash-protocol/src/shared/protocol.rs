@@ -20,6 +20,9 @@ pub use mash_storage::views::documents::{ChatRecord, MessageRecord, Tombstone};
 /// the server sends markers and counts only to clients that send this.
 pub const SUBAGENT_MARKERS_HEADER: &str = "x-mash-subagent-markers";
 
+/// Service refusal when a searched node's dense views cannot serve the request.
+pub const SEARCH_INDEX_STALE: &str = "the search index is stale, incomplete or incompatible; restart mash-server with --replay-views to rebuild it from retained history";
+
 /// One node's committed publication, as `/v1/events` tells listening
 /// dashboards about it. It names chats and never carries their text.
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]

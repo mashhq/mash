@@ -385,6 +385,9 @@ async fn response_inner<T: serde::de::DeserializeOwned + Send + 'static>(
                     "Mash service revision or node identity conflict; retry indexing or choose a new node_id"
                 }
                 400 | 413 | 422 => "Mash service rejected invalid or oversized data",
+                503 if search && recognized.search_index_stale => {
+                    "Search by meaning is unavailable because the search index is stale, incomplete or incompatible; inspect `mash status` for search readiness"
+                }
                 503 if recognized.busy => BUSY,
                 503 if recognized.timed_out => STATEMENT_LIMIT,
                 503 => UNAVAILABLE,

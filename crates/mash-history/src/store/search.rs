@@ -78,9 +78,7 @@ impl Store {
                     return Ok(None);
                 };
                 if dense && searched && !views.searchable(&self.views, &node) {
-                    return Err(AppError::shared(
-                        "the search index is stale, incomplete or incompatible; restart mash-server with --replay-views to rebuild it from retained history",
-                    ));
+                    return Err(AppError::shared(protocol::SEARCH_INDEX_STALE));
                 }
                 Ok(Some((node_id, searched)))
             }
