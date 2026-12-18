@@ -3,6 +3,8 @@
 mod controls;
 #[path = "analysis_data.rs"]
 mod data;
+#[path = "analysis_embeddings.rs"]
+mod embeddings;
 #[path = "analysis_metadata.rs"]
 mod metadata;
 #[path = "analysis_presentation.rs"]
@@ -19,6 +21,7 @@ pub mod validation;
 
 pub use controls::*;
 pub use data::*;
+pub use embeddings::{Batch as EmbeddingBatch, Vector as EmbeddingVector};
 pub use metadata::*;
 pub use presentation::*;
 pub use request::*;
