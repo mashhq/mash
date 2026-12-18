@@ -175,6 +175,15 @@ r = json.load(open(sys.argv[1]))
 assert r["ok"] and r["result"]["visualization"]["type"] == "bar", r
 print("  the server returned a validated bar chart of", len(r["result"]["rows"]), "rows")' "$work/answer.json"
 
+echo "== save an Insights report through the server"
+printf '%s\n' '{"operation":"document","request":{"action":"save","definition":{"name":"Native acceptance","time_zone":"UTC"}}}' \
+  > "$work/save-report.json"
+[ "$(server "$work/save-report.json")" = 200 ] || fail "the saved report request: $(cat "$work/answer.json")"
+cp "$work/answer.json" "$work/saved-report.json"
+python3 -c 'import json, sys
+r = json.load(open(sys.argv[1]))
+assert r["ok"] and r["result"]["reports"][0]["definition"]["name"] == "Native acceptance", r' "$work/saved-report.json"
+
 echo "== built-in Insights adds no standalone runtime process"
 [ "$(children)" = "postgres qdrant server" ] || fail "unexpected runtime child"
 
@@ -263,7 +272,12 @@ echo "started once the port was free"
 
 echo "== built-in Insights and saved reports survive service restarts"
 [ "$(server "$work/chart.json")" = 200 ] || fail "chart after restarts: $(cat "$work/answer.json")"
-[ -d "$native/data/insights/reports" ] || fail "saved reports directory missing"
+printf '%s\n' '{"operation":"document","request":{"action":"list"}}' > "$work/list-reports.json"
+[ "$(server "$work/list-reports.json")" = 200 ] || fail "saved reports after restarts: $(cat "$work/answer.json")"
+python3 -c 'import json, sys
+saved, listed = (json.load(open(path)) for path in sys.argv[1:])
+assert listed["ok"] and listed["result"]["reports"] == saved["result"]["reports"], listed' \
+  "$work/saved-report.json" "$work/answer.json"
 [ "$(children)" = "postgres qdrant server" ] || fail "unexpected runtime child"
 owner=$(state 's["pid"]')
 
