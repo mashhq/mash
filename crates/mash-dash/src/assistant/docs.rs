@@ -392,7 +392,7 @@ mod tests {
         assert!(page("insights"));
         assert!(look_up("", "insights").contains("Your month"));
         assert!(page("themes"));
-        assert!(look_up("", "themes").contains("Recurring themes"));
+        assert!(look_up("", "themes").contains("stored topic hierarchy"));
         assert!(page("mashy") && page("dashboard-access"));
         assert!(look_up("", "mashy").contains("API key"));
         assert!(look_up("", "dashboard-access").contains("mash dash remote"));

@@ -105,9 +105,15 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         .iter()
         .find(|tool| tool.name == "analyze_history")
         .unwrap();
-    assert!(analysis.input_schema["properties"].get("request").is_some());
+    let alternatives = analysis
+        .input_schema
+        .get("anyOf")
+        .and_then(serde_json::Value::as_array)
+        .unwrap();
+    assert_eq!(alternatives.len(), 2);
     let analysis_schema = serde_json::to_string(&analysis.input_schema).unwrap();
     for field in [
+        "request",
         "controls",
         "focus",
         "categories",
@@ -115,6 +121,7 @@ async fn sdk_handshake_discovery_calls_and_errors_share_cli_contract() {
         "exclude_subagents",
         "timeline",
         "min_share",
+        "stored_topics",
     ] {
         assert!(analysis_schema.contains(&format!("\"{field}\"")));
     }

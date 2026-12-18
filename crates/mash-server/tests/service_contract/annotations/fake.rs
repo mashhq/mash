@@ -254,11 +254,11 @@ fn answer(
 
 /// The pass a request's instructions belong to.
 fn pass(system: &str) -> &'static str {
-    if system.contains("You name groups of topic phrases")
-        || system.contains("You merge the spellings")
-        || system.contains("into broader topics")
+    if system.contains("You name groups of topic phrases") || system.contains("into broader topics")
     {
         "topics"
+    } else if system.contains("You merge the spellings") {
+        "subjects"
     } else if system.contains("note of one chapter") {
         "chapter"
     } else {
