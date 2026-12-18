@@ -170,23 +170,6 @@ commit spec
 expect 1 'a browser spec missing from the mapping' 'pre-push FAILED +browser spec mapping .*affected\.json'
 reset_work
 
-# The Insights package list is compared with insights/src without building Rust.
-mkdir -p "$work/insights/src/mash" "$work/crates/mash-host/src/native/insights"
-cp "$repository/tools/check_insights_package.py" "$work/tools/"
-: > "$work/insights/pyproject.toml"
-: > "$work/insights/uv.lock"
-: > "$work/insights/src/mash/listed.py"
-listed() { printf '    ("%s", include_str!("../../../../../insights/%s")),\n' "$1" "$1"; }
-{ echo 'pub(super) const FILES: &[(&str, &str)] = &['; listed pyproject.toml; listed uv.lock; listed src/mash/listed.py; echo '];'; } \
-    > "$work/crates/mash-host/src/native/insights/source.rs"
-commit insights
-git -C "$work" push -q --no-verify origin main
-: > "$work/insights/src/mash/forgotten.py"
-commit forgotten
-expect 1 'an Insights module missing from source.rs' 'not listed: src/mash/forgotten.py'
-grep -Eq 'pre-push FAILED +insights package list' "$scratch/output" || fail 'the Insights check is not named'
-reset_work
-
 # The history skill builds Rust, so only in this checkout and only into the
 # shared target directory; a stand-in generator records how it was run.
 cat > "$work/tools/generate-history-skill.sh" <<'SKILL'

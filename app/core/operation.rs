@@ -36,8 +36,6 @@ impl Operation {
             Self::ModelsInstall => "models_install",
             Self::ServiceStart { .. } => "services_start",
             Self::ServiceStop => "services_stop",
-            Self::InsightsInstall => "insights_install",
-            Self::InsightsUninstall => "insights_uninstall",
             Self::Uninstall(_) => "uninstall",
             Self::ExportHistory { .. } => "export_history",
             Self::ImportHistory { .. } => "import_history",
@@ -82,8 +80,6 @@ impl Operation {
             | Self::ModelsInstall
             | Self::ServiceStart { .. }
             | Self::ServiceStop
-            | Self::InsightsInstall
-            | Self::InsightsUninstall
             | Self::ExportHistory { .. }
             | Self::ImportHistory { .. }
             | Self::Init(_)

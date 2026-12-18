@@ -407,7 +407,6 @@ fn the_programs_get_what_the_compose_file_gives_its_containers() {
         &layout,
         SETTINGS_TEXT,
         Path::new("/opt/mash/mash-server"),
-        None,
         &Search::Words,
         &[],
         "9.9.9",
@@ -831,7 +830,6 @@ pub(super) fn host(directory: &Path) -> Host {
         owner_program: "/opt/mash/mash".into(),
         server_program: "/opt/mash/mash-server".into(),
         annotation: || None,
-        insights: crate::test_support::ANSWERS,
     }
 }
 

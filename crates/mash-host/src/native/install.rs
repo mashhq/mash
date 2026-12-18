@@ -221,24 +221,13 @@ fn root(unpacked: &Path) -> Result<PathBuf, AppError> {
     }
 }
 
-/// The Python that the pinned `uv` installs for the Insights runtime.
-pub(super) const PYTHON: &str = "python";
-
 /// Remove what a newer `mash` no longer uses, once the service has started
-/// with the pinned programs: earlier versions and stopped downloads. What
-/// the Insights runtime was installed with stays until that is upgraded.
+/// with the pinned programs: earlier versions and stopped downloads.
 pub(super) fn remove_others(programs: &Path) {
-    let mut current: Vec<String> = Program::SERVICE
+    let current: Vec<String> = Program::SERVICE
         .into_iter()
         .map(Program::directory)
         .collect();
-    current.push(PYTHON.to_owned());
-    for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
-        let name = entry.file_name().to_string_lossy().into_owned();
-        if name.starts_with("uv-") {
-            current.push(name);
-        }
-    }
     for entry in std::fs::read_dir(programs).into_iter().flatten().flatten() {
         let name = entry.file_name().to_string_lossy().into_owned();
         if !current.contains(&name) {

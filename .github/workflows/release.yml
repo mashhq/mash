@@ -1,8 +1,7 @@
 name: Release
 
 # Tagging vX.Y.Z publishes prebuilt binaries for the commit CI validated,
-# with the service's two images (ghcr.io/mashhq/mash-server and
-# mash-insights) and the service bundle that runs them.
+# with its server image and the service bundle that runs it.
 # A tag with a pre-release suffix (vX.Y.Z-rc.1) publishes the same assets and
 # images as a GitHub pre-release and updates no package channel.
 # This repository's Scoop bucket (bucket/mash.json on main) is updated by
@@ -274,11 +273,7 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
-  # The two images the service bundle runs, for each Linux architecture: the
-  # server, from the very binary this release's archive holds, and the
-  # Insights runtime, from the insights package at the released commit. Each
-  # is pushed under the version and its architecture; the next job joins the
-  # two architectures under the version alone, which is what install.sh names.
+  # The server image from the released binary, for each Linux architecture.
   images:
     needs: build
     if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
@@ -323,11 +318,7 @@ jobs:
           )
           docker build "${labels[@]}" --tag "$registry/mash-server:$version-$ARCH" \
             --build-context mash-notices=crates/mash-server/src/insights/analysis deployment/compose
-          docker build "${labels[@]}" --tag "$registry/mash-insights:$version-$ARCH" \
-            --file deployment/compose/insights.Dockerfile --build-context insights=insights \
-            deployment/compose
           docker push "$registry/mash-server:$version-$ARCH"
-          docker push "$registry/mash-insights:$version-$ARCH"
 
   image-manifests:
     needs: images
@@ -342,7 +333,7 @@ jobs:
           version=${GITHUB_REF_NAME#v}
           registry=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}
           printf '%s' "$GH_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
-          for image in mash-server mash-insights; do
+          for image in mash-server; do
             docker buildx imagetools create --tag "$registry/$image:$version" \
               "$registry/$image:$version-amd64" "$registry/$image:$version-arm64"
             docker buildx imagetools inspect "$registry/$image:$version"

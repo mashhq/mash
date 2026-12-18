@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # The cheap checks CI would fail a push on, for the files that push changes:
 # the line limit, the global CSS budget, released migrations, the dashboard
-# theme test, Biome, svelte-check, the browser-spec mapping, the Insights
-# package list, rustfmt, the Raycast lint's Prettier and ESLint, the history
+# theme test, Biome, svelte-check, the browser-spec mapping, rustfmt,
+# the Raycast lint's Prettier and ESLint, the history
 # skill's currency and the shared server's contract. No test suites, so a
 # typical change takes a few seconds; svelte-check adds about six for a
 # dashboard change, and the two Rust builds twenty or so each warm (minutes
@@ -244,15 +244,6 @@ if any '^crates/mash-history/(migrations/|released-migrations\.sha384$)|^tools/c
             in_dir . python3 -B tools/check_migration_pins.py "${against[@]}"
     else
         skip 'released migrations: python3 is not installed'
-    fi
-fi
-
-if any '^insights/(src/|pyproject\.toml$|uv\.lock$)|^crates/mash-host/src/native/insights/source\.rs$|^tools/check_insights_package\.py$'; then
-    if command -v python3 >/dev/null; then
-        check 'insights package list' 'list the file in crates/mash-host/src/native/insights/source.rs' \
-            in_dir . python3 -B tools/check_insights_package.py
-    else
-        skip 'insights package list: python3 is not installed'
     fi
 fi
 

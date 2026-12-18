@@ -45,15 +45,9 @@ impl Layout {
         self.data().join("server")
     }
 
-    /// The Insights runtime's saved reports and compiled cache.
+    /// Saved reports in their existing fixed data directory.
     pub(super) fn insights_data(&self) -> PathBuf {
         self.data().join("insights")
-    }
-
-    /// The Insights runtime as installed: its environment, the package
-    /// source it was built from and the record of what is installed.
-    pub(super) fn insights(&self) -> PathBuf {
-        self.root.join("insights")
     }
 
     pub(crate) fn logs(&self) -> PathBuf {

@@ -2,6 +2,41 @@ use super::super::tests::{Service, until};
 use super::*;
 
 #[tokio::test]
+async fn historical_writer_blocks_replacement_until_it_has_exited() {
+    let service = Service::new();
+    let mut process = tokio::process::Command::new("sleep")
+        .arg("30")
+        .kill_on_drop(true)
+        .spawn()
+        .unwrap();
+    let plan = service.plan_of(vec![(Child::Server, "touch replacement".to_owned())]);
+    let mut previous = State::new("earlier", plan.ports, &[Child::Insights]);
+    previous.children[0].pid = process.id();
+    previous.write(&service.layout).unwrap();
+    let before = std::fs::read(service.layout.state()).unwrap();
+    let error = run(plan, Policy::default(), std::future::pending())
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .error
+            .message
+            .contains(&process.id().unwrap().to_string())
+    );
+    assert!(error.error.message.contains("No replacement was started"));
+    assert_eq!(std::fs::read(service.layout.state()).unwrap(), before);
+    assert!(!service.root.path().join("replacement").exists());
+    assert!(process.try_wait().unwrap().is_none());
+    process.kill().await.unwrap();
+    process.wait().await.unwrap();
+    let plan = service.plan_of(Vec::new());
+    run(plan, Policy::default(), std::future::ready(()))
+        .await
+        .unwrap();
+    assert_ne!(std::fs::read(service.layout.state()).unwrap(), before);
+}
+
+#[tokio::test]
 async fn shutdown_records_failed_children_as_stopped_without_losing_their_error() {
     let refusal = serde_json::to_string(&AppError::schema("unsupported fixture schema")).unwrap();
     for body in ["exit 1".to_owned(), format!("echo '{refusal}' >&2\nexit 7")] {

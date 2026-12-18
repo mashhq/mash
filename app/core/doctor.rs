@@ -286,10 +286,6 @@ async fn local_service(host: Option<&super::host::Host>) -> Vec<Finding> {
     let Some(host) = host else {
         return findings;
     };
-    if let Some((note, warning)) = super::host::insights::note(host) {
-        let state = if warning { State::Warning } else { State::Ok };
-        findings.push(Finding::found(Check::Insights, state, note).repair("mash insights install"));
-    }
     if let Some((note, command)) = super::host::lingering(host).await {
         findings.push(Finding::found(Check::SearchService, State::Warning, note).repair(command));
     }

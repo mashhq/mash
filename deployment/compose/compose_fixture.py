@@ -7,10 +7,10 @@ case "$*" in
     "info --format {{.Architecture}}") echo x86_64 ;;
     "info --format {{.MemTotal}}") echo 17179869184 ;;
     info) ;;
-    "compose up --detach --wait --wait-timeout 900 --remove-orphans") ;;
-    "compose --profile insights stop mash insights") ;;
+    "compose up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash") ;;
+    "compose --file compose.yaml --file retire-insights.yaml --profile maintenance stop mash insights") ;;
     "compose --profile maintenance run --rm --no-deps insights-ownership") ;;
-    "compose --profile insights rm --stop --force insights") ;;
+    "compose --file compose.yaml --file retire-insights.yaml --profile maintenance rm --force insights") ;;
     *) echo "unexpected docker $*" >&2; exit 64 ;;
 esac
 """

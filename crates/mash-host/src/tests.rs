@@ -23,10 +23,7 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
         setting(&settings, "MASH_SERVER_IMAGE").unwrap(),
         format!("ghcr.io/mashhq/mash-server:{version}")
     );
-    assert_eq!(
-        setting(&settings, "MASH_INSIGHTS_IMAGE").unwrap(),
-        format!("ghcr.io/mashhq/mash-insights:{version}")
-    );
+    assert_eq!(setting(&settings, "MASH_INSIGHTS_IMAGE"), None);
     // The Compose file pins stock PostgreSQL, so the settings name no image.
     assert_eq!(setting(&settings, "MASH_POSTGRES_IMAGE"), None);
     let secrets: std::collections::BTreeSet<_> = SECRETS
@@ -59,7 +56,11 @@ async fn stack_first_start_writes_private_credentials_starts_and_saves_the_token
         up.starts_with("docker compose --progress json --project-directory "),
         "{up}"
     );
-    assert!(up.ends_with(" up --detach --wait --wait-timeout 900 --remove-orphans"));
+    assert!(
+        up.ends_with(
+            " up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash"
+        )
+    );
     // This machine's token is where Mash, apps and services read it.
     let saved = std::fs::read_to_string(&fixture.host.tokens).unwrap();
     assert_eq!(
@@ -189,7 +190,13 @@ async fn stack_stop_stops_containers_and_keeps_everything() {
     let settings = fixture.settings();
     let stopped = stop(&fixture.host).await.unwrap();
     assert_eq!(stopped.outcome, StopOutcome::Stopped);
-    assert!(fixture.calls().last().unwrap().ends_with(" stop"));
+    assert!(
+        fixture
+            .calls()
+            .last()
+            .unwrap()
+            .ends_with(" stop mash insights postgres qdrant")
+    );
     assert_eq!(fixture.settings(), settings);
     assert!(fixture.host.tokens.exists());
 }
@@ -277,7 +284,11 @@ async fn stack_start_asks_for_events_only_from_a_compose_that_has_them() {
         up.starts_with("podman compose --project-directory "),
         "{up}"
     );
-    assert!(up.ends_with(" up --detach --wait --wait-timeout 900 --remove-orphans"));
+    assert!(
+        up.ends_with(
+            " up --detach --wait --wait-timeout 900 --remove-orphans postgres qdrant mash"
+        )
+    );
 }
 
 #[cfg(unix)]

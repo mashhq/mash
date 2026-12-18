@@ -29,8 +29,7 @@ pub(super) async fn prepare(
     let server = crate::core::required_shared(configuration)?;
     let output =
         crate::shared::client::analytics::runtime(server, input, timeout_ms.saturating_add(30_000))
-            .await
-            .map_err(|error| here(error, &server.api_url))?;
+            .await?;
     let limit = Duration::from_millis(u64::from(timeout_ms));
     crate::blocking(move || mash_protocol::insights::answer(&output, Some(limit))).await
 }
@@ -63,28 +62,10 @@ pub(super) async fn invoke<T: serde::de::DeserializeOwned + Send + 'static>(
         // saved reports are the group's, kept on the server.
         let server = crate::core::required_shared(configuration)?;
         crate::shared::client::analytics::runtime(server, input, timeout_ms.saturating_add(30_000))
-            .await
-            .map_err(|error| here(error, &server.api_url))?
+            .await?
     };
     let limit = Duration::from_millis(u64::from(timeout_ms));
     crate::blocking(move || mash_protocol::insights::answer(&output, Some(limit))).await
-}
-
-/// A server without a runtime is the service on this computer more often
-/// than not, and then one command installs it: say that instead of what to
-/// do on whichever computer runs the server.
-fn here(mut error: AppError, server: &str) -> AppError {
-    use crate::core::host;
-    if error.error.message != crate::shared::client::analytics::NO_RUNTIME {
-        return error;
-    }
-    let local = crate::core::host()
-        .ok()
-        .filter(|host| host::local_connection(host).is_some_and(|local| local.api_url == server));
-    if let Some(said) = local.as_ref().and_then(host::insights::missing) {
-        error.error.message = said;
-    }
-    error
 }
 
 async fn local(
