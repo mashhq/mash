@@ -168,7 +168,8 @@ statuses where the agent recorded one (Codex does; Claude Code does not).
 
 ## Which tools are slowest in a project?
 
-Replace the example project with the recorded value. Return all calls and the
+Replace the example project with its key from `projects`. An exact recorded
+checkout folder also works. Return all calls and the
 measured subset alongside runtime statistics. The result uses milliseconds.
 The minimum of five measured calls is an explicit choice in this example.
 
@@ -176,7 +177,7 @@ The minimum of five measured calls is an explicit choice in this example.
 {
   "request": {
     "version": 1,
-    "selection": {"start": 1793491200000, "end": 1796083200000, "projects": ["/path/to/project"]},
+    "selection": {"start": 1793491200000, "end": 1796083200000, "projects": ["github.com/owner/repo"]},
     "measures": [{"name": "tool_calls", "alias": "calls"}, {"name": "measured_tool_calls", "alias": "measured_calls"}, {"name": "tool_duration_mean_ms", "alias": "mean_ms"}, {"name": "tool_duration_p95_ms", "alias": "p95_ms"}],
     "group_by": ["tool_name"],
     "having": {"op": "gte", "field": "measured_calls", "value": 5},
@@ -198,7 +199,7 @@ with the chart before presenting it as supporting evidence.
 Use a filtered count and total count in one request. This example performs a
 case-insensitive substring match for `test` in dialogue, which also matches
 `testing`. Explain the matching rule when reporting it. For semantic themes,
-use `analyze_history` and its topic timeline controls.
+use `analyze_history` with `request.action = "stored_topics"` and check its coverage.
 
 ```json
 {
