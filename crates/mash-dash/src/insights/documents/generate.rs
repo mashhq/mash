@@ -1,5 +1,5 @@
 //! Explicit generation and read-only polling of one report section.
-use super::{ReadRequest, prepare, writing};
+use super::writing;
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
 use axum::{
@@ -7,7 +7,7 @@ use axum::{
     extract::{State, rejection::JsonRejection},
     response::{IntoResponse, Response},
 };
-use mash_app::core::insights::documents::{PreparedDocument, ReportSection, ReportSectionKind};
+use mash_app::core::insights::report_writing::{Action, SectionTarget};
 use std::sync::Arc;
 
 #[derive(serde::Deserialize, schemars::JsonSchema)]
@@ -54,30 +54,31 @@ async fn handle(
     let Ok(Json(request)) = input else {
         return crate::json_result(Err(AppError::usage("Invalid section generation request.")));
     };
-    match run(state, request).await {
+    match run(&state, request).await {
         Ok(result) => Json(result).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
 }
 
-async fn run(state: Arc<Dash>, request: Request) -> Result<writing::Status, AppError> {
+async fn run(state: &Dash, request: Request) -> Result<writing::Status, AppError> {
     if !request.consent {
         return Err(AppError::usage(
             "Confirm sending this report's selected history to your configured model service.",
         ));
     }
-    let prepared = prepare(
-        &state,
-        ReadRequest {
+    writing::send(state, true, |require_decisions| Action::StartSection {
+        target: SectionTarget {
             id: request.id,
             expected_revision: request.expected_revision,
+            expected_scope_key: request.expected_scope_key,
+            section_id: request.section_id,
             preset: request.preset,
         },
-    )
-    .await?;
-    super::charts::check_scope(&prepared, &request.expected_scope_key)?;
-    let kind = kind(&prepared, &request.section_id)?;
-    writing::start(state, prepared, kind, request.attempt).await
+        attempt: request.attempt,
+        consent: request.consent,
+        require_decisions,
+    })
+    .await
 }
 
 async fn status(
@@ -87,65 +88,18 @@ async fn status(
     let Ok(Json(request)) = input else {
         return crate::json_result(Err(AppError::usage("Invalid section status request.")));
     };
-    let answer = async {
-        let prepared = prepare(
-            &state,
-            ReadRequest {
-                id: request.id,
-                expected_revision: request.expected_revision,
-                preset: request.preset,
-            },
-        )
-        .await?;
-        super::charts::check_scope(&prepared, &request.expected_scope_key)?;
-        let kind = kind(&prepared, &request.section_id)?;
-        Ok::<_, AppError>(
-            state
-                .reflections
-                .reports
-                .status(&writing::key(&prepared, kind)),
-        )
-    }
+    let answer = writing::send(&state, false, |_| Action::SectionStatus {
+        target: SectionTarget {
+            id: request.id,
+            expected_revision: request.expected_revision,
+            expected_scope_key: request.expected_scope_key,
+            section_id: request.section_id,
+            preset: request.preset,
+        },
+    })
     .await;
     match answer {
         Ok(result) => Json(result).into_response(),
         Err(error) => crate::json_result(Err(error)),
     }
-}
-
-pub(super) fn kind(
-    prepared: &PreparedDocument,
-    section_id: &str,
-) -> Result<ReportSectionKind, AppError> {
-    prepared
-        .report
-        .definition
-        .sections
-        .iter()
-        .find_map(|section| match section {
-            ReportSection::Builtin {
-                id,
-                kind,
-                enabled: true,
-                ..
-            } if id == section_id && written(*kind) => Some(*kind),
-            _ => None,
-        })
-        .ok_or_else(|| AppError::usage("Choose an enabled written report section."))
-}
-
-fn written(kind: ReportSectionKind) -> bool {
-    use ReportSectionKind as Kind;
-    matches!(
-        kind,
-        Kind::Summary
-            | Kind::Topics
-            | Kind::Priorities
-            | Kind::Observations
-            | Kind::Projects
-            | Kind::Friction
-            | Kind::Automations
-            | Kind::Questions
-            | Kind::TimePattern
-    )
 }

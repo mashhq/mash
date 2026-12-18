@@ -37,6 +37,7 @@ pub enum Endpoint {
     GraphNeighbourhood,
     GraphFind,
     Assistant,
+    AssistantAsk,
     References,
     View,
     Contexts,
@@ -48,6 +49,7 @@ pub enum Endpoint {
     AnalyticsCatalog,
     AnalyticsSchema,
     AnalyticsQuery,
+    AnalyticsInterpret,
     StoredTopics,
     AnalyticsRuntime,
     AnalyticsBuilderCatalog,
@@ -63,6 +65,7 @@ pub enum Endpoint {
     UsageQuestionFeedback,
     Archive,
     ArchiveImport,
+    ReportWriting,
 }
 
 impl Endpoint {
@@ -121,6 +124,7 @@ impl Endpoint {
             Self::GraphNeighbourhood => "graph/neighbourhood",
             Self::GraphFind => "graph/find",
             Self::Assistant => "assistant",
+            Self::AssistantAsk => "assistant/ask",
             Self::References => "references",
             Self::View => "view",
             Self::Contexts => "contexts",
@@ -132,6 +136,7 @@ impl Endpoint {
             Self::AnalyticsCatalog => "analytics/catalog",
             Self::AnalyticsSchema => "analytics/schema",
             Self::AnalyticsQuery => "analytics/query",
+            Self::AnalyticsInterpret => "analytics/interpret",
             Self::StoredTopics => "analytics/topics",
             Self::AnalyticsRuntime => "analytics/runtime",
             Self::AnalyticsBuilderCatalog => "analytics/builder/catalog",
@@ -147,6 +152,7 @@ impl Endpoint {
             Self::UsageQuestionFeedback => "usage/question/feedback",
             Self::Archive => "archive",
             Self::ArchiveImport => "archive/import",
+            Self::ReportWriting => "analytics/report-writing",
         }
     }
 
@@ -156,6 +162,9 @@ impl Endpoint {
         } else if matches!(self, Self::Events) {
             // A stream stays open; its reader reconnects after this long.
             Duration::from_secs(3600)
+        } else if matches!(self, Self::AssistantAsk) {
+            super::super::protocol::assistant::ANSWER_DEADLINE
+                .saturating_add(Duration::from_secs(15))
         } else if matches!(self, Self::Attachment) {
             Duration::from_secs(15)
         } else if self.usage_delivery() {
@@ -172,6 +181,9 @@ impl Endpoint {
                 | Self::AnalyticsBuilderQuery
         ) {
             Duration::from_secs(125)
+        } else if matches!(self, Self::AnalyticsInterpret) {
+            // The canonical selection and final revision fence surround one model call.
+            Duration::from_secs(150)
         } else if matches!(
             self,
             Self::AnnotationEstimate | Self::AnnotationStart | Self::AnnotationBackgroundEstimate
@@ -179,7 +191,7 @@ impl Endpoint {
             // A selection's chats are listed and its model service's prices
             // read before the answer.
             Duration::from_secs(60)
-        } else if matches!(self, Self::AnalyticsRuntime) {
+        } else if matches!(self, Self::AnalyticsRuntime | Self::ReportWriting) {
             // The longest analysis the runtime accepts, and room to answer.
             Duration::from_secs(185)
         } else if matches!(

@@ -1,15 +1,9 @@
-//! The model gateway: every language-model request of the dashboard's
-//! (Mashy, report sections and Your month, interpretations, question steps)
-//! comes here with a machine's credential, and the service sends it on to
-//! the model service its `[assistant]` names, with the key only the service
-//! holds. The gateway speaks that service's own `OpenAI`-compatible dialect,
-//! so the dashboard keeps its orchestration (lookups, caps, one correction)
-//! and the service enforces what every request may be: a model it names,
-//! the read-only lookups in the protocol's fixed list, a bounded body and
-//! reply, the configured reasoning effort, and the group's monthly limits,
-//! checked before anything is sent. A request is sent once and never
-//! retried; at most four are in flight. What each spent is recorded without
-//! its text. A group the configuration does not name gets nothing.
+//! The gateway sends service-owned conversations and authenticated client
+//! completions to the model service named in `[assistant]`. It enforces
+//! the group's model, read-only tools, request and reply limits, reasoning
+//! settings, and monthly limits before sending an `OpenAI`-compatible
+//! request with the service's key. Each request is sent once. At most four
+//! are in flight. Spend is recorded without conversation text.
 use crate::{ApiError, App, AppError, Identity};
 use axum::Json;
 use axum::extract::{Extension, Path, State};
@@ -21,12 +15,14 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+pub(crate) mod chat;
 mod forward;
+pub(crate) mod model;
 mod request;
 mod spend;
 #[cfg(test)]
 mod tests;
-pub(crate) use forward::completions;
+pub(crate) use forward::{buffered, completions};
 
 /// Requests forwarded at once, across every group.
 const IN_FLIGHT: usize = 4;

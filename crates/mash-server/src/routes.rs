@@ -99,6 +99,13 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         // model service's listing and completions, sent on with its key.
         .api_route("/v1/assistant", get(super::assistant::status))
         .api_route(
+            "/v1/assistant/ask",
+            post_with(super::assistant::chat::ask, |operation| {
+                operation.input::<Json<mash_protocol::shared::protocol::assistant::Question>>()
+            })
+            .layer(axum::extract::DefaultBodyLimit::max(2 * 1024 * 1024)),
+        )
+        .api_route(
             "/v1/assistant/{dialect}/models",
             get(super::assistant::models),
         )
@@ -114,6 +121,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/analytics/catalog", post(super::analytics::catalog))
         .api_route("/v1/analytics/schema", get(super::analytics::schema))
         .api_route("/v1/analytics/query", post(super::analytics::query))
+        .api_route(
+            "/v1/analytics/interpret",
+            post_with(super::insights::interpret, |operation| {
+                operation.input::<Json<mash_protocol::insights::interpret::Request>>()
+            }),
+        )
         .api_route("/v1/analytics/topics", post(super::stored_topics::read))
         .api_route("/v1/analytics/runtime", post(super::insights::run))
         .api_route(
@@ -130,6 +143,12 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
             "/v1/analytics/builder/query",
             post_with(super::analytics::builder_query, |operation| {
                 operation.input::<Json<mash_history::history::analytics::builder::Request>>()
+            }),
+        )
+        .api_route(
+            "/v1/analytics/report-writing",
+            post_with(super::insights::report_writing, |operation| {
+                operation.input::<Json<mash_protocol::insights::report_writing::Action>>()
             }),
         )
         .api_route("/v1/fingerprints", get(fingerprints))

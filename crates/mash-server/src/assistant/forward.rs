@@ -6,7 +6,7 @@
 //! limit as it would from the service itself.
 use super::request::Completion;
 use super::spend::{Ledger, estimate};
-use super::{Route, dialect, unanswered};
+use super::{Gateway, Route, Service, dialect, unanswered};
 use crate::{ApiError, App, AppError, Identity};
 use axum::body::{Body, Bytes};
 use axum::extract::{Extension, Path, Request, State};
@@ -15,6 +15,7 @@ use axum::response::{IntoResponse, Response};
 use futures_util::StreamExt;
 use mash_llm::{Reported, reported};
 use std::time::Duration;
+use tokio::sync::OwnedSemaphorePermit;
 
 /// Bytes of a request body.
 pub(super) const MAX_REQUEST: usize = 2 * 1024 * 1024;
@@ -100,19 +101,7 @@ pub(crate) async fn completions(
     let gateway = app.assistant.clone();
     let service = gateway.service(&identity.group_id)?;
     dialect(&service, &route)?;
-    let busy = || {
-        ApiError(
-            StatusCode::TOO_MANY_REQUESTS,
-            AppError::usage(
-                "The assistant is answering as many requests as it takes at once. Nothing was sent; try again when one finishes.",
-            ),
-        )
-    };
-    let permit = gateway
-        .in_flight
-        .clone()
-        .try_acquire_owned()
-        .map_err(|_| busy())?;
+    let permit = admit(&gateway)?;
     let body = tokio::time::timeout(
         Duration::from_mins(1),
         axum::body::to_bytes(request.into_body(), MAX_REQUEST),
@@ -120,7 +109,53 @@ pub(crate) async fn completions(
     .await
     .map_err(|_| AppError::usage("the assistant request was not received in time"))?
     .map_err(|_| AppError::usage("the assistant request exceeds 2 MiB or could not be read"))?;
-    let completion = Completion::checked(&body, &service.config)?;
+    send_checked(app, identity, service, permit, &body, true).await
+}
+
+/// Send a service-owned non-streaming request through the checked gateway.
+pub(crate) async fn buffered(
+    app: App,
+    identity: Identity,
+    service: Service,
+    body: &[u8],
+) -> Result<axum::http::Response<Bytes>, ApiError> {
+    let permit = admit(&app.assistant)?;
+    let (parts, body) = send_checked(app, identity, service, permit, body, false)
+        .await?
+        .into_parts();
+    let body = axum::body::to_bytes(body, MAX_REPLY)
+        .await
+        .map_err(|_| unanswered())?;
+    Ok(axum::http::Response::from_parts(parts, body))
+}
+
+pub(super) fn admit(gateway: &Gateway) -> Result<OwnedSemaphorePermit, ApiError> {
+    gateway.in_flight.clone().try_acquire_owned().map_err(|_| {
+        ApiError(
+            StatusCode::TOO_MANY_REQUESTS,
+            AppError::usage(
+                "The assistant is answering as many requests as it takes at once. Nothing was sent; try again when one finishes.",
+            ),
+        )
+    })
+}
+
+pub(super) async fn send_checked(
+    app: App,
+    identity: Identity,
+    service: Service,
+    permit: OwnedSemaphorePermit,
+    body: &[u8],
+    streaming_allowed: bool,
+) -> Result<Response, ApiError> {
+    if body.len() > MAX_REQUEST {
+        return Err(AppError::usage("the assistant request exceeds 2 MiB").into());
+    }
+    let completion = Completion::checked(body, &service.config)?;
+    let streams = completion.streams();
+    if streams && !streaming_allowed {
+        return Err(AppError::usage("This assistant request uses a buffered reply.").into());
+    }
     let tokens = estimate(body.len(), completion.reply_tokens());
     let spent = app
         .store
@@ -135,10 +170,10 @@ pub(crate) async fn completions(
         }
         None => None,
     };
-    let hold = gateway
+    let hold = app
+        .assistant
         .reserve(&identity.group_id, &service, spent, pricing, tokens)
         .map_err(|error| ApiError(StatusCode::TOO_MANY_REQUESTS, error))?;
-    let streams = completion.streams();
     let timeout = deadline(completion.reply_tokens());
     let forwarded = serde_json::to_vec(&completion)
         .map_err(|_| AppError::internal("encode the assistant request"))?;

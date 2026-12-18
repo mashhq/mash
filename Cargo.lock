@@ -2524,6 +2524,7 @@ name = "mash-llm"
 version = "0.4.2"
 dependencies = [
  "axum",
+ "blake3",
  "futures-util",
  "mash-model",
  "mash-protocol",
@@ -2672,6 +2673,7 @@ version = "0.4.2"
 dependencies = [
  "aide",
  "assert_cmd",
+ "async-stream",
  "axum",
  "base64 0.22.1",
  "blake3",
@@ -2690,6 +2692,8 @@ dependencies = [
  "prost",
  "regex",
  "reqwest",
+ "rig-core",
+ "rig-http",
  "schemars 1.2.2",
  "serde",
  "serde_json",

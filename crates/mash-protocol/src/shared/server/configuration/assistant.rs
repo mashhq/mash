@@ -9,7 +9,7 @@
 //! configuration.
 use super::env_name;
 use crate::AppError;
-use crate::config::{Reasoning, ReasoningEffort};
+use crate::config::{Decisions, Reasoning, ReasoningEffort};
 use crate::shared::protocol::assistant::Dialect;
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -52,6 +52,9 @@ pub struct GroupAssistant {
     /// and from its listed prices otherwise; unlimited when absent.
     #[serde(default)]
     pub monthly_cost_limit_usd: Option<f64>,
+    /// Optional friction scorer for this group's report writing.
+    #[serde(default)]
+    pub decisions: Option<Decisions>,
 }
 
 const fn default_reflection_tokens() -> u32 {
@@ -83,6 +86,9 @@ impl Assistant {
         )?;
         for (group, limits) in &self.groups {
             crate::config::validate_identifier(group, "group_id")?;
+            if let Some(decisions) = &limits.decisions {
+                decisions.validate()?;
+            }
             if limits
                 .monthly_token_limit
                 .is_some_and(|limit| !(1_000..=100_000_000_000).contains(&limit))

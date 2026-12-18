@@ -5,6 +5,9 @@ use serde::de::DeserializeOwned;
 use std::time::{Duration, Instant};
 use tracing::Instrument;
 
+mod interpretation;
+pub use interpretation::interpret;
+
 /// Short requests answered by the service itself: queries, revisions and the
 /// schema.
 static CAPACITY: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(2);
@@ -223,7 +226,17 @@ async fn receive<T: DeserializeOwned + Send + 'static>(
     maximum: usize,
     capacity: &'static tokio::sync::Semaphore,
 ) -> Result<T, AppError> {
-    tokio::time::timeout(Duration::from_secs(125), async {
+    receive_with(request, maximum, capacity, Duration::from_secs(125), decode).await
+}
+
+async fn receive_with<T: Send + 'static>(
+    request: reqwest::RequestBuilder,
+    maximum: usize,
+    capacity: &'static tokio::sync::Semaphore,
+    wait: Duration,
+    decode: fn(&[u8], reqwest::StatusCode) -> Result<T, AppError>,
+) -> Result<T, AppError> {
+    tokio::time::timeout(wait, async {
         let queued = Instant::now();
         let permit = capacity
             .acquire()

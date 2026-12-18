@@ -6,6 +6,10 @@ use mash_model::AppError;
 use mash_protocol::insights::document_sections::{Lookup, SectionResult};
 use rig_core::completion::{AssistantContent, CompletionResponse, FinishReason};
 
+#[cfg(test)]
+#[path = "conversation_tests.rs"]
+mod tests;
+
 const CUT_OFF: &str = "Mashy ran out of room before finishing the reflection. Nothing was saved, and it was not retried.";
 
 /// One fresh conversation shared by all sections of an automatic month.

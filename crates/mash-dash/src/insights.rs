@@ -14,9 +14,7 @@ use axum::{
     extract::{State, rejection::JsonRejection},
     response::Response,
 };
-pub(crate) use interpret::assistant;
 use mash_app::core::{self, Operation, insights};
-pub(crate) use reflection::Writings;
 use std::sync::Arc;
 
 pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {

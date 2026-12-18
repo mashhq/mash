@@ -58,8 +58,62 @@ impl Service {
             None,
             mash_model::redaction::Policy::ON,
             crate::annotations::Annotations::with_token(annotation, "fixture-key"),
+            crate::assistant::Gateway::default(),
         )
         .await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn start_with_assistant(directory: &Path, base_url: &str) -> Self {
+        let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
+        Self::built(
+            directory,
+            None,
+            mash_model::redaction::Policy::ON,
+            crate::annotations::Annotations::default(),
+            Self::test_assistant(&group, base_url),
+        )
+        .await
+    }
+
+    #[cfg(test)]
+    pub(crate) async fn start_analytics_with_assistant(directory: &Path, base_url: &str) -> Self {
+        let identity = Identity {
+            group_id: format!("mcp-{}", directory.file_name().unwrap().to_string_lossy()),
+            node_id: "machine".into(),
+            generation: String::new(),
+            dimensions: 384,
+        };
+        let history = mash_history::history::HistoryStore::for_test_with_analytics()
+            .await
+            .unwrap();
+        history.admit(&identity).await.unwrap();
+        let store = store::Store::new(
+            history,
+            mash_search::views::qdrant::Store::unavailable(),
+            64 * 1024 * 1024,
+            std::slice::from_ref(&identity),
+        );
+        let token = std::env::var("MASH_TEST_API_TOKEN").unwrap();
+        let identities =
+            std::collections::HashMap::from([(blake3::hash(token.as_bytes()), identity.clone())]);
+        let assistant = Self::test_assistant(&identity.group_id, base_url);
+        Self::serve(
+            store,
+            identities,
+            identity,
+            crate::annotations::Annotations::default(),
+            assistant,
+        )
+        .await
+    }
+
+    #[cfg(test)]
+    fn test_assistant(group: &str, base_url: &str) -> crate::assistant::Gateway {
+        let configuration: configuration::Assistant = toml::from_str(&format!(
+            "base_url={base_url:?}\ntoken_env='MASH_TEST_ASSISTANT_KEY'\nmodel='fixture/model'\n[groups.{group:?}]\n"
+        )).unwrap();
+        crate::assistant::Gateway::with_token(configuration, "fixture-assistant-key")
     }
 
     async fn configured(
@@ -72,6 +126,7 @@ impl Service {
             models,
             policy,
             crate::annotations::Annotations::default(),
+            crate::assistant::Gateway::default(),
         )
         .await
     }
@@ -81,6 +136,7 @@ impl Service {
         models: Option<&Path>,
         policy: mash_model::redaction::Policy,
         annotations: crate::annotations::Annotations,
+        assistant: crate::assistant::Gateway,
     ) -> Self {
         let group = format!("mcp-{}", directory.file_name().unwrap().to_string_lossy());
         let representations = if models.is_some() {
@@ -113,6 +169,7 @@ impl Service {
             configuration::identities(&configuration).unwrap(),
             members[0].clone(),
             annotations,
+            assistant,
         )
         .await
     }
@@ -127,6 +184,7 @@ impl Service {
             identities,
             identity,
             crate::annotations::Annotations::default(),
+            crate::assistant::Gateway::default(),
         )
         .await
     }
@@ -136,6 +194,7 @@ impl Service {
         identities: std::collections::HashMap<blake3::Hash, Identity>,
         identity: Identity,
         annotations: crate::annotations::Annotations,
+        assistant: crate::assistant::Gateway,
     ) -> Self {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -163,7 +222,7 @@ impl Service {
                 crate::deployment::Gate::default(),
             ),
             annotations,
-            assistant: crate::assistant::Gateway::default(),
+            assistant,
         };
         let task = tokio::spawn(async move { axum::serve(listener, router(app)).await.unwrap() });
         Self {
@@ -186,6 +245,16 @@ impl Service {
 
     /// Seed through the current ingestion wire contract, with normal view publication.
     pub async fn seed(&self, chat: &mash_ingest::Chat) {
+        self.seed_chat(chat, false).await;
+    }
+
+    /// Use the canonical ingestion commands without building search views.
+    #[cfg(test)]
+    pub(crate) async fn seed_history(&self, chat: &mash_ingest::Chat) {
+        self.seed_chat(chat, true).await;
+    }
+
+    async fn seed_chat(&self, chat: &mash_ingest::Chat, history_only: bool) {
         let mut sequence = self.sequence.lock().await;
         let scan = format!("scan-{sequence}");
         let attempt = format!("attempt-{sequence}");
@@ -244,17 +313,25 @@ impl Service {
         for command in commands {
             *sequence += 1;
             let upload = Upload::new("fixture-client".into(), *sequence, command).unwrap();
-            let response = client()
-                .post(format!("{}/v1/ingestion", self.url))
-                .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
-                .json(&upload)
-                .send()
-                .await
-                .unwrap();
-            let status = response.status();
-            let body = response.text().await.unwrap();
-            assert!(status.is_success(), "{status}: {body}");
-            let receipt: Receipt = serde_json::from_str(&body).unwrap();
+            let receipt: Receipt = if history_only {
+                self.store
+                    .history()
+                    .ingest(&self.identity, &upload)
+                    .await
+                    .unwrap()
+            } else {
+                let response = client()
+                    .post(format!("{}/v1/ingestion", self.url))
+                    .bearer_auth(std::env::var("MASH_TEST_API_TOKEN").unwrap())
+                    .json(&upload)
+                    .send()
+                    .await
+                    .unwrap();
+                let status = response.status();
+                let body = response.text().await.unwrap();
+                assert!(status.is_success(), "{status}: {body}");
+                serde_json::from_str(&body).unwrap()
+            };
             assert_eq!(receipt.sequence, upload.sequence);
             assert_eq!(receipt.digest, upload.digest);
         }
