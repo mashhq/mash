@@ -2,6 +2,8 @@
 mod bounds;
 mod calendar;
 mod charts;
+#[cfg(test)]
+mod clusters;
 mod phases;
 #[cfg(test)]
 mod tests;
