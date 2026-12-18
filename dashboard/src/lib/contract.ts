@@ -3815,6 +3815,108 @@ export interface components {
              *     }
              */
             scope: components["schemas"]["ReportScope"];
+            /**
+             * @default [
+             *       {
+             *         "enabled": true,
+             *         "id": "summary",
+             *         "kind": "summary",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "numbers",
+             *         "kind": "numbers",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "topics",
+             *         "kind": "topics",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "chat_map",
+             *         "kind": "chat_map",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "priorities",
+             *         "kind": "priorities",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "observations",
+             *         "kind": "observations",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "projects",
+             *         "kind": "projects",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "memories",
+             *         "kind": "memories",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "leaned_on",
+             *         "kind": "leaned_on",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "friction",
+             *         "kind": "friction",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "automations",
+             *         "kind": "automations",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "questions",
+             *         "kind": "questions",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "time_pattern",
+             *         "kind": "time_pattern",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       },
+             *       {
+             *         "enabled": true,
+             *         "id": "activity",
+             *         "kind": "activity",
+             *         "type": "builtin",
+             *         "width": "normal"
+             *       }
+             *     ]
+             */
             sections: components["schemas"]["ReportSection"][];
             time_zone: string;
         };
@@ -3825,6 +3927,7 @@ export interface components {
         };
         Documents: {
             prepared?: components["schemas"]["PreparedDocument"] | null;
+            /** @default [] */
             reports: components["schemas"]["SavedDocument"][];
         };
         /**
@@ -6360,7 +6463,10 @@ export interface components {
             start: string;
             through: string;
         } | {
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 7
+             */
             days: number;
             /** @constant */
             mode: "rolling";
@@ -6937,7 +7043,10 @@ export interface components {
         SavedDocument: {
             created_at: string;
             definition: components["schemas"]["DocumentDefinition"];
-            /** Format: uint32 */
+            /**
+             * Format: uint32
+             * @default 1
+             */
             format_version: number;
             id: string;
             /** Format: uint64 */

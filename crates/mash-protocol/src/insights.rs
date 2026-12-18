@@ -6,6 +6,7 @@
 //! runtime after the forget commits; a machine with a local runtime asks that
 //! one too, because its copies are kept beside its configuration.
 pub mod document_sections;
+pub mod documents;
 mod query;
 pub mod reflection;
 pub mod reports;

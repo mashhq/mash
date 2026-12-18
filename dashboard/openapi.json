@@ -7769,6 +7769,106 @@
             }
           },
           "sections": {
+            "default": [
+              {
+                "enabled": true,
+                "id": "summary",
+                "kind": "summary",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "numbers",
+                "kind": "numbers",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "topics",
+                "kind": "topics",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "chat_map",
+                "kind": "chat_map",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "priorities",
+                "kind": "priorities",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "observations",
+                "kind": "observations",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "projects",
+                "kind": "projects",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "memories",
+                "kind": "memories",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "leaned_on",
+                "kind": "leaned_on",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "friction",
+                "kind": "friction",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "automations",
+                "kind": "automations",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "questions",
+                "kind": "questions",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "time_pattern",
+                "kind": "time_pattern",
+                "type": "builtin",
+                "width": "normal"
+              },
+              {
+                "enabled": true,
+                "id": "activity",
+                "kind": "activity",
+                "type": "builtin",
+                "width": "normal"
+              }
+            ],
             "items": {
               "$ref": "#/components/schemas/ReportSection"
             },
@@ -7780,8 +7880,7 @@
         },
         "required": [
           "name",
-          "time_zone",
-          "sections"
+          "time_zone"
         ],
         "type": "object"
       },
@@ -7824,15 +7923,13 @@
             ]
           },
           "reports": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/SavedDocument"
             },
             "type": "array"
           }
         },
-        "required": [
-          "reports"
-        ],
         "type": "object"
       },
       "DurationSource": {
@@ -15321,6 +15418,7 @@
             "additionalProperties": false,
             "properties": {
               "days": {
+                "default": 7,
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -15331,8 +15429,7 @@
               }
             },
             "required": [
-              "mode",
-              "days"
+              "mode"
             ],
             "type": "object"
           }
@@ -17277,6 +17374,7 @@
             "$ref": "#/components/schemas/DocumentDefinition"
           },
           "format_version": {
+            "default": 1,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17294,7 +17392,6 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "revision",
           "created_at",
