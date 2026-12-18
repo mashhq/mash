@@ -1,15 +1,16 @@
-//! Canonical preparation and lexical fitting under one admitted request.
-mod native_topics;
+//! Canonical preparation under one admitted request.
 mod output;
 pub(in crate::insights) mod prepare;
+#[cfg(test)]
 mod presentation;
+#[cfg(test)]
 mod qualification;
 mod selectors;
 #[cfg(test)]
 mod semantic;
+#[cfg(test)]
 mod terms;
 pub(super) mod topics;
-mod topics_result;
 
 use super::{
     analysis_input::Input,
@@ -206,17 +207,16 @@ fn attempt(
         Ok(prepared) => prepared,
         Err(error) => return Attempt::Rejected(failure(&error, timeout)),
     };
-    // Preparation owns all selected dialogue and source metadata. Release the
-    // canonical corpus before fitting allocates its numerical workspace.
+    // Preparation owns the selected dialogue and source metadata. Release the
+    // canonical corpus before allocating the serialized response.
     drop(data);
-    let result = if options.action == Action::Prepare {
-        prepared.into_result()
-    } else {
-        match native_topics::fit(prepared, options, work, timeout) {
-            Ok(result) => result,
-            Err(error) => return Attempt::Rejected(error),
-        }
-    };
+    if options.action != Action::Prepare {
+        return Attempt::Rejected(dispatch::failure(
+            Code::InvalidOptions,
+            "Native preparation requires a prepare request.",
+        ));
+    }
+    let result = prepared.into_result();
     match output::encode(&result, work, timeout) {
         Ok(answer) => Attempt::Complete(answer),
         Err(answer) => Attempt::Rejected(answer),

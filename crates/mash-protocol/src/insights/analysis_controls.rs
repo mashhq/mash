@@ -8,8 +8,10 @@ use std::collections::HashSet;
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize, Serialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum TopicAlgorithm {
+    // Historical vocabulary/default, retained to decode existing reports and clients.
     #[default]
     Nmf,
+    // Historical vocabulary; new fitting is retired.
     Lda,
     Bertopic,
 }
@@ -99,6 +101,8 @@ impl Default for Qualification {
     reason = "independent analytical and label exclusion switches in the shared wire contract"
 )]
 pub struct Controls {
+    /// NMF/LDA and the absent-field NMF default are historical decode vocabulary.
+    /// Attempts to fit them are refused; supplied categories take precedence.
     pub topic_algorithm: TopicAlgorithm,
     pub cluster_algorithm: ClusterAlgorithm,
     #[schemars(range(min = 2, max = 100_000))]
@@ -155,6 +159,16 @@ impl Default for Controls {
 }
 
 impl Controls {
+    /// Categories do not execute the historical topic-model setting.
+    pub fn uses_retired_topic_model(&self, action: Action) -> bool {
+        action == Action::Topics
+            && self.categories.is_empty()
+            && matches!(
+                self.topic_algorithm,
+                TopicAlgorithm::Nmf | TopicAlgorithm::Lda
+            )
+    }
+
     pub fn requires_embeddings(&self, action: Action) -> bool {
         action == Action::Clusters
             || (action == Action::Topics
@@ -258,6 +272,29 @@ fn bounded_text(value: &str, maximum: usize) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn retired_models_preserve_legacy_decoding_without_becoming_new_fits() {
+        let legacy: Controls = serde_json::from_str("{}").unwrap();
+        assert_eq!(legacy.topic_algorithm, TopicAlgorithm::Nmf);
+        for algorithm in [TopicAlgorithm::Nmf, TopicAlgorithm::Lda] {
+            let controls = Controls {
+                topic_algorithm: algorithm,
+                ..legacy.clone()
+            };
+            assert!(controls.uses_retired_topic_model(Action::Topics));
+            assert!(!controls.uses_retired_topic_model(Action::Prepare));
+            assert!(!controls.uses_retired_topic_model(Action::Clusters));
+            let restored: Controls =
+                serde_json::from_value(serde_json::to_value(&controls).unwrap()).unwrap();
+            assert_eq!(restored.topic_algorithm, algorithm);
+        }
+        let controls = Controls {
+            topic_algorithm: TopicAlgorithm::Bertopic,
+            ..legacy
+        };
+        assert!(!controls.uses_retired_topic_model(Action::Topics));
+    }
 
     #[test]
     fn analytics_bertopic_requires_embeddings_only_for_fitting() {

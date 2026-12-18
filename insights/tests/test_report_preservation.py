@@ -7,8 +7,10 @@ import orjson
 import pytest
 
 from mash.insights.analysis.results import TopicResult
+from mash.insights.errors import AnalyticsError
 from mash.insights.reports.models import (
     GetReport,
+    RefreshReport,
     ReportInspectRequest,
     ReportRequest,
     SavedReport,
@@ -76,4 +78,52 @@ def test_manual_legacy_topic_report_reads_preserve_labels_without_refitting(
         assert reopened.revision == saved.revision
         assert reopened.result is None and reopened.needs_refresh
     assert legacy.result.model_dump(mode="json") == original_result
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("algorithm", ["nmf", "lda"])
+def test_retired_on_open_definitions_read_without_refitting(
+    tmp_path, monkeypatch, algorithm, dataset
+):
+    legacy = SavedReport.model_validate_json(
+        (
+            Path(__file__).parent
+            / "fixtures"
+            / f"legacy_python_{algorithm}_report.json"
+        ).read_bytes()
+    )
+    legacy.definition.refresh = "on_open"
+    store = ReportStore(tmp_path)
+    saved = store.save(legacy.definition)
+    path = tmp_path / f"{saved.id}.json"
+    before = path.read_bytes()
+    action = GetReport(action="get", id=saved.id)
+    monkeypatch.setattr("mash.insights.reports.service.run", forbid_execution)
+    inspected = inspect(
+        ReportInspectRequest(operation="report_inspect", request=action), tmp_path
+    )
+    assert inspected.resolved_analysis is None
+    reopened = execute(
+        ReportRequest(operation="report", request=action), tmp_path
+    ).reports[0]
+    assert reopened.definition == saved.definition
+    assert reopened.needs_refresh and reopened.result is None
+    refresh = RefreshReport(
+        action="refresh", id=saved.id, expected_revision=saved.revision
+    )
+    inspected = inspect(
+        ReportInspectRequest(operation="report_inspect", request=refresh), tmp_path
+    )
+    assert inspected.resolved_analysis == saved.definition.analysis
+    with pytest.raises(AnalyticsError, match="retired"):
+        execute(
+            ReportRequest(
+                operation="report",
+                request=refresh,
+                dataset=dataset,
+                resolved_analysis=inspected.resolved_analysis,
+                resolved_revision=inspected.resolved_revision,
+            ),
+            tmp_path,
+        )
     assert path.read_bytes() == before

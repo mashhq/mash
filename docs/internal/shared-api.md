@@ -615,15 +615,20 @@ revisions, counters and normalized descriptive metadata must agree. Execution
 and returned coverage come from the matching canonical source. A final same-node
 revision read refuses changes during preparation with `source_changed`.
 
-Lexical Topics requests (NMF or LDA, without semantic focus or supplied
-categories) use this same canonical authority and final revision check. The
-service releases the canonical dataset after preparing its owned dialogue,
-then fits topics and builds evidence, labels and renderer-neutral charts on
-the admitted blocking worker. New runs identify `mash-rust-topic-v1` and the
-actual numerical recipe; they do not claim scikit-learn provenance. This fitting
-does not rewrite saved report definitions or user-applied labels. Current and
-previous clients can still submit the earlier dataset envelope. Semantic topics and other numerical
-operations continue forwarding during the migration.
+NMF and LDA fitting is retired. Current and previous clients' attempted fits,
+including the historical absent-field NMF default, receive `invalid_options`
+with an explicit retirement message before canonical reads or worker routing.
+Focus or an embedding batch cannot bypass that refusal. Supplied categories
+do not execute the historical topic-model setting and remain available.
+Historical algorithm values and absent-field interpretation remain decodable
+for saved results and protocol compatibility; existing results, charts, labels
+and provenance are never refitted or renamed.
+An `on_open` GET of a retired definition reads it without fitting or rewriting
+its refresh setting; explicit refresh remains refused. Definitions still store
+no materialized result, so this does not restore a historical disk cache.
+Semantic topics and other numerical operations continue forwarding during the migration. New topic
+requests must be wired to the shared hierarchy before this transitional
+retirement slice is deployed; it does not invent a replacement wire default.
 
 Analysis decoding has a conservative 512 MiB allocation estimate before owned
 dataset/embedding records, in addition to the 257 MiB body cap. This may refuse

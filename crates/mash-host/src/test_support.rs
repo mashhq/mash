@@ -9,13 +9,13 @@ use super::{Host, Platform, SETTINGS};
 pub const ANSWERS: InsightsAnswers = InsightsAnswers {
     request: |options| match options["action"].as_str() {
         Some("preview") => Ok(("a preview", options.clone())),
-        Some("topics") => Ok(("a theme fit", options.clone())),
+        Some("prepare") => Ok(("a preparation", options.clone())),
         _ => Err("not a request of the check".to_owned()),
     },
     answers: |options, result, revision| {
         let answered = match options["action"].as_str() {
             Some("preview") => result["source_revision"] == revision,
-            Some("topics") => result["provenance"]["source_revision"] == revision,
+            Some("prepare") => result["kind"] == "prepare" && result["source_revision"] == revision,
             _ => false,
         };
         if answered {

@@ -60,7 +60,9 @@ let lastSection: string | null = null;
 let lastPresentation: ThemePresentation | null = null;
 const assignments = $derived(mode !== "categories" && controls.topic_algorithm === "bertopic");
 const topicMethod = $derived(
-  controls.topic_algorithm === "bertopic" ? "BERTopic" : controls.topic_algorithm.toUpperCase(),
+  controls.topic_algorithm === "bertopic"
+    ? "BERTopic"
+    : `Retired ${controls.topic_algorithm.toUpperCase()}`,
 );
 const clusterMethod = $derived(
   controls.cluster_algorithm === "semantic"
@@ -249,7 +251,8 @@ function apply(): void {
             <label>Minimum category similarity<input type="number" min="0" max="1" step="0.01" bind:value={controls.category_threshold} required /></label><p>Matches use local embeddings. Similarity scores range from −1 to 1. This cutoff accepts scores from 0 to 1.</p>
           {:else}<p>Mash finds recurring subjects from the selected dialogue. Use qualification settings to decide which subjects deserve to appear.</p>{/if}
         {:else if section === "method"}
-          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "nmf" || value === "lda" || value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="nmf" label="NMF · weighted words" /><Select.Item value="lda" label="LDA · word counts" /><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
+          {#if action === "topics" && mode !== "categories"}<label>Topic model<Select.Root type="single" value={controls.topic_algorithm} onValueChange={(value) => { if (value === "bertopic") controls.topic_algorithm = value; }}><Select.Trigger aria-label="Topic model">{topicMethod}</Select.Trigger><Select.Content class="z-80"><Select.Item value="bertopic" label="BERTopic · semantic groups" /></Select.Content></Select.Root></label>
+            {#if controls.topic_algorithm !== "bertopic"}<p>NMF and LDA fitting has been retired. Existing saved results remain readable.</p>{/if}
             {#if assignments}<p>Groups chats or turns using local semantic embeddings. Each can belong to one theme or remain unassigned. Requires the optional BERTopic package on the machine running Insights.</p><ToggleGroup.Root type="single" value={topicCountMode} onValueChange={(value) => { if (value) topicCountMode = value; }} aria-label="Number of themes"><ToggleGroup.Item value="auto">Automatic</ToggleGroup.Item><ToggleGroup.Item value="fixed">Fixed count</ToggleGroup.Item></ToggleGroup.Root>{/if}
             {#if !assignments || topicCountMode === "fixed"}<label>Number of themes<input type="number" min="1" max="50" bind:value={topicCount} required /></label>{:else}<p>Finds dense groups and leaves other dialogue unassigned. Needs at least 5 usable chats or turns. Choose a fixed count for a smaller selection.</p>{/if}
           {:else if action === "clusters"}<label>Clustering method<Select.Root type="single" value={controls.cluster_algorithm} onValueChange={(value) => { if (value === "semantic" || value === "auto" || value === "hdbscan" || value === "kmeans") controls.cluster_algorithm = value; }}><Select.Trigger aria-label="Clustering method">{clusterMethod}</Select.Trigger><Select.Content><Select.Item value="semantic" label="Semantic · experimental" /><Select.Item value="hdbscan" label="HDBSCAN · full embeddings" /><Select.Item value="kmeans" label="KMeans · fixed groups" /></Select.Content></Select.Root></label>

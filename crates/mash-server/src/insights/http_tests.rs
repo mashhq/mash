@@ -2,7 +2,6 @@ use super::*;
 #[cfg(feature = "test-support")]
 #[path = "http_tests/prepare.rs"]
 mod prepare;
-#[cfg(feature = "test-support")]
 mod topics;
 use axum::{body::Body, middleware::Next};
 use futures_util::StreamExt;

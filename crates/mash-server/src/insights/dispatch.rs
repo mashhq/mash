@@ -65,10 +65,6 @@ pub(super) enum Code {
     Cancelled,
     AnalysisTimeout,
     SchemaIncompatible,
-    EmptyAnalysis,
-    TopicCount,
-    NoVocabulary,
-    TimelineTooLarge,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {

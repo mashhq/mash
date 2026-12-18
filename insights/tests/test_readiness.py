@@ -18,7 +18,7 @@ FIXTURE = (
 
 
 @pytest.mark.parametrize(
-    ("index", "kind"), [(0, "preview"), (1, "topics")], ids=["preview", "topics"]
+    ("index", "kind"), [(0, "preview"), (1, "prepare")], ids=["preview", "prepare"]
 )
 def test_the_install_check_is_answered(index, kind):
     fixture = orjson.loads(FIXTURE.read_bytes())
@@ -31,3 +31,13 @@ def test_the_install_check_is_answered(index, kind):
     answer = orjson.loads(respond(orjson.dumps(request)))
     assert answer["ok"], answer
     assert answer["result"]["kind"] == kind
+    assert answer["result"]["source_revision"] == "readiness-check"
+    if kind == "prepare":
+        captured = orjson.loads((FIXTURE.parent / "prepare.json").read_bytes())
+        assert answer == captured
+        assert len(answer["result"]["units"]) == 6
+        assert len({unit["fingerprint"] for unit in answer["result"]["units"]}) == 6
+        assert {unit["ref"]["source_id"] for unit in answer["result"]["units"]} == {
+            "check"
+        }
+        assert not answer["result"]["guidance"]

@@ -13,6 +13,15 @@ pub(super) async fn run(
     query: Query,
 ) -> std::result::Result<Result, AppError> {
     validate(&query.request)?;
+    if query
+        .request
+        .controls
+        .uses_retired_topic_model(query.request.action)
+    {
+        return Err(AppError::usage(
+            "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+        ));
+    }
     if query.request.action.reflects() {
         return super::reflection::run(configuration, query)
             .await
@@ -60,6 +69,11 @@ pub(super) async fn prepare_embeddings(
     dataset: &crate::analytics::Dataset,
     options: &Options,
 ) -> std::result::Result<Option<embeddings::Batch>, AppError> {
+    if options.controls.uses_retired_topic_model(options.action) {
+        return Err(AppError::usage(
+            "NMF and LDA topic fitting has been retired. Existing saved results remain readable.",
+        ));
+    }
     if !options.controls.requires_embeddings(options.action) {
         return Ok(None);
     }

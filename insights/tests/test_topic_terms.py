@@ -2,20 +2,19 @@ import math
 
 import orjson
 import pytest
+from category_fixture import fit
 from pydantic import ValidationError
 
-from mash.insights.analysis.fit import topics, vocabulary
-from mash.insights.analysis.models import AnalysisOptions, Topic, TopicTerm
+from mash.insights.analysis.fit import vocabulary
+from mash.insights.analysis.models import Topic, TopicTerm
 from mash.insights.analysis.results import TopicResult
-from mash.insights.analysis.selection import prepare
 from mash.insights.reports.models import Definition, SavedReport
 from mash.insights.reports.store import ReportStore
 
 
 def fit_topics(dataset, content):
     dataset.messages[0].content = content
-    options = AnalysisOptions(action="topics", topic_count=1, seed=42)
-    return topics(prepare(dataset, options), options)
+    return fit(dataset)
 
 
 def test_terms_normalize_against_full_component_and_preserve_keywords(dataset):
@@ -28,8 +27,8 @@ def test_terms_normalize_against_full_component_and_preserve_keywords(dataset):
     assert weights == sorted(weights, reverse=True)
     assert all(math.isfinite(weight) and 0 < weight <= 1 for weight in weights)
     assert sum(weights) < 1
-    # One component fitted to one document has the same normalized direction
-    # as that document's TF-IDF vector, including terms beyond the retained 25.
+    # One category matching one document retains that document's normalized
+    # TF-IDF mass, including terms beyond the retained 25.
     matrix, words = vocabulary([content])
     coefficients = matrix.toarray()[0]
     expected = dict(zip(words, coefficients / coefficients.sum(), strict=True))
@@ -80,9 +79,7 @@ def test_saved_definition_get_and_refreshed_result_preserve_terms(dataset, tmp_p
     fetched = store.get(saved.id)
     assert fetched.definition == saved.definition
     assert fetched.definition.analysis is not None
-    refreshed_result = topics(
-        prepare(dataset, fetched.definition.analysis), fetched.definition.analysis
-    )
+    refreshed_result = fit(dataset, fetched.definition.analysis)
     refreshed = store.complete_refresh(fetched.id, fetched.revision, refreshed_result)
     restored = SavedReport.model_validate_json(refreshed.model_dump_json())
     assert isinstance(restored.result, TopicResult)

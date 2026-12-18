@@ -8,6 +8,7 @@ from zoneinfo import ZoneInfo
 
 from pydantic import Field, field_validator, model_validator
 
+from ..errors import AnalyticsError
 from ..models import ChatRef, Dataset, QueryScope, Record, Source, TurnRef
 from .controls import AnalysisControls, AnalysisPresentation, TimelineOptions
 from .days import UTC_ZONE, known_zone
@@ -141,6 +142,22 @@ class AnalysisOptions(Record):
             ):
                 raise ValueError("Density parameters apply only to HDBSCAN.")
         return self
+
+    def uses_retired_topic_model(self) -> bool:
+        return (
+            self.action == "topics"
+            and not self.controls.categories
+            and self.controls.topic_algorithm in {"nmf", "lda"}
+        )
+
+    def refuse_retired_topic_model(self) -> None:
+        """Keep old definitions readable without executing or reinterpreting them."""
+        if self.uses_retired_topic_model():
+            raise AnalyticsError(
+                "invalid_options",
+                "NMF and LDA topic fitting has been retired. "
+                "Existing saved results remain readable.",
+            )
 
     def needs_embeddings(self) -> bool:
         return self.action in {"topics", "clusters"} and (

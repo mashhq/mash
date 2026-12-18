@@ -189,6 +189,7 @@ class Session:
         self, options: AnalysisOptions, cancel_event: threading.Event | None = None
     ):
         self._check_open()
+        options.refuse_retired_topic_model()
         return source.request(
             AnalysisQuery(
                 nodes=self._nodes,

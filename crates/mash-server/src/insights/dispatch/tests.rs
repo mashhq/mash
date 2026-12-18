@@ -94,12 +94,18 @@ fn insights_discriminator_bounds_escaped_tags_before_allocating_decoded_names() 
         assert_eq!(&bytes[..], raw.as_bytes());
     }
     let escaped = br#"{"operation":"analysis","request":{"action":"top\u0069cs"}}"#;
+    let Answer::Complete(bytes) = decoded(Bytes::from_static(escaped)) else {
+        panic!("escaped retired topics are refused before execution")
+    };
+    let value: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
+    assert_eq!(value["error"]["code"], "invalid_options");
+    let escaped = br#"{"operation":"analysis","request":{"action":"prepa\u0072e"}}"#;
     let Answer::Prepare(input) = decoded(Bytes::from_static(escaped)) else {
-        panic!("escaped topics reach canonical execution")
+        panic!("escaped prepare reaches canonical execution")
     };
     assert_eq!(
         input.options.action,
-        mash_protocol::insights::analysis::Action::Topics
+        mash_protocol::insights::analysis::Action::Prepare
     );
     let unknown = br#"{"operation":"analysis","request":{"action":"top\u0069cs"},"opaque":1}"#;
     let Answer::Complete(bytes) = decoded(Bytes::from_static(unknown)) else {

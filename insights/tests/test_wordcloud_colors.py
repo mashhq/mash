@@ -1,6 +1,7 @@
 """Word colors are validated presentation, retained across results and refresh."""
 
 import pytest
+from category_fixture import batch
 from pydantic import ValidationError
 from test_wordcloud import themes as themes
 
@@ -84,8 +85,12 @@ def test_style_inherits_after_roundtrip_and_explicit_defaults_reset(themes):
 
 
 def test_saved_refresh_retains_color_presentation(
-    themes, dataset, tmp_path, analysis_session
+    themes, dataset, tmp_path, analysis_session, monkeypatch
 ):
+    monkeypatch.setattr(
+        "mash.insights.analysis.runtime.embed",
+        lambda prepared, **kwargs: batch(prepared),
+    )
     presentation = insights.AnalysisPresentation(
         wordcloud_color_mode="multicolor",
         word_colors=[insights.WordColor(term="apple", color="#CCaAff")],

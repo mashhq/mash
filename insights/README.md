@@ -343,11 +343,12 @@ and `store.delete(id, revision)` manage the same definitions used by Insights.
 
 ## Themes and related chats
 
-Discovered themes default to local TF-IDF and seeded nonnegative matrix
-factorization with eight topics. `AnalysisControls(topic_algorithm="lda")` uses
-LDA on counts. With either method, each chat can contribute to several themes,
-and its weights add up to one. Start by previewing a selection, then choose a
-fixed topic count.
+NMF and LDA fitting has been retired. Their historical options and saved results
+remain readable, but attempting to fit or refresh either method returns an
+explicit retirement error. An absent algorithm in an old definition still means
+NMF; it is never reinterpreted as another method. Preview remains model-free.
+The separately selected BERTopic path and supplied categories remain available
+while the shared stored-topic consumer is being integrated.
 
 ```python
 from datetime import UTC, datetime
@@ -357,11 +358,16 @@ scope = insights.AnalysisScope(start=datetime(2026, 11, 1, tzinfo=UTC))
 with insights.connect() as mash:
     preview = mash.preview_analysis(scope=scope)
     print(preview.coverage)
-    themes = mash.topics(scope=scope, topic_count=6, seed=42)
+    themes = mash.topics(
+        scope=scope,
+        topic_count=6,
+        seed=42,
+        controls=insights.AnalysisControls(topic_algorithm="bertopic"),
+    )
 
 weekly = themes.timeline(interval="week").to_pandas()
 weekly.pivot_table(
-    index="period", columns="label", values="weighted_units", fill_value=0
+    index="period", columns="label", values="assigned_units", fill_value=0
 ).plot.area()
 examples = themes.members(themes.topics[0].id, limit=20)
 cloud = themes.wordcloud(themes.topics[0].id)  # terms, weights and a hint
@@ -476,9 +482,8 @@ when they exceed 254 model tokens. Token-weighted pooling combines their normali
 embeddings and normalizes the final vector. The recorded recipe identifies this
 processing, and the input fingerprint covers the complete selected text.
 
-Fixed topic and group counts are bounded from 1 to 50. NMF and LDA topic counts
-above the usable units or vocabulary are rejected, and empty factors require
-fewer topics. Automatic BERTopic results above 50 themes require a narrower
+Fixed topic and group counts are bounded from 1 to 50. Automatic BERTopic
+results above 50 themes require a narrower
 selection or a larger minimum group size.
 Topic labels come from keywords. The result records software versions, algorithm,
 seed, selection, source revisions and embedding recipe. Seeds support repeatable
@@ -535,7 +540,7 @@ request and saved definition retain every effective control.
 
 | Field | Behavior |
 | --- | --- |
-| `topic_algorithm` | `nmf`, `lda` or optional `bertopic` |
+| `topic_algorithm` | Explicit `bertopic`; historical `nmf`/`lda` decode but cannot fit |
 | `cluster_algorithm` | `semantic` uses UMAP5 then HDBSCAN. `auto` preserves the original `group_count` dispatch. Full-embedding `hdbscan` and `kmeans` are also available. |
 | `min_cluster_size`, `min_samples` | HDBSCAN controls for automatic related-chat grouping and automatic BERTopic themes |
 | `projection` | `umap`, `pca` or `tsne`, with unchanged memberships |
@@ -586,12 +591,14 @@ and unassigned units, alongside separate upstream filtering and focus exclusions
 `reason="acknowledgement_excluded"` or `reason="focus_excluded"` for those source
 references. The summary identifies missing coverage in historical results.
 
-NMF retains a unit with zero topic weights when its reconstruction improves on
+Historical NMF results retain a unit with zero topic weights when its reconstruction improves on
 zero by at most float64 relative precision. These units appear under
 `other_members(reason="unassigned")`, retain their source references and contribute
 zero topic support to phases. Supported units have mixture weights summing to one.
 The recorded algorithm includes `nmf-zero-baseline-eps-v1` for this rule.
-Refreshing a saved report applies the current analysis implementation.
+Refreshing an NMF or LDA definition is refused; reading its saved result does not refit it.
+Opening an `on_open` definition for either retired method reads the definition
+without fitting; its saved refresh setting is preserved.
 
 `merge(topic_ids, label="Reviewed theme")` returns a derived result with new run
 identity, requalified support, regenerated charts and recorded merge provenance.
@@ -599,11 +606,11 @@ Mixture weights are summed, assignments are united and supplied-category scores
 use their maximum. Merged word weights aggregate the stored terms, weighted by
 topic support. Their `term_basis` is `merged_stored_terms`. Historical results
 need complete project evidence when a merge must meet `min_projects`.
-Saved report definitions refit their original analysis options on refresh.
+Supported saved report definitions refit their original analysis options on refresh.
 Reapply reviewed merges to each refreshed result using its current topic IDs.
 See [curating topics in Python](../docs/themes.md#curate-topics-in-python) for examples.
 
-For NMF and LDA themes, `representative_units` selects up to three eligible
+For historical NMF and LDA themes, `representative_units` records up to three eligible
 examples by cosine similarity between each document's vocabulary vector and
 the fitted topic component. This reduces the prominence of short messages
 whose small amount of evidence happens to belong mostly to one theme. Supplied

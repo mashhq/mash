@@ -319,14 +319,26 @@ def test_sdk_category_prepare_and_report_refresh(
 
 
 def test_sdk_timeline_preserves_explicit_limits_and_topics_defaults(
-    corpus, analysis_session
+    corpus, analysis_session, monkeypatch
 ):
+    monkeypatch.setattr(
+        "mash.insights.analysis.runtime.embed",
+        lambda prepared, **kwargs: batch(prepared),
+    )
     limits = insights.AnalysisLimits(max_response_bytes=2_000_000)
     with analysis_session(dataset=corpus) as session:
-        timeline = session.project_timeline(unit="chat", topic_count=2, limits=limits)
-        topics = session.topics(unit="chat", topic_count=2)
+        with pytest.raises(insights.AnalyticsError, match="retired"):
+            session.topics(unit="chat", topic_count=2)
+        timeline = session.project_timeline(
+            unit="chat", topic_count=2, limits=limits, controls=category_controls()
+        )
+        topics = session.topics(
+            unit="chat", topic_count=2, controls=category_controls()
+        )
     assert timeline.provenance.request.limits == limits
     assert topics.provenance.request.limits == insights.AnalysisLimits()
     # New SDK timelines require three units and twice an even topic share.
     assert (timeline.min_units, timeline.min_share) == (3, 1.0)
-    assert topics.provenance.request.controls == insights.AnalysisControls.cleaned()
+    assert (
+        topics.provenance.request.controls.categories == category_controls().categories
+    )

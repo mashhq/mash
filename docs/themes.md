@@ -14,11 +14,10 @@ theme card to explore its words and supporting chats. Larger words have stronger
 association with that theme. **Inspect chart values** includes every returned
 term and its weight. Clouds resize to fit the available space. If the words
 cannot all fit, a labelled alternative shows every term in weight order.
-With the default method, the first supporting chats are chosen for how closely
-their words match the theme. **View all** opens the full list ordered by
-association score. NMF and LDA let a conversation contribute to several themes.
-NMF keeps conversations with no measurable fit **unclassified**, with zero topic
-weight. Select the unclassified count to inspect their original messages.
+**View all** opens the full list ordered by association score. NMF and LDA
+fitting has been retired. Historical saved results keep their original mixture
+weights, supporting conversations and unclassified evidence; reading them does
+not rerun a model or change their algorithm.
 BERTopic assigns each conversation to at most one theme. Switch to **Over time**
 to see weekly activity or **Summary** to compare overall weights or assigned counts.
 
@@ -158,7 +157,7 @@ if timeline.phases:
 An existing topic result can produce the same view with
 `themes.project_timeline(interval="week")`. Choose `day`, `week` or `month` for
 the date bins. A phase joins consecutive qualifying bins for the same theme.
-`min_share` sets the minimum theme share in a bin. NMF and LDA use the average
+`min_share` sets the minimum theme share in a bin. Historical NMF/LDA results use the average
 topic weight across that bin's analysed units. Category and assigned-topic
 analyses use the fraction of units matching the theme. `min_units` sets the
 minimum supporting count. `mash.project_timeline` defaults to three units and
@@ -204,7 +203,7 @@ Your original conversations remain available through their source links.
 
 Require a theme to have support from a minimum number of distinct chats,
 active days or projects. The association threshold determines which chats
-count as supporting a theme. For NMF and LDA themes, a threshold of `0.2`
+count as supporting a theme. For historical NMF/LDA results, a threshold of `0.2`
 requires at least 20% of a chat's topic weight.
 That share is relative to the other discovered themes. A short message can
 have a large share with little evidence, so check the supporting dialogue.
@@ -213,7 +212,7 @@ are based on assigned chats. The theme must meet the chosen minimum chat, day
 and project requirements.
 
 New dashboard analyses start with support from three chats, two days and
-one project. NMF and LDA also start with a 20% association threshold. Selecting
+one project. Historical mixture results retain their recorded association threshold. Selecting
 fewer chats or a shorter period adjusts these starting requirements. A
 single-chat selection starts with one supporting chat and no minimum days or
 projects. Review the values under
@@ -254,7 +253,8 @@ Minimum chat, day and project requirements also apply to categories.
 
 ### Change the method or display
 
-Advanced settings offer NMF, LDA or optional BERTopic for discovering themes,
+NMF and LDA fitting is retired; their settings remain readable in saved results.
+Advanced settings retain optional BERTopic for discovering themes,
 HDBSCAN for automatic related-chat groups and KMeans for a chosen group count.
 BERTopic discovers themes using local embeddings and labels them with recurring
 words. Automatic theme counts can leave conversations unclassified, including
@@ -473,7 +473,7 @@ Use typed controls to clean the input and require meaningful support.
 
 ```python
 controls = insights.AnalysisControls(
-    topic_algorithm="nmf",
+    topic_algorithm="bertopic",
     exclude_subagents=True,
     exclude_repeated_paragraphs=True,
     exclude_runtime_notices=True,
@@ -545,7 +545,7 @@ Use `insights.connect(nodes=["laptop", "workstation"])` to select machines
 or omit `nodes` for your authorized group.
 `mash.preview_analysis(scope=scope)` reports selection coverage before fitting
 a model. An explicit `sample_size` requests a seeded sample, recorded in the
-result's coverage. NMF and LDA theme weights describe each item's mixture of
+result's coverage. Historical NMF/LDA theme weights describe each item's mixture of
 subjects. A chat active in several weeks contributes to each of those weeks.
 
 The SDK records the algorithm, settings, source revisions and software versions
