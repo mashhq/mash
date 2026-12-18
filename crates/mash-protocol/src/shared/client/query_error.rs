@@ -13,6 +13,8 @@ pub(super) struct Recognized {
     /// taken. A bare 503, such as a proxy's for a service that is down, is
     /// not this. It decides only whether to wait, never what was committed.
     pub(super) busy: bool,
+    /// A searched node does not have compatible, certified dense views.
+    pub(super) search_index_stale: bool,
     /// The service's history database cancelled a statement at its time
     /// limit (SQLSTATE 57014): the service is up and its capacity free, but
     /// one statement, or a wait for this machine's lock, ran too long.
@@ -42,6 +44,9 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
     let timed_out = unavailable
         && error.error.kind == ErrorKind::Database
         && error.error.message.contains("(SQLSTATE 57014)");
+    let search_index_stale = unavailable
+        && error.error.kind == ErrorKind::SharedIndex
+        && error.error.message == super::protocol::SEARCH_INDEX_STALE;
     let citation = crate::records::citation::Refusal::read(&error)
         .map(crate::records::citation::Refusal::error);
     let record = (error.error.kind == ErrorKind::Usage)
@@ -57,6 +62,7 @@ pub(super) async fn recognize(response: &mut reqwest::Response) -> Result<Recogn
         guidance => Ok(Recognized {
             guidance,
             busy,
+            search_index_stale,
             timed_out,
             citation,
             record,

@@ -199,6 +199,39 @@ async fn mutation_posts_and_authorization_failures_are_never_replayed() {
 }
 
 #[tokio::test]
+async fn search_reports_an_uncertified_index_apart_from_service_admission() {
+    let stale = protocol::SEARCH_INDEX_STALE;
+    for (remote, expected) in [
+        (stale, "search index is stale"),
+        ("Mash service mutation capacity is busy; retry later", BUSY),
+    ] {
+        let calls = Arc::new(AtomicUsize::new(0));
+        let counted = calls.clone();
+        let body = serde_json::to_string(&AppError::shared(remote)).unwrap();
+        let app = Router::new().route(
+            "/search",
+            any(move || {
+                counted.fetch_add(1, Ordering::SeqCst);
+                let body = body.clone();
+                async move { (StatusCode::SERVICE_UNAVAILABLE, body) }
+            }),
+        );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/search", listener.local_addr().unwrap());
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let error = response::<Reply>(reqwest::Client::new().post(url), Endpoint::Search)
+            .await
+            .unwrap_err();
+        assert_eq!(error.error.kind, crate::ErrorKind::SharedIndex);
+        assert!(error.error.message.contains(expected), "{error:?}");
+        assert!(error.error.retryable);
+        assert_eq!(calls.load(Ordering::SeqCst), 1);
+        assert_eq!(busy(&error), remote != stale);
+        server.abort();
+    }
+}
+
+#[tokio::test]
 async fn cancelling_busy_negotiation_releases_bulk_capacity() {
     static CAPACITY: Admission = Admission::new(8, 1);
     let (url, state, server) = fixture(StatusCode::SERVICE_UNAVAILABLE, usize::MAX).await;
