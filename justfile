@@ -339,6 +339,7 @@ css-budget *args:
 file-lines *args:
     python3 tools/check_file_lines.py "$@"
 
+# Verify that the root agent guide links every scoped guide exactly once
 [group('quality')]
 agent-guides:
     python3 tools/check_agent_guides.py
