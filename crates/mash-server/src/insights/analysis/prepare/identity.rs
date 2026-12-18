@@ -72,7 +72,7 @@ fn known_rows<'a>(data: &'a Dataset, work: &Work<'_>) -> Result<BTreeSet<&'a str
     Ok(sources)
 }
 
-pub(super) fn validate(data: &Dataset, work: &Work<'_>) -> Result<()> {
+pub(in crate::insights) fn validate(data: &Dataset, work: &Work<'_>) -> Result<()> {
     let sources = known_rows(data, work)?;
     let chats: BTreeSet<_> = data
         .chats

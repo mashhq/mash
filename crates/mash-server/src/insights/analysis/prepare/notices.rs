@@ -76,7 +76,7 @@ fn interrupted(line: &str) -> Option<&str> {
     matches!(rest, "" | "\n" | "\r\n").then_some(rest)
 }
 
-pub(super) fn remove(text: &str, work: &Work<'_>) -> Result<(String, u64)> {
+pub(in crate::insights) fn remove(text: &str, work: &Work<'_>) -> Result<(String, u64)> {
     work.allocation(text.len().saturating_mul(2))?;
     let mut kept = String::new();
     let mut pending = String::new();

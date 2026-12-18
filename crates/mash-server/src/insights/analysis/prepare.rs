@@ -6,12 +6,12 @@ mod budget_tests;
 pub(in crate::insights::analysis) mod clean;
 mod finish;
 mod footprint;
-mod identity;
-mod notices;
+pub(in crate::insights) mod identity;
+pub(in crate::insights) mod notices;
 pub(in crate::insights::analysis) mod phrases;
 #[cfg(test)]
 mod primitive_tests;
-pub(in crate::insights::analysis) mod python;
+pub(in crate::insights) mod python;
 #[cfg(test)]
 mod reference_tests;
 mod select;
