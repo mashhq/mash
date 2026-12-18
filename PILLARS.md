@@ -17,6 +17,13 @@ cites the messages it rests on and follows you into new sessions. This covers
 carrying context from one agent or machine to the next, recalling what you
 solved before, and not repeating decisions and corrections to your agents.
 
+Every source arrives through one connector framework, the built-in agent
+readers included: each connector runs in its own supervised process (so one
+faulty connector cannot take down the others or Mash), speaks one batched
+protocol, can be installed, updated and restarted without a Mash release, and
+can be written in a familiar language with its own ecosystem. Mash keeps the
+hard parts in the host: checkpoints, diffing, uploads, masking and `forget`.
+
 ## 2. Understanding how you and your team use agents
 
 Analytics and BI over agent history, so you can see how you and your team work
