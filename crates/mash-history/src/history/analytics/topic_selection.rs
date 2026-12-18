@@ -1,5 +1,8 @@
 //! One selected read of stored topics; never a second fitted model.
-use super::{SCOPE, Source, SourceQuery, provenance, source};
+use super::{
+    SCOPE, Source, SourceQuery, provenance, source,
+    trace::{TracePhase, phase},
+};
 use crate::{
     AppError,
     history::{HistoryStore, database},
@@ -106,7 +109,9 @@ impl HistoryStore {
                 (SELECT min(m.created_at_ms) FROM mash_query_selected_messages m WHERE(m.node_id,m.chat_id,m.turn_id)=(d.node_id,d.chat_id,d.turn_id) AND m.id=ANY(d.message_ids)) AS timestamp
                 FROM mash_query_dialogue_inputs d JOIN mash_query_candidate_chats c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
                 ORDER BY d.source_id,d.chat_id,d.turn_id LIMIT 20001) x");
-            let members:Vec<Json<MemberRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            let members:Vec<Json<MemberRow>>=phase(TracePhase::TopicMembers, async {
+                sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)
+            }).await?;
             if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.title.len()+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
                 return Err(AppError::usage("selected topics exceed the complete-result limit; select fewer chats or a shorter period"));
             }
@@ -114,14 +119,18 @@ impl HistoryStore {
             // membership. The legacy catalog also computes global labels and
             // chat counts, neither of which belongs in this selected result.
             let sql=format!("{SCOPE} {METADATA}");
-            let topics:Vec<Json<TopicRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            let topics:Vec<Json<TopicRow>>=phase(TracePhase::TopicMetadata, async {
+                sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)
+            }).await?;
             if topics.len()>5_000 { return Err(AppError::usage("selected topics exceed the 5000-topic map limit")); }
             // Generation and recipe are read through a scope-safe view in the
             // very same snapshot as the memberships, including an empty model.
             let (generation,recipe,canonical):(i64,Option<String>,Option<String>)=sqlx::query_as("SELECT coalesce(max(generation),0),max(recipe),max(canonical) FROM mash_analytics_v1.topic_state")
                 .fetch_one(&mut *connection).await.map_err(database)?;
             let sql=format!("{SCOPE} SELECT count(DISTINCT(source_id,chat_id,turn_id)) FROM mash_query_selected_messages WHERE turn_id IS NOT NULL AND has_dialogue AND role IN('user','assistant') AND origin='person' AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR role='user')");
-            let selected:i64=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_one(&mut *connection).await.map_err(database)?;
+            let selected:i64=phase(TracePhase::TopicCoverage, async {
+                sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_one(&mut *connection).await.map_err(database)
+            }).await?;
             session.finish().await?;
             let mut result=crate::blocking(move||assemble(&topics,members)).await?;
             result.source_revision=revision.source_revision;
@@ -131,9 +140,7 @@ impl HistoryStore {
             result.selected_turns=u64::try_from(selected).map_err(|_|AppError::database_data("negative turn count"))?;
             // Revalidate after the scoped read. A concurrent writer makes the
             // result stale rather than certifying an unrepeatable mixture.
-            let actual=self.dialogue_topics_certificate(&identity.group_id,allowed,result.recipe.as_deref().unwrap_or("")).await?;
-            let stored=self.stored_dialogue_certificate(&identity.group_id).await?;
-            result.freshness=match canonical {None=>TopicFreshness::Missing,Some(canonical) if canonical==actual.canonical && generation==actual.generation && stored.as_ref().is_some_and(|stored|stored.sources==actual.sources && stored.recipe==actual.recipe)=>TopicFreshness::Current,Some(_)=>TopicFreshness::Stale};
+            result.freshness=self.selected_topic_freshness(&identity.group_id,allowed,canonical.as_deref(),&result).await?;
             if serde_json::to_vec(&result).map_err(|_|AppError::internal("selected topics could not be encoded"))?.len()>16*1024*1024 {
                 return Err(AppError::usage("selected topic output exceeds 16 MiB; select fewer chats or a shorter period"));
             }
@@ -143,6 +150,40 @@ impl HistoryStore {
             }
             Ok(result)
         }).await.map_err(|_|AppError::usage("selected topic read exceeded its time limit"))?
+    }
+
+    async fn selected_topic_freshness(
+        &self,
+        group: &str,
+        allowed: &[String],
+        canonical: Option<&str>,
+        result: &SelectedDialogueTopics,
+    ) -> Result<TopicFreshness, AppError> {
+        let Some(canonical) = canonical else {
+            // The restricted snapshot has no certificate to compare. Counting
+            // selected turns and rechecking the source revision still apply,
+            // but hashing the whole group's payloads cannot make it current.
+            return Ok(TopicFreshness::Missing);
+        };
+        phase(TracePhase::TopicCertificate, async {
+            let actual = self
+                .dialogue_topics_certificate(group, allowed, result.recipe.as_deref().unwrap_or(""))
+                .await?;
+            let stored = self.stored_dialogue_certificate(group).await?;
+            Ok(
+                if canonical == actual.canonical
+                    && result.generation == actual.generation
+                    && stored.as_ref().is_some_and(|stored| {
+                        stored.sources == actual.sources && stored.recipe == actual.recipe
+                    })
+                {
+                    TopicFreshness::Current
+                } else {
+                    TopicFreshness::Stale
+                },
+            )
+        })
+        .await
     }
 
     /// Development-only EXPLAIN of the exact selected metadata statement.
@@ -291,4 +332,39 @@ fn assemble(
         topics: selected,
         members,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tracing::instrument::WithSubscriber;
+
+    #[tokio::test]
+    #[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+    async fn postgres_missing_stored_topics_counts_coverage_without_hashing_history() {
+        let (store, identity) = super::super::tests::fixture().await;
+        let nodes = [identity.node_id.clone()];
+        let query = SourceQuery {
+            nodes: None,
+            selection: None,
+        };
+        let (bytes, subscriber) = mash_search::observability::test_support::capture();
+        let selected = store
+            .selected_dialogue_topics(&identity, &nodes, &query)
+            .with_subscriber(subscriber)
+            .await
+            .unwrap();
+        assert_eq!(selected.freshness, TopicFreshness::Missing);
+        assert!(selected.selected_turns > 0);
+        assert_eq!(selected.processed_turns, 0);
+        assert!(selected.members.is_empty() && selected.topics.is_empty());
+        assert_ne!(selected.source_revision, "");
+        {
+            let output = bytes.lock().unwrap();
+            let output = std::str::from_utf8(&output).unwrap();
+            assert!(output.contains("\"phase\":\"topic_coverage\""));
+            assert!(!output.contains("\"phase\":\"topic_certificate\""));
+        }
+        store.retire(&identity).await.unwrap();
+    }
 }
