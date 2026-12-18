@@ -1,12 +1,6 @@
 //! Chart checks in Rust and bounded forwarding to the private numerical worker.
 //! Authentication and shared admission precede every buffered request.
 use super::{ApiError, App, Identity};
-// WIP only: remove when the authorized typed analysis dispatcher owns this module.
-#[cfg(test)]
-mod analysis {
-    mod prepare;
-    mod topics;
-}
 use axum::{
     extract::{Extension, Request, State},
     http::{HeaderMap, StatusCode, header::CONTENT_TYPE},
@@ -17,6 +11,8 @@ use mash_protocol::insights::forget::Forgot;
 use mash_protocol::shared::client::analytics::{RUNTIME_RESPONSE_BYTES, RUNTIME_TIMEOUT_HEADER};
 use std::time::Duration;
 
+mod analysis;
+mod analysis_input;
 mod budget;
 mod chart;
 mod chart_metadata;
@@ -26,6 +22,15 @@ mod dates;
 mod dispatch;
 #[cfg(test)]
 mod http_tests;
+mod source;
+
+/// A concrete per-instance test boundary after preparation, before freshness.
+#[cfg(test)]
+#[derive(Default)]
+pub(super) struct PreparePause {
+    arrived: tokio::sync::Notify,
+    resume: tokio::sync::Notify,
+}
 
 /// The largest request a runtime accepts, as for a local runtime's input.
 const REQUEST_BYTES: usize = 257 * 1024 * 1024;
@@ -162,6 +167,8 @@ fn timeout(headers: &HeaderMap) -> Result<u32, ApiError> {
 pub(super) async fn run(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
+    client: Option<Extension<crate::window::Client>>,
+    asking: crate::usage::Asking,
     request: Request,
 ) -> Result<Response, ApiError> {
     let timeout_ms = timeout(request.headers())?;
@@ -181,9 +188,29 @@ pub(super) async fn run(
     .map_err(|_| {
         AppError::usage("Mash Insights request exceeds its body limit or could not be read")
     })?;
-    let (answer, _permit) = dispatch::process(body, permit, timeout_ms).await?;
+    let cancelled = analysis::Cancellation(std::sync::Arc::new(
+        std::sync::atomic::AtomicBool::new(false),
+    ));
+    let deadline = std::time::Instant::now() + Duration::from_millis(u64::from(timeout_ms));
+    let (answer, permit) =
+        dispatch::process(body, permit, timeout_ms, deadline, cancelled.0.clone()).await?;
     let answer = match answer {
         dispatch::Answer::Complete(answer) => answer,
+        dispatch::Answer::Prepare(input) => {
+            let permit = permit
+                .ok_or_else(|| AppError::internal("Insights admission was released before work"))?;
+            analysis::run(
+                &app,
+                &identity,
+                client.as_deref(),
+                asking,
+                *input,
+                permit,
+                deadline,
+                cancelled.0.clone(),
+            )
+            .await?
+        }
         dispatch::Answer::Forward(body) => {
             app.insights
                 .as_ref()

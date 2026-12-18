@@ -94,6 +94,56 @@ fn service(
 }
 
 #[tokio::test]
+async fn analytics_explicit_prepare_sends_selectors_then_checks_same_nodes_revision() {
+    async fn prepare(
+        State(history): State<SharedHistory>,
+        Json(request): Json<Value>,
+    ) -> Json<Value> {
+        let mut history = history.lock().unwrap();
+        history.requests.push(("runtime", request));
+        Json(json!({"ok":true,"result":{
+            "kind":"prepare","source_revision":history.revision.to_string(),
+            "unit":"chat","text":"user","coverage":{
+                "selected_units":0,"empty_units":0,"eligible_units":0,"sampled_out_units":0,
+                "attempted_units":0,"unusable_units":0,"analysed_units":0,"unknown_time_messages":0,
+                "selected_messages":0,"text_bytes":0,"sampled":false
+            },"sources":[],"units":[]
+        }}))
+    }
+    let history = SharedHistory::default();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let directory = tempfile::tempdir().unwrap();
+    let configuration = service(directory.path(), listener.local_addr().unwrap());
+    let app = Router::new()
+        .route("/v1/analytics/runtime", post(prepare))
+        .route("/v1/analytics/revision", post(revision))
+        .with_state(history.clone());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let query = serde_json::from_value(json!({"nodes":["laptop"],"request":{
+        "action":"prepare","selection":{"end":"1970-01-01T00:00:00.000999Z"}
+    }}))
+    .unwrap();
+    super::analysis::run(&configuration, directory.path(), query)
+        .await
+        .unwrap();
+    let history = history.lock().unwrap();
+    assert_eq!(history.requests.len(), 2);
+    assert_eq!(history.requests[0].0, "runtime");
+    assert_eq!(history.requests[0].1["operation"], "analysis");
+    assert!(history.requests[0].1.get("dataset").is_none());
+    assert_eq!(history.requests[0].1["nodes"], json!(["laptop"]));
+    assert_eq!(
+        history.requests[0].1["request"]["selection"]["end"],
+        "1970-01-01T00:00:00.000999Z"
+    );
+    assert_eq!(
+        history.requests[1],
+        ("revision", json!({"nodes":["laptop"]}))
+    );
+    server.abort();
+}
+
+#[tokio::test]
 async fn analytics_runtime_without_a_local_executable_asks_the_service() {
     type Seen = Arc<Mutex<Vec<(String, String, Value)>>>;
     async fn runtime_route(

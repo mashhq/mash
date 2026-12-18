@@ -140,7 +140,8 @@ pub struct QueryScope {
 }
 
 impl QueryScope {
-    fn selection(&self) -> Selection {
+    /// Reconstruct the same selectors without imposing a text projection.
+    pub fn selection(&self) -> Selection {
         Selection {
             chats: self.chats.clone(),
             turns: self.turns.clone(),

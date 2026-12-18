@@ -34,14 +34,22 @@ struct ProcessError {
 
 /// The result in one encoded answer, or the runtime's own error. The
 /// runtime stops work at the deadline it was given, `limit`, and says so
-/// with the code `deadline`: that is the request's own time limit.
+/// with `deadline` or `analysis_timeout`: that is the request's own time limit.
 pub fn answer<T: DeserializeOwned>(output: &[u8], limit: Option<Duration>) -> Result<T, AppError> {
     let response: ProcessResponse<T> = serde_json::from_slice(output)
         .map_err(|_| AppError::usage("Mash Insights returned an incompatible response"))?;
     match response {
         ProcessResponse::Success { ok: true, result } => Ok(result),
         ProcessResponse::Failure { ok: false, error } => match limit {
-            Some(limit) if error.code == "deadline" => Err(AppError::query_timeout(limit)),
+            _ if error.code == "source_changed" => Err(AppError::new(
+                9,
+                mash_model::ErrorKind::SourceChanged,
+                error.message,
+                false,
+            )),
+            Some(limit) if matches!(error.code.as_str(), "deadline" | "analysis_timeout") => {
+                Err(AppError::query_timeout(limit))
+            }
             _ => Err(AppError::usage(format!(
                 "Mash Insights {}: {}",
                 error.code, error.message
@@ -52,6 +60,10 @@ pub fn answer<T: DeserializeOwned>(output: &[u8], limit: Option<Duration>) -> Re
         )),
     }
 }
+
+#[cfg(test)]
+#[path = "insights/answer_tests.rs"]
+mod answer_tests;
 
 /// Removing a forgotten chat's or record's copies.
 pub mod forget {

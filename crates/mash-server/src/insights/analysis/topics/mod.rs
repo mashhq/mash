@@ -1,14 +1,20 @@
 //! Genuine NMF numerical pipeline, pending the authorized service dispatcher.
 //! The supplied-factor kernel is private; it is not an alternate public analysis API.
 #[path = "../matrix.rs"]
+#[cfg(test)]
 mod matrix;
+#[cfg(test)]
 mod nmf;
+#[cfg(test)]
 mod random;
 #[path = "../stopwords.rs"]
+#[cfg(test)]
 mod stopwords;
+#[cfg(test)]
 mod support;
 pub(crate) mod unicode;
 #[path = "../vocabulary.rs"]
+#[cfg(test)]
 mod vocabulary;
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -50,6 +56,7 @@ impl Work<'_> {
         Ok(())
     }
 
+    #[cfg(test)]
     pub(crate) fn elements(&self, rows: usize, columns: usize) -> Result<usize> {
         let count = rows.checked_mul(columns).ok_or(Error::Budget)?;
         self.allocation(count.checked_mul(size_of::<f64>()).ok_or(Error::Budget)?)?;

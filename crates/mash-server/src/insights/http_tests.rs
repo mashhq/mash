@@ -1,4 +1,7 @@
 use super::*;
+#[cfg(feature = "test-support")]
+#[path = "http_tests/prepare.rs"]
+mod prepare;
 use axum::{body::Body, middleware::Next};
 use futures_util::StreamExt;
 use std::sync::{
@@ -40,6 +43,7 @@ fn app(runtime: Option<Runtime>) -> App {
         dimensions: 384,
     };
     App {
+        prepare_pause: None,
         deployment: crate::deployment::Gate::default(),
         activity: crate::shared::activity::Registry::default(),
         mutation_capacity: 2,

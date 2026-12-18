@@ -1,5 +1,7 @@
 //! Python3.12 lowercase/word predicates, with NFKD audited against frozen Unicode15.
+#[cfg(test)]
 use super::{Error, Result, Work};
+#[cfg(test)]
 use unicode_normalization::char::{canonical_combining_class, decompose_compatible};
 
 #[rustfmt::skip]
@@ -30,14 +32,17 @@ pub(crate) fn simple_lower(value: char) -> char {
         .unwrap_or(value)
 }
 
+#[cfg(test)]
 fn cased(value: char) -> bool {
     contains(data::CASED, value)
 }
+#[cfg(test)]
 fn ignorable(value: char) -> bool {
     contains(data::IGNORABLE, value)
 }
 
 /// Modern normalization tables must not assign meaning to Python15-unassigned text.
+#[cfg(test)]
 pub(super) fn stripped(value: char, output: &mut String) {
     if !contains(data::ASSIGNED, value) {
         output.push(value);
@@ -50,15 +55,18 @@ pub(super) fn stripped(value: char, output: &mut String) {
     });
 }
 
+#[cfg(test)]
 pub(super) fn prepare(text: &str, work: &Work<'_>) -> Result<String> {
     transform(text, true, work)
 }
 
 /// Python3.12 str.lower, without accent stripping or compatibility normalization.
+#[cfg(test)]
 pub(crate) fn lower(text: &str, work: &Work<'_>) -> Result<String> {
     transform(text, false, work)
 }
 
+#[cfg(test)]
 fn transform(text: &str, normalize: bool, work: &Work<'_>) -> Result<String> {
     work.allocation(text.len())?;
     let mut output = String::new();

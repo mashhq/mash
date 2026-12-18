@@ -178,5 +178,17 @@ pub(super) fn check(body: &[u8], maximum: usize) -> Result<(), Refusal> {
     })
 }
 
+/// A record-shaped numerical request uses the same conservative accounting as
+/// chart metadata. This is allocation admission, not schema validation; no
+/// second owned JSON tree or chart row assumptions are involved.
+pub(super) fn records(body: &[u8], maximum: usize) -> Result<(), Refusal> {
+    let _: &RawValue = serde_json::from_slice(body).map_err(|_| Refusal::Invalid)?;
+    let mut budget = Budget {
+        remaining: maximum,
+        exhausted: false,
+    };
+    metadata(&mut budget, body).map_err(|()| Refusal::TooLarge)
+}
+
 #[cfg(test)]
 mod tests;

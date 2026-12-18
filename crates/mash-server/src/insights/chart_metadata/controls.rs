@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 #[derive(Default, Serialize)]
 #[serde(transparent)]
-pub(super) struct Controls(pub(super) analysis::Controls);
+pub(in crate::insights) struct Controls(pub(in crate::insights) analysis::Controls);
 
 #[derive(Deserialize)]
 #[serde(default, deny_unknown_fields)]
