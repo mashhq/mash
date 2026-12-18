@@ -6,6 +6,11 @@ use mash_protocol::{
     insights::{documents::Definition, reflection::Period},
 };
 
+async fn post(server: &Served, token: &str, protocol: u32, body: Value) -> Value {
+    // Match the document client's deadline for canonical queries and durable sections.
+    super::post_with_timeout(server, token, protocol, body, 120_000).await
+}
+
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL and Qdrant endpoints"]
 async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_clients() {
@@ -56,6 +61,8 @@ async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_
             "memory":{"records":[],"links":[]},"interruptions":[{"source_id":"machine","chat_id":"native-section","count":999}]});
         let read = post(&server, "fixture-token", protocol, body.clone()).await;
         assert_eq!(read["ok"], true, "{read}");
+        let canonical = post(&server, "fixture-token", protocol, without_dataset(&body)).await;
+        assert_eq!(canonical, read);
         assert_lookup(&lookup_server, protocol, &body, &read, &source_revision).await;
         assert_eq!(read["result"]["context"]["read"]["chats"], 1);
         assert_eq!(read["result"]["context"]["chats"][0]["interruptions"], 0);
@@ -78,6 +85,8 @@ async fn native_document_http_reads_writes_and_refuses_forged_evidence_for_both_
         let reread = post(&server, "fixture-token", protocol, body.clone()).await;
         assert_eq!(reread["result"]["sections"][0]["result"], saved["result"]);
         write["expected_source_revision"] = json!("stale revision");
+        let unproven = post(&server, "fixture-token", protocol, without_dataset(&write)).await;
+        assert_eq!(unproven["error"]["code"], "invalid_request", "{unproven}");
         let stale = post(&server, "fixture-token", protocol, write).await;
         assert_eq!(stale["error"]["code"], "report_history_changed", "{stale}");
         let mut forged = body;
@@ -109,6 +118,8 @@ async fn assert_lookup(
     request["expected_history_fingerprint"] =
         read["result"]["context"]["history_fingerprint"].clone();
     let found = post(server, "fixture-token", protocol, request.clone()).await;
+    let canonical = post(server, "fixture-token", protocol, without_dataset(&request)).await;
+    assert_eq!(canonical, found);
     let source = &document["dataset"]["messages"][0]["source_id"];
     assert_eq!(
         found,
@@ -127,6 +138,14 @@ async fn assert_lookup(
     request["dataset"]["messages"][0]["content"] = json!("Forged indexing evidence");
     let refused = post(server, "fixture-token", protocol, request).await;
     assert_eq!(refused["error"]["code"], "invalid_dataset", "{refused}");
+}
+
+fn without_dataset(request: &Value) -> Value {
+    let mut request = request.as_object().unwrap().clone();
+    for key in ["dataset", "memory", "interruptions"] {
+        request.remove(key);
+    }
+    Value::Object(request)
 }
 
 pub(super) fn chat() -> mash_ingest::Chat {
