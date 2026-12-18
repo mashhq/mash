@@ -1,5 +1,7 @@
 //! Actual lexical fit to source-linked topics; presentation is applied afterwards.
 pub(super) mod categories;
+#[cfg(test)]
+pub(super) mod focused;
 mod metadata;
 mod summaries;
 #[cfg(test)]
@@ -12,7 +14,7 @@ use super::{
     },
 };
 use mash_protocol::insights::{
-    analysis::{Action, GroupCount, Options, ScoreKind},
+    analysis::{Action, EmbeddingBatch, FocusExcluded, GroupCount, Options, ScoreKind},
     analysis_result::Result as AnalysisResult,
 };
 use std::collections::BTreeMap;
@@ -42,8 +44,15 @@ impl From<DiscoverError> for Failure {
 }
 type Result<T> = std::result::Result<T, Failure>;
 
+/// Original selection identity and semantic evidence survive the focused fit.
+struct Context<'a> {
+    fingerprint: String,
+    excluded: Vec<FocusExcluded>,
+    batch: Option<&'a EmbeddingBatch>,
+}
+
 pub(super) fn lexical(
-    mut prepared: Prepared,
+    prepared: Prepared,
     options: Options,
     run: Run,
     work: &Work<'_>,
@@ -58,11 +67,29 @@ pub(super) fn lexical(
     if prepared.units.is_empty() {
         return Err(Failure::Empty);
     }
+    if !matches!(options.topic_count, GroupCount::Fixed(_)) {
+        return Err(Failure::AutomaticCount);
+    }
+    let baseline = metadata::admit(&prepared, &options, &run, work)?;
+    let context = Context {
+        fingerprint: metadata::fingerprint(&prepared.units, work)?,
+        excluded: Vec::new(),
+        batch: None,
+    };
+    fit_prepared(prepared, options, run, context, baseline, work)
+}
+
+fn fit_prepared(
+    mut prepared: Prepared,
+    options: Options,
+    run: Run,
+    context: Context<'_>,
+    baseline: usize,
+    work: &Work<'_>,
+) -> Result<AnalysisResult> {
     let GroupCount::Fixed(count) = options.topic_count else {
         return Err(Failure::AutomaticCount);
     };
-    let baseline = metadata::admit(&prepared, &options, &run, work)?;
-    let input_fingerprint = metadata::fingerprint(&prepared.units, work)?;
     // Fit and display inspect every prepared text, including zero-vocabulary
     // rows. Move strings rather than copying the bounded dialogue corpus.
     let contents: Vec<_> = prepared
@@ -83,14 +110,7 @@ pub(super) fn lexical(
         &fit_work,
     )?;
     assemble(
-        prepared,
-        &contents,
-        options,
-        run,
-        input_fingerprint,
-        &fitted,
-        baseline,
-        work,
+        prepared, &contents, options, run, context, &fitted, baseline, work,
     )
 }
 
@@ -103,7 +123,7 @@ fn assemble(
     contents: &[String],
     options: Options,
     run: Run,
-    input_fingerprint: String,
+    context: Context<'_>,
     fitted: &Fitted,
     baseline: usize,
     work: &Work<'_>,
@@ -145,8 +165,9 @@ fn assemble(
         u64::try_from(original_count - members.len()).map_err(|_| Error::Budget)?;
     prepared.coverage.unclassified_units =
         u64::try_from(unclassified.len()).map_err(|_| Error::Budget)?;
-    let provenance =
-        metadata::provenance(&mut prepared, options, run, algorithm, input_fingerprint);
+    let mut provenance =
+        metadata::provenance(&mut prepared, options, run, algorithm, context.fingerprint);
+    metadata::embedding(&mut provenance, context.batch);
     Ok(AnalysisResult::Topics {
         format_version: 1,
         run_id: provenance.run_id.clone(),
@@ -162,7 +183,7 @@ fn assemble(
         phases: None,
         score_kind: ScoreKind::Mixture,
         unclassified,
-        focus_excluded: Vec::new(),
+        focus_excluded: context.excluded,
         preparation_changes: prepared.preparation_changes,
         acknowledgement_excluded: prepared
             .acknowledgement_excluded

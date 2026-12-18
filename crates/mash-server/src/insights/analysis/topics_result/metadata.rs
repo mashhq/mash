@@ -2,8 +2,8 @@
 use super::{Error, Fitted, Run, Work};
 use crate::insights::analysis::prepare::Prepared;
 use mash_protocol::insights::analysis::{
-    AnalysisPresentation, Member, Operation, Options, PreparedUnit, Provenance, TopicAlgorithm,
-    Unit, UnitRef,
+    AnalysisPresentation, EmbeddingBatch, Member, Operation, Options, PreparedUnit, Provenance,
+    TopicAlgorithm, Unit, UnitRef,
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
@@ -215,6 +215,14 @@ pub(in super::super) fn provenance(
         precision: "float64".to_owned(),
         presentation: AnalysisPresentation::default(),
         topic_merges: Vec::new(),
+    }
+}
+
+pub(super) fn embedding(provenance: &mut Provenance, batch: Option<&EmbeddingBatch>) {
+    if let Some(batch) = batch {
+        provenance.embedding_recipe = Some(batch.recipe.clone());
+        provenance.embedding_model = Some(batch.model.clone());
+        provenance.device.clone_from(&batch.device);
     }
 }
 

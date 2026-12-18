@@ -23,7 +23,7 @@ fn cases() -> Vec<Case> {
         .unwrap()
         .cases
 }
-fn prepared(result: AnalysisResult) -> Prepared {
+pub(super) fn prepared(result: AnalysisResult) -> Prepared {
     let AnalysisResult::Prepare {
         source_revision,
         scope,
@@ -58,20 +58,20 @@ fn prepared(result: AnalysisResult) -> Prepared {
         acknowledgement_excluded,
     }
 }
-fn run() -> Run {
+pub(super) fn run() -> Run {
     Run {
         executed_at: "2026-12-17T00:00:00+00:00".to_owned(),
         id: "0123456789abcdef0123456789abcdef".to_owned(),
     }
 }
-fn work(signal: &AtomicBool) -> Work<'_> {
+pub(super) fn work(signal: &AtomicBool) -> Work<'_> {
     Work {
         deadline: Instant::now() + Duration::from_secs(30),
         cancelled: signal,
         max_bytes: 512 * 1024 * 1024,
     }
 }
-fn compare(actual: &Value, expected: &Value, path: &str) {
+pub(super) fn compare(actual: &Value, expected: &Value, path: &str) {
     match (actual, expected) {
         (Value::Object(actual), Value::Object(expected)) => {
             assert_eq!(actual.len(), expected.len(), "keys at {path}");
