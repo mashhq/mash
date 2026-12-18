@@ -130,6 +130,11 @@ mkdir -p "${models:-models}"
 
 # Compose pulls the images this release names when they are not here yet.
 say "Starting Mash $version. The first start downloads its images, about 0.6 GB..."
+# Private reports used to belong to the separate runtime's UID 10002. Both
+# writers now use UID 10001. A failed/interrupted handoff leaves them stopped;
+# rerunning resumes it without changing report bytes or permissions.
+docker compose --profile insights stop mash insights
+docker compose --profile maintenance run --rm --no-deps insights-ownership
 if [[ $insights == off ]]; then
     # Turned off: its container goes; its saved reports stay in their volume.
     docker compose --profile insights rm --stop --force insights > /dev/null

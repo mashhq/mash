@@ -10,6 +10,8 @@ import tomllib
 import unittest
 from pathlib import Path
 
+from compose_fixture import FAKE_DOCKER
+
 ROOT = Path(__file__).resolve().parent
 TEST_ENV = {
     "MASH_SERVER_IMAGE": "registry.example/mash-server:1.2.3",
@@ -274,19 +276,6 @@ class ComposeContract(unittest.TestCase):
             self.assertIn(name, result.stderr)
 
 
-# A stand-in for Docker that answers what install.sh asks and records the rest.
-FAKE_DOCKER = """#!/bin/sh
-echo "$*" >> "$FAKE_DOCKER_LOG"
-case "$*" in
-    "compose version") echo "Docker Compose version v2.40.0" ;;
-    "info --format {{.Architecture}}") echo x86_64 ;;
-    "info --format {{.MemTotal}}") echo 17179869184 ;;
-    info) ;;
-    "compose up --detach --wait --wait-timeout 900 --remove-orphans") ;;
-    "compose --profile insights rm --stop --force insights") ;;
-    *) echo "unexpected docker $*" >&2; exit 64 ;;
-esac
-"""
 SECRETS = (
     "MASH_POSTGRES_PASSWORD",
     "MASH_ANALYTICS_POSTGRES_PASSWORD",

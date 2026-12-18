@@ -6,6 +6,7 @@
 //! one has to be added to a list, which is the point.
 use super::*;
 use std::collections::{BTreeMap, BTreeSet};
+mod reports;
 
 const COMPOSE: &str = include_str!("../../../../../deployment/compose/compose.yaml");
 const SERVER_TOML: &str = include_str!("../../../../../deployment/compose/server.toml");
@@ -163,7 +164,7 @@ fn the_server_gets_the_same_settings_in_containers_and_natively() {
     // on every address of its own network namespace and Compose publishes
     // the port, where the native server binds the saved address itself; and
     // each keeps its data where its runtime gives it room.
-    let differing = BTreeSet::from(["listen", "data_dir"]);
+    let differing = BTreeSet::from(["listen", "data_dir", "insights_reports_dir"]);
     let keys = |table: &toml::Table| -> BTreeSet<String> { table.keys().cloned().collect() };
     let mut expected = keys(&compose);
     expected.extend(native_only.iter().map(|key| (*key).to_owned()));
@@ -179,6 +180,14 @@ fn the_server_gets_the_same_settings_in_containers_and_natively() {
         }
     }
     assert_eq!(native["listen"].as_str(), Some("127.0.0.1:8787"));
+    assert_eq!(
+        native["insights_reports_dir"].as_str(),
+        layout.insights_data().join("reports").to_str()
+    );
+    assert_eq!(
+        compose["insights_reports_dir"].as_str(),
+        Some("/var/lib/mash-insights/reports")
+    );
     // Every variable a setting names is one the server is given.
     let server = given(&launches()[&Child::Server]);
     for (key, value) in &native {

@@ -61,6 +61,54 @@ up. Back up first:
 An upgrade from 0.4.2 or earlier is different: it keeps `.env` and
 [starts a new, empty history database](#upgrade-from-04).
 
+### Preserve saved reports during an upgrade
+
+Keep the existing named `insights` volume. The server and the optional
+numerical runtime both mount it, including when that runtime is off. The
+server's `insights_reports_dir` names its existing
+`/var/lib/mash-insights/reports` directory. Do not replace it with an empty
+directory: it contains saved writeups and paid friction scores.
+
+Earlier Insights containers used UID 10002; both report writers now use UID
+10001. `install.sh` and `mash services start` stop both writers, run the
+isolated `insights-ownership` maintenance job, and start the service only after
+it succeeds. `mash insights install` uses that same start path. The job changes
+ownership on this named volume only, keeping file contents, private directory
+and file modes, and the existing shared lock files. It writes the counted
+receipt `.mash-report-owner-v1.json` on that volume through a synced atomic
+rename. It does not download the optional Python image.
+
+Back up this volume before upgrading. The job requires regular files and
+directories owned by UID/GID 10001 or 10002 (the initial volume root may be
+root-owned); it refuses links, other filesystems, special permission bits,
+unknown owners, more than 16,384 data entries (plus its two fixed receipt files)
+or a depth over 64. Its retained file
+descriptors prevent a changed pathname from redirecting an ownership change.
+The maintenance container has no network or credentials, a read-only root
+filesystem, 128 MiB of memory, one CPU, at most 32 processes and 32,768 file
+descriptors. Work has a 120-second deadline and an external 130-second timeout.
+The normal containers gain no privileges.
+
+If the job refuses or is interrupted, keep both writers stopped and inspect
+its output. A failed preflight changes no existing ownership. An interrupted
+handoff may leave some entries owned by 10001 and others by 10002; rerunning
+the same job resumes it without rewriting report data. Do not restart an old
+UID-10002 runtime after a successful handoff. Custom bind mounts, runtime
+images with different users and remote/custom report directories need an
+explicit operator migration; this job does not change those paths.
+
+Operators who bypass the installer, including fleet commands, must stop both
+writers and run this step before their ordinary `up`:
+
+```bash
+docker compose --profile insights stop mash insights
+docker compose --profile maintenance run --rm --no-deps insights-ownership
+```
+
+Use the matching new server image for the job. Inspect its successful receipt
+before starting either writer. Direct `docker compose up` alone does not
+perform the handoff. Source builds use the sequence below.
+
 The rest of this guide applies to both ways of installing. In a bundle,
 leave out `-f compose.build.yaml` and `--build` from its commands.
 
@@ -115,6 +163,9 @@ Compose `mash` service at it.
 ### Start a source build
 
 ```bash
+docker compose -f compose.yaml -f compose.build.yaml build mash insights-ownership
+docker compose --profile insights stop mash insights
+docker compose -f compose.yaml -f compose.build.yaml --profile maintenance run --rm --no-deps insights-ownership
 docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 ```
 

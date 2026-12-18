@@ -4,6 +4,11 @@
 #
 #   docker compose -f compose.yaml -f compose.build.yaml up --build --wait
 services:
+  insights-ownership:
+    build:
+      context: .
+      additional_contexts:
+        mash-notices: ${MASH_NOTICES_SOURCE:-../../crates/mash-server/src/insights/analysis}
   insights:
     build:
       context: .

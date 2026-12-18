@@ -128,6 +128,9 @@ async fn serve(
             None => None,
         },
         insights_capacity: insights::capacity(),
+        insights_reports: config
+            .insights_reports_dir()?
+            .map(|path| Arc::new(path.to_path_buf())),
         #[cfg(test)]
         prepare_pause: None,
         usage,

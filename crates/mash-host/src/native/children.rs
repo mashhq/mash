@@ -79,6 +79,13 @@ pub(super) fn server_config(
             data.display()
         ))
     })?;
+    let reports = layout.insights_data().join("reports");
+    let reports = reports.to_str().ok_or_else(|| {
+        AppError::configuration(format!(
+            "{} cannot be written into the server's configuration: it is not UTF-8.",
+            reports.display()
+        ))
+    })?;
     let insights = if insights {
         "insights_url_env = \"MASH_INSIGHTS_URL\"\ninsights_token_env = \"MASH_INSIGHTS_TOKEN\"\n"
     } else {
@@ -92,6 +99,7 @@ pub(super) fn server_config(
          database_url_env = \"MASH_DATABASE_URL\"\n\
          analytics_database_url_env = \"MASH_ANALYTICS_DATABASE_URL\"\n\
          {insights}data_dir = {}\n\
+         insights_reports_dir = {}\n\
          qdrant_url_env = \"MASH_QDRANT_URL\"\n\
          qdrant_grpc_url_env = \"MASH_QDRANT_GRPC_URL\"\n\
          qdrant_api_key_env = \"MASH_QDRANT_KEY\"\n\n\
@@ -101,6 +109,7 @@ pub(super) fn server_config(
          token_env = \"{TOKEN}\"\n\n\
          {}{annotation}",
         toml::Value::String(data.to_owned()),
+        toml::Value::String(reports.to_owned()),
         search.toml(),
     ))
 }

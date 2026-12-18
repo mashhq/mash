@@ -78,6 +78,12 @@ struct App {
     presence: presence::Presence,
     /// This server's own Mash Insights runtime, when it has one.
     insights: Option<Arc<insights::Runtime>>,
+    /// Explicit report root; shared with Python so paid scores stay available.
+    #[expect(
+        dead_code,
+        reason = "configured before the native reflection caller is activated"
+    )]
+    insights_reports: Option<Arc<std::path::PathBuf>>,
     /// Admission shared by Rust chart checks and forwarded numerical work.
     insights_capacity: Arc<tokio::sync::Semaphore>,
     #[cfg(test)]
