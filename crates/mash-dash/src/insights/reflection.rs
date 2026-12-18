@@ -33,7 +33,7 @@ pub(super) fn routes(router: ApiRouter<Arc<Dash>>) -> ApiRouter<Arc<Dash>> {
                 show,
                 reads::<Page>(
                     "/api/insights/reflection",
-                    "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action \"insights install\".",
+                    "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints.",
                 ),
             ),
         )

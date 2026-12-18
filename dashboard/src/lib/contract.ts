@@ -692,7 +692,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action "insights install". */
+        /** A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. */
         get: operations["getApiInsightsReflection"];
         put?: never;
         post?: never;
@@ -1448,11 +1448,6 @@ export interface components {
             wordcloud_color_mode: components["schemas"]["WordcloudColorMode"];
         };
         Analytics: {
-            /**
-             * @description A local runtime: an executable on PATH or an absolute path, invoked
-             *     without a shell. Unset, the Mash server's own runtime does the work.
-             */
-            executable?: string | null;
             /**
              * @description The IANA time zone Insights counts months, days and hours in, such as
              *     `Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this

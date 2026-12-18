@@ -596,13 +596,6 @@
       "Analytics": {
         "additionalProperties": false,
         "properties": {
-          "executable": {
-            "description": "A local runtime: an executable on PATH or an absolute path, invoked\nwithout a shell. Unset, the Mash server's own runtime does the work.",
-            "type": [
-              "string",
-              "null"
-            ]
-          },
           "time_zone": {
             "description": "The IANA time zone Insights counts months, days and hours in, such as\n`Asia/Ho_Chi_Minh`, whichever device reads them. Unset, this\nmachine's own zone is used.",
             "type": [
@@ -23806,7 +23799,7 @@
             "description": "What a failed request answers with, whatever the route."
           }
         },
-        "summary": "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints. With no Mash Insights runtime it fails with recommended_action \"insights install\"."
+        "summary": "A period's measured facts with its saved reflection writeup, current or stale. Writing uses the report document endpoints."
       }
     },
     "/api/insights/reports": {
