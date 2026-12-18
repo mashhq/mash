@@ -1,0 +1,623 @@
+{
+  "source_revision": "9c371343372ca04da3dc50d97f778ed44c08eee8",
+  "python": "3.14.6",
+  "packages": {
+    "scikit-learn": "1.9.1",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "pydantic": "2.14.4"
+  },
+  "source_sha256": {
+    "fit.py": "8df5f988406730016ad8ca93095d4f7e2dba240ca7b2ff60cd3a495ecc08b65b",
+    "uv.lock": "95364013482281742c5bbf91f8c6372a9745eda5d4839cfb3300aaf4b17b83c0",
+    "sklearn_pca.py": "65a2cdedafdc2becedba140d219461201c8777aef35235e383ab221f3df70c6f",
+    "generator": "9e3df4a307334b36f9ba42978e3ab44b9c7a465436ac404b8c454b9aa0984385"
+  },
+  "cases": [
+    {
+      "name": "empty",
+      "rows": 0,
+      "dimensions": 3,
+      "input_bits": [],
+      "coordinate_bits": [],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": false,
+        "reason": "insufficient_units"
+      },
+      "comparison": "skip",
+      "warnings": []
+    },
+    {
+      "name": "single",
+      "rows": 1,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          13835058055282163712,
+          4613937818241073152
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          0,
+          0
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": false,
+        "reason": "insufficient_units"
+      },
+      "comparison": "skip",
+      "warnings": []
+    },
+    {
+      "name": "identical",
+      "rows": 3,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          0,
+          13830554455654793216
+        ],
+        [
+          4607182418800017408,
+          0,
+          13830554455654793216
+        ],
+        [
+          4607182418800017408,
+          0,
+          13830554455654793216
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": false,
+        "reason": "insufficient_variation"
+      },
+      "comparison": "skip",
+      "warnings": []
+    },
+    {
+      "name": "signed_zero_identical",
+      "rows": 2,
+      "dimensions": 2,
+      "input_bits": [
+        [
+          0,
+          9223372036854775808
+        ],
+        [
+          9223372036854775808,
+          0
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          0,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": false,
+        "reason": "insufficient_variation"
+      },
+      "comparison": "skip",
+      "warnings": []
+    },
+    {
+      "name": "one_feature",
+      "rows": 3,
+      "dimensions": 1,
+      "input_bits": [
+        [
+          13830554455654793216
+        ],
+        [
+          4607182418800017408
+        ],
+        [
+          0
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          13830554455654793213,
+          0
+        ],
+        [
+          4607182418800017408,
+          0
+        ],
+        [
+          0,
+          0
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": []
+    },
+    {
+      "name": "two_rows",
+      "rows": 2,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          0,
+          0
+        ],
+        [
+          0,
+          4607182418800017408,
+          0
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          13827916308072577996,
+          4348055519391960351
+        ],
+        [
+          4604544271217802187,
+          4348055519391960354
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": []
+    },
+    {
+      "name": "rank_one",
+      "rows": 3,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          4611686018427387904,
+          4613937818241073152
+        ],
+        [
+          4611686018427387904,
+          4616189618054758400,
+          4618441417868443648
+        ],
+        [
+          13830554455654793216,
+          13835058055282163712,
+          13837309855095848960
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4608295794776921305,
+          4353350115436384634
+        ],
+        [
+          4617302994031662300,
+          4375050591097367793
+        ],
+        [
+          13842079274787506706,
+          4373784903556669559
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "gram",
+      "warnings": []
+    },
+    {
+      "name": "tall",
+      "rows": 6,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          4611686018427387904,
+          13830554455654793216
+        ],
+        [
+          4602678819172646912,
+          0,
+          4607182418800017408
+        ],
+        [
+          13830554455654793216,
+          4598175219545276416,
+          0
+        ],
+        [
+          0,
+          13830554455654793216,
+          4602678819172646912
+        ],
+        [
+          4611686018427387904,
+          4607182418800017408,
+          0
+        ],
+        [
+          13826050856027422720,
+          0,
+          4598175219545276416
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4611338140747693783,
+          13828792679369342913
+        ],
+        [
+          13825073394737923844,
+          4604773432429709467
+        ],
+        [
+          13829705558942580639,
+          13830471314179057176
+        ],
+        [
+          13831820743525669891,
+          4603218225683307973
+        ],
+        [
+          4609648696454836289,
+          4606158835237709209
+        ],
+        [
+          13829092707592880906,
+          13823954364705885246
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": []
+    },
+    {
+      "name": "wide",
+      "rows": 3,
+      "dimensions": 5,
+      "input_bits": [
+        [
+          4607182418800017408,
+          4611686018427387904,
+          13830554455654793216,
+          4602678819172646912,
+          0
+        ],
+        [
+          13830554455654793216,
+          4602678819172646912,
+          4611686018427387904,
+          4607182418800017408,
+          13821547256400052224
+        ],
+        [
+          4598175219545276416,
+          13835058055282163712,
+          4602678819172646912,
+          0,
+          4607182418800017408
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4612753528221404352,
+          13827192899611185719
+        ],
+        [
+          13826247932381725968,
+          4611414367242281454
+        ],
+        [
+          13834842736879359735,
+          13831963582491490506
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": []
+    },
+    {
+      "name": "repeated_singular",
+      "rows": 4,
+      "dimensions": 2,
+      "input_bits": [
+        [
+          4607182418800017408,
+          0
+        ],
+        [
+          13830554455654793216,
+          0
+        ],
+        [
+          0,
+          4607182418800017408
+        ],
+        [
+          0,
+          13830554455654793216
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4607182418800017405,
+          9223372036854775808
+        ],
+        [
+          13830554455654793216,
+          9223372036854775808
+        ],
+        [
+          9223372036854775808,
+          4607182418800017408
+        ],
+        [
+          9223372036854775808,
+          13830554455654793216
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "gram",
+      "warnings": []
+    },
+    {
+      "name": "repeated_cutoff_singular",
+      "rows": 6,
+      "dimensions": 3,
+      "input_bits": [
+        [
+          4607182418800017408,
+          0,
+          0
+        ],
+        [
+          13830554455654793216,
+          0,
+          0
+        ],
+        [
+          0,
+          4607182418800017408,
+          0
+        ],
+        [
+          0,
+          13830554455654793216,
+          0
+        ],
+        [
+          0,
+          0,
+          4607182418800017408
+        ],
+        [
+          0,
+          0,
+          13830554455654793216
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4607182418800017405,
+          9223372036854775808
+        ],
+        [
+          13830554455654793216,
+          9223372036854775808
+        ],
+        [
+          9223372036854775808,
+          4607182418800017408
+        ],
+        [
+          9223372036854775808,
+          13830554455654793216
+        ],
+        [
+          9223372036854775808,
+          9223372036854775808
+        ],
+        [
+          9223372036854775808,
+          9223372036854775808
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "variance",
+      "warnings": []
+    },
+    {
+      "name": "near_zero_variation",
+      "rows": 3,
+      "dimensions": 2,
+      "input_bits": [
+        [
+          4607182418800017408,
+          4397347889687374747
+        ],
+        [
+          4607182418800017408,
+          13620719926542150555
+        ],
+        [
+          4607182418800017408,
+          0
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          4397347889687374747,
+          0
+        ],
+        [
+          13620719926542150555,
+          0
+        ],
+        [
+          9223372036854775808,
+          9223372036854775808
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": []
+    },
+    {
+      "name": "subnormal_variation",
+      "rows": 2,
+      "dimensions": 1,
+      "input_bits": [
+        [
+          20240225330731
+        ],
+        [
+          9223392277080106539
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          20240225330731,
+          0
+        ],
+        [
+          9223392277080106539,
+          0
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "coordinates",
+      "warnings": [
+        "invalid value encountered in divide"
+      ]
+    },
+    {
+      "name": "large_offset",
+      "rows": 3,
+      "dimensions": 2,
+      "input_bits": [
+        [
+          4741671816366391296,
+          13965043853221167104
+        ],
+        [
+          4741671816374779904,
+          13965043853220118528
+        ],
+        [
+          4741671816358002688,
+          13965043853222215680
+        ]
+      ],
+      "coordinate_bits": [
+        [
+          13569888484598056687,
+          13583399283480168176
+        ],
+        [
+          4607217466796522192,
+          4123339085145895223
+        ],
+        [
+          13830589503651298000,
+          13346711122000671031
+        ]
+      ],
+      "projection": {
+        "method": "pca",
+        "seed": 42,
+        "perplexity": null,
+        "fitted": true,
+        "reason": null
+      },
+      "comparison": "gram",
+      "warnings": []
+    }
+  ]
+}
