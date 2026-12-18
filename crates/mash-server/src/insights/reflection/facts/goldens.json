@@ -1,0 +1,1422 @@
+{
+  "source_sha256": {
+    "insights/src/mash/insights/reflection/context.py": "c7de0eb23a3d8a14935be078d9527c417c5b82456dc0ce5fcd583a80ad50d400",
+    "insights/src/mash/insights/reflection/history.py": "100ea2ce483f151402d1c6532a15a8c5b24db9b8f4e6b350afb859567a97eff4",
+    "insights/src/mash/insights/reflection/lineage.py": "ecf1df8a4ba2b12092dabba85d2452265582918645b8c118bf59598db34ebd6e",
+    "insights/src/mash/insights/reflection/models.py": "6cf8022c47bf4abfa9e8c03a7d10a3b9fa2763177b4447af1bd6ad5fc07d8f18"
+  },
+  "cases": [
+    {
+      "name": "copies-and-labels",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "long",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:a",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "fork",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": "repo:b",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "fork",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://example.test/team/zed.git/",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "headless",
+            "agent": "codex",
+            "title": null,
+            "project": "C:\\work\\alpha\\",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "separate",
+            "agent": "codex",
+            "title": null,
+            "project": "/work/alpha",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "message-8",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 8,
+            "role": "user",
+            "content": "Five oclock is outside late hours",
+            "dialogue_text": null,
+            "created_at": 1793768400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-7",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "Read a second night in this fork",
+            "dialogue_text": null,
+            "created_at": 1793768399000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-6",
+            "chat_id": "headless",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "Count automated session prompts in totals",
+            "dialogue_text": null,
+            "created_at": 1793671200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-5",
+            "chat_id": "separate",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793667600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-4",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-3",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "message-2",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-1",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-0",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 7
+      },
+      "period": {
+        "start": "2026-11-01T00:00:00Z",
+        "end": "2026-12-01T00:00:00Z",
+        "time_zone": "UTC"
+      },
+      "roots": [
+        [
+          "a",
+          "long",
+          "a",
+          "fork"
+        ],
+        [
+          "b",
+          "fork",
+          "a",
+          "fork"
+        ]
+      ],
+      "copies": [
+        [
+          "a",
+          "fork",
+          "message-1"
+        ],
+        [
+          "b",
+          "fork",
+          "message-2"
+        ]
+      ],
+      "own": [
+        [
+          "a",
+          "fork",
+          1
+        ],
+        [
+          "a",
+          "headless",
+          1
+        ],
+        [
+          "a",
+          "long",
+          3
+        ],
+        [
+          "a",
+          "separate",
+          1
+        ],
+        [
+          "b",
+          "fork",
+          1
+        ]
+      ],
+      "listed": [
+        [
+          "a",
+          "long"
+        ],
+        [
+          "a",
+          "fork"
+        ],
+        [
+          "b",
+          "fork"
+        ],
+        [
+          "a",
+          "separate"
+        ],
+        [
+          "a",
+          "headless"
+        ]
+      ],
+      "repositories": [
+        [
+          "a",
+          "fork",
+          "Same (repo:b)"
+        ],
+        [
+          "a",
+          "headless",
+          "alpha"
+        ],
+        [
+          "a",
+          "long",
+          "Same (repo:a)"
+        ],
+        [
+          "a",
+          "separate",
+          "alpha"
+        ],
+        [
+          "b",
+          "fork",
+          "zed"
+        ]
+      ],
+      "numbers": {
+        "busiest_weekday": "monday",
+        "peak_hour": 2,
+        "days_active": 3,
+        "days_in_period": 30,
+        "prompts": 7,
+        "automated_messages_excluded": 7,
+        "copied_prompts_excluded": 2
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 4,
+        "top_repository": "alpha"
+      }
+    },
+    {
+      "name": "empty",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "long",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:a",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "fork",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": "repo:b",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "fork",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://example.test/team/zed.git/",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "headless",
+            "agent": "codex",
+            "title": null,
+            "project": "C:\\work\\alpha\\",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "separate",
+            "agent": "codex",
+            "title": null,
+            "project": "/work/alpha",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "message-8",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 8,
+            "role": "user",
+            "content": "Five oclock is outside late hours",
+            "dialogue_text": null,
+            "created_at": 1793768400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-7",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "Read a second night in this fork",
+            "dialogue_text": null,
+            "created_at": 1793768399000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-6",
+            "chat_id": "headless",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "Count automated session prompts in totals",
+            "dialogue_text": null,
+            "created_at": 1793671200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-5",
+            "chat_id": "separate",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793667600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-4",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-3",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "message-2",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-1",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-0",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 7
+      },
+      "period": {
+        "start": "2027-01-01T00:00:00Z",
+        "end": "2027-02-01T00:00:00Z",
+        "time_zone": "UTC"
+      },
+      "roots": [],
+      "copies": [],
+      "own": [],
+      "listed": [],
+      "repositories": [],
+      "numbers": {
+        "busiest_weekday": null,
+        "peak_hour": null,
+        "days_active": 0,
+        "days_in_period": 31,
+        "prompts": 0,
+        "automated_messages_excluded": 7,
+        "copied_prompts_excluded": 0
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 0,
+        "top_repository": null
+      }
+    },
+    {
+      "name": "dst",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "long",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:a",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "fork",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": "repo:b",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "fork",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://example.test/team/zed.git/",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "headless",
+            "agent": "codex",
+            "title": null,
+            "project": "C:\\work\\alpha\\",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "separate",
+            "agent": "codex",
+            "title": null,
+            "project": "/work/alpha",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "message-8",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 8,
+            "role": "user",
+            "content": "Five oclock is outside late hours",
+            "dialogue_text": null,
+            "created_at": 1793768400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-7",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "Read a second night in this fork",
+            "dialogue_text": null,
+            "created_at": 1793768399000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-6",
+            "chat_id": "headless",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "Count automated session prompts in totals",
+            "dialogue_text": null,
+            "created_at": 1793671200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-5",
+            "chat_id": "separate",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793667600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-4",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-3",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "message-2",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-1",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-0",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 7
+      },
+      "period": {
+        "start": "2026-10-24T00:00:00Z",
+        "end": "2026-10-27T00:00:00Z",
+        "time_zone": "Europe/Berlin"
+      },
+      "roots": [],
+      "copies": [],
+      "own": [],
+      "listed": [],
+      "repositories": [],
+      "numbers": {
+        "busiest_weekday": null,
+        "peak_hour": null,
+        "days_active": 0,
+        "days_in_period": 4,
+        "prompts": 0,
+        "automated_messages_excluded": 7,
+        "copied_prompts_excluded": 0
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 0,
+        "top_repository": null
+      }
+    },
+    {
+      "name": "skipped-date",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "long",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:a",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "fork",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": "repo:b",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "fork",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://example.test/team/zed.git/",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "headless",
+            "agent": "codex",
+            "title": null,
+            "project": "C:\\work\\alpha\\",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "separate",
+            "agent": "codex",
+            "title": null,
+            "project": "/work/alpha",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "message-8",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 8,
+            "role": "user",
+            "content": "Five oclock is outside late hours",
+            "dialogue_text": null,
+            "created_at": 1793768400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-7",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "Read a second night in this fork",
+            "dialogue_text": null,
+            "created_at": 1793768399000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-6",
+            "chat_id": "headless",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "Count automated session prompts in totals",
+            "dialogue_text": null,
+            "created_at": 1793671200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-5",
+            "chat_id": "separate",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793667600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-4",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-3",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "message-2",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-1",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-0",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 7
+      },
+      "period": {
+        "start": "2011-12-29T10:00:00Z",
+        "end": "2011-12-30T10:00:00Z",
+        "time_zone": "Pacific/Apia"
+      },
+      "roots": [],
+      "copies": [],
+      "own": [],
+      "listed": [],
+      "repositories": [],
+      "numbers": {
+        "busiest_weekday": null,
+        "peak_hour": null,
+        "days_active": 0,
+        "days_in_period": 2,
+        "prompts": 0,
+        "automated_messages_excluded": 7,
+        "copied_prompts_excluded": 0
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 0,
+        "top_repository": null
+      }
+    },
+    {
+      "name": "submillisecond",
+      "dataset": {
+        "format_version": 1,
+        "source_revision": "synthetic",
+        "sources": [
+          {
+            "id": "a",
+            "node": "a",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          },
+          {
+            "id": "b",
+            "node": "b",
+            "revision": 1,
+            "record_revision": "r",
+            "schema_version": 53,
+            "coverage": "complete"
+          }
+        ],
+        "warnings": [],
+        "chats": [
+          {
+            "source_id": "a",
+            "id": "long",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": "repo:a",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "fork",
+            "agent": "claude-code",
+            "title": null,
+            "project": null,
+            "project_key": "repo:b",
+            "project_name": "Same",
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "b",
+            "id": "fork",
+            "agent": "codex",
+            "title": null,
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "repository": "https://example.test/team/zed.git/",
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "headless",
+            "agent": "codex",
+            "title": null,
+            "project": "C:\\work\\alpha\\",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "headless",
+            "started_via": null
+          },
+          {
+            "source_id": "a",
+            "id": "separate",
+            "agent": "codex",
+            "title": null,
+            "project": "/work/alpha",
+            "project_key": null,
+            "project_name": null,
+            "repository": null,
+            "started_at": null,
+            "updated_at": null,
+            "is_subagent": false,
+            "started": "unknown",
+            "started_via": null
+          }
+        ],
+        "messages": [
+          {
+            "source_id": "b",
+            "id": "message-8",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 8,
+            "role": "user",
+            "content": "Five oclock is outside late hours",
+            "dialogue_text": null,
+            "created_at": 1793768400000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-7",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 7,
+            "role": "user",
+            "content": "Read a second night in this fork",
+            "dialogue_text": null,
+            "created_at": 1793768399000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-6",
+            "chat_id": "headless",
+            "turn_id": null,
+            "ordinal": 6,
+            "role": "user",
+            "content": "Count automated session prompts in totals",
+            "dialogue_text": null,
+            "created_at": 1793671200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-5",
+            "chat_id": "separate",
+            "turn_id": null,
+            "ordinal": 5,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793667600000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-4",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 4,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-3",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 3,
+            "role": "user",
+            "content": "Keep this original instruction distinct",
+            "dialogue_text": null,
+            "created_at": 1793584800000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "b",
+            "id": "message-2",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 2,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-1",
+            "chat_id": "fork",
+            "turn_id": null,
+            "ordinal": 1,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          },
+          {
+            "source_id": "a",
+            "id": "message-0",
+            "chat_id": "long",
+            "turn_id": null,
+            "ordinal": 0,
+            "role": "user",
+            "content": "Check the synthetic widget carefully",
+            "dialogue_text": null,
+            "created_at": 1793581200000,
+            "model_id": null,
+            "requested_model_id": null,
+            "origin": "person"
+          }
+        ],
+        "tool_calls": [],
+        "turns": [],
+        "memories": [],
+        "evidence": [],
+        "scope": null,
+        "excluded_undated_messages": 0,
+        "excluded_automated_messages": 7
+      },
+      "period": {
+        "start": "1970-01-01T00:00:00.000100Z",
+        "end": "1970-01-01T00:00:00.000900Z",
+        "time_zone": "UTC"
+      },
+      "roots": [],
+      "copies": [],
+      "own": [],
+      "listed": [],
+      "repositories": [],
+      "numbers": {
+        "busiest_weekday": null,
+        "peak_hour": null,
+        "days_active": 0,
+        "days_in_period": 0,
+        "prompts": 0,
+        "automated_messages_excluded": 7,
+        "copied_prompts_excluded": 0
+      },
+      "late_sessions": {
+        "after_hour": 0,
+        "before_hour": 5,
+        "sessions": 0,
+        "top_repository": null
+      }
+    }
+  ]
+}
