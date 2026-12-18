@@ -41,8 +41,10 @@ cleanup() {
 }
 trap cleanup EXIT
 "${compose[@]}" config --quiet
-# Build the server-only image around the supplied binary.
-"${compose[@]}" up --build --wait --wait-timeout 900 postgres qdrant mash > "$run_dir/startup.log" 2>&1
+# Prepare the report volume the same way as the installer and checkout guide.
+"${compose[@]}" --profile maintenance build mash insights-ownership > "$run_dir/build.log" 2>&1
+"${compose[@]}" --profile maintenance run --rm --no-deps insights-ownership > "$run_dir/ownership.log" 2>&1
+"${compose[@]}" up --wait --wait-timeout 900 postgres qdrant mash > "$run_dir/startup.log" 2>&1
 address=$("${compose[@]}" port mash 8787)
 code=$(curl --silent --output /dev/null --write-out '%{http_code}' "http://$address/v1/freshness")
 [[ $code == 401 ]] || { echo "Expected unauthenticated HTTP 401, got $code" >&2; exit 1; }
@@ -110,8 +112,10 @@ import sys
 with open(sys.argv[1]) as source:
     chart = json.load(source)
 assert chart["ok"] is True, chart
-assert chart["result"]["visualization"]["type"] == "bar"
-assert chart["result"]["vega_lite"]
+result = chart["result"]
+assert result["rows"] == [[0]], result
+hint = result["visualization"]
+assert (hint["type"], hint["x"], hint["y"]) == ("bar", "chats", "chats"), hint
 with open(sys.argv[2]) as source:
     reports = json.load(source)
 assert reports["ok"] is True and reports["result"]["reports"] == [], reports
