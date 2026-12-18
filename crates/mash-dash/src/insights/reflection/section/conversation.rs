@@ -15,6 +15,18 @@ struct Arguments {
     lookup: document_lookups::Lookup,
 }
 
+fn lookup_tool() -> Result<Tool, AppError> {
+    Ok(Tool {
+        r#type: "function",
+        function: Definition {
+            name: "lookup".into(),
+            description: "Read citable dialogue within this report's scope. read_chat requires source_id and chat_id, optionally message_id to center the excerpt. search matches a literal case-insensitive phrase, not meaning. Results are bounded; more indicates omitted messages.".into(),
+            parameters: serde_json::to_value(schemars::schema_for!(Arguments))
+                .map_err(|_| AppError::internal("encode report lookup schema"))?,
+        },
+    })
+}
+
 /// One fresh conversation shared by all sections of an automatic month.
 #[derive(Default)]
 pub(in crate::insights) enum FreshConversation {
@@ -49,11 +61,7 @@ pub(in crate::insights) async fn write_bounded(
     let (_, assistant, token) = crate::insights::assistant(state).await?;
     let opening = opening(&page.data.context, kind)?;
     let mut messages = opening.clone();
-    let tools = vec![Tool { r#type: "function", function: Definition {
-        name: "lookup".into(),
-        description: "Read citable dialogue within this report's scope. read_chat requires source_id and chat_id, optionally message_id to center the excerpt. search matches a literal case-insensitive phrase, not meaning. Results are bounded; more indicates omitted messages.".into(),
-        parameters: serde_json::to_value(schemars::schema_for!(Arguments)).map_err(|_| AppError::internal("encode report lookup schema"))?,
-    }}];
+    let tools = [lookup_tool()?];
     // Reserve a quarter for a possible fresh reply, then a third of the
     // remainder for correction. Charge the advertised maximum of every round.
     let allowance = assistant.reflection_max_tokens().min(tokens);
