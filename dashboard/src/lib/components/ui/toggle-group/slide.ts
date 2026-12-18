@@ -113,7 +113,12 @@ export function slideIndicator(
     if (slide.remember) remembered.set(slide.remember, box);
   };
 
-  const resized = new ResizeObserver(place);
+  // Updating the indicator forces layout. Wait until resize delivery finishes.
+  let resizeFrame = 0;
+  const resized = new ResizeObserver(() => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(place);
+  });
   const observe = () => {
     resized.disconnect();
     resized.observe(track);
@@ -135,6 +140,7 @@ export function slideIndicator(
   return () => {
     resized.disconnect();
     changed.disconnect();
+    cancelAnimationFrame(resizeFrame);
     delete track.dataset.sliding;
   };
 }
