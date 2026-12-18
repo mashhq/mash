@@ -55,7 +55,9 @@ impl<'de> Deserialize<'de> for ToolRecord {
 
 /// No alternate owning Dataset schema: fill the actual struct, using only the
 /// old runtime's real defaults. Required source identity/revision stay required.
-pub(super) fn dataset<'de, D: Deserializer<'de>>(decoder: D) -> Result<Dataset, D::Error> {
+pub(in crate::insights) fn dataset<'de, D: Deserializer<'de>>(
+    decoder: D,
+) -> Result<Dataset, D::Error> {
     struct Input;
     impl<'de> Visitor<'de> for Input {
         type Value = Dataset;

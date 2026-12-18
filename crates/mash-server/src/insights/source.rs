@@ -23,6 +23,73 @@ pub(super) struct Claim {
 }
 
 impl Claim {
+    /// Header and actual owned selector/revision heap capacities; no history text.
+    pub(super) fn retained_bytes(&self, work: &Work<'_>) -> Result<usize, Error> {
+        let mut bytes = size_of::<Self>();
+        let mut add = |amount: usize| -> Result<(), Error> {
+            bytes = bytes.checked_add(amount).ok_or(Error::Budget)?;
+            work.allocation(bytes)
+        };
+        add(self.revision.capacity())?;
+        for values in [&self.query.nodes].into_iter().flatten() {
+            add(values
+                .capacity()
+                .checked_mul(size_of::<String>())
+                .ok_or(Error::Budget)?)?;
+            for value in values {
+                add(value.capacity())?;
+            }
+        }
+        if let Some(selection) = &self.query.selection {
+            for values in [
+                &selection.projects,
+                &selection.exporters,
+                &selection.sources,
+                &selection.topics,
+                &selection.subjects,
+            ]
+            .into_iter()
+            .flatten()
+            {
+                add(values
+                    .capacity()
+                    .checked_mul(size_of::<String>())
+                    .ok_or(Error::Budget)?)?;
+                for value in values {
+                    add(value.capacity())?;
+                }
+            }
+            if let Some(agents) = &selection.agents {
+                add(agents
+                    .capacity()
+                    .checked_mul(size_of::<mash_model::provider::Provider>())
+                    .ok_or(Error::Budget)?)?;
+            }
+            if let Some(chats) = &selection.chats {
+                add(chats
+                    .capacity()
+                    .checked_mul(size_of::<mash_protocol::analytics::ChatRef>())
+                    .ok_or(Error::Budget)?)?;
+                for chat in chats {
+                    add(chat.source_id.capacity())?;
+                    add(chat.chat_id.capacity())?;
+                }
+            }
+            if let Some(turns) = &selection.turns {
+                add(turns
+                    .capacity()
+                    .checked_mul(size_of::<mash_protocol::analytics::TurnRef>())
+                    .ok_or(Error::Budget)?)?;
+                for turn in turns {
+                    add(turn.source_id.capacity())?;
+                    add(turn.chat_id.capacity())?;
+                    add(turn.turn_id.capacity())?;
+                }
+            }
+        }
+        Ok(bytes)
+    }
+
     /// Called on the admitted blocking worker; the owned upload is then dropped.
     pub(super) fn new(mut supplied: Dataset, work: &Work<'_>) -> Result<Self, Error> {
         work.check()?;
@@ -39,14 +106,16 @@ impl Claim {
         nodes.sort();
         nodes.dedup();
         let fingerprint = fingerprint(&mut supplied, work)?;
-        Ok(Self {
+        let claim = Self {
             query: SourceQuery {
                 nodes: Some(nodes),
                 selection: supplied.scope.as_ref().map(QueryScope::selection),
             },
             revision: supplied.source_revision,
             fingerprint,
-        })
+        };
+        claim.retained_bytes(work)?;
+        Ok(claim)
     }
 
     pub(super) fn query(&self) -> SourceQuery {
