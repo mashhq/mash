@@ -1,4 +1,4 @@
-//! Bounded section writing: scoped lookups, one correction, no retry.
+//! Bounded section writing with scoped lookups and one correction.
 use super::super::{model, topics};
 use crate::{
     AppError, Dash,
@@ -15,12 +15,20 @@ struct Arguments {
     lookup: document_lookups::Lookup,
 }
 
+/// One fresh conversation shared by all sections of an automatic month.
+#[derive(Default)]
+pub(in crate::insights) enum FreshConversation {
+    #[default]
+    Available,
+    Used,
+}
+
 pub(in crate::insights) async fn write(
     state: &Dash,
     page: &documents::Page,
     kind: ReportSectionKind,
 ) -> Result<document_sections::SectionResult, AppError> {
-    write_bounded(state, page, kind, 100_000, 10).await
+    write_bounded(state, page, kind, 100_000, 10, None).await
 }
 
 pub(in crate::insights) async fn write_bounded(
@@ -29,6 +37,7 @@ pub(in crate::insights) async fn write_bounded(
     kind: ReportSectionKind,
     tokens: u32,
     lookups: usize,
+    fresh: Option<&mut FreshConversation>,
 ) -> Result<document_sections::SectionResult, AppError> {
     if page.data.context.chats.is_empty() {
         return Err(AppError::usage(
@@ -38,15 +47,22 @@ pub(in crate::insights) async fn write_bounded(
     let scored = super::scoring::prepare(state, page).await?;
     let page = scored.as_ref().unwrap_or(page);
     let (_, assistant, token) = crate::insights::assistant(state).await?;
-    let mut messages = opening(&page.data.context, kind)?;
+    let opening = opening(&page.data.context, kind)?;
+    let mut messages = opening.clone();
     let tools = vec![Tool { r#type: "function", function: Definition {
         name: "lookup".into(),
         description: "Read citable dialogue within this report's scope. read_chat requires source_id and chat_id, optionally message_id to center the excerpt. search matches a literal case-insensitive phrase, not meaning. Results are bounded; more indicates omitted messages.".into(),
         parameters: serde_json::to_value(schemars::schema_for!(Arguments)).map_err(|_| AppError::internal("encode report lookup schema"))?,
     }}];
-    // Reserve a third for the one possible correction, and charge each round's
-    // advertised maximum against this section's allowance, even if it used less.
+    // Reserve a quarter for a possible fresh reply, then a third of the
+    // remainder for correction. Charge the advertised maximum of every round.
     let allowance = assistant.reflection_max_tokens().min(tokens);
+    let fresh_tokens = if matches!(fresh.as_deref(), Some(FreshConversation::Available)) {
+        allowance / 4
+    } else {
+        0
+    };
+    let allowance = allowance - fresh_tokens;
     let correction = allowance / 3;
     let mut remaining = allowance - correction;
     let mut used = 0;
@@ -79,14 +95,29 @@ pub(in crate::insights) async fn write_bounded(
                         &assistant, &token, &messages, kind, correction, &tools, false,
                     )
                     .await?;
-                    return save(
-                        state,
-                        page,
-                        kind,
-                        &corrected.text.unwrap_or_default(),
-                        assistant.reflection_model(),
-                    )
-                    .await;
+                    let corrected = corrected.text.unwrap_or_default();
+                    let text = if fresh_tokens > 0
+                        && error.error.message.starts_with("Section draft:")
+                        && !draft_shaped(&corrected)
+                        && let Some(fresh) = fresh
+                    {
+                        *fresh = FreshConversation::Used;
+                        model::section_exchange(
+                            &assistant,
+                            &token,
+                            &opening,
+                            kind,
+                            fresh_tokens,
+                            &tools,
+                            false,
+                        )
+                        .await?
+                        .text
+                        .unwrap_or_default()
+                    } else {
+                        corrected
+                    };
+                    return save(state, page, kind, &text, assistant.reflection_model()).await;
                 }
                 Err(error) => return Err(error),
             }
@@ -111,6 +142,54 @@ pub(in crate::insights) async fn write_bounded(
                 tool_call_id: Some(call.id),
             });
         }
+    }
+}
+
+fn draft_shaped(text: &str) -> bool {
+    use serde_json::Value;
+    // A fenced draft is still a draft, even though saving requires bare JSON.
+    let text = text
+        .trim_start()
+        .strip_prefix("```")
+        .and_then(|fenced| fenced.split_once('\n'))
+        .map_or(text, |(_, body)| body);
+    let Some(Ok(Value::Object(fields))) = serde_json::Deserializer::from_str(text)
+        .into_iter::<Value>()
+        .next()
+    else {
+        return false;
+    };
+    [
+        "kind",
+        "headline",
+        "summary",
+        "topics",
+        "assignments",
+        "areas",
+        "observations",
+        "projects",
+        "frictions",
+        "automations",
+        "questions",
+        "time_pattern",
+        "time_pattern_icon",
+    ]
+    .iter()
+    .any(|field| fields.contains_key(*field))
+}
+
+#[cfg(test)]
+#[test]
+fn incomplete_and_fenced_objects_still_count_as_drafts() {
+    for text in [
+        r#"{"kind":"summary"}"#,
+        r#"{"headline":5}"#,
+        "```json\n{\"kind\":\"summary\"}\n```",
+    ] {
+        assert!(draft_shaped(text), "{text}");
+    }
+    for text in ["", "I cannot answer", "[]", "{}"] {
+        assert!(!draft_shaped(text), "{text}");
     }
 }
 

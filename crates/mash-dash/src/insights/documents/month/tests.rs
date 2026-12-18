@@ -99,6 +99,42 @@ async fn saved_reports_cannot_start_automatic_writing() {
 }
 
 #[tokio::test]
+async fn an_automatic_month_has_one_fresh_conversation_after_a_non_draft_correction() {
+    let fixture = fixture(Mode::NeedsFreshConversation).await;
+    let page = super::Page {
+        prepared: prepared(),
+        data: page().data,
+    };
+    assert!(
+        super::write_all(&fixture.dash, &page, &written(&page.prepared), 100_000)
+            .await
+            .is_err()
+    );
+    let requests = fixture.server.requests.lock().unwrap();
+    let calls: Vec<_> = requests
+        .iter()
+        .filter(|(path, _)| path == "/chat/completions")
+        .collect();
+    assert_eq!(calls.len(), 19);
+    assert_eq!(calls[2].1["messages"], calls[0].1["messages"]);
+    assert_ne!(calls[2].1["messages"], calls[1].1["messages"]);
+    assert!(
+        calls
+            .iter()
+            .map(|(_, request)| request["max_tokens"].as_u64().unwrap())
+            .sum::<u64>()
+            <= 100_000
+    );
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|(_, request)| request["operation"] == "document_section")
+            .count(),
+        1
+    );
+}
+
+#[tokio::test]
 async fn credit_failure_stops_the_batch_without_more_model_requests() {
     let fixture = fixture(Mode::Fails).await;
     let page = super::Page {

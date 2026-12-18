@@ -1,5 +1,6 @@
 //! Automatic first writing of the monthly preset, through the common section writer.
 use super::{Page, generate, prepare_action, read_prepared, writing};
+use crate::insights::reflection::section::{FreshConversation, correctable, write_bounded};
 use crate::{AppError, Dash};
 use aide::axum::{ApiRouter, routing::post_with};
 use axum::{
@@ -131,6 +132,7 @@ async fn write_all(
     let lookups = 10 / kinds.len();
     let mut failed = false;
     let mut stopped: Option<String> = None;
+    let mut fresh = FreshConversation::default();
     for kind in kinds {
         let key = writing::key(&page.prepared, *kind);
         if !matches!(
@@ -168,16 +170,14 @@ async fn write_all(
             {
                 return Ok(());
             }
-            crate::insights::reflection::section::write_bounded(
-                state, &current, *kind, tokens, lookups,
-            )
-            .await
-            .map(|_| ())
+            write_bounded(state, &current, *kind, tokens, lookups, Some(&mut fresh))
+                .await
+                .map(|_| ())
         }
         .await;
         failed |= result.is_err();
         if let Err(error) = &result
-            && !crate::insights::reflection::section::correctable(error)
+            && !correctable(error)
         {
             stopped = Some(error.error.message.clone());
         }

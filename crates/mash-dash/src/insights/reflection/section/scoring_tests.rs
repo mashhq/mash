@@ -146,6 +146,42 @@ async fn concurrent_sections_reuse_paid_scoring_and_keep_the_report_scope() {
 }
 
 #[tokio::test]
+async fn a_fresh_conversation_reuses_the_scored_opening() {
+    let fixture = fixture(Mode::NeedsFreshConversation).await;
+    let (page, endpoint) = configure(&fixture);
+    let mut fresh = super::super::FreshConversation::default();
+    super::super::super::decisions::TEST_ENDPOINT
+        .scope(
+            endpoint,
+            super::super::write_bounded(
+                &fixture.dash,
+                &page,
+                ReportSectionKind::Summary,
+                8_000,
+                0,
+                Some(&mut fresh),
+            ),
+        )
+        .await
+        .unwrap();
+    assert!(matches!(fresh, super::super::FreshConversation::Used));
+    let requests = fixture.server.requests.lock().unwrap();
+    assert_eq!(
+        requests
+            .iter()
+            .filter(|(path, _)| path == "/decide")
+            .count(),
+        1
+    );
+    let calls: Vec<_> = requests
+        .iter()
+        .filter(|(path, _)| path == "/chat/completions")
+        .collect();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[2].1["messages"], calls[0].1["messages"]);
+}
+
+#[tokio::test]
 async fn refused_scoring_or_changed_evidence_never_starts_section_writing() {
     for changed in [false, true] {
         let fixture = fixture(Mode::Fails).await;
