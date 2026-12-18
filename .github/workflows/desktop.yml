@@ -143,18 +143,21 @@ jobs:
       - name: Build the engine
         env:
           MASH_REQUIRE_DASHBOARD: 1
-        run: MASH_BUILD_REVISION=$(git rev-parse HEAD) cargo build --release --locked --bin mash
+        run: MASH_BUILD_REVISION=$(git rev-parse HEAD) cargo build --release --locked --bin mash --bin mash-agent-connector
       - name: Place the engine beside the app
         run: |
           suffix=""
           [ "${{ runner.os }}" = Windows ] && suffix=.exe
           mkdir -p desktop/src-tauri/binaries
           cp "target/release/mash$suffix" "desktop/src-tauri/binaries/mash-${{ matrix.target }}$suffix"
+          readers=desktop/src-tauri/binaries/connectors/agent-readers
+          bash tools/stage-connector-readers.sh "target/release/mash-agent-connector$suffix" "$readers"
           # The engine needs the Visual C++ runtime, which Windows does not
           # include; the installer puts it beside the engine
           # (tauri.windows.conf.json).
           if [ "${{ runner.os }}" = Windows ]; then
-            python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries target/release/mash.exe
+            python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries target/release/mash.exe target/release/mash-agent-connector.exe
+            cp desktop/src-tauri/binaries/*.dll "$readers/"
           fi
       - name: Test the app
         working-directory: desktop/src-tauri

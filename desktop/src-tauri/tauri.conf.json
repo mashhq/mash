@@ -27,6 +27,7 @@
     "longDescription": "Mash finds past chats, decisions and records across your coding agents and machines. The app runs the Mash dashboard in its own window.",
     "copyright": "MIT OR Apache-2.0",
     "resources": {
+      "binaries/connectors/": "connectors/",
       "../../crates/mash-server/src/insights/analysis/THIRD_PARTY_NOTICES.txt": "THIRD_PARTY_NOTICES.txt"
     },
     "externalBin": [

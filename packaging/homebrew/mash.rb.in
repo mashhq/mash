@@ -27,6 +27,7 @@ class Mash < Formula
 
   def install
     bin.install "mash", "mash-server"
+    (bin/"connectors").install "connectors/agent-readers"
   end
 
   def caveats

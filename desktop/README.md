@@ -7,15 +7,19 @@ own beyond a loading page. Design notes: `docs/internal/desktop-app.md`.
 
 ## Build
 
-The app needs the dashboard built into a `mash` binary, placed beside it as
-`src-tauri/binaries/mash-<target triple>`:
+Build the dashboard into the `mash` binary, then stage the engine and the
+agent reader package for the app:
 
 ```sh
 (cd dashboard && pnpm install && pnpm build)
-MASH_REQUIRE_DASHBOARD=1 cargo build --release --bin mash
+MASH_REQUIRE_DASHBOARD=1 cargo build --release --bin mash --bin mash-agent-connector
 mkdir -p desktop/src-tauri/binaries
-cp target/release/mash "desktop/src-tauri/binaries/mash-$(rustc -vV | sed -n 's/^host: //p')"
-cd desktop && pnpm install && pnpm tauri build
+host=$(rustc -vV | sed -n 's/^host: //p')
+suffix=
+case "$host" in *-windows-*) suffix=.exe ;; esac
+cp "target/release/mash$suffix" "desktop/src-tauri/binaries/mash-$host$suffix"
+bash tools/stage-connector-readers.sh "target/release/mash-agent-connector$suffix" \
+  desktop/src-tauri/binaries/connectors/agent-readers
 ```
 
 On Windows the engine needs the Visual C++ runtime (`VCRUNTIME140.dll`,
@@ -24,12 +28,20 @@ the installer puts it beside the engine (`src-tauri/tauri.windows.conf.json`).
 Copy it from Visual Studio before building the app or running its tests:
 
 ```sh
-python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries target/release/mash.exe
+python .github/scripts/windows-runtime.py --into desktop/src-tauri/binaries \
+  target/release/mash.exe target/release/mash-agent-connector.exe
+cp desktop/src-tauri/binaries/*.dll desktop/src-tauri/binaries/connectors/agent-readers/
 ```
 
 On Linux the app also needs WebKitGTK 4.1 and its companions
 (`libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev`
 on Debian and Ubuntu).
+
+Build the installer from the desktop workspace.
+
+```sh
+cd desktop && pnpm install && pnpm tauri build
+```
 
 While developing, `pnpm tauri dev` runs the app, and `MASH_DESKTOP_ENGINE`
 names a `mash` binary to use instead of the bundled one. Run the unit tests

@@ -75,7 +75,8 @@ else
   base="https://github.com/$repository/releases/latest/download"
 fi
 scratch=$(mktemp -d)
-trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
+incoming=
+trap 'rm -rf -- "$scratch"; if [ -n "$incoming" ]; then rm -rf -- "$incoming"; fi' EXIT HUP INT TERM
 archive="mash-$target.tar.gz"
 curl -fsSL "$base/$archive" -o "$scratch/$archive"
 curl -fsSL "$base/SHA256SUMS" -o "$scratch/SHA256SUMS"
@@ -89,6 +90,14 @@ tar -xzf "$scratch/$archive" -C "$scratch"
   echo 'Release archive must contain mash and mash-server.' >&2; exit 1;
 }
 mkdir -p "$directory"
+readers=connectors/agent-readers
+if [ -d "$scratch/$readers" ]; then
+  incoming=$(mktemp -d "$directory/.mash-readers.XXXXXXXX")
+  install -m 0755 "$scratch/$readers/mash-agent-connector" "$incoming/"
+  install -m 0644 "$scratch/$readers/connectors.toml" "$incoming/"
+  mkdir -p "$directory/$readers"
+  mv -f "$incoming/mash-agent-connector" "$incoming/connectors.toml" "$directory/$readers/"
+fi
 install -m 0755 "$scratch/mash" "$directory/mash"
 install -m 0755 "$scratch/mash-server" "$directory/mash-server"
 mash="$directory/mash"
