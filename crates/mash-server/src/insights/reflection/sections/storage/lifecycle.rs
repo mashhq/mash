@@ -9,7 +9,7 @@ use mash_protocol::insights::{
     reflection::{ChatRef, Context, memory::MemoryRows},
 };
 
-pub(super) struct Sources<'a, 'b> {
+pub(in super::super) struct Sources<'a, 'b> {
     pub history: &'a PeriodHistory<'b>,
     pub memory: Option<&'a MemoryRows>,
 }
@@ -51,7 +51,7 @@ fn identity(
 }
 
 impl Store {
-    pub(super) fn save(
+    pub(in super::super) fn save(
         &self,
         scope_key: &str,
         sources: &Sources<'_, '_>,
@@ -115,7 +115,7 @@ impl Store {
         self.write(&path, saved, work)
     }
 
-    pub(super) fn get(
+    pub(in super::super) fn get(
         &self,
         scope_key: &str,
         kind: Kind,

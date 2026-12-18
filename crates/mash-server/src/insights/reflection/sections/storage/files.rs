@@ -18,7 +18,7 @@ use std::{fs, path::PathBuf};
 impl Store {
     /// The caller has already derived the authenticated group's reports root.
     #[cfg(test)]
-    pub(super) fn open(reports: &Path, work: &Work<'_>) -> Result<Self> {
+    pub(in super::super) fn open(reports: &Path, work: &Work<'_>) -> Result<Self> {
         work.check()?;
         let directory = reports.join("sections");
         platform::durable::directory(&directory)?;
