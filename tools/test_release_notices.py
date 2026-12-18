@@ -18,7 +18,7 @@ class ReleaseNotices(unittest.TestCase):
         self.scratch = Path(self.enterContext(tempfile.TemporaryDirectory()))
         self.binaries = self.scratch / "binaries"
         self.binaries.mkdir()
-        for name in ("mash", "mash-server"):
+        for name in ("mash", "mash-server", "mash-agent-connector"):
             (self.binaries / name).write_bytes(b"synthetic release binary\n")
 
     def archive(self, name: str) -> Path:
@@ -42,12 +42,23 @@ class ReleaseNotices(unittest.TestCase):
         with tarfile.open(archive) as packed:
             self.assertEqual(
                 set(packed.getnames()),
-                {"mash", "mash-server", "THIRD_PARTY_NOTICES.txt"},
+                {
+                    "mash",
+                    "mash-server",
+                    "THIRD_PARTY_NOTICES.txt",
+                    "connectors/agent-readers",
+                    "connectors/agent-readers/connectors.toml",
+                    "connectors/agent-readers/mash-agent-connector",
+                },
             )
             notice = packed.extractfile("THIRD_PARTY_NOTICES.txt")
             self.assertIsNotNone(notice)
             assert notice is not None
             self.assertEqual(notice.read(), NOTICE.read_bytes())
+            self.assertEqual(
+                packed.getmember("connectors/agent-readers/mash-agent-connector").mode,
+                0o755,
+            )
 
     def test_debian_packages_retain_the_notice_from_the_release_archive(self) -> None:
         for target in ("x86_64-unknown-linux-gnu", "aarch64-unknown-linux-gnu"):

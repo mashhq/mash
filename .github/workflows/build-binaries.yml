@@ -1,6 +1,6 @@
 name: Build binaries
 
-# The one place that builds, smokes and packages `mash` and `mash-server` for
+# Builds, checks and packages the Mash programs and agent readers for
 # each platform. A release calls it signed (release.yml); the merge queue
 # calls it unsigned to keep installable builds for the fleet
 # (dev-artifacts.yml). Each target becomes one workflow artifact holding
@@ -114,7 +114,7 @@ jobs:
         env:
           KIND: ${{ inputs.cache && 'per-commit' || 'release' }}
         run: |
-          found=$(cargo build --release --locked --bin mash --bin mash-server --unit-graph -Zunstable-options |
+          found=$(cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector --unit-graph -Zunstable-options |
             grep -o '"lto":"[a-z-]*"' | sort -u | tr '\n' ' ')
           echo "$KIND build; link-time optimization in the units to compile: $found"
           case "$KIND:$found" in
@@ -188,7 +188,7 @@ jobs:
         env:
           MASH_BUILD_REVISION: ${{ github.sha }}
           MASH_REQUIRE_DASHBOARD: 1
-        run: cargo build --release --locked --bin mash --bin mash-server
+        run: cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector
       # A build that was cancelled or failed while compiling has only some of
       # the dependencies. Saved, that cache would never be completed, because
       # a later run finds its key and saves nothing: every build would compile
@@ -200,7 +200,7 @@ jobs:
         run: echo "CACHE_ON_FAILURE=false" >> "$GITHUB_ENV"
       - name: Check the glibc floor
         if: contains(matrix.target, 'linux')
-        run: .github/scripts/check-glibc-floor 2.34 target/release/mash target/release/mash-server
+        run: .github/scripts/check-glibc-floor 2.34 target/release/mash target/release/mash-server target/release/mash-agent-connector
       - name: Check the programs start without DirectML
         if: contains(matrix.target, 'windows')
         run: python .github/scripts/check-windows-delay-load.py target/release/mash.exe target/release/mash-server.exe
@@ -249,7 +249,7 @@ jobs:
           APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER }}
         run: |
-          for binary in target/release/mash target/release/mash-server; do
+          for binary in target/release/mash target/release/mash-server target/release/mash-agent-connector; do
             codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$binary"
             codesign --verify --strict "$binary"
             .github/scripts/macos-notarize "$binary"
@@ -266,14 +266,14 @@ jobs:
           AZURE_SIGNING_ENDPOINT: ${{ secrets.AZURE_SIGNING_ENDPOINT }}
           AZURE_SIGNING_ACCOUNT: ${{ secrets.AZURE_SIGNING_ACCOUNT }}
           AZURE_SIGNING_PROFILE: ${{ secrets.AZURE_SIGNING_PROFILE }}
-        run: .github/scripts/windows-sign.ps1 target/release/mash.exe target/release/mash-server.exe
+        run: .github/scripts/windows-sign.ps1 target/release/mash.exe target/release/mash-server.exe target/release/mash-agent-connector.exe
       # The programs need the Visual C++ runtime, which Windows does not
       # include, so the archive carries it beside them (windows-runtime.py).
       - name: Package
         run: |
           mkdir packaged
           if [ "${ARCHIVE##*.}" = zip ]; then
-            runtime=$(python .github/scripts/windows-runtime.py --into target/release target/release/mash.exe target/release/mash-server.exe | tr -d '\r')
+            runtime=$(python .github/scripts/windows-runtime.py --into target/release target/release/mash.exe target/release/mash-server.exe target/release/mash-agent-connector.exe | tr -d '\r')
             [ -n "$runtime" ]
             # shellcheck disable=SC2086
             bash tools/package-binaries.sh target/release "packaged/$ARCHIVE" $runtime
