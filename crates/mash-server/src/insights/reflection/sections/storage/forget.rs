@@ -3,7 +3,7 @@ use super::{StorageError as Error, StorageResult as Result, Store, Work, store};
 use mash_model::platform;
 use std::{collections::BTreeSet, fs, path::Path};
 
-pub(super) fn forget(
+pub(in crate::insights::reflection) fn forget(
     reports: &Path,
     chats: &BTreeSet<&str>,
     records: &BTreeSet<&str>,

@@ -1,15 +1,18 @@
 //! Independently written sections reuse the reflection's evidence checks.
-mod storage;
+pub(super) mod storage;
 #[cfg(test)]
 mod tests;
 
+#[cfg(test)]
 use super::{Work, checks, history::PeriodHistory};
+#[cfg(test)]
 use mash_protocol::insights::{
     document_sections::{Draft, Provenance},
     reflection::{Context, Via, Writeup, WriteupKind},
 };
 
 /// Move every paid written field; adopting a month never invents or drops prose.
+#[cfg(test)]
 pub(super) fn split(value: Writeup) -> [Draft; 9] {
     [
         Draft::Summary {
@@ -44,6 +47,7 @@ pub(super) fn split(value: Writeup) -> [Draft; 9] {
 
 /// The empty envelope limits validation to the section the person requested.
 /// All payloads move into it, rather than duplicating untrusted nested strings.
+#[cfg(test)]
 pub(super) fn as_writeup(draft: Draft, provenance: Provenance) -> Writeup {
     let mut value = Writeup {
         kind: WriteupKind::Reflection,
@@ -87,6 +91,7 @@ pub(super) fn as_writeup(draft: Draft, provenance: Provenance) -> Writeup {
     value
 }
 
+#[cfg(test)]
 pub(super) fn checked(
     draft: Draft,
     provenance: Provenance,

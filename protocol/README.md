@@ -224,16 +224,27 @@ copy keyed by a fingerprint read through the restricted reader; they are not a
 views store, never certified, and a stale copy is only re-measured, so they add
 no modeled state either. Forgetting a chat deletes those copies and the written
 reflections that name it after the forget transaction commits, outside it and
-best effort, under the Insights reflections file lock; a copy it misses is
+best effort, under the Insights reflections and written-sections file locks; a copy it misses is
 invalidated when its period is next read, so this adds no modeled step.
 
 The native reflection handler preserves this boundary:
 `mash-server::mutations::forget` and `memory::mutate` await
 `insights::forget_reflections` only after canonical commit, and
-`insights/reflection/forget.rs` retains admission through the blocking file-lock
-cleanup. A timeout does not retry or reverse the canonical mutation. It changes
+`insights/reflection/forget.rs` first drains both existing native admission
+slots, then retains them through the blocking cleanup of both stores. This
+puts a successful scan after already-admitted native saves, while the fair
+admission queue holds later requests. A timeout does not retry or reverse the canonical mutation. It changes
 the implementation of the existing best-effort copy removal, not canonical
 acknowledgement ordering or the ingestion model's state transitions.
+
+`PrivateCopyCleanup` separately bounds this native private-copy interleaving to
+three requests and the actual two admission slots. It checks that a successful
+scan cannot be followed by a save of already-captured forgotten content; the
+required `PrivateCopyCleanupNoDrain` counterexample shows why a file lock alone
+does not establish that property. `reflection/forget.rs` tests exercise one and
+two admitted native writers, both stores, group isolation and admission timeout.
+The model does not assert cleanup success after a timeout or filesystem failure,
+cover separate legacy Python writers, or prevent deliberate future reuploads.
 
 Releases through 0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
 (`history/writing.rs::derive`) brings it up to date after deriving turns and

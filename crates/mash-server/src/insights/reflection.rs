@@ -15,7 +15,6 @@ mod memory;
 pub(super) mod period;
 mod reads;
 mod sample;
-#[cfg(test)]
 mod sections;
 mod selection;
 mod service;

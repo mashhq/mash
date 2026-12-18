@@ -67,6 +67,25 @@ mod canonical {
     use axum::extract::FromRequestParts;
     use mash_protocol::analytics::{QueryScope, SourceQuery, Text};
 
+    fn section_copy(root: &std::path::Path, group: &str) -> std::path::PathBuf {
+        use mash_protocol::insights::{document_sections::Saved, reflection::ChatRef};
+        let corpus: serde_json::Value = serde_json::from_str(include_str!(
+            "../reflection/sections/storage/codec-goldens.json"
+        ))
+        .unwrap();
+        let mut saved: Saved =
+            serde_json::from_str(corpus["cases"][0]["raw"].as_str().unwrap()).unwrap();
+        saved.chats = vec![ChatRef {
+            source_id: "fixture-proof".into(),
+            chat_id: "reflection-http".into(),
+        }];
+        let directory = root.join(group).join("sections");
+        std::fs::create_dir_all(&directory).unwrap();
+        let path = directory.join("owned-section-proof.json");
+        std::fs::write(&path, serde_json::to_vec(&saved).unwrap()).unwrap();
+        path
+    }
+
     #[tokio::test]
     #[ignore = "requires disposable PostgreSQL and Qdrant endpoints"]
     async fn insights_native_reflection_http_uses_canonical_history_for_both_clients() {
@@ -154,19 +173,25 @@ mod canonical {
         // Exercise the real canonical forget route, including its native file
         // hook. Seed an owned disposable copy even in unstamped test builds,
         // where facts caching is deliberately disabled.
-        let group = blake3::hash(fixture.identity.group_id.as_bytes()).to_hex();
-        let private = root.path().join(group.as_str()).join("reflections");
+        canonical_forget(root.path(), &fixture.identity.group_id, &server.url).await;
+        fixture.cleanup().await;
+    }
+
+    async fn canonical_forget(root: &std::path::Path, group: &str, url: &str) {
+        let group = blake3::hash(group.as_bytes()).to_hex();
+        let private = root.join(group.as_str()).join("reflections");
         let forgotten_copy = private.join("owned-hook-proof.facts.json");
         std::fs::write(&forgotten_copy, b"synthetic private facts").unwrap();
         let other = root
-            .path()
             .join(blake3::hash(b"other-group").to_hex().as_str())
             .join("reflections");
         std::fs::create_dir_all(&other).unwrap();
         let retained_copy = other.join("owned-hook-proof.facts.json");
         std::fs::write(&retained_copy, b"other synthetic private facts").unwrap();
+        let forgotten_section = section_copy(root, group.as_str());
+        let retained_section = section_copy(root, blake3::hash(b"other-group").to_hex().as_str());
         let response = client()
-            .post(server.url.replace("/analytics/runtime", "/forget"))
+            .post(url.replace("/analytics/runtime", "/forget"))
             .bearer_auth("fixture-token")
             .json(&serde_json::json!({"id":"reflection-http"}))
             .send()
@@ -177,7 +202,8 @@ mod canonical {
         assert_eq!(response["forgotten"], true, "{response}");
         assert!(!forgotten_copy.exists());
         assert!(retained_copy.exists());
-        fixture.cleanup().await;
+        assert!(!forgotten_section.exists());
+        assert!(retained_section.exists());
     }
 
     fn chat() -> mash_ingest::Chat {

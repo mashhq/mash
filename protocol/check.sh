@@ -48,7 +48,7 @@ for dependency in java timeout sha256sum; do
 done
 verify_jar || { echo "Missing or incorrect TLC $version jar: $jar" >&2; exit 2; }
 
-models=(AnalyticalReports ServiceControl NativeShutdown WatcherShutdown NativeRehearsal NativeRollout QueueFlakeRetry CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordLocks RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta ParserCache DialogueTopics)
+models=(AnalyticalReports PrivateCopyCleanup ServiceControl NativeShutdown WatcherShutdown NativeRehearsal NativeRollout QueueFlakeRetry CoverageMerge ServiceViews RuntimeUpgrade RuntimeMigration NativeTransactionRetry MutationAdmission CommitCertify ServiceActivation Records RecordLocks RecordExtraction AnalyticsAuthorization IngestionForgetting SourceCoverage SourceIngestion ArchiveImport SourceViewReadiness RejectedSourceDelivery ProjectLookup SourceDelta ParserCache DialogueTopics)
 positive=true
 if [[ ${1:-} == --self-test ]]; then
     [[ $# == 1 ]] || { echo 'Unexpected self-test argument' >&2; exit 2; }
@@ -113,6 +113,9 @@ for model in "${models[@]}"; do
         fi
     fi
     case "$model" in
+        PrivateCopyCleanup)
+            check PrivateCopyCleanup PrivateCopyCleanupNoDrain NoLatePrivateCopy
+            ;;
         DialogueTopics)
             check DialogueTopics DialogueTopicsEarlyRelease CertifiedAtPublication
             check DialogueTopics DialogueTopicsNoGenerationGuard NoGenerationOverwrite

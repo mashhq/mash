@@ -1,19 +1,23 @@
 //! Bounded section files use the existing private lock and durable writes.
-use super::{
-    MAX_BYTES, MAX_SECTIONS, StorageError as Error, StorageResult as Result, Store, Work, bounds,
-    codec, store,
-};
+use super::{MAX_BYTES, StorageError as Error, StorageResult as Result, Store, Work, codec, store};
+#[cfg(test)]
+use super::{MAX_SECTIONS, bounds};
+#[cfg(test)]
 use crate::insights::reflection;
+#[cfg(test)]
 use mash_model::platform;
-use mash_protocol::insights::document_sections::{ReportSectionKind as Kind, Saved};
+#[cfg(test)]
+use mash_protocol::insights::document_sections::ReportSectionKind as Kind;
+use mash_protocol::insights::document_sections::Saved;
+#[cfg(test)]
 use sha2::{Digest, Sha256};
-use std::{
-    fs,
-    path::{Path, PathBuf},
-};
+use std::path::Path;
+#[cfg(test)]
+use std::{fs, path::PathBuf};
 
 impl Store {
     /// The caller has already derived the authenticated group's reports root.
+    #[cfg(test)]
     pub(super) fn open(reports: &Path, work: &Work<'_>) -> Result<Self> {
         work.check()?;
         let directory = reports.join("sections");
@@ -21,6 +25,7 @@ impl Store {
         Ok(Self { directory })
     }
 
+    #[cfg(test)]
     pub(super) fn path(&self, scope_key: &str, kind: Kind, work: &Work<'_>) -> Result<PathBuf> {
         if scope_key.len() != 64
             || !scope_key
@@ -46,6 +51,7 @@ impl Store {
     }
 
     /// Caller holds the section lock. Atomic replacement also syncs the directory.
+    #[cfg(test)]
     pub(super) fn write(&self, path: &Path, mut saved: Saved, work: &Work<'_>) -> Result<Saved> {
         let retained = bounds::saved(&mut saved, work)?
             .saturating_add(self.directory.capacity())
@@ -69,6 +75,7 @@ impl Store {
         Ok(saved)
     }
 
+    #[cfg(test)]
     fn count(&self, work: &Work<'_>) -> Result<usize> {
         let mut count = 0;
         for entry in fs::read_dir(&self.directory)? {
