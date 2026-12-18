@@ -3,7 +3,7 @@
 //! Retained upstream notices: `../THIRD_PARTY_NOTICES.txt` (including MT19937).
 use super::{Result, Work};
 
-pub(super) struct RandomState {
+pub(in super::super) struct RandomState {
     state: [u32; 624],
     position: usize,
     normal: Option<f64>,
@@ -46,7 +46,7 @@ impl RandomState {
         value ^ (value >> 18)
     }
 
-    fn uniform(&mut self) -> f64 {
+    pub(in super::super) fn uniform(&mut self) -> f64 {
         let high = f64::from(self.integer() >> 5);
         let low = f64::from(self.integer() >> 6);
         (high * 67_108_864.0 + low) / 9_007_199_254_740_992.0

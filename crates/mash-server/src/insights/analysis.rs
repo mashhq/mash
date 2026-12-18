@@ -3,6 +3,8 @@
 mod admission_tests;
 #[cfg(test)]
 mod density;
+#[cfg(test)]
+mod kmeans;
 mod native_topics;
 mod output;
 mod prepare;
