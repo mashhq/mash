@@ -1,0 +1,619 @@
+{
+  "provenance": {
+    "python": "3.14.6 (main, Jul 23 2026, 14:45:24) [Clang 22.1.3 ]",
+    "sources": {
+      "/home/james/scratch/mash-worktrees/insights-question-store/insights/src/mash/insights/questions/store.py": "173fa600f825791e3457b8e28c0b57db83180b039088eff09701bf4b7e4a8f6a",
+      "/home/james/scratch/mash-worktrees/insights-question-store/insights/src/mash/insights/questions/models.py": "9fadcd1a7efdca98de84157f23ccad02624baf1cd2c265f46e561fb905b86268"
+    },
+    "network": "socket blocked after imports"
+  },
+  "shapes": [
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      }
+    },
+    {
+      "input": {
+        "format_version": 2,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": null,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": "1",
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "../x",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x",
+          "x"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "\u001c\u001f"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "?!. "
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "?!. "
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      }
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      }
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          null
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "",
+        "saved_by": "person"
+      }
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": null,
+        "saved_by": "person"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "other"
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person",
+        "unknown": 1
+      },
+      "expected": null
+    },
+    {
+      "input": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person",
+        "steps": {
+          "untrusted": [
+            1
+          ]
+        },
+        "shape": false,
+        "interpretation": null,
+        "phrasing_digests": "retired"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      }
+    },
+    {
+      "input": {
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      },
+      "expected": {
+        "format_version": 1,
+        "id": "11111111111111111111111111111111",
+        "phrasings": [
+          "Where did I get stuck?"
+        ],
+        "saved_at": "2026-12-15T10:00:00Z",
+        "saved_by": "person"
+      }
+    }
+  ],
+  "normalization": [
+    {
+      "input": " WHERE  did I get stuck! ",
+      "expected": "where did i get stuck"
+    },
+    {
+      "input": "\u001cA\u001fB?",
+      "expected": "a b"
+    },
+    {
+      "input": "ΟΣ",
+      "expected": "ος"
+    },
+    {
+      "input": "ΟΣ́",
+      "expected": "ος́"
+    },
+    {
+      "input": "ΟΣΑ",
+      "expected": "οσα"
+    },
+    {
+      "input": "İ STRAẞE",
+      "expected": "i̇ straße"
+    },
+    {
+      "input": "Straße",
+      "expected": "straße"
+    },
+    {
+      "input": "STRASSE",
+      "expected": "strasse"
+    },
+    {
+      "input": "?!.",
+      "expected": ""
+    },
+    {
+      "input": "A BC",
+      "expected": "a b c"
+    },
+    {
+      "input": "a ? ! .",
+      "expected": "a"
+    },
+    {
+      "input": "A?B",
+      "expected": "a?b"
+    }
+  ],
+  "lifecycle": {
+    "legacy": {
+      "format_version": 1,
+      "id": "11111111111111111111111111111111",
+      "phrasings": [
+        "Where did I get stuck?",
+        "What held me up?"
+      ],
+      "saved_at": "2026-12-15T10:00:00Z",
+      "saved_by": "person",
+      "steps": [
+        {
+          "method": "retired"
+        }
+      ],
+      "shape": "old"
+    },
+    "actions": [
+      {
+        "input": {
+          "format_version": 1,
+          "id": "22222222222222222222222222222222",
+          "phrasings": [
+            " WHAT held me UP! "
+          ],
+          "saved_at": "z",
+          "saved_by": "person"
+        },
+        "saved": {
+          "format_version": 1,
+          "id": "11111111111111111111111111111111",
+          "phrasings": [
+            "Where did I get stuck?",
+            "What held me up?"
+          ],
+          "saved_at": "2026-12-15T10:00:00Z",
+          "saved_by": "person"
+        },
+        "listed": [
+          {
+            "format_version": 1,
+            "id": "11111111111111111111111111111111",
+            "phrasings": [
+              "Where did I get stuck?",
+              "What held me up?"
+            ],
+            "saved_at": "2026-12-15T10:00:00Z",
+            "saved_by": "person"
+          }
+        ]
+      },
+      {
+        "input": {
+          "format_version": 1,
+          "id": "33333333333333333333333333333333",
+          "phrasings": [
+            "Different?"
+          ],
+          "saved_at": "z",
+          "saved_by": "person"
+        },
+        "saved": {
+          "format_version": 1,
+          "id": "33333333333333333333333333333333",
+          "phrasings": [
+            "Different?"
+          ],
+          "saved_at": "z",
+          "saved_by": "person"
+        },
+        "listed": [
+          {
+            "format_version": 1,
+            "id": "33333333333333333333333333333333",
+            "phrasings": [
+              "Different?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "11111111111111111111111111111111",
+            "phrasings": [
+              "Where did I get stuck?",
+              "What held me up?"
+            ],
+            "saved_at": "2026-12-15T10:00:00Z",
+            "saved_by": "person"
+          }
+        ]
+      },
+      {
+        "input": {
+          "format_version": 1,
+          "id": "44444444444444444444444444444444",
+          "phrasings": [
+            "Different?",
+            "Another?"
+          ],
+          "saved_at": "z",
+          "saved_by": "person"
+        },
+        "saved": {
+          "format_version": 1,
+          "id": "44444444444444444444444444444444",
+          "phrasings": [
+            "Different?",
+            "Another?"
+          ],
+          "saved_at": "z",
+          "saved_by": "person"
+        },
+        "listed": [
+          {
+            "format_version": 1,
+            "id": "33333333333333333333333333333333",
+            "phrasings": [
+              "Different?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "44444444444444444444444444444444",
+            "phrasings": [
+              "Different?",
+              "Another?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "11111111111111111111111111111111",
+            "phrasings": [
+              "Where did I get stuck?",
+              "What held me up?"
+            ],
+            "saved_at": "2026-12-15T10:00:00Z",
+            "saved_by": "person"
+          }
+        ]
+      },
+      {
+        "input": {
+          "format_version": 1,
+          "id": "55555555555555555555555555555555",
+          "phrasings": [
+            "?! ."
+          ],
+          "saved_at": "a",
+          "saved_by": "person"
+        },
+        "saved": {
+          "format_version": 1,
+          "id": "55555555555555555555555555555555",
+          "phrasings": [
+            "?! ."
+          ],
+          "saved_at": "a",
+          "saved_by": "person"
+        },
+        "listed": [
+          {
+            "format_version": 1,
+            "id": "33333333333333333333333333333333",
+            "phrasings": [
+              "Different?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "44444444444444444444444444444444",
+            "phrasings": [
+              "Different?",
+              "Another?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "55555555555555555555555555555555",
+            "phrasings": [
+              "?! ."
+            ],
+            "saved_at": "a",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "11111111111111111111111111111111",
+            "phrasings": [
+              "Where did I get stuck?",
+              "What held me up?"
+            ],
+            "saved_at": "2026-12-15T10:00:00Z",
+            "saved_by": "person"
+          }
+        ]
+      },
+      {
+        "input": {
+          "format_version": 1,
+          "id": "66666666666666666666666666666666",
+          "phrasings": [
+            "!!!"
+          ],
+          "saved_at": "later",
+          "saved_by": "person"
+        },
+        "saved": {
+          "format_version": 1,
+          "id": "55555555555555555555555555555555",
+          "phrasings": [
+            "?! ."
+          ],
+          "saved_at": "a",
+          "saved_by": "person"
+        },
+        "listed": [
+          {
+            "format_version": 1,
+            "id": "33333333333333333333333333333333",
+            "phrasings": [
+              "Different?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "44444444444444444444444444444444",
+            "phrasings": [
+              "Different?",
+              "Another?"
+            ],
+            "saved_at": "z",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "55555555555555555555555555555555",
+            "phrasings": [
+              "?! ."
+            ],
+            "saved_at": "a",
+            "saved_by": "person"
+          },
+          {
+            "format_version": 1,
+            "id": "11111111111111111111111111111111",
+            "phrasings": [
+              "Where did I get stuck?",
+              "What held me up?"
+            ],
+            "saved_at": "2026-12-15T10:00:00Z",
+            "saved_by": "person"
+          }
+        ]
+      }
+    ],
+    "legacy_bytes": "{\"format_version\":1,\"id\":\"11111111111111111111111111111111\",\"phrasings\":[\"Where did I get stuck?\",\"What held me up?\"],\"saved_at\":\"2026-12-15T10:00:00Z\",\"saved_by\":\"person\",\"steps\":[{\"method\":\"retired\"}],\"shape\":\"old\"}"
+  }
+}

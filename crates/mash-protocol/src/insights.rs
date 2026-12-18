@@ -8,6 +8,7 @@
 pub mod document_sections;
 pub mod documents;
 mod query;
+pub mod questions;
 pub mod reflection;
 pub mod reports;
 pub use query::Query;
