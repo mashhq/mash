@@ -1,8 +1,16 @@
 //! Measured reflection counts; caller-owned history remains the authority.
+mod assemble;
+#[cfg(test)]
+mod assembly_tests;
+mod budgets;
+mod chats;
 mod labels;
 mod numbers;
+mod projects;
+mod shares;
 #[cfg(test)]
 mod tests;
+pub(super) use assemble::{Inputs, build};
 pub(super) use labels::repository_of;
 
 use super::{

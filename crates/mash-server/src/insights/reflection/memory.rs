@@ -5,7 +5,7 @@ mod cite;
 mod fingerprint;
 mod settled;
 #[cfg(test)]
-mod tests;
+pub(super) mod tests;
 
 use super::{Error, Result, Work, period::Resolved};
 pub(super) use bounds::{input_bytes, retained_bytes};

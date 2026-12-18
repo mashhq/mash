@@ -95,6 +95,7 @@ fn admit<'a>(history: &PeriodHistory<'_>, core: &Core<'_>, work: &Work<'a>) -> R
     let occupied = history
         .retained_bytes(work)?
         .checked_add(core.retained_bytes)
+        .and_then(|n| n.checked_add(size_of::<Core<'_>>()))
         .ok_or(Error::Budget)?;
     let remaining = Work {
         deadline: work.deadline,

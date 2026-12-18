@@ -5,7 +5,7 @@ use mash_protocol::insights::reflection::memory::{
 use serde::Deserialize;
 
 #[derive(Deserialize)]
-pub(super) struct Rows {
+pub(in super::super::super) struct Rows {
     records: Vec<Row>,
     links: Vec<Link>,
     reads: Option<Vec<Read>>,

@@ -55,7 +55,7 @@ impl Found<'_, '_> {
     }
 }
 
-pub(super) use bounds::input_bytes;
+pub(super) use bounds::{input_bytes, validate};
 pub(super) use candidates::candidates;
 pub(super) use scores::{pushback, standing};
 
