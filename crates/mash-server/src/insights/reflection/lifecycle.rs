@@ -82,7 +82,7 @@ impl Prose {
 }
 
 /// Reserve other live values before calling a component that admits its own.
-fn remaining<'a>(work: &Work<'a>, held: usize) -> store::Result<Work<'a>> {
+pub(super) fn remaining<'a>(work: &Work<'a>, held: usize) -> store::Result<Work<'a>> {
     work.check()?;
     Ok(Work {
         deadline: work.deadline,
@@ -94,7 +94,7 @@ fn remaining<'a>(work: &Work<'a>, held: usize) -> store::Result<Work<'a>> {
     })
 }
 
-fn nodes_bytes(nodes: Option<&Vec<String>>, work: &Work<'_>) -> store::Result<usize> {
+pub(super) fn nodes_bytes(nodes: Option<&Vec<String>>, work: &Work<'_>) -> store::Result<usize> {
     let mut size = super::context_size::Size::new(0, work)?;
     if let Some(nodes) = nodes {
         size.strings(nodes)?;

@@ -1,6 +1,7 @@
 //! Period identity and dialogue selected from already-authorized masked history.
 pub(super) mod checks;
 pub(super) mod context_size;
+mod execution;
 mod facts;
 mod footprint;
 mod friction;
@@ -13,6 +14,7 @@ mod memory;
 pub(super) mod period;
 mod reads;
 mod sample;
+mod selection;
 mod store;
 #[cfg(test)]
 mod tests;
