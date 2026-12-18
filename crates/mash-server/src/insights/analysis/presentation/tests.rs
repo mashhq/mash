@@ -32,7 +32,7 @@ fn fixture() -> AnalysisResult {
     goldens.cases.into_iter().next().unwrap().input
 }
 
-fn table_equal(actual: &ResultSet, expected: &ResultSet, name: &str) {
+pub(super) fn table_equal(actual: &ResultSet, expected: &ResultSet, name: &str) {
     assert_eq!(
         serde_json::to_value(&actual.columns).unwrap(),
         serde_json::to_value(&expected.columns).unwrap(),
@@ -145,7 +145,7 @@ fn insights_presentation_matches_actual_python_topic_tables_and_calendars() {
 }
 
 #[test]
-fn insights_presentation_refuses_missing_terms_phases_invalid_weights_and_large_counts() {
+fn insights_presentation_refuses_missing_terms_invalid_weights_and_large_counts() {
     let cancelled = AtomicBool::new(false);
     let work = control(&cancelled);
     let mut input = fixture();
@@ -170,10 +170,12 @@ fn insights_presentation_refuses_missing_terms_phases_invalid_weights_and_large_
     };
     provenance.request.timeline =
         Some(mash_protocol::insights::analysis::TimelineOptions::default());
-    assert!(matches!(
-        with_presentation(&input, None, &work),
-        Err(Error::PhasesPending)
-    ));
+    let presented = with_presentation(&input, None, &work).unwrap();
+    let AnalysisResult::Topics { phases, charts, .. } = presented else {
+        unreachable!()
+    };
+    assert!(phases.is_some());
+    assert!(charts.contains_key("phases"));
     let AnalysisResult::Topics {
         provenance,
         topic_weights,
