@@ -7,8 +7,8 @@ use mash_ingest::{
 };
 use source::{Outcome, Parsed, Planned, Scan, SourceState};
 use std::{collections::VecDeque, path::Path, sync::Arc, time::SystemTime};
-
 mod order;
+mod process;
 mod progress;
 mod source;
 
@@ -44,6 +44,7 @@ pub async fn run(
     options: IndexOptions,
     policy: Policy,
 ) -> Result<Summary, AppError> {
+    let connectors = crate::blocking(crate::connectors::manifest::bundled).await?;
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
@@ -55,75 +56,132 @@ pub async fn run(
     let recipe = recipe(&policy)?;
     let mut summary = Summary::default();
     for (provider, roots) in options.providers {
-        let scan = identity()?;
-        let scan_roots = roots.clone();
-        let authoritative = options.roots_are_authoritative;
-        let reach = options.reach.clone();
-        let discovered = crate::blocking(move || {
-            let mut discovered =
-                discovery::discover_history_files(provider, &scan_roots, authoritative)?;
-            // Of a store shared by several sessions, a pass of named sessions
-            // reads only those; it removes nothing, so the rest stay as they are.
-            discovered.sources.retain(|source| reach.reads(source));
-            let layout = discovery::source_layout(&discovered.sources);
-            let sources = order::recent_first(discovered.sources);
-            Ok((sources, discovered.complete, layout))
-        })
-        .await?;
-        let (sources, discovered_complete, layout) = discovered;
-        let prune_inbox_reports = provider == crate::provider::Provider::Custom
-            && discovered_complete
-            && !matches!(options.reach, discovery::Reach::Sessions(_));
-        let mut pass = Pass {
-            provider,
-            scan: Arc::new(Scan {
-                id: scan.clone(),
-                cutoff,
-                recipe: recipe.clone(),
-                policy: policy.clone(),
-                batched: speaks_protocol_2(config),
-            }),
-            complete: discovered_complete,
-            observed: Vec::new(),
-            inbox_reports: super::inbox::Reports::default(),
-            progress: progress::Sources::start(std::time::Instant::now(), sources.len() as u64),
+        let scan = Scan {
+            id: identity()?,
+            cutoff,
+            recipe: recipe.clone(),
+            policy: policy.clone(),
+            batched: speaks_protocol_2(config),
         };
-        queue = command(
-            queue,
-            Command::StartScan {
-                scan: scan.clone(),
-                provider,
-                authoritative,
-                cutoff_modified_ns: cutoff,
-                selection: options.reach.selection(),
-                interpretation_version: mash_ingest::certificate::interpretation_version(provider),
-            },
-        )
-        .await?;
-        queue = drain(config, queue).await?;
-        // Boxed: the pass's reading is the largest part of the indexing future.
-        queue = Box::pin(pass.read(config, queue, sources, &mut summary)).await?;
-        let Pass {
-            mut complete,
-            observed,
-            inbox_reports,
-            ..
-        } = pass;
-        if authoritative {
-            complete &= crate::blocking(move || {
-                Ok(discovery::verify_authoritative_discovery(provider, &roots, &layout).is_ok())
-            })
+        if let Some(connector) = connectors
+            .iter()
+            .find(|connector| connector.id == provider.as_str())
+        {
+            queue = Box::pin(process::run(
+                config,
+                queue,
+                connector,
+                process::PassConfig {
+                    roots,
+                    authoritative: options.roots_are_authoritative,
+                    reach: &options.reach,
+                    provider,
+                    scan,
+                },
+                &mut summary,
+            ))
             .await?;
+            continue;
         }
-        summary.incomplete_scans += u64::from(!complete);
-        if !observed.is_empty() {
-            queue = observe(queue, &scan, observed).await?;
-        }
-        queue = command(queue, Command::FinishScan { scan, complete }).await?;
-        queue = drain(config, queue).await?;
-        queue = inbox_reports.finish(queue, prune_inbox_reports).await?;
+        queue = Box::pin(run_legacy(
+            config,
+            queue,
+            process::PassConfig {
+                roots,
+                authoritative: options.roots_are_authoritative,
+                reach: &options.reach,
+                provider,
+                scan,
+            },
+            &mut summary,
+        ))
+        .await?;
     }
     completed(queue, summary).await
+}
+
+async fn run_legacy(
+    config: &SharedConfig,
+    mut queue: Queue,
+    pass: process::PassConfig<'_>,
+    summary: &mut Summary,
+) -> Result<Queue, AppError> {
+    let process::PassConfig {
+        roots,
+        authoritative,
+        reach,
+        provider,
+        scan,
+    } = pass;
+    let scan_id = scan.id.clone();
+    let cutoff = scan.cutoff;
+    let scan_roots = roots.clone();
+    let reach = reach.clone();
+    let selection = reach.selection();
+    let prune = !matches!(reach, discovery::Reach::Sessions(_));
+    let discovered = crate::blocking(move || {
+        let mut discovered =
+            discovery::discover_history_files(provider, &scan_roots, authoritative)?;
+        // Of a store shared by several sessions, a pass of named sessions
+        // reads only those; it removes nothing, so the rest stay as they are.
+        discovered.sources.retain(|source| reach.reads(source));
+        let layout = discovery::source_layout(&discovered.sources);
+        let sources = order::recent_first(discovered.sources);
+        Ok((sources, discovered.complete, layout))
+    })
+    .await?;
+    let (sources, discovered_complete, layout) = discovered;
+    let prune_inbox_reports =
+        provider == crate::provider::Provider::Custom && discovered_complete && prune;
+    let mut pass = Pass {
+        provider,
+        scan: Arc::new(scan),
+        complete: discovered_complete,
+        observed: Vec::new(),
+        inbox_reports: super::inbox::Reports::default(),
+        progress: progress::Sources::start(std::time::Instant::now(), sources.len() as u64),
+    };
+    queue = command(
+        queue,
+        Command::StartScan {
+            scan: scan_id.clone(),
+            provider,
+            authoritative,
+            cutoff_modified_ns: cutoff,
+            selection,
+            interpretation_version: mash_ingest::certificate::interpretation_version(provider),
+        },
+    )
+    .await?;
+    queue = drain(config, queue).await?;
+    // Boxed: the pass's reading is the largest part of the indexing future.
+    queue = Box::pin(pass.read(config, queue, sources, summary)).await?;
+    let Pass {
+        mut complete,
+        observed,
+        inbox_reports,
+        ..
+    } = pass;
+    if authoritative {
+        complete &= crate::blocking(move || {
+            Ok(discovery::verify_authoritative_discovery(provider, &roots, &layout).is_ok())
+        })
+        .await?;
+    }
+    summary.incomplete_scans += u64::from(!complete);
+    if !observed.is_empty() {
+        queue = observe(queue, &scan_id, observed).await?;
+    }
+    queue = command(
+        queue,
+        Command::FinishScan {
+            scan: scan_id,
+            complete,
+        },
+    )
+    .await?;
+    queue = drain(config, queue).await?;
+    inbox_reports.finish(queue, prune_inbox_reports).await
 }
 
 /// One agent's scan as it reads its sources.

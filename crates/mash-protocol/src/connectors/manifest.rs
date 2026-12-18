@@ -14,6 +14,7 @@ use std::{
 
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_CONNECTORS_PER_PACKAGE: usize = 32;
+const MAX_PACKAGES: usize = 128;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -47,6 +48,40 @@ impl Connector {
     ) -> Result<Process, AppError> {
         Process::start(&self.executable, &self.arguments, roots, authoritative).await
     }
+}
+
+/// Packages shipped beside the Mash executable are part of its verified
+/// install. A separate package installer can load its own verified roots.
+pub fn bundled() -> Result<Vec<Connector>, AppError> {
+    let exe = std::env::current_exe().map_err(AppError::io)?;
+    let root = exe
+        .parent()
+        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?
+        .join("connectors");
+    let directory = match fs::read_dir(root) {
+        Ok(directory) => directory,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(AppError::io(error)),
+    };
+    let mut ids = BTreeSet::new();
+    let mut connectors = Vec::new();
+    for (number, package) in directory.enumerate() {
+        if number == MAX_PACKAGES {
+            return Err(AppError::configuration("too many connector packages"));
+        }
+        let package = package.map_err(AppError::io)?;
+        if package.file_type().map_err(AppError::io)?.is_dir() {
+            for connector in load(&package.path())? {
+                if !ids.insert(connector.id.clone()) {
+                    return Err(AppError::configuration(
+                        "connector ID occurs in multiple packages",
+                    ));
+                }
+                connectors.push(connector);
+            }
+        }
+    }
+    Ok(connectors)
 }
 
 pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
