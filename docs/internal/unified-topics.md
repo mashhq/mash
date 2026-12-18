@@ -109,8 +109,9 @@ only: associate phrases with the dialogue topics evidenced by that chat's
 memberships, then propose better terms, names and descriptions against the
 current hierarchy revision. Ambiguous phrases remain unassigned refinement
 evidence. They do not change dialogue centroids, membership or parentage.
-Only changed canonical dialogue schedules the deterministic membership
-rebuild. A future annotation-influenced membership rule would require an
+Changed canonical dialogue or grouping/preparation/embedding recipes schedule
+the deterministic membership rebuild; annotation changes do not. A future
+annotation-influenced membership rule would require an
 explicit design and recipe change. An old annotation must not erase a
 keyless dialogue topic.
 Keep existing model opt-in, estimates, caps, cancellation and single-attempt
