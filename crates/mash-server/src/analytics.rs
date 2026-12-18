@@ -135,21 +135,35 @@ pub(super) async fn query(
     asking: Asking,
     Json(input): Json<analytics::Query>,
 ) -> Result<Json<analytics::ResultSet>, ApiError> {
+    query_data(&app, &identity, client.as_deref(), asking, &input)
+        .await
+        .map(Json)
+}
+
+/// Service-owned reflection queries use the same restricted reader, protocol
+/// fitting and usage accounting as a request to the analytical query route.
+pub(super) async fn query_data(
+    app: &App,
+    identity: &Identity,
+    client: Option<&super::window::Client>,
+    asking: Asking,
+    input: &analytics::Query,
+) -> Result<analytics::ResultSet, ApiError> {
     let read = analytics_read(
         Operation::AnalyticsQuery,
-        analytics::logged::query_parameters(&input),
+        analytics::logged::query_parameters(input),
     );
     let answer = app
         .store
         .history()
-        .analyze(&identity, &nodes(&app, &identity), &input)
+        .analyze(identity, &nodes(app, identity), input)
         .await
         .map(|mut result| {
-            super::window::fit_result(client.as_deref(), &mut result);
-            Json(result)
+            super::window::fit_result(client, &mut result);
+            result
         })
         .map_err(ApiError::from);
-    asking.answered(&app, &identity, read, &answer, |result| {
+    asking.answered(app, identity, read, &answer, |result| {
         (super::reads::count(result.rows.len()), Vec::new())
     });
     answer

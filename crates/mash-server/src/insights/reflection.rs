@@ -9,6 +9,7 @@ pub(super) mod history;
 mod lineage;
 mod memory;
 pub(super) mod period;
+mod reads;
 mod sample;
 #[cfg(test)]
 mod tests;

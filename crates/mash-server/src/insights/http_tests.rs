@@ -37,7 +37,7 @@ async fn probe(State(probe): State<Probe>, request: Request, next: Next) -> Resp
     next.run(Request::from_parts(parts, body)).await
 }
 
-fn app(runtime: Option<Runtime>) -> App {
+pub(in crate::insights) fn app(runtime: Option<Runtime>) -> App {
     let identity = Identity {
         group_id: "chart-fixture".into(),
         node_id: "machine".into(),
