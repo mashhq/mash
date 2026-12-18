@@ -11,6 +11,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 #[cfg(any(test, feature = "test-support"))]
 mod diagnostics;
+#[cfg(any(test, feature = "test-support"))]
+use diagnostics::{Stage, Timer};
 
 const METADATA: &str = "SELECT row_to_json(x) FROM(SELECT DISTINCT d.ancestor_id AS topic_id,d.level,d.parent_id,l.title,'Dialogue about '||l.title||'.' AS description
     FROM mash_query_topic_members d LEFT JOIN mash_query_topic_labels l ON l.topic_id=d.ancestor_id
@@ -98,15 +100,25 @@ impl HistoryStore {
             request.selection.as_ref(),
         )?;
         tokio::time::timeout(std::time::Duration::from_secs(30),async{
+            #[cfg(any(test, feature = "test-support"))]
+            let mut timing=Timer::new(false);
             let _permit=super::execution::CAPACITY.acquire().await.map_err(|_|AppError::internal("analytical service is closed"))?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::AdmissionWait);
             let mut session=self.analytics_session(&identity.group_id,request.nodes.as_deref().unwrap_or(allowed),30_000).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::SessionSetup);
             let connection=session.connection();
             let revision=provenance::revision(connection,&identity.group_id,&context).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::Provenance);
             let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT DISTINCT d.node_id AS node,d.source_id,d.chat_id,d.turn_id,d.message_ids,d.topic_id,d.vector,c.title,
                 (SELECT min(m.created_at_ms) FROM mash_query_selected_messages m WHERE(m.node_id,m.chat_id,m.turn_id)=(d.node_id,d.chat_id,d.turn_id) AND m.id=ANY(d.message_ids)) AS timestamp
                 FROM mash_query_dialogue_inputs d JOIN mash_query_candidate_chats c ON(c.source_id,c.id)=(d.source_id,d.chat_id)
                 ORDER BY d.source_id,d.chat_id,d.turn_id LIMIT 20001) x");
             let members:Vec<Json<MemberRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::MembersVectorsTimestamps);
             if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.title.len()+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
                 return Err(AppError::usage("selected topics exceed the complete-result limit; select fewer chats or a shorter period"));
             }
@@ -115,15 +127,25 @@ impl HistoryStore {
             // chat counts, neither of which belongs in this selected result.
             let sql=format!("{SCOPE} {METADATA}");
             let topics:Vec<Json<TopicRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::MetadataLabels);
             if topics.len()>5_000 { return Err(AppError::usage("selected topics exceed the 5000-topic map limit")); }
             // Generation and recipe are read through a scope-safe view in the
             // very same snapshot as the memberships, including an empty model.
             let (generation,recipe,canonical):(i64,Option<String>,Option<String>)=sqlx::query_as("SELECT coalesce(max(generation),0),max(recipe),max(canonical) FROM mash_analytics_v1.topic_state")
                 .fetch_one(&mut *connection).await.map_err(database)?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::Generation);
             let sql=format!("{SCOPE} SELECT count(DISTINCT(source_id,chat_id,turn_id)) FROM mash_query_selected_messages WHERE turn_id IS NOT NULL AND has_dialogue AND role IN('user','assistant') AND origin='person' AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR role='user')");
             let selected:i64=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_one(&mut *connection).await.map_err(database)?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::SelectedCount);
             session.finish().await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::SessionClose);
             let mut result=crate::blocking(move||assemble(&topics,members)).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::AssemblyInclusive);
             result.source_revision=revision.source_revision;
             result.sources=revision.sources;
             result.generation=generation;
@@ -132,15 +154,25 @@ impl HistoryStore {
             // Revalidate after the scoped read. A concurrent writer makes the
             // result stale rather than certifying an unrepeatable mixture.
             let actual=self.dialogue_topics_certificate(&identity.group_id,allowed,result.recipe.as_deref().unwrap_or("")).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::CanonicalCertificate);
             let stored=self.stored_dialogue_certificate(&identity.group_id).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::StoredCertificate);
             result.freshness=match canonical {None=>TopicFreshness::Missing,Some(canonical) if canonical==actual.canonical && generation==actual.generation && stored.as_ref().is_some_and(|stored|stored.sources==actual.sources && stored.recipe==actual.recipe)=>TopicFreshness::Current,Some(_)=>TopicFreshness::Stale};
             if serde_json::to_vec(&result).map_err(|_|AppError::internal("selected topics could not be encoded"))?.len()>16*1024*1024 {
                 return Err(AppError::usage("selected topic output exceeds 16 MiB; select fewer chats or a shorter period"));
             }
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::JsonBound);
             let actual=self.analytics_revision(identity,allowed,&super::RevisionQuery{nodes:request.nodes.clone()}).await?;
+            #[cfg(any(test, feature = "test-support"))]
+            timing.mark(Stage::FinalRevision);
             if actual.source_revision!=result.source_revision {
                 return Err(AppError::new(9,mash_model::ErrorKind::SourceChanged,"History changed while reading topics. Read topics again for current evidence.",false));
             }
+            #[cfg(any(test, feature = "test-support"))]
+            timing.finish();
             Ok(result)
         }).await.map_err(|_|AppError::usage("selected topic read exceeded its time limit"))?
     }
@@ -214,10 +246,14 @@ fn assemble(
     topics: &[Json<TopicRow>],
     members: Vec<Json<MemberRow>>,
 ) -> Result<SelectedDialogueTopics, AppError> {
+    #[cfg(any(test, feature = "test-support"))]
+    let mut timing = Timer::new(true);
     let parents: BTreeMap<&str, Option<&str>> = topics
         .iter()
         .map(|topic| (topic.topic_id.as_str(), topic.parent_id.as_deref()))
         .collect();
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::ParentMap);
     let mut vectors = BTreeMap::<String, Vec<f32>>::new();
     let mut chats = BTreeMap::<String, BTreeSet<(String, String)>>::new();
     let mut turns = BTreeMap::<String, u64>::new();
@@ -248,6 +284,8 @@ fn assemble(
             current = parents.get(id).copied().flatten();
         }
     }
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::CentroidAccumulation);
     let mut selected = Vec::new();
     for topic in topics {
         let Some(mut centroid) = vectors.remove(&topic.topic_id) else {
@@ -278,7 +316,14 @@ fn assemble(
             centroid,
         });
     }
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::CentroidNormalization);
     let members: Vec<_> = members.into_iter().map(|member| member.0.member).collect();
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        timing.mark(Stage::MemberMapping);
+        timing.finish();
+    }
     Ok(SelectedDialogueTopics {
         source_revision: String::new(),
         sources: Vec::new(),

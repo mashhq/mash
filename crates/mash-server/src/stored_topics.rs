@@ -12,6 +12,10 @@ use mash_protocol::insights::stored_topics::{
 
 #[cfg(all(test, feature = "test-support"))]
 pub(crate) mod tests;
+#[cfg(any(test, feature = "test-support"))]
+mod timing;
+#[cfg(any(test, feature = "test-support"))]
+use timing::{Scope, Stage, Timer};
 
 pub(super) async fn read(
     State(app): State<App>,
@@ -19,6 +23,8 @@ pub(super) async fn read(
     asking: Asking,
     query: Result<Json<stored_topics::Query>, JsonRejection>,
 ) -> Result<Json<stored_topics::Result>, ApiError> {
+    #[cfg(any(test, feature = "test-support"))]
+    let mut timing = Timer::new(Scope::Route);
     let query = crate::json(query)?;
     let mut read = Read::new(mash_history::history::usage::Operation::AnalyticsSource);
     let mut selection = query.selection.selection();
@@ -38,6 +44,8 @@ pub(super) async fn read(
         ))
     })
     .and_then(std::convert::identity);
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::AnswerInclusive);
     asking.answered(&app, &identity, read, &answer, |result| {
         let references = result
             .members
@@ -53,6 +61,11 @@ pub(super) async fn read(
             .collect();
         (Some(result.coverage.processed_turns), references)
     });
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        timing.mark(Stage::Usage);
+        timing.finish(); // Axum's final Json encoding happens after this return.
+    }
     answer.map(Json)
 }
 
@@ -61,10 +74,14 @@ async fn answer(
     identity: &Identity,
     query: stored_topics::Query,
 ) -> Result<stored_topics::Result, ApiError> {
+    #[cfg(any(test, feature = "test-support"))]
+    let mut timing = Timer::new(Scope::Answer);
     query.validate()?;
     // Include empty authorized sources, and keep actual live roster replacement
     // fenced until this bounded read has checked its canonical certificate.
     let _roster = app.nodes.publication.read().await;
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::RosterWait);
     let mut allowed = crate::analytics::nodes(app, identity);
     allowed.sort();
     allowed.dedup();
@@ -82,6 +99,8 @@ async fn answer(
             },
         )
         .await?;
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::StoreInclusive);
     let recipe = crate::topics::maintenance::recipe();
     // Unknown preparation or masking recipes cannot establish safe vectors or
     // terms. Keep the truthful certificate/coverage state, never expose them.
@@ -101,6 +120,8 @@ async fn answer(
         Ok(_) => Embeddings::Installed,
         Err(message) => Embeddings::Unavailable { message },
     };
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::Availability);
     let result = representation(
         selected,
         query.selection,
@@ -108,6 +129,8 @@ async fn answer(
         embeddings,
         app.store.responses(),
     )?;
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::RepresentationInclusive);
     #[cfg(test)]
     if let Some(pause) = &app.prepare_pause {
         pause.arrived.notify_one();
@@ -121,6 +144,11 @@ async fn answer(
         &result.source_revision,
     )
     .await?;
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        timing.mark(Stage::FinalRevision);
+        timing.finish();
+    }
     Ok(result)
 }
 
@@ -184,6 +212,8 @@ fn representation(
     embeddings: Embeddings,
     policy: mash_model::redaction::Policy,
 ) -> Result<stored_topics::Result, ApiError> {
+    #[cfg(any(test, feature = "test-support"))]
+    let mut timing = Timer::new(Scope::Representation);
     let classified_turns = selected
         .members
         .iter()
@@ -232,6 +262,8 @@ fn representation(
         },
         warnings,
     };
+    #[cfg(any(test, feature = "test-support"))]
+    timing.mark(Stage::MapMask);
     if serde_json::to_vec(&result)
         .map_err(|_| mash_model::AppError::internal("topic result could not be encoded"))?
         .len()
@@ -241,6 +273,11 @@ fn representation(
             "selected topics exceed the response limit; select fewer chats or a shorter period",
         )
         .into());
+    }
+    #[cfg(any(test, feature = "test-support"))]
+    {
+        timing.mark(Stage::JsonBound);
+        timing.finish();
     }
     Ok(result)
 }

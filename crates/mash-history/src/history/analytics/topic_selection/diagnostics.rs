@@ -1,5 +1,69 @@
 //! Explicit owner-only statistics diagnostic for disposable capacity fixtures.
 use super::{AppError, HistoryStore, Json, database};
+use std::time::Instant;
+
+#[derive(Debug, Clone, Copy)]
+pub(super) enum Stage {
+    AdmissionWait,
+    SessionSetup,
+    Provenance,
+    MembersVectorsTimestamps,
+    MetadataLabels,
+    Generation,
+    SelectedCount,
+    SessionClose,
+    AssemblyInclusive,
+    CanonicalCertificate,
+    StoredCertificate,
+    JsonBound,
+    FinalRevision,
+    ParentMap,
+    CentroidAccumulation,
+    CentroidNormalization,
+    MemberMapping,
+}
+
+pub(super) struct Timer {
+    started: Instant,
+    lap: Instant,
+    enabled: bool,
+    assembly: bool,
+}
+
+impl Timer {
+    pub(super) fn new(assembly: bool) -> Self {
+        let now = Instant::now();
+        Self {
+            started: now,
+            lap: now,
+            enabled: std::env::var("MASH_TOPIC_CAPACITY").as_deref() == Ok("bounded")
+                && std::env::var_os("MASH_TOPIC_SQL_ARTIFACT").is_some(),
+            assembly,
+        }
+    }
+
+    pub(super) fn mark(&mut self, stage: Stage) {
+        if self.enabled {
+            eprintln!(
+                "topic_read_timing scope=history assembly={} stage={stage:?} elapsed_us={} inclusive={}",
+                self.assembly,
+                self.lap.elapsed().as_micros(),
+                matches!(stage, Stage::AssemblyInclusive)
+            );
+        }
+        self.lap = Instant::now();
+    }
+
+    pub(super) fn finish(&self) {
+        if self.enabled {
+            eprintln!(
+                "topic_read_timing scope=history assembly={} stage=Total elapsed_us={} inclusive=true",
+                self.assembly,
+                self.started.elapsed().as_micros()
+            );
+        }
+    }
+}
 
 const STATS: &str = "SELECT jsonb_build_object(
     'relations',(SELECT jsonb_agg(jsonb_build_object('table',relname,'rows',reltuples,'pages',relpages))

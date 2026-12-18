@@ -119,18 +119,23 @@ async fn read(
         .send()
         .await
         .unwrap();
-    println!(
-        "stored_topic_http protocol={protocol} status={} elapsed_ms={}",
-        response.status(),
-        started.elapsed().as_millis()
-    );
+    let status = response.status();
+    let headers_us = started.elapsed().as_micros();
+    let body = response.bytes().await.unwrap();
+    let body_us = started.elapsed().as_micros();
     assert_eq!(
-        response.status(),
+        status,
         reqwest::StatusCode::OK,
         "{}",
-        response.text().await.unwrap_or_default()
+        String::from_utf8_lossy(&body)
     );
-    response.json().await.unwrap()
+    let decoded = serde_json::from_slice(&body).unwrap();
+    println!(
+        "stored_topic_http protocol={protocol} status={status} headers_us={headers_us} body_complete_us={body_us} decoded_total_us={} bytes={}",
+        started.elapsed().as_micros(),
+        body.len()
+    );
+    decoded
 }
 
 #[tokio::test]

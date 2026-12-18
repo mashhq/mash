@@ -21,12 +21,39 @@ command -v agent-test >/dev/null
 pg=mash-topic-capacity-pg-$BASHPID
 qd=mash-topic-capacity-qdrant-$BASHPID
 owned=()
+memory_peak() {
+    local container=$1 pid group value field
+    pid=$(docker inspect --format '{{.State.Pid}}' "$container") || return 1
+    [[ $pid =~ ^[1-9][0-9]*$ ]] || return 1
+    group=$(awk -F: '$1 == "0" {print $3}' "/proc/$pid/cgroup") || return 1
+    [[ $group == /* ]] || return 1
+    printf 'sampled_at=%s\n' "$(date -u +%FT%TZ)"
+    for field in memory.current memory.peak; do
+        value=$(cat "/sys/fs/cgroup$group/$field") || return 1
+        [[ $value =~ ^[0-9]+$ ]] || return 1
+        printf '%s=%s\n' "$field" "$value"
+    done
+    value=$(cat "/sys/fs/cgroup$group/memory.events") || return 1
+    [[ -n $value ]] || return 1
+    printf '%s\n' "$value"
+}
 cleanup() {
+    local launcher_status=$? metrics_failed=0
+    trap - EXIT
     for container in "${owned[@]}"; do
+        # The kernel lifetime peak must be read while this OWN backend lives.
+        # Missing measurements are errors, never zero or an inferred success.
+        if ! memory_peak "$container" > "$artifact/$container-memory.txt"; then
+            printf 'Backend cgroup memory measurement failed: %s\n' "$container" >> "$artifact/measurement-errors.txt"
+            metrics_failed=1
+        fi
         docker inspect --format '{{json .State}}' "$container" >> "$artifact/container-terminal.jsonl" || true
         docker logs "$container" > "$artifact/$container.log" 2>&1 || true
         docker rm -f "$container" >/dev/null || true
     done
+    if [[ $launcher_status == 0 && $metrics_failed != 0 ]]; then launcher_status=70; fi
+    printf '%s\n' "$launcher_status" > "$artifact/launcher-exit.txt"
+    exit "$launcher_status"
 }
 trap cleanup EXIT
 mkdir -p "$artifact/postgres" "$artifact/qdrant"
@@ -71,11 +98,14 @@ git -C "$checkout" rev-parse HEAD > "$artifact/base.txt"
 git -C "$checkout" diff > "$artifact/change.patch"
 sha256sum "$checkout/crates/mash-history/src/history/analytics/"{scope.sql,topic_selection.rs} \
     "$checkout/crates/mash-history/src/history/analytics/topic_selection/"*.rs \
-    "$checkout/crates/mash-server/src/stored_topics/tests.rs" \
+    "$checkout/crates/mash-server/src/"{stored_topics.rs,stored_topics/timing.rs,stored_topics/tests.rs} \
     "$checkout/crates/mash-server/src/stored_topics/tests/"*.rs \
     "$checkout/crates/mash-server/src/stored_topics/tests/capacity/"*.rs \
     "${BASH_SOURCE[0]}" > "$artifact/source.sha256"
 tar -C "$checkout" -cf "$artifact/harness-source.tar" \
+    crates/mash-server/src/stored_topics.rs \
+    crates/mash-server/src/stored_topics/timing.rs \
+    crates/mash-server/src/stored_topics/tests.rs \
     crates/mash-server/src/stored_topics/tests/capacity.rs \
     crates/mash-server/src/stored_topics/tests/capacity \
     crates/mash-history/src/history/analytics/topic_selection.rs \
