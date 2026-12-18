@@ -3,6 +3,7 @@ pub(super) mod checks;
 pub(super) mod context_size;
 mod facts;
 mod footprint;
+mod friction;
 pub(super) mod history;
 mod lineage;
 mod memory;
