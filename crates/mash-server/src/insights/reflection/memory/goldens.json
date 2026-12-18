@@ -1,0 +1,5482 @@
+{
+  "python": "3.14.6",
+  "pydantic": "2.14.4",
+  "source_sha256": {
+    "/home/james/scratch/mash-worktrees/insights-reflection-memory/insights/src/mash/insights/reflection/memory.py": "34bba80a2238e7a50ab2258a7c5ea1022e143694c5b1cdc94c6f09af3c39795e",
+    "/home/james/scratch/mash-worktrees/insights-reflection-memory/crates/mash-server/src/insights/reflection/memory/oracles.py": "d8a90f3b6dc7d3ed78040da8046d82bdd9a969f028e4b184641a9f262864ecaf"
+  },
+  "project_names": [
+    {
+      "value": null,
+      "expected": null
+    },
+    {
+      "value": "",
+      "expected": null
+    },
+    {
+      "value": "/",
+      "expected": null
+    },
+    {
+      "value": "\\",
+      "expected": null
+    },
+    {
+      "value": ".git",
+      "expected": null
+    },
+    {
+      "value": "https://example/repo.git/",
+      "expected": "repo"
+    },
+    {
+      "value": "C:\\work\\Repo.git\\",
+      "expected": "Repo"
+    },
+    {
+      "value": "repo.GIT",
+      "expected": "repo.GIT"
+    },
+    {
+      "value": "🙂/café.git",
+      "expected": "café"
+    },
+    {
+      "value": "ssh://git@host/one.git.git",
+      "expected": "one.git"
+    }
+  ],
+  "cases": [
+    {
+      "name": "unknown_rows",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": null,
+      "expected": null,
+      "fingerprint": null,
+      "names": [],
+      "stands": [],
+      "ranks": []
+    },
+    {
+      "name": "known_empty_unknown_reads",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 0,
+        "standing": 0,
+        "settled": [],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "643d5437104296e21d906ecb15b2c96ad278f20cfc4af53b12bb6069bd853726",
+      "names": [],
+      "stands": [],
+      "ranks": []
+    },
+    {
+      "name": "known_empty_quiet_reads",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [],
+        "links": [],
+        "reads": []
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 0,
+        "standing": 0,
+        "settled": [],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": []
+      },
+      "fingerprint": "643d5437104296e21d906ecb15b2c96ad278f20cfc4af53b12bb6069bd853726",
+      "names": [],
+      "stands": [],
+      "ranks": []
+    },
+    {
+      "name": "original_settled",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from release.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from main.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1795010400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "tabs",
+            "revision": 1,
+            "kind": "preference",
+            "body": "Statement of tabs.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793887200000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "weekly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of weekly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795615200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "december",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of december.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796356800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy",
+            "target_id": "old-deploy",
+            "linked_at": 1795010400000
+          }
+        ],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 3,
+        "standing": 3,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "rounding",
+              "kind": "decision",
+              "statement": "Statement of rounding.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": null,
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "tabs",
+              "kind": "preference",
+              "statement": "Statement of tabs.",
+              "truncated": false,
+              "project": null,
+              "agent": "claude-code",
+              "saved_at": "2026-11-05T09:00:00-05:00",
+              "evidence": null
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-deploy",
+              "kind": "decision",
+              "statement": "Deploy from release.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-deploy",
+              "kind": "decision",
+              "statement": "Deploy from main.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-18T09:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-18T09:00:00-05:00"
+          }
+        ],
+        "changes": 1,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "weekly",
+              "kind": "decision",
+              "statement": "Statement of weekly.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-25T09:00:00-05:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": null
+      },
+      "fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a",
+      "names": [
+        [
+          "s-laptop",
+          "december"
+        ],
+        [
+          "s-laptop",
+          "new-deploy"
+        ],
+        [
+          "s-laptop",
+          "old-deploy"
+        ],
+        [
+          "s-laptop",
+          "rounding"
+        ],
+        [
+          "s-laptop",
+          "tabs"
+        ],
+        [
+          "s-laptop",
+          "weekly"
+        ]
+      ],
+      "stands": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "ranks": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "original_ranked_reads",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "pnpm",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of pnpm.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": [
+              "codex",
+              "claude-code",
+              "codex"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "plan",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of plan.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 14,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "tokens",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of tokens.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": null
+            },
+            "asked": 9,
+            "agents": [
+              "codex-mcp-client"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "deploys",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of deploys.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 3,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "alpha",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of alpha.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": []
+          }
+        ]
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "rounding",
+              "kind": "decision",
+              "statement": "Statement of rounding.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "plan",
+              "kind": "decision",
+              "statement": "Statement of plan.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 14,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "tokens",
+              "kind": "decision",
+              "statement": "Statement of tokens.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": null
+            },
+            "asked": 9,
+            "agents": [
+              "codex-mcp-client"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "alpha",
+              "kind": "decision",
+              "statement": "Statement of alpha.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": []
+          }
+        ]
+      },
+      "fingerprint": "d9037c0c344d92e14c15cb016df3148a4fc3ae5e75b925aa1923ec68db426dd7",
+      "names": [
+        [
+          "s-laptop",
+          "rounding"
+        ]
+      ],
+      "stands": [
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "reads_do_not_change_revision",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from release.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from main.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1795010400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "tabs",
+            "revision": 1,
+            "kind": "preference",
+            "body": "Statement of tabs.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793887200000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "weekly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of weekly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795615200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "december",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of december.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796356800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy",
+            "target_id": "old-deploy",
+            "linked_at": 1795010400000
+          }
+        ],
+        "reads": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "pnpm",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of pnpm.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": [
+              "codex",
+              "claude-code",
+              "codex"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "plan",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of plan.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 14,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "tokens",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of tokens.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": null
+            },
+            "asked": 9,
+            "agents": [
+              "codex-mcp-client"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "deploys",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of deploys.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 3,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "alpha",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of alpha.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": []
+          }
+        ]
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 3,
+        "standing": 3,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "rounding",
+              "kind": "decision",
+              "statement": "Statement of rounding.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": null,
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "tabs",
+              "kind": "preference",
+              "statement": "Statement of tabs.",
+              "truncated": false,
+              "project": null,
+              "agent": "claude-code",
+              "saved_at": "2026-11-05T09:00:00-05:00",
+              "evidence": null
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-deploy",
+              "kind": "decision",
+              "statement": "Deploy from release.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-deploy",
+              "kind": "decision",
+              "statement": "Deploy from main.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-18T09:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-18T09:00:00-05:00"
+          }
+        ],
+        "changes": 1,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "weekly",
+              "kind": "decision",
+              "statement": "Statement of weekly.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-25T09:00:00-05:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "plan",
+              "kind": "decision",
+              "statement": "Statement of plan.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 14,
+            "agents": [
+              "claude-code"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "tokens",
+              "kind": "decision",
+              "statement": "Statement of tokens.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": null
+            },
+            "asked": 9,
+            "agents": [
+              "codex-mcp-client"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "alpha",
+              "kind": "decision",
+              "statement": "Statement of alpha.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": []
+          }
+        ]
+      },
+      "fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a",
+      "names": [
+        [
+          "s-laptop",
+          "december"
+        ],
+        [
+          "s-laptop",
+          "new-deploy"
+        ],
+        [
+          "s-laptop",
+          "old-deploy"
+        ],
+        [
+          "s-laptop",
+          "rounding"
+        ],
+        [
+          "s-laptop",
+          "tabs"
+        ],
+        [
+          "s-laptop",
+          "weekly"
+        ]
+      ],
+      "stands": [
+        false,
+        true,
+        true,
+        true,
+        false,
+        true
+      ],
+      "ranks": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "candidate_and_active_stand",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "retries",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of retries.",
+            "state": "accepted",
+            "review": "candidate",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "briefly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of briefly.",
+            "state": "active",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 2,
+        "standing": 2,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "briefly",
+              "kind": "decision",
+              "statement": "Statement of briefly.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "e5adcc791c65977075f819298aa0b1725a65a569d72b5d2c3494f81ccc627078",
+      "names": [
+        [
+          "s-laptop",
+          "briefly"
+        ],
+        [
+          "s-laptop",
+          "retries"
+        ]
+      ],
+      "stands": [
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "review_changes_state_and_revision",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "retries",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of retries.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "briefly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of briefly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": 1795183200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 2,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "retries",
+              "kind": "decision",
+              "statement": "Statement of retries.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "briefly",
+              "kind": "decision",
+              "statement": "Statement of briefly.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-20T09:00:00-05:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": null
+      },
+      "fingerprint": "b19b54aa87ccf578df285f1e823846b66a6cb8071e190227dd440266907d19cb",
+      "names": [
+        [
+          "s-laptop",
+          "briefly"
+        ],
+        [
+          "s-laptop",
+          "retries"
+        ]
+      ],
+      "stands": [
+        true,
+        false
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "unicode_codepoint_truncation",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "unicode",
+            "revision": 1,
+            "kind": "decision",
+            "body": "🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é",
+            "state": "accepted",
+            "review": "established",
+            "project": "C:\\work\\mash.git\\",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "mash",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "unicode",
+              "kind": "decision",
+              "statement": "🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é🙂界é",
+              "truncated": true,
+              "project": "mash",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é\n🙂é"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "42858c4bf65636d7ba8f0c4e6a42b80e35f9b54521a94ebae10d795eb8809a39",
+      "names": [
+        [
+          "s-laptop",
+          "unicode"
+        ]
+      ],
+      "stands": [
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "standing_then_evidence_then_earliest",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "withdrawn-first",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of withdrawn-first.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793505600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "standing-no-cite",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of standing-no-cite.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793595600000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "standing-cite",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of standing-cite.",
+            "state": "stale",
+            "review": "candidate",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793682000000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "later-cite",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of later-cite.",
+            "state": null,
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793768400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "superseded",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of superseded.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793854800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 5,
+        "standing": 3,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 5,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "standing-cite",
+              "kind": "decision",
+              "statement": "Statement of standing-cite.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "52a888fc5bf0dd090f4c7123fe0f2f0c8efbd2b53523fa276c2350f424d9b611",
+      "names": [
+        [
+          "s-laptop",
+          "later-cite"
+        ],
+        [
+          "s-laptop",
+          "standing-cite"
+        ],
+        [
+          "s-laptop",
+          "standing-no-cite"
+        ],
+        [
+          "s-laptop",
+          "superseded"
+        ],
+        [
+          "s-laptop",
+          "withdrawn-first"
+        ]
+      ],
+      "stands": [
+        false,
+        true,
+        true,
+        true,
+        false
+      ],
+      "ranks": [
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "project_key_disambiguation_and_empty_values",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p1",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p1.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://one/repo.git",
+            "project_key": "one",
+            "project_name": "Same",
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p2",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p2.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://two/repo.git",
+            "project_key": "two",
+            "project_name": "Same",
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "global",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of global.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": "Same",
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "empty-key",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of empty-key.",
+            "state": "accepted",
+            "review": "established",
+            "project": "",
+            "project_key": "",
+            "project_name": "",
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "last-label",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of last-label.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://one/repo.git",
+            "project_key": "one",
+            "project_name": "Same",
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 5,
+        "standing": 5,
+        "settled": [
+          {
+            "name": "Same (one)",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "last-label",
+              "kind": "decision",
+              "statement": "Statement of last-label.",
+              "truncated": false,
+              "project": "Same",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": null,
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "empty-key",
+              "kind": "decision",
+              "statement": "Statement of empty-key.",
+              "truncated": false,
+              "project": null,
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "Same (two)",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p2",
+              "kind": "decision",
+              "statement": "Statement of p2.",
+              "truncated": false,
+              "project": "Same",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "Same (None)",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "global",
+              "kind": "decision",
+              "statement": "Statement of global.",
+              "truncated": false,
+              "project": "Same",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "520da60a892fe39ce8a1d282007431671d1048b9c0bb2f899a1eca61261f9ae2",
+      "names": [
+        [
+          "s-laptop",
+          "empty-key"
+        ],
+        [
+          "s-laptop",
+          "global"
+        ],
+        [
+          "s-laptop",
+          "last-label"
+        ],
+        [
+          "s-laptop",
+          "p1"
+        ],
+        [
+          "s-laptop",
+          "p2"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true,
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "source_qualified_links_and_withdrawn_target",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794114000000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-other",
+            "node": "laptop",
+            "id": "old",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Other source",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "withdrawn",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of withdrawn.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1794286800000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old",
+            "linked_at": 1794114000000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "missing",
+            "linked_at": 1794200400000
+          },
+          {
+            "source_id": "s-other",
+            "record_id": "new",
+            "target_id": "old",
+            "linked_at": 1794200400000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "withdrawn",
+            "linked_at": 1794286800000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old",
+            "linked_at": 1793505599999
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old",
+            "linked_at": 1796101200000
+          }
+        ],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-08T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "withdrawn",
+              "kind": "decision",
+              "statement": "Statement of withdrawn.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-08T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-10T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old",
+              "kind": "decision",
+              "statement": "Statement of old.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-08T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-08T00:00:00-05:00"
+          }
+        ],
+        "changes": 2,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "withdrawn",
+              "kind": "decision",
+              "statement": "Statement of withdrawn.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-10T00:00:00-05:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": null
+      },
+      "fingerprint": "a065dafbaf469ba1067db80447d8813a532998b7ca70411dc8fe774a06401824",
+      "names": [
+        [
+          "s-laptop",
+          "new"
+        ],
+        [
+          "s-laptop",
+          "old"
+        ],
+        [
+          "s-laptop",
+          "withdrawn"
+        ],
+        [
+          "s-other",
+          "old"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true,
+        false
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "link_ties_and_duplicates_stay_stable",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-a",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-a.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-b",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-b.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old-b",
+            "linked_at": 1794286800000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old-a",
+            "linked_at": 1794286800000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "old-b",
+            "linked_at": 1794286800000
+          }
+        ],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-b",
+              "kind": "decision",
+              "statement": "Statement of old-b.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-10T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-a",
+              "kind": "decision",
+              "statement": "Statement of old-a.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-10T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-b",
+              "kind": "decision",
+              "statement": "Statement of old-b.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-10T00:00:00-05:00"
+          }
+        ],
+        "changes": 3,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "5270e4c5f21d79bc9b2a01d581b47d5c83e4d717578fad39d11e9e3e1537b95e",
+      "names": [
+        [
+          "s-laptop",
+          "new"
+        ],
+        [
+          "s-laptop",
+          "old-a"
+        ],
+        [
+          "s-laptop",
+          "old-b"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "last_lookup_does_not_deduplicate_saved",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "same",
+            "revision": 1,
+            "kind": "decision",
+            "body": "First",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "same",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Last",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new",
+            "target_id": "same",
+            "linked_at": 1794286800000
+          }
+        ],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 3,
+        "standing": 3,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 3,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "same",
+              "kind": "decision",
+              "statement": "Last",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new",
+              "kind": "decision",
+              "statement": "Statement of new.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-10T00:00:00-05:00"
+          }
+        ],
+        "changes": 1,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "0e2c480fb3633f5490cb2b48cbe77a404bc847127d502f76eae02d0c4453f670",
+      "names": [
+        [
+          "s-laptop",
+          "new"
+        ],
+        [
+          "s-laptop",
+          "same"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "inclusive_start_exclusive_end",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "before",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of before.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793505599999,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "start",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of start.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793505600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "last",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of last.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796101199999,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "end",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of end.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796101200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-start",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-start.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1793505600000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-end",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-end.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1796101200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 2,
+        "standing": 2,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "start",
+              "kind": "decision",
+              "statement": "Statement of start.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-01T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-start",
+              "kind": "decision",
+              "statement": "Statement of ended-start.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-01T00:00:00-04:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": null
+      },
+      "fingerprint": "a4ec719089a3d1a12df35ec53bd9438a2b69cc87c04d379870a323e0bbd4ad78",
+      "names": [
+        [
+          "s-laptop",
+          "before"
+        ],
+        [
+          "s-laptop",
+          "end"
+        ],
+        [
+          "s-laptop",
+          "ended-end"
+        ],
+        [
+          "s-laptop",
+          "ended-start"
+        ],
+        [
+          "s-laptop",
+          "last"
+        ],
+        [
+          "s-laptop",
+          "start"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true,
+        true,
+        false,
+        false
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "dst_local_second_precision",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "fall-before",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of fall-before.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793511000123,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "fall-after",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of fall-after.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793514600987,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 2,
+        "standing": 2,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "fall-before",
+              "kind": "decision",
+              "statement": "Statement of fall-before.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-01T01:30:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "cfaf895e7f2cffe10e756fa401696890f6e474402568b1da11f4ae8074f85d06",
+      "names": [
+        [
+          "s-laptop",
+          "fall-after"
+        ],
+        [
+          "s-laptop",
+          "fall-before"
+        ]
+      ],
+      "stands": [
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "display_caps_keep_full_totals",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p0",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p0.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-0.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p1",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p1.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-1.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p2",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p2.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-2.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p3",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p3.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-3.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p4",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p4.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-4.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p5",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p5.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-5.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p6",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p6.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-6.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p7",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p7.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-7.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p8",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p8.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-8.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "p9",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of p9.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://example/project-9.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-0",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-0.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-0",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-0.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794286800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-0",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-0.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795150800000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-1",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-1.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-1",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-1.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794373200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-1",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-1.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795237200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-2",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-2.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-2",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-2.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794459600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-2",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-2.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795323600000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-3",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-3.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-3",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-3.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794546000000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-3",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-3.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795410000000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-4",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-4.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-4",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-4.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794632400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-4",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-4.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795496400000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-5",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-5.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-5",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-5.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794718800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-5",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-5.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795582800000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-6",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of old-6.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-6",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of new-6.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1794805200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "ended-6",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of ended-6.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795669200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-0",
+            "target_id": "old-0",
+            "linked_at": 1794286800000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-1",
+            "target_id": "old-1",
+            "linked_at": 1794373200000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-2",
+            "target_id": "old-2",
+            "linked_at": 1794459600000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-3",
+            "target_id": "old-3",
+            "linked_at": 1794546000000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-4",
+            "target_id": "old-4",
+            "linked_at": 1794632400000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-5",
+            "target_id": "old-5",
+            "linked_at": 1794718800000
+          },
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-6",
+            "target_id": "old-6",
+            "linked_at": 1794805200000
+          }
+        ],
+        "reads": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read-0",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of read-0.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 1,
+            "agents": [
+              "z",
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read-1",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of read-1.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 2,
+            "agents": [
+              "z",
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read-2",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of read-2.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 3,
+            "agents": [
+              "z",
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read-3",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of read-3.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 4,
+            "agents": [
+              "z",
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read-4",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Statement of read-4.",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": [
+              "z",
+              "a",
+              "z"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 17,
+        "standing": 17,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 7,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-0",
+              "kind": "decision",
+              "statement": "Statement of new-0.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-10T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-0",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p0",
+              "kind": "decision",
+              "statement": "Statement of p0.",
+              "truncated": false,
+              "project": "project-0",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-1",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p1",
+              "kind": "decision",
+              "statement": "Statement of p1.",
+              "truncated": false,
+              "project": "project-1",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-2",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p2",
+              "kind": "decision",
+              "statement": "Statement of p2.",
+              "truncated": false,
+              "project": "project-2",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-3",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p3",
+              "kind": "decision",
+              "statement": "Statement of p3.",
+              "truncated": false,
+              "project": "project-3",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-4",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p4",
+              "kind": "decision",
+              "statement": "Statement of p4.",
+              "truncated": false,
+              "project": "project-4",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-5",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p5",
+              "kind": "decision",
+              "statement": "Statement of p5.",
+              "truncated": false,
+              "project": "project-5",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": "project-6",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "p6",
+              "kind": "decision",
+              "statement": "Statement of p6.",
+              "truncated": false,
+              "project": "project-6",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-6",
+              "kind": "decision",
+              "statement": "Statement of old-6.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-6",
+              "kind": "decision",
+              "statement": "Statement of new-6.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-16T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-16T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-5",
+              "kind": "decision",
+              "statement": "Statement of old-5.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-5",
+              "kind": "decision",
+              "statement": "Statement of new-5.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-15T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-15T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-4",
+              "kind": "decision",
+              "statement": "Statement of old-4.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-4",
+              "kind": "decision",
+              "statement": "Statement of new-4.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-14T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-14T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-3",
+              "kind": "decision",
+              "statement": "Statement of old-3.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-3",
+              "kind": "decision",
+              "statement": "Statement of new-3.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-13T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-13T00:00:00-05:00"
+          },
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-2",
+              "kind": "decision",
+              "statement": "Statement of old-2.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-2",
+              "kind": "decision",
+              "statement": "Statement of new-2.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-12T00:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-12T00:00:00-05:00"
+          }
+        ],
+        "changes": 7,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-6",
+              "kind": "decision",
+              "statement": "Statement of ended-6.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-26T00:00:00-05:00"
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-5",
+              "kind": "decision",
+              "statement": "Statement of ended-5.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-25T00:00:00-05:00"
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-4",
+              "kind": "decision",
+              "statement": "Statement of ended-4.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-24T00:00:00-05:00"
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-3",
+              "kind": "decision",
+              "statement": "Statement of ended-3.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-23T00:00:00-05:00"
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "ended-2",
+              "kind": "decision",
+              "statement": "Statement of ended-2.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-22T00:00:00-05:00"
+          }
+        ],
+        "endings": 7,
+        "leaned_on": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "read-4",
+              "kind": "decision",
+              "statement": "Statement of read-4.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 5,
+            "agents": [
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "read-3",
+              "kind": "decision",
+              "statement": "Statement of read-3.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 4,
+            "agents": [
+              "a",
+              "z"
+            ]
+          },
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "read-2",
+              "kind": "decision",
+              "statement": "Statement of read-2.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 3,
+            "agents": [
+              "a",
+              "z"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "9e8d84d710617526ade59ec9eb6bcaed39388a90c794b6397661ea6d134a9ad4",
+      "names": [
+        [
+          "s-laptop",
+          "ended-0"
+        ],
+        [
+          "s-laptop",
+          "ended-1"
+        ],
+        [
+          "s-laptop",
+          "ended-2"
+        ],
+        [
+          "s-laptop",
+          "ended-3"
+        ],
+        [
+          "s-laptop",
+          "ended-4"
+        ],
+        [
+          "s-laptop",
+          "ended-5"
+        ],
+        [
+          "s-laptop",
+          "ended-6"
+        ],
+        [
+          "s-laptop",
+          "new-0"
+        ],
+        [
+          "s-laptop",
+          "new-1"
+        ],
+        [
+          "s-laptop",
+          "new-2"
+        ],
+        [
+          "s-laptop",
+          "new-3"
+        ],
+        [
+          "s-laptop",
+          "new-4"
+        ],
+        [
+          "s-laptop",
+          "new-5"
+        ],
+        [
+          "s-laptop",
+          "new-6"
+        ],
+        [
+          "s-laptop",
+          "old-0"
+        ],
+        [
+          "s-laptop",
+          "old-1"
+        ],
+        [
+          "s-laptop",
+          "old-2"
+        ],
+        [
+          "s-laptop",
+          "old-3"
+        ],
+        [
+          "s-laptop",
+          "old-4"
+        ],
+        [
+          "s-laptop",
+          "old-5"
+        ],
+        [
+          "s-laptop",
+          "old-6"
+        ],
+        [
+          "s-laptop",
+          "p0"
+        ],
+        [
+          "s-laptop",
+          "p1"
+        ],
+        [
+          "s-laptop",
+          "p2"
+        ],
+        [
+          "s-laptop",
+          "p3"
+        ],
+        [
+          "s-laptop",
+          "p4"
+        ],
+        [
+          "s-laptop",
+          "p5"
+        ],
+        [
+          "s-laptop",
+          "p6"
+        ],
+        [
+          "s-laptop",
+          "p7"
+        ],
+        [
+          "s-laptop",
+          "p8"
+        ],
+        [
+          "s-laptop",
+          "p9"
+        ]
+      ],
+      "stands": [
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        true,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false,
+        false,
+        true,
+        false
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "unique_input_permutation_fingerprint",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "december",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of december.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1796356800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "weekly",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of weekly.",
+            "state": "withdrawn",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": 1795615200000,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "tabs",
+            "revision": 1,
+            "kind": "preference",
+            "body": "Statement of tabs.",
+            "state": "accepted",
+            "review": "established",
+            "project": null,
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793887200000,
+            "ended_at": null,
+            "evidence": null
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "rounding",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of rounding.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "new-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from main.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1795010400000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "old-deploy",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy from release.",
+            "state": "superseded",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793073600000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [
+          {
+            "source_id": "s-laptop",
+            "record_id": "new-deploy",
+            "target_id": "old-deploy",
+            "linked_at": 1795010400000
+          }
+        ],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 3,
+        "standing": 3,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "rounding",
+              "kind": "decision",
+              "statement": "Statement of rounding.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          },
+          {
+            "name": null,
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "tabs",
+              "kind": "preference",
+              "statement": "Statement of tabs.",
+              "truncated": false,
+              "project": null,
+              "agent": "claude-code",
+              "saved_at": "2026-11-05T09:00:00-05:00",
+              "evidence": null
+            }
+          }
+        ],
+        "changed_mind": [
+          {
+            "was": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "old-deploy",
+              "kind": "decision",
+              "statement": "Deploy from release.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "now": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "new-deploy",
+              "kind": "decision",
+              "statement": "Deploy from main.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-18T09:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "changed_at": "2026-11-18T09:00:00-05:00"
+          }
+        ],
+        "changes": 1,
+        "ended": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "weekly",
+              "kind": "decision",
+              "statement": "Statement of weekly.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "ended_at": "2026-11-25T09:00:00-05:00"
+          }
+        ],
+        "endings": 1,
+        "leaned_on": null
+      },
+      "fingerprint": "8357ec3a50d0dd6c012f663980079b224d513cc795f4a41be7af9b2191447d7a",
+      "names": [
+        [
+          "s-laptop",
+          "december"
+        ],
+        [
+          "s-laptop",
+          "new-deploy"
+        ],
+        [
+          "s-laptop",
+          "old-deploy"
+        ],
+        [
+          "s-laptop",
+          "rounding"
+        ],
+        [
+          "s-laptop",
+          "tabs"
+        ],
+        [
+          "s-laptop",
+          "weekly"
+        ]
+      ],
+      "stands": [
+        true,
+        false,
+        true,
+        true,
+        true,
+        false
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ],
+        [
+          false,
+          true
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ],
+        [
+          true,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "masked_input_remains_masked",
+      "period": {
+        "start": "2026-11-01T00:00:00-04:00",
+        "end": "2026-12-01T00:00:00-05:00",
+        "time_zone": "America/New_York"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "masked",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Deploy with [masked] token.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 1793743200000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "id": "read",
+              "revision": 1,
+              "kind": "decision",
+              "body": "Already [masked]",
+              "state": "accepted",
+              "review": "established",
+              "project": "https://github.com/acme/billing-api.git",
+              "project_key": null,
+              "project_name": null,
+              "agent": "claude-code",
+              "first_saved_at": 1793073600000,
+              "ended_at": null,
+              "evidence": {
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 2,
+            "agents": [
+              "codex"
+            ]
+          }
+        ]
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "masked",
+              "kind": "decision",
+              "statement": "Deploy with [masked] token.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-11-03T17:00:00-05:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": [
+          {
+            "record": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "read",
+              "kind": "decision",
+              "statement": "Already [masked]",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "2026-10-27T00:00:00-04:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            },
+            "asked": 2,
+            "agents": [
+              "codex"
+            ]
+          }
+        ]
+      },
+      "fingerprint": "9430c2ed0729959f470c36fed2386c74f37ae28d3dda099717a19d772ade93c0",
+      "names": [
+        [
+          "s-laptop",
+          "masked"
+        ]
+      ],
+      "stands": [
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "negative_epoch_millisecond",
+      "period": {
+        "start": "1969-12-31T23:59:59Z",
+        "end": "1970-01-01T00:00:01Z",
+        "time_zone": "UTC"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "negative",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of negative.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": -1,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          },
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "zero",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of zero.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": 0,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 2,
+        "standing": 2,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 2,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "negative",
+              "kind": "decision",
+              "statement": "Statement of negative.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "1969-12-31T23:59:59+00:00",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "9d486ab36286b14b253a3dd9888dc0dfb01904a96bb0785cdc4136200cd58162",
+      "names": [
+        [
+          "s-laptop",
+          "negative"
+        ],
+        [
+          "s-laptop",
+          "zero"
+        ]
+      ],
+      "stands": [
+        true,
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ],
+        [
+          false,
+          false
+        ]
+      ]
+    },
+    {
+      "name": "historical_offset_seconds",
+      "period": {
+        "start": "1899-12-31T00:00:00Z",
+        "end": "1900-01-02T00:00:00Z",
+        "time_zone": "Asia/Kolkata"
+      },
+      "rows": {
+        "records": [
+          {
+            "source_id": "s-laptop",
+            "node": "laptop",
+            "id": "historic",
+            "revision": 1,
+            "kind": "decision",
+            "body": "Statement of historic.",
+            "state": "accepted",
+            "review": "established",
+            "project": "https://github.com/acme/billing-api.git",
+            "project_key": null,
+            "project_name": null,
+            "agent": "claude-code",
+            "first_saved_at": -2208988800000,
+            "ended_at": null,
+            "evidence": {
+              "chat_id": "billing",
+              "message_id": "billing-m0",
+              "quote": "Round invoices half-even"
+            }
+          }
+        ],
+        "links": [],
+        "reads": null
+      },
+      "expected": {
+        "kind": "reflection_memory",
+        "saved": 1,
+        "standing": 1,
+        "settled": [
+          {
+            "name": "billing-api",
+            "records": 1,
+            "example": {
+              "source_id": "s-laptop",
+              "node": "laptop",
+              "record_id": "historic",
+              "kind": "decision",
+              "statement": "Statement of historic.",
+              "truncated": false,
+              "project": "billing-api",
+              "agent": "claude-code",
+              "saved_at": "1900-01-01T05:21:10+05:21:10",
+              "evidence": {
+                "source_id": "s-laptop",
+                "chat_id": "billing",
+                "message_id": "billing-m0",
+                "quote": "Round invoices half-even"
+              }
+            }
+          }
+        ],
+        "changed_mind": [],
+        "changes": 0,
+        "ended": [],
+        "endings": 0,
+        "leaned_on": null
+      },
+      "fingerprint": "8c36a3aecea52c0819835d5906cdf4b7600bc7741fad722e2518f62514eb4043",
+      "names": [
+        [
+          "s-laptop",
+          "historic"
+        ]
+      ],
+      "stands": [
+        true
+      ],
+      "ranks": [
+        [
+          false,
+          false
+        ]
+      ]
+    }
+  ]
+}
