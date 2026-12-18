@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 mod bounds;
 pub(super) mod documents;
 mod files;
+#[cfg(test)]
+pub(in crate::insights) mod service;
 mod shape;
 #[cfg(test)]
 mod tests;

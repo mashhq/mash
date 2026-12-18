@@ -212,3 +212,50 @@ fn chart_heap(value: &Chart, count: &mut Count<'_, '_>) -> Result<()> {
     }
     Ok(())
 }
+
+pub(super) fn options(value: &analysis::Options, work: &Work<'_>) -> Result<usize> {
+    let mut counter = Count {
+        bytes: size_of_val(value),
+        work,
+    };
+    options_heap(value, &mut counter)?;
+    Ok(counter.bytes)
+}
+
+pub(super) fn chart(value: &Chart, work: &Work<'_>) -> Result<usize> {
+    let mut counter = Count {
+        bytes: size_of_val(value),
+        work,
+    };
+    chart_heap(value, &mut counter)?;
+    Ok(counter.bytes)
+}
+
+pub(super) fn query(value: &mash_protocol::insights::Query, work: &Work<'_>) -> Result<usize> {
+    let mut count = Count {
+        bytes: size_of_val(value),
+        work,
+    };
+    count.text(&value.sql)?;
+    count.list(value.nodes.as_ref())?;
+    if let Some(scope) = &value.selection {
+        scope_heap(scope, &mut count)?;
+    }
+    if let Some(chart) = &value.chart {
+        chart_heap(chart, &mut count)?;
+    }
+    count.add(
+        value
+            .parameters
+            .len()
+            .saturating_add(1)
+            .saturating_mul(12 * size_of::<(String, Scalar)>() + 256),
+    )?;
+    for (name, value) in &value.parameters {
+        count.text(name)?;
+        if let Scalar::Text(text) = value {
+            count.text(text)?;
+        }
+    }
+    Ok(count.bytes)
+}

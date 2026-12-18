@@ -1,4 +1,5 @@
 //! Blocking bounded files, the existing private lock and synced replacements.
+pub(in crate::insights) mod legacy;
 use super::{Error, MAX_BYTES, MAX_REPORTS, Result, Saved, Store, Work, bounds, shape, topics};
 use mash_model::{file_lock::FileLock, platform};
 use serde::Serialize;
@@ -165,8 +166,7 @@ impl Store {
         )?;
         let raw = platform::durable::read(&path, MAX_BYTES)?;
         decode_admission(&raw, work)?;
-        let mut saved: Saved = serde_json::from_slice(&raw)
-            .map_err(|_| Error::InvalidReport("The saved report format is unsupported."))?;
+        let mut saved = legacy::saved(&raw, work)?;
         work.check()?;
         shape::saved(&saved, id, work)?;
         // Historical files may carry a result. Validate it, then drop it;
