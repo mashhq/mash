@@ -149,6 +149,7 @@ impl Service {
             mutation_capacity: 4,
             store: store.clone(),
             nodes: roster::Nodes::fixed(identities),
+            topic_changes: Arc::default(),
             live: None,
             joins: Arc::new(tokio::sync::Semaphore::new(4)),
             uploads: mutations.clone(),

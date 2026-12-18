@@ -69,6 +69,7 @@ struct App {
     store: Store,
     /// The tokens accepted now; reread while the server runs.
     nodes: roster::Nodes,
+    topic_changes: Arc<tokio::sync::Notify>,
     /// The added-machines file this server follows, when it has one.
     live: Option<Arc<roster::Live>>,
     joins: Arc<tokio::sync::Semaphore>,

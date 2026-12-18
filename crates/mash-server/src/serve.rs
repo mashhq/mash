@@ -115,6 +115,7 @@ async fn serve(
         mutation_capacity: config.max_concurrent_uploads,
         store,
         nodes: roster::Nodes::fixed(identities),
+        topic_changes: Arc::default(),
         live: Some(live.clone()),
         joins: Arc::new(tokio::sync::Semaphore::new(join::CONCURRENT)),
         uploads: Arc::new(tokio::sync::Semaphore::new(config.max_concurrent_uploads)),
@@ -144,6 +145,7 @@ async fn serve(
     let watch = roster::spawn_watch(app.clone(), live);
     // Background annotation, for the groups whose configuration opted in.
     let background = crate::annotations::background::spawn(app.clone());
+    let topic_maintenance = crate::topics::maintenance::spawn(app.clone());
     let stopping = app.store.clone();
     let served = axum::serve(listener, router(app))
         .with_graceful_shutdown(async move {
@@ -157,6 +159,7 @@ async fn serve(
         .await
         .map_err(|_| AppError::internal("HTTP server failed"));
     watch.abort();
+    topic_maintenance.abort();
     if let Some(background) = background {
         background.abort();
     }

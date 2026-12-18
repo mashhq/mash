@@ -15,7 +15,7 @@ impl Store {
         annotation: Option<&Annotation>,
     ) -> Result<(Vec<ChatTopic>, Vec<ChatSubject>), AppError> {
         if annotation.is_none_or(|annotation| annotation.state != State::Current) {
-            return Ok((Vec::new(), Vec::new()));
+            return Ok((self.chat_topics(group, input).await?, Vec::new()));
         }
         Ok((
             self.chat_topics(group, input).await?,

@@ -1,0 +1,209 @@
+//! One selected read of stored topics; never a second fitted model.
+use super::{SCOPE, Source, SourceQuery, provenance, source};
+use crate::{
+    AppError,
+    history::{HistoryStore, database},
+    shared::server::Identity,
+};
+use serde::{Deserialize, Serialize};
+use sqlx::{AssertSqlSafe, types::Json};
+use std::collections::{BTreeMap, BTreeSet};
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, Serialize, schemars::JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum TopicFreshness {
+    Current,
+    Stale,
+    Missing,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct SelectedDialogueMember {
+    pub node: String,
+    pub source_id: String,
+    pub chat_id: String,
+    pub turn_id: String,
+    pub message_ids: Vec<String>,
+    pub topic_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct SelectedDialogueTopic {
+    pub id: String,
+    pub level: u32,
+    pub parent_id: Option<String>,
+    pub title: Option<String>,
+    pub description: Option<String>,
+    pub chats: u64,
+    pub turns: u64,
+    pub centroid: Vec<f32>,
+}
+
+#[derive(Debug, Clone, Deserialize, Serialize, schemars::JsonSchema)]
+pub struct SelectedDialogueTopics {
+    pub source_revision: String,
+    pub sources: Vec<Source>,
+    pub generation: i64,
+    pub recipe: Option<String>,
+    pub freshness: TopicFreshness,
+    pub topics: Vec<SelectedDialogueTopic>,
+    pub members: Vec<SelectedDialogueMember>,
+    pub processed_turns: u64,
+    pub selected_turns: u64,
+}
+
+#[derive(Deserialize)]
+struct MemberRow {
+    #[serde(flatten)]
+    member: SelectedDialogueMember,
+    vector: Vec<f32>,
+}
+
+#[derive(Deserialize)]
+struct TopicRow {
+    topic_id: String,
+    level: u32,
+    parent_id: Option<String>,
+    title: Option<String>,
+    description: Option<String>,
+}
+
+impl HistoryStore {
+    /// Membership and names are intersected inside the restricted transaction.
+    /// Global stored vectors are never returned or used to position a scope.
+    pub async fn selected_dialogue_topics(
+        &self,
+        identity: &Identity,
+        allowed: &[String],
+        request: &SourceQuery,
+    ) -> Result<SelectedDialogueTopics, AppError> {
+        if let Some(selection) = &request.selection {
+            selection.validate()?;
+        }
+        let context = source::context(
+            allowed,
+            request.nodes.as_deref(),
+            request.selection.as_ref(),
+        )?;
+        tokio::time::timeout(std::time::Duration::from_secs(30),async{
+            let _permit=super::execution::CAPACITY.acquire().await.map_err(|_|AppError::internal("analytical service is closed"))?;
+            let mut session=self.analytics_session(&identity.group_id,request.nodes.as_deref().unwrap_or(allowed),30_000).await?;
+            let connection=session.connection();
+            let revision=provenance::revision(connection,&identity.group_id,&context).await?;
+            let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT DISTINCT node_id AS node,source_id,chat_id,turn_id,message_ids,topic_id,vector
+                FROM mash_query_dialogue_inputs ORDER BY source_id,chat_id,turn_id LIMIT 20001) x");
+            let members:Vec<Json<MemberRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            if members.len()>20_000 || members.iter().map(|member|member.vector.len()*4+member.member.message_ids.iter().map(String::len).sum::<usize>()).sum::<usize>()>64*1024*1024 {
+                return Err(AppError::usage("selected topics exceed the complete-result limit; select fewer chats or a shorter period"));
+            }
+            let sql=format!("{SCOPE} SELECT row_to_json(x) FROM(SELECT topic_id,level,parent_id,title,description FROM mash_query_data_topics ORDER BY level,topic_id LIMIT 5001) x");
+            let topics:Vec<Json<TopicRow>>=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_all(&mut *connection).await.map_err(database)?;
+            if topics.len()>5_000 { return Err(AppError::usage("selected topics exceed the 5000-topic map limit")); }
+            // Generation and recipe are read through a scope-safe view in the
+            // very same snapshot as the memberships, including an empty model.
+            let (generation,recipe,canonical):(i64,Option<String>,Option<String>)=sqlx::query_as("SELECT coalesce(max(generation),0),max(recipe),max(canonical) FROM mash_analytics_v1.topic_state")
+                .fetch_one(&mut *connection).await.map_err(database)?;
+            let sql=format!("{SCOPE} SELECT count(DISTINCT(source_id,chat_id,turn_id)) FROM mash_query_selected_messages WHERE turn_id IS NOT NULL AND has_dialogue AND role IN('user','assistant') AND origin='person' AND ($2->'selection'->>'text' IS DISTINCT FROM 'user' OR role='user')");
+            let selected:i64=sqlx::query_scalar(AssertSqlSafe(sql)).bind(&identity.group_id).bind(Json(&context)).fetch_one(&mut *connection).await.map_err(database)?;
+            session.finish().await?;
+            let mut result=crate::blocking(move||assemble(&topics,members)).await?;
+            result.source_revision=revision.source_revision;
+            result.sources=revision.sources;
+            result.generation=generation;
+            result.recipe=recipe;
+            result.selected_turns=u64::try_from(selected).map_err(|_|AppError::database_data("negative turn count"))?;
+            // Revalidate after the scoped read. A concurrent writer makes the
+            // result stale rather than certifying an unrepeatable mixture.
+            let actual=self.dialogue_topics_certificate(&identity.group_id,allowed,result.recipe.as_deref().unwrap_or("")).await?;
+            let stored=self.stored_dialogue_certificate(&identity.group_id).await?;
+            result.freshness=match canonical {None=>TopicFreshness::Missing,Some(canonical) if canonical==actual.canonical && generation==actual.generation && stored.as_ref().is_some_and(|stored|stored.sources==actual.sources && stored.recipe==actual.recipe)=>TopicFreshness::Current,Some(_)=>TopicFreshness::Stale};
+            if serde_json::to_vec(&result).map_err(|_|AppError::internal("selected topics could not be encoded"))?.len()>16*1024*1024 {
+                return Err(AppError::usage("selected topic output exceeds 16 MiB; select fewer chats or a shorter period"));
+            }
+            Ok(result)
+        }).await.map_err(|_|AppError::usage("selected topic read exceeded its time limit"))?
+    }
+}
+
+fn assemble(
+    topics: &[Json<TopicRow>],
+    members: Vec<Json<MemberRow>>,
+) -> Result<SelectedDialogueTopics, AppError> {
+    let parents: BTreeMap<&str, Option<&str>> = topics
+        .iter()
+        .map(|topic| (topic.topic_id.as_str(), topic.parent_id.as_deref()))
+        .collect();
+    let mut vectors = BTreeMap::<String, Vec<f32>>::new();
+    let mut chats = BTreeMap::<String, BTreeSet<(String, String)>>::new();
+    let mut turns = BTreeMap::<String, u64>::new();
+    for member in &members {
+        let mut current = member.member.topic_id.as_deref();
+        for _ in 0..3 {
+            let Some(id) = current else {
+                break;
+            };
+            let sum = vectors
+                .entry(id.into())
+                .or_insert_with(|| vec![0.0; member.vector.len()]);
+            if sum.len() != member.vector.len()
+                || member.vector.iter().any(|value| !value.is_finite())
+            {
+                return Err(AppError::database_data(
+                    "stored topic vectors are incompatible",
+                ));
+            }
+            for (sum, value) in sum.iter_mut().zip(&member.vector) {
+                *sum += value;
+            }
+            chats.entry(id.into()).or_default().insert((
+                member.member.source_id.clone(),
+                member.member.chat_id.clone(),
+            ));
+            *turns.entry(id.into()).or_default() += 1;
+            current = parents.get(id).copied().flatten();
+        }
+    }
+    let mut selected = Vec::new();
+    for topic in topics {
+        let Some(mut centroid) = vectors.remove(&topic.topic_id) else {
+            continue;
+        };
+        let norm = centroid
+            .iter()
+            .map(|value| value * value)
+            .sum::<f32>()
+            .sqrt();
+        if !norm.is_finite() || norm <= f32::EPSILON {
+            return Err(AppError::database_data(
+                "selected topic centroid is undefined",
+            ));
+        }
+        for value in &mut centroid {
+            *value /= norm;
+        }
+        selected.push(SelectedDialogueTopic {
+            id: topic.topic_id.clone(),
+            level: topic.level,
+            parent_id: topic.parent_id.clone(),
+            title: topic.title.clone(),
+            description: topic.description.clone(),
+            chats: u64::try_from(chats.get(&topic.topic_id).map_or(0, BTreeSet::len))
+                .map_err(|_| AppError::internal("topic chat count overflow"))?,
+            turns: turns[&topic.topic_id],
+            centroid,
+        });
+    }
+    let members: Vec<_> = members.into_iter().map(|member| member.0.member).collect();
+    Ok(SelectedDialogueTopics {
+        source_revision: String::new(),
+        sources: Vec::new(),
+        generation: 0,
+        recipe: None,
+        freshness: TopicFreshness::Missing,
+        processed_turns: u64::try_from(members.len())
+            .map_err(|_| AppError::internal("topic member count overflow"))?,
+        selected_turns: 0,
+        topics: selected,
+        members,
+    })
+}

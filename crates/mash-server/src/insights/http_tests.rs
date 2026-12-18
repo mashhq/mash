@@ -45,6 +45,7 @@ pub(in crate::insights) fn app(runtime: Option<Runtime>) -> App {
         dimensions: 384,
     };
     App {
+        topic_changes: Arc::default(),
         prepare_pause: None,
         deployment: crate::deployment::Gate::default(),
         activity: crate::shared::activity::Registry::default(),

@@ -46,8 +46,9 @@ pub use statements::{Statement, TopStatements, top_statements};
 mod tool_activity;
 mod topics;
 pub use topics::{
-    HierarchyRow, NewPhrase, PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicName, TopicRow,
-    chat_key,
+    DIALOGUE_GROUPING, DIALOGUE_KEYWORDS, DIALOGUE_PREPARATION, DialogueCertificate, DialogueInput,
+    DialogueMember, DialogueSnapshot, DialogueSource, HierarchyRow, MappingDisposition, NewPhrase,
+    PhraseKey, StoredPhrase, StoredTopics, TopicKind, TopicMapping, TopicName, TopicRow, chat_key,
 };
 #[cfg(any(test, feature = "test-support"))]
 pub mod testing;

@@ -590,61 +590,45 @@ annotated have no notes.
 
 ### Topics
 
-The topic phrases of your annotated chats are grouped into **topics**, so
-"what did I work on" has a stable, countable answer: a few broad topics,
-such as "Search and indexing", each holding narrower ones, such as "Qdrant
-collection migrations", each holding the phrases of the chats about it.
-Mash builds them in the manner of Anthropic's Clio: it embeds each phrase
-with its search model, groups similar phrases into base topics, has the
-annotation service name each one from its most typical phrases (and phrases
-of the topics nearest it, so names tell neighbours apart), then groups the
-names into one or two broader levels, each also named. A history with a
-handful of topics has one level; a few dozen, two; more, three.
+Mash groups dialogue turns into **topics** without a language-model key or
+annotations. Similar turns form narrower topics, then broader ones; keyword
+labels describe their dialogue. Tool calls and outputs are excluded. A chat
+can belong to several topics, and chat counts count it once in each topic.
 
-Base topics start as small groups of similar phrases; groups whose centres
-are alike join, so one subject is one topic, a group whose two halves are
-unlike splits in two, and a phrase unlike the rest of its group, or a group
-only one chat names, is left in no topic rather than given a topic made up
-around it ("X and Y" joining two subjects its phrases do not share is sent
-back for correction). Base topics named alike join too, and so do siblings
-the grouping names as one subject in other words. A broader topic of a
-single member is not kept: that member stands at the level above in its own
-name, so no name appears twice on one path; one that reaches the top beside
-broader topics joins the broadest topic it is alike to, and otherwise stays
-a topic of its own there (`top` in SQL says which topics are broadest).
-Names and descriptions are in English, each description one whole sentence.
+The Mash service maintains this hierarchy after history changes. Reads and
+report filters use its stored identities and never fit another topic model.
+Topics retain their IDs while their members substantially overlap. A lone
+child is carried upward, so it is not duplicated on a path. Unrelated turns
+and groups evidenced by only one chat remain outside the hierarchy.
 
-Topics are built at the end of an annotation run, with the same model
-service, and the run's estimate says what that adds: **Then groups your
-chats' topic phrases into named topics** with the most it would cost, or
-**New topic phrases join the topics there are, without a request**. A new
-phrase close to an existing base topic joins it without a request. The
-topics are grouped again, with requests, only when enough new phrases wait to
-be placed (a tenth of those grouped; phrases the last grouping left in no
-topic do not count), when a topic lost its name, or when the
-search model, the annotation model or Mash's way of grouping changed; when
-nothing else is left to annotate, the button reads **Group topics**. A
-regrouped topic keeps its identity, and a base topic its name, while it keeps
-most of its phrases, so reports and filters that name a topic keep working.
-Summarize and background annotation place a chat's phrases but never
-regroup: that spend is yours to approve in an estimate of its own.
+Annotation phrases attach as refinement evidence only when their chat has
+one unambiguous base topic; they do not move turns or create another catalog.
+Choice subjects remain their separate facet. Forgetting a chat removes its
+topic evidence and invalidates names that depended on it. A build overtaken
+by indexing or forgetting cannot overwrite the newer history.
 
-Under **Notes on this chat**, each topic phrase shows the topics it falls
-under, broadest first. A report's **Scope** can be limited to **Topics**:
-a chat counts when it falls under any of them, at any level.
-Forgetting a chat deletes its phrases and clears the name of every topic
-whose naming was shown them; the next run names those topics again.
+A report's **Scope** can be limited to **Topics** at any level. Filtering a
+machine or period changes the selected members, counts and keyword labels
+while keeping topic IDs. A turn is indivisible evidence: a period that
+includes only part of its contributing dialogue leaves that turn out rather
+than using words from the excluded part.
 
 Grouping needs the search model on the Mash service. `mash models install`
 installs it; a service on your computer without containers reads Mash's models
 directory, and in containers `mash services start` mounts it (on a shared
 server, set `MASH_MODELS_DIR`, see the
 [Compose guide](../deployment/compose/README.md#semantic-search)). Without it
-the estimate says so and phrases wait.
+topics remain unavailable or stale until it is installed. Automatic topic
+maintenance uses installed local embeddings only, including when search
+uses a remote embedding worker; it never starts a remote paid request.
+The current complete-build limit is 20,000 dialogue turns and 64 MiB of
+prepared evidence per group. Exceeding it leaves the previous hierarchy
+stale rather than publishing an incomplete replacement.
 
 In SQL, `topics` has one row per topic with `level` (0 for base topics),
 `parent_id`, `title`, `description`, `top` for the broadest, and the
-selected `chats` and `phrases` under it; `chat_topics` has each chat's topics
+selected `chats` and `phrases` under it (`phrases` counts dialogue turns for
+the unified hierarchy); `chat_topics` has each chat's topics
 at every level (a topic carried up has no row at the level it skipped, so
 count broad topics with `top`, not a `level`); `topic_phrases` has each
 phrase with its base topic, or none. For chats by broad topic:
@@ -658,7 +642,7 @@ GROUP BY topic_id, title ORDER BY chats DESC
 In **Explore**, the `topic_chats` measure counts chats by `topic`, filtered
 to one `topic_level` or to `topic_top`. Any query's selection takes `topics`,
 topic IDs at any level. The `coverage` field `topic_hierarchy` says how many
-chats' phrases are placed.
+chats' dialogue evidence is current, stale or missing.
 
 ### Subjects
 

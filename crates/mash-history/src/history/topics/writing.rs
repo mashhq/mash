@@ -200,7 +200,7 @@ impl HistoryStore {
     }
 }
 
-async fn insert_topic(
+pub(super) async fn insert_topic(
     connection: &mut PgConnection,
     group: &str,
     kind: TopicKind,
@@ -251,6 +251,13 @@ pub(in crate::history) async fn forget_topics(
     identity: &Identity,
     chat: &str,
 ) -> Result<(), AppError> {
+    sqlx::query("DELETE FROM mash.topic_dialogue WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
+        .bind(&identity.group_id)
+        .bind(&identity.node_id)
+        .bind(chat)
+        .execute(&mut *connection)
+        .await
+        .map_err(database)?;
     sqlx::query("DELETE FROM mash.topic_phrases WHERE group_id=$1 AND node_id=$2 AND chat_id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)

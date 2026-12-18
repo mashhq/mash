@@ -479,54 +479,44 @@ node's `[assistant]` (`crates/mash-host/src/annotation.rs`).
 
 ### Topics
 
-Topics group the topic phrases of chats' latest passing annotations
-(`crates/mash-server/src/topics/`, schema 53). At the end of each run, after
-its chats, `topics::update` embeds phrases it has not kept with the
-service's search model (`topics/embed.rs`: its `--models-dir` when the model
-is installed there, else its remote embedding worker; neither refuses with
-a reason, kept as the run's `topics_message`) and stores each with its
-vector in `topic_phrases`, joined to the nearest base topic whose centroid
-it is at least 0.55 similar to (`JOIN`), or unplaced; phrases no longer
-named are removed. A rebuild happens only when there are no topics yet, a
-topic is unnamed (a forget cleared it), the recipe changed (`VERSION`,
-parameters digest, embedding recipe, naming prompt digest, model; kept in
-`topic_hierarchies`), or unplaced phrases reach max(12, a tenth of those
-placed); Summarize and background runs never rebuild (their plan passes
-`rebuild_topics = false`), so that spend always has an estimate of its own.
+Topics group canonical, masked dialogue turns (`crates/mash-server/src/topics/`,
+schema 57). The service starts maintenance after deployment admission, coalesces
+canonical-write notifications, and checks every 30 seconds for imports, forgets
+and machine-roster changes. Reads never build. Maintenance uses only the locally
+installed search embedding model; missing local models, including remote-only
+configurations, leave topics unavailable or stale without initiating remote work.
+Explicit embedding operations retain their existing remote support.
 
-A rebuild (`topics/build.rs`) follows Clio. Base topics: spherical k-means
-over the phrase vectors with k = phrases/12, its first centres the previous
-build's base centres (those holding the most current phrases first), the
-rest greedy k-means++ from a seed of the group. Each unnamed base topic is
-named (`topics/naming.rs`, up to 8 per request) from up to 20 distinct
-phrases nearest its centre and 8 from the three nearest topics. Levels
-above (`build/levels.rs`): none for at most 10 base topics, one of 10 for at
-most 40, else two (the geometric mean, then 10); each level embeds its
-topics' names, splits them into neighbourhoods of about 40 by k-means and
-asks one request per neighbourhood to propose about its share of broader
-topics (Clio's half to one and a half times) and place every member, where
-Clio proposes, deduplicates, assigns each topic in its own request and
-renames; broader topics across neighbourhoods whose names embed at least
-0.92 alike are merged (OpenClio's embedding dedupe), and a topic alone in
-its neighbourhood stands for itself. Ids are stable (`build/identity.rs`):
-a new topic holding at least half of an earlier topic's current members,
-and at least half made of them, takes its id, best overlaps first, each
-earlier id once; a base topic matched so keeps its name and is not named
-again. Requests go through the annotator's `exchange` (schema, checks, one
-correction), counted in the run's tokens and stopped by its cancellation,
-limit and service refusals; a naming reply that still fails leaves its
-topics unnamed, a grouping one stops the rebuild, and a stopped rebuild
-writes nothing. `replace_topics` swaps the hierarchy and placements in one
-transaction, then clears any name shown a chat forgotten meanwhile.
-`named_from` keeps the chats (`<node>\x1f<chat>`) whose phrases a name was
-shown, a broader topic's its members'; forgetting a chat deletes its
-phrases and clears those names. The estimate's `topics` is an upper bound:
-every base topic named and every neighbourhood grouped, as if no new phrase
-joined; its tokens are in the estimate's totals and its numbers in the token.
+Each input is a real turn's person-origin user and assistant dialogue, masked
+through the canonical display projection and bounded to 2,048 characters. Tool
+content is excluded. Cached vectors require the exact input fingerprint and
+recipe. A build admits at most 20,000 turns and 64 MiB of input; exceeding either
+bound refuses the whole build rather than publishing a prefix as complete.
+Two groups may build at once. Numerical workers retain their admission permit
+until they actually stop, including after the five-minute waiting deadline.
+
+The hierarchy uses the existing spherical k-means and deterministic greedy
+k-means++ kernel, previous-centroid seeds, cohesion, splitting and outlier policy
+(`topics/dialogue_build.rs`). Upper centroids are weighted by underlying turns.
+Keyword labels use c-TF-IDF over the masked dialogue without a model key. Stable
+IDs use mutual half-overlap, each previous ID at most once; stored mappings
+record retained, split, merged, ambiguous and unresolved identities. Existing
+annotation hierarchies transition using actual source-qualified chat overlap.
+Annotation phrases may attach to a chat's unique dialogue topic; they do not
+create another topic membership catalog. Subjects remain their independent facet.
+
+Publication compares the full authorized source roster (including empty
+machines), committed source revisions, canonical input hash, recipe and expected
+generation. The roster read fence and PostgreSQL SHARE locks on canonical input
+tables remain held through the atomic generation swap. A changed certificate
+publishes nothing. See [the publication model](../../protocol/README.md#dialogue-topic-publication)
+for the lock boundary and failure assumptions. Forget removes dialogue evidence
+and clears affected names; restricted views reject stale turn revisions and
+tombstoned inputs immediately, before the next rebuild.
 
 | Route | Does |
 | --- | --- |
-| `POST /v1/topics` | The topics of the chats a `scope` selects on `nodes` (all by default), broadest first, through the `topics` view, with `status`: phrases, unplaced, whether the next run rebuilds, why the service cannot embed. |
+| `POST /v1/topics` | The stored topics of the chats a `scope` selects on `nodes` (all by default), broadest first, through the restricted `topics` view. Existing status fields report dialogue input coverage and why local embedding is unavailable. The response retains the protocol 6/7 wire shape. |
 
 Subjects use the same tables with `kind = 'subject'` (one level, no
 parent; ids, hierarchy row and placements per kind) and the same update at
@@ -563,15 +553,21 @@ the MCP `explore_links` tool reads them. See
 `annotations/chat` carries the chat's kept phrases with their topic paths,
 and its choice subjects with the subjects they were merged into, while its
 annotation is current. The analytical views are `topics`,
-`chat_topics` and `topic_phrases`; selections take `topics`, and coverage
+`chat_topics`, `topic_phrases`, `dialogue_topic_members`, `topic_metadata` and
+`topic_state`; selections take `topics`, and coverage
 has `topic_hierarchy`. The builder's `chat_topics` grain and selections by
 topics are not offered to clients before protocol 5. The dashboard relays
 `/api/topics`; the MCP `annotate` tool's `topics` action reads it. The
 service gets the models directory natively whenever it exists and in
 containers through a read-only mount (`MASH_MODELS_DIR`, else `./models`).
-`tools/topic_planted.py` with the ignored `topics::evaluation` test checks
-recovery of planted subtopics and areas, and `tools/topic_judging.py`
-prepares packets for judging names.
+The internal `HistoryStore::selected_dialogue_topics` consumer returns bounded
+selected members, selected centroids, source identities, generation, recipe and
+freshness. Labels and centroids are computed from the selected contributing
+messages; neither global labels nor global centroids are borrowed into a subset.
+Its certificate check does not certify a different binary's recipe: callers also
+compare the returned recipe with the service's current maintenance recipe.
+`tools/topic_planted.py` and the ignored legacy `topics::evaluation` test remain
+annotation-builder evaluation tools; they do not certify dialogue maintenance.
 
 ## Insights chart operation
 

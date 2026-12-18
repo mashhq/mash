@@ -129,7 +129,7 @@ impl HistoryStore {
     }
 }
 
-fn context(
+pub(super) fn context(
     allowed: &[String],
     selected: Option<&[String]>,
     selection: Option<&super::Selection>,
