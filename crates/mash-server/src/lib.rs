@@ -80,6 +80,8 @@ struct App {
     insights: Option<Arc<insights::Runtime>>,
     /// Admission shared by Rust chart checks and forwarded numerical work.
     insights_capacity: Arc<tokio::sync::Semaphore>,
+    #[cfg(test)]
+    prepare_pause: Option<Arc<insights::PreparePause>>,
     /// Where answered history reads are recorded.
     usage: usage::Recorder,
     /// The annotation service and the runs in progress.

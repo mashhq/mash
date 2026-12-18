@@ -119,6 +119,7 @@ fn now_ms() -> i64 {
 }
 
 /// A read as it arrived: who asked, as the request said, and when.
+#[derive(Clone)]
 pub(crate) struct Asking {
     said: caller::Caller,
     mash_version: Option<String>,

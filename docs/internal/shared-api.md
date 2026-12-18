@@ -577,6 +577,7 @@ prepares packets for judging names.
 
 `POST /v1/analytics/runtime` handles `operation: "chart"` in Rust without an
 installed Python runtime, on the same route for current and previous clients.
+`analysis` requests with `action: "prepare"` also execute in Rust (below).
 Other operations still forward their original bytes once to the configured
 runtime, with the authenticated group's saved-report directory name.
 Authentication and a shared two-request admission limit precede the bounded
@@ -596,6 +597,40 @@ Malformed request models return `invalid_request`; refused chart predicates
 return `invalid_chart`. These are analytical JSON failures, distinct from
 transport/authentication failures or a missing runtime for other operations.
 
+## Insights preparation
+
+The same runtime route accepts Prepare with `request` and optional `nodes`,
+without an uploaded `dataset`. It reads canonical data once through the same
+group authorization, masking, client-capability fitting and usage recording as
+`/v1/analytics/source`. Explicit application Prepare requests use this shape;
+an explicitly configured local executable and internal embedding preparation
+retain the earlier dataset envelope during the numerical migration.
+
+Current and previous clients' dataset envelopes remain accepted. The upload is
+reduced to bounded selectors and a digest, then discarded. The service compares
+its own full source and, at most, its request-text projection; it never executes
+uploaded text. Absent and explicitly empty scopes stay distinct. Informational
+source coverage is excluded from that comparison; other identities, content,
+revisions, counters and normalized descriptive metadata must agree. Execution
+and returned coverage come from the matching canonical source. A final same-node
+revision read refuses changes during preparation with `source_changed`.
+
+Analysis decoding has a conservative 512 MiB allocation estimate before owned
+dataset/embedding records, in addition to the 257 MiB body cap. This may refuse
+inputs before the old byte cap and is not a hard RSS bound. Duplicate record
+fields and unknown execution-agent selectors are refused. Prepare validates all
+options but preserves its historical non-enforcement of `max_response_bytes`;
+the complete envelope still has a hard 20 MiB transport cap, without trimming.
+Cancellation and request timeouts retain their own analytical error categories.
+
+New direct date pushdown uses the ceil of preparation's released float-millisecond
+bound for inclusive start and exclusive end, followed by the core's original-date
+filter. This retains fractional-end boundary rows the old app mapper excluded.
+A direct interval whose bounds collapse to one millisecond is refused as
+`invalid_options`; it is not widened. The legacy app/embedding source mapper
+is unchanged, so its prepared text must not be interchanged with the new path
+solely because source revisions match.
+
 ## Usage log
 
 The service records each history read it answers, once, at its route:
@@ -612,8 +647,9 @@ reads (`tables`, null when it does not parse), and the window (`all`, or
 `result_count` is its rows (a source's chats) and `latency_ms` its time.
 `SELECT parameters, avg(latency_ms) FROM usage WHERE operation LIKE
 'analytics%' GROUP BY 1` shows which questions are slow, and so which derived
-table to add next. Requests to `/v1/analytics/runtime`, including Rust chart
-checks, are not history reads and are not recorded. As-you-type
+table to add next. Runtime requests are not themselves history reads. Rust
+Prepare's canonical source reads are recorded as `analytics_source`; chart
+checks and forwarded numerical requests add no history-read event. As-you-type
 search (`/v1/search/typing`) and the dashboard's whole catalogue
 (`/v1/catalog`) are not recorded: they repeat on every keystroke and refresh.
 Nor is the needs-you queue (`/v1/records/queue`): it offers records nobody

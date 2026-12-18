@@ -1,5 +1,5 @@
 //! Decoding and chart CPU work retain admission even if their waiter leaves.
-use super::chart;
+use super::{analysis_input, chart};
 use crate::ApiError;
 use axum::body::Bytes;
 use mash_model::AppError;
@@ -10,12 +10,30 @@ use tokio::sync::OwnedSemaphorePermit;
 pub(super) enum Answer {
     Complete(Vec<u8>),
     Forward(Bytes),
+    Prepare(Box<analysis_input::Input>),
 }
 
 #[derive(Deserialize)]
 struct Operation<'a> {
     #[serde(borrow)]
-    operation: std::borrow::Cow<'a, str>,
+    operation: &'a serde_json::value::RawValue,
+}
+
+/// Bound the spelling before unescaping: every accepted ASCII character can
+/// occupy at most six JSON bytes. Borrowed `RawValue` skips escaped strings
+/// without filling `serde_json`'s string scratch (locked 1.0.157 `SliceRead`).
+pub(super) fn tag(
+    raw: &serde_json::value::RawValue,
+    characters: usize,
+) -> Result<std::borrow::Cow<'_, str>, ()> {
+    #[derive(Deserialize)]
+    struct Tag<'a>(#[serde(borrow)] std::borrow::Cow<'a, str>);
+    if raw.get().len() > 6 * characters + 2 {
+        return Err(());
+    }
+    serde_json::from_str::<Tag<'_>>(raw.get())
+        .map(|tag| tag.0)
+        .map_err(|_| ())
 }
 
 #[derive(Serialize)]
@@ -35,10 +53,18 @@ struct Detail<'a> {
 pub(super) enum Code {
     InvalidRequest,
     InvalidChart,
+    InvalidOptions,
     InputTooLarge,
     ResultTooLarge,
     Deadline,
     WorkerFailed,
+    UnknownSelection,
+    InvalidDataset,
+    SourceChanged,
+    AnalysisBudget,
+    Cancelled,
+    AnalysisTimeout,
+    SchemaIncompatible,
 }
 
 pub(super) fn failure(code: Code, message: &str) -> Vec<u8> {
@@ -54,13 +80,23 @@ pub(super) fn invalid_request() -> Vec<u8> {
     )
 }
 
-fn decode(body: Bytes) -> Answer {
-    let chart = match serde_json::from_slice::<Operation<'_>>(&body) {
-        Ok(operation) => operation.operation == "chart",
+fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
+    let operation = match serde_json::from_slice::<Operation<'_>>(&body) {
+        // reflection_prompts is the longest currently accepted runtime tag.
+        Ok(operation) => match tag(operation.operation, "reflection_prompts".len()) {
+            Ok(tag) => tag,
+            Err(()) => return Answer::Complete(invalid_request()),
+        },
         Err(_) => return Answer::Complete(invalid_request()),
     };
-    if chart {
+    if operation == "chart" {
         Answer::Complete(chart::execute(&body))
+    } else if operation == "analysis" {
+        match analysis_input::decode(&body, work) {
+            Ok(Some(input)) => Answer::Prepare(Box::new(input)),
+            Ok(None) => Answer::Forward(body),
+            Err(error) => Answer::Complete(error),
+        }
     } else {
         Answer::Forward(body)
     }
@@ -70,8 +106,20 @@ pub(super) async fn process(
     body: Bytes,
     permit: OwnedSemaphorePermit,
     timeout_ms: u32,
+    deadline: std::time::Instant,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
 ) -> Result<(Answer, Option<OwnedSemaphorePermit>), ApiError> {
-    work(permit, timeout_ms, move || decode(body)).await
+    work(permit, timeout_ms, move || {
+        decode(
+            body,
+            &super::analysis::topics::Work {
+                deadline,
+                cancelled: &cancelled,
+                max_bytes: super::budget::DECODED_BYTES,
+            },
+        )
+    })
+    .await
 }
 
 async fn work(
@@ -79,21 +127,30 @@ async fn work(
     timeout_ms: u32,
     decode: impl FnOnce() -> Answer + Send + 'static,
 ) -> Result<(Answer, Option<OwnedSemaphorePermit>), ApiError> {
+    match task(permit, Duration::from_millis(u64::from(timeout_ms)), decode).await? {
+        Some((answer, permit)) => Ok((answer, Some(permit))),
+        None => Ok((Answer::Complete(deadline()), None)),
+    }
+}
+
+pub(super) fn deadline() -> Vec<u8> {
+    failure(Code::Deadline, "Analysis exceeded its execution deadline.")
+}
+
+pub(super) async fn task<T: Send + 'static>(
+    permit: OwnedSemaphorePermit,
+    limit: Duration,
+    operation: impl FnOnce() -> T + Send + 'static,
+) -> Result<Option<(T, OwnedSemaphorePermit)>, ApiError> {
     // spawn_blocking is not cancelled by dropping its JoinHandle. Moving the
     // permit inside prevents cancelled/timed-out requests admitting more work.
-    let work = tokio::task::spawn_blocking(move || (decode(), permit));
-    match tokio::time::timeout(Duration::from_millis(u64::from(timeout_ms)), work).await {
+    let work = tokio::task::spawn_blocking(move || (operation(), permit));
+    match tokio::time::timeout(limit, work).await {
         Ok(result) => result
-            .map(|(answer, permit)| (answer, Some(permit)))
-            .map_err(|_| AppError::internal("Insights chart worker failed").into()),
+            .map(Some)
+            .map_err(|_| AppError::internal("Insights worker failed").into()),
         // The real permit still belongs to the detached worker.
-        Err(_) => Ok((
-            Answer::Complete(failure(
-                Code::Deadline,
-                "Analysis exceeded its execution deadline.",
-            )),
-            None,
-        )),
+        Err(_) => Ok(None),
     }
 }
 

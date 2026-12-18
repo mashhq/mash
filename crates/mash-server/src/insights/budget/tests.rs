@@ -1,6 +1,27 @@
 use super::*;
 
 #[test]
+fn insights_record_budget_admits_before_record_and_vec_materialization() {
+    let body = br#"{"operation":"analysis","dataset":{"messages":[{}, {}, {}, {}]},"request":{"action":"prepare"}}"#;
+    assert!(matches!(records(body, body.len()), Err(Refusal::TooLarge)));
+    assert!(records(body, 16 * 1024).is_ok());
+    // Omitted/defaulted record fields still have per-record allocation costs.
+    let defaults = br#"{"dataset":{"chats":[{}, {}, {}, {}, {}, {}, {}, {}]}}"#;
+    assert!(matches!(records(defaults, 1024), Err(Refusal::TooLarge)));
+    assert!(records(defaults, 16 * 1024).is_ok());
+    let short = br#"{"content":""}"#;
+    let minimum = (0..4096)
+        .find(|limit| records(short, *limit).is_ok())
+        .unwrap();
+    let escaped = br#"{"content":"\uD83D\uDE00\\\""}"#;
+    assert!(matches!(records(escaped, minimum), Err(Refusal::TooLarge)));
+    assert!(records(escaped, 4096).is_ok());
+    for malformed in [b"{} {}".as_slice(), b"{", b"[1,]"] {
+        assert!(matches!(records(malformed, 4096), Err(Refusal::Invalid)));
+    }
+}
+
+#[test]
 fn insights_decoded_guard_accounts_vec_expansion_and_strings_before_materialization() {
     let rows = br#"{"result":{"rows":[[0,0],[0,0]]}}"#;
     let expanded =

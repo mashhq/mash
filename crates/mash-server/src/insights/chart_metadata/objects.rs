@@ -1,9 +1,39 @@
 //! Python Record accepts maps only; Serde's default struct visitor also accepts arrays.
+use serde::de::Error;
 use serde::{
     Deserialize, Deserializer,
     de::{MapAccess, Visitor, value::MapAccessDeserializer},
 };
+use serde_json::value::RawValue;
+use std::collections::BTreeMap;
 use std::{fmt, marker::PhantomData};
+
+pub(in crate::insights) struct Fields<'a>(pub(in crate::insights) BTreeMap<String, &'a RawValue>);
+
+impl<'de> Deserialize<'de> for Fields<'de> {
+    fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+        struct FieldsVisitor;
+        impl<'de> serde::de::Visitor<'de> for FieldsVisitor {
+            type Value = Fields<'de>;
+            fn expecting(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+                formatter.write_str("a chart hint with unique field names")
+            }
+            fn visit_map<A: serde::de::MapAccess<'de>>(
+                self,
+                mut map: A,
+            ) -> Result<Self::Value, A::Error> {
+                let mut fields = BTreeMap::new();
+                while let Some((key, value)) = map.next_entry::<String, &RawValue>()? {
+                    if fields.insert(key, value).is_some() {
+                        return Err(A::Error::custom("duplicate chart field"));
+                    }
+                }
+                Ok(Fields(fields))
+            }
+        }
+        decoder.deserialize_map(FieldsVisitor)
+    }
+}
 
 struct Object<T>(T);
 

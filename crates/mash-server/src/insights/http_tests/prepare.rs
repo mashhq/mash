@@ -1,0 +1,89 @@
+//! A real canonical forget between preparation and the final revision read.
+use super::*;
+
+fn chat() -> mash_ingest::Chat {
+    mash_ingest::Chat {
+        id: "prepare-race".into(),
+        provider: mash_model::provider::Provider::Codex,
+        source: mash_ingest::SourceIdentity::file("prepare-race-fixture"),
+        claude_lineage: None,
+        origin: mash_ingest::subagent::Origin::default(),
+        title_origin: None,
+        timestamp_origins: None,
+        project: None,
+        repository: None,
+        title: Some("Preparation race".into()),
+        created_at: None,
+        updated_at: None,
+        messages: vec![mash_ingest::NormalizedMessage {
+            source: None,
+            id: "prompt".into(),
+            ordinal: 0,
+            context: mash_model::message_context::MessageContext::Root,
+            role: mash_model::role::Role::User,
+            content: "Keep the source revision current when preparing this chat.".into(),
+            dialogue_text: None,
+            created_at: Some(1000),
+            attachments: Vec::new(),
+            tools: mash_model::tools::Activity::default(),
+            origin: mash_model::message_origin::MessageOrigin::Person,
+        }]
+        .into(),
+    }
+}
+
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL/Qdrant"]
+async fn insights_prepare_final_read_refuses_a_forget_after_cpu_work() {
+    let directory = tempfile::tempdir().unwrap();
+    eprintln!("Prepare race: initialize disposable service");
+    let fixture = crate::test_support::Service::start(directory.path()).await;
+    eprintln!("Prepare race: seed canonical chat");
+    fixture.seed(&chat()).await;
+    let pause = Arc::new(PreparePause::default());
+    let mut application = app(None);
+    application.store = fixture.store.clone();
+    application.nodes = crate::roster::Nodes::fixed(std::collections::HashMap::from([(
+        blake3::hash(b"fixture-token"),
+        fixture.identity.clone(),
+    )]));
+    application.prepare_pause = Some(pause.clone());
+    let server = serve(application, Probe::default()).await;
+    eprintln!("Prepare race: request admitted preparation");
+    let url = server.url.clone();
+    let request = tokio::spawn(async move {
+        client()
+            .post(url)
+            .bearer_auth("fixture-token")
+            .timeout(Duration::from_secs(30))
+            .json(&serde_json::json!({"operation":"analysis","request":{"action":"prepare"}}))
+            .send()
+            .await
+            .unwrap()
+    });
+    tokio::time::timeout(Duration::from_secs(10), pause.arrived.notified())
+        .await
+        .unwrap();
+    eprintln!("Prepare race: CPU complete; commit canonical forget");
+    let forgotten = fixture
+        .store
+        .forget(
+            &fixture.identity,
+            mash_protocol::shared::protocol::Forget {
+                id: "prepare-race".into(),
+                node_id: None,
+            },
+        )
+        .await
+        .unwrap();
+    assert!(forgotten.forgotten);
+    eprintln!("Prepare race: forget committed; resume final revision read");
+    pause.resume.notify_one();
+    let response = request.await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let response: serde_json::Value = response.json().await.unwrap();
+    assert_eq!(response["ok"], false, "{response}");
+    assert_eq!(response["error"]["code"], "source_changed");
+    eprintln!("Prepare race: refusal checked; retire fixture");
+    fixture.cleanup().await;
+}

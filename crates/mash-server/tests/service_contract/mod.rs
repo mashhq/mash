@@ -16,6 +16,7 @@ mod events;
 mod exact;
 mod fixture;
 mod ingestion;
+mod insights;
 mod memory;
 mod native;
 mod restart;

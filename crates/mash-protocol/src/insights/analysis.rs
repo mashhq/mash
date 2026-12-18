@@ -14,6 +14,8 @@ mod request;
 mod tests;
 #[path = "analysis_timeline.rs"]
 mod timeline;
+#[path = "analysis_validation.rs"]
+pub mod validation;
 
 pub use controls::*;
 pub use data::*;

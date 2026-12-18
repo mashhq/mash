@@ -250,8 +250,9 @@ this to another agent.
   checks the hint against the rows and never draws, renders or exports images.
   The numerical runtime ships in the Compose stack as
   the `insights` container, reached only through `mash-server`'s authenticated
-  `/v1/analytics/runtime` route, which handles `chart` in Rust without Python
-  and forwards other operations unchanged, once, with the name of the group's
+  `/v1/analytics/runtime` route, which handles `chart` and analysis `prepare`
+  in Rust without Python and forwards other operations unchanged, once, with
+  the name of the group's
   saved-report directory. A node that sets
   `[analytics].executable` runs a local runtime instead. The runtime
   authenticates nobody: keep it on the internal network and never publish its
