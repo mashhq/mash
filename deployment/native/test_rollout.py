@@ -429,6 +429,48 @@ class RolloutTests(unittest.TestCase):
             point(self.config.launch, path, path)
         self.assertEqual(self.config.launch.resolve(), self.root / "previous/mash")
 
+    def test_candidate_reuses_only_an_identical_reader_package(self):
+        destination = Path("connectors/agent-readers")
+        readers = self.config.artifact_mash.parent / destination
+        readers.mkdir(parents=True)
+        binary = readers / "mash-agent-connector"
+        binary.write_bytes(b"synthetic reader")
+        binary.chmod(0o755)
+        manifest = readers / "connectors.toml"
+        manifest.write_text("protocol = 1\n")
+        args = (
+            self.config.artifact_mash,
+            self.config.artifact_server,
+            self.config.releases,
+            self.config.revision,
+        )
+        candidate = stage(*args)
+        self.assertEqual(stage(*args), candidate)
+        staged = candidate.parent / destination
+        self.assertEqual((staged / binary.name).read_bytes(), binary.read_bytes())
+        self.assertEqual((staged / manifest.name).read_bytes(), manifest.read_bytes())
+        manifest.write_text("protocol = 2\n")
+        with self.assertRaisesRegex(Failure, "different artifacts"):
+            stage(*args)
+
+    def test_failed_stage_leaves_the_release_path_available(self):
+        args = (
+            self.config.artifact_mash,
+            self.config.artifact_server,
+            self.config.releases,
+            self.config.revision,
+        )
+        with (
+            patch(
+                "native.operations.shutil.copyfileobj",
+                side_effect=OSError("copy failed"),
+            ),
+            self.assertRaisesRegex(OSError, "copy failed"),
+        ):
+            stage(*args)
+        self.assertFalse((self.config.releases / self.config.revision).exists())
+        self.assertTrue(stage(*args).is_file())
+
     def test_definite_start_failure_restores_previous_service(self):
         self.io.fail = "candidate-start"
         with self.assertRaisesRegex(Failure, "previous service was restored"):

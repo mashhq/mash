@@ -140,6 +140,22 @@ if [[ -n $host ]]; then
 else
     cli=$(field mash) server=$(field mash_server)
     [[ $cli == /* && $server == /* ]] || { echo 'mash_artifacts needs absolute "mash" and "mash_server" output paths.' >&2; exit 2; }
+    readers=connectors/agent-readers
+    if [[ -d "$scratch/unpacked/$readers" || -f "packaging/$readers/connectors.toml" ]]; then
+        bundle="$scratch/unpacked/$readers"
+        reader="$bundle/mash-agent-connector"
+        [[ ! -L "$scratch/unpacked/connectors" && ! -L $bundle &&
+            -f $reader && ! -L $reader && -f "$bundle/connectors.toml" && ! -L "$bundle/connectors.toml" ]] ||
+            refuse "$asset: $archive from $origin has an incomplete reader package."
+        header=$(od -An -tx1 -N$(( ${#magic} / 2 )) "$reader" | tr -d ' \n')
+        [[ $header == "$magic" ]] || refuse "$asset: the reader from $origin is not a $asset program."
+        destination="$(dirname "$cli")/$readers"
+        mkdir -p "$destination"
+        install -m 0755 "$reader" "$destination/mash-agent-connector.incoming"
+        install -m 0644 "$bundle/connectors.toml" "$destination/connectors.toml.incoming"
+        mv -f -- "$destination/mash-agent-connector.incoming" "$destination/mash-agent-connector"
+        mv -f -- "$destination/connectors.toml.incoming" "$destination/connectors.toml"
+    fi
     place() {
         local from=$1 to=$2
         mkdir -p "$(dirname "$to")"

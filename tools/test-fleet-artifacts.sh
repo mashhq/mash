@@ -91,7 +91,11 @@ archive() { # archive DIRECTORY TRIPLE MARKER
         (cd "$staging" && python3 -m zipfile -c "$directory/mash-$triple.zip" mash.exe mash-server.exe)
     else
         for name in mash mash-server; do printf '\177ELF%s %s\n' "$marker" "$name" > "$staging/$name"; done
-        tar -C "$staging" -czf "$directory/mash-$triple.tar.gz" mash mash-server
+        local readers=connectors/agent-readers
+        mkdir -p "$staging/$readers"
+        printf '\177ELF%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector"
+        printf 'protocol = 1\n' > "$staging/$readers/connectors.toml"
+        tar -C "$staging" -czf "$directory/mash-$triple.tar.gz" mash mash-server "$readers"
     fi
     rm -rf "$staging"
 }
@@ -124,6 +128,9 @@ archive "$FAKE_GH/release/v9.9.9" "$linux" released
 expect 0 fetch release:v9.9.9 "$platform" "$scratch/report"
 grep -q 'released mash$' "$out/mash" && grep -q 'released mash-server$' "$out/mash-server"
 [[ -x "$out/mash" && $(cat "$out/mash.revision") == "$head" ]]
+[[ -x "$out/connectors/agent-readers/mash-agent-connector" ]]
+grep -q 'released reader$' "$out/connectors/agent-readers/mash-agent-connector"
+grep -Fxq 'protocol = 1' "$out/connectors/agent-readers/connectors.toml"
 sha256sum --check --quiet "$out/mash.sha256"
 grep -q "using release v9.9.9" "$scratch/report"
 # The same entry as Ansible passes it.
