@@ -4499,6 +4499,7 @@
             "additionalProperties": false,
             "properties": {
               "days": {
+                "default": 30,
                 "format": "uint32",
                 "minimum": 0,
                 "type": "integer"
@@ -4509,8 +4510,7 @@
               }
             },
             "required": [
-              "mode",
-              "days"
+              "mode"
             ],
             "type": "object"
           }
@@ -6567,7 +6567,8 @@
                 "$ref": "#/components/schemas/TopicAlgorithm"
               }
             ],
-            "default": "nmf"
+            "default": "nmf",
+            "description": "NMF/LDA and the absent-field NMF default are historical decode vocabulary.\nAttempts to fit them are refused; supplied categories take precedence."
           }
         },
         "type": "object"
@@ -7002,6 +7003,7 @@
             ]
           },
           "collection": {
+            "default": "My reports",
             "type": "string"
           },
           "name": {
@@ -7035,7 +7037,12 @@
             ]
           },
           "refresh": {
-            "$ref": "#/components/schemas/Refresh"
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/Refresh"
+              }
+            ],
+            "default": "manual"
           },
           "selection": {
             "anyOf": [
@@ -7048,6 +7055,7 @@
             ]
           },
           "show_legend": {
+            "default": true,
             "type": "boolean"
           },
           "sql": {
@@ -7057,15 +7065,12 @@
             ]
           },
           "time_zone": {
+            "default": "UTC",
             "type": "string"
           }
         },
         "required": [
-          "name",
-          "collection",
-          "time_zone",
-          "show_legend",
-          "refresh"
+          "name"
         ],
         "type": "object"
       },
@@ -8727,6 +8732,7 @@
             "type": "string"
           },
           "min_similarity": {
+            "default": 0.35,
             "format": "double",
             "maximum": 1,
             "minimum": 0,
@@ -8734,8 +8740,7 @@
           }
         },
         "required": [
-          "description",
-          "min_similarity"
+          "description"
         ],
         "type": "object"
       },
@@ -16103,6 +16108,7 @@
             ]
           },
           "reports": {
+            "default": [],
             "items": {
               "$ref": "#/components/schemas/Saved"
             },
@@ -16137,9 +16143,6 @@
             ]
           }
         },
-        "required": [
-          "reports"
-        ],
         "type": "object"
       },
       "RepositoryShare": {
@@ -17224,6 +17227,7 @@
             "$ref": "#/components/schemas/Definition"
           },
           "format_version": {
+            "default": 2,
             "format": "uint32",
             "minimum": 0,
             "type": "integer"
@@ -17232,6 +17236,7 @@
             "type": "string"
           },
           "needs_refresh": {
+            "default": true,
             "type": "boolean"
           },
           "result": {
@@ -17254,13 +17259,11 @@
           }
         },
         "required": [
-          "format_version",
           "id",
           "revision",
           "created_at",
           "updated_at",
-          "definition",
-          "needs_refresh"
+          "definition"
         ],
         "type": "object"
       },
