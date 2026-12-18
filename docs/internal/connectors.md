@@ -26,7 +26,7 @@ The host maps connector identities to canonical source and chat identities. The 
 
 ## Existing installations
 
-Ship the six reader packages through the normal installers and service artifacts. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
+Ship the six reader entries through the normal installers and service artifacts. The Unix artifact fetch places the reader package beside the fetched `mash`. A Linux native rollout stages the package in the candidate's release directory, so the launch pointer selects the matching executable and readers together. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
 
 The Python `mash.exporter` package provides a process entry point for custom readers. It keeps the chat and message models and their identity rules. Migrate existing inbox contents through a read-only import path before retiring the snapshot and append-log writers. The SDK's process entry point takes its roots and read requests through stdin and writes the same frames as other connectors.
 

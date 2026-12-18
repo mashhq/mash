@@ -135,41 +135,71 @@ class Operations:
         return process
 
 
-def digest(path: Path) -> str:
-    if path.is_symlink() or not path.is_file() or not os.access(path, os.X_OK):
-        raise Failure("release artifacts must be regular executable files")
+def digest(path: Path, *, executable: bool) -> str:
+    if (
+        path.is_symlink()
+        or not path.is_file()
+        or (executable and not os.access(path, os.X_OK))
+    ):
+        raise Failure("release artifact is missing or has an invalid file type or mode")
     with path.open("rb") as source:
         return hashlib.file_digest(source, "sha256").hexdigest()
 
 
 def stage(mash: Path, server: Path, releases: Path, revision: str) -> Path:
-    """Copy a validated artifact pair into a new immutable release directory."""
-    hashes = (digest(mash), digest(server))
+    """Stage the binaries and their readers as a single immutable release."""
+    files = {Path("mash"): (mash, True), Path("mash-server"): (server, True)}
+    layout = {Path("."): {"mash", "mash-server"}}
+    readers = Path("connectors/agent-readers")
+    source_readers = mash.parent / readers
+    if source_readers.exists() or source_readers.is_symlink():
+        if source_readers.is_symlink() or source_readers.parent.is_symlink():
+            raise Failure("candidate reader package contains a symlink")
+        files[readers / "mash-agent-connector"] = (
+            source_readers / "mash-agent-connector",
+            True,
+        )
+        files[readers / "connectors.toml"] = (source_readers / "connectors.toml", False)
+        layout[Path(".")].add("connectors")
+        layout[readers.parent] = {"agent-readers"}
+        layout[readers] = {"mash-agent-connector", "connectors.toml"}
+    hashes = {
+        name: digest(source, executable=executable)
+        for name, (source, executable) in files.items()
+    }
     releases.mkdir(mode=0o700, parents=True, exist_ok=True)
     target = releases / revision
-    if target.exists():
-        if target.is_symlink() or {entry.name for entry in target.iterdir()} != {
-            "mash",
-            "mash-server",
-        }:
-            raise Failure("candidate release directory is invalid")
-        if (digest(target / "mash"), digest(target / "mash-server")) != hashes:
-            raise Failure("candidate release already exists with different binaries")
+    if target.exists() or target.is_symlink():
+        for name, entries in layout.items():
+            folder = target / name
+            if (
+                folder.is_symlink()
+                or not folder.is_dir()
+                or {entry.name for entry in folder.iterdir()} != entries
+            ):
+                raise Failure("candidate release directory is invalid")
+        if any(
+            digest(target / name, executable=executable) != hashes[name]
+            for name, (_, executable) in files.items()
+        ):
+            raise Failure("candidate release already exists with different artifacts")
         return target / "mash"
-    target.mkdir(mode=0o700)
+    with tempfile.TemporaryDirectory(dir=releases, prefix=".candidate-") as directory:
+        candidate = Path(directory)
+        for name, (source, executable) in files.items():
+            destination = candidate / name
+            destination.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            with source.open("rb") as incoming, destination.open("xb") as outgoing:
+                shutil.copyfileobj(incoming, outgoing, 64 * 1024)
+                outgoing.flush()
+                os.fchmod(outgoing.fileno(), source.stat().st_mode & 0o777)
+                os.fsync(outgoing.fileno())
+            if digest(destination, executable=executable) != hashes[name]:
+                raise Failure("candidate artifact changed while staging")
+        for name in reversed(layout):
+            sync_directory(candidate / name)
+        candidate.rename(target)
     sync_directory(releases)
-    for source, name, expected in zip(
-        (mash, server), ("mash", "mash-server"), hashes, strict=True
-    ):
-        destination = target / name
-        with source.open("rb") as incoming, destination.open("xb") as outgoing:
-            shutil.copyfileobj(incoming, outgoing, 64 * 1024)
-            outgoing.flush()
-            os.fchmod(outgoing.fileno(), source.stat().st_mode & 0o777)
-            os.fsync(outgoing.fileno())
-        if digest(destination) != expected:
-            raise Failure("candidate artifact changed while staging")
-    sync_directory(target)
     return target / "mash"
 
 
