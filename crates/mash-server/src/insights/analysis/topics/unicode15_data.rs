@@ -3493,7 +3493,6 @@ pub(super) const LOWER: &[(u32, &str)] = &[
     (0x1e920, "\u{1e942}"),
     (0x1e921, "\u{1e943}"),
 ];
-#[cfg(test)]
 pub(super) const CASEFOLD: &[(u32, &str)] = &[
     (0x41, "\u{61}"),
     (0x42, "\u{62}"),

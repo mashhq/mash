@@ -11,6 +11,7 @@ pub(super) enum Answer {
     Complete(Vec<u8>),
     Forward(Bytes),
     Prepare(Box<analysis_input::Input>),
+    Reflection(Box<super::reflection::input::Input>),
 }
 
 #[derive(Deserialize)]
@@ -65,15 +66,10 @@ pub(super) enum Code {
     Cancelled,
     AnalysisTimeout,
     SchemaIncompatible,
-    #[cfg(test)]
     InvalidWriteup,
-    #[cfg(test)]
     InvalidReflection,
-    #[cfg(test)]
     ReportsUnavailable,
-    #[cfg(test)]
     ReflectionLimit,
-    #[cfg(test)]
     ReportsBusy,
 }
 
@@ -108,7 +104,11 @@ fn decode(body: Bytes, work: &super::analysis::topics::Work<'_>) -> Answer {
             Err(error) => Answer::Complete(error),
         }
     } else {
-        Answer::Forward(body)
+        match super::reflection::input::decode(&body, work) {
+            Ok(Some(input)) => Answer::Reflection(Box::new(input)),
+            Ok(None) => Answer::Forward(body),
+            Err(error) => Answer::Complete(error),
+        }
     }
 }
 

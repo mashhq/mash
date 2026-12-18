@@ -7,7 +7,9 @@ use std::fmt::Write as _;
 
 pub(super) struct Resolved {
     pub original: Period,
+    #[cfg(test)]
     pub start_us: i64,
+    #[cfg(test)]
     pub end_us: i64,
     pub bounds_ms: (i64, i64),
     pub zone: TimeZone,
@@ -61,7 +63,9 @@ pub(super) fn resolve(period: &Period, work: &Work<'_>) -> Result<Resolved> {
     }
     Ok(Resolved {
         original: period.clone(),
+        #[cfg(test)]
         start_us,
+        #[cfg(test)]
         end_us,
         bounds_ms: (milliseconds(start_us), milliseconds(end_us)),
         zone,

@@ -225,8 +225,17 @@ views store, never certified, and a stale copy is only re-measured, so they add
 no modeled state either. Forgetting a chat deletes those copies and the written
 reflections that name it after the forget transaction commits, outside it and
 best effort, under the Insights reflections file lock; a copy it misses is
-invalidated when its period is next read, so this adds no modeled step. Releases through
-0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
+invalidated when its period is next read, so this adds no modeled step.
+
+The native reflection handler preserves this boundary:
+`mash-server::mutations::forget` and `memory::mutate` await
+`insights::forget_reflections` only after canonical commit, and
+`insights/reflection/forget.rs` retains admission through the blocking file-lock
+cleanup. A timeout does not retry or reverse the canonical mutation. It changes
+the implementation of the existing best-effort copy removal, not canonical
+acknowledgement ordering or the ingestion model's state transitions.
+
+Releases through 0.4.2 kept it in a TimescaleDB hypertable. `ChatWrite::finish`
 (`history/writing.rs::derive`) brings it up to date after deriving turns and
 tool activity, by difference since schema 39, through the same transaction
 connection. The projection's chat foreign key cascades

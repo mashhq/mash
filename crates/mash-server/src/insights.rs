@@ -22,7 +22,6 @@ mod dates;
 mod dispatch;
 #[cfg(test)]
 mod http_tests;
-#[cfg(test)]
 mod reflection;
 mod source;
 
@@ -166,6 +165,16 @@ fn timeout(headers: &HeaderMap) -> Result<u32, ApiError> {
         })
 }
 
+/// Canonical history has committed before either private writer cleans its copies.
+pub(super) async fn forget_reflections(app: &App, group: &str, forgot: Forgot<'_>) {
+    if let Some(root) = &app.insights_reports {
+        reflection::forget::run(root, group, app.insights_capacity.clone(), forgot).await;
+    }
+    if let Some(runtime) = &app.insights {
+        runtime.forget_reflections(group, forgot).await;
+    }
+}
+
 pub(super) async fn run(
     State(app): State<App>,
     Extension(identity): Extension<Identity>,
@@ -211,6 +220,24 @@ pub(super) async fn run(
                 deadline,
                 cancelled.0.clone(),
             )
+            .await?
+        }
+        dispatch::Answer::Reflection(input) => {
+            let permit = permit
+                .ok_or_else(|| AppError::internal("Insights admission was released before work"))?;
+            reflection::Request {
+                app: &app,
+                identity: &identity,
+                client: client.as_deref(),
+                asking,
+                reports: app
+                    .insights_reports
+                    .as_deref()
+                    .map(std::path::PathBuf::as_path),
+                deadline,
+                cancelled: cancelled.0.clone(),
+            }
+            .run(*input, permit)
             .await?
         }
         dispatch::Answer::Forward(body) => {

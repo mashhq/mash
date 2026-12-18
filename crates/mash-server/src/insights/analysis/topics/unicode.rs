@@ -1,5 +1,4 @@
 //! Python3.12 lowercase/word predicates, with NFKD audited against frozen Unicode15.
-#[cfg(test)]
 use super::{Error, Result, Work};
 #[cfg(test)]
 use unicode_normalization::char::{canonical_combining_class, decompose_compatible};
@@ -67,7 +66,6 @@ pub(crate) fn lower(text: &str, work: &Work<'_>) -> Result<String> {
 }
 
 /// Python3.12 str.casefold, including full multi-scalar mappings; no normalization.
-#[cfg(test)]
 pub(crate) fn casefold(text: &str, work: &Work<'_>) -> Result<String> {
     work.allocation(text.len())?;
     let mut output = String::new();

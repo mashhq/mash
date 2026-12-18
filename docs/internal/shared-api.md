@@ -574,6 +574,7 @@ annotation-builder evaluation tools; they do not certify dialogue maintenance.
 `POST /v1/analytics/runtime` handles `operation: "chart"` in Rust without an
 installed Python runtime, on the same route for current and previous clients.
 `analysis` requests with `action: "prepare"` also execute in Rust (below).
+The three reflection reads/writes execute in Rust as described below too.
 Other operations still forward their original bytes once to the configured
 runtime, with the authenticated group's saved-report directory name.
 Authentication and a shared two-request admission limit precede the bounded
@@ -642,6 +643,50 @@ A direct interval whose bounds collapse to one millisecond is refused as
 `invalid_options`; it is not widened. The legacy app/embedding source mapper
 is unchanged, so its prepared text must not be interchanged with the new path
 solely because source revisions match.
+
+## Native reflections
+
+The runtime route handles `reflection`, `reflection_prompts` and
+`reflection_facts` for current and previous clients without Python. They share
+authentication, the two-request admission limit, cancellation and the request's
+deadline with the other native Insights operations. Files and numerical work
+run on admitted blocking workers; dropping an HTTP waiter does not release a
+worker's permit before it finishes.
+
+Requests retain the existing period, machine filter and optional report scope.
+An uploaded dataset describes a canonical selection and its digest, never the
+history to measure. A cache miss reads masked canonical dialogue and verifies
+that claim, accepting at most the released dialogue projection. Uploaded memory,
+interruption counts and fingerprints cannot supply facts or authorize a cache
+hit. The service reads memory, interruptions and period identity through its
+restricted analytical reader. Incomplete optional memory facts stay unavailable
+rather than becoming partial counts.
+
+`reflection_prompts` returns the released bounded candidate prompts and kept-score
+reuse counts. `reflection` measures context, validates an incoming writeup and
+joins compatible paid scores before deriving friction. It makes no model calls.
+The same scope keys, private files and locks preserve existing writeups and paid
+scores in the configured `insights_reports_dir`, under the authenticated group's
+hash. No path is accepted from a request. Missing storage permits measured
+reads and supplied scores without persistence; saving a writeup then returns
+`reports_unavailable`.
+
+`reflection_facts` returns a valid cached reflection or a successful null result.
+Cache identity comes from canonical period history and memory, the native build
+revision and the actual saved-score bytes. A cache hit rechecks identity before
+returning; a miss saves facts only when the before/after identities agree. The
+native implementation never treats a Python facts copy as native output. Existing
+writeups remain eligible for the released current/stale judgment, and disposing
+of facts never discards paid scores.
+
+After a canonical chat or memory forget commits, the server cleans the native
+group's reflection files even without a Python runtime. It removes every facts
+copy, affected writeups and temporary files, and trims affected chat scores while
+retaining unrelated paid work. Admission and file work together have a 15-second
+deadline. Cleanup failure is logged without reversing the canonical forget;
+canonical identities still prevent stale facts from being reused. During the
+transition the configured Python runtime also receives its existing cleanup
+request, since a custom runtime may keep copies separately.
 
 ## Usage log
 

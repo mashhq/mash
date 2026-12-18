@@ -13,7 +13,7 @@ use std::{
 };
 use tokio::sync::OwnedSemaphorePermit;
 
-pub(super) struct Request<'a> {
+pub(in crate::insights) struct Request<'a> {
     pub app: &'a App,
     pub identity: &'a Identity,
     pub client: Option<&'a Client>,
@@ -37,7 +37,7 @@ impl Request<'_> {
     }
     /// The caller already owns global admission. Blocking work keeps it even
     /// when this future is cancelled, and every I/O shares the same deadline.
-    pub(super) async fn run(
+    pub(in crate::insights) async fn run(
         self,
         input: Input,
         permit: OwnedSemaphorePermit,

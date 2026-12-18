@@ -4,6 +4,7 @@ pub(super) mod context_size;
 mod execution;
 mod facts;
 mod footprint;
+pub(super) mod forget;
 mod friction;
 mod habits;
 pub(super) mod history;
@@ -16,6 +17,7 @@ mod reads;
 mod sample;
 mod selection;
 mod service;
+pub(super) use service::Request;
 mod store;
 #[cfg(test)]
 mod tests;
