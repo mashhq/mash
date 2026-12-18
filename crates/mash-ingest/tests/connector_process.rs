@@ -137,44 +137,7 @@ fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() 
         request_id: 3,
         source: source.clone(),
     });
-    let Some(Event::Chat {
-        request_id: 3,
-        chat,
-    }) = connector::receive(&mut output).unwrap()
-    else {
-        panic!("expected chat metadata");
-    };
-    let native = mash_ingest::parsers::parse_claude(&fixture)
-        .unwrap()
-        .chat
-        .unwrap();
-    assert_eq!(native.id, chat.id);
-    let mut messages = Vec::new();
-    loop {
-        match connector::receive(&mut output).unwrap() {
-            Some(Event::Messages {
-                request_id: 3,
-                rows,
-            }) => messages.extend(rows),
-            Some(Event::ReadFinished {
-                request_id: 3,
-                source: observed,
-                outcome: ReadOutcome::Complete,
-                ..
-            }) => {
-                assert_eq!(observed, source);
-                break;
-            }
-            other => panic!("expected a message or the final receipt, got {other:?}"),
-        }
-    }
-    let expected: Vec<_> = native
-        .messages
-        .into_rows()
-        .unwrap()
-        .map(Result::unwrap)
-        .collect();
-    assert_eq!(messages, expected);
+    assert_matches_native_output(&mut output, &fixture, &source);
 
     send(Request::Scan {
         request_id: 4,
@@ -189,4 +152,49 @@ fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() 
     ));
     send(Request::Stop {});
     assert!(child.wait().unwrap().success());
+}
+
+fn assert_matches_native_output(
+    output: &mut impl std::io::Read,
+    fixture: &std::path::Path,
+    source: &connector::Source,
+) {
+    let Some(Event::Chat {
+        request_id: 3,
+        chat,
+    }) = connector::receive(output).unwrap()
+    else {
+        panic!("expected chat metadata");
+    };
+    let native = mash_ingest::parsers::parse_claude(fixture)
+        .unwrap()
+        .chat
+        .unwrap();
+    assert_eq!(native.id, chat.id);
+    let mut messages = Vec::new();
+    loop {
+        match connector::receive(output).unwrap() {
+            Some(Event::Messages {
+                request_id: 3,
+                rows,
+            }) => messages.extend(rows),
+            Some(Event::ReadFinished {
+                request_id: 3,
+                source: observed,
+                outcome: ReadOutcome::Complete,
+                ..
+            }) => {
+                assert_eq!(&observed, source);
+                break;
+            }
+            other => panic!("expected a message or the final receipt, got {other:?}"),
+        }
+    }
+    let expected: Vec<_> = native
+        .messages
+        .into_rows()
+        .unwrap()
+        .map(Result::unwrap)
+        .collect();
+    assert_eq!(messages, expected);
 }

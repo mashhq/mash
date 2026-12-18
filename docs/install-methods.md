@@ -80,15 +80,6 @@ With mise installed, use its GitHub backend to install from the
 mise use -g github:mashhq/mash
 ```
 
-### cargo-binstall
-
-With cargo-binstall installed, specify the GitHub project to select MashHQ's
-release archive.
-
-```sh
-cargo binstall --strategies crate-meta-data --git https://github.com/mashhq/mash mash
-```
-
 To try a revision that isn't released yet, see
 [build from source](#build-from-source).
 
@@ -96,9 +87,9 @@ To try a revision that isn't released yet, see
 
 Use these instructions to try an unreleased revision. Building works on the
 same systems as the releases, since Mash's search models need a prebuilt ONNX
-Runtime for the platform. [Include the web dashboard](#include-the-web-dashboard)
-to search in a browser. For [terminal search and agent tools](#cli-and-agent-tools),
-use the shorter Cargo install.
+Runtime for the platform. Build the dashboard first if you want to search
+in a browser. Terminal search and agent tools need only the Rust build and
+its connector packages.
 
 ### Include the web dashboard
 
@@ -113,26 +104,21 @@ git clone https://github.com/mashhq/mash.git
 cd mash
 npx --yes pnpm@11.28.5 --dir dashboard install --frozen-lockfile
 npx --yes pnpm@11.28.5 --dir dashboard run build
-cargo install --locked --path .
 ```
 
-When adding the dashboard to an existing installation, check out the revision
-you installed before building. After building, [start the Mash service](installation.md#start-the-mash-service)
-and follow the browser setup steps.
+Continue with the Cargo commands below. When adding the dashboard to an
+existing installation, check out the revision you installed before building.
 
 ### CLI and agent tools
 
-This command builds terminal search and the tools that a connected agent can
-use. For the browser dashboard, follow the build steps above.
+From the checkout, build the CLI, service and reader executable, then stage
+the reader package. Use Git Bash on Windows for the staging command.
 
 ```sh
-cargo +stable install --locked --git https://github.com/mashhq/mash mash
-mash --version
+cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector
+bash tools/stage-connector-readers.sh target/release
 ```
 
-After building, run `mash init`, which
+Add the checkout’s `target/release` directory to your PATH, then run `mash init`, which
 [starts the Mash service](installation.md#start-the-mash-service), and follow
 the terminal setup steps.
-
-If your terminal cannot find Mash after either build, follow
-[how to add Cargo's binary directory to your command search path](troubleshooting.md#mash-command-not-found).

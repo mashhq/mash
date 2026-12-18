@@ -42,6 +42,7 @@ pub struct Snapshot {
     pub chat: Option<Box<Chat>>,
     pub outcome: ReadOutcome,
     pub malformed_records: u64,
+    pub first_record_issue: Option<mash_model::diagnostics::RecordIssue>,
 }
 
 impl Process {
@@ -130,6 +131,7 @@ impl Process {
         }
     }
 
+    #[tracing::instrument(name = "connector_scan", skip_all)]
     pub async fn scan(
         &mut self,
         sessions: Option<BTreeSet<String>>,
@@ -171,6 +173,7 @@ impl Process {
 
     /// `stage` must only write disposable local staging. The caller may use
     /// staged records after a matching, complete snapshot has been returned.
+    #[tracing::instrument(name = "connector_read", skip_all)]
     pub async fn read<S, F>(
         &mut self,
         source: Source,
@@ -209,6 +212,7 @@ impl Process {
                     source: observed,
                     outcome,
                     malformed_records,
+                    first_record_issue,
                 } if id == request_id
                     && observed == source
                     && match outcome {
@@ -222,6 +226,7 @@ impl Process {
                             chat: chat.filter(|_| outcome == ReadOutcome::Complete),
                             outcome,
                             malformed_records,
+                            first_record_issue,
                         },
                         staged,
                     ));
@@ -283,9 +288,11 @@ impl Process {
 }
 
 fn validate_source(source: &Source) -> Result<(), AppError> {
-    if [&source.key, &source.revision]
-        .into_iter()
-        .any(|value| value.is_empty() || value.len() > 256 || value.contains(char::is_control))
+    // Native file sources can use only their size and modification time.
+    if source.key.is_empty()
+        || [&source.key, &source.revision]
+            .into_iter()
+            .any(|value| value.len() > 256 || value.contains(char::is_control))
         || source.size_bytes.is_some_and(|size| size < 0)
         || source.activity_ns.is_some_and(|time| time < 0)
     {

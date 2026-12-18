@@ -83,18 +83,18 @@ export PATH="$scratch/bin:$PATH"
 # Archives of stand-in programs: the right first bytes for the platform, then
 # a marker the tests can recognize after installation.
 archive() { # archive DIRECTORY TRIPLE MARKER
-    local directory=$1 triple=$2 marker=$3 staging
+    local directory=$1 triple=$2 marker=$3 staging readers=connectors/agent-readers
     staging=$(mktemp -d "$scratch/staging.XXXXXX")
     mkdir -p "$directory"
+    mkdir -p "$staging/$readers"
+    printf 'protocol = 1\n' > "$staging/$readers/connectors.toml"
     if [[ $triple == *windows* ]]; then
         for name in mash.exe mash-server.exe; do printf 'MZ%s %s\n' "$marker" "$name" > "$staging/$name"; done
-        (cd "$staging" && python3 -m zipfile -c "$directory/mash-$triple.zip" mash.exe mash-server.exe)
+        printf 'MZ%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector.exe"
+        (cd "$staging" && python3 -m zipfile -c "$directory/mash-$triple.zip" mash.exe mash-server.exe connectors)
     else
         for name in mash mash-server; do printf '\177ELF%s %s\n' "$marker" "$name" > "$staging/$name"; done
-        local readers=connectors/agent-readers
-        mkdir -p "$staging/$readers"
         printf '\177ELF%s reader\n' "$marker" > "$staging/$readers/mash-agent-connector"
-        printf 'protocol = 1\n' > "$staging/$readers/connectors.toml"
         tar -C "$staging" -czf "$directory/mash-$triple.tar.gz" mash mash-server "$readers"
     fi
     rm -rf "$staging"
@@ -209,7 +209,7 @@ mkdir "$scratch/wrong/unzipped" "$kept"
 python3 -m zipfile -e "$scratch/wrong/mash-x86_64-pc-windows-msvc.zip" "$scratch/wrong/unzipped"
 mv "$scratch/wrong/unzipped/mash.exe" "$scratch/wrong/unzipped/mash"
 mv "$scratch/wrong/unzipped/mash-server.exe" "$scratch/wrong/unzipped/mash-server"
-tar -C "$scratch/wrong/unzipped" -czf "$kept/mash-$linux.tar.gz" mash mash-server
+tar -C "$scratch/wrong/unzipped" -czf "$kept/mash-$linux.tar.gz" mash mash-server connectors
 (cd "$kept" && sha256sum "mash-$linux.tar.gz" > "mash-$linux.tar.gz.sha256")
 expect 1 fetch commit "$platform" "$scratch/report"
 grep -q 'is not a x86_64-unknown-linux-gnu program' "$scratch/report"
@@ -224,7 +224,10 @@ cat > "$scratch/bin/ssh" <<'SSH'
 #!/usr/bin/env bash
 echo "ssh ${*: -1}" >> "$FAKE_GH/remote"
 if [[ ${*: -1} == *Get-FileHash* ]]; then
-    name=$(sed -n "s/.*release\\\\\(mash[a-z-]*\.exe\)').*/\1/p" <<<"${*: -1}")
+    path=${*: -1}
+    path=${path#*SHA256 \'}
+    path=${path%%\'*}
+    name=${path##*\\}
     sha256sum "$FAKE_GH/staged/$name" | cut -d ' ' -f 1
 fi
 SSH
@@ -238,6 +241,8 @@ chmod 755 "$scratch/bin/ssh" "$scratch/bin/scp"
 expect 0 fetch commit '{"asset":"x86_64-pc-windows-msvc","windows_host":"winbox","windows_checkout":"C:\\mash-src"}' "$scratch/report"
 grep -q 'built mash.exe$' "$FAKE_GH/staged/mash.exe"
 grep -qF 'scp winbox:C:/mash-src/target/release/mash-server.exe' "$FAKE_GH/remote"
+grep -qF 'scp winbox:C:/mash-src/target/release/connectors/agent-readers/mash-agent-connector.exe' "$FAKE_GH/remote"
+grep -qF 'scp winbox:C:/mash-src/target/release/connectors/agent-readers/connectors.toml' "$FAKE_GH/remote"
 [[ $(tail -n 1 "$FAKE_GH/remote") == *"mash.revision' -Value '$head'"* ]]
 rm "$scratch/bin/ssh" "$scratch/bin/scp"
 echo 'Artifact downloads: platform success without sibling waits, exact SHA, retained-run fallback, checksum refusal, release identity and placement passed.'

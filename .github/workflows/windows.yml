@@ -82,7 +82,9 @@ jobs:
       # nearly halves a cold run; release.yml builds the release binary on
       # Windows before publishing.
       - name: Build
-        run: cargo build --locked --bin mash --bin mash-server
+        run: |
+          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
       # A Windows without DirectML or Direct3D 12 must still run Mash on the
       # CPU, so neither library may be needed to start (cli/delay_load.c).
       - name: Check the programs start without DirectML
@@ -163,7 +165,10 @@ jobs:
           # Linux CI runs proptest's full 256 cases. A bounded Windows sample
           # also exercises provider files and process behavior on NTFS.
           PROPTEST_CASES: "32"
-        run: cargo nextest run --profile ci --locked --lib --partition count:${{ matrix.half }}/2
+        run: |
+          cargo build --locked --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
+          cargo nextest run --profile ci --locked --lib --partition count:${{ matrix.half }}/2
       - name: Show disposable Qdrant state after a failure
         if: failure()
         shell: pwsh
@@ -206,7 +211,10 @@ jobs:
       - name: CLI and connector process tests
         env:
           MASH_KEEP_EXECUTABLE: "1"
-        run: cargo nextest run --profile ci --locked --test cli_contract --test connector_process
+        run: |
+          cargo build --locked --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
+          cargo nextest run --profile ci --locked --test cli_contract --test connector_process
       - name: Show disposable Qdrant state after a failure
         if: failure()
         shell: pwsh
@@ -289,7 +297,9 @@ jobs:
       # Linux, and restoring 450 MB of compiled dependencies saved half a
       # minute of that.
       - name: Build
-        run: cargo build --locked --bin mash --bin mash-server
+        run: |
+          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
+          bash tools/stage-connector-readers.sh target/debug
       - uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
           name: windows-export
@@ -352,7 +362,7 @@ jobs:
       - name: Compile what those jobs compile
         if: steps.saved.outputs.cache-hit != 'true'
         run: |
-          cargo build --locked --bin mash --bin mash-server
+          cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
           cargo nextest run --profile ci --locked --lib --no-run
           cargo nextest run --profile ci --locked --test cli_contract --test connector_process --no-run
 

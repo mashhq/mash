@@ -209,9 +209,8 @@ What it costs, besides the risk above: on Linux and macOS the nightly builds
 the release profile 2 to 7% slower than stable did, and Cargo from stable
 Rust can no longer build inside the checkout, because `.cargo/config.toml`
 uses an unstable Cargo setting. The source itself must still compile with
-stable: the user guides offer `cargo +stable install --locked --git ...`,
-which reads neither file. `ci.yml`'s `stable-source` job checks exactly that,
-from outside the checkout, and is the only job that uses another compiler.
+stable. The `stable-source` job checks from outside the checkout, where Cargo
+does not read either file. It is the only job that uses another compiler.
 
 To move the date:
 

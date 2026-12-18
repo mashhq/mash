@@ -236,7 +236,9 @@ fn read(
             emit_chat(&chat, request_id, reply)?;
             ReadOutcome::Complete
         }
-        _ if parsed.malformed_records > 0 => ReadOutcome::Incomplete,
+        _ if parsed.malformed_records > 0 || parsed.first_record_issue.is_some() => {
+            ReadOutcome::Incomplete
+        }
         _ => ReadOutcome::Empty,
     };
     reply.send(&Event::ReadFinished {
@@ -244,6 +246,7 @@ fn read(
         source: identity(provider, history, &stamp),
         outcome,
         malformed_records: parsed.malformed_records,
+        first_record_issue: parsed.first_record_issue,
     })
 }
 

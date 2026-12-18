@@ -13,6 +13,9 @@ cleanup() {
 trap cleanup EXIT
 mkdir -p "$scratch/repository/tools" "$scratch/repository/app" "$scratch/repository/dashboard" "$scratch/bin" "$scratch/target"
 cp "$repository/tools/build-dev-linux.sh" "$scratch/repository/tools/"
+cp "$repository/tools/stage-connector-readers.sh" "$scratch/repository/tools/"
+mkdir -p "$scratch/repository/packaging/connectors/agent-readers"
+cp "$repository/packaging/connectors/agent-readers/connectors.toml" "$scratch/repository/packaging/connectors/agent-readers/"
 cp "$repository/justfile" "$scratch/repository/"
 cp "$repository/tools/check_file_lines.py" "$repository/tools/file_growth.py" "$scratch/repository/tools/"
 for helper in generate-history-skill test-dev-api test-systemd-api test-dev-build test-install-shell test-run-ansible test-controller-environment test-ansible; do
@@ -34,6 +37,12 @@ printf '%s\n' "$*" >> "$TEST_BUILD_CALLS"
 if [[ $1 == test-clif && -e $TEST_BUILD_FAIL ]]; then exit 1; fi
 if [[ $1 == clippy && -e $TEST_BUILD_CLIPPY_FAIL ]]; then exit 1; fi
 if [[ $1 == test-clif && -e $TEST_BUILD_MUTATE ]]; then echo changed >> app/source.rs; fi
+if [[ $* == *'--bin mash-agent-connector'* ]]; then
+    profile=debug
+    [[ $* != *--release* ]] || profile=release
+    mkdir -p "$CARGO_TARGET_DIR/$profile"
+    printf 'reader fixture\n' > "$CARGO_TARGET_DIR/$profile/mash-agent-connector"
+fi
 if [[ $1 == build && ! -e $TEST_BUILD_CHILD ]]; then
     sleep 60 >/dev/null 2>&1 &
     echo "$!" > "$TEST_BUILD_CHILD"
@@ -84,6 +93,7 @@ iterate 'test(contract)' --targets all
 grep -Fxq 'test-clif --locked -E test(contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 : > "$TEST_BUILD_CALLS"
 run_build --focused 'binary(cli_contract)' >/dev/null
+[[ -x "$scratch/target/debug/connectors/agent-readers/mash-agent-connector" ]]
 grep -Fxq 'test-clif --locked -E binary(cli_contract) --no-tests fail --test-threads 4' "$TEST_BUILD_CALLS"
 [[ -z $(find "$scratch/target" -name '*.ok' -print -quit) ]]
 # Full modes fail before any Cargo command when ordinary fixtures are absent.
@@ -135,6 +145,7 @@ run_build --validate-only >/dev/null
 ! grep -q '^build --release' "$TEST_BUILD_CALLS"
 run_build >/dev/null
 [[ $(grep -c '^test-clif' "$TEST_BUILD_CALLS") == 0 ]]
+[[ -x "$scratch/target/release/connectors/agent-readers/mash-agent-connector" ]]
 grep -Fxq 'pnpm install --frozen-lockfile' "$TEST_BUILD_CALLS"
 grep -Fxq 'pnpm run build' "$TEST_BUILD_CALLS"
 run_build >/dev/null

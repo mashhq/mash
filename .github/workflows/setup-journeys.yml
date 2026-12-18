@@ -39,8 +39,8 @@ jobs:
           prefix-key: mash-record-journeys-v1
           cache-on-failure: true
       - name: Build candidate binaries
-        run: cargo build --locked --bin mash --bin mash-server
-      - name: Package only binaries and revision
+        run: cargo build --locked --bin mash --bin mash-server --bin mash-agent-connector
+      - name: Package binaries, readers and revision
         shell: pwsh
         run: |
           New-Item -ItemType Directory candidate | Out-Null
@@ -48,6 +48,12 @@ jobs:
           Copy-Item "target/debug/mash$suffix" candidate
           Copy-Item "target/debug/mash-server$suffix" candidate
           Set-Content candidate/revision.txt $env:GITHUB_SHA
+      - name: Stage history readers with the candidate
+        shell: bash
+        run: |
+          reader=target/debug/mash-agent-connector
+          [[ ! -f "$reader.exe" ]] || reader="$reader.exe"
+          bash tools/stage-connector-readers.sh "$reader" candidate/connectors/agent-readers
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v4
         with:
           name: candidate-${{ matrix.os }}
@@ -101,7 +107,7 @@ jobs:
           if ((Get-Content (Join-Path $candidate 'revision.txt')).Trim() -ne $env:GITHUB_SHA) {
             throw 'Candidate revision differs from the requested commit'
           }
-          if (-not $IsWindows) { chmod +x "$candidate/mash" "$candidate/mash-server" }
+          if (-not $IsWindows) { chmod +x "$candidate/mash" "$candidate/mash-server" "$candidate/connectors/agent-readers/mash-agent-connector" }
           Add-Content $env:GITHUB_PATH $candidate
       - name: Prepare synthetic history and user documentation
         run: node .github/scripts/setup-journey.mjs

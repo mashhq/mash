@@ -180,7 +180,7 @@ async fn parser_threads_inherit_request_context_without_recording_source_content
 
 #[tokio::test]
 #[ignore = "requires disposable PostgreSQL, Qdrant, and installed MASH_TEST_MODELS_DIR"]
-async fn real_model_index_traces_client_parsing_and_service_inference_without_history() {
+async fn real_model_index_traces_connector_io_and_service_inference_without_history() {
     use tracing::Instrument;
     let directory = tempfile::tempdir().unwrap();
     let source = directory.path().join("path-canary.jsonl");
@@ -245,8 +245,8 @@ async fn real_model_index_traces_client_parsing_and_service_inference_without_hi
         }
     }
     for stage in [
-        "discover_sources",
-        "parse_source",
+        "connector_scan",
+        "connector_read",
         "embedding_wave",
         "qdrant_staging_flush",
     ] {

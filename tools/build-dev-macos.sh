@@ -13,16 +13,21 @@ git archive --format=tar HEAD > "$archive"
 ssh "${transport[@]}" "$host" "mkdir -p $root/source-$revision $root/build-source $root/build-tmp"
 scp "${transport[@]}" "$archive" "$host:$root/source-$revision.tar"
 ssh "${transport[@]}" "$host" \
-    "tar -xf $root/source-$revision.tar -C $root/source-$revision && rsync -rlpc --delete $root/source-$revision/ $root/build-source/ && cd $root/build-source && export PATH=/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:\$HOME/.cargo/bin:\$HOME/Library/pnpm:/usr/bin:/bin && for tool in cargo pnpm; do command -v \$tool >/dev/null || { echo \"build host has no \$tool; install it or build on another Mac\" >&2; exit 3; }; done && (cd dashboard && pnpm install --frozen-lockfile && pnpm run build) && TMPDIR=$root/build-tmp CARGO_TARGET_DIR=$root/target CARGO_INCREMENTAL=0 MASH_BUILD_REVISION=$revision cargo build --release --locked --bin mash --bin mash-server"
+    "tar -xf $root/source-$revision.tar -C $root/source-$revision && rsync -rlpc --delete $root/source-$revision/ $root/build-source/ && cd $root/build-source && export PATH=/opt/homebrew/opt/rustup/bin:/opt/homebrew/bin:\$HOME/.cargo/bin:\$HOME/Library/pnpm:/usr/bin:/bin && for tool in cargo pnpm; do command -v \$tool >/dev/null || { echo \"build host has no \$tool; install it or build on another Mac\" >&2; exit 3; }; done && (cd dashboard && pnpm install --frozen-lockfile && pnpm run build) && TMPDIR=$root/build-tmp CARGO_TARGET_DIR=$root/target CARGO_INCREMENTAL=0 MASH_BUILD_REVISION=$revision cargo build --release --locked --bin mash --bin mash-server --bin mash-agent-connector"
 # The build host needs both tools: without pnpm the binaries would be built
 # without the dashboard, so that is an error and not a reason to skip it.
 # A stable source path and checksum synchronization preserve unchanged source
 # mtimes, so Cargo can reuse its fingerprints across commits. Always run Cargo;
 # this also checks toolchain, flags, dependency and changed-source inputs.
 cli_output=$output
-for binary in mash mash-server; do
+for binary in mash mash-server mash-agent-connector; do
     output=$cli_output
     if [[ $binary == mash-server ]]; then output="$cli_output-server"; fi
+    if [[ $binary == mash-agent-connector ]]; then
+        readers="$(dirname "$cli_output")/connectors/agent-readers"
+        mkdir -p "$readers"
+        output="$readers/$binary"
+    fi
     remote_digest=$(ssh "${transport[@]}" "$host" "shasum -a 256 $root/target/release/$binary")
     remote_digest=${remote_digest%% *}
     [[ "$remote_digest" =~ ^[0-9a-f]{64}$ ]]
@@ -48,3 +53,4 @@ for binary in mash mash-server; do
     printf '%s\n' "$revision" > "$output.revision"
     sha256sum "$output" > "$output.sha256"
 done
+install -m 0644 packaging/connectors/agent-readers/connectors.toml "$readers/connectors.toml"

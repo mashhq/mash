@@ -240,6 +240,16 @@ pub fn parse_with_retries(
     provider: Provider,
     kept: &Kept,
 ) -> Result<ParsedFile, AppError> {
+    retry(source, stamp, |path, stamp| {
+        parse(path, provider, stamp, kept).map(|(parsed, _)| parsed)
+    })
+}
+
+pub(crate) fn retry(
+    source: &crate::HistorySource,
+    stamp: &mut SourceStamp,
+    mut read: impl FnMut(&Path, &mut SourceStamp) -> Result<ParsedFile, AppError>,
+) -> Result<ParsedFile, AppError> {
     for attempt in 0..crate::SOURCE_ATTEMPTS {
         tracing::Span::current().record("attempts", attempt + 1);
         if attempt > 0 {
@@ -250,9 +260,10 @@ pub fn parse_with_retries(
             Err(error) if error.error.kind == crate::ErrorKind::SourceChanged => continue,
             Err(error) => return Err(error),
         };
-        stamp.verify(&source.identity)?;
-        let result = parse(&source.identity.path, provider, stamp, kept)
-            .and_then(|(parsed, _)| stamp.verify(&source.identity).map(|()| parsed));
+        let result = stamp
+            .verify(&source.identity)
+            .and_then(|()| read(&source.identity.path, stamp))
+            .and_then(|parsed| stamp.verify(&source.identity).map(|()| parsed));
         match result {
             Err(error) if error.error.kind == crate::ErrorKind::SourceChanged => {}
             result => return result,

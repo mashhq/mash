@@ -22,11 +22,22 @@ script=$(cat <<POWERSHELL
 if ((Get-Content (Join-Path \$built 'mash.revision') -ErrorAction SilentlyContinue) -ne '$revision') {
     throw 'the staged build is not this revision; build it first'
 }
+\$readers = 'connectors\\agent-readers'
+foreach (\$name in 'mash-agent-connector.exe', 'connectors.toml') {
+    if (-not (Test-Path -PathType Leaf (Join-Path \$built "\$readers\\\$name"))) {
+        throw 'the staged build has no complete connector package'
+    }
+}
 \$tasks = @(${tasks%,})
 foreach (\$task in \$tasks) { Stop-ScheduledTask -TaskName \$task }
 Start-Sleep -Seconds 3
 Get-Process mash, mash-server -ErrorAction SilentlyContinue | Stop-Process -Force
 try {
+    \$readerDestination = Join-Path '$destination' \$readers
+    New-Item -ItemType Directory -Force -Path \$readerDestination | Out-Null
+    foreach (\$name in 'mash-agent-connector.exe', 'connectors.toml') {
+        Copy-Item -Force (Join-Path \$built "\$readers\\\$name") \$readerDestination
+    }
     foreach (\$name in 'mash.exe', 'mash-server.exe') {
         \$target = Join-Path '$destination' \$name
         if (Test-Path \$target) { Copy-Item -Force \$target "\$target.previous" }

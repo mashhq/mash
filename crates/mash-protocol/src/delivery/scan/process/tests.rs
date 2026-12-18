@@ -2,7 +2,7 @@ use super::*;
 use axum::{Json, Router, routing::post};
 use mash_ingest::{
     IndexOptions,
-    connector::Event,
+    connector::{Event, ReadOutcome},
     inbox,
     ingestion::{Outcome, Receipt, Upload},
 };
@@ -60,6 +60,7 @@ fn package(path: &Path) {
             source: offered.clone(),
             outcome: ReadOutcome::Complete,
             malformed_records: 0,
+            first_record_issue: None,
         },
     ] {
         connector::send(&mut output, &mut buffer, &event).unwrap();

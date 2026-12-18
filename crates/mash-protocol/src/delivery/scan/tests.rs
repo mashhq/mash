@@ -12,7 +12,44 @@ async fn run(
     options: IndexOptions,
     policy: Policy,
 ) -> Result<Summary, AppError> {
-    super::run(config, directory, options, policy, None).await
+    // Keep exercising legacy capture helpers with the fixtures they were
+    // written for. The application entry point always requires a package.
+    super::run_scan(config, directory, options, policy, None, &[], true).await
+}
+
+#[tokio::test]
+async fn missing_reader_package_fails_before_opening_the_ingestion_queue() {
+    let directory = tempfile::tempdir().unwrap();
+    let queue = directory.path().join("queue");
+    let config = SharedConfig {
+        group_id: "group".into(),
+        node_id: "machine".into(),
+        api_url: "http://127.0.0.1:1".into(),
+        token_env: "MASH_TEST_API_TOKEN".into(),
+        publication_redaction: crate::redaction::Policy::ON,
+    };
+    let options = IndexOptions {
+        providers: [(Provider::Codex, vec![directory.path().to_owned()])].into(),
+        roots_are_authoritative: true,
+        since_days: None,
+        reach: discovery::Reach::Everything,
+    };
+    let policy = Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+        parallel_reads: 1,
+    };
+    let error = super::run_scan(&config, &queue, options, policy, None, &[], false)
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .error
+            .message
+            .contains("history connector codex is missing")
+    );
+    assert!(!queue.exists());
 }
 
 #[tokio::test]
