@@ -4,7 +4,7 @@
 //! every chat to one or two of them by number. Mash turns the numbers back
 //! into the chat references the saved writeup holds, and refuses a draft that
 //! leaves out more than [`allowance`] chats, naming them.
-use mash_app::core::insights::reflection::{ChatRef, Context, Topic};
+use mash_protocol::insights::reflection::{ChatRef, Context, Topic};
 use serde::Deserialize;
 use std::fmt::Write as _;
 
@@ -17,7 +17,7 @@ pub(super) struct Named {
     #[schemars(length(max = 120))]
     description: String,
     #[serde(default)]
-    icon: Option<mash_app::records::TopicIcon>,
+    icon: Option<mash_model::topic_icon::TopicIcon>,
 }
 
 /// One chat's topics: `[n, topic]` or `[n, topic, topic]`, numbered from 1.
@@ -51,8 +51,7 @@ pub(super) fn numbered(context: &Context) -> Result<String, serde_json::Error> {
         memory.remove("leaned_on");
     }
     if let Some(fields) = value.as_object_mut() {
-        let skills = mash_app::core::setup::plugin_skills()
-            .into_iter()
+        let skills = mash_model::plugin_skills::descriptions()
             .map(
                 |(name, description)| serde_json::json!({"name": name, "description": description}),
             )

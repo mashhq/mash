@@ -2,14 +2,12 @@
 //! the model service, and reading its draft.
 use crate::{
     AppError,
-    assistant::{Call, Completion, Function, Message, Tool},
+    assistant::{Completion, Message, Tool},
     config::Assistant,
 };
-use rig_core::completion::{AssistantContent, CompletionResponse, FinishReason};
 use std::time::Duration;
 
-/// The largest context sent: it is bounded well below this.
-pub(super) const MAX_INPUT: usize = 512 * 1024;
+use mash_app::model::reflection::{MAX_INPUT, Turn, check_input, read_turn, section_schema};
 /// The whole response, with the reasoning some services return beside it.
 const MAX_RESPONSE: usize = 2 * 1024 * 1024;
 /// Keep the five-minute default, scaling with an explicitly larger allowance.
@@ -21,13 +19,6 @@ fn exchange_timeout(tokens: u32) -> Duration {
             .max(300),
     )
 }
-const CUT_OFF: &str = "Mashy ran out of room before finishing the reflection. Nothing was saved, and it was not retried.";
-
-/// One reply: text, or lookups the model asked for.
-pub(super) struct Turn {
-    pub(super) text: Option<String>,
-    pub(super) calls: Vec<Call>,
-}
 
 pub(super) async fn section_exchange(
     assistant: &Assistant,
@@ -38,14 +29,8 @@ pub(super) async fn section_exchange(
     tools: &[Tool],
     look: bool,
 ) -> Result<Turn, AppError> {
-    let bytes = serde_json::to_vec(messages)
-        .map_err(|_| AppError::internal("encode report conversation"))?;
-    if bytes.len() > MAX_INPUT {
-        return Err(AppError::usage(
-            "The report conversation exceeded its size limit. Choose a smaller scope.",
-        ));
-    }
-    let schema = super::schema::section(kind)?;
+    check_input(messages)?;
+    let schema = section_schema(kind)?;
     let response = mash_app::model::section(
         assistant,
         token,
@@ -64,41 +49,7 @@ pub(super) async fn section_exchange(
         MAX_RESPONSE,
     )
     .await?;
-    turn(&response)
-}
-
-fn turn(response: &CompletionResponse) -> Result<Turn, AppError> {
-    let text = AssistantContent::concat_text(&response.choice);
-    let finish = response.finish_reason();
-    // Only counts and the completion status: never history, replies or reasoning text.
-    tracing::info!(
-        finish = if finish == Some(FinishReason::Length) {
-            "length"
-        } else {
-            "other"
-        },
-        prompt_tokens = response.usage.input_tokens,
-        completion_tokens = response.usage.output_tokens,
-        reasoning_tokens = response.usage.reasoning_tokens,
-        text_chars = text.chars().count(),
-        "reflection_model_reply"
-    );
-    if finish == Some(FinishReason::Length) {
-        return Err(AppError::configuration(CUT_OFF));
-    }
-    let calls = response
-        .tool_calls()
-        .map(|asked| Call {
-            id: asked.id.to_string(),
-            r#type: "function",
-            function: Function {
-                name: asked.function.name.to_string(),
-                arguments: asked.function.raw_arguments(),
-            },
-        })
-        .collect();
-    let text = (!text.trim().is_empty()).then_some(text);
-    Ok(Turn { text, calls })
+    read_turn(&response)
 }
 
 #[cfg(test)]
@@ -141,7 +92,7 @@ mod tests {
             FinishReason::Length,
         );
         tracing::dispatcher::with_default(&dispatcher, || {
-            assert!(super::turn(&response).is_err());
+            assert!(super::read_turn(&response).is_err());
         });
         let bytes = bytes.lock().unwrap();
         let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();
@@ -156,7 +107,7 @@ mod tests {
     fn missing_usage_stays_unknown_in_the_log() {
         let (bytes, dispatcher) = mash_app::observability::test_support::capture();
         tracing::dispatcher::with_default(&dispatcher, || {
-            assert!(super::turn(&response("ok", Usage::new(), FinishReason::Stop)).is_ok());
+            assert!(super::read_turn(&response("ok", Usage::new(), FinishReason::Stop)).is_ok());
         });
         let bytes = bytes.lock().unwrap();
         let log: serde_json::Value = serde_json::from_slice(&bytes).unwrap();

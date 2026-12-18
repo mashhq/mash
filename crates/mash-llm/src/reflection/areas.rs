@@ -8,7 +8,7 @@
 //! An automation names the repeat it rests on by its number `n`, and Mash
 //! fills in how often that repeat was typed; the Insights runtime counts again
 //! when it saves.
-use mash_app::core::insights::reflection::{
+use mash_protocol::insights::reflection::{
     Area, AreaTag, Automation, AutomationDraft, ChatRef, Context, Quote, RepeatKind, RepeatSource,
 };
 use serde::Deserialize;
@@ -26,7 +26,7 @@ pub(super) struct Proposed {
     #[schemars(length(max = 160))]
     instruction: String,
     #[serde(default)]
-    icon: Option<mash_app::records::TopicIcon>,
+    icon: Option<mash_model::topic_icon::TopicIcon>,
     #[schemars(length(min = 1, max = 5))]
     evidence: Vec<Quote>,
     automation: AutomationDraft,

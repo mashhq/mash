@@ -19,6 +19,7 @@ mod client;
 mod completion;
 pub mod gateway;
 pub mod pricing;
+pub mod reflection;
 pub mod schema;
 pub mod spend;
 mod structured;
@@ -27,7 +28,7 @@ mod wire;
 
 pub use checked::{Observe, Used, Written, exchange, exchange_with_progress};
 pub use client::CLIENT;
-pub use completion::{section, stream, text};
+pub use completion::{section, section_on, stream, stream_on, text};
 pub use structured::{
     Endpoint, Failed, Failure, Limits, REASONED_OUT, Reply, streamed as structured_stream,
     structured,
