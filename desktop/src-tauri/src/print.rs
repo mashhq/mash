@@ -8,9 +8,10 @@
 //! natively, where Save as PDF is one of the choices, and the window stays
 //! open with the chat until the reader closes it.
 
+use crate::runtime::{AppHandle, Shell};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use tauri::webview::{NewWindowFeatures, NewWindowResponse};
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindowBuilder};
+use tauri::{Manager, Url, WebviewUrl, WebviewWindowBuilder};
 
 /// The window's size when the page does not ask for one, in logical pixels.
 const SIZE: (f64, f64) = (820.0, 900.0);
@@ -38,8 +39,8 @@ fn request(url: &Url) -> Option<Request> {
 pub fn open(
     app: &AppHandle,
     url: Url,
-    features: NewWindowFeatures,
-) -> NewWindowResponse<tauri::Wry> {
+    features: NewWindowFeatures<tauri::EventLoopMessage, Shell>,
+) -> NewWindowResponse<Shell> {
     static NEXT: AtomicUsize = AtomicUsize::new(1);
     let label = format!("print-{}", NEXT.fetch_add(1, Ordering::Relaxed));
     let navigation = app.clone();

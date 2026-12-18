@@ -2,7 +2,7 @@
 //! shrunk to fit a smaller one, and never below the smallest size the
 //! dashboard lays out in.
 
-use tauri::AppHandle;
+use crate::runtime::AppHandle;
 
 /// The window's size when the screen has room, and its smallest size, in
 /// logical pixels.

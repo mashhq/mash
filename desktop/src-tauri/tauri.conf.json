@@ -1,5 +1,5 @@
 {
-  "$schema": "https://schema.tauri.app/config/2",
+  "$schema": "https://schema.tauri.app/config/3",
   "productName": "Mash",
   "identifier": "io.getmash.desktop",
   "build": {
@@ -10,8 +10,7 @@
     "windows": [],
     "security": {
       "csp": "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'"
-    },
-    "macOSPrivateApi": true
+    }
   },
   "bundle": {
     "active": true,

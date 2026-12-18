@@ -10,8 +10,8 @@
 //! that cannot be read as text is never written.
 
 use super::path_command::{self, FOLDER, IDENTIFIER, Request};
+use crate::runtime::AppHandle;
 use std::path::{Path, PathBuf};
-use tauri::AppHandle;
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use windows_registry::{CURRENT_USER, Key, LOCAL_MACHINE, Type};
 

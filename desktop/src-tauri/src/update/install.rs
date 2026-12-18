@@ -9,9 +9,9 @@ use super::settings::Pending;
 use super::{
     Phase, after, installed, keeps_separate, kept_folder, lock, previous, refresh, save, tell,
 };
+use crate::runtime::AppHandle;
 use crate::{engine, lockstep};
 use std::time::Duration;
-use tauri::AppHandle;
 
 /// Update and Restart, from the banner's button or the menu line: install
 /// the downloaded update, or do so as soon as its download has arrived and
