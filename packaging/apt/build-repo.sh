@@ -41,6 +41,7 @@ for pair in amd64:x86_64-unknown-linux-gnu arm64:aarch64-unknown-linux-gnu; do
   tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/bin" mash mash-server
   chmod 755 "$root/usr/bin/mash" "$root/usr/bin/mash-server"
   cp "$(dirname "$0")/copyright" "$root/usr/share/doc/mash-cli/copyright"
+  tar -xzf "$dist/mash-$target.tar.gz" -C "$root/usr/share/doc/mash-cli" THIRD_PARTY_NOTICES.txt
   cat > "$root/DEBIAN/control" <<CONTROL
 Package: mash-cli
 Version: $version

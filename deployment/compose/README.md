@@ -83,6 +83,8 @@ If your build uses `CARGO_TARGET_DIR`, copy the binary from that directory's
 `release` folder instead. `compose.build.yaml` builds the server's image from
 that binary and the Insights image from the `insights` package, under the
 image names `.env` gives.
+The server build also takes the numerical routines' upstream notices from
+`crates/mash-server/src/insights/analysis` and includes them in the image.
 
 Run `openssl rand -hex 32` four times and put the results in `.env`, one each
 for `MASH_POSTGRES_PASSWORD`, `MASH_ANALYTICS_POSTGRES_PASSWORD`,

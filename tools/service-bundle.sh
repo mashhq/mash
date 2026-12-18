@@ -32,6 +32,7 @@ mkdir "$bundle"
 for file in compose.yaml server.toml postgres-init.sh install.sh; do
     cp "$source/$file" "$bundle/$file"
 done
+cp "$root/crates/mash-server/src/insights/analysis/THIRD_PARTY_NOTICES.txt" "$bundle/THIRD_PARTY_NOTICES.txt"
 printf '%s\n' "$version" > "$bundle/VERSION"
 # The full guide stays with the repository, at the release's own tag.
 cat > "$bundle/README.md" << README

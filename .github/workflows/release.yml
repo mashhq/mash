@@ -321,7 +321,8 @@ jobs:
             --label "org.opencontainers.image.version=$version"
             --label "org.opencontainers.image.revision=$GITHUB_SHA"
           )
-          docker build "${labels[@]}" --tag "$registry/mash-server:$version-$ARCH" deployment/compose
+          docker build "${labels[@]}" --tag "$registry/mash-server:$version-$ARCH" \
+            --build-context mash-notices=crates/mash-server/src/insights/analysis deployment/compose
           docker build "${labels[@]}" --tag "$registry/mash-insights:$version-$ARCH" \
             --file deployment/compose/insights.Dockerfile --build-context insights=insights \
             deployment/compose
