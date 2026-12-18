@@ -146,20 +146,22 @@ impl Store {
         query: &str,
         hits: &[SearchHit],
     ) -> (ContextDocuments, Option<String>) {
-        let pending = stream::iter(
-            hits.iter()
-                .filter_map(|hit| hit.node_id.as_ref().map(|node| (node, hit))),
-        )
-        .map(|(node, hit)| async move {
-            let input = protocol::View {
-                node_id: node.clone(),
-                id: hit.id.clone(),
-                context: 2,
-                content: MessageContent::SearchProjection,
-            };
-            (node, hit, self.read_search_context(identity, input).await)
-        })
-        .buffer_unordered(8);
+        // Build the bounded futures before polling the stream so the
+        // response can be sent across threads while awaiting context.
+        let queries: Vec<_> = hits
+            .iter()
+            .filter_map(|hit| {
+                let node = hit.node_id.as_ref()?;
+                let input = protocol::View {
+                    node_id: node.clone(),
+                    id: hit.id.clone(),
+                    context: 2,
+                    content: MessageContent::SearchProjection,
+                };
+                Some(async move { (node, hit, self.read_search_context(identity, input).await) })
+            })
+            .collect();
+        let pending = stream::iter(queries).buffer_unordered(8);
         let mut pending = std::pin::pin!(pending);
         let mut documents = ContextDocuments::new();
         let mut reason = None;
