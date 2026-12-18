@@ -1,10 +1,7 @@
 ---
 import { Code } from "@astrojs/starlight/components";
-// The three ways to ask Insights a question, a card each: in an agent with the
-// plugin, in the dashboard's Explore page with SQL, and from Python with the
-// SDK. The SQL and the Python are the guide's own examples (docs/insights.md),
-// shortened and highlighted as the guides' code is; the agent's answer is
-// made up, from the charts' figures.
+// The three ways to ask Insights a question: through an agent, the dashboard,
+// or the command line. The agent's answer uses the example charts' counts.
 import { agentSeries, byAgent } from "../insightData.ts";
 import AgentTile from "./AgentTile.astro";
 import LineIcon from "./LineIcon.astro";
@@ -23,17 +20,17 @@ WHERE started_at >= $from
 GROUP BY agent
 ORDER BY chats DESC`;
 
-const python = `from mash import insights
+const command = `# Count chats by agent.
+mash query --sql '
+  SELECT agent,
+         count(*) AS chats
+  FROM chats
+  GROUP BY agent
+  ORDER BY chats DESC
+' > activity.json
 
-with insights.connect() as mash:
-    activity = mash.sql("""
-        SELECT agent, count(*) AS chats
-        FROM chats GROUP BY agent
-    """)
-
-frame = activity.to_pandas()
-frame.plot.bar(x="agent", y="chats")
-activity.save_csv("activity.csv")`;
+# Read the result rows.
+jq '.rows[]' activity.json`;
 ---
 
 <section class="band" id="welcome-ask" aria-labelledby="welcome-ask-title">
@@ -68,12 +65,12 @@ activity.save_csv("activity.csv")`;
         <a class="more" href="/insights/#explore-and-save">Explore and save ›</a>
       </li>
       <li data-lit>
-        <p class="way-h"><span class="ico"><LineIcon name="terminal" /></span><b>In Python</b></p>
+        <p class="way-h"><span class="ico"><LineIcon name="terminal" /></span><b>On the command line</b></p>
         <div class="way-screen">
-          <Code code={python} lang="python" wrap={false} />
+          <Code code={command} lang="sh" wrap={false} />
         </div>
-        <p class="way-says">The same queries from a script or a notebook, as data to chart or save as CSV.</p>
-        <a class="more" href="/insights/#use-python">Use Python ›</a>
+        <p class="way-says">Run read-only SQL from a script and use the JSON results in your tools.</p>
+        <a class="more" href="/insights/#query-from-the-command-line">Query from the command line ›</a>
       </li>
     </ul>
   </div>

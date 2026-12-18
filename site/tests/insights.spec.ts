@@ -230,16 +230,16 @@ test("a repeated instruction leads to a memory or a skill, and three ways lead t
   await expect(ways.locator(".way-h b")).toHaveText([
     "In your agent",
     "In the dashboard",
-    "In Python",
+    "On the command line",
   ]);
-  // The SQL and the Python are highlighted: their keywords are coloured apart from their names.
+  // The SQL is highlighted: its keywords are coloured apart from its names.
   const sql = ways.locator("pre").first();
   await expect(sql).toContainText("SELECT agent, count(*) AS chats");
   const colours = await sql
     .locator(".ec-line span")
     .evaluateAll((parts) => new Set(parts.map((part) => getComputedStyle(part).color)).size);
   expect(colours).toBeGreaterThan(1);
-  await expect(ways.locator("pre").last()).toContainText("from mash import insights");
+  await expect(ways.locator("pre").last()).toContainText("mash query --sql");
   // Each card's link lands on a heading the Insights guide really has.
   for (const link of await ways.locator("a.more").all()) {
     const href = (await link.getAttribute("href")) ?? "";
