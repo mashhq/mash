@@ -896,6 +896,34 @@ and whenever a chat changes, and disappear when their chat is forgotten.
 Only exact identifiers are taken from supported tool results; output text is
 never searched. Ambiguous bare numbers and shell file reads are skipped.
 
+To list recorded pull request creations over a period, select the dates in
+**Explore** and bind `repository` to the desired `chats.project_key`. With
+`query_analytics`, set `selection.start` and `selection.end` to the inclusive
+start and exclusive end in Unix milliseconds. Set `selection.exclude_subagents`
+to `true` to count top-level chats only.
+
+```sql
+SELECT r.key, max(m.created_at) AS last_seen,
+       count(DISTINCT (r.source_id,r.chat_id)) AS chats
+FROM references r
+JOIN LATERAL (
+    SELECT m.created_at
+    FROM messages m
+    WHERE m.source_id=r.source_id AND m.id=r.message_id
+    OFFSET 0
+) m ON true
+JOIN chats c ON c.source_id=r.source_id AND c.id=r.chat_id
+WHERE c.project_key=$repository AND r.kind='pull_request' AND r.relation='made'
+GROUP BY r.key
+ORDER BY last_seen DESC
+LIMIT 12
+```
+
+The timestamp comes from the message that cited the pull request. To inspect
+the evidence for a key, read the matching `references` rows and follow their
+`source_id`, `chat_id` and `message_id` to the recorded messages. Check merge
+status in the repository when you need a release list.
+
 To count renamed or linked repositories as one project, group by
 `project_key` and display `project_name`. Both columns are available in
 `chats`, `memory_records` and `memory_misses`; the original `project` and
