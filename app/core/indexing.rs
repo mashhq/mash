@@ -249,6 +249,7 @@ pub(crate) fn watch_targets(
             });
         }
     }
+    let mut files = vec![configuration.path];
     if include_custom {
         for (id, configured) in &configuration.connectors {
             if id.parse::<Provider>().is_ok() {
@@ -261,6 +262,7 @@ pub(crate) fn watch_targets(
             // The index pass reports invalid packages and still runs the
             // readers that could be loaded.
             if let Ok(connector) = mash_protocol::connectors::manifest::resolve(id, configured) {
+                files.extend(connector.watch_mount_points(&configured.roots));
                 planned.push(Spec {
                     connector,
                     roots: configured.roots.clone(),
@@ -273,7 +275,7 @@ pub(crate) fn watch_targets(
     Ok((
         crate::watch::Targets {
             roots: Vec::new(),
-            files: vec![configuration.path],
+            files,
         },
         planned,
     ))

@@ -31,6 +31,7 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
         crate::config::ConfiguredConnector {
             package: reference.clone(),
             roots: vec![reference],
+            runtime_paths: Vec::new(),
             legacy_inbox: None,
             signed: None,
         },

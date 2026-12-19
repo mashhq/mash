@@ -4,6 +4,7 @@ use super::Process;
 use crate::AppError;
 use crate::config::{ConfiguredConnector, SignedConnector};
 use mash_ingest::connector;
+use mash_model::platform::connector::{Mounts, Sandbox};
 use serde::Deserialize;
 use std::{
     collections::BTreeSet,
@@ -51,6 +52,7 @@ pub struct Connector {
     executable_revision: ExecutableRevision,
     signed: Option<(PathBuf, SignedConnector)>,
     retired_exporters: Option<BTreeSet<String>>,
+    sandbox: Option<Sandbox>,
 }
 
 #[derive(Clone, PartialEq, Eq)]
@@ -61,10 +63,31 @@ struct ExecutableRevision {
 }
 
 impl Connector {
-    pub async fn start(
+    /// Watch mount points for replacement while the connector watches their contents.
+    pub fn watch_mount_points(&self, roots: &[PathBuf]) -> Vec<PathBuf> {
+        self.sandbox
+            .as_ref()
+            .map_or_else(Vec::new, |sandbox| sandbox.watch_paths(roots))
+    }
+
+    pub(crate) async fn mounts(&self, roots: &[PathBuf]) -> Result<Mounts, AppError> {
+        let Some(sandbox) = self.sandbox.clone() else {
+            return Ok(Mounts::default());
+        };
+        let roots = roots.to_vec();
+        crate::blocking(move || {
+            sandbox.mounts(&roots).map_err(|error| {
+                AppError::configuration(format!("could not prepare connector isolation: {error}"))
+            })
+        })
+        .await
+    }
+
+    pub(crate) async fn start(
         &self,
         roots: Vec<PathBuf>,
         authoritative: bool,
+        mounts: Mounts,
     ) -> Result<Process, AppError> {
         if let Some((path, trust)) = &self.signed {
             let (path, trust, id) = (path.clone(), trust.clone(), self.id.clone());
@@ -76,6 +99,7 @@ impl Connector {
             roots,
             authoritative,
             self.retired_exporters.clone(),
+            mounts,
         )
         .await
     }
@@ -149,18 +173,23 @@ pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
 }
 
 pub fn resolve(id: &str, settings: &ConfiguredConnector) -> Result<Connector, AppError> {
-    let Some(trust) = &settings.signed else {
-        return configured(id, &settings.package);
-    };
     let directory = settings.package.canonicalize().map_err(AppError::io)?;
-    let contents = super::signed::verified_manifest(&directory, id, trust)?;
-    let mut connector = parse(&directory, &contents)?
-        .into_iter()
-        .find(|connector| connector.id == id)
-        .ok_or_else(|| {
-            AppError::configuration("signed package does not declare its connector ID")
-        })?;
-    connector.signed = Some((directory, trust.clone()));
+    let mut connector = if let Some(trust) = &settings.signed {
+        let contents = super::signed::verified_manifest(&directory, id, trust)?;
+        let mut reader = parse(&directory, &contents)?
+            .into_iter()
+            .find(|connector| connector.id == id)
+            .ok_or_else(|| {
+                AppError::configuration("signed package does not declare its connector ID")
+            })?;
+        reader.signed = Some((directory.clone(), trust.clone()));
+        reader
+    } else {
+        configured(id, &directory)?
+    };
+    if id.parse::<crate::provider::Provider>().is_err() {
+        connector.sandbox = Some(Sandbox::new(directory, settings.runtime_paths.clone()));
+    }
     Ok(connector)
 }
 
@@ -315,6 +344,7 @@ fn resolve_declaration(package: &Path, declaration: Declaration) -> Result<Conne
     Ok(Connector {
         signed: None,
         retired_exporters: None,
+        sandbox: None,
         id: declaration.id,
         executable,
         arguments: declaration

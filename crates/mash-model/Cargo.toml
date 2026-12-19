@@ -44,6 +44,9 @@ warnings = "deny"
 [dev-dependencies]
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+rustix = { version = "1.1", features = ["event"] }
+
 [lints.clippy]
 all = "warn"
 pedantic = "warn"

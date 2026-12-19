@@ -1,6 +1,7 @@
 //! Connector ownership for the elected index watcher.
 use super::{Process, manifest::Connector, stalled};
 use crate::AppError;
+use mash_model::platform::connector::Mounts;
 use std::{path::PathBuf, sync::Arc, time::Instant};
 use tokio::sync::{Mutex, OwnedMutexGuard, mpsc::Sender};
 mod restart;
@@ -18,6 +19,7 @@ type Slot = Arc<Mutex<Worker>>;
 #[derive(Default)]
 struct Worker {
     process: Option<Process>,
+    mounts: Option<Mounts>,
     restarts: restart::Restarts,
 }
 
@@ -69,6 +71,7 @@ impl Lease {
         roots: Vec<PathBuf>,
         authoritative: bool,
     ) -> Result<Self, AppError> {
+        let mounts = connector.mounts(&roots).await?;
         let pooled = ACTIVE
             .try_with(|pool| {
                 pool.slots
@@ -84,6 +87,11 @@ impl Lease {
             .flatten();
         let (process, slot) = if let Some((slot, dirty)) = pooled {
             let mut slot = slot.lock_owned().await;
+            if slot.mounts.as_ref() != Some(&mounts) {
+                slot.process = None;
+                slot.restarts = restart::Restarts::default();
+                slot.mounts = Some(mounts.clone());
+            }
             if let Some(mut process) = slot.process.take() {
                 if let Some(reason) = process.stopped() {
                     slot.restarts.failed(Instant::now(), &reason);
@@ -95,13 +103,13 @@ impl Lease {
                 }
             }
             slot.restarts.ready(Instant::now())?;
-            let started = start_watching(connector, roots, authoritative, dirty).await;
+            let started = start_watching(connector, roots, authoritative, mounts, dirty).await;
             let process = started.inspect_err(|error| {
                 slot.restarts.failed(Instant::now(), &error.error.message);
             })?;
             (process, Some(slot))
         } else {
-            (connector.start(roots, authoritative).await?, None)
+            (connector.start(roots, authoritative, mounts).await?, None)
         };
         Ok(Self { process, slot })
     }
@@ -132,9 +140,10 @@ async fn start_watching(
     connector: &Connector,
     roots: Vec<PathBuf>,
     authoritative: bool,
+    mounts: Mounts,
     dirty: Sender<()>,
 ) -> Result<Process, AppError> {
-    let mut process = connector.start(roots, authoritative).await?;
+    let mut process = connector.start(roots, authoritative, mounts).await?;
     tokio::time::timeout(super::STARTUP, process.subscribe(dirty))
         .await
         .map_err(|_| stalled())??;

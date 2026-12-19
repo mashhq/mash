@@ -78,12 +78,16 @@ pub fn merge(
 ) -> Result<BTreeMap<String, ConfiguredConnector>, AppError> {
     let store = queue.join(DIRECTORY);
     for (id, entry) in read(&store)?.packages {
-        let legacy_inbox = configured.remove(&id).and_then(|entry| entry.legacy_inbox);
+        let (legacy_inbox, runtime_paths) = configured.remove(&id).map_or_else(
+            || (None, Vec::new()),
+            |entry| (entry.legacy_inbox, entry.runtime_paths),
+        );
         configured.insert(
             id,
             ConfiguredConnector {
                 package: store.join(entry.directory),
                 roots: entry.roots,
+                runtime_paths,
                 legacy_inbox,
                 signed: Some(SignedConnector {
                     publisher_key: entry.publisher_key,

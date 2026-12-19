@@ -1,0 +1,234 @@
+//! A restricted namespace for separately installed connectors.
+use std::{
+    ffi::OsString,
+    io,
+    path::{Path, PathBuf},
+    process::ExitStatus,
+};
+use tokio::process::Command;
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Sandbox {
+    #[cfg(target_os = "linux")]
+    package: PathBuf,
+    #[cfg(target_os = "linux")]
+    runtime_paths: Vec<PathBuf>,
+}
+
+impl Sandbox {
+    pub fn new(package: PathBuf, runtime_paths: Vec<PathBuf>) -> Self {
+        #[cfg(not(target_os = "linux"))]
+        let _ = (package, runtime_paths);
+        Self {
+            #[cfg(target_os = "linux")]
+            package,
+            #[cfg(target_os = "linux")]
+            runtime_paths,
+        }
+    }
+
+    pub fn mounts(&self, roots: &[PathBuf]) -> io::Result<Mounts> {
+        #[cfg(target_os = "linux")]
+        {
+            std::iter::once(self.package.as_path())
+                .chain(self.runtime_paths.iter().chain(roots).map(PathBuf::as_path))
+                .map(Mount::resolve)
+                .collect::<Result<Vec<_>, _>>()
+                .map(Mounts)
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = roots;
+            Ok(Mounts::default())
+        }
+    }
+    pub fn watch_paths(&self, roots: &[PathBuf]) -> Vec<PathBuf> {
+        #[cfg(target_os = "linux")]
+        {
+            std::iter::once(&self.package)
+                .chain(self.runtime_paths.iter().chain(roots))
+                .flat_map(|path| {
+                    let target = path.canonicalize().ok().filter(|target| target != path);
+                    std::iter::once(path.clone()).chain(target)
+                })
+                .collect()
+        }
+        #[cfg(not(target_os = "linux"))]
+        {
+            let _ = roots;
+            Vec::new()
+        }
+    }
+}
+
+/// A change of mount identity requires a new process. A bind mount to a
+/// file keeps the old inode when its producer atomically replaces the file.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Mounts(#[cfg(target_os = "linux")] Vec<Mount>);
+
+impl Mounts {
+    pub fn exit_reason(&self, status: ExitStatus) -> String {
+        #[cfg(target_os = "linux")]
+        if !self.0.is_empty() && status.code() == Some(128 + rustix::process::Signal::XCPU.as_raw())
+        {
+            return format!(
+                "sandboxed connector exited ({status}, possible CPU limit termination)"
+            );
+        }
+        super::exit_reason(status)
+    }
+
+    pub fn command(&self, program: &Path, args: &[OsString]) -> io::Result<Command> {
+        #[cfg(target_os = "linux")]
+        if !self.0.is_empty() {
+            return self.linux_command(program, args);
+        }
+        let mut command = super::command(program);
+        command.args(args);
+        Ok(command)
+    }
+}
+
+#[cfg(target_os = "linux")]
+const BWRAP: &str = "/usr/bin/bwrap";
+
+#[cfg(target_os = "linux")]
+impl Mounts {
+    fn linux_command(&self, program: &Path, args: &[OsString]) -> io::Result<Command> {
+        let launcher = Path::new(BWRAP);
+        if !launcher.is_file() {
+            return Err(io::Error::new(
+                io::ErrorKind::NotFound,
+                "install bubblewrap at /usr/bin/bwrap to run separately installed connectors",
+            ));
+        }
+        let mut command = super::command(launcher);
+        command.args([
+            "--unshare-user",
+            "--disable-userns",
+            "--unshare-pid",
+            "--unshare-net",
+            "--unshare-ipc",
+            "--unshare-uts",
+            "--new-session",
+            "--die-with-parent",
+            "--proc",
+            "/proc",
+            "--dev",
+            "/dev",
+            "--size",
+            "268435456",
+            "--tmpfs",
+            "/run/mash-connector",
+            "--clearenv",
+            "--setenv",
+            "PATH",
+            "/usr/bin:/bin",
+            "--setenv",
+            "LANG",
+            "C.UTF-8",
+            "--setenv",
+            "HOME",
+            "/run/mash-connector",
+            "--setenv",
+            "TMPDIR",
+            "/run/mash-connector",
+        ]);
+        for path in [
+            "/usr/bin",
+            "/usr/lib",
+            "/usr/lib64",
+            "/usr/libexec",
+            "/usr/share",
+            "/bin",
+            "/lib",
+            "/lib64",
+            "/etc/ld.so.cache",
+        ] {
+            command.args(["--ro-bind-try", path, path]);
+        }
+        for mount in &self.0 {
+            if let Some(source) = &mount.source {
+                command
+                    .arg("--ro-bind")
+                    .arg(&source.path)
+                    .arg(&mount.destination);
+            }
+        }
+        // A private working directory permits local scratch files without
+        // changing the connector package or any approved history.
+        command.args(["--remount-ro", "/", "--chdir", "/run/mash-connector", "--"]);
+        command.arg(program).args(args);
+        Ok(command)
+    }
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Mount {
+    destination: PathBuf,
+    source: Option<Source>,
+}
+
+#[cfg(target_os = "linux")]
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Source {
+    path: PathBuf,
+    device: u64,
+    inode: u64,
+}
+
+#[cfg(target_os = "linux")]
+impl Mount {
+    fn resolve(destination: &Path) -> io::Result<Self> {
+        check_path(destination)?;
+        let source = match destination.canonicalize() {
+            Ok(path) => {
+                use std::os::unix::fs::MetadataExt;
+                check_path(&path)?;
+                let metadata = path.metadata()?;
+                if !metadata.is_file() && !metadata.is_dir() {
+                    return Err(io::Error::new(
+                        io::ErrorKind::InvalidInput,
+                        "connector paths must be regular files or directories",
+                    ));
+                }
+                Some(Source {
+                    path,
+                    device: metadata.dev(),
+                    inode: metadata.ino(),
+                })
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => None,
+            Err(error) => return Err(error),
+        };
+        Ok(Self {
+            destination: destination.to_owned(),
+            source,
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn check_path(path: &Path) -> io::Result<()> {
+    use std::path::Component;
+
+    if !path.is_absolute()
+        || !path
+            .components()
+            .any(|part| matches!(part, Component::Normal(_)))
+        || path.components().any(|part| part == Component::ParentDir)
+        || ["/dev", "/proc", "/run", "/sys"]
+            .iter()
+            .any(|parent| path.starts_with(parent))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "connector paths must be absolute and outside the system's device, process and runtime directories",
+        ));
+    }
+    Ok(())
+}
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests;
