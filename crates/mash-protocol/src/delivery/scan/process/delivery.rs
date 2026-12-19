@@ -1,6 +1,6 @@
 //! Plan connector reads and deliver them in scan order.
 use super::super::{super::inbox::Reports, progress};
-use super::read::{Outcome, capture_source};
+use super::read::{Outcome, Reads};
 use super::{Checkpoint, Process, Queue, Scan, Summary, command, custom, drain, observe};
 use crate::{AppError, config::SharedConfig, connectors::Discovery, provider::Provider};
 use mash_ingest::{
@@ -71,11 +71,13 @@ impl Delivery<'_> {
                 }
                 configure_cache = false;
             }
-            let mut reads = match process.start_reads(planned.reads).await {
-                Ok(reads) => reads.into_iter(),
+            let pending = match process.start_reads(planned.reads).await {
+                Ok(reads) => reads,
                 Err(error) => break Some(error),
             };
-            for action in planned.actions {
+            let mut reads = Reads::new(process, pending);
+            let mut actions = planned.actions.into_iter().peekable();
+            while let Some(action) = actions.next() {
                 match action {
                     Action::Skip(job) => {
                         if let Some(file) = inbox_files.remove(&job.source.key) {
@@ -91,19 +93,13 @@ impl Delivery<'_> {
                         queue = self.observe(queue, job, &mut observed).await?;
                     }
                     Action::Read(job) => {
-                        let pending = reads
-                            .next()
-                            .ok_or_else(|| AppError::internal("missing planned connector read"))?;
-                        let (returned, outcome, warnings) = capture_source(
-                            self.config,
-                            queue,
-                            self.scan,
-                            process,
-                            pending,
-                            &job,
-                            self.custom,
-                        )
-                        .await?;
+                        let source_key = job.source.key.clone();
+                        let next = match actions.peek() {
+                            Some(Action::Read(next)) => Some(next),
+                            _ => None,
+                        };
+                        let (returned, outcome, warnings) =
+                            reads.publish(self, queue, job, next).await?;
                         queue = returned;
                         let rejected = match outcome {
                             Outcome::Uploaded => {
@@ -117,7 +113,7 @@ impl Delivery<'_> {
                             }
                             Outcome::ConnectorFailed(error) => break 'windows Some(error),
                         };
-                        if let Some(file) = inbox_files.remove(&job.source.key) {
+                        if let Some(file) = inbox_files.remove(&source_key) {
                             let problem = rejected.then(|| {
                                 warnings.inbox_problem.unwrap_or_else(|| {
                                     "inbox source changed while it was read".to_owned()

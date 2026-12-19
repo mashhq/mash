@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 fn chat() -> Chat {
     let file = tempfile::NamedTempFile::new().unwrap();
     let mut records = String::new();
-    for ordinal in 0..300 {
+    for ordinal in 0..600 {
         writeln!(records,
             "{{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"message-{ordinal}\",\"message\":{{\"role\":\"user\",\"content\":\"hello <private>hidden</private>\"}}}}"
         ).unwrap();
@@ -58,7 +58,7 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
                 total += messages.len() as u64;
                 chunks += 1;
             }
-            Command::CommitSource { messages, .. } => assert_eq!(*messages, 300),
+            Command::CommitSource { messages, .. } => assert_eq!(*messages, 600),
             _ => {}
         }
         queue
@@ -71,8 +71,8 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
             })
             .unwrap();
     }
-    assert_eq!(total, 300);
-    assert_eq!(chunks, 3);
+    assert_eq!(total, 600);
+    assert_eq!(chunks, 2);
     assert!(queue.checkpoint_matches(&source, &stamp).unwrap());
 }
 

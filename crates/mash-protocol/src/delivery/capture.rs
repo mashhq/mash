@@ -11,7 +11,7 @@ use mash_ingest::{
 use std::collections::VecDeque;
 
 const CHUNK_BYTES: usize = 8 * 1024 * 1024;
-const CHUNK_MESSAGES: usize = 128;
+const CHUNK_MESSAGES: usize = 512;
 
 /// How a source is read and what this computer kept of it.
 pub struct Reading {

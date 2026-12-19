@@ -68,18 +68,20 @@ projection. A replay or a finish with missing views can still repair publication
 The shipped reader advertises `read_batch` in its hello reply. Mash uses
 `[index].parallel_reads` to limit the number of sources it requests at once.
 The reader parses those sources concurrently and returns each source's
-complete reply stream in request order. Mash stages and uploads one reply
-at a time. If the service rejects a delta, Mash can resend the verified
-snapshot from staging while later replies wait on the pipe. A connector
-without the capability receives individual read requests.
+complete reply stream in request order. Mash can stage the next reply in the
+batch while uploading the current one. Uploads and checkpoint advancement
+follow scan order. If the service rejects a delta, Mash resends the verified
+snapshot before uploading the next source. A connector without the batch
+capability receives individual read requests.
 
 Set `MASH_TRACE=1` when profiling an index pass. The `connector_read_plan`
 span measures checkpoint planning. Within `connector_capture`,
 `connector_snapshot` covers the wait for the worker and staging of its reply.
 `connector_stage_batch` shows the staging work inside `connector_read`.
-`connector_enqueue` covers saving verified commands to the durable queue.
-`ingestion_drain` covers delivery and acknowledgement, with an
-`ingestion_upload` span per attempt and a nested HTTP request span. The worker
+Within `connector_publish`, `connector_enqueue` covers saving verified
+commands to the durable queue. `ingestion_drain` covers delivery and
+acknowledgement, with an `ingestion_upload` span per attempt and a nested
+HTTP request span. The worker
 can parse later sources while the host delivers an earlier one.
 The HTTP trace ID connects that attempt to the server's admission, body decode
 and `service_ingestion` spans. The latter records the command kind and separates

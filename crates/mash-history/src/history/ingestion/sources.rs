@@ -5,7 +5,8 @@ use mash_ingest::{
     NormalizedMessage,
     ingestion::{Command, MAX_SOURCE_BYTES, chain::Chain},
 };
-use sqlx::{PgConnection, types::Json};
+use sqlx::{PgConnection, Postgres, QueryBuilder, types::Json};
+use tracing::Instrument as _;
 
 pub(super) async fn begin(
     connection: &mut PgConnection,
@@ -77,12 +78,29 @@ pub(super) async fn messages(
     if offset.saturating_add(messages.len() as u64) > mash_ingest::ingestion::MAX_SOURCE_MESSAGES {
         return Err(AppError::usage("source message limit exceeded"));
     }
-    let discarded = discarded(connection, identity, attempt).await?;
-    let mut bytes = 0;
-    for (index, message) in messages.iter().enumerate() {
-        if discarded {
-            continue;
-        }
+    let bytes = if discarded(connection, identity, attempt).await? {
+        0
+    } else {
+        stage_messages(connection, identity, attempt, offset, messages).await?
+    };
+    budget(connection, identity, attempt, bytes).await?;
+    sqlx::query("UPDATE mash.ingestion_attempts SET messages=messages+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
+        .bind(i64::try_from(messages.len()).map_err(|_| AppError::usage("source message count exhausted"))?)
+        .execute(connection).await.map_err(database)?;
+    Ok(())
+}
+
+struct StagedMessage {
+    ordinal: i64,
+    id: String,
+    encoded: String,
+    attachments: Vec<String>,
+    digest: String,
+}
+
+impl StagedMessage {
+    fn prepare(ordinal: u64, message: &NormalizedMessage) -> Result<Self, AppError> {
         // The chain covers the message exactly as the client sent it.
         let digest = Chain::message_digest(message)?;
         let mut message = std::borrow::Cow::Borrowed(message);
@@ -91,20 +109,64 @@ pub(super) async fn messages(
             source.validate()?;
         }
         message.tools.validate()?;
-        let encoded = serde_json::to_vec(&message)
-            .map_err(|_| AppError::internal("encode source message"))?;
-        bytes += encoded.len() as u64;
-        sqlx::query("INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests,digest) VALUES($1,$2,$3,$4,$5,$6,$7,$8)")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
-            .bind(i64::try_from(offset + index as u64).map_err(|_| AppError::usage("source offset exhausted"))?)
-            .bind(&message.id).bind(JsonText(&message)).bind(crate::history::value::attachment_digests(&message)).bind(digest).execute(&mut *connection).await.map_err(database)?;
+        Ok(Self {
+            ordinal: i64::try_from(ordinal)
+                .map_err(|_| AppError::usage("source offset exhausted"))?,
+            id: message.id.clone(),
+            encoded: serde_json::to_string(&message)
+                .map_err(|_| AppError::internal("encode source message"))?,
+            attachments: crate::history::value::attachment_digests(&message)
+                .into_iter()
+                .map(str::to_owned)
+                .collect(),
+            digest,
+        })
     }
-    budget(connection, identity, attempt, bytes).await?;
-    sqlx::query("UPDATE mash.ingestion_attempts SET messages=messages+$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(attempt)
-        .bind(i64::try_from(messages.len()).map_err(|_| AppError::usage("source message count exhausted"))?)
-        .execute(connection).await.map_err(database)?;
-    Ok(())
+}
+
+async fn stage_messages(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    offset: u64,
+    messages: &[NormalizedMessage],
+) -> Result<u64, AppError> {
+    const BATCH: usize = 64;
+    let mut bytes = 0;
+    for (batch_index, batch) in messages.chunks(BATCH).enumerate() {
+        let start = offset + (batch_index * BATCH) as u64;
+        let mut rows = Vec::with_capacity(batch.len());
+        for (index, message) in batch.iter().enumerate() {
+            let row = StagedMessage::prepare(start + index as u64, message)?;
+            bytes += row.encoded.len() as u64;
+            rows.push(row);
+        }
+        let mut query = QueryBuilder::<Postgres>::new(
+            "INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests,digest) ",
+        );
+        query.push_values(rows, |mut bind, row| {
+            bind.push_bind(&identity.group_id)
+                .push_bind(&identity.node_id)
+                .push_bind(attempt)
+                .push_bind(row.ordinal)
+                .push_bind(row.id)
+                .push_bind(row.encoded)
+                .push_unseparated("::json")
+                .push_bind(row.attachments)
+                .push_bind(row.digest);
+        });
+        query
+            .build()
+            .persistent(batch.len() == BATCH)
+            .execute(&mut *connection)
+            .instrument(tracing::info_span!(
+                "history_stage_message_batch",
+                messages = batch.len()
+            ))
+            .await
+            .map_err(database)?;
+    }
+    Ok(bytes)
 }
 
 async fn budget(

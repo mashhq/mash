@@ -1,4 +1,5 @@
 //! Stage one snapshot through the connector pipe and publish it durably.
+use super::delivery::Delivery;
 use super::{Checkpoint, Process, Queue, Scan, capture, command, custom, drain, identity, stamp};
 use crate::{AppError, ErrorKind, config::SharedConfig, connectors::ReadError};
 use mash_ingest::{
@@ -23,63 +24,133 @@ pub(super) struct Warnings {
     pub(super) inbox_problem: Option<String>,
 }
 
+pub(super) struct Reads<'a> {
+    process: &'a mut Process,
+    pending: std::vec::IntoIter<PendingRead>,
+    staged: Option<Result<Captured, AppError>>,
+}
+
+impl<'a> Reads<'a> {
+    pub(super) fn new(process: &'a mut Process, pending: Vec<PendingRead>) -> Self {
+        Self {
+            process,
+            pending: pending.into_iter(),
+            staged: None,
+        }
+    }
+
+    pub(super) async fn publish(
+        &mut self,
+        delivery: &Delivery<'_>,
+        queue: Queue,
+        job: Checkpoint,
+        next: Option<&Checkpoint>,
+    ) -> Result<(Queue, Outcome, Warnings), AppError> {
+        let captured = match self.staged.take() {
+            Some(captured) => captured?,
+            None => self.capture(delivery, job).await?,
+        };
+        let next = next.filter(|_| !matches!(captured.snapshot, Read::Failed(_)));
+        let publish = publish_source(delivery.config, queue, delivery.scan, captured);
+        let Some(next) = next else {
+            return publish.await;
+        };
+        let (published, staged) = tokio::try_join!(publish, async {
+            // Report read errors in source order. A failed upload can stop
+            // the read immediately, leaving its own durable queue intact.
+            Ok(self.capture(delivery, next.clone()).await)
+        })?;
+        self.staged = Some(staged);
+        Ok(published)
+    }
+
+    async fn capture(
+        &mut self,
+        delivery: &Delivery<'_>,
+        job: Checkpoint,
+    ) -> Result<Captured, AppError> {
+        let pending = self
+            .pending
+            .next()
+            .ok_or_else(|| AppError::internal("missing planned connector read"))?;
+        capture_source(delivery.scan, self.process, pending, job, delivery.custom).await
+    }
+}
+
+struct Captured {
+    job: Checkpoint,
+    snapshot: Read,
+    warnings: Warnings,
+}
+
 #[tracing::instrument(name = "connector_capture", skip_all, fields(provider = %job.source.provider))]
-pub(super) async fn capture_source(
-    config: &SharedConfig,
-    mut queue: Queue,
+async fn capture_source(
     scan: &Scan,
     process: &mut Process,
     pending: PendingRead,
-    job: &Checkpoint,
+    mut job: Checkpoint,
     custom: Option<custom::Identity<'_>>,
-) -> Result<(Queue, Outcome, Warnings), AppError> {
+) -> Result<Captured, AppError> {
     let exporter = custom.map(|custom| custom.exporter);
     let complete = read_source(process, pending, &job.source, exporter).await;
-    let (snapshot, warnings, refreshed) = match complete {
+    let (snapshot, warnings) = match complete {
         Ok(read) => {
             if let Some(custom) = custom
                 && let Read::Complete(snapshot) = &read.snapshot
                 && let Err(error) = custom.validate_chat(&read.source.key, &snapshot.metadata.id)
             {
-                return Ok((queue, Outcome::ConnectorFailed(error), read.warnings));
+                return Ok(Captured {
+                    job,
+                    snapshot: Read::Failed(error),
+                    warnings: read.warnings,
+                });
             }
-            let stamp = stamp(job.source.provider, scan, &read.source)?;
-            let refreshed = Checkpoint {
-                source: job.source.clone(),
-                stamp,
-            };
-            (read.snapshot, read.warnings, Some(refreshed))
+            job.stamp = stamp(job.source.provider, scan, &read.source)?;
+            (read.snapshot, read.warnings)
         }
         Err(ReadError::Connector(error)) if error.error.kind == ErrorKind::SourceChanged => {
-            (Read::Incomplete, Warnings::default(), None)
+            (Read::Incomplete, Warnings::default())
         }
-        Err(ReadError::Connector(error)) => {
-            return Ok((queue, Outcome::ConnectorFailed(error), Warnings::default()));
-        }
-        Err(ReadError::Staging(error)) if error.error.kind == ErrorKind::Usage => {
-            return Ok((
-                queue,
-                Outcome::ConnectorFailed(AppError::usage("connector sent invalid message rows")),
-                Warnings::default(),
-            ));
-        }
+        Err(ReadError::Connector(error)) => (Read::Failed(error), Warnings::default()),
+        Err(ReadError::Staging(error)) if error.error.kind == ErrorKind::Usage => (
+            Read::Failed(AppError::usage("connector sent invalid message rows")),
+            Warnings::default(),
+        ),
         Err(ReadError::Staging(error)) => return Err(error),
     };
-    let job = refreshed.as_ref().unwrap_or(job);
+    Ok(Captured {
+        job,
+        snapshot,
+        warnings,
+    })
+}
+
+#[tracing::instrument(name = "connector_publish", skip_all, fields(provider = %captured.job.source.provider))]
+async fn publish_source(
+    config: &SharedConfig,
+    mut queue: Queue,
+    scan: &Scan,
+    captured: Captured,
+) -> Result<(Queue, Outcome, Warnings), AppError> {
+    let Captured {
+        job,
+        snapshot,
+        warnings,
+    } = captured;
     let outcome = match snapshot {
         Read::Complete(snapshot) => {
-            queue = enqueue(queue, scan, job, Arc::clone(&snapshot), false).await?;
+            queue = enqueue(queue, scan, &job, Arc::clone(&snapshot), false).await?;
             queue = drain(config, queue).await?;
             if queue.take_rejected_delta().is_some() {
                 // Retry from the same verified snapshot. Another request on
                 // the pipe could race outstanding replies in this batch.
-                queue = enqueue(queue, scan, job, snapshot, true).await?;
+                queue = enqueue(queue, scan, &job, snapshot, true).await?;
             }
             Outcome::Uploaded
         }
         Read::Empty => {
             let scan_id = scan.id.clone();
-            let checkpoint = job.clone();
+            let checkpoint = job;
             queue = crate::blocking(move || {
                 queue.enqueue(
                     [Ok(Command::RemoveSource {
@@ -106,6 +177,7 @@ pub(super) async fn capture_source(
             .await?;
             Outcome::Rejected
         }
+        Read::Failed(error) => return Ok((queue, Outcome::ConnectorFailed(error), warnings)),
     };
     Ok((drain(config, queue).await?, outcome, warnings))
 }
@@ -150,6 +222,7 @@ enum Read {
     Complete(Arc<capture::Snapshot>),
     Empty,
     Incomplete,
+    Failed(AppError),
 }
 
 struct VerifiedRead {
