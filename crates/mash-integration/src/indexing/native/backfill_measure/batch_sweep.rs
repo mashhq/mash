@@ -91,15 +91,15 @@ async fn benchmark_ingestion_commit_widths() {
             complete: true,
         },
     );
+    let directory = tempfile::tempdir().unwrap();
+    let fixture = Fixture::new(directory.path(), Provider::Codex, &histories).await;
+    let store = &fixture.service.store;
+    let identity = &fixture.service.identity;
     for (run, widths) in [[1, 2, 4, 8, 16, 32], [32, 16, 8, 4, 2, 1]]
         .into_iter()
         .enumerate()
     {
         for width in widths {
-            let directory = tempfile::tempdir().unwrap();
-            let fixture = Fixture::new(directory.path(), Provider::Codex, &histories).await;
-            let store = &fixture.service.store;
-            let identity = &fixture.service.identity;
             store.ingest(identity, &start).await.unwrap();
             let started = Instant::now();
             for group in uploads.chunks(width * 3) {
@@ -117,7 +117,11 @@ async fn benchmark_ingestion_commit_widths() {
             println!(
                 "commit_sweep run={run} sources={width} apply_ms={apply_ms} search_ms={search_ms}"
             );
-            fixture.cleanup().await;
+            let retired = store.retire(identity).await.unwrap();
+            assert_eq!(retired.chats, CHATS);
+            assert_eq!(retired.messages, CHATS * MESSAGES);
+            store.admit(identity).await.unwrap();
         }
     }
+    fixture.service.cleanup().await;
 }
