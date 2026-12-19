@@ -45,12 +45,12 @@ process-wrap = { version = "10.0.1", default-features = false, features = ["toki
 tokio = { version = "1", features = ["fs"] }
 win-custody = "0.1.6"
 windows-acl = "0.3.0"
-windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
+windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem", "Win32_System_JobObjects"] }
 getrandom = "0.4"
 winapi-util = "0.1.11"
 
 [lints.rust]
-unsafe_code = "forbid"
+unsafe_code = "deny"
 warnings = "deny"
 
 [dev-dependencies]

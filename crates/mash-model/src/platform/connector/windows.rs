@@ -6,16 +6,17 @@ use std::{
     time::Duration,
 };
 use tokio::process::Command;
-use win_custody::{Job, JobLimits, Launch, Process};
+use win_custody::{Job, Launch, Process};
 
 mod grants;
 mod isolation;
+mod limits;
 mod pipes;
 mod profile;
 pub(super) use isolation::ApprovedPaths;
+use limits::{CPU_TIME_LIMIT, MEMORY_LIMIT, create_job};
 use profile::OwnedProfile;
 
-const MEMORY_LIMIT: usize = 4 * 1024 * 1024 * 1024;
 type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
 
 pub struct Child {
@@ -31,9 +32,9 @@ enum Running {
 }
 
 #[derive(Debug)]
-struct ApplyMemoryLimit(Arc<Job>);
+struct ApplyResourceJob(Arc<Job>);
 
-impl CommandWrapper for ApplyMemoryLimit {
+impl CommandWrapper for ApplyResourceJob {
     fn wrap_child(
         &mut self,
         mut child: Box<dyn ChildWrapper>,
@@ -56,9 +57,7 @@ pub(super) fn spawn(command: Command) -> io::Result<Pipes> {
 }
 
 fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> {
-    let job = Arc::new(Job::create(
-        &JobLimits::new().job_memory(bytes).kill_on_close(true),
-    )?);
+    let job = create_job(bytes, CPU_TIME_LIMIT)?;
     let prepared = command.as_std();
     let program = Path::new(prepared.get_program());
     // Rust's Command handles cmd.exe quoting for batch files. Native
@@ -131,7 +130,7 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
     // JobObject starts the process suspended. It resumes the process after the
     // earlier wrapper has assigned it to the outer resource job.
     wrapped
-        .wrap(ApplyMemoryLimit(Arc::clone(&job)))
+        .wrap(ApplyResourceJob(Arc::clone(&job)))
         .wrap(KillOnDrop)
         .wrap(JobObject);
     let mut inner = wrapped.spawn()?;
@@ -184,7 +183,7 @@ mod tests {
         thread,
     };
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
-    use win_custody::AppContainerProfile;
+    use win_custody::{AppContainerProfile, JobLimits};
 
     const ROLE: &str = "MASH_CONNECTOR_JOB_TEST_ROLE";
     const FIXTURE: &str = "platform::connector::windows::tests::connector_job_fixture";
@@ -225,6 +224,10 @@ mod tests {
                 );
             }
             Ok("container") => container_probe(),
+            Ok("cpu-budget") => loop {
+                std::hint::black_box(1usize);
+            },
+            Ok("cpu-idle") => thread::sleep(Duration::from_secs(2)),
             _ => {}
         }
     }
@@ -239,6 +242,28 @@ mod tests {
     async fn the_connector_cannot_commit_memory_above_the_job_limit() {
         assert_memory_limit("memory-limit", TEST_MEMORY_LIMIT).await;
         assert_memory_limit("memory-allowed", TEST_MEMORY_LIMIT * 4).await;
+    }
+
+    #[tokio::test]
+    async fn the_connector_reports_when_the_windows_job_exhausts_its_cpu_budget() {
+        for role in ["cpu-idle", "cpu-budget"] {
+            let mut command = super::super::command(&env::current_exe().unwrap());
+            command.args(["--exact", FIXTURE]).env(ROLE, role);
+            let job = create_job(TEST_MEMORY_LIMIT, Duration::from_secs(1)).unwrap();
+            let (mut child, _input, _output) = spawn_native(command.as_std(), job, None).unwrap();
+            let status = tokio::time::timeout(Duration::from_secs(15), child.wait())
+                .await
+                .unwrap()
+                .unwrap();
+            if role == "cpu-idle" {
+                assert!(status.success(), "{status}");
+            } else {
+                assert_eq!(
+                    super::super::exit_reason(status),
+                    "connector exceeded its CPU time limit",
+                );
+            }
+        }
     }
 
     fn container_probe() {

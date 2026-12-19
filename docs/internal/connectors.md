@@ -165,13 +165,14 @@ On macOS, Mash samples the group's physical memory footprint once per second
 and stops the group if the measured total exceeds 4 GiB. Connector health
 shows the measured budget overrun. Allocations can grow between samples.
 
-On Windows, Mash creates a native connector inside a Job Object with a 4 GiB
-committed-memory ceiling shared with its child processes. The launcher passes
-the connector its own standard pipes. For a Windows batch file, Mash uses the
-standard shell launch for release readers and assigns the suspended process
-before resuming it.
-Closing the job ends those processes, including when a failed scan or an
-expired deadline drops the connection.
+On Windows, a Job Object gives a connector and its child processes a shared
+4 GiB committed-memory ceiling and a 30-minute user-mode CPU budget. Windows
+terminates the job when that CPU budget runs out, and connector health reports
+the reason. The launcher passes the connector its own standard pipes. For a
+Windows batch file, Mash uses the standard shell launch for release readers and
+assigns the suspended process before resuming it. Closing the job ends those
+processes, including when a failed scan or an expired deadline drops the
+connection.
 
 Package signatures establish publisher and content identity. On Linux, Mash
 starts separately installed packages with Bubblewrap in separate file, network and

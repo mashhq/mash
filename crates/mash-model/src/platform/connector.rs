@@ -102,6 +102,10 @@ pub fn exit_reason(status: ExitStatus) -> String {
             return "connector exceeded its CPU time limit".into();
         }
     }
+    #[cfg(windows)]
+    if status.code() == Some(windows_sys::Win32::Foundation::STATUS_QUOTA_EXCEEDED) {
+        return "connector exceeded its CPU time limit".into();
+    }
     format!("connector exited ({status})")
 }
 
