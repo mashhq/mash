@@ -12,6 +12,7 @@ pub(super) mod tests;
 
 pub use chat::Written;
 pub(crate) use chat::{ChatWrite, begin as begin_chat};
+pub(super) use message::PreparedMessage;
 
 impl HistoryStore {
     pub async fn admit(&self, identity: &Identity) -> Result<(), AppError> {

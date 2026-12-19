@@ -1,3 +1,4 @@
+use crate::history::writing::{self, PreparedMessage};
 use crate::{
     AppError,
     history::database,
@@ -125,27 +126,42 @@ pub(super) async fn write(
     chat: &ChatRecord,
     messages: Messages,
 ) -> Result<(), AppError> {
-    let Some(mut write) = crate::history::writing::begin_chat(connection, identity, chat).await?
-    else {
+    let Some(mut write) = writing::begin_chat(connection, identity, chat).await? else {
         return Ok(());
     };
     let (sender, mut receiver) = tokio::sync::mpsc::channel(4);
     let id = chat.id.clone();
+    let fresh_chat = write.fresh_chat_has_nul();
+    let prepare_span = tracing::info_span!(
+        "history_prepare_message_rows",
+        fresh_chat = fresh_chat.is_some()
+    );
     let worker = tokio::task::spawn_blocking(move || {
+        let _entered = prepare_span.enter();
         for message in messages.into_rows()? {
             let message = super::reconcile::canonical(&id, message?);
-            if sender.blocking_send(message).is_err() {
+            let prepared = message
+                .as_ref()
+                .ok()
+                .and_then(|message| fresh_chat.map(|nul| PreparedMessage::new(&id, nul, message)));
+            if sender.blocking_send((message, prepared)).is_err() {
                 break;
             }
         }
         Ok::<(), AppError>(())
     });
     let written = async {
-        while let Some(message) = receiver.recv().await {
+        while let Some((message, prepared)) = receiver.recv().await {
             let message = message?;
             super::reconcile::validate_blobs(connection, identity, std::slice::from_ref(&message))
                 .await?;
-            write.message(connection, identity, chat, &message).await?;
+            if let Some(prepared) = prepared.transpose()? {
+                write
+                    .fresh_message(connection, identity, &message, &prepared)
+                    .await?;
+            } else {
+                write.message(connection, identity, chat, &message).await?;
+            }
         }
         Ok::<(), AppError>(())
     }

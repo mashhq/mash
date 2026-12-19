@@ -8,7 +8,7 @@
 //! by difference.
 use super::super::database;
 use super::super::value::{JsonText, analytical, contains_nul};
-use super::message::{Batch, Row};
+use super::message::{Batch, PreparedMessage};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::reuse::Fingerprint, shared::server::Identity};
 use sqlx::PgConnection;
@@ -143,6 +143,29 @@ pub(crate) async fn begin(
 }
 
 impl ChatWrite {
+    pub(in crate::history) fn fresh_chat_has_nul(&self) -> Option<bool> {
+        self.fresh.as_ref().map(|_| self.nul)
+    }
+
+    pub(in crate::history) async fn fresh_message(
+        &mut self,
+        connection: &mut PgConnection,
+        identity: &Identity,
+        message: &MessageRecord,
+        prepared: &PreparedMessage,
+    ) -> Result<(), AppError> {
+        let batch = self
+            .fresh
+            .as_mut()
+            .ok_or_else(|| AppError::internal("fresh message requires a fresh chat"))?;
+        let input = super::message::input(self.nul, message)?;
+        batch
+            .insert(connection, identity, &prepared.row(message), &input)
+            .await?;
+        self.written.inserted += 1;
+        self.remember(message)
+    }
+
     /// Write one message of the chat being written, in the chat's order.
     pub(crate) async fn message(
         &mut self,
@@ -151,13 +174,13 @@ impl ChatWrite {
         chat: &ChatRecord,
         message: &MessageRecord,
     ) -> Result<(), AppError> {
-        let input = super::message::input(self.nul, message)?;
-        if let Some(batch) = &mut self.fresh {
-            let row = Row::prepare(chat, message)?;
-            batch.insert(connection, identity, &row, &input).await?;
-            self.written.inserted += 1;
-            return self.remember(message);
+        if self.fresh.is_some() {
+            let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
+            return self
+                .fresh_message(connection, identity, message, &prepared)
+                .await;
         }
+        let input = super::message::input(self.nul, message)?;
         let stored = self.stored.remove(&message.id);
         if let Some(stored) = &stored {
             self.places.remove(&stored.ordinal);
@@ -170,7 +193,8 @@ impl ChatWrite {
                     .await?;
             }
             Some(stored) => {
-                let row = Row::prepare(chat, message)?;
+                let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
+                let row = prepared.row(message);
                 let digest = row.digest()?;
                 if stored.digest.as_deref() == Some(digest.as_str()) {
                     self.keep(connection, identity, chat, message, &stored, Some(&input))
@@ -191,7 +215,8 @@ impl ChatWrite {
                 }
             }
             None => {
-                let row = Row::prepare(chat, message)?;
+                let prepared = PreparedMessage::new(&chat.id, self.nul, message)?;
+                let row = prepared.row(message);
                 let digest = row.digest()?;
                 self.vacate(connection, identity, &chat.id, message.ordinal)
                     .await?;

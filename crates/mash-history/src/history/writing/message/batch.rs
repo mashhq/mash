@@ -49,11 +49,11 @@ impl Batch {
         add(arguments, row.created_at)?;
         add(arguments, JsonText(row.tools))?;
         add(arguments, JsonText(row.attachments))?;
-        add(arguments, &row.display_content)?;
-        add(arguments, &row.display_projection)?;
-        add(arguments, Json(&row.display_tools))?;
-        add(arguments, Json(&row.display_attachments))?;
-        add(arguments, &row.content_fingerprint)?;
+        add(arguments, row.display_content)?;
+        add(arguments, row.display_projection)?;
+        add(arguments, Json(row.display_tools))?;
+        add(arguments, Json(row.display_attachments))?;
+        add(arguments, row.content_fingerprint)?;
         add(arguments, row.analytical_nul)?;
         add(arguments, row.origin)?;
         add(arguments, digest)?;
