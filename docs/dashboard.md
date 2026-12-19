@@ -38,6 +38,11 @@ asking your agent to open the Mash dashboard, does both steps for you.
 The default local dashboard opens without a sign-in. Read [Keep access private](dashboard-access.md#keep-access-private)
 before changing its listening address.
 
+On the **Agents** page, open **History connectors on this machine** to see
+each reader's configured folders and its last scan. A failed scan shows the
+error. The last successful source read stays visible when a later scan finds
+nothing new. Use `mash status` for the same information in the terminal.
+
 ## Set up Mash from the dashboard
 
 You can do first-run setup in the browser instead of running `mash init` in a

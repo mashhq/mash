@@ -11,34 +11,7 @@ pub(in crate::core) async fn status(
     if let Some(scope) = &coverage {
         scope.validate()?;
     }
-    let mut server = configuration.shared.as_ref().map(ServerConnection::from);
-    let history = if let (Some(config), Some(server)) = (&configuration.shared, &mut server) {
-        let answer = crate::shared::freshness(config).await;
-        server.service = crate::shared::client::window::answered(&config.api_url, &answer);
-        match answer {
-            Ok(history) => {
-                server.state = ConnectionState::Ready;
-                Some(history)
-            }
-            Err(error) => {
-                server.state = ConnectionState::Unavailable;
-                // A service without containers on this computer records
-                // which of its programs keeps exiting.
-                let said = crate::core::host().ok().and_then(|host| {
-                    crate::core::host::local_connection(&host)
-                        .is_some_and(|local| local.api_url == config.api_url)
-                        .then(|| crate::core::host::diagnosis(&host))?
-                });
-                server.message = Some(match said {
-                    Some(said) => format!("{} {said}", error.error.message),
-                    None => error.error.message,
-                });
-                None
-            }
-        }
-    } else {
-        None
-    };
+    let (server, history) = server_status(configuration).await;
     let ready = history.as_ref().is_some_and(|history| {
         !history.nodes.is_empty() && history.nodes.iter().all(|node| node.lexical_current)
     });
@@ -47,21 +20,25 @@ pub(in crate::core) async fn status(
         .parent()
         .ok_or_else(|| AppError::configuration("configuration path has no parent directory"))?
         .join("ingestion");
-    let queue_path = queue.clone();
-    let report_path = queue.clone();
-    let (exporters, exporter_error) = match crate::blocking(move || {
-        mash_protocol::delivery::inbox::inspect(&report_path)
+    let (connectors, exporters, uploads) = crate::blocking({
+        let configuration = configuration.clone();
+        move || {
+            Ok((
+                super::connectors::inspect(&configuration, &queue),
+                mash_protocol::delivery::inbox::inspect(&queue),
+                mash_protocol::delivery::inspect(&queue),
+            ))
+        }
     })
-    .await
-    {
+    .await?;
+    let (exporters, exporter_error) = match exporters {
         Ok(reports) => (reports, None),
         Err(error) => (Vec::new(), Some(error.error.message)),
     };
-    let (uploads, upload_error) =
-        match crate::blocking(move || mash_protocol::delivery::inspect(&queue_path)).await {
-            Ok(status) => (status, None),
-            Err(error) => (None, Some(error.error.message)),
-        };
+    let (uploads, upload_error) = match uploads {
+        Ok(status) => (status, None),
+        Err(error) => (None, Some(error.error.message)),
+    };
     let coverage = match coverage {
         Some(scope) => Some(crate::core::coverage::server(configuration, scope).await?),
         None => None,
@@ -91,6 +68,7 @@ pub(in crate::core) async fn status(
     };
     Ok(StatusResponse {
         background_annotation,
+        connectors,
         exporters,
         exporter_error,
         rereads,
@@ -106,4 +84,38 @@ pub(in crate::core) async fn status(
         watcher: crate::watch::service(&configuration.path),
         configuration: configuration.status(),
     })
+}
+
+async fn server_status(
+    configuration: &ResolvedConfig,
+) -> (Option<ServerConnection>, Option<crate::shared::Freshness>) {
+    let mut server = configuration.shared.as_ref().map(ServerConnection::from);
+    let history = if let (Some(config), Some(server)) = (&configuration.shared, &mut server) {
+        let answer = crate::shared::freshness(config).await;
+        server.service = crate::shared::client::window::answered(&config.api_url, &answer);
+        match answer {
+            Ok(history) => {
+                server.state = ConnectionState::Ready;
+                Some(history)
+            }
+            Err(error) => {
+                server.state = ConnectionState::Unavailable;
+                // A service without containers on this computer records
+                // which of its programs keeps exiting.
+                let said = crate::core::host().ok().and_then(|host| {
+                    crate::core::host::local_connection(&host)
+                        .is_some_and(|local| local.api_url == config.api_url)
+                        .then(|| crate::core::host::diagnosis(&host))?
+                });
+                server.message = Some(match said {
+                    Some(said) => format!("{} {said}", error.error.message),
+                    None => error.error.message,
+                });
+                None
+            }
+        }
+    } else {
+        None
+    };
+    (server, history)
 }

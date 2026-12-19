@@ -3308,6 +3308,31 @@ export interface components {
         };
         /** @enum {string} */
         ConnectionState: "unchecked" | "ready" | "unavailable";
+        ConnectorScanReport: {
+            /** Format: int64 */
+            checked_at: number;
+            /** Format: int64 */
+            last_read_at?: number | null;
+            scan: components["schemas"]["ConnectorScanState"];
+        };
+        ConnectorScanState: {
+            /** @constant */
+            state: "complete";
+        } | {
+            /** @constant */
+            state: "incomplete";
+        } | {
+            reason: string;
+            /** @constant */
+            state: "failed";
+        };
+        ConnectorStatus: {
+            id: string;
+            package_error?: string | null;
+            report?: components["schemas"]["ConnectorScanReport"] | null;
+            report_error?: string | null;
+            roots: string[];
+        };
         ConsoleCall: {
             /** @description The tool's arguments as a JSON object; absent means none. */
             arguments?: string | null;
@@ -7631,6 +7656,7 @@ export interface components {
             /** @description Where the service's background annotation stands, when it is on. */
             background_annotation?: components["schemas"]["BackgroundAnnotation"] | null;
             configuration: components["schemas"]["ConfigurationStatus"];
+            connectors?: components["schemas"]["ConnectorStatus"][];
             coverage?: components["schemas"]["CoverageReport"] | null;
             exporter_error?: string | null;
             exporters?: components["schemas"]["Report"][];

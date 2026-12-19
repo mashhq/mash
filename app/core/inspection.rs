@@ -4,6 +4,7 @@ use crate::{AppError, config::ResolvedConfig, shared};
 
 mod background;
 pub(super) mod chapters;
+pub(super) mod connectors;
 mod memory;
 mod reread;
 mod status;

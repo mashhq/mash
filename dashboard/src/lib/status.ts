@@ -28,6 +28,7 @@ export interface Status {
   readonly uploadError: string | null;
   readonly exporters?: Answer<"/api/status">["exporters"];
   readonly exporterError?: string | null;
+  readonly connectors: NonNullable<Answer<"/api/status">["connectors"]>;
   readonly watching: boolean;
   readonly configuration: {
     readonly path: string;
@@ -62,6 +63,7 @@ export function parseStatus(body: Answer<"/api/status">): Status {
     uploadError: body.upload_error ?? null,
     exporters: body.exporters ?? [],
     exporterError: body.exporter_error ?? null,
+    connectors: body.connectors ?? [],
     watching: body.watcher?.running === true,
     configuration: {
       path: config.path,
