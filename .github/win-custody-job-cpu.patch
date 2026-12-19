@@ -1,0 +1,110 @@
+diff --git a/src/job.rs b/src/job.rs
+index 1508fc1..6ac7c56 100644
+--- a/src/job.rs
++++ b/src/job.rs
+@@ -7,0 +8 @@ use std::ptr::{null, null_mut};
++use std::time::Duration;
+@@ -14 +15 @@ use windows_sys::Win32::System::JobObjects::{
+-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
++    JOB_OBJECT_LIMIT_JOB_TIME, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE, JOB_OBJECT_LIMIT_PROCESS_MEMORY,
+@@ -42,0 +44 @@ pub struct JobLimits {
++    job_user_time: Option<Duration>,
+@@ -53,0 +56 @@ impl JobLimits {
++            job_user_time: None,
+@@ -97,0 +101,9 @@ impl JobLimits {
++    /// Limit cumulative user-mode CPU time across all processes in the job.
++    /// Windows terminates the job when this budget is exhausted. The value
++    /// is rounded up to the nearest 100 nanoseconds when the job is created.
++    #[must_use]
++    pub const fn job_user_time(mut self, time: Duration) -> Self {
++        self.job_user_time = Some(time);
++        self
++    }
++
+@@ -123,0 +136,5 @@ impl JobLimits {
++    /// The cumulative user-mode CPU time limit, if one is set.
++    pub const fn job_user_time_limit(&self) -> Option<Duration> {
++        self.job_user_time
++    }
++
+@@ -137 +154,2 @@ impl JobLimits {
+-    fn to_raw(self) -> JOBOBJECT_EXTENDED_LIMIT_INFORMATION {
++    fn to_raw(self) -> io::Result<JOBOBJECT_EXTENDED_LIMIT_INFORMATION> {
++        self.validate()?;
+@@ -158 +176,11 @@ impl JobLimits {
+-        raw
++        if let Some(duration) = self.job_user_time {
++            let ticks = i64::try_from(duration.as_nanos().div_ceil(100))
++                .ok()
++                .filter(|ticks| *ticks > 0)
++                .ok_or_else(|| {
++                    io::Error::new(io::ErrorKind::InvalidInput, "invalid job CPU time limit")
++                })?;
++            raw.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_JOB_TIME;
++            raw.BasicLimitInformation.PerJobUserTimeLimit = ticks;
++        }
++        Ok(raw)
+@@ -170,0 +199,4 @@ impl JobLimits {
++            job_user_time: (flags & JOB_OBJECT_LIMIT_JOB_TIME != 0)
++                .then(|| u64::try_from(raw.BasicLimitInformation.PerJobUserTimeLimit).ok())
++                .flatten()
++                .map(|ticks| Duration::new(ticks / 10_000_000, (ticks % 10_000_000) as u32 * 100)),
+@@ -198 +230 @@ impl Job {
+-        limits.validate()?;
++        let raw = limits.to_raw()?;
+@@ -207 +238,0 @@ impl Job {
+-        let raw = limits.to_raw();
+@@ -312 +343,5 @@ mod tests {
+-    use super::{Job, JobLimits};
++    use super::{Duration, Job, JobLimits};
++    use crate::{wait, Launch, WaitOutcome};
++    use windows_sys::Win32::Foundation::ERROR_NOT_ENOUGH_QUOTA;
++
++    const CPU_FIXTURE_ROLE: &str = "WIN_CUSTODY_CPU_FIXTURE_ROLE";
+@@ -321 +356,2 @@ mod tests {
+-            .job_memory(512 * 1024 * 1024);
++            .job_memory(512 * 1024 * 1024)
++            .job_user_time(Duration::from_secs(30));
+@@ -337,0 +374,2 @@ mod tests {
++            JobLimits::new().job_user_time(Duration::ZERO),
++            JobLimits::new().job_user_time(Duration::MAX),
+@@ -342,0 +381,39 @@ mod tests {
++
++    #[test]
++    fn cpu_time_fixture() {
++        match std::env::var(CPU_FIXTURE_ROLE).as_deref() {
++            Ok("burn") => loop {
++                std::hint::black_box(1usize);
++            },
++            Ok("sleep") => std::thread::sleep(Duration::from_secs(2)),
++            _ => {}
++        }
++    }
++
++    #[test]
++    fn cpu_budget_terminates_work_without_counting_elapsed_time() {
++        let limits = JobLimits::new()
++            .kill_on_close(true)
++            .job_user_time(Duration::from_secs(1));
++        for role in ["sleep", "burn"] {
++            let job = Job::create(&limits).unwrap();
++            let child = Launch::new(std::env::current_exe().unwrap())
++                .args(["--exact", "job::tests::cpu_time_fixture"])
++                .env(CPU_FIXTURE_ROLE, role)
++                .spawn_in_job(&job)
++                .unwrap();
++            assert_eq!(
++                child.wait(Some(Duration::from_secs(15))).unwrap(),
++                WaitOutcome::Signaled,
++            );
++            if role == "burn" {
++                assert_eq!(
++                    wait(&job, Some(Duration::ZERO)).unwrap(),
++                    WaitOutcome::Signaled
++                );
++                assert_eq!(child.exit_code().unwrap(), Some(ERROR_NOT_ENOUGH_QUOTA));
++            } else {
++                assert_eq!(child.exit_code().unwrap(), Some(0));
++            }
++        }
++    }

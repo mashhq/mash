@@ -234,7 +234,7 @@ impl Process {
             Ok(Some(status)) => Some(exit_reason(&self.child, &self.mounts, status)),
             Ok(None) if self.output.as_ref().is_some_and(output::Output::alive) => None,
             Ok(None) => Some(
-                platform_process::memory_limit_reason(&self.child)
+                platform_process::resource_limit_reason(&self.child)
                     .unwrap_or_else(|| "connector subscription stopped".into()),
             ),
             Err(_) => Some("could not check connector process".into()),
@@ -390,7 +390,7 @@ impl Process {
 }
 
 fn exit_reason(child: &Child, mounts: &Mounts, status: std::process::ExitStatus) -> String {
-    platform_process::memory_limit_reason(child).unwrap_or_else(|| mounts.exit_reason(status))
+    platform_process::resource_limit_reason(child).unwrap_or_else(|| mounts.exit_reason(status))
 }
 
 fn validate_source(source: &Source) -> Result<(), AppError> {

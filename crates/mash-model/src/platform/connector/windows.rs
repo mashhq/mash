@@ -16,11 +16,12 @@ pub(super) use isolation::ApprovedPaths;
 use profile::OwnedProfile;
 
 const MEMORY_LIMIT: usize = 4 * 1024 * 1024 * 1024;
+const CPU_TIME_LIMIT: Duration = Duration::from_mins(30);
 type Pipes = (Child, Option<PipeInput>, Option<PipeOutput>);
 
 pub struct Child {
     inner: Running,
-    _job: Arc<Job>,
+    job: Arc<Job>,
     // Close the job before deleting the profile held by its processes.
     _profile: Option<OwnedProfile>,
 }
@@ -56,9 +57,7 @@ pub(super) fn spawn(command: Command) -> io::Result<Pipes> {
 }
 
 fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> {
-    let job = Arc::new(Job::create(
-        &JobLimits::new().job_memory(bytes).kill_on_close(true),
-    )?);
+    let job = resource_job(bytes, CPU_TIME_LIMIT)?;
     let prepared = command.as_std();
     let program = Path::new(prepared.get_program());
     // Rust's Command handles cmd.exe quoting for batch files. Native
@@ -67,6 +66,16 @@ fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> 
         return spawn_script(command, job);
     }
     spawn_native(prepared, job, None)
+}
+
+fn resource_job(bytes: usize, cpu_time: Duration) -> io::Result<Arc<Job>> {
+    Job::create(
+        &JobLimits::new()
+            .job_memory(bytes)
+            .job_user_time(cpu_time)
+            .kill_on_close(true),
+    )
+    .map(Arc::new)
 }
 
 fn is_batch_file(program: &Path) -> bool {
@@ -118,7 +127,7 @@ fn spawn_native(
     Ok((
         Child {
             inner: Running::Native(process),
-            _job: job,
+            job,
             _profile: profile,
         },
         Some(input),
@@ -143,7 +152,7 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
     Ok((
         Child {
             inner: Running::Script(inner),
-            _job: job,
+            job,
             _profile: None,
         },
         input,
@@ -152,6 +161,15 @@ fn spawn_script(command: Command, job: Arc<Job>) -> io::Result<Pipes> {
 }
 
 impl Child {
+    pub(super) fn cpu_limit_reached(&self) -> bool {
+        // Windows signals the Job Object when the whole job exceeds its CPU
+        // time and all member processes have terminated.
+        matches!(
+            win_custody::wait(self.job.as_ref(), Some(Duration::ZERO)),
+            Ok(win_custody::WaitOutcome::Signaled)
+        )
+    }
+
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         match &mut self.inner {
             Running::Native(process) => Ok(process.exit_code()?.map(ExitStatus::from_raw)),
@@ -225,6 +243,9 @@ mod tests {
                 );
             }
             Ok("container") => container_probe(),
+            Ok("cpu-budget") => loop {
+                std::hint::black_box(1usize);
+            },
             _ => {}
         }
     }
@@ -239,6 +260,20 @@ mod tests {
     async fn the_connector_cannot_commit_memory_above_the_job_limit() {
         assert_memory_limit("memory-limit", TEST_MEMORY_LIMIT).await;
         assert_memory_limit("memory-allowed", TEST_MEMORY_LIMIT * 4).await;
+    }
+
+    #[tokio::test]
+    async fn the_connector_reports_when_the_windows_job_exhausts_its_cpu_budget() {
+        let mut command = super::super::command(&env::current_exe().unwrap());
+        command.args(["--exact", FIXTURE]).env(ROLE, "cpu-budget");
+        let job = resource_job(TEST_MEMORY_LIMIT, Duration::from_secs(1)).unwrap();
+        let (mut child, _input, _output) = spawn_native(command.as_std(), job, None).unwrap();
+        let status = tokio::time::timeout(Duration::from_secs(15), child.wait())
+            .await
+            .unwrap()
+            .unwrap();
+        assert!(!status.success());
+        assert!(super::super::resource_limit_reason(&child).is_some());
     }
 
     fn container_probe() {

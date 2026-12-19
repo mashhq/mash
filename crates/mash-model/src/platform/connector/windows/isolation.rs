@@ -1,8 +1,8 @@
 use super::{
-    MEMORY_LIMIT,
+    CPU_TIME_LIMIT, MEMORY_LIMIT,
     grants::{Access, FileIdentity},
     profile::OwnedProfile,
-    spawn_native,
+    resource_job, spawn_native,
 };
 use crate::platform::connector::{Scratch, Spawned};
 use std::{
@@ -11,9 +11,7 @@ use std::{
     ffi::OsString,
     io,
     path::{Component, Path, PathBuf, Prefix},
-    sync::Arc,
 };
-use win_custody::{Job, JobLimits};
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub(in crate::platform::connector) struct ApprovedPaths {
@@ -114,11 +112,7 @@ impl ApprovedPaths {
             .current_dir(&self.package)
             .env("TMP", &temp)
             .env("TEMP", &temp);
-        let job = Arc::new(Job::create(
-            &JobLimits::new()
-                .job_memory(MEMORY_LIMIT)
-                .kill_on_close(true),
-        )?);
+        let job = resource_job(MEMORY_LIMIT, CPU_TIME_LIMIT)?;
         let spawned =
             super::super::with_pipes(spawn_native(command.as_std(), job, Some(profile))?)?;
         Ok((spawned, Scratch::with_cache(temp.join("mash-parse-cache"))))
