@@ -25,6 +25,9 @@ pub enum Request {
         #[serde(default)]
         authoritative: bool,
     },
+    SetParseCache {
+        directory: PathBuf,
+    },
     Scan {
         request_id: u64,
         #[serde(default)]
@@ -117,8 +120,13 @@ pub enum Event {
         watch: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         read_batch: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        parse_cache: bool,
     },
     Configured {},
+    ParseCacheConfigured {
+        enabled: bool,
+    },
     Source {
         request_id: u64,
         source: Source,

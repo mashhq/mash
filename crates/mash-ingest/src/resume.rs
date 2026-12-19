@@ -11,14 +11,16 @@
 //! what it gathered to the log and rewrites the manifest. Anything else, or
 //! any doubt, reads the whole file and writes both anew. The result is what
 //! reading the whole file gives: `parsers/fold_tests.rs` checks that.
-use crate::parsers::{Fold, Increment, Logged, State};
+use crate::parsers::{Fold, Increment, State};
 use crate::prefix;
 use crate::provider::Provider;
 use crate::{AppError, ParsedFile, SourceStamp};
 use mash_model::platform::durable;
 use serde::{Deserialize, Serialize};
-use std::io::BufRead;
+use std::io::BufReader;
 use std::path::{Path, PathBuf};
+
+mod log;
 
 /// How long a file is read from where it stopped before it is read whole.
 const WHOLE_EVERY_SECONDS: i64 = 24 * 60 * 60;
@@ -63,11 +65,11 @@ struct Manifest {
 }
 
 /// The agent's interpretation and the build that read it.
-fn reader(provider: Provider) -> String {
+fn reader(provider: Provider, build: &str) -> String {
     format!(
-        "{}:{}",
+        "framed-v1:{}:{}",
         crate::certificate::interpretation_version(provider),
-        mash_model::build::revision()
+        build
     )
 }
 
@@ -81,30 +83,14 @@ fn now() -> i64 {
 
 impl Kept {
     /// Read a bounded cache of this build. Capture verifies its source digest.
-    fn load(&self, provider: Provider) -> Option<(Manifest, Vec<Logged>)> {
+    fn manifest(&self, provider: Provider, reader: &str) -> Option<Manifest> {
         let bytes = mash_model::platform::durable::read(&self.manifest, MAX_MANIFEST_BYTES).ok()?;
         let manifest: Manifest = serde_json::from_slice(&bytes).ok()?;
         let position = &manifest.position;
-        let trusted = position.reader == reader(provider)
+        let trusted = position.reader == reader
             && position.provider == provider
             && now().saturating_sub(position.whole_at) < WHOLE_EVERY_SECONDS;
-        if !trusted {
-            return None;
-        }
-        let file = durable::prefix(&self.log, manifest.log_bytes, MAX_LOG_BYTES).ok()?;
-        let mut reader = std::io::BufReader::new(file);
-        let mut logged = Vec::new();
-        let mut read = 0;
-        let mut line = Vec::new();
-        while reader.read_until(b'\n', &mut line).ok()? != 0 {
-            if line.last() != Some(&b'\n') {
-                return None;
-            }
-            read += line.len() as u64;
-            logged.push(serde_json::from_slice(&line).ok()?);
-            line.clear();
-        }
-        (read == manifest.log_bytes).then_some((manifest, logged))
+        trusted.then_some(manifest)
     }
 
     /// Keep `increment`: appended to the log when `append` says how many of
@@ -116,12 +102,7 @@ impl Kept {
         increment: Increment,
         append: Option<(u64, usize)>,
     ) -> Result<u64, AppError> {
-        let mut entries = Vec::new();
-        for entry in &increment.logged {
-            serde_json::to_writer(&mut entries, entry)
-                .map_err(|_| AppError::internal("could not encode a kept parse"))?;
-            entries.push(b'\n');
-        }
+        let entries = log::encode(&increment.logged)?;
         let (log_bytes, logged_ancestry) = if let Some((kept, logged)) = append {
             // Only what a finished read kept is extended; a torn tail goes.
             durable::append(&self.log, kept, &entries).map_err(AppError::io)?;
@@ -178,22 +159,42 @@ pub fn parse(
     if provider == Provider::Custom {
         return crate::inbox::resume::parse(path, stamp, kept);
     }
-    let loaded = kept.load(provider);
-    let previous = loaded
+    parse_native(path, provider, stamp, kept, mash_model::build::revision())
+}
+
+fn parse_native(
+    path: &Path,
+    provider: Provider,
+    stamp: &mut SourceStamp,
+    kept: &Kept,
+    build: &str,
+) -> Result<(ParsedFile, Read), AppError> {
+    let reader = reader(provider, build);
+    let manifest = kept.manifest(provider, &reader);
+    let previous = manifest
         .as_ref()
-        .map(|(manifest, _)| (manifest.position.offset, manifest.position.digest.as_str()));
-    let capture = prefix::capture_from(path, stamp, previous)?;
-    let loaded = loaded.filter(|_| capture.resumed);
-    let whole_at = loaded
-        .as_ref()
-        .map_or_else(now, |(manifest, _)| manifest.position.whole_at);
+        .map(|manifest| (manifest.position.offset, manifest.position.digest.as_str()));
+    let mut capture = prefix::capture_from(path, stamp, previous)?;
+    let loaded = manifest.filter(|_| capture.resumed).and_then(|manifest| {
+        let bytes = durable::prefix(&kept.log, manifest.log_bytes, MAX_LOG_BYTES).ok()?;
+        let entries = log::Entries {
+            reader: BufReader::new(bytes),
+            remaining: manifest.log_bytes,
+        };
+        let fold = Fold::resume(path, manifest.state, entries).ok()?;
+        Some((
+            fold,
+            (manifest.log_bytes, manifest.logged_ancestry),
+            manifest.position.whole_at,
+        ))
+    });
+    if capture.resumed && loaded.is_none() {
+        capture = prefix::capture_from(path, stamp, None)?;
+    }
     stamp.prefix = Some(capture.proof.clone());
-    let (mut fold, mut append) = match loaded {
-        Some((manifest, logged)) => (
-            Fold::resume(path, manifest.state, logged)?,
-            Some((manifest.log_bytes, manifest.logged_ancestry)),
-        ),
-        None => (Fold::new(path, provider), None),
+    let (mut fold, mut append, whole_at) = match loaded {
+        Some((fold, log, whole_at)) => (fold, Some(log), whole_at),
+        None => (Fold::new(path, provider), None, now()),
     };
     let mut read = Read {
         resumed: append.is_some(),
@@ -217,7 +218,7 @@ pub fn parse(
     match increment {
         Some(increment) => {
             let position = Position {
-                reader: reader(provider),
+                reader,
                 provider,
                 offset: capture.boundary,
                 digest: capture.digest,
@@ -233,15 +234,30 @@ pub fn parse(
 
 /// [`crate::parse_source_with_retries`] for a native JSONL history, reading
 /// from where the pass in `kept` stopped when it can be trusted.
-#[tracing::instrument(name = "parse_source", skip_all, fields(attempts = tracing::field::Empty))]
 pub fn parse_with_retries(
     source: &crate::HistorySource,
     stamp: &mut SourceStamp,
     provider: Provider,
     kept: &Kept,
 ) -> Result<ParsedFile, AppError> {
+    parse_with_retries_for_build(source, stamp, provider, kept, mash_model::build::revision())
+}
+
+/// Read under the packaged reader program's build identity. The caller owns
+/// the cache lock for the lifetime of the read.
+#[tracing::instrument(name = "parse_source", skip_all, fields(attempts = tracing::field::Empty))]
+pub fn parse_with_retries_for_build(
+    source: &crate::HistorySource,
+    stamp: &mut SourceStamp,
+    provider: Provider,
+    kept: &Kept,
+    build: &str,
+) -> Result<ParsedFile, AppError> {
     retry(source, stamp, |path, stamp| {
-        parse(path, provider, stamp, kept).map(|(parsed, _)| parsed)
+        if provider == Provider::Custom {
+            return crate::inbox::resume::parse(path, stamp, kept).map(|(parsed, _)| parsed);
+        }
+        parse_native(path, provider, stamp, kept, build).map(|(parsed, _)| parsed)
     })
 }
 

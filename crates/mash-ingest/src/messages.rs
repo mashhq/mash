@@ -11,6 +11,7 @@ const INLINE_BYTES: usize = 16 * 1024 * 1024;
 mod reader;
 mod summary;
 use reader::{Records, read_at, records};
+pub(crate) use reader::{record as read_record, write_record};
 
 pub enum Messages {
     Inline(Vec<NormalizedMessage>),

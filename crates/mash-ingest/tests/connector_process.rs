@@ -6,6 +6,9 @@ use std::{
     process::{Command, Stdio},
 };
 
+#[path = "connector_process/cache.rs"]
+mod cache;
+
 #[test]
 fn the_reader_signals_a_change_in_its_configured_history() {
     let root = tempfile::tempdir().unwrap();

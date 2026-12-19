@@ -34,6 +34,7 @@ fn package(path: &Path) {
                 version: connector::VERSION,
                 watch: false,
                 read_batch: false,
+                parse_cache: false,
             },
             Event::Configured {},
             Event::Source {
@@ -213,7 +214,7 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
         parallel_reads: 2,
     };
     let queue = root.path().join("queue");
-    native_frames(root.path(), &[("grown", 1)]);
+    native_frames(root.path(), &[("grown", 1)], false);
     let first = super::super::run_scan(
         &config,
         &queue,
@@ -226,9 +227,19 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
     .await
     .unwrap();
     assert_eq!(first.uploaded_sources, 1);
+    assert!(matches!(
+        requests(root.path()).as_slice(),
+        [
+            connector::Request::Hello { .. },
+            connector::Request::Configure { .. },
+            connector::Request::Scan { .. },
+            connector::Request::Read { .. },
+            connector::Request::Stop {},
+        ]
+    ));
     seen.lock().unwrap().clear();
 
-    native_frames(root.path(), &[("grown", 2), ("next", 1)]);
+    native_frames(root.path(), &[("grown", 2), ("next", 1)], true);
     let second = super::super::run_scan(&config, &queue, options, policy, None, &bundled, false)
         .await
         .unwrap();
@@ -251,22 +262,26 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
             "commit-source",
         ]
     );
-    let mut requests = fs::File::open(root.path().join("requests")).unwrap();
-    let requests: Vec<_> =
-        std::iter::from_fn(|| connector::receive(&mut requests).unwrap()).collect();
-    assert!(matches!(requests.as_slice(), [
+    assert!(matches!(requests(root.path()).as_slice(), [
         connector::Request::Hello { .. }, connector::Request::Configure { .. },
-        connector::Request::Scan { .. }, connector::Request::ReadBatch { reads },
+        connector::Request::Scan { .. }, connector::Request::SetParseCache { directory },
+        connector::Request::ReadBatch { reads },
         connector::Request::Stop {},
-    ] if reads.len() == 2));
+    ] if reads.len() == 2 && *directory == queue.join("reader-cache")));
 }
 
-fn native_frames(path: &Path, history: &[(&str, u64)]) {
+fn requests(path: &Path) -> Vec<connector::Request> {
+    let mut input = fs::File::open(path.join("requests")).unwrap();
+    std::iter::from_fn(|| connector::receive(&mut input).unwrap()).collect()
+}
+
+fn native_frames(path: &Path, history: &[(&str, u64)], cache: bool) {
     let mut events = vec![
         Event::Hello {
             version: connector::VERSION,
             watch: false,
             read_batch: true,
+            parse_cache: true,
         },
         Event::Configured {},
     ];
@@ -325,6 +340,9 @@ fn native_frames(path: &Path, history: &[(&str, u64)]) {
         request_id: 1,
         complete: true,
     });
+    if cache {
+        events.push(Event::ParseCacheConfigured { enabled: true });
+    }
     events.extend(reads);
     write_frames(path, events);
 }

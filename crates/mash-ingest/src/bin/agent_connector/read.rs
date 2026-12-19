@@ -1,9 +1,9 @@
 //! Parse independent snapshots concurrently and stream each in scan order.
-use super::Reply;
+use super::{Reply, cache::Cache};
 use mash_ingest::{
     HistorySource, ParsedFile, Parser, SourceStamp,
     connector::{self, Event, Failure, MAX_PARALLEL_READS, PendingRead, ReadOutcome, Source},
-    ingestion, parse_source_with_retries,
+    ingestion, parse_source_with_retries, resume,
 };
 use mash_model::{AppError, provider::Provider};
 use std::{
@@ -29,13 +29,14 @@ pub(super) fn one(
     source: &Source,
     history: Option<&HistorySource>,
     request_id: u64,
+    cache: Option<&Cache>,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<()> {
     emit(
         provider,
         source,
         request_id,
-        parse(provider, source, history),
+        parse(provider, source, history, cache),
         reply,
     )
 }
@@ -44,6 +45,7 @@ pub(super) fn batch(
     provider: Provider,
     reads: &[PendingRead],
     sources: &BTreeMap<String, HistorySource>,
+    cache: Option<&Cache>,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<()> {
     let mut keys = BTreeSet::new();
@@ -63,7 +65,7 @@ pub(super) fn batch(
             .iter()
             .map(|read| {
                 std::thread::Builder::new().spawn_scoped(scope, || {
-                    parse(provider, &read.source, sources.get(&read.source.key))
+                    parse(provider, &read.source, sources.get(&read.source.key), cache)
                 })
             })
             .collect::<io::Result<Vec<_>>>()?;
@@ -88,19 +90,44 @@ fn parse<'a>(
     provider: Provider,
     accepted: &Source,
     history: Option<&'a HistorySource>,
+    cache: Option<&Cache>,
 ) -> Result<Prepared<'a>, Failure> {
     let history = history.ok_or(Failure::SourceChanged)?;
     let mut stamp = history.stamp().map_err(|_| Failure::ReadFailed)?;
     if *accepted != identity(provider, history, &stamp) {
         return Err(Failure::SourceChanged);
     }
-    let parsed = parse_source_with_retries(history, &mut stamp, Parser::Native(provider))
-        .map_err(|_| Failure::ReadFailed)?;
+    let parsed =
+        parse_history(history, &mut stamp, provider, &accepted.key, cache).map_err(|error| {
+            match error.error.kind {
+                mash_model::ErrorKind::SourceChanged => Failure::SourceChanged,
+                _ => Failure::ReadFailed,
+            }
+        })?;
     Ok(Prepared {
         history,
         stamp,
         parsed,
     })
+}
+
+fn parse_history(
+    history: &HistorySource,
+    stamp: &mut SourceStamp,
+    provider: Provider,
+    key: &str,
+    cache: Option<&Cache>,
+) -> Result<ParsedFile, AppError> {
+    if let Some(cache) = cache.filter(|_| resume::applies(history, provider)) {
+        match cache.parse(key, history, stamp, provider) {
+            result @ Ok(_) => return result,
+            Err(error) if error.error.kind == mash_model::ErrorKind::SourceChanged => {
+                return Err(error);
+            }
+            Err(_) => {}
+        }
+    }
+    parse_source_with_retries(history, stamp, Parser::Native(provider))
 }
 
 fn emit(
