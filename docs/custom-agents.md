@@ -75,7 +75,8 @@ or SDK checkout. The connector receives only `roots` as its history inputs.
 On macOS and Windows the executable runs with your local permissions.
 On macOS, each connector has a per-process CPU-time limit, and Mash stops child
 processes in the connector's process group when the connection ends.
-On Windows, a Job Object stops the connector's child processes when Mash closes it.
+On Windows, the connector and its child processes share a 4 GiB
+committed-memory limit. Mash stops those processes when the connection ends.
 
 Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
