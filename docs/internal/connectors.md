@@ -170,11 +170,21 @@ Package signatures establish publisher and content identity. On Linux, Mash
 starts separately installed packages with Bubblewrap in separate file, network and
 process namespaces. Its package, approved roots, explicit runtime paths and
 system runtime files are read-only. Scratch space is private and bounded.
-Runtime paths come from the node configuration. When a mount point changes
-identity, the watcher starts a child with the new mount. Packages installed
-alongside the executable by a Mash release use the ordinary host launch path.
-A separately installed replacement for a release reader uses the sandbox and
-keeps any parse cache in its private scratch space for the life of its process.
+On macOS, Mash starts separately installed packages with the system's
+`sandbox-exec`. The profile gives read-only access to the package, approved
+roots, explicit runtime paths and system runtime files, and denies network
+access. For scripts whose interpreter is outside the system paths, use an
+absolute shebang and include the interpreter and its dependencies in the
+configured runtime paths. The launcher is deprecated by Apple, and Mash
+reports a launch failure if it is unavailable or rejects the profile.
+The macOS scratch directory belongs to one connector process and its parse
+cache and is removed when Mash drops that process.
+
+Runtime paths come from the node configuration. When an approved path changes
+identity, the watcher starts a child with the updated permissions. Packages
+installed alongside the executable by a Mash release use the ordinary host
+launch path. A separately installed replacement for a release reader uses
+the platform's connector sandbox where available.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.
 
