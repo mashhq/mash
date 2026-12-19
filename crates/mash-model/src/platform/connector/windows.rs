@@ -8,6 +8,8 @@ use std::{
 use tokio::process::Command;
 use win_custody::{Job, JobLimits, Launch, Process};
 
+#[cfg(test)]
+mod grants;
 mod pipes;
 mod profile;
 use profile::OwnedProfile;
@@ -166,6 +168,7 @@ impl Child {
 
 #[cfg(test)]
 mod tests {
+    use super::grants::GrantTarget;
     use super::*;
     use std::{
         env, fs,
@@ -292,11 +295,9 @@ mod tests {
             .get()
             .grant_path(&package, win_custody::AppContainerAccess::ReadExecute)
             .unwrap();
-        profile
-            .get()
-            .grant_path(&history, win_custody::AppContainerAccess::Read)
-            .unwrap();
         let sid = profile.get().sid_string().unwrap();
+        let history_access = GrantTarget::open(&history).unwrap();
+        history_access.grant_read(&sid).unwrap();
         fs::write(nested.join("new"), "new entry").unwrap();
         let mut command = super::super::command(&executable);
         command
@@ -328,7 +329,7 @@ mod tests {
             while !report.contains(CONTAINER_READABLE) {
                 assert_ne!(output.read_line(&mut report).await.unwrap(), 0, "{report}");
             }
-            revoke_inherited_read_grant(&history, &sid).await;
+            history_access.revoke_read(&sid).unwrap();
             assert_eq!(
                 fs::read_to_string(nested.join("visible")).unwrap(),
                 "allowed"
@@ -348,26 +349,6 @@ mod tests {
         reopened.delete().unwrap();
         assert!(status.success(), "{report}");
         assert!(report.contains(CONTAINER_REVOKED), "{report}");
-    }
-
-    async fn revoke_inherited_read_grant(root: &Path, sid: &str) {
-        let system = PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
-        // Target only the profile's direct grant at the root. Windows should
-        // remove inherited copies in descendants without visiting them here.
-        let sid = format!("*{sid}");
-        let result = Command::new(system.join("icacls.exe"))
-            .arg(root)
-            .args(["/remove:g", &sid, "/Q"])
-            .kill_on_drop(true)
-            .output()
-            .await
-            .unwrap();
-        assert!(
-            result.status.success(),
-            "icacls stdout: {}\nicacls stderr: {}",
-            String::from_utf8_lossy(&result.stdout),
-            String::from_utf8_lossy(&result.stderr)
-        );
     }
 
     async fn assert_memory_limit(role: &str, bytes: usize) {
