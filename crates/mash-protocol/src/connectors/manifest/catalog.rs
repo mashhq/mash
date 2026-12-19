@@ -80,7 +80,7 @@ impl Catalog {
         }
     }
 
-    #[cfg(test)]
+    #[cfg(all(test, unix))]
     pub(crate) fn from_readers(readers: Vec<Connector>) -> Self {
         Self {
             readers: readers
