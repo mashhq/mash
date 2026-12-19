@@ -8,7 +8,7 @@
 //! by difference.
 use super::super::database;
 use super::super::value::{JsonText, analytical, contains_nul};
-use super::message::Row;
+use super::message::{Batch, Row};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::reuse::Fingerprint, shared::server::Identity};
 use sqlx::PgConnection;
@@ -48,6 +48,8 @@ const PARKED: i64 = 1 << 40;
 /// A chat being written: what was stored and what this write has seen.
 pub(crate) struct ChatWrite {
     fingerprint: Fingerprint,
+    /// Only chats that had no stored messages at the start can batch inserts.
+    fresh: Option<Box<Batch>>,
     /// Stored rows this write has not reached yet.
     stored: HashMap<String, Stored>,
     /// Their places, which a chat's ordinals keep unique.
@@ -116,6 +118,7 @@ pub(crate) async fn begin(
     search_chat.started = mash_model::chat_start::ChatStart::default();
     Ok(Some(ChatWrite {
         fingerprint: Fingerprint::new(&search_chat)?,
+        fresh: stored.is_empty().then(Box::default),
         places: stored
             .iter()
             .map(|(id, _, _, ordinal)| (*ordinal, id.clone()))
@@ -149,6 +152,12 @@ impl ChatWrite {
         message: &MessageRecord,
     ) -> Result<(), AppError> {
         let input = super::message::input(self.nul, message)?;
+        if let Some(batch) = &mut self.fresh {
+            let row = Row::prepare(chat, message)?;
+            batch.insert(connection, identity, &row, &input).await?;
+            self.written.inserted += 1;
+            return self.remember(message);
+        }
         let stored = self.stored.remove(&message.id);
         if let Some(stored) = &stored {
             self.places.remove(&stored.ordinal);
@@ -190,6 +199,10 @@ impl ChatWrite {
                 self.written.inserted += 1;
             }
         }
+        self.remember(message)
+    }
+
+    fn remember(&mut self, message: &MessageRecord) -> Result<(), AppError> {
         self.inputs
             .push(super::super::derivation::Input::of(message));
         self.fingerprint.push(message)
@@ -247,11 +260,14 @@ impl ChatWrite {
 
     /// Delete what the chat no longer has, then derive.
     pub(crate) async fn finish(
-        self,
+        mut self,
         connection: &mut PgConnection,
         identity: &Identity,
         chat: &ChatRecord,
     ) -> Result<Written, AppError> {
+        if let Some(batch) = &mut self.fresh {
+            Box::pin(batch.flush(connection)).await?;
+        }
         let mut written = self.written;
         let absent: Vec<String> = self.stored.into_keys().collect();
         written.removed = absent.len() as u64;
