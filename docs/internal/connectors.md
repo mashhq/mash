@@ -68,6 +68,15 @@ at a time. If the service rejects a delta, Mash can resend the verified
 snapshot from staging while later replies wait on the pipe. A connector
 without the capability receives individual read requests.
 
+Set `MASH_TRACE=1` when profiling an index pass. The `connector_read_plan`
+span measures checkpoint planning. Within `connector_capture`,
+`connector_snapshot` covers the wait for the worker and staging of its reply.
+`connector_stage_batch` shows the staging work inside `connector_read`.
+`connector_enqueue` covers saving verified commands to the durable queue.
+`ingestion_drain` covers delivery and acknowledgement, with an
+`ingestion_upload` span per attempt and a nested HTTP request span. The worker
+can parse later sources while the host delivers an earlier one.
+
 The shipped Claude Code and Codex readers can keep a disposable parse cache
 for append-only JSONL files. Mash gives them a private directory under the
 local ingestion queue after they advertise `parse_cache`. The reader locks
@@ -160,3 +169,19 @@ A separately installed replacement for a release reader uses the sandbox and
 keeps any parse cache in its private scratch space for the life of its process.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.
+
+The lexical-only fixture creates 24 Codex chats with 12,000 messages. It
+measures first index, a no-change pass and a one-message append, and verifies
+history and lexical search after each write. Configure
+[disposable PostgreSQL and Qdrant](verification.md#postgresql-and-qdrant-service-acceptance)
+before running it. On Xenia, run the Cargo commands through `agent-test`.
+
+```bash
+cargo build --locked -p mash-ingest --bin mash-agent-connector
+bash tools/stage-connector-readers.sh "${CARGO_TARGET_DIR:-target}/debug"
+cargo nextest run --locked -p mash-integration --lib --run-ignored ignored-only \
+  --nocapture -E 'test(=indexing::native::backfill_measure::benchmark_cold_and_incremental_codex_index)'
+```
+
+Set `MASH_TRACE=1` for a separate diagnostic run. Use the same build profile
+and trace settings on both revisions when comparing elapsed times.

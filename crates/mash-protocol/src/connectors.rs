@@ -13,6 +13,7 @@ use std::{
     time::Duration,
 };
 use tokio::{process::ChildStdin, time::timeout};
+use tracing::Instrument as _;
 
 pub mod control;
 mod discovery;
@@ -278,7 +279,7 @@ impl Process {
 
     /// `stage` must only write disposable local staging. The caller may use
     /// staged records after a matching, complete snapshot has been returned.
-    #[tracing::instrument(name = "connector_read", skip_all)]
+    #[tracing::instrument(name = "connector_read", skip_all, fields(request_id = read.request_id))]
     pub(crate) async fn receive_read<S, F>(
         &mut self,
         read: PendingRead,
@@ -307,7 +308,9 @@ impl Process {
                     let metadata = chat
                         .as_deref()
                         .ok_or_else(|| ReadError::Connector(protocol_error()))?;
+                    let span = tracing::info_span!("connector_stage_batch", rows = rows.len());
                     staged = stage(staged, metadata, rows)
+                        .instrument(span)
                         .await
                         .map_err(ReadError::Staging)?;
                 }

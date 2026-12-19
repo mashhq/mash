@@ -59,6 +59,11 @@ filter = 'test(=semantic::retrieval::benchmarks::pipeline::benchmark_local_ann_p
 slow-timeout = { period = "60s", terminate-after = 10 }
 
 [[profile.default.overrides]]
+# The manual connector benchmark indexes 12,000 messages on real backends.
+filter = 'test(=indexing::native::backfill_measure::benchmark_cold_and_incremental_codex_index)'
+slow-timeout = { period = "60s", terminate-after = 5 }
+
+[[profile.default.overrides]]
 # One real-model journey: several index passes, a failed-inference pass that
 # keeps word search, recovery and every query policy. About a minute with the
 # unoptimized development build.
