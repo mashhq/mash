@@ -140,9 +140,9 @@ it within another five CPU seconds if it keeps running. Stricter inherited
 limits take precedence. Connector health records a CPU-limit termination when
 the operating system reports it.
 
-On macOS, Mash starts each connector in a private process group. When the
-connector exits or Mash drops the connection, Mash stops descendants that
-remain in that group.
+On Linux and macOS, Mash starts each connector in a private process group.
+When the connector exits or Mash drops the connection, Mash stops descendants
+that remain in that group.
 
 On Windows, before starting the connector, Mash assigns it to a Job Object
 with a 4 GiB committed-memory ceiling shared by the connector and its child

@@ -73,8 +73,8 @@ Use `runtime_paths` in the node's connector configuration to grant read-only
 access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.
 On macOS and Windows the executable runs with your local permissions.
-On macOS, each connector has a per-process CPU-time limit, and Mash stops child
-processes in the connector's process group when the connection ends.
+On Linux and macOS, each connector has a per-process CPU-time limit, and Mash
+stops child processes in the connector's process group when the connection ends.
 On Windows, the connector and its child processes share a 4 GiB
 committed-memory limit. Mash stops those processes when the connection ends.
 
