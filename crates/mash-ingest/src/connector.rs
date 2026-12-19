@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize, de::DeserializeOwned};
 use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
-pub const VERSION: u16 = 1;
+pub use mash_model::platform::connector::PROTOCOL_VERSION as VERSION;
 pub const MAX_PARALLEL_READS: usize = 16;
 
 // Some history formats include single large tool results. The length is

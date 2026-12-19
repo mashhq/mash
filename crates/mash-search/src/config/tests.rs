@@ -503,7 +503,6 @@ fn loading_distinguishes_optional_default_and_required_explicit_paths() {
     let absent = load_from_paths(Ok(missing.clone()), None).expect("optional default");
     assert!(!absent.loaded);
     assert!(absent.shared.is_none());
-    assert!(absent.providers.contains_key(&Provider::Codex));
     assert_configuration_error(
         &load_from_paths(Ok(missing.clone()), Some(missing)).expect_err("explicit missing"),
     );

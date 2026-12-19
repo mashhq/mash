@@ -10,6 +10,7 @@ mod agent;
 mod analytics;
 mod assistant;
 mod connection;
+pub mod connector_package;
 mod connectors;
 mod decisions;
 mod document;
