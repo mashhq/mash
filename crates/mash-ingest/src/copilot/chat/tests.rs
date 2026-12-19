@@ -151,8 +151,6 @@ fn malformed_logs_and_identity_changes_fail_instead_of_partial_replay() {
     }
     f.catalog(&json!({"../escape":{"sessionId":"../escape","title":"bad","lastMessageDate":1000}}));
     assert!(f.sources().is_err());
-    let roots = crate::watch_roots(&f.options());
-    assert!(roots.contains(&f.db.parent().unwrap().to_path_buf()));
 }
 
 #[test]

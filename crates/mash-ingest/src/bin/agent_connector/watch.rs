@@ -1,4 +1,3 @@
-use mash_ingest::discovery::{history_changed, inbox_changed, watch_roots_for};
 use mash_model::provider::Provider;
 use notify::{Event, EventKind, RecommendedWatcher, RecursiveMode, Watcher, event::ModifyKind};
 use std::{
@@ -12,6 +11,9 @@ use std::{
     },
     time::Duration,
 };
+
+#[path = "watch/events.rs"]
+mod events;
 
 const WAIT: Duration = Duration::from_secs(10);
 
@@ -66,7 +68,7 @@ impl Drop for Push {
 impl Subscription {
     pub(super) fn start(provider: Provider, configured: &[PathBuf]) -> io::Result<Self> {
         let cwd = std::env::current_dir()?;
-        let roots: Vec<_> = watch_roots_for(provider, configured)
+        let roots: Vec<_> = watch_roots(provider, configured)
             .into_iter()
             .map(|path| cwd.join(path))
             .collect();
@@ -128,9 +130,9 @@ fn attach(
     renew: Arc<AtomicBool>,
 ) -> io::Result<RecommendedWatcher> {
     let matches_history = if provider == Provider::Custom {
-        inbox_changed
+        events::inbox_changed
     } else {
-        history_changed
+        events::history_changed
     };
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         if result.as_ref().map_or(true, |event| {
@@ -177,4 +179,51 @@ fn registrations(roots: &[PathBuf]) -> io::Result<BTreeMap<PathBuf, RecursiveMod
             .or_insert(RecursiveMode::NonRecursive);
     }
     Ok(paths)
+}
+
+fn watch_roots(provider: Provider, configured: &[PathBuf]) -> Vec<PathBuf> {
+    let mut roots = Vec::new();
+    for path in configured {
+        if provider == Provider::Codex
+            && path
+                .file_name()
+                .is_some_and(|name| name == "thread_history_1.sqlite")
+        {
+            roots.push(path.with_file_name("state_5.sqlite"));
+        }
+        if provider == Provider::Copilot {
+            let global = if path.file_name().is_some_and(|name| name == "state.vscdb") {
+                if let Some(parent) = path.parent() {
+                    roots.push(parent.into());
+                }
+                path.parent()
+            } else {
+                Some(path.as_path())
+            };
+            if let Some(global) =
+                global.filter(|path| path.file_name().is_some_and(|name| name == "globalStorage"))
+                && let Some(user) = global.parent()
+            {
+                roots.push(user.join("workspaceStorage/no-workspace/chatSessions"));
+            }
+        }
+        roots.push(path.clone());
+    }
+    roots
+}
+
+#[test]
+fn watch_roots_include_native_database_dependencies_and_migration_paths() {
+    let codex = PathBuf::from("codex/thread_history_1.sqlite");
+    let roots = watch_roots(Provider::Codex, &[codex]);
+    assert!(roots.contains(&PathBuf::from("codex/state_5.sqlite")));
+
+    let global = PathBuf::from("user/globalStorage");
+    for configured in [global.join("state.vscdb"), global.clone()] {
+        let roots = watch_roots(Provider::Copilot, &[configured]);
+        assert!(roots.contains(&global));
+        assert!(roots.contains(&PathBuf::from(
+            "user/workspaceStorage/no-workspace/chatSessions"
+        )));
+    }
 }

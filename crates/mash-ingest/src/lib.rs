@@ -56,10 +56,10 @@ mod metadata_tests;
 #[cfg(test)]
 mod native_tests;
 
+pub use discovery::validate_output_path;
 pub use discovery::{SessionContent, SourceStamp, source_stamp_for};
 #[cfg(any(test, feature = "test-support"))]
 pub use discovery::{discovered_sources, parse_test_source, source_stamp};
-pub use discovery::{validate_output_path, watch_roots};
 pub use source::{HistorySource, SourceIdentity};
 
 pub const MAX_TOOL_OUTPUT_CHARS: usize = 128 * 1024;

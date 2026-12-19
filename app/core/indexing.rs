@@ -243,13 +243,7 @@ pub(crate) fn watch_targets(
     let (mut files, planned) =
         scan::watch_plan(&ingestion, &options, packages_for(&configuration, index))?;
     files.push(configuration.path);
-    Ok((
-        crate::watch::Targets {
-            roots: Vec::new(),
-            files,
-        },
-        planned,
-    ))
+    Ok((crate::watch::Targets { files }, planned))
 }
 
 #[cfg(test)]
