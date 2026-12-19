@@ -190,11 +190,12 @@ mod tests {
         io::stdin().lock().read_line(&mut frame).unwrap();
         let cache = Path::new(frame.trim_end());
         fs::create_dir_all(cache).unwrap();
-        assert_eq!(
-            cache.parent().unwrap().canonicalize().unwrap(),
-            env::temp_dir().canonicalize().unwrap()
-        );
-        fs::write(cache.join("probe"), "scratch").unwrap();
+        // The container can create files in its temp directory even when
+        // opening an ancestor for canonicalization is denied.
+        assert_eq!(cache.parent(), Some(env::temp_dir().as_path()));
+        let probe = cache.join("probe");
+        fs::write(&probe, "scratch").unwrap();
+        assert_eq!(fs::read_to_string(probe).unwrap(), "scratch");
         println!("installed reader used its approved paths and scratch");
     }
 
