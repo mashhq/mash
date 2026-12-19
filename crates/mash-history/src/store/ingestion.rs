@@ -126,6 +126,13 @@ impl Store {
         let mut writer = Writer::new(&self.views, identity, self.models.as_deref())
             .with_execution(self.embeddings.clone())
             .keeping_words_without_inference();
+        let materialize_window =
+            if matches!(self.embeddings, crate::config::Embeddings::Remote { .. }) {
+                REFRESH_CHAT_WINDOW
+            } else {
+                // Keep the existing inference batch boundaries for local models.
+                1
+            };
         let mut pending = dirty.as_slice();
         while !pending.is_empty() {
             let candidates = &pending[..pending.len().min(REFRESH_CHAT_WINDOW)];
@@ -138,38 +145,38 @@ impl Store {
                 ))
                 .await?;
             pending = &pending[chats.len()..];
-            for input @ (chat, messages) in &chats {
-                let id = &chat.id;
-                let retained = messages
-                    .iter()
-                    .filter(|message| !message.projection.is_empty())
-                    .map(|message| message.id.clone())
-                    .collect();
+            for window in chats.chunks(materialize_window) {
                 let results = writer
-                    .write_chats(std::slice::from_ref(input))
+                    .write_chats(window)
                     .instrument(tracing::info_span!(
                         "refresh_search_materialize_chats",
-                        chats = 1
+                        chats = window.len()
                     ))
                     .await?;
-                self.views
-                    .retain_documents(identity, id, retained)
-                    .instrument(tracing::info_span!("refresh_search_retain_documents"))
-                    .await?;
-                let build = results
-                    .iter()
-                    .find(|(chat, _)| chat == id)
-                    .map(|(_, build)| build)
-                    .ok_or_else(|| AppError::internal("search materializer omitted chat"))?;
-                views.projections.insert(
-                    id.clone(),
-                    ProjectionEvidence {
-                        fingerprint: fingerprints[id].clone(),
-                        embeddings: build.embeddings,
-                        complete: build.complete,
-                    },
-                );
+                for (id, build) in results {
+                    let fingerprint = fingerprints[&id].clone();
+                    views.projections.insert(
+                        id,
+                        ProjectionEvidence {
+                            fingerprint,
+                            embeddings: build.embeddings,
+                            complete: build.complete,
+                        },
+                    );
+                }
             }
+            let retained = chats.into_iter().map(|(chat, messages)| {
+                let anchors = messages
+                    .into_iter()
+                    .filter(|message| !message.projection.is_empty())
+                    .map(|message| message.id)
+                    .collect();
+                (chat.id, anchors)
+            });
+            self.views
+                .retain_documents(identity, retained)
+                .instrument(tracing::info_span!("refresh_search_retain_documents"))
+                .await?;
         }
         writer
             .finish()

@@ -146,23 +146,34 @@ impl Store {
             .await
     }
 
-    /// Delete a chat's documents except the listed current messages.
+    /// Delete stale documents for a bounded window, matching each chat only
+    /// against its own current anchors.
     pub async fn retain_documents(
         &self,
         identity: &Scope,
-        chat: &str,
-        current: Vec<String>,
+        chats: impl IntoIterator<Item = (String, Vec<String>)>,
     ) -> Result<(), AppError> {
-        let mut filter = api::Filter {
-            must: vec![
-                api::matches("node_id", vec![identity.node_id.clone()]),
-                api::matches("chat_id", vec![chat.to_owned()]),
-            ],
+        let should = chats
+            .into_iter()
+            .map(|(chat, anchors)| {
+                let mut filter = api::Filter {
+                    must: vec![api::matches("chat_id", vec![chat])],
+                    ..api::Filter::default()
+                };
+                if !anchors.is_empty() {
+                    filter.must_not.push(api::matches("unit.anchor", anchors));
+                }
+                api::Condition::Nested(filter)
+            })
+            .collect::<Vec<_>>();
+        if should.is_empty() {
+            return Ok(());
+        }
+        let filter = api::Filter {
+            must: vec![api::matches("node_id", vec![identity.node_id.clone()])],
+            should,
             ..api::Filter::default()
         };
-        if !current.is_empty() {
-            filter.must_not.push(api::matches("unit.anchor", current));
-        }
         self.api
             .delete_filtered(&collection(&identity.group_id, false), filter)
             .await
