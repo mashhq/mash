@@ -29,12 +29,19 @@ pub(super) async fn capture_source(
     process: &mut Process,
     pending: PendingRead,
     job: &Checkpoint,
-    exporter: Option<&str>,
+    custom: Option<custom::Identity<'_>>,
 ) -> Result<(Queue, Outcome, Warnings), AppError> {
+    let exporter = custom.map(|custom| custom.exporter);
     let complete = read_source(process, pending, &job.source, exporter).await;
     let (snapshot, warnings, refreshed) = match complete {
         Ok(read) => {
-            let (_, stamp) = stamp(job.source.provider, exporter, scan, &read.source)?;
+            if let Some(custom) = custom
+                && let Read::Complete(snapshot) = &read.snapshot
+                && let Err(error) = custom.validate_chat(&read.source.key, &snapshot.metadata.id)
+            {
+                return Ok((queue, Outcome::ConnectorFailed(error), read.warnings));
+            }
+            let stamp = stamp(job.source.provider, scan, &read.source)?;
             let refreshed = Checkpoint {
                 source: job.source.clone(),
                 stamp,

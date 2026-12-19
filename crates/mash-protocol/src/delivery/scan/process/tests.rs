@@ -148,6 +148,7 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
         crate::config::ConfiguredConnector {
             package: root.path().to_owned(),
             roots: vec![root.path().to_owned()],
+            legacy_inbox: None,
         },
     )]
     .into();

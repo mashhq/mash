@@ -68,6 +68,14 @@ Ship the six reader entries through the normal installers and service artifacts.
 
 The Python `mash.exporter` package provides a process entry point for custom readers. It keeps the chat and message models and their identity rules. The process entry point takes roots and read requests through stdin and writes the same frames as other connectors. Mash can still index existing inbox snapshots and committed append logs from explicitly configured inbox roots. The SDK no longer writes either format.
 
+A connector can take over history written by the old Python SDK. Its
+`legacy_inbox` configuration supplies the original root and export format,
+and its pipe source key must be the original chat ID. The host derives the
+SDK's old filename and reuses the inbox contribution's source key. The queue
+records this choice before publication, and later inbox scans skip the same
+exporter even if the connector is disabled. Other exporters keep their own
+inbox history.
+
 ## Supervision and measurement
 
 Supervise startup, exit, timeouts and crash loops per connector. Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately. A stopped connector must release its pipes and leave no unresolved source in a completed scan.

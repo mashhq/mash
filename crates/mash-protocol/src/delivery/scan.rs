@@ -2,7 +2,7 @@
 use super::{Checkpoint, Queue, capture};
 use crate::{
     AppError,
-    config::{ConfiguredConnector, SharedConfig},
+    config::{ConfiguredConnector, LegacyInbox, SharedConfig},
     connectors::manifest::{self, Connector},
     provider::Provider,
     shared::client::ingestion::drain,
@@ -12,8 +12,13 @@ use mash_ingest::{
     ingestion::{Command, Observation},
 };
 use source::Scan;
-use std::{collections::BTreeMap, path::Path, time::SystemTime};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+    time::SystemTime,
+};
 mod legacy;
+mod migration;
 mod order;
 mod process;
 mod progress;
@@ -95,13 +100,9 @@ async fn run_scan(
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
-    let configured = connectors.is_some_and(|connectors| !connectors.is_empty());
     let pass_count = options.providers.len() + connectors.map_or(0, BTreeMap::len);
-    let isolated = crate::blocking({
-        let directory = queue.directory.clone();
-        move || custom_scans(&directory, configured)
-    })
-    .await?;
+    let (isolated, migrated_inboxes) = prepare_custom(&queue.directory, connectors).await?;
+    let retired_inboxes: BTreeSet<_> = migrated_inboxes.keys().cloned().collect();
     // A delta left over from an interrupted pass is sent whole when this
     // pass reads its source: its checkpoint did not advance.
     queue.take_rejected_delta();
@@ -132,6 +133,7 @@ async fn run_scan(
                     authoritative,
                     reach: &options.reach,
                     provider,
+                    legacy_inbox: None,
                     scan,
                 },
                 &mut summary,
@@ -147,8 +149,10 @@ async fn run_scan(
                 authoritative,
                 reach: &options.reach,
                 provider,
+                legacy_inbox: None,
                 scan,
             },
+            &retired_inboxes,
             &mut summary,
         ))
         .await?;
@@ -168,6 +172,7 @@ async fn run_scan(
                 authoritative: false,
                 reach: &options.reach,
                 provider: Provider::Custom,
+                legacy_inbox: migrated_inboxes.get(&installed.id),
                 scan: Scan {
                     id: identity()?,
                     cutoff,
@@ -181,6 +186,25 @@ async fn run_scan(
         .await?;
     }
     completed(queue, summary, pass_count).await
+}
+
+async fn prepare_custom(
+    directory: &Path,
+    connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
+) -> Result<(bool, BTreeMap<String, LegacyInbox>), AppError> {
+    let configured = connectors.is_some_and(|connectors| !connectors.is_empty());
+    let migrated = connectors
+        .into_iter()
+        .flatten()
+        .filter_map(|(id, connector)| Some((id.clone(), connector.legacy_inbox.clone()?)))
+        .collect();
+    let directory = directory.to_owned();
+    crate::blocking(move || {
+        let isolated = custom_scans(&directory, configured)?;
+        let retired = migration::retire_inboxes(&directory, migrated)?;
+        Ok((isolated || !retired.is_empty(), retired))
+    })
+    .await
 }
 
 fn custom_scans(directory: &Path, configured: bool) -> Result<bool, AppError> {

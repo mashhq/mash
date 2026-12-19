@@ -3,6 +3,9 @@ use super::*;
 use mash_app::shared::protocol;
 use std::{fs, io::Write, time::Instant};
 
+#[cfg(unix)]
+mod migration;
+
 const SNAPSHOT: &str = include_str!("../../../../../exporter/tests/fixtures/snapshot.json");
 const LOG: &str = include_str!("../../../../../exporter/tests/fixtures/append.jsonl");
 

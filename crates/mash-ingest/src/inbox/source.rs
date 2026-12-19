@@ -2,11 +2,22 @@
 use super::{decode, format};
 use crate::{AppError, Chat, HistorySource, ParsedFile, SourceIdentity, discovery::Discovery};
 use mash_model::{platform::durable, provider::Provider};
-use std::path::{Path, PathBuf};
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
 
 /// A custom source is exactly inbox/exporter/file, never a recursive tree or
 /// a symbolic link. Files and exporter counts are bounded before parsing.
 pub fn discover(roots: &[PathBuf], authoritative: bool) -> Result<Discovery, AppError> {
+    discover_except(roots, authoritative, &BTreeSet::new())
+}
+
+pub fn discover_except(
+    roots: &[PathBuf],
+    authoritative: bool,
+    retired_inboxes: &BTreeSet<String>,
+) -> Result<Discovery, AppError> {
     let mut sources = Vec::new();
     let mut exporters = 0;
     let mut complete = true;
@@ -42,6 +53,9 @@ pub fn discover(roots: &[PathBuf], authoritative: bool) -> Result<Discovery, App
             let Some(name) = name.to_str().filter(|name| format::valid_exporter(name)) else {
                 continue;
             };
+            if retired_inboxes.contains(name) {
+                continue;
+            }
             if !folder.file_type().map_err(AppError::io)?.is_dir() {
                 continue;
             }

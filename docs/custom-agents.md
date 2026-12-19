@@ -71,9 +71,9 @@ for attachments sent through the pipe.
 
 Pipe connectors and the inbox use the configured exporter ID and the
 source's original chat and message IDs to identify the same history.
-Use one transport per exporter. While pipe connectors or their history are
-present, deleting an inbox file leaves its indexed copy until explicitly
-forgotten.
+Use one transport per exporter. If you already indexed files from the Python
+SDK, [move that history to your connector](#move-an-sdk-exporter-from-the-inbox)
+before running it for the first time.
 
 ## Try the reference exporter
 
@@ -146,9 +146,8 @@ roots = ["/home/you/.hermes/profiles/engineering"]
 ```
 
 Run `mash index --provider custom`, then list the chats with
-`mash list-chats --exporter hermes-engineer`. If you previously exported Hermes
-to the inbox, keep the same exporter ID and stop the old exporter before
-switching. Keep your old exports available for recovery.
+`mash list-chats --exporter hermes-engineer`. If Hermes already exported to the
+inbox, follow [the handover steps](#move-an-sdk-exporter-from-the-inbox) first.
 
 The example supports Hermes history schema 14, as used by Hermes v2026.6.5.
 It opens SQLite read-only with its live WAL and reads a consistent snapshot;
@@ -248,6 +247,32 @@ the acknowledged history and sends only the change downstream when it can.
 Each exporter has its own identity namespace. Forgetting an exported chat in
 Mash is persistent: exporting it again does not bring it back. The SDK never
 reads or changes Mash credentials or contacts the service.
+
+## Move an SDK exporter from the inbox
+
+Stop the old exporter and use the same exporter ID in your connector manifest
+and configuration. Have the connector use each original chat ID as its
+`Source.key` and preserve the original message IDs. Before indexing the
+connector for the first time, add the inbox root using the same path you
+previously configured in `[providers.custom]`.
+
+```toml
+[connectors.hermes-engineer.legacy_inbox]
+root = "/home/you/.mash/inbox"
+format = "snapshot"
+```
+
+Use `format = "append-log"` if the old exporter used JSONL append logs.
+For a mix of formats, set the usual format and add overrides with the original
+chat IDs, for example `formats = { "session-42" = "append-log" }`.
+
+Run `mash index --provider custom --all-history`. When the connector provides
+a complete chat, Mash updates the same indexed contribution. Chats the
+connector has yet to read stay searchable. Mash records the handover locally,
+so disabling the connector leaves the migrated exporter out of later inbox
+scans. Other inbox exporters can still be indexed. Keep the old files for
+recovery. This handover recognizes the filenames created by the old Python
+SDK.
 
 ## Import existing inbox files
 

@@ -6,7 +6,10 @@ use mash_ingest::{
     HistorySource, discovery,
     ingestion::{Command, MAX_OBSERVATIONS, Observation},
 };
-use std::{collections::VecDeque, sync::Arc};
+use std::{
+    collections::{BTreeSet, VecDeque},
+    sync::Arc,
+};
 
 /// One source being parsed on a blocking worker, in scan order.
 type Parsing = tokio::task::JoinHandle<(HistorySource, Result<Parsed, AppError>)>;
@@ -15,6 +18,7 @@ pub(super) async fn run(
     config: &SharedConfig,
     mut queue: Queue,
     pass: process::PassConfig<'_>,
+    retired_inboxes: &BTreeSet<String>,
     summary: &mut Summary,
 ) -> Result<Queue, AppError> {
     let process::PassConfig {
@@ -23,6 +27,7 @@ pub(super) async fn run(
         reach,
         provider,
         scan,
+        ..
     } = pass;
     let scan_id = scan.id.clone();
     let cutoff = scan.cutoff;
@@ -30,8 +35,10 @@ pub(super) async fn run(
     let reach = reach.clone();
     let selection = reach.selection();
     let prune = !matches!(reach, discovery::Reach::Sessions(_));
+    let retired_inboxes = retired_inboxes.clone();
     let discovered = crate::blocking(move || {
-        let mut discovered = legacy_discover(provider, &scan_roots, authoritative)?;
+        let mut discovered =
+            legacy_discover(provider, &scan_roots, authoritative, &retired_inboxes)?;
         // Of a store shared by several sessions, a pass of named sessions
         // reads only those; it removes nothing, so the rest stay as they are.
         discovered
@@ -79,7 +86,7 @@ pub(super) async fn run(
     } = pass;
     if authoritative {
         complete &= crate::blocking(move || {
-            Ok(legacy_discover(provider, &roots, true)
+            Ok(legacy_discover(provider, &roots, true, &BTreeSet::new())
                 .is_ok_and(|found| discovery::source_layout(&found.sources) == layout))
         })
         .await?;
@@ -104,9 +111,10 @@ fn legacy_discover(
     provider: Provider,
     roots: &[std::path::PathBuf],
     authoritative: bool,
+    retired_inboxes: &BTreeSet<String>,
 ) -> Result<discovery::Discovery, AppError> {
     if provider == Provider::Custom {
-        return mash_ingest::inbox::discover(roots, authoritative);
+        return mash_ingest::inbox::discover_except(roots, authoritative, retired_inboxes);
     }
     #[cfg(test)]
     return discovery::discover_history_files(provider, roots, authoritative);
