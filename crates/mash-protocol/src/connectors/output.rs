@@ -20,7 +20,7 @@ pub(super) enum Output {
 }
 
 pub(super) struct Relay {
-    replies: Receiver<Event>,
+    replies: Receiver<io::Result<Event>>,
     task: JoinHandle<()>,
     watch_failed: Arc<AtomicBool>,
 }
@@ -50,13 +50,14 @@ impl Output {
                         let _ = dirty.try_send(());
                     }
                     Ok(reply) => {
-                        if sender.send(reply).await.is_err() {
+                        if sender.send(Ok(reply)).await.is_err() {
                             break;
                         }
                     }
-                    Err(_) => {
+                    Err(error) => {
                         // Prompt the next pass to reconnect even if the
                         // connector stopped while the host was idle.
+                        let _ = sender.try_send(Err(error));
                         let _ = dirty.try_send(());
                         break;
                     }
@@ -82,11 +83,12 @@ impl Output {
     pub(super) async fn receive(&mut self, buffer: &mut Vec<u8>) -> io::Result<Event> {
         match self {
             Self::Direct(stdout) => read(stdout, buffer).await,
-            Self::Watching(relay) => relay
-                .replies
-                .recv()
-                .await
-                .ok_or_else(|| io::Error::other("connector output stopped")),
+            Self::Watching(relay) => relay.replies.recv().await.unwrap_or_else(|| {
+                Err(io::Error::new(
+                    io::ErrorKind::UnexpectedEof,
+                    "connector output stopped",
+                ))
+            }),
         }
     }
 }

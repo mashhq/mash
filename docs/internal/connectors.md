@@ -119,6 +119,15 @@ connector specification changes. An interrupted scan stays incomplete.
 An invalid custom package is reported in the scan result while the other
 readers continue.
 
-Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately.
+On Linux, each connector starts with a 4 GiB address-space ceiling and a
+30-minute CPU-time budget over the life of that process. The kernel notifies
+the process when it exhausts that budget and terminates it within another
+five CPU seconds if it keeps running. Stricter inherited limits take
+precedence. Connector health records a CPU-limit termination when the
+operating system reports it.
+
+Package signatures establish publisher and content identity. Enforcing
+approved roots, network access and limits across a process tree requires
+separate platform controls.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.
