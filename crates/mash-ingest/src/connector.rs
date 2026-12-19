@@ -25,6 +25,11 @@ pub enum Request {
         #[serde(default)]
         authoritative: bool,
     },
+    ConfigureInbox {
+        roots: Vec<PathBuf>,
+        authoritative: bool,
+        retired_exporters: std::collections::BTreeSet<String>,
+    },
     SetParseCache {
         directory: PathBuf,
     },
@@ -139,6 +144,11 @@ pub enum Event {
         request_id: u64,
         source: Source,
     },
+    InboxSource {
+        request_id: u64,
+        source: Source,
+        file: InboxFile,
+    },
     ScanFinished {
         request_id: u64,
         complete: bool,
@@ -150,6 +160,10 @@ pub enum Event {
     Messages {
         request_id: u64,
         rows: Vec<NormalizedMessage>,
+    },
+    InboxReadProblem {
+        request_id: u64,
+        reason: String,
     },
     ReadFinished {
         request_id: u64,
@@ -170,6 +184,13 @@ pub enum Event {
         request_id: Option<u64>,
         reason: Failure,
     },
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct InboxFile {
+    pub exporter: String,
+    pub name: String,
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]

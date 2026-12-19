@@ -2,7 +2,7 @@
 //! queueing what it left take the upload queue, its one writer; parsing it
 //! takes only the source's file and its own parse cache, so several sources
 //! may be parsed at once while the queue stays with the pass.
-use super::{Checkpoint, Policy, Queue, capture};
+use super::{Checkpoint, Queue, Scan, capture};
 use crate::{AppError, provider::Provider};
 use mash_ingest::{
     HistorySource, ParsedFile, SourceStamp,
@@ -58,17 +58,6 @@ pub(super) enum SourceState {
     Uploaded,
     Unchanged,
     Rejected,
-}
-
-/// The settings one scan reads its sources with.
-pub(super) struct Scan {
-    /// The scan's identity.
-    pub(super) id: String,
-    pub(super) cutoff: Option<i64>,
-    pub(super) recipe: String,
-    pub(super) policy: Policy,
-    /// Whether the service takes observation batches and deltas.
-    pub(super) batched: bool,
 }
 
 /// Read one source start to finish: decide, parse and queue.

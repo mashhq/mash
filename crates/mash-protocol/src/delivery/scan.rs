@@ -11,17 +11,19 @@ use mash_ingest::{
     IndexOptions, discovery,
     ingestion::{Command, Observation},
 };
-use source::Scan;
 use std::{
     collections::{BTreeMap, BTreeSet},
     path::Path,
     time::SystemTime,
 };
+#[cfg(test)]
 mod legacy;
 mod migration;
+#[cfg(test)]
 mod order;
 mod process;
 mod progress;
+#[cfg(test)]
 mod source;
 
 #[derive(Debug, Default, serde::Serialize)]
@@ -67,6 +69,15 @@ pub struct Policy {
     pub reread: bool,
     /// Sources parsed at once (`[index] parallel_reads`), at least one.
     pub parallel_reads: usize,
+}
+
+struct Scan {
+    id: String,
+    cutoff: Option<i64>,
+    recipe: String,
+    policy: Policy,
+    /// Whether the service takes observation batches and deltas.
+    batched: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -153,19 +164,11 @@ async fn run_scan(
         let authoritative =
             options.roots_are_authoritative && !(provider == Provider::Custom && isolated);
         let scan = new_scan(config, cutoff, &recipe, &policy)?;
-        let legacy = provider == Provider::Custom;
         #[cfg(test)]
-        let legacy = legacy || legacy_fixture;
-        if !legacy {
-            let Some(connector) =
-                native_for_scan(provider, packages, bundled, &mut summary).await?
-            else {
-                continue;
-            };
-            queue = Box::pin(process::run(
+        if legacy_fixture {
+            queue = Box::pin(legacy::run(
                 config,
                 queue,
-                &connector,
                 process::PassConfig {
                     roots,
                     authoritative,
@@ -174,14 +177,21 @@ async fn run_scan(
                     legacy_inbox: None,
                     scan,
                 },
+                &retired_inboxes,
                 &mut summary,
             ))
             .await?;
             continue;
         }
-        queue = Box::pin(legacy::run(
+        let Some(connector) =
+            reader_for_scan(provider, packages, bundled, &retired_inboxes, &mut summary).await?
+        else {
+            continue;
+        };
+        queue = Box::pin(process::run(
             config,
             queue,
+            &connector,
             process::PassConfig {
                 roots,
                 authoritative,
@@ -190,7 +200,6 @@ async fn run_scan(
                 legacy_inbox: None,
                 scan,
             },
-            &retired_inboxes,
             &mut summary,
         ))
         .await?;
@@ -218,6 +227,36 @@ async fn run_scan(
         .await?;
     }
     completed(queue, summary, pass_count).await
+}
+
+/// Use the same inbox worker and scan authority for subscriptions and indexing.
+pub fn legacy_inbox_watch(
+    directory: &Path,
+    roots: Vec<std::path::PathBuf>,
+    packages: Packages<'_>,
+    authoritative: bool,
+    generation: u32,
+) -> Result<crate::connectors::pool::Spec, AppError> {
+    let mut retired: BTreeSet<_> = migration::load_retired_inboxes(directory)?
+        .into_keys()
+        .collect();
+    retired.extend(
+        packages
+            .custom()
+            .filter_map(|(id, connector)| connector.legacy_inbox.as_ref().map(|_| id.clone())),
+    );
+    let isolated = !retired.is_empty()
+        || packages.custom().next().is_some()
+        || directory
+            .join("custom-connectors")
+            .try_exists()
+            .map_err(AppError::io)?;
+    Ok(crate::connectors::pool::Spec {
+        connector: manifest::legacy_inbox(retired)?,
+        roots,
+        authoritative: authoritative && !isolated,
+        generation,
+    })
 }
 
 fn new_scan(
@@ -264,12 +303,24 @@ async fn prepare_readers(
     Ok(controls)
 }
 
-async fn native_for_scan(
+async fn reader_for_scan(
     provider: Provider,
     packages: Packages<'_>,
     bundled: &[Connector],
+    retired_inboxes: &BTreeSet<String>,
     summary: &mut Summary,
 ) -> Result<Option<Connector>, AppError> {
+    if provider == Provider::Custom {
+        let retired = retired_inboxes.clone();
+        return match crate::blocking(move || manifest::legacy_inbox(retired)).await {
+            Ok(reader) => Ok(Some(reader)),
+            Err(error) => {
+                summary.incomplete_scans += 1;
+                summary.record_connector_failure(provider.as_str(), error);
+                Ok(None)
+            }
+        };
+    }
     let id = provider.as_str();
     if let Some(settings) = packages.get(id) {
         return Ok(load_for_scan(id, settings, summary).await);

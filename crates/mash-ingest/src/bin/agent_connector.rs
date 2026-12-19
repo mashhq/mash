@@ -2,15 +2,14 @@
 
 use mash_ingest::{
     HistorySource,
-    connector::{self, Event, Failure, Request},
+    connector::{self, Event, Failure, InboxFile, Request},
     discovery,
 };
 use mash_model::provider::Provider;
 use std::{
     collections::{BTreeMap, BTreeSet},
-    ffi::OsString,
     io::{self, BufWriter, Read, Write},
-    path::PathBuf,
+    path::{Path, PathBuf},
     process::ExitCode,
     sync::{Arc, Mutex},
 };
@@ -23,69 +22,32 @@ mod read;
 mod watch;
 
 fn main() -> ExitCode {
-    let Some(reader) = Reader::from_args(std::env::args_os().skip(1)) else {
+    let mut args = std::env::args_os().skip(1);
+    let (Some(name), None) = (args.next(), args.next()) else {
         eprintln!("invalid history reader arguments");
         return ExitCode::FAILURE;
     };
-    if let Err(error) = serve(&reader, io::stdin().lock(), BufWriter::new(io::stdout())) {
+    let provider = if name == "legacy-inbox" {
+        Some(Provider::Custom)
+    } else {
+        Provider::ALL
+            .iter()
+            .copied()
+            .find(|provider| *provider != Provider::Custom && name == provider.as_str())
+    };
+    let Some(provider) = provider else {
+        eprintln!("unknown history reader");
+        return ExitCode::FAILURE;
+    };
+    if let Err(error) = serve(provider, io::stdin().lock(), BufWriter::new(io::stdout())) {
         eprintln!("history connector stopped: {error}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
 }
 
-struct Reader {
-    provider: Provider,
-    retired_exporters: BTreeSet<String>,
-}
-
-impl Reader {
-    fn from_args(mut args: impl Iterator<Item = OsString>) -> Option<Self> {
-        let name = args.next()?;
-        if name == "legacy-inbox" {
-            let mut retired_exporters = BTreeSet::new();
-            for name in args {
-                let name = name.into_string().ok()?;
-                if !mash_model::provider::valid_exporter(&name)
-                    || retired_exporters.len() == mash_ingest::inbox::format::MAX_EXPORTERS
-                    || !retired_exporters.insert(name)
-                {
-                    return None;
-                }
-            }
-            return Some(Self {
-                provider: Provider::Custom,
-                retired_exporters,
-            });
-        }
-        let provider = Provider::ALL
-            .iter()
-            .copied()
-            .find(|provider| *provider != Provider::Custom && name == provider.as_str())?;
-        args.next().is_none().then_some(Self {
-            provider,
-            retired_exporters: BTreeSet::new(),
-        })
-    }
-
-    fn discover(
-        &self,
-        roots: &[PathBuf],
-        authoritative: bool,
-    ) -> Result<discovery::Discovery, mash_model::AppError> {
-        if self.provider == Provider::Custom {
-            return mash_ingest::inbox::discover_except(
-                roots,
-                authoritative,
-                &self.retired_exporters,
-            );
-        }
-        discovery::discover_history_files(self.provider, roots, authoritative)
-    }
-}
-
 fn serve(
-    reader: &Reader,
+    provider: Provider,
     mut input: impl Read,
     output: impl Write + Send + 'static,
 ) -> io::Result<()> {
@@ -109,26 +71,35 @@ fn serve(
         version: connector::VERSION,
         watch: true,
         read_batch: true,
-        parse_cache: cache::Cache::supported(reader.provider),
+        parse_cache: cache::Cache::supported(provider),
         watch_push: true,
         read_current: true,
     })?;
     reply.flush()?;
-    serve_requests(reader, input, reply)
+    serve_requests(provider, input, reply)
 }
 
+#[expect(
+    clippy::too_many_lines,
+    reason = "keep protocol dispatch and request sequencing in one loop"
+)]
 fn serve_requests(
-    reader: &Reader,
+    provider: Provider,
     mut input: impl Read,
     mut reply: Reply<impl Write + Send + 'static>,
 ) -> io::Result<()> {
-    let provider = reader.provider;
     let mut roots = None;
+    let mut retired = BTreeSet::new();
     let mut sources = BTreeMap::new();
     let mut watcher = None;
     let mut push = None;
     let mut parse_cache = None;
     while let Some(request) = connector::receive(&mut input)? {
+        let Some(request) = configure_inbox_request(provider, request, &mut retired) else {
+            reply.failed(None, Failure::InvalidConfiguration)?;
+            reply.flush()?;
+            continue;
+        };
         match request {
             Request::Configure {
                 roots: configured,
@@ -142,13 +113,13 @@ fn serve_requests(
                 reply.send(&Event::Configured {})?;
             }
             Request::SetParseCache { directory } => {
-                drop(parse_cache.take());
-                parse_cache = roots
-                    .as_ref()
-                    .and_then(|_| cache::Cache::open(&directory, provider));
-                reply.send(&Event::ParseCacheConfigured {
-                    enabled: parse_cache.is_some(),
-                })?;
+                configure_cache(
+                    provider,
+                    roots.is_some(),
+                    &directory,
+                    &mut parse_cache,
+                    &mut reply,
+                )?;
             }
             Request::Scan {
                 request_id,
@@ -158,7 +129,8 @@ fn serve_requests(
                     let reach =
                         sessions.map_or_else(discovery::Reach::default, discovery::Reach::Sessions);
                     sources = scan(
-                        reader,
+                        provider,
+                        &retired,
                         configured,
                         *authoritative,
                         &reach,
@@ -216,11 +188,56 @@ fn serve_requests(
                 None => reply.failed(None, Failure::InvalidConfiguration)?,
             },
             Request::Stop {} => break,
-            Request::Hello { .. } => reply.failed(None, Failure::InvalidConfiguration)?,
+            Request::Hello { .. } | Request::ConfigureInbox { .. } => {
+                reply.failed(None, Failure::InvalidConfiguration)?;
+            }
         }
         reply.flush()?;
     }
     Ok(())
+}
+
+fn configure_cache(
+    provider: Provider,
+    configured: bool,
+    directory: &Path,
+    cache: &mut Option<cache::Cache>,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    drop(cache.take());
+    if configured {
+        *cache = cache::Cache::open(directory, provider);
+    }
+    reply.send(&Event::ParseCacheConfigured {
+        enabled: cache.is_some(),
+    })
+}
+
+fn configure_inbox_request(
+    provider: Provider,
+    request: Request,
+    retired: &mut BTreeSet<String>,
+) -> Option<Request> {
+    match request {
+        Request::ConfigureInbox {
+            roots,
+            authoritative,
+            retired_exporters,
+        } if provider == Provider::Custom
+            && retired_exporters
+                .iter()
+                .all(|id| mash_model::provider::valid_exporter(id)) =>
+        {
+            *retired = retired_exporters;
+            Some(Request::Configure {
+                roots,
+                authoritative,
+            })
+        }
+        Request::ConfigureInbox { .. } => None,
+        Request::Configure { .. } if provider == Provider::Custom => None,
+        other => Some(other),
+    }
 }
 
 fn configure_watch(
@@ -313,15 +330,20 @@ fn start_push(
 }
 
 fn scan(
-    reader: &Reader,
+    provider: Provider,
+    retired: &BTreeSet<String>,
     roots: &[PathBuf],
     authoritative: bool,
     reach: &discovery::Reach,
     request_id: u64,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<BTreeMap<String, HistorySource>> {
-    let provider = reader.provider;
-    let discovery = match reader.discover(roots, authoritative) {
+    let found = if provider == Provider::Custom {
+        mash_ingest::inbox::discover_except(roots, authoritative, retired)
+    } else {
+        discovery::discover_history_files(provider, roots, authoritative)
+    };
+    let discovery = match found {
         Ok(discovery) => discovery,
         Err(error) => {
             let reason = match error.error.kind {
@@ -349,8 +371,34 @@ fn scan(
             complete = false;
             continue;
         };
+        if provider == Provider::Custom {
+            let path = &history.identity.path;
+            let Some(exporter) = path
+                .parent()
+                .and_then(std::path::Path::file_name)
+                .and_then(std::ffi::OsStr::to_str)
+            else {
+                complete = false;
+                continue;
+            };
+            reply.send(&Event::InboxSource {
+                request_id,
+                source,
+                file: InboxFile {
+                    exporter: exporter.to_owned(),
+                    name: path
+                        .file_name()
+                        .unwrap_or_default()
+                        .to_string_lossy()
+                        .chars()
+                        .take(256)
+                        .collect(),
+                },
+            })?;
+        } else {
+            reply.send(&Event::Source { request_id, source })?;
+        }
         slot.insert(history);
-        reply.send(&Event::Source { request_id, source })?;
     }
     reply.send(&Event::ScanFinished {
         request_id,

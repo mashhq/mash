@@ -6,13 +6,28 @@ use std::path::{Path, PathBuf};
 
 /// Files that can change the next scan of a configured history root.
 pub fn history_changed(roots: &[PathBuf], event: &Event) -> bool {
+    changed(roots, event, history_entry)
+}
+
+/// Inbox exporters may publish JSON snapshots as well as append logs.
+pub fn inbox_changed(roots: &[PathBuf], event: &Event) -> bool {
+    changed(roots, event, |path, kind| {
+        path.extension().is_some_and(|ext| ext == "json") || history_entry(path, kind)
+    })
+}
+
+fn changed(
+    roots: &[PathBuf],
+    event: &Event,
+    is_history: impl Fn(&Path, EventKind) -> bool,
+) -> bool {
     !matches!(event.kind, EventKind::Access(_))
         && (event.need_rescan()
             || event.paths.iter().any(|path| {
                 roots.iter().any(|root| {
                     root.starts_with(path)
                         || is_wal(root, path)
-                        || (path.starts_with(root) && history_entry(path, event.kind))
+                        || (path.starts_with(root) && is_history(path, event.kind))
                 })
             }))
 }

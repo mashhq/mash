@@ -114,6 +114,7 @@ struct Prepared<'a> {
     history: &'a HistorySource,
     stamp: SourceStamp,
     parsed: ParsedFile,
+    inbox_problem: Option<String>,
 }
 
 fn parse<'a>(
@@ -131,25 +132,32 @@ fn parse<'a>(
             return Err(Failure::SourceChanged);
         }
     }
-    let parsed = match parse_history(history, &mut stamp, provider, &accepted.key, cache) {
-        Ok(parsed) => parsed,
-        Err(error)
-            if provider == Provider::Custom && error.error.kind == mash_model::ErrorKind::Usage =>
-        {
-            stamp
-                .verify(&history.identity)
-                .map_err(|error| read_failure(&error))?;
-            ParsedFile {
-                chat: None,
-                malformed_records: 0,
-                first_record_issue: Some(mash_model::diagnostics::RecordIssue::unsupported(
-                    provider,
-                    &history.identity.path,
-                )),
+    let (parsed, inbox_problem) =
+        match parse_history(history, &mut stamp, provider, &accepted.key, cache) {
+            Ok(parsed) => (parsed, None),
+            Err(error)
+                if provider == Provider::Custom
+                    && error.error.kind == mash_model::ErrorKind::Usage =>
+            {
+                stamp
+                    .verify(&history.identity)
+                    .map_err(|error| read_failure(&error))?;
+                (
+                    ParsedFile {
+                        chat: None,
+                        malformed_records: 0,
+                        first_record_issue: Some(
+                            mash_model::diagnostics::RecordIssue::unsupported(
+                                provider,
+                                &history.identity.path,
+                            ),
+                        ),
+                    },
+                    Some(error.error.message.chars().take(1024).collect()),
+                )
             }
-        }
-        Err(error) => return Err(read_failure(&error)),
-    };
+            Err(error) => return Err(read_failure(&error)),
+        };
     if provider == Provider::Codex
         && let Some(session) = history.identity.session.as_deref()
     {
@@ -159,6 +167,7 @@ fn parse<'a>(
         history,
         stamp,
         parsed,
+        inbox_problem,
     })
 }
 
@@ -219,6 +228,7 @@ fn emit(
         history,
         stamp,
         parsed,
+        inbox_problem,
     } = match prepared {
         Ok(prepared) => prepared,
         Err(failure) => return reply.failed(Some(request_id), failure),
@@ -242,6 +252,9 @@ fn emit(
         }
         _ => ReadOutcome::Empty,
     };
+    if let Some(reason) = inbox_problem {
+        reply.send(&Event::InboxReadProblem { request_id, reason })?;
+    }
     reply.send(&Event::ReadFinished {
         request_id,
         source: observed,

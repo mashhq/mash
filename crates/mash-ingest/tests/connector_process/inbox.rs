@@ -23,7 +23,7 @@ fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_expor
     fs::write(retired.join("retired.json"), b"{").unwrap();
 
     let mut child = Command::new(env!("CARGO_BIN_EXE_mash-agent-connector"))
-        .args(["legacy-inbox", "moved"])
+        .arg("legacy-inbox")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
@@ -45,9 +45,10 @@ fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_expor
             ..
         })
     ));
-    send(Request::Configure {
+    send(Request::ConfigureInbox {
         roots: vec![root],
         authoritative: true,
+        retired_exporters: std::collections::BTreeSet::from(["moved".to_owned()]),
     });
     assert!(matches!(
         connector::receive(&mut output).unwrap(),
@@ -57,22 +58,7 @@ fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_expor
         request_id: 1,
         sessions: None,
     });
-    let mut sources = BTreeMap::new();
-    loop {
-        match connector::receive(&mut output).unwrap().unwrap() {
-            Event::Source {
-                request_id: 1,
-                source,
-            } => {
-                sources.insert(source.key.clone(), source);
-            }
-            Event::ScanFinished {
-                request_id: 1,
-                complete: true,
-            } => break,
-            event => panic!("unexpected inbox scan event: {event:?}"),
-        }
-    }
+    let mut sources = read_inbox_scan(&mut output);
     assert_eq!(sources.len(), 3);
 
     for (index, path) in [malformed.clone(), snapshot, append]
@@ -89,6 +75,11 @@ fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_expor
         if path == malformed {
             assert!(matches!(
                 connector::receive(&mut output).unwrap(),
+                Some(Event::InboxReadProblem { request_id: id, reason })
+                    if id == request_id && reason.contains("invalid inbox snapshot")
+            ));
+            assert!(matches!(
+                connector::receive(&mut output).unwrap(),
                 Some(Event::ReadFinished {
                     request_id: id,
                     outcome: ReadOutcome::Incomplete,
@@ -100,8 +91,43 @@ fn legacy_reader_preserves_source_and_message_identities_and_skips_retired_expor
         }
         assert_legacy_snapshot(&mut output, &path, request_id, &source);
     }
+    assert_legacy_change(&mut output, &mut send, &active);
     send(Request::Stop {});
     assert!(child.wait().unwrap().success());
+}
+
+fn read_inbox_scan(output: &mut impl Read) -> BTreeMap<String, connector::Source> {
+    let mut sources = BTreeMap::new();
+    loop {
+        match connector::receive(output).unwrap().unwrap() {
+            Event::InboxSource {
+                request_id: 1,
+                source,
+                file,
+            } => {
+                assert_eq!(file.exporter, "reference");
+                sources.insert(source.key.clone(), source);
+            }
+            Event::ScanFinished {
+                request_id: 1,
+                complete: true,
+            } => return sources,
+            event => panic!("unexpected inbox scan event: {event:?}"),
+        }
+    }
+}
+
+fn assert_legacy_change(output: &mut impl Read, send: &mut impl FnMut(Request), exporter: &Path) {
+    send(Request::WatchPush {});
+    assert!(matches!(
+        connector::receive(output).unwrap(),
+        Some(Event::Watching {})
+    ));
+    fs::write(exporter.join("new.json"), SNAPSHOT).unwrap();
+    assert!(matches!(
+        connector::receive(output).unwrap(),
+        Some(Event::Changed {})
+    ));
 }
 
 fn assert_legacy_snapshot(

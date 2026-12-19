@@ -1,15 +1,15 @@
 //! Private local reports for exporter authors and the dashboard's status page.
 use crate::AppError;
-use mash_ingest::{
-    HistorySource,
-    inbox::{Problem, Report},
-};
+#[cfg(test)]
+use mash_ingest::HistorySource;
+use mash_ingest::inbox::{Problem, Report};
 use mash_model::platform::durable;
 use std::{collections::BTreeMap, path::Path};
 
 #[derive(Default)]
 pub(super) struct Reports(BTreeMap<String, Report>);
 
+#[cfg(test)]
 fn name(source: &HistorySource) -> Option<&str> {
     source
         .identity
@@ -35,8 +35,19 @@ impl Reports {
         })
         .await
     }
+    #[cfg(test)]
     pub(super) fn observe(&mut self, source: &HistorySource, error: Option<String>) {
         let Some(name) = name(source) else { return };
+        let file = source
+            .identity
+            .path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy();
+        self.observe_file(name, &file, error);
+    }
+
+    pub(super) fn observe_file(&mut self, name: &str, file: &str, error: Option<String>) {
         let report = self.0.entry(name.to_owned()).or_insert_with(|| Report {
             exporter: name.to_owned(),
             ..Report::default()
@@ -46,15 +57,7 @@ impl Reports {
             report.rejected += 1;
             if report.problems.len() < 32 {
                 report.problems.push(Problem {
-                    file: source
-                        .identity
-                        .path
-                        .file_name()
-                        .unwrap_or_default()
-                        .to_string_lossy()
-                        .chars()
-                        .take(256)
-                        .collect(),
+                    file: file.chars().take(256).collect(),
                     reason: reason.chars().take(1024).collect(),
                 });
             } else {
@@ -99,6 +102,7 @@ impl Reports {
 
 /// A malformed exporter file retains its previous contribution while other
 /// exporters continue. Source changes and I/O failures keep their normal retry/error handling.
+#[cfg(test)]
 pub(super) fn diagnose(
     result: Result<mash_ingest::ParsedFile, AppError>,
     provider: crate::provider::Provider,

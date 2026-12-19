@@ -7,10 +7,11 @@
 //! all the work again. They are kept beside the upload queue.
 use super::Queue;
 use crate::AppError;
+#[cfg(test)]
+use mash_ingest::resume::Kept;
 use mash_ingest::{
     NormalizedMessage,
     ingestion::{Source, chain::Chain},
-    resume::Kept,
 };
 use mash_model::platform::durable;
 use serde::{Deserialize, Serialize};
@@ -59,6 +60,7 @@ impl Queue {
     }
 
     /// Where this source's last parse stopped is kept.
+    #[cfg(test)]
     pub(super) fn kept(&self, source: &Source) -> Kept {
         Kept {
             manifest: self.cache_path("parse", source),

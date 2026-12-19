@@ -1,6 +1,6 @@
 //! Read historical exports from the legacy inbox.
-use super::source::{self, Outcome, Parsed, Planned, Scan, SourceState};
-use super::{Queue, Summary, command, observe, order, process, progress};
+use super::source::{self, Outcome, Parsed, Planned, SourceState};
+use super::{Queue, Scan, Summary, command, observe, order, process, progress};
 use crate::{AppError, config::SharedConfig, provider::Provider, shared::client::ingestion::drain};
 use mash_ingest::{
     HistorySource, discovery,
