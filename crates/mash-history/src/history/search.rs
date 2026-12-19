@@ -1,6 +1,7 @@
 use super::{HistoryStore, database};
 use crate::views::documents::SearchMessage;
 use crate::{AppError, message_context::MessageContext, role::Role, shared::server::Identity};
+use sqlx::PgConnection;
 
 #[derive(sqlx::FromRow)]
 struct SearchRow {
@@ -36,22 +37,34 @@ impl HistoryStore {
     ) -> Result<Vec<SearchMessage>, AppError> {
         let mut transaction = self.pool.begin().await.map_err(database)?;
         super::bulk_limits(&mut transaction).await?;
-        let rows = sqlx::query_as::<_, SearchRow>("SELECT id,chat_id,ordinal,role,projection,created_at,context_parent FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
-            .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(&mut *transaction).await.map_err(database)?;
+        let messages = search_messages(&mut transaction, identity, chat).await?;
         transaction.commit().await.map_err(database)?;
-        Ok(rows
-            .into_iter()
-            .map(|row| SearchMessage {
-                id: row.id,
-                chat_id: row.chat_id,
-                ordinal: row.ordinal,
-                role: Role::from(row.role),
-                projection: row.projection,
-                created_at: row.created_at,
-                context: MessageContext::from_parent(row.context_parent),
-                generation: None,
-                vector: None,
-            })
-            .collect())
+        Ok(messages)
     }
 }
+
+async fn search_messages(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<Vec<SearchMessage>, AppError> {
+    let rows = sqlx::query_as::<_, SearchRow>("SELECT id,chat_id,ordinal,role,projection,created_at,context_parent FROM mash.message_details WHERE group_id=$1 AND node_id=$2 AND chat_id=$3 ORDER BY ordinal")
+        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).fetch_all(connection).await.map_err(database)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| SearchMessage {
+            id: row.id,
+            chat_id: row.chat_id,
+            ordinal: row.ordinal,
+            role: Role::from(row.role),
+            projection: row.projection,
+            created_at: row.created_at,
+            context: MessageContext::from_parent(row.context_parent),
+            generation: None,
+            vector: None,
+        })
+        .collect())
+}
+
+#[cfg(any(test, feature = "test-support"))]
+mod snapshot;

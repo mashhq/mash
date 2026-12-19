@@ -93,6 +93,8 @@ impl Store {
     pub async fn replay(&self, identity: &Identity, models: &Path) -> Result<Replayed, AppError> {
         let total_started = Instant::now();
         let lock_started = Instant::now();
+        #[cfg(any(test, feature = "test-support"))]
+        let _publication = self.publication_fence().await;
         let _node = self.lock(identity).await?;
         let _replay = self.replay_lock(&identity.group_id).await?;
         let lock_ms = millis(lock_started);

@@ -18,6 +18,8 @@ impl Store {
         request: &archive::Import,
         path: &Path,
     ) -> Result<archive::Receipt, AppError> {
+        #[cfg(any(test, feature = "test-support"))]
+        let _publication = self.publication_fence().await;
         let _node = self.lock(identity).await?;
         self.archive_membership(identity)?;
         self.views.views_configuration(identity).await?;

@@ -164,6 +164,11 @@ impl Service {
         if let Some(models) = models {
             store = store.with_models(models.to_owned());
         }
+        if std::env::var_os("MASH_TEST_OVERLAP_SEARCH").as_deref()
+            == Some(std::ffi::OsStr::new("1"))
+        {
+            store = store.with_overlapping_ingestion_for_test();
+        }
         Self::serve(
             store,
             configuration::identities(&configuration).unwrap(),

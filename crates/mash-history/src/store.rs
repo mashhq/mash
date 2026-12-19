@@ -70,6 +70,8 @@ pub struct Store {
     max_upload_bytes: u64,
     embeddings: crate::config::Embeddings,
     nodes: Arc<std::sync::Mutex<HashMap<(String, String), NodeLock>>>,
+    #[cfg(any(test, feature = "test-support"))]
+    overlapping_publication: Option<NodeLock>,
     /// Serializes the short read-check-write that stamps node views. Distinct
     /// from `nodes`: certification may not run under the publication lock.
     views_writes: Arc<std::sync::Mutex<HashMap<(String, String), NodeLock>>>,
@@ -134,6 +136,8 @@ impl Store {
             max_upload_bytes,
             embeddings: crate::config::Embeddings::default(),
             nodes: Arc::default(),
+            #[cfg(any(test, feature = "test-support"))]
+            overlapping_publication: None,
             views_writes: Arc::default(),
             replays: Arc::default(),
             responses: crate::redaction::Policy::ON,

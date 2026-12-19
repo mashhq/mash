@@ -42,6 +42,8 @@ impl Store {
     /// leaves a node that reports stale views and can be retired again; it
     /// never leaves search documents for history that is gone.
     pub async fn retire(&self, identity: &Identity) -> Result<Retired, AppError> {
+        #[cfg(any(test, feature = "test-support"))]
+        let _publication = self.publication_fence().await;
         let _node = self.lock(identity).await?;
         let _replay = self.replay_lock(&identity.group_id).await?;
         let counts = self.history.counts(identity).await?;

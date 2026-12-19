@@ -9,6 +9,8 @@ use crate::{
 };
 use mash_ingest::ingestion::Command;
 
+mod overlap;
+
 fn query() -> protocol::Search {
     protocol::Search {
         match_mode: crate::views::matching::Mode::Strict,
