@@ -64,7 +64,14 @@ impl Child {
                 Ok(false) => return Ok(None),
                 Ok(true) => {
                     // Kill descendants while the unreaped leader still reserves its PID.
-                    kill_group(group)?;
+                    match kill_group(group) {
+                        Ok(()) => {}
+                        // Darwin can return EPERM when the already-killed group
+                        // contains only members that have exited or are exiting.
+                        #[cfg(target_os = "macos")]
+                        Err(Errno::PERM) if monitor.killed_for_memory() => {}
+                        Err(error) => return Err(error.into()),
+                    }
                 }
                 Err(Errno::CHILD) => {}
                 Err(error) => return Err(error.into()),
@@ -120,10 +127,10 @@ fn exited(pid: Pid) -> Result<bool, Errno> {
     }
 }
 
-fn kill_group(group: Pid) -> io::Result<()> {
+fn kill_group(group: Pid) -> Result<(), Errno> {
     match kill_process_group(group, Signal::KILL) {
         Ok(()) | Err(Errno::SRCH) => Ok(()),
-        Err(error) => Err(error.into()),
+        Err(error) => Err(error),
     }
 }
 

@@ -27,6 +27,10 @@ impl State {
     pub(super) fn stop(&mut self) {
         self.stopped = true;
     }
+
+    pub(super) fn killed_for_memory(&self) -> bool {
+        self.exceeded_bytes.is_some()
+    }
 }
 
 impl Watch {
@@ -99,6 +103,7 @@ fn footprint(group: Pid) -> Option<u64> {
 mod tests {
     use super::*;
     use std::{env, hint::black_box, path::Path, thread};
+    use tokio::io::AsyncReadExt as _;
     use tokio::time::timeout;
 
     const FIXTURE: &str = "platform::connector::group::memory::tests::allocate_in_child";
@@ -109,6 +114,7 @@ mod tests {
         if env::var_os(CHILD).is_some() {
             let memory = vec![1_u8; 64 * 1024 * 1024];
             black_box(&memory);
+            println!("connector fixture allocated memory");
             thread::sleep(Duration::from_secs(30));
             black_box(memory);
         }
@@ -118,11 +124,15 @@ mod tests {
     async fn a_connector_group_over_budget_is_terminated_and_reports_memory() {
         let mut command = super::super::super::command(Path::new("/bin/sh"));
         command
-            .args(["-c", r#""$1" --exact "$2" & wait"#, "memory-fixture"])
+            .args([
+                "-c",
+                r#""$1" --exact "$2" --nocapture & wait"#,
+                "memory-fixture",
+            ])
             .arg(env::current_exe().unwrap())
             .arg(FIXTURE)
             .env(CHILD, "1");
-        let (mut child, _input, _output) =
+        let (mut child, _input, output) =
             super::super::spawn_group(command, 32 * 1024 * 1024).unwrap();
         let status = timeout(Duration::from_secs(10), child.wait())
             .await
@@ -134,6 +144,21 @@ mod tests {
                 .memory_limit_reason()
                 .unwrap()
                 .starts_with("connector exceeded its memory budget")
+        );
+        // The allocating descendant inherits stdout. EOF confirms the
+        // watchdog terminated more than the shell that led the group.
+        let mut report = Vec::new();
+        timeout(
+            Duration::from_secs(3),
+            output.unwrap().read_to_end(&mut report),
+        )
+        .await
+        .unwrap()
+        .unwrap();
+        assert!(
+            String::from_utf8(report)
+                .unwrap()
+                .contains("connector fixture allocated memory")
         );
     }
 }
