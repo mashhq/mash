@@ -177,6 +177,8 @@ mod tests {
     const TEST_MEMORY_LIMIT: usize = 128 * 1024 * 1024;
     const CONTAINER_ROOT: &str = "MASH_CONNECTOR_TEST_CONTAINER_ROOT";
     const CONTAINER_ENDPOINT: &str = "MASH_CONNECTOR_TEST_CONTAINER_ENDPOINT";
+    const CONTAINER_READABLE: &str = "connector response";
+    const CONTAINER_REVOKED: &str = "connector read grant revoked";
 
     #[test]
     #[expect(
@@ -226,8 +228,14 @@ mod tests {
 
     fn container_probe() {
         let root = PathBuf::from(env::var_os(CONTAINER_ROOT).unwrap());
-        let allowed = root.join("reader").join("visible");
+        let nested = root.join("history").join("nested");
+        let allowed = nested.join("visible");
+        let created_after_grant = nested.join("new");
         assert_eq!(fs::read_to_string(&allowed).unwrap(), "allowed");
+        assert_eq!(
+            fs::read_to_string(&created_after_grant).unwrap(),
+            "new entry"
+        );
         assert_eq!(
             fs::write(&allowed, "changed").unwrap_err().kind(),
             io::ErrorKind::PermissionDenied
@@ -238,10 +246,22 @@ mod tests {
         );
         let endpoint = env::var(CONTAINER_ENDPOINT).unwrap().parse().unwrap();
         assert!(TcpStream::connect_timeout(&endpoint, Duration::from_secs(2)).is_err());
+        let mut input = io::stdin().lock();
         let mut frame = String::new();
-        io::stdin().lock().read_line(&mut frame).unwrap();
+        input.read_line(&mut frame).unwrap();
         assert_eq!(frame, "connector request\n");
-        println!("connector response");
+        println!("{CONTAINER_READABLE}");
+
+        frame.clear();
+        input.read_line(&mut frame).unwrap();
+        assert_eq!(frame, "check revoked grant\n");
+        for path in [allowed, created_after_grant] {
+            assert_eq!(
+                fs::read_to_string(path).unwrap_err().kind(),
+                io::ErrorKind::PermissionDenied
+            );
+        }
+        println!("{CONTAINER_REVOKED}");
     }
 
     #[tokio::test]
@@ -249,7 +269,10 @@ mod tests {
         let fixture = tempfile::tempdir().unwrap();
         let package = fixture.path().join("reader");
         fs::create_dir(&package).unwrap();
-        fs::write(package.join("visible"), "allowed").unwrap();
+        let history = fixture.path().join("history");
+        let nested = history.join("nested");
+        fs::create_dir_all(&nested).unwrap();
+        fs::write(nested.join("visible"), "allowed").unwrap();
         fs::write(fixture.path().join("private"), "denied").unwrap();
         let executable = package.join("fixture.exe");
         fs::copy(env::current_exe().unwrap(), &executable).unwrap();
@@ -271,6 +294,10 @@ mod tests {
         profile
             .grant_path(&package, win_custody::AppContainerAccess::ReadExecute)
             .unwrap();
+        profile
+            .grant_path(&history, win_custody::AppContainerAccess::Read)
+            .unwrap();
+        fs::write(nested.join("new"), "new entry").unwrap();
         let mut command = super::super::command(&executable);
         command
             .args(["--exact", FIXTURE, "--nocapture"])
@@ -293,10 +320,20 @@ mod tests {
         };
         assert!(process.is_app_container().unwrap());
         let mut input = input.unwrap();
-        let mut output = output.unwrap();
+        let mut output = BufReader::new(output.unwrap());
         let mut report = String::new();
         let status = tokio::time::timeout(Duration::from_secs(15), async {
             input.write_all(b"connector request\n").await.unwrap();
+            input.flush().await.unwrap();
+            while !report.contains(CONTAINER_READABLE) {
+                assert_ne!(output.read_line(&mut report).await.unwrap(), 0, "{report}");
+            }
+            revoke_inherited_read_grant(&history, &profile).await;
+            assert_eq!(
+                fs::read_to_string(nested.join("visible")).unwrap(),
+                "allowed"
+            );
+            input.write_all(b"check revoked grant\n").await.unwrap();
             input.flush().await.unwrap();
             output.read_to_string(&mut report).await.unwrap();
             child.wait().await.unwrap()
@@ -306,7 +343,27 @@ mod tests {
         drop(child);
         profile.delete().unwrap();
         assert!(status.success(), "{report}");
-        assert!(report.contains("connector response"), "{report}");
+        assert!(report.contains(CONTAINER_REVOKED), "{report}");
+    }
+
+    async fn revoke_inherited_read_grant(root: &Path, profile: &AppContainerProfile) {
+        let system = PathBuf::from(env::var_os("SystemRoot").unwrap()).join("System32");
+        // Target only the profile's direct grant at the root. Windows should
+        // remove inherited copies in descendants without visiting them here.
+        let sid = format!("*{}", profile.sid_string().unwrap());
+        let result = Command::new(system.join("icacls.exe"))
+            .arg(root)
+            .args(["/remove:g", &sid, "/Q"])
+            .kill_on_drop(true)
+            .output()
+            .await
+            .unwrap();
+        assert!(
+            result.status.success(),
+            "icacls stdout: {}\nicacls stderr: {}",
+            String::from_utf8_lossy(&result.stdout),
+            String::from_utf8_lossy(&result.stderr)
+        );
     }
 
     async fn assert_memory_limit(role: &str, bytes: usize) {
