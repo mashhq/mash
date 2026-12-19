@@ -2,12 +2,13 @@
 use super::{Json, JsonText, Row, database};
 use crate::{AppError, shared::server::Identity};
 use sqlx::{Arguments, AssertSqlSafe, PgConnection, postgres::PgArguments};
+use std::collections::HashMap;
 use tracing::Instrument as _;
 
 #[cfg(test)]
 mod width_bench;
 
-const MAX_ROWS: usize = 32;
+pub(in crate::history::writing) const MAX_ROWS: usize = 128;
 const TARGET_BYTES: usize = 2 * 1024 * 1024;
 const ROW_PARAMETERS: usize = 19;
 const SCOPE_PARAMETERS: usize = 3;
@@ -15,13 +16,17 @@ const SCOPE_PARAMETERS: usize = 3;
 #[derive(Default)]
 pub(in crate::history::writing) struct Batch {
     arguments: PgArguments,
-    rows: usize,
+    ids: Vec<String>,
     bytes: usize,
     #[cfg(test)]
     limits: Option<(usize, usize)>,
 }
 
 impl Batch {
+    pub(in crate::history::writing) fn holds_whole_chat(&self, messages: usize) -> bool {
+        messages > 0 && self.ids.len() == messages
+    }
+
     fn limits(&self) -> (usize, usize) {
         #[cfg(test)]
         if let Some(limits) = self.limits {
@@ -42,13 +47,13 @@ impl Batch {
         // room for the ordinal, digests and binary parameter framing too.
         let size = size.saturating_add(512);
         let (max_rows, target_bytes) = self.limits();
-        if self.rows == max_rows || self.bytes.saturating_add(size) > target_bytes {
+        if self.ids.len() == max_rows || self.bytes.saturating_add(size) > target_bytes {
             Box::pin(self.flush(connection)).await?;
         }
         if size > target_bytes {
             return Box::pin(row.insert(connection, identity, &digest, input)).await;
         }
-        if self.rows == 0 {
+        if self.ids.is_empty() {
             add(&mut self.arguments, &identity.group_id)?;
             add(&mut self.arguments, &identity.node_id)?;
             add(&mut self.arguments, row.chat_id)?;
@@ -73,7 +78,7 @@ impl Batch {
         add(arguments, digest)?;
         add(arguments, input)?;
         add(arguments, row.source.as_ref().map(JsonText))?;
-        self.rows += 1;
+        self.ids.push(row.id.to_owned());
         self.bytes += size;
         Ok(())
     }
@@ -82,23 +87,51 @@ impl Batch {
         &mut self,
         connection: &mut PgConnection,
     ) -> Result<(), AppError> {
-        if self.rows == 0 {
+        self.flush_rows(connection, None).await
+    }
+
+    pub(in crate::history::writing) async fn flush_with_turns(
+        &mut self,
+        connection: &mut PgConnection,
+        members: &HashMap<String, String>,
+    ) -> Result<(), AppError> {
+        self.flush_rows(connection, Some(members)).await
+    }
+
+    async fn flush_rows(
+        &mut self,
+        connection: &mut PgConnection,
+        members: Option<&HashMap<String, String>>,
+    ) -> Result<(), AppError> {
+        if self.ids.is_empty() {
             return Ok(());
         }
-        let pending = std::mem::take(self);
+        let mut pending = std::mem::take(self);
         #[cfg(test)]
         {
             self.limits = pending.limits;
         }
-        sqlx::query_with(AssertSqlSafe(statement(pending.rows)), pending.arguments)
-            .persistent(self.limits().0 == pending.rows)
-            .execute(connection)
-            .instrument(tracing::info_span!(
-                "history_insert_message_batch",
-                messages = pending.rows
-            ))
-            .await
-            .map_err(database)?;
+        if let Some(members) = members {
+            let turns: Vec<_> = pending
+                .ids
+                .iter()
+                .map(|id| members.get(id).map(String::as_str))
+                .collect();
+            add(&mut pending.arguments, &turns[..])?;
+        }
+        let rows = pending.ids.len();
+        sqlx::query_with(
+            AssertSqlSafe(statement(rows, members.is_some())),
+            pending.arguments,
+        )
+        .persistent(self.limits().0 == rows)
+        .execute(connection)
+        .instrument(tracing::info_span!(
+            "history_insert_message_batch",
+            messages = rows
+        ))
+        .await
+        .map_err(database)?;
         Ok(())
     }
 }
@@ -112,11 +145,11 @@ where
         .map_err(|_| AppError::internal("could not encode a canonical message batch"))
 }
 
-fn statement(rows: usize) -> String {
+fn statement(rows: usize, turns: bool) -> String {
     let mut statement = String::from(
         "WITH incoming(id,ordinal,role,context_parent,content,projection,created_at,tools,attachments,
                        display_content,display_projection,display_tools,display_attachments,
-                       content_fingerprint,analytical_nul,origin,digest,input,source) AS (VALUES ",
+                       content_fingerprint,analytical_nul,origin,digest,input,source,batch_position) AS (VALUES ",
     );
     let mut parameter = SCOPE_PARAMETERS;
     for row in 0..rows {
@@ -132,21 +165,31 @@ fn statement(rows: usize) -> String {
             statement.push('$');
             statement.push_str(&parameter.to_string());
         }
+        statement.push(',');
+        statement.push_str(&(row + 1).to_string());
         statement.push(')');
     }
+    let turn = if turns {
+        format!("(${}::text[])[batch_position]", parameter + 1)
+    } else {
+        String::from("NULL")
+    };
     // Keep the derived column expressions identical to writing_message.sql.
     statement.push_str(
         "), message AS (
            INSERT INTO mash.messages(
                group_id,node_id,id,chat_id,ordinal,role,context_parent,created_at,
                content_fingerprint,analytical_nul,model_id,requested_model_id,
-               dialogue_characters,has_dialogue,projection_present,origin,digest,input)
+               dialogue_characters,has_dialogue,projection_present,origin,digest,input,turn_id)
            SELECT $1,$2,id,$3,ordinal,role,context_parent,created_at,
                   content_fingerprint,analytical_nul,
                   display_tools->'model'->>'observed',display_tools->'model'->>'requested',
                   char_length(display_projection),btrim(display_projection)<>'',
-                  octet_length(projection)>0,origin,digest,input
-           FROM incoming
+                  octet_length(projection)>0,origin,digest,input,",
+    );
+    statement.push_str(&turn);
+    statement.push_str(
+        " FROM incoming
            RETURNING group_id,node_id,id
          )
          INSERT INTO mash.message_payloads(

@@ -21,18 +21,21 @@ struct Wanted {
     updated_at: Option<i64>,
 }
 
-/// Turn identity and revision use the same pure derivation as migrated
-/// history. Returns each message's turn.
-#[tracing::instrument(name = "history_derive_turns", skip_all)]
-pub(super) async fn derive(
-    connection: &mut PgConnection,
-    identity: &Identity,
-    chat_id: &str,
-    messages: &Inputs,
-) -> Result<HashMap<String, String>, AppError> {
+pub(super) struct Prepared {
+    wanted: Vec<serde_json::Value>,
+    pub(super) members: HashMap<String, String>,
+}
+
+/// Turn identity and revision use the same pure derivation as migrated history.
+#[tracing::instrument(name = "history_prepare_turns", skip_all)]
+pub(super) async fn prepare(chat_id: &str, messages: &Inputs) -> Result<Prepared, AppError> {
     let input = messages.clone();
     let chat = chat_id.to_owned();
-    let derived = crate::blocking(move || prepare(&chat, &input)).await?;
+    crate::blocking(move || compute(&chat, &input)).await
+}
+
+fn compute(chat_id: &str, messages: &[Input]) -> Result<Prepared, AppError> {
+    let derived = extract(chat_id, messages)?;
     let mut wanted = Vec::with_capacity(derived.len());
     // A later turn's claim on a message wins, as when each turn was written
     // over the one before.
@@ -67,10 +70,26 @@ pub(super) async fn derive(
         .map(serde_json::to_value)
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::internal("could not encode a turn"))?;
+    Ok(Prepared { wanted, members })
+}
+
+#[tracing::instrument(name = "history_derive_turns", skip_all)]
+pub(super) async fn derive(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat_id: &str,
+    messages: &Inputs,
+    assigned: Option<Prepared>,
+) -> Result<HashMap<String, String>, AppError> {
+    let update_membership = assigned.is_none();
+    let Prepared { wanted, members } = match assigned {
+        Some(prepared) => prepared,
+        None => prepare(chat_id, messages).await?,
+    };
     super::derived::write(connection, identity, Table::Turns, chat_id, wanted).await?;
     // The derivation has every retained message, including messages whose
     // prior turn membership must now be cleared. Compare it in PostgreSQL.
-    if !messages.is_empty() {
+    if update_membership && !messages.is_empty() {
         let (ordinals, turns): (Vec<_>, Vec<_>) = messages
             .iter()
             .map(|message| {
@@ -94,7 +113,7 @@ pub(super) async fn derive(
     Ok(members)
 }
 
-fn prepare(chat_id: &str, messages: &[Input]) -> Result<Vec<turns::Turn>, AppError> {
+fn extract(chat_id: &str, messages: &[Input]) -> Result<Vec<turns::Turn>, AppError> {
     let positions = messages
         .iter()
         .map(|message| (message.id.as_str(), message.ordinal))

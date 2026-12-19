@@ -319,8 +319,18 @@ impl ChatWrite {
         identity: &Identity,
         chat: &ChatRecord,
     ) -> Result<Written, AppError> {
+        let inputs = super::super::derivation::ordered(self.inputs);
+        let mut assigned_turns = None;
         if let Some(batch) = &mut self.fresh {
-            Box::pin(batch.flush(connection)).await?;
+            if batch.holds_whole_chat(inputs.len()) {
+                // The turn foreign key is deferred until commit. Insert each
+                // message with its membership so the database writes it once.
+                let turns = super::super::turns::prepare(&chat.id, &inputs).await?;
+                Box::pin(batch.flush_with_turns(connection, &turns.members)).await?;
+                assigned_turns = Some(turns);
+            } else {
+                Box::pin(batch.flush(connection)).await?;
+            }
         }
         let mut written = self.written;
         let absent: Vec<String> = self.stored.into_keys().collect();
@@ -329,13 +339,13 @@ impl ChatWrite {
         if written.inserted >= BULK {
             statistics(connection, written.inserted).await?;
         }
-        let inputs = super::super::derivation::ordered(self.inputs);
         super::derive(
             connection,
             identity,
             chat,
             &self.fingerprint.finish(),
             &inputs,
+            assigned_turns,
         )
         .await?;
         Ok(written)

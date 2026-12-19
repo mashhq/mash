@@ -174,7 +174,8 @@ pub(super) async fn write(
         .await
         .map_err(|_| AppError::internal("canonical message worker failed"))??;
     written?;
-    write.finish(connection, identity, chat).await?;
+    // Keep the batched write and derivation state out of the upload future.
+    Box::pin(write.finish(connection, identity, chat)).await?;
     Ok(())
 }
 

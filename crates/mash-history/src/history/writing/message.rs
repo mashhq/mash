@@ -8,6 +8,8 @@ use sqlx::{PgConnection, types::Json};
 
 mod batch;
 pub(super) use batch::Batch;
+#[cfg(test)]
+pub(super) use batch::MAX_ROWS;
 
 const INSERT: &str = include_str!("../writing_message.sql");
 

@@ -109,8 +109,17 @@ async fn derive(
     chat: &ChatRecord,
     fingerprint: &str,
     messages: &super::derivation::Inputs,
+    assigned_turns: Option<super::turns::Prepared>,
 ) -> Result<(), AppError> {
-    derive_rows(connection, identity, &chat.id, chat.provider, messages).await?;
+    derive_rows(
+        connection,
+        identity,
+        &chat.id,
+        chat.provider,
+        messages,
+        assigned_turns,
+    )
+    .await?;
     sqlx::query("UPDATE mash.chats SET fingerprint=$4 WHERE group_id=$1 AND node_id=$2 AND id=$3")
         .bind(&identity.group_id)
         .bind(&identity.node_id)
@@ -132,8 +141,9 @@ async fn derive_rows(
     chat: &str,
     provider: crate::provider::Provider,
     messages: &super::derivation::Inputs,
+    assigned_turns: Option<super::turns::Prepared>,
 ) -> Result<(), AppError> {
-    let turns = super::turns::derive(connection, identity, chat, messages).await?;
+    let turns = super::turns::derive(connection, identity, chat, messages, assigned_turns).await?;
     super::references::derive(connection, identity, chat, messages).await?;
     // Boxed to keep the tool derivation's state out of every writer's future.
     let runs = Box::pin(super::tool_activity::derive(
@@ -176,5 +186,5 @@ pub(super) async fn derive_stored(
     provider: crate::provider::Provider,
 ) -> Result<(), AppError> {
     let messages = super::derivation::read(connection, identity, chat).await?;
-    derive_rows(connection, identity, chat, provider, &messages).await
+    derive_rows(connection, identity, chat, provider, &messages, None).await
 }
