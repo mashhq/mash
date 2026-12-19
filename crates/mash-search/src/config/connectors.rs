@@ -12,6 +12,15 @@ pub struct ConfiguredConnector {
     pub roots: Vec<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub legacy_inbox: Option<LegacyInbox>,
+    #[serde(skip)]
+    pub signed: Option<SignedConnector>,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct SignedConnector {
+    pub revision: u32,
+    pub publisher_key: String,
+    pub metadata_digest: String,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]

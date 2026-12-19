@@ -3338,6 +3338,11 @@ export interface components {
             /** Format: uint32 */
             generation: number;
         };
+        ConnectorPackageRelease: {
+            publisher_fingerprint: string;
+            /** Format: uint32 */
+            revision: number;
+        };
         ConnectorScanReport: {
             /** Format: int64 */
             checked_at: number;
@@ -3360,6 +3365,7 @@ export interface components {
             control?: components["schemas"]["ConnectorControl"] | null;
             id: string;
             package_error?: string | null;
+            package_release?: components["schemas"]["ConnectorPackageRelease"] | null;
             report?: components["schemas"]["ConnectorScanReport"] | null;
             report_error?: string | null;
             roots: string[];

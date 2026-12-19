@@ -6203,6 +6203,23 @@
         ],
         "type": "object"
       },
+      "ConnectorPackageRelease": {
+        "properties": {
+          "publisher_fingerprint": {
+            "type": "string"
+          },
+          "revision": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "revision",
+          "publisher_fingerprint"
+        ],
+        "type": "object"
+      },
       "ConnectorScanReport": {
         "properties": {
           "checked_at": {
@@ -6289,6 +6306,16 @@
             "type": [
               "string",
               "null"
+            ]
+          },
+          "package_release": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorPackageRelease"
+              },
+              {
+                "type": "null"
+              }
             ]
           },
           "report": {

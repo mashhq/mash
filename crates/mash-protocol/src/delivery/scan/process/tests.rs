@@ -149,6 +149,7 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
             package: root.path().to_owned(),
             roots: vec![root.path().to_owned()],
             legacy_inbox: None,
+            signed: None,
         },
     )]
     .into();
@@ -221,6 +222,7 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
                 package,
                 roots: vec![root.path().to_owned()],
                 legacy_inbox: None,
+                signed: None,
             },
         )
     })

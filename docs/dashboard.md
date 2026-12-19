@@ -47,6 +47,8 @@ Use the connector switch to stop reading new history or resume indexing.
 These controls keep history already indexed. From the terminal, use
 `mash connectors enable ID`, `mash connectors disable ID`, or
 `mash connectors restart ID`.
+Installed signed connectors also show their package revision and publisher key
+fingerprint. Install or update packages with [the connector CLI](indexing.md#install-a-signed-history-connector).
 
 ## Set up Mash from the dashboard
 

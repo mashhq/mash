@@ -1,8 +1,18 @@
 //! Connector lifecycle commands shared by the CLI and dashboard.
 use super::Paths;
 use crate::{AppError, config, provider::Provider};
-use mash_protocol::connectors::control::Controls;
 pub use mash_protocol::connectors::control::{ConnectorAction, ConnectorControl};
+pub use mash_protocol::connectors::registry::Installed;
+use mash_protocol::connectors::{control::Controls, registry};
+use std::path::PathBuf;
+
+pub(super) fn load_packages(configuration: &mut config::ResolvedConfig) -> Result<(), AppError> {
+    configuration.connectors = registry::merge(
+        &configuration.path.with_file_name("ingestion"),
+        std::mem::take(&mut configuration.connectors),
+    )?;
+    Ok(())
+}
 
 pub async fn change(
     paths: Paths,
@@ -11,7 +21,8 @@ pub async fn change(
     generation: Option<u32>,
 ) -> Result<ConnectorControl, AppError> {
     crate::blocking(move || {
-        let configuration = config::load(paths.config.as_deref())?;
+        let mut configuration = config::load(paths.config.as_deref())?;
+        load_packages(&mut configuration)?;
         let configured = configuration.connectors.contains_key(&id)
             || id.parse::<Provider>().is_ok_and(|provider| {
                 provider != Provider::Custom && configuration.providers.contains_key(&provider)
@@ -27,11 +38,48 @@ pub async fn change(
             action,
             generation,
         )?;
-        // The committed setting also takes effect on periodic reconciliation.
-        if let Err(error) = crate::watch::request::ask(&configuration.path) {
-            tracing::warn!(%error, "could not wake the index watcher after changing a connector");
-        }
+        wake(&configuration.path);
         Ok(control)
     })
     .await
+}
+
+pub async fn install(
+    paths: Paths,
+    package: PathBuf,
+    key: PathBuf,
+    roots: Vec<PathBuf>,
+) -> Result<Installed, AppError> {
+    crate::blocking(move || {
+        let configuration = config::load(paths.config.as_deref())?;
+        let installed = registry::install(
+            &configuration.path.with_file_name("ingestion"),
+            &package,
+            &key,
+            roots,
+        )?;
+        wake(&configuration.path);
+        Ok(installed)
+    })
+    .await
+}
+
+pub async fn update(paths: Paths, id: String, package: PathBuf) -> Result<Installed, AppError> {
+    crate::blocking(move || {
+        let configuration = config::load(paths.config.as_deref())?;
+        let installed = registry::update(
+            &configuration.path.with_file_name("ingestion"),
+            &id,
+            &package,
+        )?;
+        wake(&configuration.path);
+        Ok(installed)
+    })
+    .await
+}
+
+fn wake(configuration: &std::path::Path) {
+    if let Err(error) = crate::watch::request::ask(configuration) {
+        tracing::warn!(%error, "could not wake the index watcher after changing a connector");
+    }
 }

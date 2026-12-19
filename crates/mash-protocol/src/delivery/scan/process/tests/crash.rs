@@ -32,6 +32,7 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
             package: reference.clone(),
             roots: vec![reference],
             legacy_inbox: None,
+            signed: None,
         },
     )]
     .into();

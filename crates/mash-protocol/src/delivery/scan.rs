@@ -173,7 +173,7 @@ async fn run_scan(
         .await?;
     }
     for (id, connector) in active {
-        let Some(installed) = load_for_scan(id, &connector.package, &mut summary).await else {
+        let Some(installed) = load_for_scan(id, connector, &mut summary).await else {
             continue;
         };
         queue = Box::pin(process::run(
@@ -229,10 +229,14 @@ async fn prepare_readers(
     Ok(controls)
 }
 
-async fn load_for_scan(id: &str, package: &Path, summary: &mut Summary) -> Option<Connector> {
-    let package = package.to_owned();
+async fn load_for_scan(
+    id: &str,
+    settings: &ConfiguredConnector,
+    summary: &mut Summary,
+) -> Option<Connector> {
+    let settings = settings.clone();
     let requested = id.to_owned();
-    match crate::blocking(move || manifest::configured(&requested, &package)).await {
+    match crate::blocking(move || manifest::resolve(&requested, &settings)).await {
         Ok(connector) => Some(connector),
         Err(error) => {
             summary.incomplete_scans += 1;

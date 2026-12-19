@@ -52,6 +52,14 @@ for (const phone of [false, true]) {
                       : { state: "failed", reason: "connector process exited" },
                   },
                 },
+                {
+                  id: "reference",
+                  roots: ["/fixture/reference"],
+                  package_release: {
+                    revision: 2,
+                    publisher_fingerprint: "0123456789ab".repeat(5) + "cdef",
+                  },
+                },
               ],
               exporters: [
                 {
@@ -114,6 +122,7 @@ for (const phone of [false, true]) {
       });
       await page.goto("/#/agents");
       const connectors = page.getByRole("region", { name: "History connectors on this machine" });
+      await expect(connectors.getByText("Signed revision 2", { exact: false })).toBeVisible();
       await expect(connectors.getByText("/fixture/codex")).toBeVisible();
       await expect(connectors.getByText("connector process exited")).toBeVisible();
       await expect(

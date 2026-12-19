@@ -29,7 +29,7 @@ pub use agent::{Agent, PluginSource, Removal};
 pub use analytics::{Analytics, HomeTimeZone, HomeTimeZoneSource};
 pub use assistant::{Assistant, Background, ReasoningEffort};
 pub use connection::{ConnectionState, ServerConnection};
-pub use connectors::{ConfiguredConnector, InboxFormat, LegacyInbox};
+pub use connectors::{ConfiguredConnector, InboxFormat, LegacyInbox, SignedConnector};
 pub use decisions::{DecisionService, Decisions};
 pub use document::validate_identifier;
 pub use embeddings::{Embeddings, validate_service};
