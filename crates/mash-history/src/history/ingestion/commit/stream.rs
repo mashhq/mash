@@ -4,7 +4,7 @@ use crate::{
     provider::Provider,
     shared::{protocol::ChatRecord, server::Identity},
 };
-use futures_util::TryStreamExt;
+use futures_util::{Stream, TryStreamExt};
 use mash_ingest::{
     NormalizedMessage,
     claude::Reading,
@@ -12,18 +12,15 @@ use mash_ingest::{
 };
 use sqlx::{PgConnection, types::Json};
 
-type Contribution = Result<(NormalizedMessage, Option<String>, Reading), AppError>;
-
 #[derive(sqlx::FromRow)]
-struct Row {
+struct ClaudeRow {
     message: Json<NormalizedMessage>,
     parent_id: Option<String>,
     lineage_id: Option<String>,
     interpretation_version: i32,
 }
 
-/// A bounded channel keeps PostgreSQL I/O async while the existing message
-/// spool and Claude reconciliation perform disk work on a blocking worker.
+#[tracing::instrument(name = "history_read_source_messages", skip_all)]
 pub(super) async fn read(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -31,35 +28,80 @@ pub(super) async fn read(
     provider: Provider,
     selected: &str,
 ) -> Result<Messages, AppError> {
-    let claude = provider == Provider::ClaudeCode;
-    let (sender, mut receiver) = tokio::sync::mpsc::channel::<Contribution>(4);
-    let worker = tokio::task::spawn_blocking(move || {
-        let rows = std::iter::from_fn(|| receiver.blocking_recv());
-        if claude {
-            return mash_ingest::claude::reconcile_readings(rows).map(|(messages, _)| messages);
-        }
+    if provider == Provider::ClaudeCode {
+        return read_claude(connection, identity, chat).await;
+    }
+    // The caller selected the contribution for this chat in this transaction.
+    // Read it in ordinal order using the source message primary key.
+    let rows = sqlx::query_scalar::<_, Json<NormalizedMessage>>(
+        "SELECT message FROM mash.source_messages
+         WHERE group_id=$1 AND node_id=$2 AND provider=$3 AND source_key=$4
+         ORDER BY ordinal",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(provider.as_str())
+    .bind(selected)
+    .fetch(connection);
+    collect(rows, |mut receiver| {
         let mut builder = Builder::default();
-        for row in rows {
-            builder.push(row?.0)?;
+        while let Some(message) = receiver.blocking_recv() {
+            builder.push(message.0)?;
         }
         builder.finish()
-    });
-    let mut rows=sqlx::query_as::<_,Row>("SELECT m.message,l.parent_id,l.message_id AS lineage_id,c.interpretation_version FROM mash.source_messages m JOIN mash.source_contributions c ON c.group_id=m.group_id AND c.node_id=m.node_id AND c.provider=m.provider AND c.source_key=m.source_key LEFT JOIN mash.source_lineage l ON l.group_id=m.group_id AND l.node_id=m.node_id AND l.provider=m.provider AND l.source_key=m.source_key AND l.message_id=m.message_id WHERE c.group_id=$1 AND c.node_id=$2 AND c.chat_id=$3 AND ($4::text IS NULL OR c.source_key=$4) ORDER BY m.ordinal,m.message_id,m.source_key")
-        .bind(&identity.group_id).bind(&identity.node_id).bind(chat).bind((!claude).then_some(selected)).fetch(connection);
-    let sent = async {
-        while let Some(row) = rows.try_next().await.map_err(database)? {
-            if claude && row.lineage_id.is_none() {
+    })
+    .await
+}
+
+async fn read_claude(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<Messages, AppError> {
+    let rows = sqlx::query_as::<_, ClaudeRow>(
+        "SELECT m.message,l.parent_id,l.message_id AS lineage_id,c.interpretation_version
+         FROM mash.source_contributions c
+         JOIN mash.source_messages m USING (group_id,node_id,provider,source_key)
+         LEFT JOIN mash.source_lineage l USING (group_id,node_id,provider,source_key,message_id)
+         WHERE c.group_id=$1 AND c.node_id=$2 AND c.chat_id=$3 AND c.provider=$4
+         ORDER BY m.ordinal,m.message_id,m.source_key",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(chat)
+    .bind(Provider::ClaudeCode.as_str())
+    .fetch(connection);
+    collect(rows, |mut receiver| {
+        let current = i64::from(mash_ingest::certificate::interpretation_version(
+            Provider::ClaudeCode,
+        ));
+        let readings = std::iter::from_fn(|| receiver.blocking_recv()).map(|row| {
+            if row.lineage_id.is_none() {
                 return Err(AppError::usage("Claude message has no lineage"));
             }
-            let reading = if i64::from(row.interpretation_version)
-                == i64::from(mash_ingest::certificate::interpretation_version(provider))
-            {
+            let reading = if i64::from(row.interpretation_version) == current {
                 Reading::Current
             } else {
                 Reading::Earlier
             };
+            Ok((row.message.0, row.parent_id, reading))
+        });
+        mash_ingest::claude::reconcile_readings(readings).map(|(messages, _)| messages)
+    })
+    .await
+}
+
+/// Keep PostgreSQL I/O async and perform spool writes on a blocking worker.
+async fn collect<T: Send + 'static>(
+    mut rows: impl Stream<Item = Result<T, sqlx::Error>> + Unpin,
+    build: impl FnOnce(tokio::sync::mpsc::Receiver<T>) -> Result<Messages, AppError> + Send + 'static,
+) -> Result<Messages, AppError> {
+    let (sender, receiver) = tokio::sync::mpsc::channel(4);
+    let worker = tokio::task::spawn_blocking(move || build(receiver));
+    let sent = async {
+        while let Some(row) = rows.try_next().await.map_err(database)? {
             sender
-                .send(Ok((row.message.0, row.parent_id, reading)))
+                .send(row)
                 .await
                 .map_err(|_| AppError::internal("source reconciliation stopped"))?;
         }
@@ -75,6 +117,7 @@ pub(super) async fn read(
     Ok(messages)
 }
 
+#[tracing::instrument(name = "history_write_canonical_messages", skip_all)]
 pub(super) async fn write(
     connection: &mut PgConnection,
     identity: &Identity,
