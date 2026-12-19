@@ -6,6 +6,7 @@ use mash_server::test_support::Service;
 use std::{collections::BTreeMap, path::Path};
 
 mod antigravity;
+mod backfill_measure;
 mod claude;
 mod claude_replay;
 mod codex;

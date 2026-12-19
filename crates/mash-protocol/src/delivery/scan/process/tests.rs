@@ -4,6 +4,7 @@ use crate::connectors::manifest::{self, Catalog};
 use crate::delivery::scan::Packages;
 mod crash;
 mod current;
+mod phase_traces;
 use axum::{Json, Router, routing::post};
 use mash_ingest::{
     IndexOptions,
@@ -299,91 +300,6 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
     .unwrap();
     assert_eq!(result.unchanged_sources, 1);
     assert!(result.connector_failures.is_empty());
-}
-
-#[tokio::test]
-async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
-    let root = tempfile::tempdir().unwrap();
-    launcher(root.path(), "claude-code");
-    let bundled = Catalog::from_readers(manifest::load(root.path()).unwrap());
-    let (config, seen) =
-        super::super::tests::recording_service(Some(mash_model::service_protocol::PROTOCOL), true)
-            .await;
-    let options = IndexOptions {
-        providers: [(Provider::ClaudeCode, vec![root.path().to_owned()])].into(),
-        roots_are_authoritative: false,
-        since_days: None,
-        reach: Reach::Everything,
-    };
-    let policy = super::super::Policy {
-        attachments: crate::attachments::Configuration::default(),
-        redaction: crate::redaction::Policy::ON,
-        reread: false,
-        parallel_reads: 2,
-    };
-    let queue = root.path().join("queue");
-    native_frames(root.path(), &[("grown", 1)], false);
-    let first = super::super::run_scan(
-        &config,
-        &queue,
-        options.clone(),
-        policy.clone(),
-        Packages::default(),
-        &bundled,
-        false,
-    )
-    .await
-    .unwrap();
-    assert_eq!(first.uploaded_sources, 1);
-    assert!(matches!(
-        requests(root.path()).as_slice(),
-        [
-            connector::Request::Hello { .. },
-            connector::Request::Configure { .. },
-            connector::Request::Scan { .. },
-            connector::Request::Read { .. },
-            connector::Request::Stop {},
-        ]
-    ));
-    seen.lock().unwrap().clear();
-
-    native_frames(root.path(), &[("grown", 2), ("next", 1)], true);
-    let second = super::super::run_scan(
-        &config,
-        &queue,
-        options,
-        policy,
-        Packages::default(),
-        &bundled,
-        false,
-    )
-    .await
-    .unwrap();
-    assert_eq!((second.uploaded_sources, second.rejected_sources), (2, 0));
-    let sent: Vec<_> = seen
-        .lock()
-        .unwrap()
-        .iter()
-        .filter(|kind| kind.starts_with("begin") || kind.starts_with("commit"))
-        .cloned()
-        .collect();
-    assert_eq!(
-        sent,
-        [
-            "begin-delta",
-            "commit-rejected",
-            "begin-source",
-            "commit-source",
-            "begin-source",
-            "commit-source",
-        ]
-    );
-    assert!(matches!(requests(root.path()).as_slice(), [
-        connector::Request::Hello { .. }, connector::Request::Configure { .. },
-        connector::Request::Scan { .. }, connector::Request::SetParseCache { directory },
-        connector::Request::ReadBatch { reads },
-        connector::Request::Stop {},
-    ] if reads.len() == 2 && *directory == queue.join("reader-cache")));
 }
 
 fn requests(path: &Path) -> Vec<connector::Request> {

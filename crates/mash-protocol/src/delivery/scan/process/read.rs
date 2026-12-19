@@ -23,6 +23,7 @@ pub(super) struct Warnings {
     pub(super) inbox_problem: Option<String>,
 }
 
+#[tracing::instrument(name = "connector_capture", skip_all, fields(provider = %job.source.provider))]
 pub(super) async fn capture_source(
     config: &SharedConfig,
     mut queue: Queue,
@@ -109,6 +110,7 @@ pub(super) async fn capture_source(
     Ok((drain(config, queue).await?, outcome, warnings))
 }
 
+#[tracing::instrument(name = "connector_enqueue", skip_all, fields(whole = whole))]
 async fn enqueue(
     mut queue: Queue,
     scan: &Scan,
@@ -156,6 +158,7 @@ struct VerifiedRead {
     source: connector::Source,
 }
 
+#[tracing::instrument(name = "connector_snapshot", skip_all)]
 async fn read_source(
     process: &mut Process,
     pending: PendingRead,

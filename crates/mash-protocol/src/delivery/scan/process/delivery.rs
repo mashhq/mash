@@ -144,6 +144,7 @@ impl Delivery<'_> {
         })
     }
 
+    #[tracing::instrument(name = "connector_read_plan", skip_all, fields(sources = offered.len()))]
     async fn plan(
         &self,
         queue: Queue,

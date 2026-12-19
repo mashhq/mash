@@ -4,6 +4,7 @@ use crate::{AppError, config::SharedConfig, delivery::Queue};
 use mash_ingest::ingestion::{Receipt, Upload};
 use std::time::Duration;
 
+#[tracing::instrument(name = "ingestion_upload", skip_all)]
 pub async fn upload(config: &SharedConfig, upload: &Upload) -> Result<Receipt, AppError> {
     upload.validate()?;
     let receipt: Receipt = post(config, Endpoint::Ingestion, upload).await?;
@@ -91,6 +92,7 @@ pub async fn drain(config: &SharedConfig, queue: Queue) -> Result<Queue, AppErro
     drain_with(config, queue, Patience::INDEX).await
 }
 
+#[tracing::instrument(name = "ingestion_drain", skip_all)]
 pub(crate) async fn drain_with(
     config: &SharedConfig,
     mut queue: Queue,
