@@ -178,6 +178,7 @@ pub(super) fn takes_post(path: &str) -> bool {
         "/api/services/action"
             | "/api/services/settings"
             | "/api/services/connectors"
+            | "/api/services/connector-packages"
             | "/api/services/assistant"
             | "/api/services/setup"
             | "/api/assistant"

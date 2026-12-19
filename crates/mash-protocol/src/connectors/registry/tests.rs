@@ -1,10 +1,62 @@
 use super::*;
+use mash_model::provider::ProviderRoots;
 use std::fs;
 
 const READER: &str = "#!/bin/sh\nexit 0\n";
 const MANIFEST: &str =
     "protocol = 1\n\n[[connectors]]\nid = \"test-reader\"\nexecutable = \"reader.exe\"\n";
 const ID: &str = "test-reader";
+
+#[test]
+fn staged_install_binds_folders_and_updates_keep_the_pinned_publisher() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let inbox = root.join("inbox");
+    let queue = root.join("ingestion");
+    let location = inbox.join(ID);
+    fs::create_dir(&inbox).unwrap();
+    fs::rename(package(root, 1), &location).unwrap();
+    fs::write(
+        location.join("publisher.pub"),
+        include_str!("fixtures/publisher.pub"),
+    )
+    .unwrap();
+    let folders = location.join("source-folders.toml");
+    let approved = root.join("approved");
+    fs::write(&folders, format!("roots = [{approved:?}]")).unwrap();
+    let native = ProviderRoots::new();
+    let preview = || {
+        super::staged::list(&queue, &inbox, &native)
+            .unwrap()
+            .packages
+            .remove(0)
+    };
+    let reviewed = preview();
+    assert_eq!(reviewed.roots.as_slice(), std::slice::from_ref(&approved));
+    let changed = root.join("changed");
+    fs::write(&folders, format!("roots = [{changed:?}]")).unwrap();
+    let stale = super::staged::apply(&queue, &inbox, &native, ID, &reviewed.review).unwrap_err();
+    assert_eq!(stale.error.kind, crate::ErrorKind::Conflict);
+    assert_eq!(merge(&queue, BTreeMap::new()).unwrap(), BTreeMap::new());
+
+    fs::write(&folders, format!("roots = [{approved:?}]")).unwrap();
+    fs::write(location.join("reader.exe"), b"modified after review").unwrap();
+    assert!(super::staged::apply(&queue, &inbox, &native, ID, &reviewed.review).is_err());
+    fs::write(location.join("reader.exe"), READER).unwrap();
+    super::staged::apply(&queue, &inbox, &native, ID, &reviewed.review).unwrap();
+    assert!(super::staged::apply(&queue, &inbox, &native, ID, &reviewed.review).is_err());
+
+    let next = package(root, 2);
+    fs::rename(&location, root.join("previous")).unwrap();
+    fs::rename(next, &location).unwrap();
+    let update = preview();
+    assert_eq!(update.installed_revision, Some(1));
+    assert_eq!(update.publisher_fingerprint, reviewed.publisher_fingerprint);
+    assert_eq!(update.roots.as_slice(), std::slice::from_ref(&approved));
+    let installed = super::staged::apply(&queue, &inbox, &native, ID, &update.review).unwrap();
+    assert_eq!(installed.revision, 2);
+    assert_eq!(installed.roots, [approved]);
+}
 
 fn package(root: &Path, revision: u32) -> PathBuf {
     let path = root.join(format!("package-{revision}"));

@@ -302,6 +302,11 @@ this to another agent.
   against the connector generation it read. Require sign-in and the request's
   own origin. Beyond loopback require a services configuration. Persist controls
   beside the local ingestion queue and preserve source checkpoints and history.
+  The dashboard can install only a reviewed signed package staged by the operator
+  under the node's `connector-inbox`. The request names a connector ID and its
+  review, and carries no paths, source roots, or publisher key. Updates use the
+  registry's pinned publisher. Apply the same dashboard access rules as other
+  connector changes.
 - Read upstream application databases without writing to them. Respect their
   WAL files and session identities. The connector host owns canonical identity,
   masking, checkpoints, mutations and publication. Keep the existing custom

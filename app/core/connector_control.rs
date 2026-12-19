@@ -3,6 +3,7 @@ use super::Paths;
 use crate::{AppError, config, provider::Provider};
 pub use mash_protocol::connectors::control::{ConnectorAction, ConnectorControl};
 pub use mash_protocol::connectors::registry::Installed;
+pub use mash_protocol::connectors::registry::staged::StagedConnectors;
 use mash_protocol::connectors::{control::Controls, registry};
 use std::path::PathBuf;
 
@@ -73,6 +74,38 @@ pub async fn update(paths: Paths, id: String, package: PathBuf) -> Result<Instal
             &configuration.path.with_file_name("ingestion"),
             &id,
             &package,
+        )?;
+        wake(&configuration.path);
+        Ok(installed)
+    })
+    .await
+}
+
+pub async fn staged_packages(paths: Paths) -> Result<StagedConnectors, AppError> {
+    crate::blocking(move || {
+        let configuration = config::load(paths.config.as_deref())?;
+        registry::staged::list(
+            &configuration.path.with_file_name("ingestion"),
+            &configuration.path.with_file_name("connector-inbox"),
+            &configuration.providers,
+        )
+    })
+    .await
+}
+
+pub async fn activate_staged(
+    paths: Paths,
+    id: String,
+    review: String,
+) -> Result<Installed, AppError> {
+    crate::blocking(move || {
+        let configuration = config::load(paths.config.as_deref())?;
+        let installed = registry::staged::apply(
+            &configuration.path.with_file_name("ingestion"),
+            &configuration.path.with_file_name("connector-inbox"),
+            &configuration.providers,
+            &id,
+            &review,
         )?;
         wake(&configuration.path);
         Ok(installed)

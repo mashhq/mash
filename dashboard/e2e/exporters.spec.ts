@@ -1,6 +1,8 @@
 import { expect } from "@playwright/test";
 import { route, test } from "./routes";
 
+const publisherFingerprint = "0123456789ab0123456789ab0123456789ab0123456789ab0123456789abcdef";
+
 const chats = [
   { chat_id: "native", provider: "codex", title: "Native conversation" },
   { chat_id: "custom:reference:shared", provider: "custom", title: "Exported conversation" },
@@ -17,6 +19,7 @@ for (const phone of [false, true]) {
       let repaired = false;
       let control = { enabled: true, generation: 0 };
       const actions: string[] = [];
+      const activated = new Set<string>();
       await route(page, "**/api/**", (fixture) => {
         const url = new URL(fixture.request().url());
         if (url.pathname === "/api/chats")
@@ -56,8 +59,8 @@ for (const phone of [false, true]) {
                   id: "reference",
                   roots: ["/fixture/reference"],
                   package_release: {
-                    revision: 2,
-                    publisher_fingerprint: "0123456789ab".repeat(5) + "cdef",
+                    revision: activated.has("reference") ? 3 : 2,
+                    publisher_fingerprint: publisherFingerprint,
                   },
                 },
               ],
@@ -100,6 +103,37 @@ for (const phone of [false, true]) {
           control = { enabled: change.action !== "disable", generation: control.generation + 1 };
           return fixture.fulfill({ json: control });
         }
+        if (url.pathname === "/api/services/connector-packages") {
+          if (fixture.request().method() === "POST") {
+            const install = fixture.request().postDataJSON();
+            expect(install).toEqual({ id: install.id, review: `review-${install.id}` });
+            expect(["new-reader", "reference"]).toContain(install.id);
+            activated.add(install.id);
+            return fixture.fulfill({
+              json: {
+                id: install.id,
+                revision: install.id === "reference" ? 3 : 1,
+                roots: [`/fixture/${install.id}`],
+              },
+            });
+          }
+          return fixture.fulfill({
+            json: {
+              editable: true,
+              packages: ["new-reader", "reference"]
+                .filter((id) => !activated.has(id))
+                .map((id) => ({
+                  id,
+                  revision: id === "reference" ? 3 : 1,
+                  installed_revision: id === "reference" ? 2 : null,
+                  roots: [`/fixture/${id}`],
+                  publisher_fingerprint: publisherFingerprint,
+                  review: `review-${id}`,
+                })),
+              rejected: [],
+            },
+          });
+        }
         if (url.pathname === "/api/search") {
           searches.push(url.searchParams.get("agent") ?? "");
           return fixture.fulfill({
@@ -123,6 +157,12 @@ for (const phone of [false, true]) {
       await page.goto("/#/agents");
       const connectors = page.getByRole("region", { name: "History connectors on this machine" });
       await expect(connectors.getByText("Signed revision 2", { exact: false })).toBeVisible();
+      const packages = page.getByRole("region", { name: "Staged connector packages" });
+      await expect(packages.getByText("/fixture/new-reader")).toBeVisible();
+      await packages.getByRole("button", { name: "Install new-reader" }).click();
+      await expect(packages.getByRole("status")).toHaveText("Installed new-reader revision 1.");
+      await packages.getByRole("button", { name: "Update reference" }).click();
+      await expect(connectors.getByText("Signed revision 3", { exact: false })).toBeVisible();
       await expect(connectors.getByText("/fixture/codex")).toBeVisible();
       await expect(connectors.getByText("connector process exited")).toBeVisible();
       await expect(

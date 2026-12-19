@@ -64,6 +64,11 @@ pub(super) fn metadata(source: &Path, key: &str) -> Result<Release, AppError> {
     Ok(release)
 }
 
+pub(super) fn preview(source: &Path, key: &str) -> Result<(Release, String), AppError> {
+    let (release, metadata, _) = read_release(source, key)?;
+    Ok((release, blake3::hash(&metadata).to_hex().to_string()))
+}
+
 pub(super) fn stage(
     source: &Path,
     target: &Path,
