@@ -70,6 +70,110 @@ fn the_reader_signals_a_change_in_its_configured_history() {
 }
 
 #[test]
+fn one_reader_pushes_changes_while_serving_scans() {
+    let root = tempfile::tempdir().unwrap();
+    let history = root.path().canonicalize().unwrap().join("history");
+    fs::create_dir(&history).unwrap();
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mash-agent-connector"))
+        .arg("claude-code")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let mut buffer = Vec::new();
+    let mut send = |request| {
+        connector::send(&mut input, &mut buffer, &request).unwrap();
+        input.flush().unwrap();
+    };
+    send(Request::Hello {
+        version: connector::VERSION,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Hello {
+            watch_push: true,
+            ..
+        })
+    ));
+    send(Request::Configure {
+        roots: vec![history.clone()],
+        authoritative: true,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Configured {})
+    ));
+    send(Request::WatchPush {});
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Watching {})
+    ));
+    send(Request::Scan {
+        request_id: 1,
+        sessions: None,
+    });
+    assert!(pushed_scan(&mut output, 1).is_none());
+    fs::write(
+        history.join("session.jsonl"),
+        b"{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"one\",\"message\":{\"role\":\"user\",\"content\":\"new prompt\"}}\n",
+    )
+    .unwrap();
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Changed {})
+    ));
+    send(Request::Scan {
+        request_id: 2,
+        sessions: None,
+    });
+    let source = pushed_scan(&mut output, 2).unwrap();
+    send(Request::Read {
+        request_id: 3,
+        source,
+    });
+    let mut rows = 0;
+    loop {
+        match connector::receive(&mut output).unwrap() {
+            Some(Event::Changed {} | Event::Chat { request_id: 3, .. }) => {}
+            Some(Event::Messages {
+                request_id: 3,
+                rows: batch,
+            }) => rows += batch.len(),
+            Some(Event::ReadFinished {
+                request_id: 3,
+                outcome: ReadOutcome::Complete,
+                ..
+            }) => break,
+            event => panic!("unexpected event {event:?}"),
+        }
+    }
+    assert_eq!(rows, 1);
+    send(Request::Stop {});
+    assert!(child.wait().unwrap().success());
+}
+
+fn pushed_scan(output: &mut impl std::io::Read, id: u64) -> Option<connector::Source> {
+    let mut observed = None;
+    loop {
+        match connector::receive(output).unwrap() {
+            Some(Event::Changed {}) => {}
+            Some(Event::Source { request_id, source }) if request_id == id => {
+                assert!(observed.replace(source).is_none());
+            }
+            Some(Event::ScanFinished {
+                request_id,
+                complete: true,
+            }) if request_id == id => {
+                return observed;
+            }
+            event => panic!("unexpected event {event:?}"),
+        }
+    }
+}
+
+#[test]
 fn the_separate_reader_preserves_chat_ids_and_rejects_an_outdated_observation() {
     let fixture = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
         .join("../../fixtures/claude-native-tools-2.1.296.jsonl");

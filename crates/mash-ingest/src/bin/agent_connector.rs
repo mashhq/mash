@@ -11,6 +11,7 @@ use std::{
     io::{self, BufWriter, Read, Write},
     path::PathBuf,
     process::ExitCode,
+    sync::{Arc, Mutex},
 };
 
 #[path = "agent_connector/cache.rs"]
@@ -34,20 +35,20 @@ fn main() -> ExitCode {
         eprintln!("unknown agent reader");
         return ExitCode::FAILURE;
     };
-    if let Err(error) = serve(
-        provider,
-        io::stdin().lock(),
-        BufWriter::new(io::stdout().lock()),
-    ) {
+    if let Err(error) = serve(provider, io::stdin().lock(), BufWriter::new(io::stdout())) {
         eprintln!("history connector stopped: {error}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
 }
 
-fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Result<()> {
+fn serve(
+    provider: Provider,
+    mut input: impl Read,
+    output: impl Write + Send + 'static,
+) -> io::Result<()> {
     let mut reply = Reply {
-        output,
+        output: Arc::new(Mutex::new(output)),
         buffer: Vec::new(),
     };
     let Some(first) = connector::receive(&mut input)? else {
@@ -67,6 +68,7 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
         watch: true,
         read_batch: true,
         parse_cache: cache::Cache::supported(provider),
+        watch_push: true,
     })?;
     reply.flush()?;
     serve_requests(provider, input, reply)
@@ -75,11 +77,12 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
 fn serve_requests(
     provider: Provider,
     mut input: impl Read,
-    mut reply: Reply<impl Write>,
+    mut reply: Reply<impl Write + Send + 'static>,
 ) -> io::Result<()> {
     let mut roots = None;
     let mut sources = BTreeMap::new();
     let mut watcher = None;
+    let mut push = None;
     let mut parse_cache = None;
     while let Some(request) = connector::receive(&mut input)? {
         match request {
@@ -88,6 +91,7 @@ fn serve_requests(
                 authoritative,
             } => {
                 watcher = None;
+                push = None;
                 parse_cache = None;
                 roots = Some((configured, authoritative));
                 sources.clear();
@@ -134,6 +138,7 @@ fn serve_requests(
                 read::batch(provider, &reads, &sources, parse_cache.as_ref(), &mut reply)?;
             }
             Request::Watch { enabled } => {
+                push = None;
                 let result = if enabled {
                     roots.as_ref().map_or_else(
                         || Err(io::Error::other("configure roots before watching")),
@@ -150,6 +155,11 @@ fn serve_requests(
                     Err(_) => reply.failed(None, Failure::InvalidConfiguration)?,
                 }
             }
+            Request::WatchPush {} => {
+                watcher = None;
+                let roots = roots.as_ref().map(|(paths, _)| paths.as_slice());
+                configure_push(provider, roots, &mut push, &mut reply)?;
+            }
             Request::WaitForChange {} => match watcher.as_mut() {
                 Some(subscription) => match subscription.wait() {
                     Ok(changed) => reply.send(&Event::Change { changed })?,
@@ -165,14 +175,38 @@ fn serve_requests(
     Ok(())
 }
 
+fn configure_push(
+    provider: Provider,
+    roots: Option<&[PathBuf]>,
+    push: &mut Option<watch::Push>,
+    reply: &mut Reply<impl Write + Send + 'static>,
+) -> io::Result<()> {
+    if push.is_none()
+        && let Some(roots) = roots
+    {
+        *push = start_push(provider, roots, reply)?;
+    }
+    if push.is_some() {
+        reply.send(&Event::Watching {})
+    } else {
+        reply.failed(None, Failure::InvalidConfiguration)
+    }
+}
+
 struct Reply<W> {
-    output: W,
+    output: Arc<Mutex<W>>,
     buffer: Vec<u8>,
 }
 
 impl<W: Write> Reply<W> {
     fn send(&mut self, event: &Event) -> io::Result<()> {
-        connector::send(&mut self.output, &mut self.buffer, event)
+        let prefix = connector::encode_payload(&mut self.buffer, event)?;
+        let mut output = self
+            .output
+            .lock()
+            .map_err(|_| io::Error::other("reply writer stopped"))?;
+        output.write_all(&prefix)?;
+        output.write_all(&self.buffer)
     }
 
     fn failed(&mut self, request_id: Option<u64>, reason: Failure) -> io::Result<()> {
@@ -180,7 +214,33 @@ impl<W: Write> Reply<W> {
     }
 
     fn flush(&mut self) -> io::Result<()> {
-        self.output.flush()
+        self.output
+            .lock()
+            .map_err(|_| io::Error::other("reply writer stopped"))?
+            .flush()
+    }
+}
+
+fn start_push(
+    provider: Provider,
+    roots: &[PathBuf],
+    reply: &Reply<impl Write + Send + 'static>,
+) -> io::Result<Option<watch::Push>> {
+    let mut changes = Reply {
+        output: Arc::clone(&reply.output),
+        buffer: Vec::new(),
+    };
+    match watch::Subscription::start(provider, roots) {
+        Ok(subscription) => watch::Push::start(subscription, move |changed| {
+            changes.send(&if changed {
+                Event::Changed {}
+            } else {
+                Event::WatchStopped {}
+            })?;
+            changes.flush()
+        })
+        .map(Some),
+        Err(_) => Ok(None),
     }
 }
 
@@ -192,9 +252,16 @@ fn scan(
     request_id: u64,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<BTreeMap<String, HistorySource>> {
-    let Ok(discovery) = discovery::discover_history_files(provider, roots, authoritative) else {
-        reply.failed(Some(request_id), Failure::ReadFailed)?;
-        return Ok(BTreeMap::new());
+    let discovery = match discovery::discover_history_files(provider, roots, authoritative) {
+        Ok(discovery) => discovery,
+        Err(error) => {
+            let reason = match error.error.kind {
+                mash_model::ErrorKind::Configuration => Failure::InvalidConfiguration,
+                _ => Failure::ReadFailed,
+            };
+            reply.failed(Some(request_id), reason)?;
+            return Ok(BTreeMap::new());
+        }
     };
     let mut complete = discovery.complete;
     let mut sources = BTreeMap::new();

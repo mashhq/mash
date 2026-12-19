@@ -7,7 +7,7 @@ use super::{
 use crate::{
     AppError,
     config::SharedConfig,
-    connectors::{Discovery, Process, manifest::Connector},
+    connectors::{Discovery, Process, ScanError, manifest::Connector, pool::Lease},
     provider::Provider,
     shared::client::ingestion::drain,
 };
@@ -51,7 +51,7 @@ pub(super) async fn run(
         Reach::Sessions(sessions) => Some(sessions.clone()),
         Reach::Everything | Reach::Recent => None,
     };
-    let (mut process, mut discovered) =
+    let (mut lease, mut discovered) =
         match discover(connector, roots, authoritative, sessions.clone(), exporter).await {
             Ok(opened) => opened,
             Err(error) => {
@@ -61,7 +61,7 @@ pub(super) async fn run(
             }
         };
     if sessions.is_some() && discovered.sources.is_empty() {
-        if let Err(error) = process.stop().await {
+        if let Err(error) = lease.finish().await {
             summary.incomplete_scans += 1;
             record_failure(summary, connector, error);
         }
@@ -95,18 +95,22 @@ pub(super) async fn run(
         provider,
         exporter,
     }
-    .deliver(queue, &mut process, discovered, summary)
+    .deliver(queue, &mut lease.process, discovered, summary)
     .await?;
     if authoritative && complete && failure.is_none() {
-        match process.scan(sessions).await {
+        match lease.process.scan(sessions).await {
             Ok(state) => complete = state.complete && keys(&state.sources) == initial_keys,
-            Err(error) => failure = Some(error),
+            Err(ScanError::Connector(error)) => failure = Some(error),
+            Err(ScanError::Discovery(error)) => {
+                complete = false;
+                record_failure(summary, connector, error);
+            }
         }
     }
     if failure.is_none() {
-        failure = process.stop().await.err();
+        failure = lease.finish().await.err();
     } else {
-        drop(process);
+        drop(lease);
     }
     if let Some(error) = failure {
         complete = false;
@@ -122,9 +126,17 @@ async fn discover(
     authoritative: bool,
     sessions: Option<BTreeSet<String>>,
     exporter: Option<&str>,
-) -> Result<(Process, Discovery), AppError> {
-    let mut process = connector.start(roots, authoritative).await?;
-    let discovered = process.scan(sessions).await?;
+) -> Result<(Lease, Discovery), AppError> {
+    let mut lease = Lease::open(connector, roots, authoritative).await?;
+    let discovered = match lease.process.scan(sessions).await {
+        Ok(discovered) => discovered,
+        Err(ScanError::Connector(error)) => return Err(error),
+        Err(ScanError::Discovery(error)) => {
+            // A missing root can recover through this subscription.
+            lease.retain_subscription();
+            return Err(error);
+        }
+    };
     if discovered
         .sources
         .iter()
@@ -134,7 +146,7 @@ async fn discover(
             "connector returned an invalid source identity",
         ));
     }
-    Ok((process, discovered))
+    Ok((lease, discovered))
 }
 
 fn record_failure(summary: &mut Summary, connector: &Connector, error: AppError) {

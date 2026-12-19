@@ -12,12 +12,14 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::{AsyncReadExt, AsyncWriteExt},
-    process::{Child, ChildStdin, ChildStdout},
+    io::AsyncWriteExt,
+    process::{Child, ChildStdin},
     time::timeout,
 };
 
 pub mod manifest;
+mod output;
+pub mod pool;
 
 const STARTUP: Duration = Duration::from_secs(10);
 const STALL: Duration = Duration::from_secs(60);
@@ -27,12 +29,18 @@ const MAX_BATCH_ROWS: usize = 128;
 pub struct Process {
     child: Child,
     input: ChildStdin,
-    output: ChildStdout,
+    output: Option<output::Output>,
     buffer: Vec<u8>,
     sequence: u64,
-    watch: bool,
+    watch_push: bool,
     read_batch: bool,
-    parse_cache: bool,
+    parse_cache: ParseCache,
+}
+
+enum ParseCache {
+    Unsupported,
+    Available,
+    Enabled,
 }
 
 pub struct Discovery {
@@ -50,6 +58,12 @@ pub struct Snapshot {
 pub(crate) enum ReadError {
     Connector(AppError),
     Staging(AppError),
+}
+
+#[derive(Debug)]
+pub(crate) enum ScanError {
+    Connector(AppError),
+    Discovery(AppError),
 }
 
 impl Process {
@@ -74,12 +88,12 @@ impl Process {
         let mut process = Self {
             child,
             input,
-            output,
+            output: Some(output::Output::Direct(output)),
             buffer: Vec::new(),
             sequence: 0,
-            watch: false,
+            watch_push: false,
             read_batch: false,
-            parse_cache: false,
+            parse_cache: ParseCache::Unsupported,
         };
         timeout(STARTUP, process.configure(roots, authoritative))
             .await
@@ -98,18 +112,21 @@ impl Process {
         .await?;
         let Event::Hello {
             version: connector::VERSION,
-            watch,
+            watch_push,
             read_batch,
             parse_cache,
+            ..
         } = self.receive().await?
         else {
             return Err(AppError::configuration(
                 "connector protocol version does not match Mash",
             ));
         };
-        self.watch = watch;
+        self.watch_push = watch_push;
         self.read_batch = read_batch;
-        self.parse_cache = parse_cache;
+        if parse_cache {
+            self.parse_cache = ParseCache::Available;
+        }
         self.send(&Request::Configure {
             roots,
             authoritative,
@@ -131,6 +148,9 @@ impl Process {
         match self.receive().await? {
             Event::ParseCacheConfigured { enabled } => {
                 tracing::debug!(enabled, "configured connector parse cache");
+                if enabled {
+                    self.parse_cache = ParseCache::Enabled;
+                }
                 Ok(())
             }
             _ => Err(protocol_error()),
@@ -138,7 +158,7 @@ impl Process {
     }
 
     pub(crate) const fn supports_parse_cache(&self) -> bool {
-        self.parse_cache
+        matches!(self.parse_cache, ParseCache::Available)
     }
 
     pub fn read_width(&self, requested: usize) -> usize {
@@ -149,50 +169,57 @@ impl Process {
         }
     }
 
-    pub const fn supports_watch(&self) -> bool {
-        self.watch
-    }
-
-    pub async fn subscribe(&mut self) -> Result<(), AppError> {
-        self.send(&Request::Watch { enabled: true }).await?;
+    async fn subscribe(&mut self, dirty: tokio::sync::mpsc::Sender<()>) -> Result<(), AppError> {
+        if !self.watch_push {
+            return Ok(());
+        }
+        let Some(output::Output::Direct(stdout)) = self.output.take() else {
+            return Err(protocol_error());
+        };
+        self.output = Some(output::Output::subscribe(stdout, dirty));
+        self.send(&Request::WatchPush {}).await?;
         match self.receive().await? {
             Event::Watching {} => Ok(()),
+            Event::Failed {
+                reason: Failure::InvalidConfiguration,
+                ..
+            } => {
+                tracing::debug!("connector could not attach a watch");
+                Ok(())
+            }
             Event::Failed { reason, .. } => Err(failed(reason)),
             _ => Err(protocol_error()),
         }
     }
 
-    pub async fn wait_for_change(&mut self) -> Result<bool, AppError> {
-        self.send(&Request::WaitForChange {}).await?;
-        match self.receive().await? {
-            Event::Change { changed } => Ok(changed),
-            Event::Failed { reason, .. } => Err(failed(reason)),
-            _ => Err(protocol_error()),
-        }
+    fn alive(&mut self) -> bool {
+        matches!(self.child.try_wait(), Ok(None))
+            && self.output.as_ref().is_some_and(output::Output::alive)
     }
 
     #[tracing::instrument(name = "connector_scan", skip_all)]
-    pub async fn scan(
+    pub(crate) async fn scan(
         &mut self,
         sessions: Option<BTreeSet<String>>,
-    ) -> Result<Discovery, AppError> {
-        let request_id = self.next_request()?;
+    ) -> Result<Discovery, ScanError> {
+        let request_id = self.next_request().map_err(ScanError::Connector)?;
         self.send(&Request::Scan {
             request_id,
             sessions,
         })
-        .await?;
+        .await
+        .map_err(ScanError::Connector)?;
         let mut keys = BTreeSet::new();
         let mut sources = Vec::new();
         loop {
-            match self.receive().await? {
+            match self.receive().await.map_err(ScanError::Connector)? {
                 Event::Source {
                     request_id: id,
                     source,
                 } if id == request_id => {
-                    validate_source(&source)?;
+                    validate_source(&source).map_err(ScanError::Connector)?;
                     if sources.len() == MAX_SOURCES || !keys.insert(source.key.clone()) {
-                        return Err(protocol_error());
+                        return Err(ScanError::Connector(protocol_error()));
                     }
                     sources.push(source);
                 }
@@ -205,8 +232,8 @@ impl Process {
                 Event::Failed {
                     request_id: Some(id),
                     reason,
-                } if id == request_id => return Err(failed(reason)),
-                _ => return Err(protocol_error()),
+                } if id == request_id => return Err(ScanError::Discovery(failed(reason))),
+                _ => return Err(ScanError::Connector(protocol_error())),
             }
         }
     }
@@ -346,17 +373,11 @@ impl Process {
     }
 
     async fn receive(&mut self) -> Result<Event, AppError> {
-        timeout(STALL, async {
-            let mut prefix = [0; 4];
-            self.output.read_exact(&mut prefix).await?;
-            let length = connector::payload_length(prefix)?;
-            self.buffer.resize(length, 0);
-            self.output.read_exact(&mut self.buffer).await?;
-            connector::decode_payload(&self.buffer)
-        })
-        .await
-        .map_err(|_| stalled())?
-        .map_err(|_| protocol_error())
+        let output = self.output.as_mut().ok_or_else(protocol_error)?;
+        timeout(STALL, output.receive(&mut self.buffer))
+            .await
+            .map_err(|_| stalled())?
+            .map_err(|_| protocol_error())
     }
 }
 
