@@ -42,13 +42,14 @@ async fn native_postgres_pipe_takes_over_sdk_snapshot_and_append_sources_in_plac
     )
     .unwrap();
     write_package(&package);
-    frames(&package, &[("unrelated", SNAPSHOT, false)]);
+    frames(&package, "pipe-1", &[("unrelated", SNAPSHOT, false)]);
     assert!(fixture.index().await.is_err());
     fixture.assert_retained(&prior, &prior_keys).await;
 
     let updated = SNAPSHOT.replace("Hello", "Pipe took over");
     frames(
         &package,
+        "pipe-1",
         &[("shared", &updated, false), ("append", LOG, true)],
     );
     assert_eq!(fixture.index().await.unwrap().uploaded_sources, 2);
@@ -97,6 +98,95 @@ async fn native_postgres_pipe_takes_over_sdk_snapshot_and_append_sources_in_plac
     fixture.cleanup().await;
 }
 
+#[cfg(target_os = "linux")]
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL and Qdrant via MASH_TEST_* endpoints"]
+async fn native_postgres_killed_pipe_reader_retains_its_checkpoint_while_another_reader_commits() {
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path().join("inbox");
+    let package = dir.path().join("package");
+    fs::create_dir(&root).unwrap();
+    fs::create_dir(&package).unwrap();
+    let fixture = Fixture::new(dir.path(), Provider::Custom, &root).await;
+    let config = fixture.paths.config.as_ref().unwrap();
+    let original = fs::read_to_string(config).unwrap();
+    fs::write(
+        config,
+        format!("{original}\n[connectors.reference]\npackage={package:?}\nroots=[{root:?}]\n"),
+    )
+    .unwrap();
+    write_package(&package);
+    frames(&package, "initial", &[("shared", SNAPSHOT, false)]);
+    assert_eq!(fixture.index().await.unwrap().uploaded_sources, 1);
+    let checkpoints = fixture.checkpoints();
+    assert_eq!(checkpoints.len(), 1);
+    let (source, checkpoint) = checkpoints.first_key_value().unwrap();
+
+    write(&root, "other", "snapshot.json", SNAPSHOT);
+    let updated = SNAPSHOT.replace("Hello", "Recovered pipe message");
+    frames(&package, "updated", &[("shared", &updated, false)]);
+    interrupt_reader_before_finish(&package);
+    let interrupted = fixture.index().await.unwrap();
+    assert_eq!(interrupted.uploaded_sources, 1);
+    assert_eq!(interrupted.connector_failures.len(), 1);
+    assert_eq!(interrupted.connector_failures[0].connector, "reference");
+    assert_eq!(&fixture.checkpoints()[source], checkpoint);
+    assert_eq!(
+        search(&fixture, "Hello", "reference").await.lexical.len(),
+        1
+    );
+    assert_eq!(search(&fixture, "Hello", "other").await.lexical.len(), 1);
+
+    write_package(&package);
+    let resumed = fixture.index().await.unwrap();
+    assert_eq!(
+        (resumed.uploaded_sources, resumed.unchanged_sources),
+        (1, 1)
+    );
+    assert!(resumed.connector_failures.is_empty());
+    assert_ne!(&fixture.checkpoints()[source], checkpoint);
+    assert_eq!(
+        search(&fixture, "Recovered pipe message", "reference")
+            .await
+            .lexical
+            .len(),
+        1
+    );
+    assert!(
+        search(&fixture, "Hello", "reference")
+            .await
+            .lexical
+            .is_empty()
+    );
+    fixture.cleanup().await;
+}
+
+#[cfg(target_os = "linux")]
+fn interrupt_reader_before_finish(package: &Path) {
+    // Reply in protocol order and wait until the host requests the snapshot.
+    // Leave out ReadFinished so the new messages cannot be committed.
+    let script = r#"#!/usr/bin/python3
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+
+def frame(stream):
+    header = stream.read(4)
+    return header + stream.read(int.from_bytes(header, 'little'))
+
+with Path(__file__).with_name('frames').open('rb') as replies:
+    for kind, count in [('hello', 1), ('configure', 1), ('scan', 2), ('read', 2)]:
+        assert json.loads(frame(sys.stdin.buffer)[4:])['type'] == kind
+        for _ in range(count):
+            sys.stdout.buffer.write(frame(replies))
+        sys.stdout.buffer.flush()
+    os.kill(os.getpid(), signal.SIGKILL)
+"#;
+    fs::write(package.join("reader"), script).unwrap();
+}
+
 fn assert_legacy_checkpoint(checkpoints: &std::collections::BTreeMap<String, Stamp>, path: &Path) {
     let history = mash_ingest::HistorySource::file(path);
     let source = mash_ingest::ingestion::Source::from_native(Provider::Custom, &history.identity);
@@ -127,7 +217,7 @@ fn write_package(package: &Path) {
     .unwrap();
 }
 
-fn frames(package: &Path, chats: &[(&str, &str, bool)]) {
+fn frames(package: &Path, revision: &str, chats: &[(&str, &str, bool)]) {
     let mut pipe = fs::File::create(package.join("frames")).unwrap();
     let mut buffer = Vec::new();
     let mut send = |event| connector::send(&mut pipe, &mut buffer, &event).unwrap();
@@ -144,7 +234,7 @@ fn frames(package: &Path, chats: &[(&str, &str, bool)]) {
         .iter()
         .map(|(key, _, _)| Source {
             key: (*key).into(),
-            revision: "pipe-1".into(),
+            revision: revision.into(),
             size_bytes: None,
             activity_ns: None,
         })
