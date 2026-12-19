@@ -165,7 +165,7 @@ async fn native_postgres_killed_pipe_reader_retains_its_checkpoint_while_another
 fn interrupt_reader_before_finish(package: &Path) {
     // Reply in protocol order and wait until the host requests the snapshot.
     // Leave out ReadFinished so the new messages cannot be committed.
-    let script = r#"#!/usr/bin/python3
+    let script = r"#!/usr/bin/python3
 import json
 import os
 from pathlib import Path
@@ -183,7 +183,7 @@ with Path(__file__).with_name('frames').open('rb') as replies:
             sys.stdout.buffer.write(frame(replies))
         sys.stdout.buffer.flush()
     os.kill(os.getpid(), signal.SIGKILL)
-"#;
+";
     fs::write(package.join("reader"), script).unwrap();
 }
 
