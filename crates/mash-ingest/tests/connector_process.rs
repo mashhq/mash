@@ -8,6 +8,8 @@ use std::{
 
 #[path = "connector_process/cache.rs"]
 mod cache;
+#[path = "connector_process/inbox.rs"]
+mod inbox;
 
 #[test]
 fn the_reader_signals_a_change_in_its_configured_history() {

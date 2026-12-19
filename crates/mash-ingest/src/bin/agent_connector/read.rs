@@ -131,8 +131,25 @@ fn parse<'a>(
             return Err(Failure::SourceChanged);
         }
     }
-    let parsed = parse_history(history, &mut stamp, provider, &accepted.key, cache)
-        .map_err(|error| read_failure(&error))?;
+    let parsed = match parse_history(history, &mut stamp, provider, &accepted.key, cache) {
+        Ok(parsed) => parsed,
+        Err(error)
+            if provider == Provider::Custom && error.error.kind == mash_model::ErrorKind::Usage =>
+        {
+            stamp
+                .verify(&history.identity)
+                .map_err(|error| read_failure(&error))?;
+            ParsedFile {
+                chat: None,
+                malformed_records: 0,
+                first_record_issue: Some(mash_model::diagnostics::RecordIssue::unsupported(
+                    provider,
+                    &history.identity.path,
+                )),
+            }
+        }
+        Err(error) => return Err(read_failure(&error)),
+    };
     if provider == Provider::Codex
         && let Some(session) = history.identity.session.as_deref()
     {

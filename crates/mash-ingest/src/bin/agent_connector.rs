@@ -7,7 +7,8 @@ use mash_ingest::{
 };
 use mash_model::provider::Provider;
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet},
+    ffi::OsString,
     io::{self, BufWriter, Read, Write},
     path::PathBuf,
     process::ExitCode,
@@ -22,28 +23,69 @@ mod read;
 mod watch;
 
 fn main() -> ExitCode {
-    let mut args = std::env::args_os().skip(1);
-    let (Some(name), None) = (args.next(), args.next()) else {
-        eprintln!("expected one agent reader name");
+    let Some(reader) = Reader::from_args(std::env::args_os().skip(1)) else {
+        eprintln!("invalid history reader arguments");
         return ExitCode::FAILURE;
     };
-    let Some(provider) = Provider::ALL
-        .iter()
-        .copied()
-        .find(|provider| *provider != Provider::Custom && name == provider.as_str())
-    else {
-        eprintln!("unknown agent reader");
-        return ExitCode::FAILURE;
-    };
-    if let Err(error) = serve(provider, io::stdin().lock(), BufWriter::new(io::stdout())) {
+    if let Err(error) = serve(&reader, io::stdin().lock(), BufWriter::new(io::stdout())) {
         eprintln!("history connector stopped: {error}");
         return ExitCode::FAILURE;
     }
     ExitCode::SUCCESS
 }
 
-fn serve(
+struct Reader {
     provider: Provider,
+    retired_exporters: BTreeSet<String>,
+}
+
+impl Reader {
+    fn from_args(mut args: impl Iterator<Item = OsString>) -> Option<Self> {
+        let name = args.next()?;
+        if name == "legacy-inbox" {
+            let mut retired_exporters = BTreeSet::new();
+            for name in args {
+                let name = name.into_string().ok()?;
+                if !mash_model::provider::valid_exporter(&name)
+                    || retired_exporters.len() == mash_ingest::inbox::format::MAX_EXPORTERS
+                    || !retired_exporters.insert(name)
+                {
+                    return None;
+                }
+            }
+            return Some(Self {
+                provider: Provider::Custom,
+                retired_exporters,
+            });
+        }
+        let provider = Provider::ALL
+            .iter()
+            .copied()
+            .find(|provider| *provider != Provider::Custom && name == provider.as_str())?;
+        args.next().is_none().then_some(Self {
+            provider,
+            retired_exporters: BTreeSet::new(),
+        })
+    }
+
+    fn discover(
+        &self,
+        roots: &[PathBuf],
+        authoritative: bool,
+    ) -> Result<discovery::Discovery, mash_model::AppError> {
+        if self.provider == Provider::Custom {
+            return mash_ingest::inbox::discover_except(
+                roots,
+                authoritative,
+                &self.retired_exporters,
+            );
+        }
+        discovery::discover_history_files(self.provider, roots, authoritative)
+    }
+}
+
+fn serve(
+    reader: &Reader,
     mut input: impl Read,
     output: impl Write + Send + 'static,
 ) -> io::Result<()> {
@@ -67,19 +109,20 @@ fn serve(
         version: connector::VERSION,
         watch: true,
         read_batch: true,
-        parse_cache: cache::Cache::supported(provider),
+        parse_cache: cache::Cache::supported(reader.provider),
         watch_push: true,
         read_current: true,
     })?;
     reply.flush()?;
-    serve_requests(provider, input, reply)
+    serve_requests(reader, input, reply)
 }
 
 fn serve_requests(
-    provider: Provider,
+    reader: &Reader,
     mut input: impl Read,
     mut reply: Reply<impl Write + Send + 'static>,
 ) -> io::Result<()> {
+    let provider = reader.provider;
     let mut roots = None;
     let mut sources = BTreeMap::new();
     let mut watcher = None;
@@ -115,7 +158,7 @@ fn serve_requests(
                     let reach =
                         sessions.map_or_else(discovery::Reach::default, discovery::Reach::Sessions);
                     sources = scan(
-                        provider,
+                        reader,
                         configured,
                         *authoritative,
                         &reach,
@@ -270,14 +313,15 @@ fn start_push(
 }
 
 fn scan(
-    provider: Provider,
+    reader: &Reader,
     roots: &[PathBuf],
     authoritative: bool,
     reach: &discovery::Reach,
     request_id: u64,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<BTreeMap<String, HistorySource>> {
-    let discovery = match discovery::discover_history_files(provider, roots, authoritative) {
+    let provider = reader.provider;
+    let discovery = match reader.discover(roots, authoritative) {
         Ok(discovery) => discovery,
         Err(error) => {
             let reason = match error.error.kind {

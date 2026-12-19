@@ -17,7 +17,10 @@ pub(super) struct Cache {
 
 impl Cache {
     pub(super) const fn supported(provider: Provider) -> bool {
-        matches!(provider, Provider::ClaudeCode | Provider::Codex)
+        matches!(
+            provider,
+            Provider::ClaudeCode | Provider::Codex | Provider::Custom
+        )
     }
 
     pub(super) fn open(root: &Path, provider: Provider) -> Option<Self> {

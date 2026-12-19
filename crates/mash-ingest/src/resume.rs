@@ -157,7 +157,7 @@ pub fn parse(
     kept: &Kept,
 ) -> Result<(ParsedFile, Read), AppError> {
     if provider == Provider::Custom {
-        return crate::inbox::resume::parse(path, stamp, kept);
+        return crate::inbox::resume::parse(path, stamp, kept, mash_model::build::revision());
     }
     parse_native(path, provider, stamp, kept, mash_model::build::revision())
 }
@@ -255,7 +255,7 @@ pub fn parse_with_retries_for_build(
 ) -> Result<ParsedFile, AppError> {
     retry(source, stamp, |path, stamp| {
         if provider == Provider::Custom {
-            return crate::inbox::resume::parse(path, stamp, kept).map(|(parsed, _)| parsed);
+            return crate::inbox::resume::parse(path, stamp, kept, build).map(|(parsed, _)| parsed);
         }
         parse_native(path, provider, stamp, kept, build).map(|(parsed, _)| parsed)
     })

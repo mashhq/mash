@@ -34,7 +34,8 @@ pub fn parse_with_retries(
     kept: Option<&crate::resume::Kept>,
 ) -> Result<crate::ParsedFile, crate::AppError> {
     crate::resume::retry(source, stamp, |path, stamp| match kept {
-        Some(kept) => resume::parse(path, stamp, kept).map(|(parsed, _)| parsed),
+        Some(kept) => resume::parse(path, stamp, kept, mash_model::build::revision())
+            .map(|(parsed, _)| parsed),
         None => parse(path),
     })
 }
