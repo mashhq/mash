@@ -35,6 +35,20 @@ For example, `iostat -dx -y -t 1 60` excludes the misleading since-boot first re
 `pidstat -dru -p PID 1 60` measures a selected process. Identify the backing device
 and include the API and Qdrant separately. Container CPU/memory limits matter.
 
+**Inspect sleeping and runnable threads during the slow phase.** On Linux, take
+several wait-channel snapshots and collect per-thread CPU and context-switch
+rates for the affected process. Replace `PID` with the benchmark or server PID.
+
+```bash
+ps -L -p PID -o pid,tid,stat,pcpu,wchan:30,comm
+pidstat -t -u -w -p PID 1 5
+```
+
+Save timestamps so you can line the samples up with `MASH_TRACE=1` spans. A
+`futex_wait_queue` sample can be a normally parked worker. An `epoll` wait shows
+the thread waiting for events. Use Tokio Console to identify the async task and
+resource involved in a sustained wait.
+
 **BCC/eBPF for attribution.** Use `biolatency-bpfcc` for device latency histograms,
 `biosnoop-bpfcc` for individual requests and queue latency, and `biotop-bpfcc` for
 I/O attribution. Check each installed tool's help and supported kernel probes.
@@ -77,9 +91,11 @@ the same before claiming smooth caller behavior.
 
 **tokio-console when application waits remain unexplained.** Use it to investigate
 task scheduling, semaphore or lock waits after phase/counter evidence narrows the
-problem. Check required build instrumentation and measure its overhead separately;
-do not compare an instrumented debug build with an optimized baseline as though
-only the proposed code change differed.
+problem. In the Tasks view, compare time spent running, waiting to be scheduled,
+and idle. Use the Resources view to inspect instrumented locks, channels and
+semaphores, then correlate with the request and phase spans to find the wait on
+the critical path. Use matched builds for throughput comparisons and measure
+console overhead separately.
 
 Mash provides an optional `console` Cargo feature. Build a separate profiling
 binary with Tokio instrumentation, then opt in for the process being inspected:
