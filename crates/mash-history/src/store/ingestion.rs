@@ -91,8 +91,13 @@ impl Store {
         if self.views_interruption {
             return Err(AppError::internal("injected views certification failure"));
         }
-        let fingerprints = self.history.fingerprints(identity).await?;
-        let revision = self.head_revision(identity).await?;
+        let (fingerprints, revision) = async {
+            let fingerprints = self.history.fingerprints(identity).await?;
+            let revision = self.head_revision(identity).await?;
+            Ok::<_, AppError>((fingerprints, revision))
+        }
+        .instrument(tracing::info_span!("refresh_search_fingerprints"))
+        .await?;
         let mut views = self
             .compatible_views(identity)
             .await?
@@ -122,6 +127,7 @@ impl Store {
         for id in dirty {
             let chats = self
                 .read_chat_window(identity, std::slice::from_ref(&id))
+                .instrument(tracing::info_span!("refresh_search_read_chats", chats = 1))
                 .await?;
             let retained = chats[0]
                 .1
@@ -129,8 +135,17 @@ impl Store {
                 .filter(|message| !message.projection.is_empty())
                 .map(|message| message.id.clone())
                 .collect();
-            let results = writer.write_chats(&chats).await?;
-            self.views.retain_documents(identity, &id, retained).await?;
+            let results = writer
+                .write_chats(&chats)
+                .instrument(tracing::info_span!(
+                    "refresh_search_materialize_chats",
+                    chats = 1
+                ))
+                .await?;
+            self.views
+                .retain_documents(identity, &id, retained)
+                .instrument(tracing::info_span!("refresh_search_retain_documents"))
+                .await?;
             let build = results
                 .iter()
                 .find(|(chat, _)| chat == &id)
@@ -145,7 +160,10 @@ impl Store {
                 },
             );
         }
-        writer.finish().await?;
+        writer
+            .finish()
+            .instrument(tracing::info_span!("refresh_search_finish_documents"))
+            .await?;
         #[cfg(any(test, feature = "test-support"))]
         if self
             .views_partial_interruption
@@ -156,6 +174,8 @@ impl Store {
             ));
         }
         views.input = Some(revision);
-        self.certify(identity, views, &Progress::default()).await
+        self.certify(identity, views, &Progress::default())
+            .instrument(tracing::info_span!("refresh_search_certify"))
+            .await
     }
 }
