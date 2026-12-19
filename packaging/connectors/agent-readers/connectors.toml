@@ -4,31 +4,62 @@ protocol = 1
 id = "claude-code"
 executable = "mash-agent-connector"
 arguments = ["claude-code"]
+history_roots = [
+    { base = "environment", variable = "CLAUDE_CONFIG_DIR", path = "projects" },
+    { base = "home", path = ".claude/projects" },
+    { base = "config", path = "claude/projects" },
+]
 
 [[connectors]]
 id = "codex"
 executable = "mash-agent-connector"
 arguments = ["codex"]
+history_roots = [
+    { base = "environment", variable = "CODEX_HOME", path = "sessions" },
+    { base = "environment", variable = "CODEX_HOME", path = "thread_history_1.sqlite" },
+    { base = "home", path = ".codex/sessions" },
+    { base = "home", path = ".codex/thread_history_1.sqlite" },
+    { base = "data", path = "codex/sessions" },
+    { base = "data", path = "codex/thread_history_1.sqlite" },
+]
 
 [[connectors]]
 id = "opencode"
 executable = "mash-agent-connector"
 arguments = ["opencode"]
+history_roots = [{ base = "data", path = "opencode/opencode.db" }]
 
 [[connectors]]
 id = "copilot"
 executable = "mash-agent-connector"
 arguments = ["copilot"]
+history_roots = [
+    { base = "home", path = ".copilot/session-state" },
+    { base = "editor-data", path = "Code/User/workspaceStorage" },
+    { base = "editor-data", path = "Code/User/globalStorage" },
+]
 
 [[connectors]]
 id = "cursor"
 executable = "mash-agent-connector"
 arguments = ["cursor"]
+history_roots = [
+    { base = "environment", variable = "CURSOR_CONFIG_DIR", path = "chats" },
+    { base = "config", path = "cursor/chats" },
+    { base = "home", path = ".cursor/chats" },
+    { base = "editor-data", path = "Cursor/User/workspaceStorage" },
+    { base = "editor-data", path = "Cursor/User/globalStorage" },
+]
 
 [[connectors]]
 id = "antigravity"
 executable = "mash-agent-connector"
 arguments = ["antigravity"]
+history_roots = [
+    { base = "home", path = ".gemini/antigravity/conversations" },
+    { base = "home", path = ".gemini/antigravity-ide/conversations" },
+]
 
 [legacy_inbox]
 executable = "mash-agent-connector"
+history_roots = [{ base = "home", path = ".mash/inbox" }]

@@ -4,11 +4,11 @@ use std::fmt::Write as _;
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use directories::BaseDirs;
-
 use super::document::parse_document;
 use crate::AppError;
-use crate::provider::{Provider, ProviderRoots};
+#[cfg(test)]
+use crate::provider::Provider;
+use crate::provider::ProviderRoots;
 
 #[derive(Debug, Clone)]
 pub struct Choices {
@@ -36,108 +36,7 @@ pub fn connect(text: &str, shared: super::SharedConfig) -> Result<String, AppErr
 
 /// Default history locations that exist on this machine, per provider.
 pub fn detect() -> Result<ProviderRoots, AppError> {
-    let directories = BaseDirs::new()
-        .ok_or_else(|| AppError::configuration("platform home directory is unavailable"))?;
-    let home = directories.home_dir();
-    if !home.is_absolute() {
-        return Err(AppError::configuration(
-            "platform home directory is not absolute",
-        ));
-    }
-    Ok(detect_in(home, |name| {
-        std::env::var_os(name).map(PathBuf::from)
-    }))
-}
-
-/// Default history locations under `home` that exist, reading absolute
-/// location overrides through `environment`.
-fn detect_in(home: &Path, environment: impl Fn(&str) -> Option<PathBuf>) -> ProviderRoots {
-    let variable = |name: &str| environment(name).filter(|path| path.is_absolute());
-    let config_home = variable("XDG_CONFIG_HOME").unwrap_or_else(|| home.join(".config"));
-    let data_home = variable("XDG_DATA_HOME").unwrap_or_else(|| home.join(".local/share"));
-    // VS Code-family editors keep per-user state here.
-    let roaming = variable("APPDATA").unwrap_or_else(|| home.join("AppData/Roaming"));
-    let editor = |application: &str| {
-        if cfg!(target_os = "macos") {
-            home.join("Library/Application Support")
-                .join(application)
-                .join("User")
-        } else if cfg!(windows) {
-            roaming.join(application).join("User")
-        } else {
-            config_home.join(application).join("User")
-        }
-    };
-    let candidates = [
-        (Provider::Custom, vec![Some(home.join(".mash/inbox"))]),
-        (
-            Provider::ClaudeCode,
-            vec![
-                variable("CLAUDE_CONFIG_DIR").map(|dir| dir.join("projects")),
-                Some(home.join(".claude/projects")),
-                Some(config_home.join("claude/projects")),
-            ],
-        ),
-        (
-            Provider::Codex,
-            vec![
-                variable("CODEX_HOME").map(|dir| dir.join("sessions")),
-                variable("CODEX_HOME").map(|dir| dir.join("thread_history_1.sqlite")),
-                Some(home.join(".codex/sessions")),
-                Some(home.join(".codex/thread_history_1.sqlite")),
-                Some(data_home.join("codex/sessions")),
-                Some(data_home.join("codex/thread_history_1.sqlite")),
-            ],
-        ),
-        (
-            Provider::Opencode,
-            vec![Some(data_home.join("opencode/opencode.db"))],
-        ),
-        (
-            Provider::Copilot,
-            vec![
-                Some(home.join(".copilot/session-state")),
-                Some(editor("Code").join("workspaceStorage")),
-                Some(editor("Code").join("globalStorage")),
-            ],
-        ),
-        (
-            Provider::Cursor,
-            vec![
-                variable("CURSOR_CONFIG_DIR").map(|dir| dir.join("chats")),
-                Some(config_home.join("cursor/chats")),
-                Some(home.join(".cursor/chats")),
-                Some(editor("Cursor").join("workspaceStorage")),
-                Some(editor("Cursor").join("globalStorage")),
-            ],
-        ),
-        (
-            Provider::Antigravity,
-            // The Antigravity app keeps conversations here; IDE 2.5 used the
-            // second location.
-            vec![
-                Some(home.join(".gemini/antigravity/conversations")),
-                Some(home.join(".gemini/antigravity-ide/conversations")),
-            ],
-        ),
-    ];
-    let mut found = ProviderRoots::new();
-    for (provider, paths) in candidates {
-        let mut roots: Vec<PathBuf> = Vec::new();
-        for path in paths.into_iter().flatten() {
-            // Rebuilt from its parts so every separator is the platform's own:
-            // the names above are written with "/" and joined to a Windows home
-            // would otherwise read `C:\Users\me\.claude/projects`.
-            let path: PathBuf = path.components().collect();
-            if path.exists() && !roots.contains(&path) {
-                roots.push(path);
-            }
-        }
-        if !roots.is_empty() {
-            found.insert(provider, roots);
-        }
-    }
-    found
+    super::connector_package::detect()
 }
 
 /// A configuration for `providers`; without installed models, lexical-only
@@ -349,24 +248,5 @@ mod tests {
         choices.since_days = Some(90);
         choices.providers.clear();
         assert!(configure(&original, &choices).is_err());
-    }
-
-    #[test]
-    fn init_detects_both_antigravity_conversation_locations() {
-        let home = tempfile::tempdir().unwrap();
-        let none = |_: &str| None;
-        assert!(!detect_in(home.path(), none).contains_key(&Provider::Antigravity));
-        let app = home.path().join(".gemini/antigravity/conversations");
-        std::fs::create_dir_all(&app).unwrap();
-        assert_eq!(
-            detect_in(home.path(), none)[&Provider::Antigravity],
-            vec![app.clone()]
-        );
-        let ide = home.path().join(".gemini/antigravity-ide/conversations");
-        std::fs::create_dir_all(&ide).unwrap();
-        assert_eq!(
-            detect_in(home.path(), none)[&Provider::Antigravity],
-            vec![app, ide]
-        );
     }
 }

@@ -2,47 +2,20 @@
 
 use super::Process;
 use crate::AppError;
-use crate::config::{ConfiguredConnector, SignedConnector};
-use mash_ingest::connector;
+use crate::config::{
+    ConfiguredConnector, SignedConnector,
+    connector_package::{self, Declaration, Package},
+};
 use mash_model::platform::connector::{Mounts, Sandbox};
-use serde::Deserialize;
 use std::{
     collections::BTreeSet,
     ffi::OsString,
-    fs,
-    io::Read,
-    path::{Component, Path, PathBuf},
+    path::{Path, PathBuf},
     time::SystemTime,
 };
 
 mod catalog;
 pub use catalog::{Catalog, bundled};
-
-const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
-const MAX_CONNECTORS_PER_PACKAGE: usize = 32;
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Package {
-    protocol: u16,
-    connectors: Vec<Declaration>,
-    legacy_inbox: Option<InboxReader>,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct InboxReader {
-    executable: PathBuf,
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Declaration {
-    id: String,
-    executable: PathBuf,
-    #[serde(default)]
-    arguments: Vec<String>,
-}
 
 /// A package member resolved to its installed executable. This does not
 /// install a package or infer permissions to read any source roots.
@@ -138,53 +111,12 @@ pub fn resolve(id: &str, settings: &ConfiguredConnector) -> Result<Connector, Ap
 }
 
 pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
-    let (directory, manifest) = read_package(package)?;
+    let (directory, manifest) = connector_package::read(package)?;
     declarations(&directory, manifest)
 }
 
-fn read_package(package: &Path) -> Result<(PathBuf, Package), AppError> {
-    let package = package.canonicalize().map_err(AppError::io)?;
-    let file = package
-        .join("connectors.toml")
-        .canonicalize()
-        .map_err(AppError::io)?;
-    if !file.starts_with(&package) || !file.is_file() {
-        return Err(AppError::configuration(
-            "connector manifest must be inside its installed package",
-        ));
-    }
-    let mut contents = String::new();
-    fs::File::open(file)
-        .map_err(AppError::io)?
-        .take(MAX_MANIFEST_BYTES + 1)
-        .read_to_string(&mut contents)
-        .map_err(AppError::io)?;
-    if contents.len() as u64 > MAX_MANIFEST_BYTES {
-        return Err(AppError::configuration(
-            "connector manifest exceeds its size limit",
-        ));
-    }
-    Ok((package, decode(&contents)?))
-}
-
 fn parse(package: &Path, contents: &str) -> Result<Vec<Connector>, AppError> {
-    declarations(package, decode(contents)?)
-}
-
-fn decode(contents: &str) -> Result<Package, AppError> {
-    let manifest: Package = toml::from_str(contents)
-        .map_err(|_| AppError::configuration("invalid connector manifest"))?;
-    if manifest.protocol != connector::VERSION {
-        return Err(AppError::configuration(
-            "connector protocol version does not match Mash",
-        ));
-    }
-    if !(1..=MAX_CONNECTORS_PER_PACKAGE).contains(&manifest.connectors.len()) {
-        return Err(AppError::configuration(
-            "invalid connector count in package",
-        ));
-    }
-    Ok(manifest)
+    declarations(package, connector_package::decode(contents)?)
 }
 
 fn declarations(package: &Path, manifest: Package) -> Result<Vec<Connector>, AppError> {
@@ -206,18 +138,28 @@ fn declarations(package: &Path, manifest: Package) -> Result<Vec<Connector>, App
 }
 
 fn resolve_declaration(package: &Path, declaration: Declaration) -> Result<Connector, AppError> {
-    let (executable, metadata) = resolve_executable(package, &declaration.executable)?;
+    resolve_reader(
+        package,
+        declaration.id,
+        &declaration.executable,
+        declaration.arguments,
+    )
+}
+
+fn resolve_reader(
+    package: &Path,
+    id: String,
+    path: &Path,
+    arguments: Vec<String>,
+) -> Result<Connector, AppError> {
+    let (executable, metadata) = connector_package::resolve_executable(package, path)?;
     Ok(Connector {
         signed: None,
         retired_exporters: None,
         sandbox: None,
-        id: declaration.id,
+        id,
         executable,
-        arguments: declaration
-            .arguments
-            .into_iter()
-            .map(OsString::from)
-            .collect(),
+        arguments: arguments.into_iter().map(OsString::from).collect(),
         executable_revision: ExecutableRevision {
             length: metadata.len(),
             modified: metadata.modified().ok(),
@@ -226,39 +168,10 @@ fn resolve_declaration(package: &Path, declaration: Declaration) -> Result<Conne
     })
 }
 
-fn resolve_executable(package: &Path, path: &Path) -> Result<(PathBuf, fs::Metadata), AppError> {
-    if path.as_os_str().is_empty()
-        || path
-            .components()
-            .any(|part| !matches!(part, Component::Normal(_)))
-    {
-        return Err(AppError::configuration(
-            "connector executable must be relative to its package",
-        ));
-    }
-    let executable = package.join(path);
-    #[cfg(windows)]
-    let executable = if executable.extension().is_none() {
-        executable.with_extension("exe")
-    } else {
-        executable
-    };
-    let executable = executable.canonicalize().map_err(AppError::io)?;
-    let metadata = executable
-        .starts_with(package)
-        .then(|| executable.metadata())
-        .transpose()
-        .map_err(AppError::io)?
-        .filter(mash_model::platform::is_executable)
-        .ok_or_else(|| {
-            AppError::configuration("connector executable is outside its package or cannot be run")
-        })?;
-    Ok((executable, metadata))
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::fs;
 
     #[test]
     fn bundled_readers_use_the_same_manifest_as_other_packages() {

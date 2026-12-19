@@ -95,6 +95,13 @@ Mash loads the declarations it can read and reports a missing or invalid reader
 by ID in status and indexing. Duplicate declarations leave that ID unavailable.
 Other readers in the same or neighboring packages can still index and watch.
 
+Release manifests declare the default history locations offered during setup
+and in Settings. Each location is relative to the user's home, configuration,
+data, editor data, or an absolute path from a named environment variable.
+Setup offers existing locations for available readers. Saved source roots
+still come from the node configuration, and separately installed connectors
+read the roots the operator approved.
+
 The Python `mash.exporter` package provides a process entry point for custom
 readers. It keeps the chat and message models and their identity rules, and
 uses the same pipe protocol as other connectors.

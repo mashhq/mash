@@ -1,12 +1,9 @@
 //! Discover packages installed beside the host executable.
-use super::{AppError, Connector, Declaration, Package, read_package, resolve_declaration};
+use super::{AppError, Connector, Package, connector_package, resolve_declaration, resolve_reader};
 use std::{
     collections::{BTreeMap, BTreeSet, btree_map::Entry},
-    fs,
     path::{Path, PathBuf},
 };
-
-const MAX_PACKAGES: usize = 128;
 
 #[derive(Default)]
 pub struct Catalog {
@@ -72,13 +69,11 @@ impl Catalog {
             self.inbox = Some(if self.inbox.is_some() {
                 Err("more than one legacy inbox reader is installed".into())
             } else {
-                resolve_declaration(
+                resolve_reader(
                     directory,
-                    Declaration {
-                        id: crate::provider::Provider::Custom.as_str().into(),
-                        executable: inbox.executable,
-                        arguments: vec!["legacy-inbox".into()],
-                    },
+                    crate::provider::Provider::Custom.as_str().into(),
+                    &inbox.executable,
+                    vec!["legacy-inbox".into()],
                 )
                 .map_err(|error| error.error.message)
             });
@@ -99,14 +94,7 @@ impl Catalog {
 
 /// Packages installed alongside Mash are part of its verified distribution.
 pub fn bundled() -> Catalog {
-    match std::env::current_exe()
-        .map_err(AppError::io)
-        .and_then(|exe| {
-            installed(
-                exe.parent()
-                    .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?,
-            )
-        }) {
+    match connector_package::installed().map(catalog) {
         Ok(catalog) => catalog,
         Err(error) => Catalog {
             unavailable: Some(error.error.message),
@@ -115,71 +103,15 @@ pub fn bundled() -> Catalog {
     }
 }
 
+#[cfg(test)]
 pub(super) fn installed(bin: &Path) -> Result<Catalog, AppError> {
+    connector_package::installed_at(bin).map(catalog)
+}
+
+fn catalog(packages: Vec<(PathBuf, Package)>) -> Catalog {
     let mut catalog = Catalog::default();
-    let Some(directory) = installed_directory(bin)? else {
-        return Ok(catalog);
-    };
-    for (number, package) in directory.enumerate() {
-        if number == MAX_PACKAGES {
-            return Err(AppError::configuration("too many connector packages"));
-        }
-        match package_directory(package) {
-            Ok(Some(path)) => match read_package(&path) {
-                Ok((directory, package)) => catalog.add_package(&directory, package),
-                Err(error) => {
-                    tracing::warn!(package = %path.display(), reason = %error.error.message, "cannot read installed connector package");
-                }
-            },
-            Ok(None) => {}
-            Err(error) => tracing::warn!(%error, "cannot inspect installed connector package"),
-        }
+    for (directory, package) in packages {
+        catalog.add_package(&directory, package);
     }
-    Ok(catalog)
-}
-
-fn package_directory(entry: std::io::Result<fs::DirEntry>) -> std::io::Result<Option<PathBuf>> {
-    let entry = entry?;
-    Ok(entry.file_type()?.is_dir().then(|| entry.path()))
-}
-
-fn installed_directory(bin: &Path) -> Result<Option<fs::ReadDir>, AppError> {
-    let mut roots = vec![bin.join("connectors")];
-    #[cfg(any(test, feature = "test-support"))]
-    if let Some(profile) = test_profile(bin) {
-        roots.push(profile.join("connectors"));
-    }
-    if let Some(prefix) = bin.parent() {
-        if cfg!(target_os = "linux") && bin.ends_with("bin") {
-            roots.push(prefix.join("lib/mash/connectors"));
-            // Tauri uses the desktop product name for its AppImage resources.
-            roots.push(prefix.join("lib/Mash/connectors"));
-        }
-        if cfg!(target_os = "macos") && bin.ends_with("MacOS") {
-            roots.push(prefix.join("Resources/connectors"));
-        }
-    }
-    for root in roots {
-        match fs::read_dir(root) {
-            Ok(directory) => return Ok(Some(directory)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(AppError::io(error)),
-        }
-    }
-    Ok(None)
-}
-
-#[cfg(any(test, feature = "test-support"))]
-fn test_profile(bin: &Path) -> Option<&Path> {
-    if bin.ends_with("deps") {
-        return bin.parent();
-    }
-    // Cargo's per-unit build directory places the test executable under
-    // PROFILE/build/PACKAGE/FINGERPRINT/out.
-    let build = bin.ancestors().nth(3)?;
-    if bin.ends_with("out") && build.ends_with("build") {
-        build.parent()
-    } else {
-        None
-    }
+    catalog
 }
