@@ -5,17 +5,14 @@ use mash_ingest::{
     NormalizedMessage,
     connector::{self, Chat, Event, Failure, InboxFile, PendingRead, ReadOutcome, Request, Source},
 };
-use mash_model::platform::connector::Mounts;
+use mash_model::platform::connector::{self as platform_process, Child, Mounts, Spawned};
 use std::{
     collections::{BTreeMap, BTreeSet},
     ffi::OsString,
     path::{Path, PathBuf},
     time::Duration,
 };
-use tokio::{
-    process::{Child, ChildStdin},
-    time::timeout,
-};
+use tokio::{process::ChildStdin, time::timeout};
 
 pub mod control;
 mod discovery;
@@ -99,13 +96,16 @@ impl Process {
                 "connector executable must be an absolute path",
             ));
         }
-        let mut child = mounts
+        let command = mounts
             .command(program, args)
-            .map_err(|error| AppError::configuration(error.to_string()))?
-            .spawn()
-            .map_err(|_| AppError::configuration("could not start the installed connector"))?;
-        let input = child.stdin.take().ok_or_else(protocol_error)?;
-        let output = child.stdout.take().ok_or_else(protocol_error)?;
+            .map_err(|error| AppError::configuration(error.to_string()))?;
+        let Spawned {
+            child,
+            input,
+            output,
+        } = platform_process::spawn(command).map_err(|error| {
+            AppError::configuration(format!("could not start the installed connector: {error}"))
+        })?;
         let mut process = Self {
             child,
             input,
