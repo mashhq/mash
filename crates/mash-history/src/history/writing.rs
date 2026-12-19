@@ -2,6 +2,7 @@ use super::{Head, HistoryStore, database, token};
 use crate::shared::protocol::{ChatRecord, MessageRecord};
 use crate::{AppError, shared::server::Identity};
 use sqlx::{PgConnection, types::Json};
+use tracing::Instrument as _;
 
 mod chat;
 #[cfg(test)]
@@ -149,12 +150,16 @@ async fn write_analytics_rows(
     identity: &Identity,
     chat: &str,
 ) -> Result<(), AppError> {
-    for statement in include_str!("writing_analytics.sql").split(";\n\n") {
+    for (index, statement) in include_str!("writing_analytics.sql")
+        .split(";\n\n")
+        .enumerate()
+    {
         sqlx::query(statement)
             .bind(&identity.group_id)
             .bind(&identity.node_id)
             .bind(chat)
             .execute(&mut *connection)
+            .instrument(tracing::info_span!("history_analytics_statement", index))
             .await
             .map_err(database)?;
     }

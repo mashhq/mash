@@ -110,6 +110,13 @@ async fn benchmark_cold_and_incremental_codex_index_many_chats() {
     benchmark(96, 125).await;
 }
 
+#[tokio::test]
+#[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
+async fn benchmark_cold_and_incremental_codex_index_single_chat() {
+    benchmark(1, 125).await;
+    benchmark(1, 500).await;
+}
+
 async fn benchmark(chat_count: u64, messages_per_chat: u64) {
     mash_search::observability::initialize();
     let directory = tempfile::tempdir().unwrap();
