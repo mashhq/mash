@@ -1,10 +1,13 @@
 //! Index history emitted by a shipped connector without reading its source in Mash.
 
-use super::{Checkpoint, Queue, Scan, Summary, capture, command, identity, observe, progress};
+use super::{
+    Checkpoint, ConnectorFailure, Queue, Scan, Summary, capture, command, identity, observe,
+    progress,
+};
 use crate::{
     AppError,
     config::SharedConfig,
-    connectors::{Process, manifest::Connector},
+    connectors::{Discovery, Process, manifest::Connector},
     provider::Provider,
     shared::client::ingestion::drain,
 };
@@ -43,15 +46,25 @@ pub(super) async fn run(
         provider,
         scan,
     } = pass;
-    let mut process = connector.start(roots, authoritative).await?;
     let exporter = (provider == Provider::Custom).then_some(connector.id.as_str());
     let sessions = match reach {
         Reach::Sessions(sessions) => Some(sessions.clone()),
         Reach::Everything | Reach::Recent => None,
     };
-    let mut discovered = process.scan(sessions.clone()).await?;
+    let (mut process, mut discovered) =
+        match discover(connector, roots, authoritative, sessions.clone(), exporter).await {
+            Ok(opened) => opened,
+            Err(error) => {
+                summary.incomplete_scans += 1;
+                record_failure(summary, connector, error);
+                return Ok(queue);
+            }
+        };
     if sessions.is_some() && discovered.sources.is_empty() {
-        process.stop().await?;
+        if let Err(error) = process.stop().await {
+            summary.incomplete_scans += 1;
+            record_failure(summary, connector, error);
+        }
         return Ok(queue);
     }
     discovered
@@ -71,7 +84,12 @@ pub(super) async fn run(
     )
     .await?;
     queue = drain(config, queue).await?;
-    let (returned, observed, mut complete) = Delivery {
+    let Delivered {
+        queue,
+        observed,
+        mut complete,
+        mut failure,
+    } = Delivery {
         config,
         scan: &scan,
         provider,
@@ -79,14 +97,56 @@ pub(super) async fn run(
     }
     .deliver(queue, &mut process, discovered, summary)
     .await?;
-    queue = returned;
-    if authoritative && complete {
-        let final_state = process.scan(sessions).await?;
-        complete = final_state.complete && keys(&final_state.sources) == initial_keys;
+    if authoritative && complete && failure.is_none() {
+        match process.scan(sessions).await {
+            Ok(state) => complete = state.complete && keys(&state.sources) == initial_keys,
+            Err(error) => failure = Some(error),
+        }
     }
-    process.stop().await?;
+    if failure.is_none() {
+        failure = process.stop().await.err();
+    } else {
+        drop(process);
+    }
+    if let Some(error) = failure {
+        complete = false;
+        record_failure(summary, connector, error);
+    }
     summary.incomplete_scans += u64::from(!complete);
     finish(config, queue, scan.id, observed, complete).await
+}
+
+async fn discover(
+    connector: &Connector,
+    roots: Vec<PathBuf>,
+    authoritative: bool,
+    sessions: Option<BTreeSet<String>>,
+    exporter: Option<&str>,
+) -> Result<(Process, Discovery), AppError> {
+    let mut process = connector.start(roots, authoritative).await?;
+    let discovered = process.scan(sessions).await?;
+    if discovered
+        .sources
+        .iter()
+        .any(|source| !valid_identity(source, exporter))
+    {
+        return Err(AppError::usage(
+            "connector returned an invalid source identity",
+        ));
+    }
+    Ok((process, discovered))
+}
+
+fn record_failure(summary: &mut Summary, connector: &Connector, error: AppError) {
+    let reason = error.error.message.clone();
+    tracing::warn!(connector = %connector.id, %reason, "connector scan interrupted");
+    summary.connector_failures.push(ConnectorFailure {
+        connector: connector.id.clone(),
+        reason,
+    });
+    if summary.first_connector_error.is_none() {
+        summary.first_connector_error = Some(error);
+    }
 }
 
 async fn finish(
@@ -114,6 +174,14 @@ fn keys(sources: &[connector::Source]) -> BTreeSet<String> {
     sources.iter().map(|source| source.key.clone()).collect()
 }
 
+fn valid_identity(source: &connector::Source, exporter: Option<&str>) -> bool {
+    if exporter.is_some() {
+        !source.revision.is_empty()
+    } else {
+        source.key.len() == 64 && source.key.bytes().all(|byte| byte.is_ascii_hexdigit())
+    }
+}
+
 fn stamp(
     provider: Provider,
     exporter: Option<&str>,
@@ -121,18 +189,9 @@ fn stamp(
     source: &connector::Source,
 ) -> Result<(Source, Stamp), AppError> {
     let key = if let Some(exporter) = exporter {
-        if source.revision.is_empty() {
-            return Err(AppError::usage(
-                "custom connector returned an empty source revision",
-            ));
-        }
         custom::source_key(exporter, &source.key)
-    } else if source.key.len() == 64 && source.key.bytes().all(|byte| byte.is_ascii_hexdigit()) {
-        source.key.clone()
     } else {
-        return Err(AppError::usage(
-            "connector returned an invalid source identity",
-        ));
+        source.key.clone()
     };
     Ok((
         Source { provider, key },
@@ -153,14 +212,21 @@ struct Delivery<'a> {
     exporter: Option<&'a str>,
 }
 
+struct Delivered {
+    queue: Queue,
+    observed: Vec<Observation>,
+    complete: bool,
+    failure: Option<AppError>,
+}
+
 impl Delivery<'_> {
     async fn deliver(
         &self,
         mut queue: Queue,
         process: &mut Process,
-        discovered: crate::connectors::Discovery,
+        discovered: Discovery,
         summary: &mut Summary,
-    ) -> Result<(Queue, Vec<Observation>, bool), AppError> {
+    ) -> Result<Delivered, AppError> {
         let width = process.read_width(self.scan.policy.parallel_reads);
         let mut complete = discovered.complete;
         let mut progress =
@@ -168,17 +234,26 @@ impl Delivery<'_> {
         let mut sources = discovered.sources.into_iter();
         let mut observed = Vec::new();
         let mut configure_cache = self.exporter.is_none() && process.supports_parse_cache();
-        while !sources.as_slice().is_empty() {
+        let failure = 'windows: loop {
+            if sources.as_slice().is_empty() {
+                break None;
+            }
             let window = sources.by_ref().take(width).collect();
             let (returned, planned) = self.plan(queue, window, configure_cache).await?;
             queue = returned;
             if planned.needs_parse_cache {
-                process
+                if let Err(error) = process
                     .configure_parse_cache(queue.directory.join("reader-cache"))
-                    .await?;
+                    .await
+                {
+                    break Some(error);
+                }
                 configure_cache = false;
             }
-            let mut reads = process.start_reads(planned.reads).await?.into_iter();
+            let mut reads = match process.start_reads(planned.reads).await {
+                Ok(reads) => reads.into_iter(),
+                Err(error) => break Some(error),
+            };
             for action in planned.actions {
                 match action {
                     Action::Skip => {}
@@ -202,24 +277,30 @@ impl Delivery<'_> {
                         )
                         .await?;
                         queue = returned;
-                        summary.scanned_sources += 1;
-                        summary.malformed_records += warnings.malformed;
-                        if let Some(issue) = warnings.first_record_issue {
-                            summary.record_diagnostics.record(issue);
-                        }
                         match outcome {
                             Outcome::Uploaded => summary.uploaded_sources += 1,
                             Outcome::Rejected => {
                                 summary.rejected_sources += 1;
                                 complete = false;
                             }
+                            Outcome::ConnectorFailed(error) => break 'windows Some(error),
+                        }
+                        summary.scanned_sources += 1;
+                        summary.malformed_records += warnings.malformed;
+                        if let Some(issue) = warnings.first_record_issue {
+                            summary.record_diagnostics.record(issue);
                         }
                     }
                 }
                 progress.advance();
             }
-        }
-        Ok((queue, observed, complete))
+        };
+        Ok(Delivered {
+            queue,
+            observed,
+            complete,
+            failure,
+        })
     }
 
     async fn plan(

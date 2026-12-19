@@ -1,4 +1,5 @@
 use super::*;
+mod crash;
 use axum::{Json, Router, routing::post};
 use mash_ingest::{
     IndexOptions,

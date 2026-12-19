@@ -18,6 +18,13 @@ Diagnostics shown to users are bounded and masked.
 
 An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read.
 
+If a connector exits or stops responding mid-read, Mash discards the
+unverified snapshot, finishes that scan as incomplete, and continues indexing
+the other connectors. An acknowledged source can still be reused by its
+checkpoint on the next pass. When another reader made progress, the index
+result includes the interrupted connector and its failure reason. A
+single-reader invocation still returns its error.
+
 The shipped reader advertises `read_batch` in its hello reply. Mash uses
 `[index].parallel_reads` to limit the number of sources it requests at once.
 The reader parses those sources concurrently and returns each source's

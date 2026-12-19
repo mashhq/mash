@@ -47,6 +47,11 @@ pub struct Snapshot {
     pub first_record_issue: Option<mash_model::diagnostics::RecordIssue>,
 }
 
+pub(crate) enum ReadError {
+    Connector(AppError),
+    Staging(AppError),
+}
+
 impl Process {
     /// The caller resolves the executable from an installed connector manifest.
     pub async fn start(
@@ -244,12 +249,12 @@ impl Process {
     /// `stage` must only write disposable local staging. The caller may use
     /// staged records after a matching, complete snapshot has been returned.
     #[tracing::instrument(name = "connector_read", skip_all)]
-    pub async fn receive_read<S, F>(
+    pub(crate) async fn receive_read<S, F>(
         &mut self,
         read: PendingRead,
         mut staged: S,
         mut stage: impl FnMut(S, &Chat, Vec<NormalizedMessage>) -> F + Send,
-    ) -> Result<(Snapshot, S), AppError>
+    ) -> Result<(Snapshot, S), ReadError>
     where
         S: Send,
         F: Future<Output = Result<S, AppError>> + Send,
@@ -257,7 +262,7 @@ impl Process {
         let PendingRead { request_id, source } = read;
         let mut chat = None;
         loop {
-            match self.receive().await? {
+            match self.receive().await.map_err(ReadError::Connector)? {
                 Event::Chat {
                     request_id: id,
                     chat: metadata,
@@ -268,8 +273,12 @@ impl Process {
                     request_id: id,
                     rows,
                 } if id == request_id && (1..=MAX_BATCH_ROWS).contains(&rows.len()) => {
-                    let metadata = chat.as_deref().ok_or_else(protocol_error)?;
-                    staged = stage(staged, metadata, rows).await?;
+                    let metadata = chat
+                        .as_deref()
+                        .ok_or_else(|| ReadError::Connector(protocol_error()))?;
+                    staged = stage(staged, metadata, rows)
+                        .await
+                        .map_err(ReadError::Staging)?;
                 }
                 Event::ReadFinished {
                     request_id: id,
@@ -298,8 +307,8 @@ impl Process {
                 Event::Failed {
                     request_id: Some(id),
                     reason,
-                } if id == request_id => return Err(failed(reason)),
-                _ => return Err(protocol_error()),
+                } if id == request_id => return Err(ReadError::Connector(failed(reason))),
+                _ => return Err(ReadError::Connector(protocol_error())),
             }
         }
     }
