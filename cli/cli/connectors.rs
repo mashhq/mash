@@ -14,7 +14,8 @@ pub(super) enum Command {
         package: PathBuf,
         #[arg(long)]
         key: PathBuf,
-        #[arg(long, required = true)]
+        /// Absolute source folder for a custom connector. Shipped readers use configured folders.
+        #[arg(long)]
         root: Vec<PathBuf>,
     },
     /// Install a newer signed revision from the connector's pinned publisher.

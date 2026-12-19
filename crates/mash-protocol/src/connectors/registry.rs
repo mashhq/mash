@@ -100,20 +100,27 @@ pub fn install(
     key_path: &Path,
     roots: Vec<PathBuf>,
 ) -> Result<Installed, AppError> {
-    if roots.is_empty()
-        || roots.iter().any(|root| !root.is_absolute())
-        || roots.iter().collect::<BTreeSet<_>>().len() != roots.len()
-    {
-        return Err(AppError::configuration(
-            "supply distinct absolute connector source folders",
-        ));
-    }
     let key = signed::public_key(key_path)?;
     let release = signed::metadata(source, &key)?;
-    if release.id.parse::<Provider>().is_ok() {
-        return Err(AppError::configuration(
-            "this connector ID belongs to an existing provider",
-        ));
+    match release.id.parse::<Provider>() {
+        Ok(Provider::Custom) => {
+            return Err(AppError::configuration("custom is a reserved connector ID"));
+        }
+        Ok(_) if !roots.is_empty() => {
+            return Err(AppError::configuration(
+                "shipped reader packages use source folders already configured for that provider",
+            ));
+        }
+        Err(_)
+            if roots.is_empty()
+                || roots.iter().any(|root| !root.is_absolute())
+                || roots.iter().collect::<BTreeSet<_>>().len() != roots.len() =>
+        {
+            return Err(AppError::configuration(
+                "supply distinct absolute connector source folders",
+            ));
+        }
+        _ => {}
     }
     let store = queue.join(DIRECTORY);
     let _lock = lock(&store)?;

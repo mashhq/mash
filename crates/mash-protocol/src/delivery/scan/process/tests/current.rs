@@ -2,7 +2,7 @@ use super::*;
 use crate::delivery::scan::{Policy, run_scan, tests::recording_service};
 
 #[tokio::test]
-async fn a_current_read_checkpoints_the_revision_it_actually_consumed() {
+async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current_read() {
     let root = tempfile::tempdir().unwrap();
     let directory = root.path();
     launcher(directory, "claude-code");
@@ -39,7 +39,7 @@ async fn a_current_read_checkpoints_the_revision_it_actually_consumed() {
         &queue,
         options.clone(),
         policy.clone(),
-        None,
+        Packages::default(),
         &bundled,
         false,
     )
@@ -53,8 +53,29 @@ async fn a_current_read_checkpoints_the_revision_it_actually_consumed() {
     ));
 
     native_frames(directory, &[("session", 2)], false);
-    let second = run_scan(&config, &queue, options, policy, None, &bundled, false)
-        .await
-        .unwrap();
+    let overrides = [(
+        String::from("claude-code"),
+        crate::config::ConfiguredConnector {
+            package: directory.to_owned(),
+            roots: Vec::new(),
+            legacy_inbox: None,
+            signed: None,
+        },
+    )]
+    .into();
+    let second = run_scan(
+        &config,
+        &queue,
+        options,
+        policy,
+        Packages {
+            configured: Some(&overrides),
+            include_custom: true,
+        },
+        &[],
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!((second.uploaded_sources, second.unchanged_sources), (0, 1));
 }

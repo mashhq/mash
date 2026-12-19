@@ -1,5 +1,6 @@
 use super::*;
 use crate::connectors::control::{ConnectorAction, Controls};
+use crate::delivery::scan::Packages;
 mod crash;
 mod current;
 use axum::{Json, Router, routing::post};
@@ -160,16 +161,33 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
         &queue,
         options.clone(),
         policy.clone(),
-        Some(&connectors),
+        Packages {
+            configured: Some(&connectors),
+            include_custom: true,
+        },
     )
     .await
     .unwrap();
-    let second = super::super::run(&config, &queue, options, policy, Some(&connectors))
-        .await
-        .unwrap();
+    let second = super::super::run(
+        &config,
+        &queue,
+        options,
+        policy,
+        Packages {
+            configured: Some(&connectors),
+            include_custom: true,
+        },
+    )
+    .await
+    .unwrap();
     assert_eq!((first.uploaded_sources, second.unchanged_sources), (1, 1));
     assert!(super::super::custom_scans(&queue, false).unwrap());
     let commands = uploads.lock().unwrap();
+    assert_sdk_identity(&commands);
+    server.abort();
+}
+
+fn assert_sdk_identity(commands: &[Command]) {
     let (source, chat) = commands
         .iter()
         .find_map(|command| match command {
@@ -197,7 +215,6 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
     assert_eq!(rows[0].id, first);
     assert_eq!(rows[1].context, MessageContext::Parent { id: first });
     assert_eq!(rows[3].dialogue_text.as_deref(), Some(""));
-    server.abort();
 }
 
 #[tokio::test]
@@ -246,7 +263,10 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
             reread: false,
             parallel_reads: 1,
         },
-        Some(&connectors),
+        Packages {
+            configured: Some(&connectors),
+            include_custom: true,
+        },
     )
     .await
     .unwrap();
@@ -287,7 +307,7 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
         &queue,
         options.clone(),
         policy.clone(),
-        None,
+        Packages::default(),
         &bundled,
         false,
     )
@@ -307,9 +327,17 @@ async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
     seen.lock().unwrap().clear();
 
     native_frames(root.path(), &[("grown", 2), ("next", 1)], true);
-    let second = super::super::run_scan(&config, &queue, options, policy, None, &bundled, false)
-        .await
-        .unwrap();
+    let second = super::super::run_scan(
+        &config,
+        &queue,
+        options,
+        policy,
+        Packages::default(),
+        &bundled,
+        false,
+    )
+    .await
+    .unwrap();
     assert_eq!((second.uploaded_sources, second.rejected_sources), (2, 0));
     let sent: Vec<_> = seen
         .lock()

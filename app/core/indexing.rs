@@ -89,7 +89,10 @@ async fn deliver(
             reread,
             parallel_reads: configuration.parallel_reads,
         },
-        custom.then_some(&configuration.connectors),
+        mash_protocol::delivery::scan::Packages {
+            configured: Some(&configuration.connectors),
+            include_custom: custom,
+        },
     )
     .await?;
     let result = IndexResponse {
@@ -135,7 +138,10 @@ fn resolve_index_options(
             .filter(|&&provider| {
                 provider != Provider::Custom
                     || configuration.providers.contains_key(&provider)
-                    || configuration.connectors.is_empty()
+                    || !configuration
+                        .connectors
+                        .keys()
+                        .any(|id| id.parse::<Provider>().is_err())
             })
             .map(|&provider| {
                 configuration
@@ -193,7 +199,16 @@ pub(crate) fn watch_targets(
     let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
     let controls = Controls::load(&configuration.path.with_file_name("ingestion"))?;
     let mut planned = Vec::new();
-    let bundled = mash_protocol::connectors::manifest::bundled()?;
+    let bundled = if options.providers.keys().any(|provider| {
+        let id = provider.as_str();
+        *provider != Provider::Custom
+            && controls.get(id).enabled
+            && !configuration.connectors.contains_key(id)
+    }) {
+        mash_protocol::connectors::manifest::bundled()?
+    } else {
+        Vec::new()
+    };
     let mut roots = Vec::new();
     for (provider, configured_roots) in options.providers {
         let control = controls.get(provider.as_str());
@@ -203,10 +218,19 @@ pub(crate) fn watch_targets(
         if provider == Provider::Custom {
             roots.extend(configured_roots);
         } else {
-            let connector =
-                mash_protocol::connectors::manifest::required(&bundled, provider.as_str())?;
+            let id = provider.as_str();
+            let connector = if let Some(configured) = configuration.connectors.get(id) {
+                let Ok(connector) = mash_protocol::connectors::manifest::resolve(id, configured)
+                else {
+                    // Report the broken package in the index pass.
+                    continue;
+                };
+                connector
+            } else {
+                mash_protocol::connectors::manifest::required(&bundled, id)?.clone()
+            };
             planned.push(Spec {
-                connector: connector.clone(),
+                connector,
                 roots: configured_roots,
                 authoritative: options.roots_are_authoritative,
                 generation: control.generation,
@@ -215,6 +239,9 @@ pub(crate) fn watch_targets(
     }
     if reads_custom(provider) {
         for (id, configured) in &configuration.connectors {
+            if id.parse::<Provider>().is_ok() {
+                continue;
+            }
             let control = controls.get(id);
             if !control.enabled {
                 continue;
