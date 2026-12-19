@@ -105,8 +105,15 @@ impl ApprovedPaths {
         for entry in &self.entries {
             profile.grant(&entry.path, entry.identity, entry.access)?;
         }
+        // The launch clears the inherited environment. Give runtimes the
+        // AppContainer's temp directory even when they consult TMP or TEMP.
+        let temp = local.join("Packages").join(name).join("AC").join("Temp");
         let mut command = super::super::command(program);
-        command.args(args).current_dir(&self.package);
+        command
+            .args(args)
+            .current_dir(&self.package)
+            .env("TMP", &temp)
+            .env("TEMP", &temp);
         let job = Arc::new(Job::create(
             &JobLimits::new()
                 .job_memory(MEMORY_LIMIT)
@@ -114,14 +121,7 @@ impl ApprovedPaths {
         )?);
         let spawned =
             super::super::with_pipes(spawn_native(command.as_std(), job, Some(profile))?)?;
-        // Windows places an AppContainer's TEMP and TMP in its profile.
-        let cache = local
-            .join("Packages")
-            .join(name)
-            .join("AC")
-            .join("Temp")
-            .join("mash-parse-cache");
-        Ok((spawned, Scratch::with_cache(cache)))
+        Ok((spawned, Scratch::with_cache(temp.join("mash-parse-cache"))))
     }
 }
 
@@ -172,6 +172,9 @@ mod tests {
         if !package.join("reader-fixture").is_file() {
             return;
         }
+        // The production launcher discards stderr. This fixture runs alone in
+        // the child, where its stdout can carry an assertion's location.
+        std::panic::set_hook(Box::new(|failure| println!("{failure}")));
         let root = package.parent().unwrap();
         let history = root.join("approved").join("message");
         assert_eq!(fs::read_to_string(&history).unwrap(), "visible");
