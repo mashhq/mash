@@ -37,14 +37,18 @@ impl Store {
             self.events.announce_all(identity, revision, false);
         }
         let coverage = head.as_ref().and_then(|head| head.source_coverage.as_ref());
-        // Fresh staging leaves the projection input unchanged during an open scan.
+        // Opening a scan, staging data and observing unchanged sources leave
+        // the projection input alone. The pending head gates search readiness.
         // Replays still repair a prior publication that may have failed after commit.
         if origin == ReceiptOrigin::Accepted
             && revision == before
             && coverage.is_some_and(|source| source.completeness == Completeness::Pending)
             && matches!(
                 upload.command,
-                Command::BeginSource { .. }
+                Command::StartScan { .. }
+                    | Command::ObserveSource { .. }
+                    | Command::ObserveSources { .. }
+                    | Command::BeginSource { .. }
                     | Command::AppendMessages { .. }
                     | Command::AppendAttachment { .. }
                     | Command::AppendLineage { .. }

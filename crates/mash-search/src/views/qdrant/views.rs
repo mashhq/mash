@@ -64,7 +64,9 @@ impl NodeViews {
 
     /// Complete for exactly this history revision, vectors included.
     pub fn current(&self, store: &Store, identity: &Scope, history: Option<&State>) -> bool {
-        self.words_current(store, identity, history) && self.projections.complete()
+        self.certified
+            && self.words_current(store, identity, history)
+            && self.projections.complete()
     }
 
     /// Dense retrieval may use this node's documents.

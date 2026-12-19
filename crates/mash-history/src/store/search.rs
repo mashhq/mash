@@ -9,6 +9,7 @@ use crate::history;
 use crate::projects::chats as projects;
 use crate::shared::protocol;
 use crate::views::qdrant as qdrant_index;
+use mash_ingest::certificate::Completeness;
 use std::collections::{BTreeMap, BTreeSet};
 
 /// The nodes a search reads, and whether any node has views at all.
@@ -58,13 +59,13 @@ impl Store {
         let nodes = self
             .heads(&identity.group_id)
             .await?
-            .into_keys()
-            .filter(|node_id| !(input.exclude_self && node_id == &identity.node_id))
+            .into_iter()
+            .filter(|(node_id, _)| !(input.exclude_self && node_id == &identity.node_id))
             .collect::<Vec<_>>();
         // A compatible collection can answer an empty canonical history before
         // this group has committed its first source.
         let empty_history = nodes.is_empty();
-        let checked = fan_out(nodes, |node_id| {
+        let checked = fan_out(nodes, |(node_id, head)| {
             let node = Identity {
                 node_id: node_id.clone(),
                 ..identity.clone()
@@ -73,11 +74,15 @@ impl Store {
                 .filter
                 .as_ref()
                 .is_none_or(|filter| filter.admits_node(&node_id));
+            let pending = head
+                .source_coverage
+                .is_some_and(|source| source.completeness == Completeness::Pending);
             async move {
                 let Some(views) = self.views.node_views(&node).await? else {
                     return Ok(None);
                 };
-                if dense && searched && !views.searchable(&self.views, &node) {
+                // Scan bookkeeping can leave the prior projection in place.
+                if dense && searched && (pending || !views.searchable(&self.views, &node)) {
                     return Err(AppError::shared(protocol::SEARCH_INDEX_STALE));
                 }
                 Ok(Some((node_id, searched)))
