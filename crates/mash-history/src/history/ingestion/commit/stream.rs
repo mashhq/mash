@@ -11,6 +11,7 @@ use mash_ingest::{
     messages::{Builder, Messages},
 };
 use sqlx::{PgConnection, types::Json};
+use tracing::Instrument as _;
 
 #[derive(sqlx::FromRow)]
 struct ClaudeRow {
@@ -148,6 +149,7 @@ pub(super) async fn write(
         }
         Ok::<(), AppError>(())
     }
+    .instrument(tracing::info_span!("history_write_message_rows"))
     .await;
     drop(receiver);
     worker

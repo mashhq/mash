@@ -20,6 +20,13 @@ fn synthetic_credentials_and_benign_chat_contract() {
     );
     for fixture in fixtures {
         let safe = text(&fixture.text);
+        let masked = projection(&fixture.text);
+        assert_eq!(
+            Policy::ON.text_and_projection(&fixture.text, &fixture.text),
+            (safe.clone(), masked.clone()),
+            "shared input: {}",
+            fixture.name
+        );
         assert_eq!(text(&safe), safe, "idempotence: {}", fixture.name);
         for secret in &fixture.secrets {
             assert!(
@@ -27,7 +34,6 @@ fn synthetic_credentials_and_benign_chat_contract() {
                 "missed credential: {}",
                 fixture.name
             );
-            let masked = projection(&fixture.text);
             for (start, value) in fixture.text.match_indices(secret.as_str()) {
                 assert!(
                     masked[start..start + value.len()]
@@ -112,6 +118,20 @@ fn private_spans_are_masked_only_when_closed() {
 fn a_disabled_policy_passes_text_through() {
     let policy = super::Policy::new(false);
     assert_eq!(policy.text("password=\"hunter2\""), "password=\"hunter2\"");
+}
+
+#[test]
+fn display_pair_uses_each_input_and_respects_disabled_masking() {
+    let content = "password=\"example\" followed by dialogue";
+    let dialogue = "different dialogue";
+    assert_eq!(
+        Policy::ON.text_and_projection(content, dialogue),
+        (text(content), projection(dialogue))
+    );
+    assert_eq!(
+        Policy::new(false).text_and_projection(content, content),
+        (content.to_owned(), content.to_owned())
+    );
 }
 
 #[test]

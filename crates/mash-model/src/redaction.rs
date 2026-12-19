@@ -84,6 +84,16 @@ impl Policy {
         }
     }
 
+    /// Mask display text and its offset-preserving search projection.
+    /// A shared input needs only one credential scan.
+    pub fn text_and_projection(self, content: &str, dialogue: &str) -> (String, String) {
+        if self.enabled && content == dialogue {
+            detection::text_and_projection(content)
+        } else {
+            (self.text(content), self.projection(dialogue))
+        }
+    }
+
     pub fn attachments(self, value: &mut [crate::attachments::Metadata]) {
         if self.enabled {
             attachments(value);

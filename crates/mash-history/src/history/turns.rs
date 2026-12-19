@@ -27,6 +27,7 @@ struct Wanted {
 
 /// Turn identity and revision use the same pure derivation as migrated
 /// history. Returns each message's turn.
+#[tracing::instrument(name = "history_derive_turns", skip_all)]
 pub(super) async fn derive(
     connection: &mut PgConnection,
     identity: &Identity,

@@ -63,6 +63,8 @@ impl<'a> Row<'a> {
         policy.tools(&mut display_tools);
         let mut display_attachments = message.attachments.clone();
         policy.attachments(&mut display_attachments);
+        let (display_content, display_projection) =
+            policy.text_and_projection(&message.content, &message.projection);
         Ok(Self {
             message,
             chat_id: &chat.id,
@@ -74,8 +76,8 @@ impl<'a> Row<'a> {
             created_at: message.created_at,
             tools: &message.tools,
             attachments: &message.attachments,
-            display_content: analytical(&policy.text(&message.content)),
-            display_projection: analytical(&policy.projection(&message.projection)),
+            display_content: analytical(&display_content),
+            display_projection: analytical(&display_projection),
             display_tools: analytical_json(&display_tools)?,
             display_attachments: analytical_json(&display_attachments)?,
             content_fingerprint: blake3::hash(message.content.as_bytes())

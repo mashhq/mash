@@ -123,6 +123,7 @@ async fn derive(
 
 /// Turns, tool rows, references, sessions, activity spans and the analytical
 /// projection, from the chat's messages, written by difference.
+#[tracing::instrument(name = "history_derive_chat_rows", skip_all)]
 async fn derive_rows(
     connection: &mut PgConnection,
     identity: &Identity,
@@ -138,6 +139,15 @@ async fn derive_rows(
     ))
     .await?;
     super::activity::derive(connection, identity, chat, messages, &turns, &runs).await?;
+    write_analytics_rows(connection, identity, chat).await
+}
+
+#[tracing::instrument(name = "history_write_analytics_rows", skip_all)]
+async fn write_analytics_rows(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    chat: &str,
+) -> Result<(), AppError> {
     for statement in include_str!("writing_analytics.sql").split(";\n\n") {
         sqlx::query(statement)
             .bind(&identity.group_id)
