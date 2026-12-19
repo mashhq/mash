@@ -1,5 +1,5 @@
 //! Framed I/O for a running connector and exit diagnostics on broken pipes.
-use super::{Process, STALL, exit_error, protocol_error, stalled};
+use super::{Process, STALL, exit_reason, platform_process, protocol_error, stalled};
 use crate::AppError;
 use mash_ingest::connector::{self, Event, Request};
 use std::time::Duration;
@@ -47,9 +47,10 @@ impl Process {
         ) && let Ok(Ok(status)) = timeout(Duration::from_millis(100), self.child.wait()).await
             && !status.success()
         {
-            return exit_error(&self.mounts, status);
+            return AppError::usage(exit_reason(&self.child, &self.mounts, status));
         }
-        protocol_error()
+        platform_process::memory_limit_reason(&self.child)
+            .map_or_else(protocol_error, AppError::usage)
     }
 }
 

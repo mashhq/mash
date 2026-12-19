@@ -6,13 +6,29 @@ use std::{io, process::ExitStatus};
 use tokio::process::{Child as TokioChild, ChildStdin, ChildStdout, Command};
 use tokio::signal::unix::{SignalKind, signal};
 
+#[cfg(target_os = "macos")]
+mod memory;
+
 pub struct Child {
     inner: TokioChild,
     group: Option<Pid>,
+    #[cfg(target_os = "macos")]
+    memory: memory::Watch,
 }
 
 pub(super) fn spawn(
+    command: Command,
+) -> io::Result<(Child, Option<ChildStdin>, Option<ChildStdout>)> {
+    spawn_group(
+        command,
+        #[cfg(target_os = "macos")]
+        memory::BUDGET,
+    )
+}
+
+fn spawn_group(
     mut command: Command,
+    #[cfg(target_os = "macos")] budget: u64,
 ) -> io::Result<(Child, Option<ChildStdin>, Option<ChildStdout>)> {
     let mut inner = command.process_group(0).spawn()?;
     let group = inner
@@ -26,6 +42,8 @@ pub(super) fn spawn(
         Child {
             inner,
             group: Some(group),
+            #[cfg(target_os = "macos")]
+            memory: memory::Watch::start(group, budget),
         },
         input,
         output,
@@ -40,6 +58,8 @@ impl Child {
 
     pub fn try_wait(&mut self) -> io::Result<Option<ExitStatus>> {
         if let Some(group) = self.group {
+            #[cfg(target_os = "macos")]
+            let mut monitor = self.memory.lock();
             match exited(group) {
                 Ok(false) => return Ok(None),
                 Ok(true) => {
@@ -49,9 +69,16 @@ impl Child {
                 Err(Errno::CHILD) => {}
                 Err(error) => return Err(error.into()),
             }
+            #[cfg(target_os = "macos")]
+            monitor.stop();
             self.group = None;
         }
         self.inner.try_wait()
+    }
+
+    #[cfg(target_os = "macos")]
+    pub(super) fn memory_limit_reason(&self) -> Option<String> {
+        self.memory.reason()
     }
 
     pub async fn wait(&mut self) -> io::Result<ExitStatus> {
@@ -71,6 +98,8 @@ impl Child {
 
 impl Drop for Child {
     fn drop(&mut self) {
+        #[cfg(target_os = "macos")]
+        self.memory.lock().stop();
         if let Some(group) = self.group
             && exited(group).is_ok()
         {

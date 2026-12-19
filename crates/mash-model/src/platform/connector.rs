@@ -99,6 +99,16 @@ pub fn exit_reason(status: ExitStatus) -> String {
     format!("connector exited ({status})")
 }
 
+pub fn memory_limit_reason(child: &Child) -> Option<String> {
+    #[cfg(target_os = "macos")]
+    return child.memory_limit_reason();
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = child;
+        None
+    }
+}
+
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 #[derive(Clone, Copy)]
 struct Limits {
