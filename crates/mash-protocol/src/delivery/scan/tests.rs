@@ -20,7 +20,7 @@ async fn run(
         options,
         policy,
         Packages::default(),
-        &[],
+        &Catalog::default(),
         true,
     )
     .await
@@ -55,7 +55,7 @@ async fn missing_reader_package_fails_before_opening_the_ingestion_queue() {
         options,
         policy,
         Packages::default(),
-        &[],
+        &Catalog::default(),
         false,
     )
     .await

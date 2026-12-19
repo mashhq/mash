@@ -31,20 +31,14 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
     let shipped = manifest::bundled();
     let controls = Controls::load(queue);
     let mut readers = BTreeMap::new();
-    if let Ok(shipped) = &shipped {
-        for connector in shipped {
-            readers.insert(connector.id.clone(), (Vec::new(), None, None));
-        }
+    for id in shipped.ids() {
+        let error = shipped.required(id).err().map(|error| error.error.message);
+        readers.insert(id.to_owned(), (Vec::new(), error, None));
     }
     for (provider, roots) in &configuration.providers {
         if *provider != Provider::Custom {
             let id = provider.as_str();
-            let error = match &shipped {
-                Ok(shipped) => manifest::required(shipped, id)
-                    .err()
-                    .map(|error| error.error.message),
-                Err(error) => Some(error.error.message.clone()),
-            };
+            let error = shipped.required(id).err().map(|error| error.error.message);
             readers.insert(id.to_owned(), (roots.clone(), error, None));
         }
     }

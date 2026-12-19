@@ -7,7 +7,7 @@ use crate::{
     ingest as history,
     provider::Provider,
 };
-use mash_protocol::connectors::{control::Controls, pool::Spec};
+use mash_protocol::connectors::{control::Controls, manifest, pool::Spec};
 
 #[tracing::instrument(name = "index", skip_all)]
 pub(super) async fn run(
@@ -204,13 +204,12 @@ pub(crate) fn watch_targets(
     let mut files = vec![configuration.path];
     let bundled = if options.providers.keys().any(|provider| {
         let id = provider.as_str();
-        *provider != Provider::Custom
-            && controls.get(id).enabled
-            && !configuration.connectors.contains_key(id)
+        controls.get(id).enabled
+            && (*provider == Provider::Custom || !configuration.connectors.contains_key(id))
     }) {
-        mash_protocol::connectors::manifest::bundled()?
+        manifest::bundled()
     } else {
-        Vec::new()
+        manifest::Catalog::default()
     };
     for (provider, configured_roots) in options.providers {
         let control = controls.get(provider.as_str());
@@ -225,6 +224,7 @@ pub(crate) fn watch_targets(
                     configured: Some(&configuration.connectors),
                     include_custom,
                 },
+                &bundled,
                 options.roots_are_authoritative,
                 control.generation,
             ) {
@@ -233,14 +233,17 @@ pub(crate) fn watch_targets(
         } else {
             let id = provider.as_str();
             let connector = if let Some(configured) = configuration.connectors.get(id) {
-                let Ok(connector) = mash_protocol::connectors::manifest::resolve(id, configured)
-                else {
+                let Ok(connector) = manifest::resolve(id, configured) else {
                     // Report the broken package in the index pass.
                     continue;
                 };
                 connector
             } else {
-                mash_protocol::connectors::manifest::required(&bundled, id)?.clone()
+                let Ok(connector) = bundled.required(id) else {
+                    // Report the missing or broken package in the index pass.
+                    continue;
+                };
+                connector.clone()
             };
             files.extend(connector.watch_mount_points(&configured_roots));
             planned.push(Spec {
@@ -262,7 +265,7 @@ pub(crate) fn watch_targets(
             }
             // The index pass reports invalid packages and still runs the
             // readers that could be loaded.
-            if let Ok(connector) = mash_protocol::connectors::manifest::resolve(id, configured) {
+            if let Ok(connector) = manifest::resolve(id, configured) {
                 files.extend(connector.watch_mount_points(&configured.roots));
                 planned.push(Spec {
                     connector,

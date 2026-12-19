@@ -15,9 +15,11 @@ use std::{
     time::SystemTime,
 };
 
+mod catalog;
+pub use catalog::{Catalog, bundled};
+
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
 const MAX_CONNECTORS_PER_PACKAGE: usize = 32;
-const MAX_PACKAGES: usize = 128;
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -109,62 +111,6 @@ impl Connector {
     }
 }
 
-/// Packages shipped beside the Mash executable are part of its verified
-/// install. A separate package installer can load its own verified roots.
-pub fn bundled() -> Result<Vec<Connector>, AppError> {
-    let exe = std::env::current_exe().map_err(AppError::io)?;
-    let bin = exe
-        .parent()
-        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?;
-    installed(bin)
-}
-
-pub fn legacy_inbox(retired_exporters: BTreeSet<String>) -> Result<Connector, AppError> {
-    let exe = std::env::current_exe().map_err(AppError::io)?;
-    let bin = exe
-        .parent()
-        .ok_or_else(|| AppError::configuration("Mash executable has no directory"))?;
-    installed_inbox(bin, retired_exporters)
-}
-
-fn installed_inbox(bin: &Path, retired_exporters: BTreeSet<String>) -> Result<Connector, AppError> {
-    let Some(directory) = installed_directory(bin)? else {
-        return Err(AppError::configuration(
-            "the legacy inbox reader package is missing",
-        ));
-    };
-    let mut reader = None;
-    for (number, package) in directory.enumerate() {
-        if number == MAX_PACKAGES {
-            return Err(AppError::configuration("too many connector packages"));
-        }
-        let package = package.map_err(AppError::io)?;
-        if !package.file_type().map_err(AppError::io)?.is_dir() {
-            continue;
-        }
-        let (directory, manifest) = read_package(&package.path())?;
-        if let Some(inbox) = manifest.legacy_inbox {
-            if reader.is_some() {
-                return Err(AppError::configuration(
-                    "more than one legacy inbox reader is installed",
-                ));
-            }
-            reader = Some(resolve_declaration(
-                &directory,
-                Declaration {
-                    id: crate::provider::Provider::Custom.as_str().into(),
-                    executable: inbox.executable,
-                    arguments: vec!["legacy-inbox".into()],
-                },
-            )?);
-        }
-    }
-    let mut reader = reader
-        .ok_or_else(|| AppError::configuration("the legacy inbox reader package is missing"))?;
-    reader.retired_exporters = Some(retired_exporters);
-    Ok(reader)
-}
-
 pub fn configured(id: &str, package: &Path) -> Result<Connector, AppError> {
     load(package)?
         .into_iter()
@@ -189,84 +135,6 @@ pub fn resolve(id: &str, settings: &ConfiguredConnector) -> Result<Connector, Ap
     };
     connector.sandbox = Some(Sandbox::new(directory, settings.runtime_paths.clone()));
     Ok(connector)
-}
-
-pub fn required<'a>(connectors: &'a [Connector], id: &str) -> Result<&'a Connector, AppError> {
-    connectors
-        .iter()
-        .find(|connector| connector.id == id)
-        .ok_or_else(|| {
-            AppError::configuration(format!(
-                "history connector {id} is missing; reinstall Mash with its connector packages"
-            ))
-        })
-}
-
-fn installed(bin: &Path) -> Result<Vec<Connector>, AppError> {
-    installed_directory(bin)?.map_or_else(|| Ok(Vec::new()), packages)
-}
-
-fn installed_directory(bin: &Path) -> Result<Option<fs::ReadDir>, AppError> {
-    let mut roots = vec![bin.join("connectors")];
-    #[cfg(any(test, feature = "test-support"))]
-    if let Some(profile) = test_profile(bin) {
-        roots.push(profile.join("connectors"));
-    }
-    if let Some(prefix) = bin.parent() {
-        if cfg!(target_os = "linux") && bin.ends_with("bin") {
-            roots.push(prefix.join("lib/mash/connectors"));
-            // Tauri uses the desktop product name for its AppImage resources.
-            roots.push(prefix.join("lib/Mash/connectors"));
-        }
-        if cfg!(target_os = "macos") && bin.ends_with("MacOS") {
-            roots.push(prefix.join("Resources/connectors"));
-        }
-    }
-    for root in roots {
-        match fs::read_dir(root) {
-            Ok(directory) => return Ok(Some(directory)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-            Err(error) => return Err(AppError::io(error)),
-        }
-    }
-    Ok(None)
-}
-
-#[cfg(any(test, feature = "test-support"))]
-fn test_profile(bin: &Path) -> Option<&Path> {
-    if bin.ends_with("deps") {
-        return bin.parent();
-    }
-    // Cargo's per-unit build directory places the test executable under
-    // PROFILE/build/PACKAGE/FINGERPRINT/out.
-    let build = bin.ancestors().nth(3)?;
-    if bin.ends_with("out") && build.ends_with("build") {
-        build.parent()
-    } else {
-        None
-    }
-}
-
-fn packages(directory: fs::ReadDir) -> Result<Vec<Connector>, AppError> {
-    let mut ids = BTreeSet::new();
-    let mut connectors = Vec::new();
-    for (number, package) in directory.enumerate() {
-        if number == MAX_PACKAGES {
-            return Err(AppError::configuration("too many connector packages"));
-        }
-        let package = package.map_err(AppError::io)?;
-        if package.file_type().map_err(AppError::io)?.is_dir() {
-            for connector in load(&package.path())? {
-                if !ids.insert(connector.id.clone()) {
-                    return Err(AppError::configuration(
-                        "connector ID occurs in multiple packages",
-                    ));
-                }
-                connectors.push(connector);
-            }
-        }
-    }
-    Ok(connectors)
 }
 
 pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
@@ -413,14 +281,62 @@ mod tests {
         let template =
             include_str!("../../../../packaging/connectors/agent-readers/connectors.toml");
         fs::write(readers.join("connectors.toml"), template).unwrap();
-        let connectors = installed(&package.path().join(bin)).unwrap();
-        assert_eq!(connectors.len(), 6);
-        for connector in connectors {
-            assert_eq!(connector.arguments, [OsString::from(connector.id)]);
+        let connectors = catalog::installed(&package.path().join(bin)).unwrap();
+        assert_eq!(connectors.ids().count(), 6);
+        for id in connectors.ids() {
+            assert_eq!(
+                connectors.required(id).unwrap().arguments,
+                [OsString::from(id)]
+            );
         }
-        let legacy = installed_inbox(&package.path().join(bin), BTreeSet::new()).unwrap();
+        let legacy = connectors.inbox(BTreeSet::new()).unwrap();
         assert!(legacy.is_legacy_inbox());
         assert_eq!(legacy.arguments, [OsString::from("legacy-inbox")]);
+    }
+
+    #[test]
+    fn a_bad_declaration_or_package_does_not_hide_unrelated_readers() {
+        let package = tempfile::tempdir().unwrap();
+        let packages = package.path().join("connectors");
+        let first = packages.join("first");
+        let second = packages.join("second");
+        let invalid = packages.join("invalid");
+        for path in [&first, &second, &invalid] {
+            fs::create_dir_all(path).unwrap();
+        }
+        fs::copy(std::env::current_exe().unwrap(), first.join("reader.exe")).unwrap();
+        fs::write(
+            first.join("connectors.toml"),
+            r#"protocol = 1
+[[connectors]]
+id = "working"
+executable = "reader.exe"
+[[connectors]]
+id = "missing"
+executable = "missing.exe"
+[[connectors]]
+id = "duplicate"
+executable = "reader.exe"
+"#,
+        )
+        .unwrap();
+        fs::write(
+            second.join("connectors.toml"),
+            r#"protocol = 1
+[[connectors]]
+id = "duplicate"
+executable = "other.exe"
+"#,
+        )
+        .unwrap();
+        fs::write(invalid.join("connectors.toml"), "not a manifest").unwrap();
+        let catalog = catalog::installed(package.path()).unwrap();
+        assert!(catalog.required("working").is_ok());
+        assert!(catalog.required("missing").is_err());
+        let Err(error) = catalog.required("duplicate") else {
+            panic!("a duplicate connector was admitted");
+        };
+        assert!(error.error.message.contains("occurs more than once"));
     }
 
     #[test]

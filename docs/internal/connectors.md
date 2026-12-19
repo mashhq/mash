@@ -91,6 +91,10 @@ The host maps connector identities to canonical source and chat identities. The 
 
 Ship the six reader entries through the normal installers and service artifacts. The Unix artifact fetch places the reader package beside the fetched `mash`. A Linux native rollout stages the package in the candidate's release directory, so the launch pointer selects the matching executable and readers together. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
 
+Mash loads the declarations it can read and reports a missing or invalid reader
+by ID in status and indexing. Duplicate declarations leave that ID unavailable.
+Other readers in the same or neighboring packages can still index and watch.
+
 The Python `mash.exporter` package provides a process entry point for custom
 readers. It keeps the chat and message models and their identity rules, and
 uses the same pipe protocol as other connectors.
