@@ -112,10 +112,10 @@ pub(super) async fn run(
             }
         }
     }
-    if failure.is_none() {
-        failure = lease.finish().await.err();
+    if let Some(error) = &failure {
+        lease.failed(error);
     } else {
-        drop(lease);
+        failure = lease.finish().await.err();
     }
     if let Some(error) = failure {
         complete = false;
@@ -135,7 +135,10 @@ async fn discover(
     let mut lease = Lease::open(connector, roots, authoritative).await?;
     let discovered = match lease.process.scan(sessions).await {
         Ok(discovered) => discovered,
-        Err(ScanError::Connector(error)) => return Err(error),
+        Err(ScanError::Connector(error)) => {
+            lease.failed(&error);
+            return Err(error);
+        }
         Err(ScanError::Discovery(error)) => {
             // A missing root can recover through this subscription.
             lease.retain_subscription();
@@ -147,9 +150,9 @@ async fn discover(
         .iter()
         .any(|source| !valid_identity(source, custom))
     {
-        return Err(AppError::usage(
-            "connector returned an invalid source identity",
-        ));
+        let error = AppError::usage("connector returned an invalid source identity");
+        lease.failed(&error);
+        return Err(error);
     }
     Ok((lease, discovered))
 }

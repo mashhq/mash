@@ -197,9 +197,13 @@ impl Process {
         }
     }
 
-    fn alive(&mut self) -> bool {
-        matches!(self.child.try_wait(), Ok(None))
-            && self.output.as_ref().is_some_and(output::Output::alive)
+    fn stopped(&mut self) -> Option<String> {
+        match self.child.try_wait() {
+            Ok(Some(status)) => Some(format!("child exited ({status})")),
+            Ok(None) if self.output.as_ref().is_some_and(output::Output::alive) => None,
+            Ok(None) => Some("connector subscription stopped".into()),
+            Err(_) => Some("could not check connector process".into()),
+        }
     }
 
     #[tracing::instrument(name = "connector_scan", skip_all)]

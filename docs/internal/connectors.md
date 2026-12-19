@@ -57,8 +57,8 @@ carries scan and read replies. Mash coalesces those events and owns debouncing
 and periodic reconciliation. Readers that only support scans also reuse
 their process and pick up changes during periodic reconciliation. If a reader
 loses its subscription or closes the subscribed pipe, the scheduler wakes.
-The next pass opens a new process and reconciles history against its last
-acknowledged checkpoint.
+A later pass can open a new process and reconcile history against its last
+acknowledged checkpoint once that reader's restart delay has elapsed.
 
 The host maps connector identities to canonical source and chat identities. The host validates ancestry and attachment references, applies masking, computes deltas, and writes to the existing durable upload queue. Connector code receives no service token or database connection. Mash commits its source checkpoint after the corresponding service receipt, and can replay unacknowledged items after a restart. Outbound calls to the authenticated Mash service keep their existing protocol.
 
@@ -78,6 +78,12 @@ inbox history.
 
 ## Supervision and measurement
 
-Supervise startup, exit, timeouts and crash loops per connector. Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately. A stopped connector must release its pipes and leave no unresolved source in a completed scan.
+The watcher counts startup, subscription and protocol failures per reader.
+It reports the latest failure and applies minimum restart delays of one,
+two, four and eight seconds while other readers continue. Five failures
+within five minutes stop that reader until the watcher restarts or its
+connector specification changes. An interrupted scan stays incomplete.
+
+Constrain resource use and restrict a third-party connector to its approved roots using platform enforcement when available. Package signatures establish publisher and content identity. File and network access have to be enforced separately.
 
 Compare identical Codex histories through both paths with fresh service databases and identical search settings. Record time until history is queryable and time until search is ready. Pair that with warm incremental latency, connector memory and crash recovery. A reader-only Xenia prototype sent 280 MiB of normalized frames from 110 real chats and added 0.4 seconds in the reader stage. It excluded service writes and search publication, so it cannot establish the backfill budget.

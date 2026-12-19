@@ -1,8 +1,9 @@
 //! Connector ownership for the elected index watcher.
-use super::{Process, manifest::Connector};
+use super::{Process, manifest::Connector, stalled};
 use crate::AppError;
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Instant};
 use tokio::sync::{Mutex, OwnedMutexGuard, mpsc::Sender};
+mod restart;
 
 #[derive(Clone, PartialEq, Eq)]
 pub struct Spec {
@@ -11,7 +12,13 @@ pub struct Spec {
     pub authoritative: bool,
 }
 
-type Slot = Arc<Mutex<Option<Process>>>;
+type Slot = Arc<Mutex<Worker>>;
+
+#[derive(Default)]
+struct Worker {
+    process: Option<Process>,
+    restarts: restart::Restarts,
+}
 
 #[derive(Clone)]
 pub struct Pool {
@@ -38,7 +45,7 @@ impl Pool {
                 .iter()
                 .position(|(existing, _)| existing == &spec)
                 .map_or_else(
-                    || Arc::new(Mutex::new(None)),
+                    || Arc::new(Mutex::new(Worker::default())),
                     |index| previous.swap_remove(index).1,
                 );
             self.slots.push((spec, slot));
@@ -52,7 +59,7 @@ impl Pool {
 
 pub(crate) struct Lease {
     pub(crate) process: Process,
-    slot: Option<OwnedMutexGuard<Option<Process>>>,
+    slot: Option<OwnedMutexGuard<Worker>>,
 }
 
 impl Lease {
@@ -76,16 +83,21 @@ impl Lease {
             .flatten();
         let (process, slot) = if let Some((slot, dirty)) = pooled {
             let mut slot = slot.lock_owned().await;
-            if let Some(mut process) = slot.take()
-                && process.alive()
-            {
-                return Ok(Self {
-                    process,
-                    slot: Some(slot),
-                });
+            if let Some(mut process) = slot.process.take() {
+                if let Some(reason) = process.stopped() {
+                    slot.restarts.failed(Instant::now(), &reason);
+                } else {
+                    return Ok(Self {
+                        process,
+                        slot: Some(slot),
+                    });
+                }
             }
-            let mut process = connector.start(roots, authoritative).await?;
-            process.subscribe(dirty).await?;
+            slot.restarts.ready(Instant::now())?;
+            let started = start_watching(connector, roots, authoritative, dirty).await;
+            let process = started.inspect_err(|error| {
+                slot.restarts.failed(Instant::now(), &error.error.message);
+            })?;
             (process, Some(slot))
         } else {
             (connector.start(roots, authoritative).await?, None)
@@ -95,7 +107,7 @@ impl Lease {
 
     pub(crate) async fn finish(self) -> Result<(), AppError> {
         if let Some(mut slot) = self.slot {
-            *slot = Some(self.process);
+            slot.process = Some(self.process);
             Ok(())
         } else {
             self.process.stop().await
@@ -104,9 +116,28 @@ impl Lease {
 
     pub(crate) fn retain_subscription(self) {
         if let Some(mut slot) = self.slot {
-            *slot = Some(self.process);
+            slot.process = Some(self.process);
         }
     }
+
+    pub(crate) fn failed(self, error: &AppError) {
+        if let Some(mut slot) = self.slot {
+            slot.restarts.failed(Instant::now(), &error.error.message);
+        }
+    }
+}
+
+async fn start_watching(
+    connector: &Connector,
+    roots: Vec<PathBuf>,
+    authoritative: bool,
+    dirty: Sender<()>,
+) -> Result<Process, AppError> {
+    let mut process = connector.start(roots, authoritative).await?;
+    tokio::time::timeout(super::STARTUP, process.subscribe(dirty))
+        .await
+        .map_err(|_| stalled())??;
+    Ok(process)
 }
 
 #[cfg(all(test, unix))]
@@ -114,6 +145,38 @@ mod tests {
     use super::*;
     use mash_ingest::connector::{self, Event};
     use std::{fs, os::unix::fs::PermissionsExt, time::Duration};
+
+    #[tokio::test]
+    async fn a_connector_that_exits_during_startup_enters_backoff() {
+        let package = tempfile::tempdir().unwrap();
+        let path = package.path();
+        fs::write(
+            path.join("connectors.toml"),
+            "protocol = 1\n[[connectors]]\nid = 'test'\nexecutable = 'reader'\n",
+        )
+        .unwrap();
+        let reader = path.join("reader");
+        fs::write(&reader, "#!/bin/sh\nexit 1\n").unwrap();
+        fs::set_permissions(&reader, fs::Permissions::from_mode(0o700)).unwrap();
+        let spec = Spec {
+            connector: super::super::manifest::configured("test", path).unwrap(),
+            roots: vec![path.to_owned()],
+            authoritative: true,
+        };
+        let (dirty, _changes) = tokio::sync::mpsc::channel(1);
+        let mut pool = Pool::new(dirty);
+        pool.replace(vec![spec.clone()]);
+        let launch = Instant::now();
+        assert!(
+            pool.during(Lease::open(&spec.connector, spec.roots.clone(), true))
+                .await
+                .is_err()
+        );
+        let mut worker = pool.slots[0].1.lock().await;
+        assert!(worker.process.is_none());
+        let error = worker.restarts.ready(launch).unwrap_err();
+        assert!(error.error.retryable);
+    }
 
     #[tokio::test]
     async fn a_notifying_connector_is_reused_and_removed_with_its_spec() {
