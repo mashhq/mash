@@ -161,6 +161,9 @@ the operating system reports it.
 On Linux and macOS, Mash starts each connector in a private process group.
 When the connector exits or Mash drops the connection, Mash stops descendants
 that remain in that group.
+On macOS, Mash samples the group's physical memory footprint once per second
+and stops the group if the measured total exceeds 4 GiB. Connector health
+shows the measured budget overrun. Allocations can grow between samples.
 
 On Windows, Mash creates a native connector inside a Job Object with a 4 GiB
 committed-memory ceiling shared with its child processes. The launcher passes

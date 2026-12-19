@@ -231,9 +231,12 @@ impl Process {
 
     fn stopped(&mut self) -> Option<String> {
         match self.child.try_wait() {
-            Ok(Some(status)) => Some(self.mounts.exit_reason(status)),
+            Ok(Some(status)) => Some(exit_reason(&self.child, &self.mounts, status)),
             Ok(None) if self.output.as_ref().is_some_and(output::Output::alive) => None,
-            Ok(None) => Some("connector subscription stopped".into()),
+            Ok(None) => Some(
+                platform_process::memory_limit_reason(&self.child)
+                    .unwrap_or_else(|| "connector subscription stopped".into()),
+            ),
             Err(_) => Some("could not check connector process".into()),
         }
     }
@@ -377,13 +380,17 @@ impl Process {
         if status.success() {
             Ok(())
         } else {
-            Err(exit_error(&self.mounts, status))
+            Err(AppError::usage(exit_reason(
+                &self.child,
+                &self.mounts,
+                status,
+            )))
         }
     }
 }
 
-fn exit_error(mounts: &Mounts, status: std::process::ExitStatus) -> AppError {
-    AppError::usage(mounts.exit_reason(status))
+fn exit_reason(child: &Child, mounts: &Mounts, status: std::process::ExitStatus) -> String {
+    platform_process::memory_limit_reason(child).unwrap_or_else(|| mounts.exit_reason(status))
 }
 
 fn validate_source(source: &Source) -> Result<(), AppError> {
