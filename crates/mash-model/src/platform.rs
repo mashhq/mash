@@ -6,6 +6,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 pub mod checkout;
+pub mod connector;
 #[cfg(unix)]
 pub mod daemon;
 pub mod durable;
@@ -163,34 +164,6 @@ pub fn sync_file(path: &Path) -> io::Result<()> {
     #[cfg(not(windows))]
     let file = fs::File::open(path)?;
     file.sync_all()
-}
-
-/// A connector receives configuration over its pipe and needs no credentials
-/// or configuration inherited from the Mash process.
-pub fn connector_command(program: &Path) -> tokio::process::Command {
-    use std::process::Stdio;
-
-    let mut command = tokio::process::Command::new(program);
-    command
-        .env_clear()
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .kill_on_drop(true);
-    for key in [
-        "PATH",
-        "LANG",
-        "LC_ALL",
-        "SYSTEMROOT",
-        "TEMP",
-        "TMP",
-        "TMPDIR",
-    ] {
-        if let Some(value) = std::env::var_os(key) {
-            command.env(key, value);
-        }
-    }
-    command
 }
 
 /// Whether a regular file can be run: an execute bit on Unix; on Windows the

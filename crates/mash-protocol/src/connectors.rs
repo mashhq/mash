@@ -12,7 +12,6 @@ use std::{
     time::Duration,
 };
 use tokio::{
-    io::AsyncWriteExt,
     process::{Child, ChildStdin},
     time::timeout,
 };
@@ -25,6 +24,7 @@ pub mod pool;
 pub mod registry;
 pub mod report;
 mod signed;
+mod transport;
 
 const STARTUP: Duration = Duration::from_secs(10);
 const STALL: Duration = Duration::from_secs(60);
@@ -96,7 +96,7 @@ impl Process {
                 "connector executable must be an absolute path",
             ));
         }
-        let mut child = mash_model::platform::connector_command(program)
+        let mut child = mash_model::platform::connector::command(program)
             .args(args)
             .spawn()
             .map_err(|_| AppError::configuration("could not start the installed connector"))?;
@@ -222,7 +222,7 @@ impl Process {
 
     fn stopped(&mut self) -> Option<String> {
         match self.child.try_wait() {
-            Ok(Some(status)) => Some(format!("child exited ({status})")),
+            Ok(Some(status)) => Some(mash_model::platform::connector::exit_reason(status)),
             Ok(None) if self.output.as_ref().is_some_and(output::Output::alive) => None,
             Ok(None) => Some("connector subscription stopped".into()),
             Err(_) => Some("could not check connector process".into()),
@@ -366,35 +366,13 @@ impl Process {
         if status.success() {
             Ok(())
         } else {
-            Err(protocol_error())
+            Err(exit_error(status))
         }
     }
+}
 
-    fn next_request(&mut self) -> Result<u64, AppError> {
-        self.sequence = self.sequence.checked_add(1).ok_or_else(protocol_error)?;
-        Ok(self.sequence)
-    }
-
-    async fn send(&mut self, request: &Request) -> Result<(), AppError> {
-        let prefix =
-            connector::encode_payload(&mut self.buffer, request).map_err(|_| protocol_error())?;
-        timeout(STALL, async {
-            self.input.write_all(&prefix).await?;
-            self.input.write_all(&self.buffer).await?;
-            self.input.flush().await
-        })
-        .await
-        .map_err(|_| stalled())?
-        .map_err(|_| protocol_error())
-    }
-
-    async fn receive(&mut self) -> Result<Event, AppError> {
-        let output = self.output.as_mut().ok_or_else(protocol_error)?;
-        timeout(STALL, output.receive(&mut self.buffer))
-            .await
-            .map_err(|_| stalled())?
-            .map_err(|_| protocol_error())
-    }
+fn exit_error(status: std::process::ExitStatus) -> AppError {
+    AppError::usage(mash_model::platform::connector::exit_reason(status))
 }
 
 fn validate_source(source: &Source) -> Result<(), AppError> {
