@@ -350,7 +350,7 @@ Left for you:
        gh release edit $tag --repo $repo --notes-file $notes
   2. winget. $winget
   3. Deploy when you want it on the fleet (the release's own binaries):
-       bash tools/fleet.sh deploy --release $tag shared-api xenia
+       bash tools/fleet.sh deploy --release $tag xenia-network-mash-server xenia
 Scoop: $scoop
 Desktop apps on the stable channel update themselves from this release's
 latest.json; check it is among the assets (it is missing when the updater

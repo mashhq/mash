@@ -8,11 +8,12 @@ description: Deploy, redeploy or refresh Mash through its Ansible fleet playbook
 Deploy when explicitly requested or at an agreed stable release milestone.
 A commit or push alone does not request deployment; batch ordinary small fixes.
 Local gates are authoritative; hosted CI is optional.
-Default targets are shared-api and xenia. Include Macs only when requested or
-known available, and do not hold up Linux completion for unavailable Macs.
+Default targets are `xenia-network-mash-server` and `xenia`. Include Macs when
+requested or known available. Continue with Linux if a Mac is unavailable.
 
-Use `bash tools/fleet.sh preflight shared-api xenia` for a read-only release
-preflight. `deploy` includes the same checks before any build or installation.
+Use `bash tools/fleet.sh preflight xenia-network-mash-server xenia` for a
+read-only release preflight. `deploy` runs the same checks before any build or
+installation.
 All targets declare read-only `mash_deploy_preflight` commands for install access
 and lifecycle. Legacy API installation uses `check-dev-api.sh --deployment` to
 verify release identity, authentication and write access; configure a separate
@@ -20,8 +21,8 @@ service-manager check matching the chosen installer (see the example inventory).
 Unavailable required APIs fail preflight. A stale PID record is a blocked release,
 not permission to kill a supervised process through the legacy installer.
 
-Use `bash tools/fleet.sh deploy shared-api xenia` for the actual release. Ansible owns inventory,
-availability, platform build reuse, API-first installation, migrations and
+Use `bash tools/fleet.sh deploy xenia-network-mash-server xenia` for the release.
+Ansible owns inventory, availability, platform build reuse, server-first installation, migrations and
 readiness. The private inventory defaults to ~/.config/mash/dev-inventory.yml;
 set MASH_DEPLOY_INVENTORY to override it. Private reports default to
 /home/james/scratch/mash-artifacts/dev-jobs; override with MASH_DEPLOY_LOGS.
@@ -58,9 +59,9 @@ upgrade plan. Missing query models require explicit models install.
 
 For explicit refresh use `bash tools/fleet.sh sync xenia` or
 `bash tools/fleet.sh local-views xenia`; the latter stays local. Fresh readiness
-uses `bash tools/fleet.sh check shared-api xenia`. The Rust RMCP probe checks the
-installed build/contract, local/shared readiness and bounded lexical/available
-semantic searches; successful status with ready=false does not pass.
+uses `bash tools/fleet.sh check xenia-network-mash-server xenia`. The Rust RMCP
+probe checks the installed build and contract, Mash server readiness, and
+bounded lexical and available semantic searches. The probe requires `ready=true`.
 
 When a check or deploy reports a machine as failed, run `bash tools/fleet.sh doctor TARGET...`
 before investigating by hand: each machine examines itself and names the cause and

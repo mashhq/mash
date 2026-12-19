@@ -22,7 +22,7 @@ all:
   children:
     mash_api:
       hosts:
-        shared-api:
+        xenia-network-mash-server:
           mash_platform: linux
           # Prepare this Compose project and its private .env before deployment.
           mash_deploy_preflight:
@@ -41,7 +41,7 @@ all:
       hosts:
         xenia:
           mash_platform: linux
-          mash_requires: [shared-api]
+          mash_requires: [xenia-network-mash-server]
           # Opt in only after installing a launcher that execs mash index --watch
           # with this node's configuration and credentials. Runs as the SSH user.
           mash_watch_enabled: false
@@ -61,7 +61,7 @@ all:
           mash_build_root: /Users/operator/.local/share/mash/build
           mash_watch_enabled: false
           mash_watch_launcher: /Users/operator/.local/bin/mash-node-watch
-          mash_requires: [shared-api]
+          mash_requires: [xenia-network-mash-server]
           mash_preflight: [ssh, -o, ControlPath=none, -o, BatchMode=yes, -o, ConnectTimeout=10, -o, ServerAliveInterval=15, -o, ServerAliveCountMax=2, dev-macbook, 'true']
           mash_deploy_preflight: [[ssh, -o, ControlPath=none, -o, BatchMode=yes, -o, ConnectTimeout=10, dev-macbook, 'test -w /Users/operator/.local/bin']]
           mash_install:

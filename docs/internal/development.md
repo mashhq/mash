@@ -1852,9 +1852,9 @@ The Mash service applies PostgreSQL migrations at startup. `mash-fleet probe`
 verifies the installed build, contract, service connection, upload completion
 and search readiness over MCP. Ingestion and model installation remain explicit.
 
-Use `bash tools/fleet.sh deploy shared-api xenia` with a private inventory.
+Use `bash tools/fleet.sh deploy xenia-network-mash-server xenia` with a private inventory.
 Refresh histories with `bash tools/fleet.sh sync xenia`. Rebuild service-owned
-search views with `bash tools/fleet.sh replay-views shared-api` when needed.
+search views with `bash tools/fleet.sh replay-views xenia-network-mash-server` when needed.
 See [deployment setup](../../deployment/README.md).
 Runner logs and reports stay private. Skipped targets are not installed or ready.
 

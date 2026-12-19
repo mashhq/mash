@@ -37,7 +37,7 @@ binary's absolute path (replacing the old `mash_probe` setting).
 ```bash
 mash-fleet status --all
 mash-fleet doctor --all
-mash-fleet deploy shared-api xenia
+mash-fleet deploy xenia-network-mash-server xenia
 mash-fleet sync xenia
 mash-fleet watch start --all
 mash-fleet watch status --all
@@ -132,7 +132,7 @@ id = "winbox"
 platform = "windows"
 
 [machines.deployment]
-requires = ["shared-api"]
+requires = ["xenia-network-mash-server"]
 preflight = [["ssh", "-o", "BatchMode=yes", "winbox", "exit"]]
 install = [[
   "bash", "tools/install-dev-windows.sh", "winbox", "C:\\mash-src",
@@ -171,11 +171,11 @@ Set `MASH_DEPLOY_INVENTORY` to that inventory (default
 (default `/home/james/scratch/mash-artifacts/dev-jobs`).
 
 ```bash
-bash tools/fleet.sh preflight shared-api xenia
-bash tools/fleet.sh deploy shared-api xenia
-bash tools/fleet.sh check shared-api xenia
+bash tools/fleet.sh preflight xenia-network-mash-server xenia
+bash tools/fleet.sh deploy xenia-network-mash-server xenia
+bash tools/fleet.sh check xenia-network-mash-server xenia
 bash tools/fleet.sh sync xenia
-bash tools/fleet.sh replay-views shared-api
+bash tools/fleet.sh replay-views xenia-network-mash-server
 ```
 
 ### Deploying built artifacts
@@ -192,9 +192,9 @@ same commit (indexing 1 to 2%, searching 3 to 6%, measured on Linux). A
 published release and a source build are compiled with it.
 
 ```bash
-bash tools/fleet.sh deploy shared-api xenia                   # this commit's CI build, else compile
-bash tools/fleet.sh deploy --release v0.2.5 shared-api xenia  # a published release's assets
-bash tools/fleet.sh deploy --source-build shared-api xenia    # always compile
+bash tools/fleet.sh deploy xenia-network-mash-server xenia                   # this commit's CI build, else compile
+bash tools/fleet.sh deploy --release v0.2.5 xenia-network-mash-server xenia  # a published release's assets
+bash tools/fleet.sh deploy --source-build xenia-network-mash-server xenia    # always compile
 ```
 
 To pin an operational rollout, pass `deploy --commit FULL_SHA TARGET...`
@@ -335,7 +335,7 @@ mismatches must be repaired through the owning lifecycle tooling.
 The launcher invokes the existing locked Runner runtime, serializes jobs and
 prints per-target outcomes. Inspect its private reports for readiness and errors.
 Unknown targets and missing API dependencies fail; offline targets are skipped.
-Default rollout selects shared-api and xenia. Include Macs only when requested
+Default rollout selects xenia-network-mash-server and xenia. Include Macs only when requested
 or known available. Builds run once per selected platform.
 
 ## Service upgrades and history
