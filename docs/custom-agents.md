@@ -64,10 +64,11 @@ roots = ["/home/you/.my-agent/history"]
 ```
 
 Run `mash index --provider custom` and find the result with
-`mash list-chats --exporter my-agent`. On Linux, custom connectors require
+`mash list-chats --exporter my-agent`. On Linux, separately installed connectors require
 `bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Mash
 mounts the package and history roots read-only and gives the connector a
-private network namespace. System binaries and libraries are available read-only.
+private network namespace. This includes packages that replace a shipped reader.
+System binaries and libraries are available read-only.
 Use `runtime_paths` in the node's connector configuration to grant read-only
 access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.

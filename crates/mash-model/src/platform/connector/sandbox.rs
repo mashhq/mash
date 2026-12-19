@@ -67,6 +67,14 @@ impl Sandbox {
 pub struct Mounts(#[cfg(target_os = "linux")] Vec<Mount>);
 
 impl Mounts {
+    pub fn parse_cache_directory(&self, directory: PathBuf) -> PathBuf {
+        #[cfg(target_os = "linux")]
+        if !self.0.is_empty() {
+            return Path::new(SCRATCH).join("parse-cache");
+        }
+        directory
+    }
+
     pub fn exit_reason(&self, status: ExitStatus) -> String {
         #[cfg(target_os = "linux")]
         if !self.0.is_empty() && status.code() == Some(128 + rustix::process::Signal::XCPU.as_raw())
@@ -91,6 +99,8 @@ impl Mounts {
 
 #[cfg(target_os = "linux")]
 const BWRAP: &str = "/usr/bin/bwrap";
+#[cfg(target_os = "linux")]
+const SCRATCH: &str = "/run/mash-connector";
 
 #[cfg(target_os = "linux")]
 impl Mounts {
@@ -119,7 +129,7 @@ impl Mounts {
             "--size",
             "268435456",
             "--tmpfs",
-            "/run/mash-connector",
+            SCRATCH,
             "--clearenv",
             "--setenv",
             "PATH",
@@ -129,10 +139,10 @@ impl Mounts {
             "C.UTF-8",
             "--setenv",
             "HOME",
-            "/run/mash-connector",
+            SCRATCH,
             "--setenv",
             "TMPDIR",
-            "/run/mash-connector",
+            SCRATCH,
         ]);
         for path in [
             "/usr/bin",
@@ -157,7 +167,7 @@ impl Mounts {
         }
         // A private working directory permits local scratch files without
         // changing the connector package or any approved history.
-        command.args(["--remount-ro", "/", "--chdir", "/run/mash-connector", "--"]);
+        command.args(["--remount-ro", "/", "--chdir", SCRATCH, "--"]);
         command.arg(program).args(args);
         Ok(command)
     }

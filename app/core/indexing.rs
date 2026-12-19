@@ -201,6 +201,7 @@ pub(crate) fn watch_targets(
     let ingestion = configuration.path.with_file_name("ingestion");
     let controls = Controls::load(&ingestion)?;
     let mut planned = Vec::new();
+    let mut files = vec![configuration.path];
     let bundled = if options.providers.keys().any(|provider| {
         let id = provider.as_str();
         *provider != Provider::Custom
@@ -241,6 +242,7 @@ pub(crate) fn watch_targets(
             } else {
                 mash_protocol::connectors::manifest::required(&bundled, id)?.clone()
             };
+            files.extend(connector.watch_mount_points(&configured_roots));
             planned.push(Spec {
                 connector,
                 roots: configured_roots,
@@ -249,7 +251,6 @@ pub(crate) fn watch_targets(
             });
         }
     }
-    let mut files = vec![configuration.path];
     if include_custom {
         for (id, configured) in &configuration.connectors {
             if id.parse::<Provider>().is_ok() {

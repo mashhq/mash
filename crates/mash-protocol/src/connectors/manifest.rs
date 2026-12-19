@@ -187,9 +187,7 @@ pub fn resolve(id: &str, settings: &ConfiguredConnector) -> Result<Connector, Ap
     } else {
         configured(id, &directory)?
     };
-    if id.parse::<crate::provider::Provider>().is_err() {
-        connector.sandbox = Some(Sandbox::new(directory, settings.runtime_paths.clone()));
-    }
+    connector.sandbox = Some(Sandbox::new(directory, settings.runtime_paths.clone()));
     Ok(connector)
 }
 

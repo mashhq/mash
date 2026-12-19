@@ -53,7 +53,8 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
     ));
 
     native_frames(directory, &[("session", 2)], false);
-    let overrides = [(
+    write_launcher(directory, "claude-code", "/dev/null");
+    let overrides = std::collections::BTreeMap::from([(
         String::from("claude-code"),
         crate::config::ConfiguredConnector {
             package: directory.to_owned(),
@@ -62,8 +63,14 @@ async fn a_replacement_native_reader_reuses_the_revision_checkpointed_by_current
             legacy_inbox: None,
             signed: None,
         },
-    )]
-    .into();
+    )]);
+    #[cfg(target_os = "linux")]
+    assert_eq!(
+        crate::connectors::manifest::resolve("claude-code", &overrides["claude-code"])
+            .unwrap()
+            .watch_mount_points(&[]),
+        [directory.canonicalize().unwrap()]
+    );
     let second = run_scan(
         &config,
         &queue,
