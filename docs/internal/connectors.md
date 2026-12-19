@@ -168,7 +168,8 @@ shows the measured budget overrun. Allocations can grow between samples.
 On Windows, Mash creates a native connector inside a Job Object with a 4 GiB
 committed-memory ceiling shared with its child processes. The launcher passes
 the connector its own standard pipes. For a Windows batch file, Mash uses the
-standard shell launch and assigns the suspended process before resuming it.
+standard shell launch for release readers and assigns the suspended process
+before resuming it.
 Closing the job ends those processes, including when a failed scan or an
 expired deadline drops the connection.
 
@@ -185,6 +186,15 @@ configured runtime paths. The launcher is deprecated by Apple, and Mash
 reports a launch failure if it is unavailable or rejects the profile.
 The macOS scratch directory belongs to one connector process and its parse
 cache and is removed when Mash drops that process.
+On Windows, separately installed connectors run in an AppContainer with no
+network capabilities. The entry point is a native executable. Mash grants
+read access to the approved local history paths and read and execute access
+to the package and configured runtime paths. The connector uses the
+AppContainer profile's temporary directory. Mash records each grant before
+applying it. It revokes the grant when the process ends or when it recovers
+an abandoned profile before the next launch of that connector. If a recorded
+path now points to a different file or directory, recovery preserves the
+journal and reports the failed cleanup.
 
 Runtime paths come from the node configuration. When an approved path changes
 identity, the watcher starts a child with the updated permissions. Packages

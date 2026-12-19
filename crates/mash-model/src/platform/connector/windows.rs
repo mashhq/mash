@@ -9,8 +9,10 @@ use tokio::process::Command;
 use win_custody::{Job, JobLimits, Launch, Process};
 
 mod grants;
+mod isolation;
 mod pipes;
 mod profile;
+pub(super) use isolation::ApprovedPaths;
 use profile::OwnedProfile;
 
 const MEMORY_LIMIT: usize = 4 * 1024 * 1024 * 1024;
@@ -61,12 +63,16 @@ fn spawn_with_memory_limit(command: Command, bytes: usize) -> io::Result<Pipes> 
     let program = Path::new(prepared.get_program());
     // Rust's Command handles cmd.exe quoting for batch files. Native
     // executables can be created directly inside the resource job.
-    if program.extension().is_some_and(|extension| {
-        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
-    }) {
+    if is_batch_file(program) {
         return spawn_script(command, job);
     }
     spawn_native(prepared, job, None)
+}
+
+fn is_batch_file(program: &Path) -> bool {
+    program.extension().is_some_and(|extension| {
+        extension.eq_ignore_ascii_case("cmd") || extension.eq_ignore_ascii_case("bat")
+    })
 }
 
 fn spawn_native(

@@ -1,48 +1,40 @@
 use std::{fs::File, io, os::windows::io::AsRawHandle as _};
-#[cfg(test)]
 use std::{
     os::windows::fs::{MetadataExt as _, OpenOptionsExt as _},
     path::Path,
 };
 use windows_acl::acl::{ACL, AceType};
-#[cfg(test)]
 use windows_sys::Win32::Storage::FileSystem::{
     FILE_ATTRIBUTE_REPARSE_POINT, FILE_FLAG_BACKUP_SEMANTICS, FILE_FLAG_OPEN_REPARSE_POINT,
-    FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, READ_CONTROL, WRITE_DAC,
+    FILE_GENERIC_EXECUTE, FILE_GENERIC_READ, FILE_READ_ATTRIBUTES, READ_CONTROL, WRITE_DAC,
 };
 
 /// Keep the approved object open while editing its ACL. A later path lookup
 /// could find a different object after a rename or a reparse point change.
 pub(super) struct GrantTarget {
     file: File,
-    #[cfg(test)]
     inherit: bool,
 }
 
+#[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
+pub(in crate::platform::connector) enum Access {
+    Read,
+    Execute,
+}
+
 impl GrantTarget {
-    #[cfg(test)]
     pub(super) fn open(path: &Path) -> io::Result<Self> {
-        let file = File::options()
-            .access_mode(READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES)
-            .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
-            .open(path)?;
-        let metadata = file.metadata()?;
-        if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
-            || !(metadata.is_dir() || metadata.is_file())
-        {
-            return Err(io::Error::new(
-                io::ErrorKind::InvalidInput,
-                "connector access requires a regular file or directory",
-            ));
-        }
-        Ok(Self {
-            file,
-            inherit: metadata.is_dir(),
-        })
+        let file = open_target(path, READ_CONTROL | WRITE_DAC | FILE_READ_ATTRIBUTES)?;
+        let inherit = file.metadata()?.is_dir();
+        Ok(Self { file, inherit })
     }
 
     #[cfg(test)]
     pub(super) fn grant_read(&self, sid: &str) -> io::Result<()> {
+        self.grant(sid, Access::Read)
+    }
+
+    pub(super) fn grant(&self, sid: &str, access: Access) -> io::Result<()> {
         let mut acl = self.acl()?;
         if acl.all().map_err(os_error)?.is_empty() {
             return Err(io::Error::other(
@@ -50,7 +42,12 @@ impl GrantTarget {
             ));
         }
         let mut sid = sid_words(sid)?;
-        acl.allow(sid.as_mut_ptr().cast(), self.inherit, FILE_GENERIC_READ)
+        let mask = FILE_GENERIC_READ
+            | match access {
+                Access::Read => 0,
+                Access::Execute => FILE_GENERIC_EXECUTE,
+            };
+        acl.allow(sid.as_mut_ptr().cast(), self.inherit, mask)
             .map_err(os_error)?;
         Ok(())
     }
@@ -74,18 +71,8 @@ impl GrantTarget {
         ACL::from_file_handle(self.file.as_raw_handle().cast(), false).map_err(os_error)
     }
 
-    #[cfg(test)]
     pub(super) fn identity(&self) -> io::Result<FileIdentity> {
-        let info = winapi_util::file::information(&self.file)?;
-        let created = info
-            .creation_time()
-            .filter(|_| info.file_index() != 0)
-            .ok_or_else(|| io::Error::other("could not identify the connector grant target"))?;
-        Ok(FileIdentity {
-            volume: info.volume_serial_number(),
-            index: info.file_index(),
-            created,
-        })
+        identity(&self.file)
     }
 
     #[cfg(test)]
@@ -99,13 +86,48 @@ impl GrantTarget {
     }
 }
 
-#[cfg(test)]
-#[derive(Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(super) struct FileIdentity {
+pub(in crate::platform::connector) struct FileIdentity {
     volume: u64,
     index: u64,
     created: u64,
+}
+
+impl FileIdentity {
+    pub(in crate::platform::connector) fn of(path: &Path) -> io::Result<Self> {
+        identity(&open_target(path, FILE_READ_ATTRIBUTES)?)
+    }
+}
+
+fn open_target(path: &Path, access: u32) -> io::Result<File> {
+    let file = File::options()
+        .access_mode(access)
+        .custom_flags(FILE_FLAG_BACKUP_SEMANTICS | FILE_FLAG_OPEN_REPARSE_POINT)
+        .open(path)?;
+    let metadata = file.metadata()?;
+    if metadata.file_attributes() & FILE_ATTRIBUTE_REPARSE_POINT != 0
+        || !(metadata.is_dir() || metadata.is_file())
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "connector access requires a regular file or directory",
+        ));
+    }
+    Ok(file)
+}
+
+fn identity(file: &File) -> io::Result<FileIdentity> {
+    let info = winapi_util::file::information(file)?;
+    let created = info
+        .creation_time()
+        .filter(|_| info.file_index() != 0)
+        .ok_or_else(|| io::Error::other("could not identify the connector grant target"))?;
+    Ok(FileIdentity {
+        volume: info.volume_serial_number(),
+        index: info.file_index(),
+        created,
+    })
 }
 
 fn os_error(value: u32) -> io::Error {

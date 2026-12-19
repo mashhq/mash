@@ -72,7 +72,7 @@ async fn configured_reader_gets_only_approved_files_and_private_scratch() {
     drop(TcpStream::connect(endpoint).unwrap());
 
     let executable = env::current_exe().unwrap();
-    let sandbox = Sandbox::new(package, vec![executable.clone(), runtime]);
+    let sandbox = Sandbox::new("fixture", package, vec![executable.clone(), runtime]);
     let mounts = sandbox.mounts(&[history]).unwrap();
     assert_eq!(
         sandbox.mounts(&[root.join("history\" dir")]).unwrap(),

@@ -46,8 +46,6 @@ tokio = { version = "1", features = ["fs"] }
 win-custody = "0.1.6"
 windows-acl = "0.3.0"
 windows-sys = { version = "0.61", features = ["Win32_Storage_FileSystem"] }
-
-[target.'cfg(windows)'.dev-dependencies]
 getrandom = "0.4"
 winapi-util = "0.1.11"
 

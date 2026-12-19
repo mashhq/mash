@@ -12,20 +12,26 @@ mod macos;
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Sandbox {
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(windows)]
+    connector_id: String,
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     package: PathBuf,
-    #[cfg(any(target_os = "linux", target_os = "macos"))]
+    #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
     runtime_paths: Vec<PathBuf>,
 }
 
 impl Sandbox {
-    pub fn new(package: PathBuf, runtime_paths: Vec<PathBuf>) -> Self {
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+    pub fn new(connector_id: &str, package: PathBuf, runtime_paths: Vec<PathBuf>) -> Self {
+        #[cfg(not(windows))]
+        let _ = connector_id;
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         let _ = (package, runtime_paths);
         Self {
-            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            #[cfg(windows)]
+            connector_id: connector_id.to_owned(),
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
             package,
-            #[cfg(any(target_os = "linux", target_os = "macos"))]
+            #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
             runtime_paths,
         }
     }
@@ -39,14 +45,24 @@ impl Sandbox {
                 .collect::<Result<Vec<_>, _>>()
                 .map(Mounts)
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(windows)]
+        {
+            super::windows::ApprovedPaths::resolve(
+                &self.connector_id,
+                &self.package,
+                &self.runtime_paths,
+                roots,
+            )
+            .map(|paths| Mounts(Some(paths)))
+        }
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         {
             let _ = roots;
             Ok(Mounts::default())
         }
     }
     pub fn watch_paths(&self, roots: &[PathBuf]) -> Vec<PathBuf> {
-        #[cfg(any(target_os = "linux", target_os = "macos"))]
+        #[cfg(any(windows, target_os = "linux", target_os = "macos"))]
         {
             std::iter::once(&self.package)
                 .chain(self.runtime_paths.iter().chain(roots))
@@ -56,7 +72,7 @@ impl Sandbox {
                 })
                 .collect()
         }
-        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
+        #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
         {
             let _ = roots;
             Vec::new()
@@ -67,7 +83,10 @@ impl Sandbox {
 /// A change of mount identity requires a new process. A bind mount to a
 /// file keeps the old inode when its producer atomically replaces the file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Mounts(#[cfg(any(target_os = "linux", target_os = "macos"))] Vec<Mount>);
+pub struct Mounts(
+    #[cfg(any(target_os = "linux", target_os = "macos"))] Vec<Mount>,
+    #[cfg(windows)] Option<super::windows::ApprovedPaths>,
+);
 
 /// Keep a launch's writable directory until the child and its pipes are dropped.
 #[derive(Default)]
@@ -78,12 +97,37 @@ pub struct Scratch {
 }
 
 impl Scratch {
+    #[cfg(windows)]
+    pub(super) fn with_cache(cache: PathBuf) -> Self {
+        Self { cache: Some(cache) }
+    }
+
     pub fn parse_cache_directory(&self, directory: PathBuf) -> PathBuf {
         self.cache.clone().unwrap_or(directory)
     }
 }
 
 impl Mounts {
+    pub async fn spawn(
+        &self,
+        program: &Path,
+        args: &[OsString],
+    ) -> io::Result<(super::Spawned, Scratch)> {
+        #[cfg(windows)]
+        if let Some(paths) = self.0.clone() {
+            let program = program.to_owned();
+            let args = args.to_vec();
+            return tokio::task::spawn_blocking(move || paths.launch(&program, &args))
+                .await
+                .map_err(io::Error::other)?;
+        }
+        std::future::ready(
+            self.command(program, args)
+                .and_then(|(command, scratch)| super::spawn(command).map(|child| (child, scratch))),
+        )
+        .await
+    }
+
     pub fn exit_reason(&self, status: ExitStatus) -> String {
         #[cfg(target_os = "linux")]
         if !self.0.is_empty() && status.code() == Some(128 + rustix::process::Signal::XCPU.as_raw())

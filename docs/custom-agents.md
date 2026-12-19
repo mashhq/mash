@@ -71,8 +71,10 @@ System binaries and libraries are available read-only.
 Use `runtime_paths` in the node's connector configuration to grant read-only
 access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.
-On macOS, separately installed connectors use `sandbox-exec` to restrict file
-and network access. Windows runs each connector in a Job Object.
+Separately installed connectors use `sandbox-exec` on macOS and AppContainer
+on Windows to restrict file and network access. On Windows, use local history
+paths and a native executable entry point. Mash needs permission to grant the
+connector access to its package, roots, and configured runtime paths.
 On Linux and macOS, each connector has a per-process CPU-time limit, and Mash
 stops child processes in the connector's process group when the connection ends.
 On Windows, the connector and its child processes share a 4 GiB
