@@ -103,7 +103,7 @@ pub fn exit_reason(status: ExitStatus) -> String {
         }
     }
     #[cfg(windows)]
-    if status.code() == Some(windows_sys::Win32::Foundation::ERROR_NOT_ENOUGH_QUOTA.cast_signed()) {
+    if status.code() == Some(windows_sys::Win32::Foundation::STATUS_QUOTA_EXCEEDED) {
         return "connector exceeded its CPU time limit".into();
     }
     format!("connector exited ({status})")
