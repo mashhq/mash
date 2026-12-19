@@ -15,12 +15,8 @@ mod batch_sweep;
 const FIRST_QUERY: &str = "backfillcopper";
 const CHANGE_QUERY: &str = "incrementalcopper";
 
-fn write_message(out: &mut impl Write, index: u64, text: &str) {
-    let role = if index.is_multiple_of(2) {
-        "user"
-    } else {
-        "assistant"
-    };
+fn write_message(out: &mut impl Write, user: bool, text: &str) {
+    let role = if user { "user" } else { "assistant" };
     let kind = if role == "user" {
         "input_text"
     } else {
@@ -38,7 +34,7 @@ fn write_message(out: &mut impl Write, index: u64, text: &str) {
     .unwrap();
 }
 
-fn fixture_files(root: &Path, chats: u64, messages: u64) -> PathBuf {
+fn fixture_files(root: &Path, chats: u64, messages: u64, long_turn: bool) -> PathBuf {
     fs::create_dir(root).unwrap();
     for chat in 0..chats {
         let id = format!("10000000-0000-4000-8000-{chat:012}");
@@ -65,7 +61,8 @@ fn fixture_files(root: &Path, chats: u64, messages: u64) -> PathBuf {
                 "Reconcile the import report with the edited record and verify the resulting invoice. "
                     .repeat(8)
             );
-            write_message(&mut out, index, &text);
+            let user = index == 0 || (!long_turn && index.is_multiple_of(2));
+            write_message(&mut out, user, &text);
         }
         out.flush().unwrap();
     }
@@ -103,33 +100,39 @@ async fn search(fixture: &Fixture, query: &str) -> bool {
 #[tokio::test]
 #[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
 async fn benchmark_cold_and_incremental_codex_index() {
-    benchmark(24, 500).await;
+    benchmark(24, 500, false).await;
 }
 
 #[tokio::test]
 #[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
 async fn benchmark_cold_and_incremental_codex_index_many_chats() {
-    benchmark(96, 125).await;
+    benchmark(96, 125, false).await;
 }
 
 #[tokio::test]
 #[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
 async fn benchmark_cold_and_incremental_codex_index_single_chat() {
-    benchmark(1, 125).await;
-    benchmark(1, 500).await;
+    benchmark(1, 125, false).await;
+    benchmark(1, 500, false).await;
 }
 
 #[tokio::test]
 #[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
 async fn benchmark_cold_and_incremental_codex_index_wide_uploads() {
-    benchmark(4, 4096).await;
+    benchmark(4, 4096, false).await;
 }
 
-async fn benchmark(chat_count: u64, messages_per_chat: u64) {
+#[tokio::test]
+#[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
+async fn benchmark_cold_and_incremental_codex_index_long_turn() {
+    benchmark(1, 8192, true).await;
+}
+
+async fn benchmark(chat_count: u64, messages_per_chat: u64, long_turn: bool) {
     mash_search::observability::initialize();
     let directory = tempfile::tempdir().unwrap();
     let root = directory.path().join("sessions");
-    let append_to = fixture_files(&root, chat_count, messages_per_chat);
+    let append_to = fixture_files(&root, chat_count, messages_per_chat, long_turn);
     let fixture = Fixture::new(directory.path(), Provider::Codex, &root).await;
     let cold = Instant::now();
     let result = fixture.index().await.unwrap();
@@ -157,7 +160,7 @@ async fn benchmark(chat_count: u64, messages_per_chat: u64) {
     let noop_ms = noop.elapsed().as_millis();
     write_message(
         &mut OpenOptions::new().append(true).open(append_to).unwrap(),
-        messages_per_chat,
+        !long_turn && messages_per_chat.is_multiple_of(2),
         CHANGE_QUERY,
     );
     let warm = Instant::now();

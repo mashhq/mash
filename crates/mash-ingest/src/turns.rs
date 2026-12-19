@@ -121,6 +121,7 @@ pub fn extract(chat_id: &str, sources: &[Source<'_>]) -> Vec<Turn> {
         turns: Vec::new(),
         prompts: Vec::new(),
         answers: Vec::new(),
+        active: HashSet::new(),
         boundary: Boundary::Start,
         responded: false,
     };
@@ -130,18 +131,20 @@ pub fn extract(chat_id: &str, sources: &[Source<'_>]) -> Vec<Turn> {
             continue;
         }
         while let Some(next) = activity.next_if(|next| next.ordinal < source.ordinal) {
-            let active = builder.active_ordinals();
-            if !active.is_empty() && next.parent.is_none_or(|parent| active.contains(&parent)) {
+            if !builder.active.is_empty()
+                && next
+                    .parent
+                    .is_none_or(|parent| builder.active.contains(&parent))
+            {
                 builder.responded = true;
             }
         }
         if injected(source.projection) {
             continue;
         }
-        let active = builder.active_ordinals();
-        let native_split = !active.is_empty()
+        let native_split = !builder.active.is_empty()
             && builder.parents[index]
-                .is_some_and(|parent| parent == -1 || !active.contains(&parent));
+                .is_some_and(|parent| parent == -1 || !builder.active.contains(&parent));
         let user = *source.role == Role::User;
         if native_split || (user && (!builder.answers.is_empty() || builder.responded)) {
             builder.finish(true);
@@ -159,6 +162,7 @@ pub fn extract(chat_id: &str, sources: &[Source<'_>]) -> Vec<Turn> {
             }
             builder.answers.push(index);
         }
+        builder.active.insert(source.ordinal);
     }
     builder.finish(false);
     builder.turns
@@ -172,19 +176,12 @@ struct Builder<'s, 'a> {
     turns: Vec<Turn>,
     prompts: Vec<usize>,
     answers: Vec<usize>,
+    active: HashSet<i64>,
     boundary: Boundary,
     responded: bool,
 }
 
 impl Builder<'_, '_> {
-    fn active_ordinals(&self) -> HashSet<i64> {
-        self.prompts
-            .iter()
-            .chain(&self.answers)
-            .map(|&index| self.sources[index].ordinal)
-            .collect()
-    }
-
     fn finish(&mut self, closed: bool) {
         let Some(&first) = self.prompts.first().or(self.answers.first()) else {
             return;
@@ -216,6 +213,7 @@ impl Builder<'_, '_> {
             boundary: self.boundary,
             closed,
         });
+        self.active = HashSet::new();
         self.responded = false;
     }
 }

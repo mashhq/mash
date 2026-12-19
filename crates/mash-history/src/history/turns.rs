@@ -8,11 +8,7 @@ use crate::{
 };
 use sqlx::PgConnection;
 use std::collections::HashMap;
-
-struct Timed {
-    id: String,
-    created_at: Option<i64>,
-}
+use tracing::Instrument as _;
 
 #[derive(serde::Serialize)]
 struct Wanted {
@@ -34,18 +30,15 @@ pub(super) async fn derive(
     chat_id: &str,
     messages: &Inputs,
 ) -> Result<HashMap<String, String>, AppError> {
-    let messages = messages.clone();
+    let input = messages.clone();
     let chat = chat_id.to_owned();
-    let (derived, messages) = crate::blocking(move || prepare(&chat, &messages)).await?;
+    let derived = crate::blocking(move || prepare(&chat, &input)).await?;
     let mut wanted = Vec::with_capacity(derived.len());
     // A later turn's claim on a message wins, as when each turn was written
     // over the one before.
     let mut members = HashMap::new();
     for turn in derived {
-        let times = turn
-            .members()
-            .filter_map(|index| messages[index].created_at)
-            .collect::<Vec<_>>();
+        let mut dates: Option<(i64, i64)> = None;
         let boundary = match turn.boundary {
             Boundary::Start => "start",
             Boundary::UserReply => "user_reply",
@@ -53,16 +46,20 @@ pub(super) async fn derive(
             Boundary::Orphan => "orphan",
         };
         for index in turn.members() {
-            members.insert(messages[index].id.clone(), turn.id.clone());
+            let message = &messages[index];
+            if let Some(at) = message.created_at {
+                dates = Some(dates.map_or((at, at), |(first, last)| (first.min(at), last.max(at))));
+            }
+            members.insert(message.id.clone(), turn.id.clone());
         }
         wanted.push(Wanted {
-            id: turn.id.clone(),
+            id: turn.id,
             chat_id: chat_id.to_owned(),
-            revision: turn.revision.clone(),
+            revision: turn.revision,
             boundary,
             closed: turn.closed,
-            created_at: times.iter().min().copied(),
-            updated_at: times.iter().max().copied(),
+            created_at: dates.map(|(first, _)| first),
+            updated_at: dates.map(|(_, last)| last),
         });
     }
     let wanted = wanted
@@ -71,38 +68,33 @@ pub(super) async fn derive(
         .collect::<Result<Vec<_>, _>>()
         .map_err(|_| AppError::internal("could not encode a turn"))?;
     super::derived::write(connection, identity, Table::Turns, chat_id, wanted).await?;
-    // Only messages whose turn changed are written.
-    let stored: Vec<(String, Option<String>)> = sqlx::query_as(
-        "SELECT id,turn_id FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
-    )
-    .bind(&identity.group_id)
-    .bind(&identity.node_id)
-    .bind(chat_id)
-    .fetch_all(&mut *connection)
-    .await
-    .map_err(database)?;
-    let (ids, turns): (Vec<String>, Vec<Option<String>>) = stored
-        .into_iter()
-        .filter_map(|(id, stored)| {
-            let wanted = members.get(&id).cloned();
-            (wanted != stored).then_some((id, wanted))
-        })
-        .unzip();
-    if !ids.is_empty() {
-        sqlx::query("UPDATE mash.messages m SET turn_id=v.turn_id FROM unnest($4::text[],$5::text[]) v(id,turn_id) WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3 AND m.id=v.id")
+    // The derivation has every retained message, including messages whose
+    // prior turn membership must now be cleared. Compare it in PostgreSQL.
+    if !messages.is_empty() {
+        let (ordinals, turns): (Vec<_>, Vec<_>) = messages
+            .iter()
+            .map(|message| {
+                (
+                    message.ordinal,
+                    members.get(&message.id).map(String::as_str),
+                )
+            })
+            .unzip();
+        sqlx::query("UPDATE mash.messages m SET turn_id=v.turn_id FROM unnest($4::bigint[],$5::text[]) v(ordinal,turn_id) WHERE m.group_id=$1 AND m.node_id=$2 AND m.chat_id=$3 AND m.ordinal=v.ordinal AND m.turn_id IS DISTINCT FROM v.turn_id")
             .bind(&identity.group_id)
             .bind(&identity.node_id)
             .bind(chat_id)
-            .bind(&ids)
+            .bind(&ordinals)
             .bind(&turns)
             .execute(&mut *connection)
+            .instrument(tracing::info_span!("history_write_turn_membership", messages = ordinals.len()))
             .await
             .map_err(database)?;
     }
     Ok(members)
 }
 
-fn prepare(chat_id: &str, messages: &[Input]) -> Result<(Vec<turns::Turn>, Vec<Timed>), AppError> {
+fn prepare(chat_id: &str, messages: &[Input]) -> Result<Vec<turns::Turn>, AppError> {
     let positions = messages
         .iter()
         .map(|message| (message.id.as_str(), message.ordinal))
@@ -138,13 +130,5 @@ fn prepare(chat_id: &str, messages: &[Input]) -> Result<(Vec<turns::Turn>, Vec<T
             })
         })
         .collect::<Result<Vec<_>, AppError>>()?;
-    let derived = turns::extract(chat_id, &sources);
-    let members = messages
-        .iter()
-        .map(|message| Timed {
-            id: message.id.clone(),
-            created_at: message.created_at,
-        })
-        .collect();
-    Ok((derived, members))
+    Ok(turns::extract(chat_id, &sources))
 }

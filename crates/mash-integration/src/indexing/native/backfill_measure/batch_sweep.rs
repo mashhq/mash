@@ -61,7 +61,7 @@ fn source_commands(root: &Path) -> Vec<[Command; 3]> {
 async fn benchmark_ingestion_commit_widths() {
     let root = tempfile::tempdir().unwrap();
     let histories = root.path().join("histories");
-    fixture_files(&histories, CHATS, MESSAGES);
+    fixture_files(&histories, CHATS, MESSAGES, false);
     let sources = source_commands(&histories);
     let command =
         |sequence, command| Upload::new("batch-benchmark".into(), sequence, command).unwrap();
