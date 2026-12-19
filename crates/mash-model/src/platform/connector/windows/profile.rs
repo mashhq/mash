@@ -1,29 +1,29 @@
+use super::grants::GrantTarget;
 use crate::{file_lock::FileLock, platform::durable};
-use std::path::PathBuf;
+use std::{
+    fs, io,
+    path::{Path, PathBuf},
+};
 use win_custody::AppContainerProfile;
+
+#[cfg(test)]
+mod journal;
 
 /// One `AppContainer` profile owned by a connector launch.
 pub(super) struct OwnedProfile {
     profile: Option<AppContainerProfile>,
     record: PathBuf,
     lock: Option<FileLock>,
+    targets: Vec<GrantTarget>,
 }
 
 impl OwnedProfile {
     #[cfg(test)]
-    pub(super) fn create(root: &std::path::Path) -> std::io::Result<(Self, String)> {
-        use std::{fs, io};
+    pub(super) fn create(root: &Path) -> io::Result<(Self, String)> {
         durable::directory(root)?;
         // Serialize registration and recovery. Once registered, the per-profile
         // lock identifies the launch that still owns it.
-        let _admission = FileLock::exclusive(
-            fs::File::options()
-                .read(true)
-                .write(true)
-                .create(true)
-                .truncate(false)
-                .open(root.join("register.lock"))?,
-        )?;
+        let _admission = registration_lock(root)?;
         recover_abandoned(root)?;
         let mut nonce = [0; 16];
         getrandom::fill(&mut nonce).map_err(io::Error::other)?;
@@ -53,9 +53,24 @@ impl OwnedProfile {
                 profile: Some(profile),
                 record,
                 lock: Some(lock),
+                targets: Vec::new(),
             },
             name,
         ))
+    }
+
+    #[cfg(test)]
+    pub(super) fn grant_history(&mut self, path: &Path) -> io::Result<()> {
+        let _admission = registration_lock(self.record.parent().expect("profile directory"))?;
+        let path = path.canonicalize()?;
+        let target = GrantTarget::open(&path)?;
+        let sid = self.get().sid_string()?;
+        journal::record(&self.record, path, target.identity()?)?;
+        self.targets.push(target);
+        self.targets
+            .last()
+            .expect("registered target")
+            .grant_read(&sid)
     }
 
     pub(super) fn get(&self) -> &AppContainerProfile {
@@ -67,18 +82,49 @@ impl OwnedProfile {
 
 impl Drop for OwnedProfile {
     fn drop(&mut self) {
-        if let Some(profile) = self.profile.take()
-            && profile.delete().is_ok()
-        {
+        let Some(profile) = self.profile.take() else {
+            return;
+        };
+        if !self.targets.is_empty() && self.release_grants(&profile).is_err() {
+            return;
+        }
+        if profile.delete().is_ok() {
             drop(self.lock.take());
             let _ = durable::remove_file(&self.record);
         }
     }
 }
 
+impl OwnedProfile {
+    fn release_grants(&self, profile: &AppContainerProfile) -> io::Result<()> {
+        let _admission = registration_lock(self.record.parent().expect("profile directory"))?;
+        let sid = profile.sid_string()?;
+        for target in self.targets.iter().rev() {
+            target.revoke_read(&sid)?;
+        }
+        durable::remove_file(&journal_path(&self.record))
+    }
+}
+
+fn registration_lock(root: &Path) -> io::Result<FileLock> {
+    FileLock::exclusive(
+        fs::File::options()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(root.join("register.lock"))?,
+    )
+}
+
+fn journal_path(record: &Path) -> PathBuf {
+    let mut name = record.as_os_str().to_owned();
+    name.push(".grants.json");
+    PathBuf::from(name)
+}
+
 #[cfg(test)]
-fn recover_abandoned(root: &std::path::Path) -> std::io::Result<()> {
-    use std::{fs, io};
+fn recover_abandoned(root: &Path) -> io::Result<()> {
     for entry in fs::read_dir(root)? {
         let entry = entry?;
         let name = entry.file_name();
@@ -103,8 +149,10 @@ fn recover_abandoned(root: &std::path::Path) -> std::io::Result<()> {
         };
         // A crash may have happened before CreateAppContainerProfile. Opening
         // the name also covers that case without touching a different profile.
-        AppContainerProfile::create_or_open(name, "Mash connector", "Private Mash connector")?
-            .delete()?;
+        let profile =
+            AppContainerProfile::create_or_open(name, "Mash connector", "Private Mash connector")?;
+        journal::recover(&path, &profile.sid_string()?)?;
+        profile.delete()?;
         drop(lock);
         durable::remove_file(&path)?;
     }
@@ -127,7 +175,9 @@ mod tests {
     #[test]
     fn profile_owner_fixture() {
         if let Some(root) = env::var_os(OWNER_ROOT) {
-            let (_profile, name) = OwnedProfile::create(&PathBuf::from(root)).unwrap();
+            let root = PathBuf::from(root);
+            let (mut profile, name) = OwnedProfile::create(&root).unwrap();
+            profile.grant_history(&root.join("history")).unwrap();
             println!("{name}");
             thread::sleep(Duration::from_secs(30));
         }
@@ -137,6 +187,10 @@ mod tests {
     async fn recovery_deletes_profiles_after_a_host_crash_and_leaves_live_profiles() {
         let directory = tempfile::tempdir().unwrap();
         let root = directory.path();
+        let history = root.join("history");
+        fs::create_dir(&history).unwrap();
+        let message = history.join("message");
+        fs::write(&message, "kept").unwrap();
         let (active, active_name) = OwnedProfile::create(root).unwrap();
         let mut host = Command::new(env::current_exe().unwrap())
             .args(["--exact", OWNER_TEST, "--nocapture"])
@@ -161,11 +215,24 @@ mod tests {
         .await
         .unwrap();
         assert!(root.join(&abandoned_name).is_file());
+        let abandoned = AppContainerProfile::create_or_open(
+            &abandoned_name,
+            "Mash connector test",
+            "Cleanup probe",
+        )
+        .unwrap();
+        assert!(!abandoned.was_created());
+        let sid = abandoned.sid_string().unwrap();
+        drop(abandoned);
+        assert!(GrantTarget::open(&message).unwrap().has_read(&sid).unwrap());
         host.kill().await.unwrap();
         let (subsequent, _) = OwnedProfile::create(root).unwrap();
 
         assert!(root.join(&active_name).is_file());
         assert!(!root.join(&abandoned_name).exists());
+        assert!(!journal_path(&root.join(&abandoned_name)).exists());
+        assert!(!GrantTarget::open(&message).unwrap().has_read(&sid).unwrap());
+        assert_eq!(fs::read_to_string(message).unwrap(), "kept");
         let profile = AppContainerProfile::create_or_open(
             &active_name,
             "Mash connector test",
@@ -184,5 +251,30 @@ mod tests {
         profile.delete().unwrap();
         drop(subsequent);
         drop(active);
+    }
+
+    #[test]
+    fn recovery_refuses_a_replacement_at_the_recorded_path() {
+        let directory = tempfile::tempdir().unwrap();
+        let root = directory.path();
+        let path = root.join("history");
+        let moved = root.join("moved");
+        fs::write(&path, "original").unwrap();
+        let (mut profile, name) = OwnedProfile::create(root).unwrap();
+        let record = root.join(name);
+        let sid = profile.get().sid_string().unwrap();
+        profile.grant_history(&path).unwrap();
+        fs::rename(&path, &moved).unwrap();
+        fs::write(&path, "replacement").unwrap();
+
+        assert!(journal::recover(&record, &sid).is_err());
+        assert!(journal_path(&record).is_file());
+        assert!(GrantTarget::open(&moved).unwrap().has_read(&sid).unwrap());
+        assert!(!GrantTarget::open(&path).unwrap().has_read(&sid).unwrap());
+
+        drop(profile);
+        assert!(!journal_path(&record).exists());
+        assert!(!GrantTarget::open(&moved).unwrap().has_read(&sid).unwrap());
+        assert_eq!(fs::read_to_string(path).unwrap(), "replacement");
     }
 }

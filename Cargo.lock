@@ -2660,6 +2660,7 @@ dependencies = [
  "tokio",
  "url",
  "win-custody",
+ "winapi-util",
  "windows-acl",
  "windows-sys 0.61.2",
 ]
