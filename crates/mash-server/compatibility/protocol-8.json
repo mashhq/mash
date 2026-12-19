@@ -165,6 +165,28 @@
         ],
         "type": "object"
       },
+      "AgentStatus": {
+        "additionalProperties": false,
+        "properties": {
+          "agent": {
+            "$ref": "#/components/schemas/SetupAgent"
+          },
+          "connection": {
+            "$ref": "#/components/schemas/Connection"
+          },
+          "unverified": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "agent",
+          "connection",
+          "unverified"
+        ],
+        "type": "object"
+      },
       "Agents": {
         "additionalProperties": false,
         "description": "Native providers and named exporters are alternatives within this choice.\nThe separate `provider` and `exporter` selectors still intersect normally.",
@@ -2105,6 +2127,49 @@
           "metadata",
           "lexical",
           "dense"
+        ],
+        "type": "object"
+      },
+      "Ask": {
+        "additionalProperties": false,
+        "description": "A conversation so far, ending with the reader's question.",
+        "properties": {
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/Turn"
+            },
+            "type": "array"
+          },
+          "open_chat": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OpenChat"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "passage": {
+            "default": null,
+            "description": "Text the reader selected on screen and is asking about.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "utc_offset": {
+            "default": null,
+            "description": "Minutes the reader's clock is ahead of UTC, so \"yesterday\" is theirs.",
+            "format": "int32",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "messages"
         ],
         "type": "object"
       },
@@ -4857,6 +4922,14 @@
         ],
         "type": "object"
       },
+      "Connection": {
+        "enum": [
+          "full",
+          "mcp-only",
+          "missing"
+        ],
+        "type": "string"
+      },
       "Contexts": {
         "additionalProperties": false,
         "description": "A bounded search-only batch; the explicit view API retains larger radii.",
@@ -4979,7 +5052,7 @@
           },
           "turns": {
             "items": {
-              "$ref": "#/components/schemas/Turn"
+              "$ref": "#/components/schemas/Turn2"
             },
             "type": "array"
           },
@@ -5233,6 +5306,49 @@
         "format": "uint32",
         "minimum": 0,
         "type": "integer"
+      },
+      "ErrorKind": {
+        "oneOf": [
+          {
+            "enum": [
+              "shared-index",
+              "qdrant-unavailable",
+              "qdrant-failure",
+              "configuration",
+              "usage",
+              "database-missing",
+              "index-busy",
+              "model-busy",
+              "database",
+              "io",
+              "internal",
+              "model",
+              "search-not-ready",
+              "schema-incompatible",
+              "remote-inference",
+              "conflict",
+              "source-changed",
+              "search-timeout",
+              "not-found"
+            ],
+            "type": "string"
+          },
+          {
+            "const": "credential-revoked",
+            "description": "The shared server no longer accepts this machine's credential: its\noperator removed the machine or replaced the credential.",
+            "type": "string"
+          },
+          {
+            "const": "not-admin",
+            "description": "A management request without a valid admin key for the shared server.",
+            "type": "string"
+          },
+          {
+            "const": "query-timeout",
+            "description": "An analytical query ran out of its own time limit and was stopped;\nthe same query would stop again.",
+            "type": "string"
+          }
+        ]
       },
       "Evidence": {
         "additionalProperties": false,
@@ -6455,6 +6571,246 @@
         ],
         "type": "object"
       },
+      "InsightsInterpretEvidence": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_id": {
+            "type": "string"
+          },
+          "quote": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "chat_id",
+          "message_id",
+          "quote"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretFilters": {
+        "additionalProperties": false,
+        "properties": {
+          "agents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/Provider"
+            },
+            "type": "array"
+          },
+          "exporters": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "from": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "nodes": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "projects": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "to": {
+            "default": null,
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "InsightsInterpretGroup": {
+        "additionalProperties": false,
+        "properties": {
+          "evidence": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretEvidence"
+            },
+            "type": "array"
+          },
+          "measurements": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretMeasurement"
+            },
+            "type": "array"
+          },
+          "summary": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "summary",
+          "evidence",
+          "measurements"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretKind": {
+        "enum": [
+          "sql",
+          "repeated_instructions",
+          "recurring_problems",
+          "open_questions",
+          "experiments"
+        ],
+        "type": "string"
+      },
+      "InsightsInterpretMeasurement": {
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "unit": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "value": {
+            "description": "A reported observation, preserved with its unit and experiment context.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "value"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "consent": {
+            "type": "boolean"
+          },
+          "filters": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/InsightsInterpretFilters"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "from": null,
+              "nodes": [],
+              "projects": [],
+              "to": null
+            }
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "question",
+          "consent"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretResponse": {
+        "properties": {
+          "analyzed_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "groups": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretGroup"
+            },
+            "type": "array"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/InsightsInterpretKind"
+          },
+          "matched_messages": {
+            "format": "uint",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "model": {
+            "type": "string"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/InsightsInterpretSource"
+            },
+            "type": "array"
+          },
+          "sql": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "truncated": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "model",
+          "source_revision",
+          "sources",
+          "analyzed_messages",
+          "matched_messages",
+          "truncated",
+          "groups"
+        ],
+        "type": "object"
+      },
+      "InsightsInterpretSource": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "node"
+        ],
+        "type": "object"
+      },
       "Inspect": {
         "additionalProperties": false,
         "properties": {
@@ -6929,6 +7285,36 @@
           "message_id",
           "attachments"
         ],
+        "type": "object"
+      },
+      "LocalStatus": {
+        "additionalProperties": false,
+        "description": "Facts about the reader's machine which only the dashboard can inspect.",
+        "properties": {
+          "agents": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/AgentStatus"
+            },
+            "type": "array"
+          },
+          "pending_sources": {
+            "default": null,
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "watcher_running": {
+            "default": null,
+            "type": [
+              "boolean",
+              "null"
+            ]
+          }
+        },
         "type": "object"
       },
       "Lookup": {
@@ -7620,6 +8006,33 @@
           "withdrawn"
         ],
         "type": "string"
+      },
+      "OpenChat": {
+        "additionalProperties": false,
+        "description": "The chat the reader has on screen, so \"this chat\" means something.",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "node": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "default": null,
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
       },
       "Order": {
         "enum": [
@@ -8689,6 +9102,31 @@
             ]
           }
         },
+        "type": "object"
+      },
+      "Question": {
+        "additionalProperties": false,
+        "description": "A conversation submitted by an authenticated machine, with optional local status facts.",
+        "properties": {
+          "ask": {
+            "$ref": "#/components/schemas/Ask"
+          },
+          "local": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/LocalStatus"
+              }
+            ],
+            "default": {
+              "agents": [],
+              "pending_sources": null,
+              "watcher_running": null
+            }
+          }
+        },
+        "required": [
+          "ask"
+        ],
         "type": "object"
       },
       "QuestionFeedback": {
@@ -9969,6 +10407,226 @@
         ],
         "type": "string"
       },
+      "ReportMonthPreset": {
+        "additionalProperties": false,
+        "properties": {
+          "month": {
+            "type": "string"
+          },
+          "time_zone": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "time_zone"
+        ],
+        "type": "object"
+      },
+      "ReportSectionWriting": {
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "idle",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "attempt": {
+                "type": "string"
+              },
+              "started_at": {
+                "type": "string"
+              },
+              "state": {
+                "const": "writing",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "started_at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "state": {
+                "const": "complete",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "at"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "attempt",
+              "reason",
+              "at"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportWritingAction": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "start_section",
+                "type": "string"
+              },
+              "attempt": {
+                "type": "string"
+              },
+              "consent": {
+                "type": "boolean"
+              },
+              "require_decisions": {
+                "default": false,
+                "type": "boolean"
+              },
+              "target": {
+                "$ref": "#/components/schemas/ReportWritingSection"
+              }
+            },
+            "required": [
+              "action",
+              "target",
+              "attempt",
+              "consent"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "section_status",
+                "type": "string"
+              },
+              "target": {
+                "$ref": "#/components/schemas/ReportWritingSection"
+              }
+            },
+            "required": [
+              "action",
+              "target"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "start_month",
+                "type": "string"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              "require_decisions": {
+                "default": false,
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "action",
+              "preset"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "action": {
+                "const": "month_status",
+                "type": "string"
+              },
+              "preset": {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              }
+            },
+            "required": [
+              "action",
+              "preset"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ReportWritingSection": {
+        "additionalProperties": false,
+        "properties": {
+          "expected_revision": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "expected_scope_key": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReportMonthPreset"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "section_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "expected_revision",
+          "expected_scope_key",
+          "section_id"
+        ],
+        "type": "object"
+      },
       "Representations": {
         "enum": [
           "lexical-and-dense",
@@ -10998,6 +11656,17 @@
         },
         "type": "object"
       },
+      "SetupAgent": {
+        "enum": [
+          "codex",
+          "claude-code",
+          "copilot",
+          "opencode",
+          "antigravity",
+          "cursor"
+        ],
+        "type": "string"
+      },
       "SharedCheckIn": {
         "description": "What a machine says when it checks in.",
         "properties": {
@@ -11439,6 +12108,13 @@
           }
         ]
       },
+      "Speaker2": {
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "type": "string"
+      },
       "StartMode": {
         "oneOf": [
           {
@@ -11512,6 +12188,337 @@
           "inactive"
         ],
         "type": "string"
+      },
+      "StoredDialogueMember": {
+        "additionalProperties": false,
+        "properties": {
+          "chat_id": {
+            "type": "string"
+          },
+          "message_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "node": {
+            "type": "string"
+          },
+          "source_id": {
+            "type": "string"
+          },
+          "timestamp": {
+            "description": "Earliest selected contributing dialogue message, if dated.",
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "title": {
+            "type": "string"
+          },
+          "topic_id": {
+            "description": "None means this processed dialogue input was an outlier.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turn_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "node",
+          "source_id",
+          "chat_id",
+          "turn_id",
+          "message_ids",
+          "title"
+        ],
+        "type": "object"
+      },
+      "StoredDialogueTopic": {
+        "additionalProperties": false,
+        "properties": {
+          "centroid": {
+            "description": "Recomputed from selected canonical members, never the global centroid.",
+            "items": {
+              "format": "float",
+              "type": "number"
+            },
+            "type": "array"
+          },
+          "chats": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "level": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "parent_id": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "level",
+          "chats",
+          "turns",
+          "centroid"
+        ],
+        "type": "object"
+      },
+      "StoredTopicCoverage": {
+        "additionalProperties": false,
+        "properties": {
+          "classified_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "outlier_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "processed_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "selected_turns": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "selected_turns",
+          "processed_turns",
+          "classified_turns",
+          "outlier_turns"
+        ],
+        "type": "object"
+      },
+      "StoredTopicEmbeddings": {
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "state": {
+                "const": "installed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "message": {
+                "type": "string"
+              },
+              "state": {
+                "const": "unavailable",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "message"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "StoredTopicFreshness": {
+        "enum": [
+          "current",
+          "stale",
+          "missing"
+        ],
+        "type": "string"
+      },
+      "StoredTopicMethods": {
+        "additionalProperties": false,
+        "properties": {
+          "embedding": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "grouping": {
+            "description": "Unknown when this binary cannot certify the stored recipe.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "keywords": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "preparation": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "StoredTopicsKind": {
+        "enum": [
+          "stored_topics"
+        ],
+        "type": "string"
+      },
+      "StoredTopicsQuery": {
+        "additionalProperties": false,
+        "properties": {
+          "nodes": {
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "selection": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/QueryScope"
+              }
+            ],
+            "default": {
+              "agents": null,
+              "chats": null,
+              "end": null,
+              "exclude_subagents": false,
+              "projects": null,
+              "sources": null,
+              "start": null,
+              "turns": null
+            }
+          }
+        },
+        "type": "object"
+      },
+      "StoredTopicsResult": {
+        "additionalProperties": false,
+        "properties": {
+          "coverage": {
+            "$ref": "#/components/schemas/StoredTopicCoverage"
+          },
+          "embeddings": {
+            "$ref": "#/components/schemas/StoredTopicEmbeddings"
+          },
+          "format_version": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "freshness": {
+            "$ref": "#/components/schemas/StoredTopicFreshness"
+          },
+          "generation": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/StoredTopicsKind"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDialogueMember"
+            },
+            "type": "array"
+          },
+          "methods": {
+            "$ref": "#/components/schemas/StoredTopicMethods"
+          },
+          "recipe": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "scope": {
+            "$ref": "#/components/schemas/QueryScope"
+          },
+          "source_revision": {
+            "type": "string"
+          },
+          "sources": {
+            "items": {
+              "$ref": "#/components/schemas/Source"
+            },
+            "type": "array"
+          },
+          "topics": {
+            "items": {
+              "$ref": "#/components/schemas/StoredDialogueTopic"
+            },
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "kind",
+          "format_version",
+          "scope",
+          "source_revision",
+          "sources",
+          "generation",
+          "freshness",
+          "embeddings",
+          "methods",
+          "topics",
+          "members",
+          "coverage",
+          "warnings"
+        ],
+        "type": "object"
       },
       "Subject": {
         "description": "A subject: the spellings of choices' subjects that name one thing.",
@@ -12247,6 +13254,22 @@
       "Turn": {
         "additionalProperties": false,
         "properties": {
+          "content": {
+            "type": "string"
+          },
+          "role": {
+            "$ref": "#/components/schemas/Speaker2"
+          }
+        },
+        "required": [
+          "role",
+          "content"
+        ],
+        "type": "object"
+      },
+      "Turn2": {
+        "additionalProperties": false,
+        "properties": {
           "boundary": {
             "type": "string"
           },
@@ -12314,6 +13337,284 @@
         ],
         "type": "string"
       },
+      "UsageClient": {
+        "enum": [
+          "codex",
+          "claude_code",
+          "copilot",
+          "open_code",
+          "cursor",
+          "antigravity",
+          "raycast",
+          "chrome",
+          "edge",
+          "firefox",
+          "safari",
+          "web_kit",
+          "other"
+        ],
+        "type": "string"
+      },
+      "UsageCommand": {
+        "enum": [
+          "search",
+          "view",
+          "list_chats",
+          "list_records",
+          "get_record",
+          "recall_records",
+          "query",
+          "analyze",
+          "index",
+          "status",
+          "forget",
+          "other"
+        ],
+        "type": "string"
+      },
+      "UsageFence": {
+        "additionalProperties": false,
+        "description": "Scope for a queue recorded by one installation of a machine. The service\nderives it from the authenticated credential and its storage.",
+        "properties": {
+          "generation": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "source_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "source_id",
+          "generation"
+        ],
+        "type": "object"
+      },
+      "UsageObservation": {
+        "additionalProperties": false,
+        "properties": {
+          "at_ms": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "call_id": {
+            "description": "The ID the client already put on any service requests for this call.",
+            "type": "string"
+          },
+          "client": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/UsageClient"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "command": {
+            "$ref": "#/components/schemas/UsageCommand"
+          },
+          "duration_ms": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "error_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ErrorKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outcome": {
+            "$ref": "#/components/schemas/UsageOutcome"
+          },
+          "ranks": {
+            "items": {
+              "$ref": "#/components/schemas/UsageRank"
+            },
+            "type": "array"
+          },
+          "result_count": {
+            "format": "uint64",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "subjects": {
+            "items": {
+              "$ref": "#/components/schemas/UsageSubject"
+            },
+            "type": "array"
+          },
+          "surface": {
+            "$ref": "#/components/schemas/UsageSurface"
+          }
+        },
+        "required": [
+          "call_id",
+          "at_ms",
+          "command",
+          "surface",
+          "outcome",
+          "duration_ms"
+        ],
+        "type": "object"
+      },
+      "UsageOutcome": {
+        "enum": [
+          "ok",
+          "error",
+          "incomplete"
+        ],
+        "type": "string"
+      },
+      "UsageRank": {
+        "additionalProperties": false,
+        "description": "Scores in final result order. IDs and text stay out of this projection.",
+        "properties": {
+          "fusion_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "lexical_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "rerank_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "semantic_score": {
+            "format": "double",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "subject_index": {
+            "description": "The zero-based position of this result in the observation's subjects.",
+            "format": "uint32",
+            "minimum": 0,
+            "type": [
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "type": "object"
+      },
+      "UsageReceipt": {
+        "additionalProperties": false,
+        "description": "A durable acknowledgement. An erased or expired event can be discarded\nfrom the queue as soon as the server acknowledges it.",
+        "properties": {
+          "acknowledged": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "acknowledged"
+        ],
+        "type": "object"
+      },
+      "UsageSubject": {
+        "description": "Exact references that let the service forget a diagnostic with its history.\nThe service checks that these names exist under the caller's group.",
+        "oneOf": [
+          {
+            "additionalProperties": false,
+            "properties": {
+              "chat": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "chat",
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node",
+              "chat"
+            ],
+            "type": "object"
+          },
+          {
+            "additionalProperties": false,
+            "properties": {
+              "kind": {
+                "const": "record",
+                "type": "string"
+              },
+              "node": {
+                "type": "string"
+              },
+              "record": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "kind",
+              "node",
+              "record"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "UsageSurface": {
+        "enum": [
+          "cli",
+          "mcp",
+          "dashboard"
+        ],
+        "type": "string"
+      },
+      "UsageUpload": {
+        "additionalProperties": false,
+        "properties": {
+          "fence": {
+            "$ref": "#/components/schemas/UsageFence"
+          },
+          "observations": {
+            "items": {
+              "$ref": "#/components/schemas/UsageObservation"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "fence",
+          "observations"
+        ],
+        "type": "object"
+      },
       "View": {
         "additionalProperties": false,
         "properties": {
@@ -12362,7 +13663,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "6"
+    "version": "8"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -12794,6 +14095,62 @@
         }
       }
     },
+    "/v1/analytics/interpret": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InsightsInterpretRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsInterpretResponse"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
     "/v1/analytics/query": {
       "post": {
         "requestBody": {
@@ -12812,6 +14169,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ResultSet"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/report-writing": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportWritingAction"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReportSectionWriting"
                 }
               }
             },
@@ -12943,6 +14356,62 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Dataset"
+                }
+              }
+            },
+            "description": ""
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
+          }
+        }
+      }
+    },
+    "/v1/analytics/topics": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StoredTopicsQuery"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoredTopicsResult"
                 }
               }
             },
@@ -13602,6 +15071,53 @@
               }
             },
             "description": "Whether the service makes model requests for this machine's group, with\nwhich models, and what the group spent through it this month (UTC)."
+          }
+        }
+      }
+    },
+    "/v1/assistant/ask": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "description": "A conversation submitted by an authenticated machine, with optional local status facts.",
+          "required": true
+        },
+        "responses": {
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }
@@ -14343,6 +15859,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Receipt2"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/ingestion/batch": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Receipt2"
+                  },
+                  "type": "array"
                 }
               }
             },
@@ -15407,6 +16942,85 @@
               }
             },
             "description": "How many events a clear deleted."
+          }
+        }
+      }
+    },
+    "/v1/usage/fence": {
+      "get": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/UsageFence"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/usage/observations": {
+      "post": {
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UsageUpload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageReceipt"
+                }
+              }
+            },
+            "description": "A durable acknowledgement. An erased or expired event can be discarded\nfrom the queue as soon as the server acknowledges it."
+          },
+          "400": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to parse the request body as JSON"
+          },
+          "415": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Expected request with `Content-Type: application/json`"
+          },
+          "422": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Failed to deserialize the JSON body into the target type"
           }
         }
       }

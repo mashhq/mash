@@ -45,13 +45,20 @@ impl<'a> Reads<'a> {
         queue: Queue,
         job: Checkpoint,
         next: Option<&Checkpoint>,
+        more_windows: bool,
     ) -> Result<(Queue, Outcome, Warnings), AppError> {
         let captured = match self.staged.take() {
             Some(captured) => captured?,
             None => self.capture(delivery, job).await?,
         };
         let next = next.filter(|_| !matches!(captured.snapshot, Read::Failed(_)));
-        let publish = publish_source(delivery.config, queue, delivery.scan, captured);
+        let publish = publish_source(
+            delivery.config,
+            queue,
+            delivery.scan,
+            captured,
+            next.is_some() || more_windows,
+        );
         let Some(next) = next else {
             return publish.await;
         };
@@ -131,6 +138,7 @@ async fn publish_source(
     mut queue: Queue,
     scan: &Scan,
     captured: Captured,
+    more_reads: bool,
 ) -> Result<(Queue, Outcome, Warnings), AppError> {
     let Captured {
         job,
@@ -139,7 +147,32 @@ async fn publish_source(
     } = captured;
     let outcome = match snapshot {
         Read::Complete(snapshot) => {
+            let grouped = crate::shared::client::ingestion::supports_batches(config);
+            let may_delta = scan.batched && !scan.policy.reread;
+            let (returned, may_delta) = crate::blocking({
+                let source = job.source.clone();
+                move || {
+                    let may_delta = may_delta && queue.base(&source).is_some();
+                    Ok((queue, may_delta))
+                }
+            })
+            .await?;
+            queue = returned;
+            if grouped && may_delta {
+                queue = drain(config, queue).await?;
+            }
             queue = enqueue(queue, scan, &job, Arc::clone(&snapshot), false).await?;
+            if grouped && more_reads && !may_delta {
+                let (returned, full) = crate::blocking(move || {
+                    let full = queue.pending_batch_full()?;
+                    Ok((queue, full))
+                })
+                .await?;
+                queue = returned;
+                if !full {
+                    return Ok((queue, Outcome::Uploaded, warnings));
+                }
+            }
             queue = drain(config, queue).await?;
             if queue.take_rejected_delta().is_some() {
                 // Retry from the same verified snapshot. Another request on
@@ -177,7 +210,13 @@ async fn publish_source(
             .await?;
             Outcome::Rejected
         }
-        Read::Failed(error) => return Ok((queue, Outcome::ConnectorFailed(error), warnings)),
+        Read::Failed(error) => {
+            return Ok((
+                drain(config, queue).await?,
+                Outcome::ConnectorFailed(error),
+                warnings,
+            ));
+        }
     };
     Ok((drain(config, queue).await?, outcome, warnings))
 }

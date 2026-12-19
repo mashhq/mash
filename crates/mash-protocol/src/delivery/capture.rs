@@ -10,8 +10,7 @@ use mash_ingest::{
 };
 use std::collections::VecDeque;
 
-const CHUNK_BYTES: usize = 8 * 1024 * 1024;
-const CHUNK_MESSAGES: usize = 512;
+const CHUNK_BYTES: usize = 16 * 1024 * 1024;
 
 /// How a source is read and what this computer kept of it.
 pub struct Reading {
@@ -125,6 +124,7 @@ pub(super) fn enqueue_snapshot(
         attachments: reading.attachments,
         policy: reading.policy,
         pending: VecDeque::new(),
+        next_message: None,
         offset: 0,
         finished: false,
         bytes: 0,
@@ -207,11 +207,18 @@ struct Capture<'a> {
     attachments: attachments::Configuration,
     policy: redaction::Policy,
     pending: VecDeque<Command>,
+    next_message: Option<PreparedMessage>,
     offset: u64,
     finished: bool,
     bytes: u64,
     /// The chain values of what is sent, for the next base.
     tail: Option<Tail>,
+}
+
+struct PreparedMessage {
+    message: NormalizedMessage,
+    attachments: Vec<Command>,
+    bytes: usize,
 }
 
 impl Capture<'_> {
@@ -225,7 +232,7 @@ impl Capture<'_> {
         let parents = self
             .lineage
             .by_ref()
-            .take(ingestion::MAX_CHUNK_MESSAGES)
+            .take(ingestion::MAX_CHUNK_LINEAGE)
             .collect::<mash_ingest::claude::Lineage>();
         if !parents.is_empty() {
             return Ok(Some(Command::AppendLineage {
@@ -238,24 +245,37 @@ impl Capture<'_> {
         }
         let mut messages = Vec::new();
         let mut bytes = 0;
-        while messages.len() < CHUNK_MESSAGES && bytes < CHUNK_BYTES {
-            let Some(message) = self.rows.next() else {
-                break;
+        while messages.len() < ingestion::MAX_CHUNK_MESSAGES && bytes < CHUNK_BYTES {
+            let prepared = match self.next_message.take() {
+                Some(prepared) => prepared,
+                None => {
+                    let Some(message) = self.rows.next() else {
+                        break;
+                    };
+                    let mut message = message?.into_owned();
+                    let attachments =
+                        prepare(&mut message, &self.attempt, &self.attachments, self.policy)?;
+                    let bytes = serde_json::to_vec(&message)
+                        .map_err(|_| AppError::internal("could not measure captured message"))?
+                        .len()
+                        + 1;
+                    PreparedMessage {
+                        message,
+                        attachments,
+                        bytes,
+                    }
+                }
             };
-            let mut message = message?.into_owned();
-            self.pending.extend(prepare(
-                &mut message,
-                &self.attempt,
-                &self.attachments,
-                self.policy,
-            )?);
-            if let Some(tail) = &mut self.tail {
-                tail.push(&message)?;
+            if !messages.is_empty() && bytes + prepared.bytes > CHUNK_BYTES {
+                self.next_message = Some(prepared);
+                break;
             }
-            bytes += serde_json::to_vec(&message)
-                .map_err(|_| AppError::internal("could not measure captured message"))?
-                .len();
-            messages.push(message);
+            if let Some(tail) = &mut self.tail {
+                tail.push(&prepared.message)?;
+            }
+            bytes += prepared.bytes;
+            messages.push(prepared.message);
+            self.pending.extend(prepared.attachments);
             if !self.pending.is_empty() {
                 break;
             }

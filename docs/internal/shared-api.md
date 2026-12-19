@@ -14,6 +14,7 @@ surface without duplicating every request schema.
 | Route group | Purpose |
 | --- | --- |
 | `/v1/ingestion` | Bounded native-history commands and durable receipts |
+| `/v1/ingestion/batch` | Contiguous ingestion commands committed in one transaction |
 | `/v1/chats`, `/v1/catalog`, `/v1/chat`, `/v1/view`, `/v1/contexts` | Canonical metadata and transcript reads |
 | `/v1/search`, `/v1/search/typing`, `/v1/freshness` | Certified dialogue search and readiness |
 | `/v1/query`, `/v1/analytics/*` | Typed queries, logical schema, bounded analytical SQL and datasets |
@@ -119,6 +120,9 @@ protocol 0, a Mash from before protocol versions.
   questions retain their IDs and all phrasings; report questions retain their
   filters and period. Legacy plan fields are discarded on read and omitted
   from subsequent explicit saves. Loading an old file never rewrites it.
+  Protocol 8 adds grouped ingestion and accepts up to 4,096 messages per
+  append. Protocol 7 clients can still send the original single-command
+  requests to the upgraded service.
 - **The check.** `crates/mash-server/compatibility/protocol-N.json` keeps the
   contract of the latest release at each served protocol, and
   `every_served_protocol_keeps_its_contract` checks the current routes against
@@ -138,8 +142,9 @@ protocol 0, a Mash from before protocol versions.
 `POST /v1/ingestion` accepts typed `Upload` envelopes from
 `mash_ingest::ingestion`. An envelope binds an instance, sequence and command
 digest. The client seals immutable commands in its durable queue before
-sending them. Acknowledged state advances before pending command files are
-removed, so reopening can reconcile a completed delivery.
+sending them. It records each matching receipt and removes its pending
+command in the same local transaction. A source checkpoint advances with
+the receipt for its final command.
 
 Commands start scans, begin source attempts, append messages, attachments or
 lineage, commit/abort a source, observe/reject/remove sources and finish scans.
@@ -150,7 +155,14 @@ re-checkpoints them.
 Partial source attempts remain separate from visible history. PostgreSQL
 validates each command and commits its effect with a replayable receipt.
 A retry with the same identity and bytes recovers that receipt. Conflicting
-bytes or sequence ordering are rejected.
+bytes or sequence ordering are rejected. `POST /v1/ingestion/batch` accepts
+up to 32 contiguous uploads from one installation and up to 32 MiB for the
+request. They can span several sources. The service commits all new commands
+and their receipts in one PostgreSQL transaction, refreshes search once if
+needed, and returns the individual receipts in sequence order. A lost
+response can be retried from the first command still in the queue. Delta
+jobs stay separate so the client can resend the whole source if its commit
+is rejected.
 
 Source contributions remain distinct when physical files describe one chat.
 Stable native identities and ancestry determine their canonical result.
@@ -202,7 +214,7 @@ full on every change (GitHub #351).
   wins, and ingestion commits never queue behind a whole large chat. A first write of thousands of
   messages into tables without statistics analyzes them first. Tombstones are
   checked first, as before. Everything stays in
-  the command's one transaction with its receipt; search refresh, which
+  the ingestion transaction with its receipt. Search refresh, which
   already compares each chat's documents with Qdrant and reuses vectors,
   publishes only the changed messages.
 - **The client sends deltas.** For Claude Code and Codex sources the client

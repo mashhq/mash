@@ -15,6 +15,21 @@ impl Store {
     /// search work. The node lock spans the canonical commit and index writes.
     #[tracing::instrument(name = "service_ingestion", skip_all, fields(command = upload.command.kind()))]
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
+        self.ingest_batch(identity, std::slice::from_ref(upload))
+            .await?
+            .pop()
+            .ok_or_else(|| AppError::internal("missing ingestion receipt"))
+    }
+
+    #[tracing::instrument(name = "service_ingestion_batch", skip_all, fields(
+        commands = uploads.len(),
+        source_commits = uploads.iter().filter(|upload| matches!(upload.command, Command::CommitSource { .. })).count(),
+    ))]
+    pub async fn ingest_batch(
+        &self,
+        identity: &Identity,
+        uploads: &[Upload],
+    ) -> Result<Vec<Receipt>, AppError> {
         let _node = self
             .lock(identity)
             .instrument(tracing::info_span!("ingestion_node_lock"))
@@ -27,7 +42,7 @@ impl Store {
             .head_revision(identity)
             .instrument(tracing::info_span!("ingestion_head_before"))
             .await?;
-        let (receipt, origin) = self.history.ingest_with_origin(identity, upload).await?;
+        let receipts = self.history.ingest_group(identity, uploads).await?;
         let head = self
             .head(identity)
             .instrument(tracing::info_span!("ingestion_head_after"))
@@ -40,26 +55,26 @@ impl Store {
         // Opening a scan, staging data and observing unchanged sources leave
         // the projection input alone. The pending head gates search readiness.
         // Replays still repair a prior publication that may have failed after commit.
-        if origin == ReceiptOrigin::Accepted
-            && revision == before
+        let stage_only = revision == before
             && coverage.is_some_and(|source| source.completeness == Completeness::Pending)
-            && matches!(
-                upload.command,
-                Command::StartScan { .. }
-                    | Command::ObserveSource { .. }
-                    | Command::ObserveSources { .. }
-                    | Command::BeginSource { .. }
-                    | Command::AppendMessages { .. }
-                    | Command::AppendAttachment { .. }
-                    | Command::AppendLineage { .. }
-            )
-        {
-            return Ok(receipt);
-        }
+            && uploads.iter().zip(&receipts).all(|(upload, (_, origin))| {
+                *origin == ReceiptOrigin::Accepted
+                    && matches!(
+                        upload.command,
+                        Command::StartScan { .. }
+                            | Command::ObserveSource { .. }
+                            | Command::ObserveSources { .. }
+                            | Command::BeginSource { .. }
+                            | Command::AppendMessages { .. }
+                            | Command::AppendAttachment { .. }
+                            | Command::AppendLineage { .. }
+                    )
+            });
         // An explicitly completed empty scan has revision zero and still
         // needs a certified empty search index.
         let initialized = revision > 0 || coverage.is_some_and(Certificate::permits_views);
-        if initialized
+        if !stage_only
+            && initialized
             && !self
                 .views_current(identity)
                 .instrument(tracing::info_span!("ingestion_views_current"))
@@ -67,7 +82,7 @@ impl Store {
         {
             self.refresh_search(identity).await?;
         }
-        Ok(receipt)
+        Ok(receipts.into_iter().map(|(receipt, _)| receipt).collect())
     }
 
     #[tracing::instrument(name = "refresh_search_projection", skip_all)]

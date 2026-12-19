@@ -12,13 +12,43 @@ mod validation;
 
 /// Maximum encoded command size, including metadata and JSON escaping.
 pub const MAX_COMMAND_BYTES: usize = 64 * 1024 * 1024;
-pub const MAX_CHUNK_MESSAGES: usize = 1024;
+pub const MAX_CHUNK_MESSAGES: usize = 4096;
+pub const MAX_CHUNK_LINEAGE: usize = 1024;
 /// Bounds staging for a single source without requiring it in one request.
 pub const MAX_SOURCE_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 pub const MAX_SOURCE_MESSAGES: u64 = 2_000_000;
 pub const VERSION: u32 = 1;
 /// Unchanged sources one `ObserveSources` command names, at most.
 pub const MAX_OBSERVATIONS: usize = 1024;
+/// Bound the work admitted to one grouped ingestion transaction.
+pub const MAX_UPLOAD_BATCH: usize = 32;
+pub const MAX_UPLOAD_BATCH_BYTES: usize = 32 * 1024 * 1024;
+
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct UploadBatch {
+    pub uploads: Vec<Upload>,
+}
+
+impl UploadBatch {
+    pub fn validate(&self) -> Result<(), crate::AppError> {
+        let uploads = &self.uploads;
+        if uploads.is_empty() || uploads.len() > MAX_UPLOAD_BATCH {
+            return Err(crate::AppError::usage("invalid ingestion batch size"));
+        }
+        for pair in uploads.windows(2) {
+            let [first, next] = pair else {
+                continue;
+            };
+            if first.instance != next.instance
+                || first.sequence.checked_add(1) != Some(next.sequence)
+            {
+                return Err(crate::AppError::usage("ingestion batch must be contiguous"));
+            }
+        }
+        Ok(())
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

@@ -20,6 +20,7 @@ pub mod inbox;
 mod status;
 pub use status::{Status, inspect, instance};
 pub mod base;
+mod batches;
 pub mod capture;
 mod legacy;
 mod reading;
@@ -268,6 +269,10 @@ impl Queue {
         let Some((first, bytes)) = row else {
             return Ok(None);
         };
+        self.decode_upload(first, &bytes, sequence).map(Some)
+    }
+
+    fn decode_upload(&self, first: i64, bytes: &[u8], sequence: u64) -> Result<Upload, AppError> {
         if store::unsigned(first)? != sequence {
             return Err(AppError::database_data(
                 "upload queue contains a sequence gap",
@@ -278,7 +283,7 @@ impl Queue {
                 "queued upload exceeds its byte limit",
             ));
         }
-        let upload: Upload = serde_json::from_slice(&bytes)
+        let upload: Upload = serde_json::from_slice(bytes)
             .map_err(|_| AppError::database_data("invalid upload queue command"))?;
         upload.validate()?;
         if upload.instance != self.delivery.instance || upload.sequence != sequence {
@@ -286,7 +291,7 @@ impl Queue {
                 "upload queue sequence or identity mismatch",
             ));
         }
-        Ok(Some(upload))
+        Ok(upload)
     }
 
     pub fn acknowledge(&mut self, receipt: &Receipt) -> Result<(), AppError> {

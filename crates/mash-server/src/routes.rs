@@ -155,6 +155,7 @@ pub(crate) fn api() -> (Router<App>, aide::openapi::OpenApi) {
         .api_route("/v1/attachments", post(attachments::list))
         .api_route("/v1/attachment", post(attachments::get))
         .api_route("/v1/ingestion", post(ingestion::receive))
+        .api_route("/v1/ingestion/batch", post(ingestion::receive_batch))
         .api_route("/v1/archive", get(super::archive::export))
         .api_route("/v1/archive/import", post(super::archive::import))
         .api_route("/v1/events", get(events::listen))

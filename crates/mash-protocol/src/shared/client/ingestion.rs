@@ -1,7 +1,9 @@
 //! Single-attempt authenticated delivery of immutable, durably queued commands.
 use super::{Endpoint, post};
 use crate::{AppError, config::SharedConfig, delivery::Queue};
-use mash_ingest::ingestion::{Receipt, Upload};
+use mash_ingest::ingestion::{Outcome, Receipt, Upload, UploadBatch};
+use mash_model::service_protocol::INGESTION_BATCH_PROTOCOL;
+use std::future::Future;
 use std::time::Duration;
 
 #[tracing::instrument(name = "ingestion_upload", skip_all)]
@@ -10,6 +12,28 @@ pub async fn upload(config: &SharedConfig, upload: &Upload) -> Result<Receipt, A
     let receipt: Receipt = post(config, Endpoint::Ingestion, upload).await?;
     upload.verify_receipt(&receipt)?;
     Ok(receipt)
+}
+
+pub(crate) fn supports_batches(config: &SharedConfig) -> bool {
+    super::window::observed(&config.api_url)
+        .is_some_and(|service| service.protocol >= INGESTION_BATCH_PROTOCOL)
+}
+
+#[tracing::instrument(name = "ingestion_upload_batch", skip_all, fields(commands = batch.uploads.len()))]
+async fn upload_batch(
+    config: &SharedConfig,
+    batch: &UploadBatch,
+) -> Result<Vec<Receipt>, AppError> {
+    let receipts: Vec<Receipt> = post(config, Endpoint::IngestionBatch, batch).await?;
+    if receipts.len() != batch.uploads.len() {
+        return Err(AppError::usage(
+            "ingestion batch receipt count does not match",
+        ));
+    }
+    for (upload, receipt) in batch.uploads.iter().zip(&receipts) {
+        upload.verify_receipt(receipt)?;
+    }
+    Ok(receipts)
 }
 
 /// How long the front upload waits for a busy service to admit it.
@@ -48,16 +72,15 @@ impl Patience {
 /// and the resend gets the stored receipt without writing again. The same
 /// holds when a busy answer hides a commit whose response was lost. Other
 /// failures end the pass, as before, and the next `mash index` resends.
-async fn upload_patiently(
-    config: &SharedConfig,
-    pending: &Upload,
+async fn upload_patiently<T, F: Future<Output = Result<T, AppError>>>(
+    mut send: impl FnMut() -> F,
     patience: Patience,
-) -> Result<Receipt, AppError> {
+) -> Result<T, AppError> {
     let started = std::time::Instant::now();
     let mut pause = patience.first;
     let mut waited = false;
     loop {
-        match upload(config, pending).await {
+        match send().await {
             Err(error) if super::busy(&error) && started.elapsed() + pause <= patience.total => {
                 waited = true;
                 tracing::info!(
@@ -99,27 +122,44 @@ pub(crate) async fn drain_with(
     patience: Patience,
 ) -> Result<Queue, AppError> {
     loop {
+        let grouped = supports_batches(config);
         let (returned, pending) = crate::blocking(move || {
-            let pending = queue.front()?;
+            let mut pending = if grouped {
+                queue.batch()?
+            } else {
+                UploadBatch {
+                    uploads: Vec::new(),
+                }
+            };
+            if pending.uploads.is_empty() {
+                pending.uploads.extend(queue.front()?);
+            }
             Ok((queue, pending))
         })
         .await?;
         queue = returned;
-        let Some(pending) = pending else {
-            return Ok(queue);
+        let receipts = match pending.uploads.as_slice() {
+            [] => return Ok(queue),
+            [single] => vec![upload_patiently(|| upload(config, single), patience).await?],
+            _ => upload_patiently(|| upload_batch(config, &pending), patience).await?,
         };
-        let receipt = upload_patiently(config, &pending, patience).await?;
-        let outcome = receipt.outcome.clone();
-        queue = crate::blocking(move || {
-            queue.acknowledge(&receipt)?;
-            Ok(queue)
+        let (returned, rejection) = crate::blocking(move || {
+            let mut rejection = None;
+            for receipt in receipts {
+                queue.acknowledge(&receipt)?;
+                if let Outcome::Rejected { message } = receipt.outcome
+                    && !queue.has_rejected_delta()
+                {
+                    rejection.get_or_insert(message);
+                }
+            }
+            Ok((queue, rejection))
         })
         .await?;
+        queue = returned;
         // A rejected delta is answered with the whole source by the pass
         // that read it, not reported as a rejected source.
-        if let mash_ingest::ingestion::Outcome::Rejected { message } = outcome
-            && !queue.has_rejected_delta()
-        {
+        if let Some(message) = rejection {
             return Err(AppError::configuration(format!(
                 "Mash retained the previous history after rejecting this source. {message}. Repair the source and run mash index again."
             )));

@@ -227,7 +227,7 @@ async fn authorize_inner(app: App, mut request: Request, next: Next) -> Response
     request.extensions_mut().insert(identity.clone());
     let timeout = if matches!(
         request.uri().path(),
-        "/v1/ingestion" | "/v1/archive" | "/v1/archive/import"
+        "/v1/ingestion" | "/v1/ingestion/batch" | "/v1/archive" | "/v1/archive/import"
     ) {
         Duration::from_mins(30)
     } else if request.uri().path().starts_with("/v1/assistant/") {

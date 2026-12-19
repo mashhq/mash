@@ -10,6 +10,8 @@ use std::{
     time::Instant,
 };
 
+mod batch_sweep;
+
 const FIRST_QUERY: &str = "backfillcopper";
 const CHANGE_QUERY: &str = "incrementalcopper";
 
@@ -115,6 +117,12 @@ async fn benchmark_cold_and_incremental_codex_index_many_chats() {
 async fn benchmark_cold_and_incremental_codex_index_single_chat() {
     benchmark(1, 125).await;
     benchmark(1, 500).await;
+}
+
+#[tokio::test]
+#[ignore = "manual timing on disposable PostgreSQL and Qdrant"]
+async fn benchmark_cold_and_incremental_codex_index_wide_uploads() {
+    benchmark(4, 4096).await;
 }
 
 async fn benchmark(chat_count: u64, messages_per_chat: u64) {

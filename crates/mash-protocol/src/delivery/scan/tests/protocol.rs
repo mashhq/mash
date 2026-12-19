@@ -16,9 +16,8 @@ async fn upgradable_service() -> (
     let applied = Arc::new(AtomicUsize::new(0));
     let service_version = version.clone();
     let service_applied = applied.clone();
-    let app = Router::new().route(
-        "/v1/ingestion",
-        post(move |headers: HeaderMap, body: Bytes| {
+    let receive = post(
+        move |uri: axum::http::Uri, headers: HeaderMap, body: Bytes| {
             let version = service_version.clone();
             let applied = service_applied.clone();
             async move {
@@ -35,18 +34,25 @@ async fn upgradable_service() -> (
                     )
                         .into_response()
                 } else {
-                    let upload: mash_ingest::ingestion::Upload =
-                        serde_json::from_slice(&body).unwrap();
-                    upload.validate().unwrap();
-                    applied.fetch_add(1, Ordering::SeqCst);
-                    axum::Json(mash_ingest::ingestion::Receipt {
-                        instance: upload.instance,
-                        sequence: upload.sequence,
-                        digest: upload.digest,
-                        history_revision: upload.sequence,
-                        outcome: mash_ingest::ingestion::Outcome::Applied,
-                    })
-                    .into_response()
+                    let accept = |upload: mash_ingest::ingestion::Upload| {
+                        upload.validate().unwrap();
+                        applied.fetch_add(1, Ordering::SeqCst);
+                        mash_ingest::ingestion::Receipt {
+                            instance: upload.instance,
+                            sequence: upload.sequence,
+                            digest: upload.digest,
+                            history_revision: upload.sequence,
+                            outcome: mash_ingest::ingestion::Outcome::Applied,
+                        }
+                    };
+                    if uri.path().ends_with("/batch") {
+                        let batch: mash_ingest::ingestion::UploadBatch =
+                            serde_json::from_slice(&body).unwrap();
+                        axum::Json(batch.uploads.into_iter().map(accept).collect::<Vec<_>>())
+                            .into_response()
+                    } else {
+                        axum::Json(accept(serde_json::from_slice(&body).unwrap())).into_response()
+                    }
                 };
                 response
                     .headers_mut()
@@ -56,8 +62,11 @@ async fn upgradable_service() -> (
                     .insert(OLDEST_HEADER, (protocol - 1).into());
                 response
             }
-        }),
+        },
     );
+    let app = Router::new()
+        .route("/v1/ingestion", receive.clone())
+        .route("/v1/ingestion/batch", receive);
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

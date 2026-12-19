@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 fn chat() -> Chat {
     let file = tempfile::NamedTempFile::new().unwrap();
     let mut records = String::new();
-    for ordinal in 0..600 {
+    for ordinal in 0..=ingestion::MAX_CHUNK_MESSAGES {
         writeln!(records,
             "{{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"message-{ordinal}\",\"message\":{{\"role\":\"user\",\"content\":\"hello <private>hidden</private>\"}}}}"
         ).unwrap();
@@ -51,14 +51,16 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
                 offset, messages, ..
             } => {
                 assert_eq!(*offset, total);
-                assert!(messages.len() <= CHUNK_MESSAGES);
+                assert!(messages.len() <= ingestion::MAX_CHUNK_MESSAGES);
                 for message in messages {
                     assert!(!message.content.contains("hidden"));
                 }
                 total += messages.len() as u64;
                 chunks += 1;
             }
-            Command::CommitSource { messages, .. } => assert_eq!(*messages, 600),
+            Command::CommitSource { messages, .. } => {
+                assert_eq!(*messages, ingestion::MAX_CHUNK_MESSAGES as u64 + 1);
+            }
             _ => {}
         }
         queue
@@ -71,9 +73,57 @@ fn delivery_capture_chunks_messages_masks_private_text_and_checkpoints_final_rec
             })
             .unwrap();
     }
-    assert_eq!(total, 600);
+    assert_eq!(total, ingestion::MAX_CHUNK_MESSAGES as u64 + 1);
     assert_eq!(chunks, 2);
     assert!(queue.checkpoint_matches(&source, &stamp).unwrap());
+}
+
+#[test]
+fn delivery_capture_starts_another_chunk_before_crossing_the_byte_target() {
+    let directory = tempfile::tempdir().unwrap();
+    let mut queue = Queue::open(directory.path(), "target").unwrap();
+    let mut chat = chat();
+    let messages = chat.messages.inline_mut();
+    messages.truncate(2);
+    for message in messages {
+        message.content = "x".repeat(CHUNK_BYTES / 2);
+    }
+    let stamp = Stamp {
+        size_bytes: CHUNK_BYTES as u64,
+        modified_ns: 10,
+        fingerprint: String::new(),
+        interpretation_version: mash_ingest::certificate::interpretation_version(chat.provider),
+    };
+    enqueue(
+        &mut queue,
+        "scan".into(),
+        "attempt".into(),
+        chat,
+        stamp,
+        Reading {
+            attachments: attachments::Configuration::default(),
+            policy: redaction::Policy::new(false),
+            recipe: String::new(),
+            base: None,
+        },
+    )
+    .unwrap();
+    let batch = queue.batch().unwrap();
+    let chunks: Vec<_> = batch
+        .uploads
+        .iter()
+        .filter_map(|upload| {
+            if let Command::AppendMessages {
+                offset, messages, ..
+            } = &upload.command
+            {
+                Some((*offset, messages.len()))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(chunks, [(0, 1), (1, 1)]);
 }
 
 #[test]

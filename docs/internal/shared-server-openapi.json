@@ -13663,7 +13663,7 @@
   "info": {
     "description": "The Mash service API. Every history request carries a machine's bearer token. Requests name the client's protocol in `x-mash-protocol` and release in `x-mash-version`; answers name the service's protocol, the oldest client protocol it serves (`x-mash-oldest-protocol`) and its release. Generated from the server's routes.",
     "title": "mash-server",
-    "version": "7"
+    "version": "8"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -15859,6 +15859,25 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Receipt2"
+                }
+              }
+            },
+            "description": ""
+          }
+        }
+      }
+    },
+    "/v1/ingestion/batch": {
+      "post": {
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Receipt2"
+                  },
+                  "type": "array"
                 }
               }
             },

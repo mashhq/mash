@@ -23,7 +23,9 @@ use serde::{Deserialize, Serialize};
 /// only the legacy shape or an upgrade error for an all-history report.
 /// 7: reusable question wording uses the `saved_questions` runtime operation;
 /// retired planning operations return upgrade guidance without changing files.
-pub const PROTOCOL: u32 = 7;
+/// 8: ingestion accepts a bounded group of commands in one transaction.
+pub const PROTOCOL: u32 = 8;
+pub const INGESTION_BATCH_PROTOCOL: u32 = 8;
 /// How many protocols behind its own a service still serves clients.
 pub const WINDOW: u32 = 1;
 /// The oldest client protocol this build's service serves. A request without

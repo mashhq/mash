@@ -10,40 +10,55 @@ async fn ordering_service() -> (SharedConfig, Arc<Mutex<Vec<i64>>>, Arc<Mutex<Ve
     let begun = Arc::new(Mutex::new(Vec::new()));
     let kinds = Arc::new(Mutex::new(Vec::new()));
     let (begun_log, kinds_log) = (begun.clone(), kinds.clone());
-    let app = Router::new().route(
-        "/v1/ingestion",
-        post(
-            move |axum::Json(upload): axum::Json<mash_ingest::ingestion::Upload>| {
-                let (begun, kinds) = (begun_log.clone(), kinds_log.clone());
-                async move {
-                    upload.validate().unwrap();
-                    if let Command::BeginSource { stamp, .. } = &upload.command {
-                        begun.lock().unwrap().push(stamp.modified_ns);
-                    }
-                    kinds.lock().unwrap().push(
-                        serde_json::to_value(&upload.command).unwrap()["kind"]
-                            .as_str()
-                            .unwrap()
-                            .to_owned(),
-                    );
-                    let mut response = axum::response::IntoResponse::into_response(axum::Json(
-                        mash_ingest::ingestion::Receipt {
-                            instance: upload.instance,
-                            sequence: upload.sequence,
-                            digest: upload.digest,
-                            history_revision: upload.sequence,
-                            outcome: mash_ingest::ingestion::Outcome::Applied,
-                        },
-                    ));
-                    let headers = response.headers_mut();
-                    headers.insert(PROTOCOL_HEADER, PROTOCOL.into());
-                    headers.insert(OLDEST_HEADER, (PROTOCOL - 1).into());
-                    headers.insert(VERSION_HEADER, "9.0.0".parse().unwrap());
-                    response
-                }
+    let apply = move |upload: mash_ingest::ingestion::Upload| {
+        upload.validate().unwrap();
+        if let Command::BeginSource { stamp, .. } = &upload.command {
+            begun_log.lock().unwrap().push(stamp.modified_ns);
+        }
+        kinds_log.lock().unwrap().push(
+            serde_json::to_value(&upload.command).unwrap()["kind"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        );
+        mash_ingest::ingestion::Receipt {
+            instance: upload.instance,
+            sequence: upload.sequence,
+            digest: upload.digest,
+            history_revision: upload.sequence,
+            outcome: mash_ingest::ingestion::Outcome::Applied,
+        }
+    };
+    let apply_batch = apply.clone();
+    let app = Router::new()
+        .route(
+            "/v1/ingestion",
+            post(move |axum::Json(upload)| std::future::ready(axum::Json(apply(upload)))),
+        )
+        .route(
+            "/v1/ingestion/batch",
+            post(
+                move |axum::Json(batch): axum::Json<mash_ingest::ingestion::UploadBatch>| {
+                    batch.validate().unwrap();
+                    let receipts = batch
+                        .uploads
+                        .into_iter()
+                        .map(&apply_batch)
+                        .collect::<Vec<_>>();
+                    std::future::ready(axum::Json(receipts))
+                },
+            ),
+        )
+        .layer(axum::middleware::from_fn(
+            move |request: axum::extract::Request, next: axum::middleware::Next| async move {
+                let mut response = next.run(request).await;
+                let headers = response.headers_mut();
+                headers.insert(PROTOCOL_HEADER, PROTOCOL.into());
+                headers.insert(OLDEST_HEADER, (PROTOCOL - 1).into());
+                headers.insert(VERSION_HEADER, "9.0.0".parse().unwrap());
+                response
             },
-        ),
-    );
+        ));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

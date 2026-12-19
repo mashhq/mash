@@ -3,7 +3,7 @@ use crate::history::value::JsonText;
 use crate::{AppError, history::database, shared::server::Identity};
 use mash_ingest::{
     NormalizedMessage,
-    ingestion::{Command, MAX_SOURCE_BYTES, chain::Chain},
+    ingestion::{Command, MAX_CHUNK_MESSAGES, MAX_SOURCE_BYTES, chain::Chain},
 };
 use sqlx::{PgConnection, Postgres, QueryBuilder, types::Json};
 use tracing::Instrument as _;
@@ -131,42 +131,57 @@ async fn stage_messages(
     offset: u64,
     messages: &[NormalizedMessage],
 ) -> Result<u64, AppError> {
-    const BATCH: usize = 64;
-    let mut bytes = 0;
-    for (batch_index, batch) in messages.chunks(BATCH).enumerate() {
-        let start = offset + (batch_index * BATCH) as u64;
-        let mut rows = Vec::with_capacity(batch.len());
-        for (index, message) in batch.iter().enumerate() {
-            let row = StagedMessage::prepare(start + index as u64, message)?;
-            bytes += row.encoded.len() as u64;
-            rows.push(row);
+    // Keep staging buffers bounded when an upload contains large messages.
+    const BATCH_BYTES: u64 = 16 * 1024 * 1024;
+    let mut total = 0;
+    let mut batch_bytes = 0;
+    let mut rows = Vec::with_capacity(messages.len());
+    for (index, message) in messages.iter().enumerate() {
+        let row = StagedMessage::prepare(offset + index as u64, message)?;
+        let bytes = row.encoded.len() as u64;
+        if !rows.is_empty() && batch_bytes + bytes > BATCH_BYTES {
+            insert_messages(connection, identity, attempt, std::mem::take(&mut rows)).await?;
+            batch_bytes = 0;
         }
-        let mut query = QueryBuilder::<Postgres>::new(
-            "INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests,digest) ",
-        );
-        query.push_values(rows, |mut bind, row| {
-            bind.push_bind(&identity.group_id)
-                .push_bind(&identity.node_id)
-                .push_bind(attempt)
-                .push_bind(row.ordinal)
-                .push_bind(row.id)
-                .push_bind(row.encoded)
-                .push_unseparated("::json")
-                .push_bind(row.attachments)
-                .push_bind(row.digest);
-        });
-        query
-            .build()
-            .persistent(batch.len() == BATCH)
-            .execute(&mut *connection)
-            .instrument(tracing::info_span!(
-                "history_stage_message_batch",
-                messages = batch.len()
-            ))
-            .await
-            .map_err(database)?;
+        rows.push(row);
+        batch_bytes += bytes;
+        total += bytes;
     }
-    Ok(bytes)
+    if !rows.is_empty() {
+        insert_messages(connection, identity, attempt, rows).await?;
+    }
+    Ok(total)
+}
+
+async fn insert_messages(
+    connection: &mut PgConnection,
+    identity: &Identity,
+    attempt: &str,
+    rows: Vec<StagedMessage>,
+) -> Result<(), AppError> {
+    let messages = rows.len();
+    let mut query = QueryBuilder::<Postgres>::new(
+        "INSERT INTO mash.ingestion_messages(group_id,node_id,attempt_id,ordinal,message_id,message,attachment_digests,digest) ",
+    );
+    query.push_values(rows, |mut bind, row| {
+        bind.push_bind(&identity.group_id)
+            .push_bind(&identity.node_id)
+            .push_bind(attempt)
+            .push_bind(row.ordinal)
+            .push_bind(row.id)
+            .push_bind(row.encoded)
+            .push_unseparated("::json")
+            .push_bind(row.attachments)
+            .push_bind(row.digest);
+    });
+    query
+        .build()
+        .persistent(messages == MAX_CHUNK_MESSAGES)
+        .execute(connection)
+        .instrument(tracing::info_span!("history_stage_message_batch", messages))
+        .await
+        .map_err(database)?;
+    Ok(())
 }
 
 async fn budget(

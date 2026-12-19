@@ -147,66 +147,79 @@ pub(super) async fn recording_service(
     let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
     let log = seen.clone();
     let delta = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
-    let app = Router::new().route(
-        "/v1/ingestion",
-        post(
-            move |axum::Json(upload): axum::Json<mash_ingest::ingestion::Upload>| {
-                let log = log.clone();
-                let delta = delta.clone();
-                async move {
-                    upload.validate().unwrap();
-                    let mut outcome = mash_ingest::ingestion::Outcome::Applied;
-                    let entry = match &upload.command {
-                        Command::StartScan { selection, .. } if !selection.is_everything() => {
-                            format!("start-scan:{}", selection.as_str())
-                        }
-                        Command::ObserveSources { sources, .. } => {
-                            format!("observe-sources:{}", sources.len())
-                        }
-                        Command::BeginSource { base, .. } => {
-                            delta.store(base.is_some(), std::sync::atomic::Ordering::Relaxed);
-                            if base.is_some() {
-                                "begin-delta"
-                            } else {
-                                "begin-source"
-                            }
-                            .to_owned()
-                        }
-                        Command::CommitSource { .. }
-                            if reject_deltas
-                                && delta.load(std::sync::atomic::Ordering::Relaxed) =>
-                        {
-                            outcome = mash_ingest::ingestion::Outcome::Rejected {
-                                message: "base no longer held".into(),
-                            };
-                            "commit-rejected".to_owned()
-                        }
-                        command => serde_json::to_value(command).unwrap()["kind"]
-                            .as_str()
-                            .unwrap()
-                            .to_owned(),
-                    };
-                    log.lock().unwrap().push(entry);
-                    let mut response = axum::response::IntoResponse::into_response(axum::Json(
-                        mash_ingest::ingestion::Receipt {
-                            instance: upload.instance,
-                            sequence: upload.sequence,
-                            digest: upload.digest,
-                            history_revision: upload.sequence,
-                            outcome,
-                        },
-                    ));
-                    if let Some(protocol) = protocol {
-                        let headers = response.headers_mut();
-                        headers.insert(PROTOCOL_HEADER, protocol.into());
-                        headers.insert(OLDEST_HEADER, (protocol - 1).into());
-                        headers.insert(VERSION_HEADER, "9.0.0".parse().unwrap());
-                    }
-                    response
+    let apply = move |upload: mash_ingest::ingestion::Upload| {
+        upload.validate().unwrap();
+        let mut outcome = mash_ingest::ingestion::Outcome::Applied;
+        let entry = match &upload.command {
+            Command::StartScan { selection, .. } if !selection.is_everything() => {
+                format!("start-scan:{}", selection.as_str())
+            }
+            Command::ObserveSources { sources, .. } => {
+                format!("observe-sources:{}", sources.len())
+            }
+            Command::BeginSource { base, .. } => {
+                delta.store(base.is_some(), std::sync::atomic::Ordering::Relaxed);
+                if base.is_some() {
+                    "begin-delta"
+                } else {
+                    "begin-source"
                 }
+                .to_owned()
+            }
+            Command::CommitSource { .. }
+                if reject_deltas && delta.load(std::sync::atomic::Ordering::Relaxed) =>
+            {
+                outcome = mash_ingest::ingestion::Outcome::Rejected {
+                    message: "base no longer held".into(),
+                };
+                "commit-rejected".to_owned()
+            }
+            command => serde_json::to_value(command).unwrap()["kind"]
+                .as_str()
+                .unwrap()
+                .to_owned(),
+        };
+        log.lock().unwrap().push(entry);
+        mash_ingest::ingestion::Receipt {
+            instance: upload.instance,
+            sequence: upload.sequence,
+            digest: upload.digest,
+            history_revision: upload.sequence,
+            outcome,
+        }
+    };
+    let apply_batch = apply.clone();
+    let app = Router::new()
+        .route(
+            "/v1/ingestion",
+            post(move |axum::Json(upload)| std::future::ready(axum::Json(apply(upload)))),
+        )
+        .route(
+            "/v1/ingestion/batch",
+            post(
+                move |axum::Json(batch): axum::Json<mash_ingest::ingestion::UploadBatch>| {
+                    batch.validate().unwrap();
+                    let receipts = batch
+                        .uploads
+                        .into_iter()
+                        .map(&apply_batch)
+                        .collect::<Vec<_>>();
+                    std::future::ready(axum::Json(receipts))
+                },
+            ),
+        )
+        .layer(axum::middleware::from_fn(
+            move |request: axum::extract::Request, next: axum::middleware::Next| async move {
+                let mut response = next.run(request).await;
+                if let Some(protocol) = protocol {
+                    let headers = response.headers_mut();
+                    headers.insert(PROTOCOL_HEADER, protocol.into());
+                    headers.insert(OLDEST_HEADER, (protocol - 1).into());
+                    headers.insert(VERSION_HEADER, "9.0.0".parse().unwrap());
+                }
+                response
             },
-        ),
-    );
+        ));
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let address = listener.local_addr().unwrap();
     tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });

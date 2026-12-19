@@ -206,6 +206,21 @@ and delivery sequence together. `Replay` returns the stored receipt for matching
 bytes. Staged messages become canonical through `ingestion/commit.rs` only after
 the source's final count and active scan have been checked.
 
+`IngestionBatch` collapses each source to its final commit, with two sealed
+source jobs. The client can transmit either a single commit or a contiguous
+group, and may crash between acknowledging the two receipts. Its acknowledged
+prefix persists, so reopening the queue can replay a shorter request. The
+receipt head abstracts the digest-bound receipts already covered by
+`SourceIngestion`. `HistoryStore::ingest_group` applies all new commands and
+receipts under one PostgreSQL transaction, including when a group starts with
+replayed receipts. An error rolls back every new command in that request.
+`Queue::batch` keeps a delta job separate because its rejection may require
+resending its source before another job. `Store::ingest_batch` holds the
+machine lock through the commit and search refresh and only then answers.
+The model does not model search publication, which remains a separate
+recoverable write. `IngestionBatchSplit` checks that publishing only the
+first command of an admitted group violates batch atomicity.
+
 Schema 23 (`crates/mash-history/migrations/23_history.sql`, the build's first
 migration) creates the message metadata projection, the table
 `mash.message_analytics`, as one ordinary PostgreSQL table. Schema 24 adds each

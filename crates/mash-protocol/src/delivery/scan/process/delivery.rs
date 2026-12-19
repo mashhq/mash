@@ -94,12 +94,14 @@ impl Delivery<'_> {
                     }
                     Action::Read(job) => {
                         let source_key = job.source.key.clone();
-                        let next = match actions.peek() {
-                            Some(Action::Read(next)) => Some(next),
-                            _ => None,
+                        let (next, across_windows) = match actions.peek() {
+                            Some(Action::Read(next)) => (Some(next), false),
+                            Some(_) => (None, false),
+                            None => (None, !sources.as_slice().is_empty()),
                         };
-                        let (returned, outcome, warnings) =
-                            reads.publish(self, queue, job, next).await?;
+                        let (returned, outcome, warnings) = reads
+                            .publish(self, queue, job, next, across_windows)
+                            .await?;
                         queue = returned;
                         let rejected = match outcome {
                             Outcome::Uploaded => {
@@ -131,6 +133,7 @@ impl Delivery<'_> {
                 progress.advance();
             }
         };
+        queue = drain(self.config, queue).await?;
         Ok(Delivered {
             queue,
             observed,
