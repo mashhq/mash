@@ -59,7 +59,10 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
     assert_eq!(first.connector_failures[0].connector, "claude-code");
     assert_eq!(fs::read(native.join("requests")).unwrap(), expected);
     let failed = report::inspect(&directory, "claude-code").unwrap().unwrap();
-    assert!(matches!(failed.scan, report::Scan::Failed { .. }));
+    let report::Scan::Failed { reason } = failed.scan else {
+        panic!("a connector killed midway through a read must report a failure");
+    };
+    assert!(reason.contains("SIGKILL"), "{reason}");
     assert!(failed.last_read_at.is_some());
     let healthy = report::inspect(&directory, "reference").unwrap().unwrap();
     assert!(matches!(healthy.scan, report::Scan::Complete));
@@ -125,12 +128,12 @@ fn kill_after_first_reply(native: &Path) -> Vec<u8> {
     ] {
         connector::send(&mut expected, &mut buffer, &request).unwrap();
     }
-    // Keep stdin open until the host requests both replies, then close the
-    // pipe with one complete snapshot and only part of the second.
+    // Keep stdin open until the host requests both replies, then have the
+    // kernel terminate the reader after one snapshot and part of the second.
     fs::write(
         native.join("reader"),
         format!(
-            "#!/bin/sh\nbase=$(dirname \"$0\")\ncat \"$base/frames\"\ndd bs=1 count={} of=\"$base/requests\" 2>/dev/null\nexit 42\n",
+            "#!/bin/sh\nbase=$(dirname \"$0\")\ncat \"$base/frames\"\ndd bs=1 count={} of=\"$base/requests\" 2>/dev/null\nkill -KILL \"$$\"\n",
             expected.len()
         ),
     )
