@@ -544,7 +544,7 @@ impl Mash {
                 provider: request.provider,
                 since_days: request.since_days,
                 all_history: request.all_history,
-                reading: crate::core::Reading::Changed,
+                ..IndexRequest::default()
             }),
             Some(context),
         )

@@ -7,7 +7,10 @@ use crate::{
     ingest as history,
     provider::Provider,
 };
-use mash_protocol::connectors::{control::Controls, manifest, pool::Spec};
+use mash_protocol::{
+    connectors::pool::Spec,
+    delivery::scan::{self, Packages},
+};
 
 #[tracing::instrument(name = "index", skip_all)]
 pub(super) async fn run(
@@ -15,18 +18,13 @@ pub(super) async fn run(
     request: IndexRequest,
 ) -> Result<IndexResponse, AppError> {
     let configuration = with_packages(configuration).await?;
-    let options = resolve_index_options(
-        &configuration,
-        &request.provider,
-        request.since_days,
-        request.all_history,
-    )?;
+    let options = requested_index_options(&configuration, &request)?;
     let reread = request.full || request.reading == super::Reading::Everything;
     deliver(
         &configuration,
         options,
         reread,
-        reads_custom(&request.provider),
+        packages_for(&configuration, &request),
     )
     .await
 }
@@ -49,7 +47,12 @@ pub(super) async fn sessions(
         since_days: None,
         reach: history::discovery::Reach::Sessions(sessions),
     };
-    let response = deliver(&configuration, options, false, true).await?;
+    let packages = Packages {
+        configured: Some(&configuration.connectors),
+        include_custom: true,
+        ..Packages::default()
+    };
+    let response = deliver(&configuration, options, false, packages).await?;
     if response.summary.scanned_sources == 0 {
         return run(&configuration, IndexRequest::default()).await;
     }
@@ -69,7 +72,7 @@ async fn deliver(
     configuration: &ResolvedConfig,
     options: history::IndexOptions,
     reread: bool,
-    custom: bool,
+    packages: Packages<'_>,
 ) -> Result<IndexResponse, AppError> {
     let server = required_shared(configuration)?;
     let directory = configuration
@@ -79,20 +82,17 @@ async fn deliver(
         .join("ingestion");
     let started = std::time::Instant::now();
     let _progress = crate::progress::Session;
-    let summary = mash_protocol::delivery::scan::run(
+    let summary = scan::run(
         server,
         &directory,
         options,
-        mash_protocol::delivery::scan::Policy {
+        scan::Policy {
             attachments: configuration.attachments.clone(),
             redaction: configuration.redaction.publication(),
             reread,
             parallel_reads: configuration.parallel_reads,
         },
-        mash_protocol::delivery::scan::Packages {
-            configured: Some(&configuration.connectors),
-            include_custom: custom,
-        },
+        packages,
     )
     .await?;
     let result = IndexResponse {
@@ -140,8 +140,8 @@ fn resolve_index_options(
                     || configuration.providers.contains_key(&provider)
                     || !configuration
                         .connectors
-                        .keys()
-                        .any(|id| id.parse::<Provider>().is_err())
+                        .values()
+                        .any(|settings| !settings.roots.is_empty())
             })
             .map(|&provider| {
                 configuration
@@ -178,8 +178,56 @@ fn resolve_index_options(
     })
 }
 
-fn reads_custom(requested: &[Provider]) -> bool {
-    requested.is_empty() || requested.contains(&Provider::Custom)
+fn requested_index_options(
+    configuration: &ResolvedConfig,
+    request: &IndexRequest,
+) -> Result<history::IndexOptions, AppError> {
+    if !request.connector.is_empty() && !request.provider.is_empty() {
+        return Err(AppError::usage(
+            "select connectors or providers for an index pass",
+        ));
+    }
+    let mut options = resolve_index_options(
+        configuration,
+        &request.provider,
+        request.since_days,
+        request.all_history,
+    )?;
+    if request.connector.is_empty() {
+        return Ok(options);
+    }
+    for id in &request.connector {
+        if !mash_model::provider::valid_exporter(id) {
+            return Err(AppError::usage("invalid connector ID"));
+        }
+        let named = options
+            .providers
+            .keys()
+            .any(|provider| provider.as_str() == id);
+        let explicit = configuration
+            .connectors
+            .get(id)
+            .is_some_and(|reader| !reader.roots.is_empty());
+        if !named && !explicit {
+            return Err(AppError::usage(format!(
+                "connector has no configured history roots: {id}"
+            )));
+        }
+    }
+    options
+        .providers
+        .retain(|provider, _| request.connector.iter().any(|id| id == provider.as_str()));
+    Ok(options)
+}
+
+fn packages_for<'a>(configuration: &'a ResolvedConfig, request: &'a IndexRequest) -> Packages<'a> {
+    Packages {
+        configured: Some(&configuration.connectors),
+        include_custom: !request.connector.is_empty()
+            || request.provider.is_empty()
+            || request.provider.contains(&Provider::Custom),
+        only: &request.connector,
+    }
 }
 
 pub(crate) fn watch_targets(
@@ -187,95 +235,14 @@ pub(crate) fn watch_targets(
 ) -> Result<(crate::watch::Targets, Vec<Spec>), AppError> {
     let mut configuration = config::load(request.paths.config.as_deref())?;
     super::connector_control::load_packages(&mut configuration)?;
-    let Operation::Index(IndexRequest {
-        provider,
-        since_days,
-        all_history,
-        ..
-    }) = &request.operation
-    else {
+    let Operation::Index(index) = &request.operation else {
         return Err(AppError::usage("watch requires an index request"));
     };
-    let options = resolve_index_options(&configuration, provider, *since_days, *all_history)?;
-    let include_custom = reads_custom(provider);
+    let options = requested_index_options(&configuration, index)?;
     let ingestion = configuration.path.with_file_name("ingestion");
-    let controls = Controls::load(&ingestion)?;
-    let mut planned = Vec::new();
-    let mut files = vec![configuration.path];
-    let bundled = if options.providers.keys().any(|provider| {
-        let id = provider.as_str();
-        controls.get(id).enabled
-            && (*provider == Provider::Custom || !configuration.connectors.contains_key(id))
-    }) {
-        manifest::bundled()
-    } else {
-        manifest::Catalog::default()
-    };
-    for (provider, configured_roots) in options.providers {
-        let control = controls.get(provider.as_str());
-        if !control.enabled {
-            continue;
-        }
-        if provider == Provider::Custom {
-            if let Ok(spec) = mash_protocol::delivery::scan::legacy_inbox_watch(
-                &ingestion,
-                configured_roots,
-                mash_protocol::delivery::scan::Packages {
-                    configured: Some(&configuration.connectors),
-                    include_custom,
-                },
-                &bundled,
-                options.roots_are_authoritative,
-                control.generation,
-            ) {
-                planned.push(spec);
-            }
-        } else {
-            let id = provider.as_str();
-            let connector = if let Some(configured) = configuration.connectors.get(id) {
-                let Ok(connector) = manifest::resolve(id, configured) else {
-                    // Report the broken package in the index pass.
-                    continue;
-                };
-                connector
-            } else {
-                let Ok(connector) = bundled.required(id) else {
-                    // Report the missing or broken package in the index pass.
-                    continue;
-                };
-                connector.clone()
-            };
-            files.extend(connector.watch_mount_points(&configured_roots));
-            planned.push(Spec {
-                connector,
-                roots: configured_roots,
-                authoritative: options.roots_are_authoritative,
-                generation: control.generation,
-            });
-        }
-    }
-    if include_custom {
-        for (id, configured) in &configuration.connectors {
-            if id.parse::<Provider>().is_ok() {
-                continue;
-            }
-            let control = controls.get(id);
-            if !control.enabled {
-                continue;
-            }
-            // The index pass reports invalid packages and still runs the
-            // readers that could be loaded.
-            if let Ok(connector) = manifest::resolve(id, configured) {
-                files.extend(connector.watch_mount_points(&configured.roots));
-                planned.push(Spec {
-                    connector,
-                    roots: configured.roots.clone(),
-                    authoritative: false,
-                    generation: control.generation,
-                });
-            }
-        }
-    }
+    let (mut files, planned) =
+        scan::watch_plan(&ingestion, &options, packages_for(&configuration, index))?;
+    files.push(configuration.path);
     Ok((
         crate::watch::Targets {
             roots: Vec::new(),

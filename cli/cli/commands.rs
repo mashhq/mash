@@ -91,6 +91,9 @@ pub(super) enum Command {
         /// Restrict indexing to a supported provider.
         #[arg(long, value_name = "PROVIDER")]
         provider: Vec<Provider>,
+        /// Index an installed connector by ID. Repeat to select more than one.
+        #[arg(long, value_name = "ID", conflicts_with = "provider")]
+        connector: Vec<String>,
         /// Admit sources modified within this many days.
         #[arg(long, value_name = "DAYS")]
         since_days: Option<u32>,

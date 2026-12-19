@@ -26,7 +26,8 @@ mod progress;
 mod readers;
 #[cfg(test)]
 mod source;
-use readers::{load_for_scan, prepare_readers, reader_for_scan};
+pub use readers::watch_plan;
+use readers::{plan_readers, preflight};
 
 #[derive(Debug, Default, serde::Serialize)]
 pub struct Summary {
@@ -86,6 +87,7 @@ struct Scan {
 pub struct Packages<'a> {
     pub configured: Option<&'a BTreeMap<String, ConfiguredConnector>>,
     pub include_custom: bool,
+    pub only: &'a [String],
 }
 
 impl<'a> Packages<'a> {
@@ -98,7 +100,19 @@ impl<'a> Packages<'a> {
             .filter(|_| self.include_custom)
             .into_iter()
             .flatten()
-            .filter(|(id, _)| id.parse::<Provider>().is_err())
+            .filter(|(_, settings)| !settings.roots.is_empty())
+    }
+
+    fn selects(self, id: &str) -> bool {
+        self.only.is_empty() || self.only.iter().any(|selected| selected == id)
+    }
+
+    fn migrating(
+        self,
+        includes_inbox: bool,
+    ) -> impl Iterator<Item = (&'a String, &'a ConfiguredConnector)> {
+        self.custom()
+            .filter(move |(id, _)| includes_inbox || self.selects(id))
     }
 }
 
@@ -133,28 +147,31 @@ pub async fn run(
 async fn run_scan(
     config: &SharedConfig,
     directory: &Path,
-    mut options: IndexOptions,
+    options: IndexOptions,
     policy: Policy,
     packages: Packages<'_>,
     bundled: &Catalog,
     #[cfg(test)] legacy_fixture: bool,
 ) -> Result<Summary, AppError> {
-    let controls = prepare_readers(
-        directory,
-        &mut options,
-        bundled,
-        packages,
-        #[cfg(test)]
-        legacy_fixture,
-    )
-    .await?;
-    let active = packages.custom().filter(|(id, _)| controls.get(id).enabled);
+    let path = directory.to_owned();
+    let controls =
+        crate::blocking(move || crate::connectors::control::Controls::load(&path)).await?;
+    let readers = plan_readers(&options, packages, &controls);
+    #[cfg(test)]
+    let skip_preflight = legacy_fixture;
+    #[cfg(not(test))]
+    let skip_preflight = false;
+    if !skip_preflight {
+        preflight(&readers, bundled)?;
+    }
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
-    let pass_count = options.providers.len() + active.clone().count();
-    let (isolated, migrated_inboxes) = prepare_custom(&queue.directory, packages).await?;
+    let pass_count = readers.len();
+    let includes_inbox = readers.iter().any(readers::Reader::is_inbox);
+    let (isolated, migrated_inboxes) =
+        prepare_custom(&queue.directory, packages, includes_inbox).await?;
     let retired_inboxes: BTreeSet<_> = migrated_inboxes.keys().cloned().collect();
     // A delta left over from an interrupted pass is sent whole when this
     // pass reads its source: its checkpoint did not advance.
@@ -162,104 +179,36 @@ async fn run_scan(
     let cutoff = discovery::cutoff_modified_ns(SystemTime::now(), options.since_days)?;
     let recipe = recipe(&policy)?;
     let mut summary = Summary::default();
-    for (provider, roots) in options.providers {
-        let authoritative =
-            options.roots_are_authoritative && !(provider == Provider::Custom && isolated);
-        let scan = new_scan(config, cutoff, &recipe, &policy)?;
+    for reader in readers {
+        let pass = process::PassConfig {
+            roots: reader.roots.to_vec(),
+            authoritative: reader.authoritative(options.roots_are_authoritative, isolated),
+            reach: &options.reach,
+            provider: reader.provider,
+            legacy_inbox: migrated_inboxes.get(reader.id),
+            scan: new_scan(config, cutoff, &recipe, &policy)?,
+        };
         #[cfg(test)]
         if legacy_fixture {
             queue = Box::pin(legacy::run(
                 config,
                 queue,
-                process::PassConfig {
-                    roots,
-                    authoritative,
-                    reach: &options.reach,
-                    provider,
-                    legacy_inbox: None,
-                    scan,
-                },
+                pass,
                 &retired_inboxes,
                 &mut summary,
             ))
             .await?;
             continue;
         }
-        let Some(connector) =
-            reader_for_scan(provider, packages, bundled, &retired_inboxes, &mut summary).await
+        let Some(connector) = reader
+            .load_for_scan(bundled, &retired_inboxes, &mut summary)
+            .await
         else {
             continue;
         };
-        queue = Box::pin(process::run(
-            config,
-            queue,
-            &connector,
-            process::PassConfig {
-                roots,
-                authoritative,
-                reach: &options.reach,
-                provider,
-                legacy_inbox: None,
-                scan,
-            },
-            &mut summary,
-        ))
-        .await?;
-    }
-    for (id, connector) in active {
-        let Some(installed) = load_for_scan(id, connector, &mut summary).await else {
-            continue;
-        };
-        queue = Box::pin(process::run(
-            config,
-            queue,
-            &installed,
-            process::PassConfig {
-                roots: connector.roots.clone(),
-                // The service currently scopes authoritative scans by provider, so
-                // a custom scan cannot prune other exporters' contributions.
-                authoritative: false,
-                reach: &options.reach,
-                provider: Provider::Custom,
-                legacy_inbox: migrated_inboxes.get(&installed.id),
-                scan: new_scan(config, cutoff, &recipe, &policy)?,
-            },
-            &mut summary,
-        ))
-        .await?;
+        queue = Box::pin(process::run(config, queue, &connector, pass, &mut summary)).await?;
     }
     completed(queue, summary, pass_count).await
-}
-
-/// Use the same inbox worker and scan authority for subscriptions and indexing.
-pub fn legacy_inbox_watch(
-    directory: &Path,
-    roots: Vec<std::path::PathBuf>,
-    packages: Packages<'_>,
-    bundled: &Catalog,
-    authoritative: bool,
-    generation: u32,
-) -> Result<crate::connectors::pool::Spec, AppError> {
-    let mut retired: BTreeSet<_> = migration::load_retired_inboxes(directory)?
-        .into_keys()
-        .collect();
-    retired.extend(
-        packages
-            .custom()
-            .filter_map(|(id, connector)| connector.legacy_inbox.as_ref().map(|_| id.clone())),
-    );
-    let isolated = !retired.is_empty()
-        || packages.custom().next().is_some()
-        || directory
-            .join("custom-connectors")
-            .try_exists()
-            .map_err(AppError::io)?;
-    Ok(crate::connectors::pool::Spec {
-        connector: bundled.inbox(retired)?,
-        roots,
-        authoritative: authoritative && !isolated,
-        generation,
-    })
 }
 
 fn new_scan(
@@ -280,10 +229,11 @@ fn new_scan(
 async fn prepare_custom(
     directory: &Path,
     packages: Packages<'_>,
+    includes_inbox: bool,
 ) -> Result<(bool, BTreeMap<String, LegacyInbox>), AppError> {
-    let configured = packages.custom().next().is_some();
+    let configured = packages.migrating(includes_inbox).next().is_some();
     let migrated = packages
-        .custom()
+        .migrating(includes_inbox)
         .filter_map(|(id, connector)| Some((id.clone(), connector.legacy_inbox.clone()?)))
         .collect();
     let directory = directory.to_owned();

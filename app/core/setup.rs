@@ -366,11 +366,5 @@ async fn record_agents(
 
 /// The first index: `mash index` with the configured defaults.
 pub(super) fn first_index() -> Operation {
-    Operation::Index(IndexRequest {
-        full: false,
-        provider: Vec::new(),
-        since_days: None,
-        all_history: false,
-        reading: crate::core::Reading::Changed,
-    })
+    Operation::Index(IndexRequest::default())
 }

@@ -63,7 +63,7 @@ package = "/home/you/connectors/my-agent"
 roots = ["/home/you/.my-agent/history"]
 ```
 
-Run `mash index --provider custom` and find the result with
+Run `mash index --connector my-agent` and find the result with
 `mash list-chats --exporter my-agent`. On Linux, separately installed connectors require
 `bubblewrap` at `/usr/bin/bwrap` and kernel support for its namespaces. Mash
 mounts the package and history roots read-only and gives the connector a

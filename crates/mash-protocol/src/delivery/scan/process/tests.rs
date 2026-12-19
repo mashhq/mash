@@ -170,6 +170,7 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
         Packages {
             configured: Some(&connectors),
             include_custom: true,
+            ..Packages::default()
         },
     )
     .await
@@ -182,6 +183,7 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
         Packages {
             configured: Some(&connectors),
             include_custom: true,
+            ..Packages::default()
         },
     )
     .await
@@ -255,28 +257,26 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
     let (config, _) = super::super::tests::recording_service(None, false).await;
     let queue = root.path().join("queue");
     Controls::change(&queue, "disabled", ConnectorAction::Disable, None).unwrap();
-    let result = super::super::run(
-        &config,
-        &queue,
-        IndexOptions {
-            providers: crate::provider::ProviderRoots::new(),
-            roots_are_authoritative: true,
-            since_days: None,
-            reach: Reach::Everything,
-        },
-        super::super::Policy {
-            attachments: crate::attachments::Configuration::default(),
-            redaction: crate::redaction::Policy::ON,
-            reread: false,
-            parallel_reads: 1,
-        },
-        Packages {
-            configured: Some(&connectors),
-            include_custom: true,
-        },
-    )
-    .await
-    .unwrap();
+    let options = IndexOptions {
+        providers: crate::provider::ProviderRoots::new(),
+        roots_are_authoritative: true,
+        since_days: None,
+        reach: Reach::Everything,
+    };
+    let policy = super::super::Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+        parallel_reads: 1,
+    };
+    let packages = Packages {
+        configured: Some(&connectors),
+        include_custom: true,
+        ..Packages::default()
+    };
+    let result = super::super::run(&config, &queue, options.clone(), policy.clone(), packages)
+        .await
+        .unwrap();
     assert_eq!(result.uploaded_sources, 1);
     assert_eq!(result.incomplete_scans, 1);
     assert_eq!(result.connector_failures.len(), 1);
@@ -285,6 +285,20 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
         result.connector_failures[0].reason,
         "invalid connector manifest"
     );
+    let result = super::super::run(
+        &config,
+        &queue,
+        options,
+        policy,
+        Packages {
+            only: &["reference".into(), "disabled".into()],
+            ..packages
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(result.unchanged_sources, 1);
+    assert!(result.connector_failures.is_empty());
 }
 
 #[tokio::test]

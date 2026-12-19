@@ -113,6 +113,7 @@ impl Cli {
             Command::Index {
                 full,
                 provider,
+                connector,
                 since_days,
                 all_history,
                 reread,
@@ -120,6 +121,7 @@ impl Cli {
             } => Operation::Index(IndexRequest {
                 full,
                 provider,
+                connector,
                 since_days,
                 all_history,
                 reading: if reread {
