@@ -6,7 +6,7 @@ async fn lose_views(fixture: &Fixture) {
     fixture.drop_views().await;
 }
 
-async fn reconnect(fixture: &Fixture) -> Server {
+pub(super) async fn reconnect(fixture: &Fixture) -> Server {
     let views = Store::connect(
         (&fixture.url, &fixture.grpc_url),
         None,

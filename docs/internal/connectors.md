@@ -60,9 +60,10 @@ checkpoint on the next pass. When another reader made progress, the index
 result includes the interrupted connector and its failure reason. A
 single-reader invocation still returns its error.
 
-While source coverage is pending, freshly accepted staging commands leave the
-search projection alone. A replay can still repair an interrupted publication, and
-the commands that commit sources or finish the scan still update search.
+Starting a scan, staging data and observing unchanged sources leave the stored
+search projection in place. The pending history head still marks search coverage
+as stale. When a scan finishes without changing history, Mash can reuse a matching
+projection. A replay or a finish with missing views can still repair publication.
 
 The shipped reader advertises `read_batch` in its hello reply. Mash uses
 `[index].parallel_reads` to limit the number of sources it requests at once.
