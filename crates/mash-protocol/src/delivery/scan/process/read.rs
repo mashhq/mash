@@ -1,9 +1,9 @@
 //! Stage one snapshot through the connector pipe and publish it durably.
-use super::{Checkpoint, Process, Queue, Scan, capture, command, custom, drain, identity};
+use super::{Checkpoint, Process, Queue, Scan, capture, command, custom, drain, identity, stamp};
 use crate::{AppError, ErrorKind, config::SharedConfig, connectors::ReadError};
 use mash_ingest::{
     NormalizedMessage,
-    connector::{PendingRead, ReadOutcome},
+    connector::{self, PendingRead, ReadOutcome},
     ingestion::{self, Command, Source},
     messages::Builder,
 };
@@ -32,10 +32,17 @@ pub(super) async fn capture_source(
     exporter: Option<&str>,
 ) -> Result<(Queue, Outcome, Warnings), AppError> {
     let complete = read_source(process, pending, &job.source, exporter).await;
-    let (snapshot, warnings) = match complete {
-        Ok(value) => value,
+    let (snapshot, warnings, refreshed) = match complete {
+        Ok(read) => {
+            let (_, stamp) = stamp(job.source.provider, exporter, scan, &read.source)?;
+            let refreshed = Checkpoint {
+                source: job.source.clone(),
+                stamp,
+            };
+            (read.snapshot, read.warnings, Some(refreshed))
+        }
         Err(ReadError::Connector(error)) if error.error.kind == ErrorKind::SourceChanged => {
-            (Read::Incomplete, Warnings::default())
+            (Read::Incomplete, Warnings::default(), None)
         }
         Err(ReadError::Connector(error)) => {
             return Ok((queue, Outcome::ConnectorFailed(error), Warnings::default()));
@@ -49,6 +56,7 @@ pub(super) async fn capture_source(
         }
         Err(ReadError::Staging(error)) => return Err(error),
     };
+    let job = refreshed.as_ref().unwrap_or(job);
     let outcome = match snapshot {
         Read::Complete(snapshot) => {
             queue = enqueue(queue, scan, job, Arc::clone(&snapshot), false).await?;
@@ -134,12 +142,18 @@ enum Read {
     Incomplete,
 }
 
+struct VerifiedRead {
+    snapshot: Read,
+    warnings: Warnings,
+    source: connector::Source,
+}
+
 async fn read_source(
     process: &mut Process,
     pending: PendingRead,
     source: &Source,
     exporter: Option<&str>,
-) -> Result<(Read, Warnings), ReadError> {
+) -> Result<VerifiedRead, ReadError> {
     let stage = Stage {
         builder: Builder::default(),
         bytes: 0,
@@ -167,13 +181,14 @@ async fn read_source(
             .await;
             let (chat, messages) = match staged {
                 Err(error) if custom && error.error.kind == ErrorKind::Usage => {
-                    return Ok((
-                        Read::Incomplete,
-                        Warnings {
+                    return Ok(VerifiedRead {
+                        snapshot: Read::Incomplete,
+                        warnings: Warnings {
                             malformed: 1,
                             first_record_issue: None,
                         },
-                    ));
+                        source: snapshot.source,
+                    });
                 }
                 result => result.map_err(ReadError::Staging)?,
             };
@@ -209,15 +224,16 @@ async fn read_source(
             )));
         }
     };
-    Ok((
-        read,
-        Warnings {
+    Ok(VerifiedRead {
+        snapshot: read,
+        warnings: Warnings {
             malformed: snapshot.malformed_records,
             first_record_issue: snapshot
                 .first_record_issue
                 .filter(|issue| exporter.is_none() && issue.provider == source.provider),
         },
-    ))
+        source: snapshot.source,
+    })
 }
 
 struct Stage {

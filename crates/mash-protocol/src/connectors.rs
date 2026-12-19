@@ -34,6 +34,7 @@ pub struct Process {
     sequence: u64,
     watch_push: bool,
     read_batch: bool,
+    read_current: bool,
     parse_cache: ParseCache,
 }
 
@@ -49,6 +50,7 @@ pub struct Discovery {
 }
 
 pub struct Snapshot {
+    pub source: Source,
     pub chat: Option<Box<Chat>>,
     pub outcome: ReadOutcome,
     pub malformed_records: u64,
@@ -93,6 +95,7 @@ impl Process {
             sequence: 0,
             watch_push: false,
             read_batch: false,
+            read_current: false,
             parse_cache: ParseCache::Unsupported,
         };
         timeout(STARTUP, process.configure(roots, authoritative))
@@ -114,6 +117,7 @@ impl Process {
             version: connector::VERSION,
             watch_push,
             read_batch,
+            read_current,
             parse_cache,
             ..
         } = self.receive().await?
@@ -124,6 +128,7 @@ impl Process {
         };
         self.watch_push = watch_push;
         self.read_batch = read_batch;
+        self.read_current = read_current;
         if parse_cache {
             self.parse_cache = ParseCache::Available;
         }
@@ -256,6 +261,12 @@ impl Process {
         }
         match reads.as_slice() {
             [] => {}
+            _ if self.read_current => {
+                self.send(&Request::ReadCurrent {
+                    reads: reads.clone(),
+                })
+                .await?;
+            }
             [read] => {
                 self.send(&Request::Read {
                     request_id: read.request_id,
@@ -314,15 +325,20 @@ impl Process {
                     malformed_records,
                     first_record_issue,
                 } if id == request_id
-                    && observed == source
+                    && (observed == source
+                        || self.read_current
+                            && observed.key == source.key
+                            && (source.revision.is_empty() || !observed.revision.is_empty()))
                     && match outcome {
                         ReadOutcome::Complete => chat.is_some(),
                         ReadOutcome::Empty => chat.is_none(),
                         ReadOutcome::Incomplete => true,
                     } =>
                 {
+                    validate_source(&observed).map_err(ReadError::Connector)?;
                     return Ok((
                         Snapshot {
+                            source: observed,
                             chat: chat.filter(|_| outcome == ReadOutcome::Complete),
                             outcome,
                             malformed_records,

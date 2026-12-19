@@ -1,7 +1,7 @@
 //! Parse independent snapshots concurrently and stream each in scan order.
 use super::{Reply, cache::Cache};
 use mash_ingest::{
-    HistorySource, ParsedFile, Parser, SourceStamp,
+    HistorySource, ParsedFile, Parser, SourceStamp, codex_session_source,
     connector::{self, Event, Failure, MAX_PARALLEL_READS, PendingRead, ReadOutcome, Source},
     ingestion, parse_source_with_retries, resume,
 };
@@ -13,6 +13,21 @@ use std::{
 
 const BATCH_ROWS: usize = 32;
 const BATCH_TEXT_BYTES: usize = 256 * 1024;
+
+#[derive(Clone, Copy)]
+pub(super) enum Revision {
+    Exact,
+    Current,
+}
+
+impl Revision {
+    fn accepts(self, requested: &Source, observed: &Source) -> bool {
+        match self {
+            Self::Exact => requested == observed,
+            Self::Current => requested.key == observed.key,
+        }
+    }
+}
 
 pub(super) fn identity(provider: Provider, history: &HistorySource, stamp: &SourceStamp) -> Source {
     let (size_bytes, revision) = stamp.checkpoint();
@@ -36,7 +51,8 @@ pub(super) fn one(
         provider,
         source,
         request_id,
-        parse(provider, source, history, cache),
+        parse(provider, source, history, cache, Revision::Exact),
+        Revision::Exact,
         reply,
     )
 }
@@ -46,6 +62,7 @@ pub(super) fn batch(
     reads: &[PendingRead],
     sources: &BTreeMap<String, HistorySource>,
     cache: Option<&Cache>,
+    revision: Revision,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<()> {
     let mut keys = BTreeSet::new();
@@ -65,7 +82,13 @@ pub(super) fn batch(
             .iter()
             .map(|read| {
                 std::thread::Builder::new().spawn_scoped(scope, || {
-                    parse(provider, &read.source, sources.get(&read.source.key), cache)
+                    parse(
+                        provider,
+                        &read.source,
+                        sources.get(&read.source.key),
+                        cache,
+                        revision,
+                    )
                 })
             })
             .collect::<io::Result<Vec<_>>>()?;
@@ -73,7 +96,14 @@ pub(super) fn batch(
             let parsed = task
                 .join()
                 .map_err(|_| io::Error::other("history reader thread failed"))?;
-            emit(provider, &request.source, request.request_id, parsed, reply)?;
+            emit(
+                provider,
+                &request.source,
+                request.request_id,
+                parsed,
+                revision,
+                reply,
+            )?;
             reply.flush()?;
         }
         Ok(())
@@ -91,24 +121,54 @@ fn parse<'a>(
     accepted: &Source,
     history: Option<&'a HistorySource>,
     cache: Option<&Cache>,
+    revision: Revision,
 ) -> Result<Prepared<'a>, Failure> {
     let history = history.ok_or(Failure::SourceChanged)?;
-    let mut stamp = history.stamp().map_err(|_| Failure::ReadFailed)?;
-    if *accepted != identity(provider, history, &stamp) {
-        return Err(Failure::SourceChanged);
+    let mut stamp = SourceStamp::file(0, 0);
+    if matches!(revision, Revision::Exact) {
+        stamp = history.stamp().map_err(|error| read_failure(&error))?;
+        if !revision.accepts(accepted, &identity(provider, history, &stamp)) {
+            return Err(Failure::SourceChanged);
+        }
     }
-    let parsed =
-        parse_history(history, &mut stamp, provider, &accepted.key, cache).map_err(|error| {
-            match error.error.kind {
-                mash_model::ErrorKind::SourceChanged => Failure::SourceChanged,
-                _ => Failure::ReadFailed,
-            }
-        })?;
+    let parsed = parse_history(history, &mut stamp, provider, &accepted.key, cache)
+        .map_err(|error| read_failure(&error))?;
+    if provider == Provider::Codex
+        && let Some(session) = history.identity.session.as_deref()
+    {
+        confirm_codex_revision(history, session, &mut stamp)?;
+    }
     Ok(Prepared {
         history,
         stamp,
         parsed,
     })
+}
+
+fn read_failure(error: &AppError) -> Failure {
+    match error.error.kind {
+        mash_model::ErrorKind::SourceChanged => Failure::SourceChanged,
+        _ => Failure::ReadFailed,
+    }
+}
+
+fn confirm_codex_revision(
+    history: &HistorySource,
+    session: &str,
+    stamp: &mut SourceStamp,
+) -> Result<(), Failure> {
+    let current = codex_session_source(&history.identity.path, session)
+        .map_err(|_| Failure::ReadFailed)?
+        .filter(|current| current.identity == history.identity)
+        .ok_or(Failure::SourceChanged)?;
+    // The logical content token came from discovery. Match a freshly read
+    // token to the same physical snapshot as the parsed messages.
+    stamp
+        .verify(&history.identity)
+        .map_err(|_| Failure::SourceChanged)?;
+    stamp.content = current.content;
+    stamp.activity_ns = current.activity_ns;
+    Ok(())
 }
 
 fn parse_history(
@@ -135,6 +195,7 @@ fn emit(
     accepted: &Source,
     request_id: u64,
     prepared: Result<Prepared<'_>, Failure>,
+    revision: Revision,
     reply: &mut Reply<impl Write>,
 ) -> io::Result<()> {
     let Prepared {
@@ -146,7 +207,12 @@ fn emit(
         Err(failure) => return reply.failed(Some(request_id), failure),
     };
     let observed = identity(provider, history, &stamp);
-    if *accepted != observed || stamp.verify(&history.identity).is_err() {
+    // Both parsers verify the stamp before and after consuming the source.
+    // A current snapshot can still be published if the source grows after
+    // that verification, even while the preceding batch reply is draining.
+    if !revision.accepts(accepted, &observed)
+        || matches!(revision, Revision::Exact) && stamp.verify(&history.identity).is_err()
+    {
         return reply.failed(Some(request_id), Failure::SourceChanged);
     }
     let outcome = match parsed.chat {

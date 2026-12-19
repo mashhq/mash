@@ -16,7 +16,14 @@ Standard error carries diagnostics. The host checks a frame's length before
 allocating its payload and checks its message type before handling it.
 Diagnostics shown to users are bounded and masked.
 
-An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read.
+An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision.
+
+Readers can advertise `read_current` to capture a newer verified revision of
+the same source. Discovery still selects the source to read. A `read_current`
+request takes a fresh stamp when the reader starts, and the final reply
+reports the revision that was actually verified. The host uses that revision
+for the upload and its checkpoint. Exact reads still require the discovery
+revision to match.
 
 If a connector exits or stops responding mid-read, Mash discards the
 unverified snapshot, finishes that scan as incomplete, and continues indexing

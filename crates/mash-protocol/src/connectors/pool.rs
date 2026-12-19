@@ -138,6 +138,7 @@ mod tests {
                 watch: true,
                 watch_push: true,
                 read_batch: false,
+                read_current: false,
                 parse_cache: false,
             },
             Event::Configured {},

@@ -94,6 +94,7 @@ fn one_reader_pushes_changes_while_serving_scans() {
         connector::receive(&mut output).unwrap(),
         Some(Event::Hello {
             watch_push: true,
+            read_current: true,
             ..
         })
     ));
@@ -129,13 +130,27 @@ fn one_reader_pushes_changes_while_serving_scans() {
         sessions: None,
     });
     let source = pushed_scan(&mut output, 2).unwrap();
-    send(Request::Read {
-        request_id: 3,
-        source,
+    let mut growing = fs::OpenOptions::new()
+        .append(true)
+        .open(history.join("session.jsonl"))
+        .unwrap();
+    writeln!(growing, "{{\"type\":\"user\",\"sessionId\":\"session\",\"uuid\":\"two\",\"parentUuid\":\"one\",\"message\":{{\"role\":\"user\",\"content\":\"second prompt\"}}}}").unwrap();
+    drop(growing);
+    send(Request::ReadCurrent {
+        reads: vec![PendingRead {
+            request_id: 3,
+            source: source.clone(),
+        }],
     });
+    assert_eq!(pushed_read(&mut output, &source), 2);
+    send(Request::Stop {});
+    assert!(child.wait().unwrap().success());
+}
+
+fn pushed_read(output: &mut impl std::io::Read, source: &connector::Source) -> usize {
     let mut rows = 0;
     loop {
-        match connector::receive(&mut output).unwrap() {
+        match connector::receive(output).unwrap() {
             Some(Event::Changed {} | Event::Chat { request_id: 3, .. }) => {}
             Some(Event::Messages {
                 request_id: 3,
@@ -144,14 +159,16 @@ fn one_reader_pushes_changes_while_serving_scans() {
             Some(Event::ReadFinished {
                 request_id: 3,
                 outcome: ReadOutcome::Complete,
+                source: current,
                 ..
-            }) => break,
+            }) => {
+                assert_eq!(current.key, source.key);
+                assert!(current.size_bytes > source.size_bytes);
+                return rows;
+            }
             event => panic!("unexpected event {event:?}"),
         }
     }
-    assert_eq!(rows, 1);
-    send(Request::Stop {});
-    assert!(child.wait().unwrap().success());
 }
 
 fn pushed_scan(output: &mut impl std::io::Read, id: u64) -> Option<connector::Source> {
