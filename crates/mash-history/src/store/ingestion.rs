@@ -5,16 +5,30 @@ use crate::views::{
 };
 use crate::{AppError, shared::activity::Progress};
 use mash_ingest::ingestion::{Receipt, Upload};
+use tracing::Instrument as _;
 
 impl Store {
     /// A replayed command reuses its durable receipt and repairs any unfinished
     /// search work. The node lock spans the canonical commit and index writes.
+    #[tracing::instrument(name = "service_ingestion", skip_all, fields(command = upload.command.kind()))]
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
-        let _node = self.lock(identity).await?;
-        self.views.views_configuration(identity).await?;
-        let before = self.head_revision(identity).await?;
+        let _node = self
+            .lock(identity)
+            .instrument(tracing::info_span!("ingestion_node_lock"))
+            .await?;
+        self.views
+            .views_configuration(identity)
+            .instrument(tracing::info_span!("ingestion_view_configuration"))
+            .await?;
+        let before = self
+            .head_revision(identity)
+            .instrument(tracing::info_span!("ingestion_head_before"))
+            .await?;
         let receipt = self.history.ingest(identity, upload).await?;
-        let revision = self.head_revision(identity).await?;
+        let revision = self
+            .head_revision(identity)
+            .instrument(tracing::info_span!("ingestion_head_after"))
+            .await?;
         if revision != before {
             self.events.announce_all(identity, revision, false);
         }
@@ -23,15 +37,22 @@ impl Store {
         let initialized = revision > 0
             || self
                 .head(identity)
+                .instrument(tracing::info_span!("ingestion_initial_coverage"))
                 .await?
                 .and_then(|head| head.source_coverage)
                 .is_some_and(|source| source.permits_views());
-        if initialized && !self.views_current(identity).await? {
+        if initialized
+            && !self
+                .views_current(identity)
+                .instrument(tracing::info_span!("ingestion_views_current"))
+                .await?
+        {
             self.refresh_search(identity).await?;
         }
         Ok(receipt)
     }
 
+    #[tracing::instrument(name = "refresh_search_projection", skip_all)]
     pub(super) async fn refresh_search(&self, identity: &Identity) -> Result<(), AppError> {
         #[cfg(any(test, feature = "test-support"))]
         if self.views_interruption {

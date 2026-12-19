@@ -243,6 +243,26 @@ pub enum Command {
     },
 }
 
+impl Command {
+    /// The command's wire tag without identifiers or payload fields.
+    pub const fn kind(&self) -> &'static str {
+        match self {
+            Self::StartScan { .. } => "start-scan",
+            Self::BeginSource { .. } => "begin-source",
+            Self::AppendMessages { .. } => "append-messages",
+            Self::AppendAttachment { .. } => "append-attachment",
+            Self::AppendLineage { .. } => "append-lineage",
+            Self::CommitSource { .. } => "commit-source",
+            Self::AbortSource { .. } => "abort-source",
+            Self::ObserveSource { .. } => "observe-source",
+            Self::ObserveSources { .. } => "observe-sources",
+            Self::RejectSource { .. } => "reject-source",
+            Self::RemoveSource { .. } => "remove-source",
+            Self::FinishScan { .. } => "finish-scan",
+        }
+    }
+}
+
 impl Chat {
     pub fn from_parsed(chat: &crate::Chat) -> Result<Self, crate::AppError> {
         Ok(Self {

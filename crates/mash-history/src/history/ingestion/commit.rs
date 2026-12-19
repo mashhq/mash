@@ -24,6 +24,7 @@ pub(super) struct Attempt {
 pub(super) const STALE_BASE: &str =
     "the service no longer holds the source prefix this delta continues";
 
+#[tracing::instrument(name = "history_commit_source", skip_all, fields(messages = count))]
 pub(super) async fn source(
     connection: &mut PgConnection,
     identity: &Identity,
