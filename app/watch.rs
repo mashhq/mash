@@ -1,5 +1,5 @@
 use crate::core::Request;
-use std::collections::BTreeMap;
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -100,14 +100,13 @@ fn try_lead(path: &Path) -> Result<Option<FileLock>, AppError> {
 }
 
 pub(crate) struct Targets {
-    pub(crate) roots: Vec<PathBuf>,
     pub(crate) files: Vec<PathBuf>,
 }
 
 impl Targets {
     fn relevant(&self, event: &Event) -> bool {
         !matches!(event.kind, EventKind::Access(_))
-            && (crate::ingest::discovery::history_changed(&self.roots, event)
+            && (event.need_rescan()
                 || event.paths.iter().any(|path| {
                     self.files
                         .iter()
@@ -123,33 +122,20 @@ fn nearest_directory(path: &Path) -> Result<PathBuf, AppError> {
         .ok_or_else(|| AppError::configuration("watch path has no existing parent directory"))
 }
 
-#[tracing::instrument(name = "watch_attach", skip_all, fields(roots = targets.roots.len()))]
+#[tracing::instrument(name = "watch_attach", skip_all, fields(files = targets.files.len()))]
 fn attach(
     mut targets: Targets,
     sender: mpsc::Sender<()>,
     asks: mpsc::Sender<()>,
 ) -> Result<RecommendedWatcher, AppError> {
     let cwd = std::env::current_dir().map_err(|_| AppError::internal("resolve watch paths"))?;
-    for path in targets.roots.iter_mut().chain(&mut targets.files) {
+    let mut registrations = BTreeSet::new();
+    for path in &mut targets.files {
         if path.is_relative() {
             *path = cwd.join(&*path);
         }
-    }
-    let mut registrations = BTreeMap::<PathBuf, bool>::new();
-    for root in &targets.roots {
-        if root.is_dir() {
-            registrations.insert(root.clone(), true);
-        }
-        let parent = root.parent().unwrap_or(root);
-        registrations
-            .entry(nearest_directory(parent)?)
-            .or_insert(false);
-    }
-    for file in &targets.files {
-        let parent = file.parent().unwrap_or(file);
-        registrations
-            .entry(nearest_directory(parent)?)
-            .or_insert(false);
+        let parent = path.parent().unwrap_or(path);
+        registrations.insert(nearest_directory(parent)?);
     }
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<Event>| {
         let relevant = if let Ok(event) = result {
@@ -170,16 +156,9 @@ fn attach(
         }
     })
     .map_err(|_| AppError::internal("initialize filesystem watcher"))?;
-    for (path, recursive) in registrations {
+    for path in registrations {
         watcher
-            .watch(
-                &path,
-                if recursive {
-                    RecursiveMode::Recursive
-                } else {
-                    RecursiveMode::NonRecursive
-                },
-            )
+            .watch(&path, RecursiveMode::NonRecursive)
             .map_err(|_| AppError::configuration(format!("cannot watch {}", path.display())))?;
     }
     Ok(watcher)
@@ -404,67 +383,6 @@ where
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn native_history_and_database_wal_events_trigger_refresh_for_file_or_directory_roots() {
-        use notify::event::{AccessKind, DataChange, ModifyKind};
-        let root = PathBuf::from("/histories");
-        let directory = Targets {
-            roots: vec![root.clone()],
-            files: Vec::new(),
-        };
-        let database = Targets {
-            roots: vec![root.join("state.db")],
-            files: Vec::new(),
-        };
-        let custom = Targets {
-            roots: vec![root.join("custom.db")],
-            files: Vec::new(),
-        };
-        let ide = Targets {
-            roots: vec![root.join("state.vscdb")],
-            files: Vec::new(),
-        };
-        let change = |path| {
-            Event::new(EventKind::Modify(ModifyKind::Data(DataChange::Content))).add_path(path)
-        };
-        assert!(directory.relevant(&change(root.join("state.db-wal"))));
-        assert!(directory.relevant(&change(root.join("store.db"))));
-        assert!(directory.relevant(&change(root.join("store.db-wal"))));
-        assert!(directory.relevant(&change(root.join("state.vscdb"))));
-        assert!(directory.relevant(&change(
-            root.join("conversations/50000000-0000-4000-8000-000000000001.db")
-        )));
-        assert!(directory.relevant(&change(
-            root.join("conversations/50000000-0000-4000-8000-000000000001.db-wal")
-        )));
-        assert!(directory.relevant(&change(root.join("state.vscdb-wal"))));
-        assert!(ide.relevant(&change(root.join("state.vscdb-wal"))));
-        assert!(directory.relevant(&change(root.join("opencode.db-wal"))));
-        assert!(database.relevant(&change(root.join("state.db-wal"))));
-        assert!(custom.relevant(&change(root.join("custom.db-wal"))));
-        let codex = Targets {
-            roots: vec![
-                root.join("thread_history_1.sqlite"),
-                root.join("state_5.sqlite"),
-            ],
-            files: vec![],
-        };
-        for name in [
-            "thread_history_1.sqlite",
-            "thread_history_1.sqlite-wal",
-            "state_5.sqlite",
-            "state_5.sqlite-wal",
-        ] {
-            assert!(codex.relevant(&change(root.join(name))));
-            assert!(directory.relevant(&change(root.join(name))));
-        }
-        assert!(!custom.relevant(&change(root.join("other.db-wal"))));
-        assert!(!database.relevant(
-            &Event::new(EventKind::Access(AccessKind::Read)).add_path(root.join("state.db-wal"))
-        ));
-        assert!(!directory.relevant(&change(root.join("README.md"))));
-    }
 
     #[tokio::test]
     async fn runtime_shutdown_finishes_the_admitted_pass_before_releasing_leadership() {
@@ -847,31 +765,33 @@ mod tests {
     }
 
     #[test]
-    fn filter_ignores_reads_and_unrelated_files_but_tracks_removals_and_config() {
+    fn host_filter_tracks_configuration_mounts_and_rescan_notifications() {
         let targets = Targets {
-            roots: vec!["/history".into()],
-            files: vec!["/settings/config.toml".into()],
+            files: vec!["/settings/config.toml".into(), "/history".into()],
         };
         let event = |kind, path: &str| Event::new(kind).add_path(path.into());
         assert!(!targets.relevant(&event(
             EventKind::Access(notify::event::AccessKind::Any),
-            "/history/a.jsonl"
+            "/settings/config.toml"
         )));
         assert!(!targets.relevant(&event(
             EventKind::Modify(notify::event::ModifyKind::Any),
             "/history/index.sqlite3"
         )));
-        assert!(targets.relevant(&event(
+        assert!(!targets.relevant(&event(
             EventKind::Remove(notify::event::RemoveKind::File),
             "/history/a.jsonl"
         )));
         assert!(targets.relevant(&event(
             EventKind::Remove(notify::event::RemoveKind::Folder),
-            "/history/nested"
+            "/history"
         )));
         assert!(targets.relevant(&event(
             EventKind::Modify(notify::event::ModifyKind::Any),
             "/settings/config.toml"
         )));
+        assert!(
+            targets.relevant(&Event::new(EventKind::Other).set_flag(notify::event::Flag::Rescan))
+        );
     }
 }
