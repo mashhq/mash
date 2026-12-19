@@ -40,6 +40,62 @@ fn messages(count: i64) -> Vec<crate::shared::protocol::MessageRecord> {
         .collect()
 }
 
+#[tokio::test]
+#[ignore = "requires disposable PostgreSQL via MASH_TEST_POSTGRES_URL"]
+async fn postgres_a_failed_fresh_batch_leaves_no_partial_chat_after_rollback() {
+    let store = HistoryStore::for_test().await.unwrap();
+    let identity = Identity {
+        group_id: token().unwrap(),
+        node_id: "batch".into(),
+        generation: String::new(),
+        dimensions: 384,
+    };
+    store.admit(&identity).await.unwrap();
+    let chat = crate::history::tests::chat();
+    let mut records = messages(65);
+    records.last_mut().unwrap().ordinal = -1;
+
+    let mut transaction = store.write(&identity).await.unwrap();
+    let error = replace_chat(&mut transaction, &identity, &chat, &records)
+        .await
+        .unwrap_err();
+    assert!(
+        error
+            .error
+            .message
+            .contains("invalid message identity or ordinal")
+    );
+    let earlier_inserts: i64 = sqlx::query_scalar(
+        "SELECT count(*) FROM mash.messages WHERE group_id=$1 AND node_id=$2 AND chat_id=$3",
+    )
+    .bind(&identity.group_id)
+    .bind(&identity.node_id)
+    .bind(&chat.id)
+    .fetch_one(&mut *transaction)
+    .await
+    .unwrap();
+    assert!(earlier_inserts > 0);
+    transaction.rollback().await.unwrap();
+    assert!(store.chats(&identity).await.unwrap().is_empty());
+
+    let mut retry = store.write(&identity).await.unwrap();
+    records.last_mut().unwrap().ordinal = 64;
+    let written = replace_chat(&mut retry, &identity, &chat, &records)
+        .await
+        .unwrap();
+    assert_eq!(written.inserted, 65);
+    retry.commit().await.unwrap();
+    assert_eq!(
+        store
+            .chat_messages(&identity, &chat.id)
+            .await
+            .unwrap()
+            .len(),
+        65
+    );
+    store.retire(&identity).await.unwrap();
+}
+
 /// Rows of the chat and of everything derived from it that the transaction
 /// `xid` wrote.
 async fn written_by(store: &HistoryStore, identity: &Identity, xid: &str) -> i64 {

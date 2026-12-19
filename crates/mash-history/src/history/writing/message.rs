@@ -6,6 +6,9 @@ use crate::{AppError, shared::server::Identity};
 use serde::Serialize;
 use sqlx::{PgConnection, types::Json};
 
+mod batch;
+pub(super) use batch::Batch;
+
 const INSERT: &str = include_str!("../writing_message.sql");
 
 /// Every value a message row and its payload are written with, but the
@@ -91,12 +94,16 @@ impl<'a> Row<'a> {
     /// BLAKE3 of the statement and every value it is given but the ordinal,
     /// so a change to either rewrites the row.
     pub(super) fn digest(&self) -> Result<String, AppError> {
+        self.digest_and_size().map(|(digest, _)| digest)
+    }
+
+    pub(super) fn digest_and_size(&self) -> Result<(String, usize), AppError> {
         let values = serde_json::to_vec(self)
             .map_err(|_| AppError::internal("could not encode a message row"))?;
         let mut hasher = blake3::Hasher::new();
         hasher.update(INSERT.as_bytes());
         hasher.update(&values);
-        Ok(hasher.finalize().to_hex().to_string())
+        Ok((hasher.finalize().to_hex().to_string(), values.len()))
     }
 
     pub(super) async fn insert(
