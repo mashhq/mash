@@ -1,25 +1,22 @@
 """Strict message encoding and ancestry validation for history exporters."""
 
-# Recovery uses duplicate-key/constant hooks; keep the same strict JSON bytes
-# for both writers and Rust's existing cross-language fixtures.
+# The standard codec preserves arbitrary-size JSON integers and lets the
+# decoder reject duplicate keys and nonfinite numbers.
 import json
 from dataclasses import dataclass, field
 from typing import cast
 
 from .models import JSON
-from .validation import MAX_BYTES, MAX_MESSAGES, InvalidChat, identifier
+from .validation import MAX_MESSAGES, InvalidChat, identifier
 
 
 def encode(value: JSON) -> bytes:
     try:
-        encoded = json.dumps(
+        return json.dumps(
             value, ensure_ascii=False, allow_nan=False, separators=(",", ":")
         ).encode()
     except (TypeError, ValueError, UnicodeError, RecursionError) as error:
         raise InvalidChat("history must contain finite, UTF-8 JSON values") from error
-    if len(encoded) > MAX_BYTES:
-        raise InvalidChat("inbox file exceeds 256 MiB")
-    return encoded
 
 
 def _object(pairs: list[tuple[str, JSON]]) -> dict[str, JSON]:
@@ -47,7 +44,7 @@ def decode_object(data: bytes) -> dict[str, JSON]:
 
 @dataclass
 class Sequence:
-    """Identity and ancestry of the prefix already published to an inbox file."""
+    """Identity and ancestry of the messages already prepared for a read."""
 
     ids: set[str] = field(default_factory=set)
 

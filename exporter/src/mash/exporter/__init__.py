@@ -1,26 +1,20 @@
-"""Write custom agent histories for Mash, without a service connection.
+"""Stream custom agent histories to Mash over a local pipe.
 
-The exporter uses Pydantic and filelock. Installing it does not install
-Mash Insights or any of Insights' numerical dependencies.
+The exporter uses Pydantic. It installs independently of Mash Insights.
 """
 
 from .attachments import Attachment
 from .connector import Source, serve
-from .inbox import Inbox
 from .models import Chat, InvalidChat, Message, ToolCall, ToolResult, derive_id
 from .provenance import ChatOrigin, Participant
-from .status import Problem, Status
 
 __all__ = [
     "Attachment",
     "Chat",
     "ChatOrigin",
-    "Inbox",
     "InvalidChat",
     "Message",
     "Participant",
-    "Problem",
-    "Status",
     "Source",
     "ToolCall",
     "ToolResult",

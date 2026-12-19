@@ -4,7 +4,7 @@ Use the Python exporter SDK to bring another agent's conversations into Mash.
 You can run a connector over a local pipe or index existing exports from the
 local inbox. Both accept agent chats and their tool activity.
 
-The SDK uses Pydantic for validation and filelock for writer exclusion. It
+The SDK uses Pydantic for validation. It
 shares the `mash` namespace with Insights, but does not depend on Insights.
 Installing the exporter does not install Insights' numerical
 packages. PyPI publication is deferred; use the package from a Mash checkout.
@@ -116,23 +116,39 @@ mash list-chats --exporter reference
 Repeat the index as the CSV changes. Keep the filename and existing row IDs
 stable so updates preserve the chat and message identities.
 
-## Export Hermes Engineer
+## Connect Hermes Engineer
 
 The Hermes example reads one profile's saved agent conversations, including
 its Slack, scheduled-job and CLI sessions. Point it at the profile directory
-that contains `state.db`:
+that contains `state.db`. From a Mash checkout on Linux or macOS, install the
+example into its checkout environment:
 
 ```bash
-uv run --project exporter/examples/hermes_engineer mash-hermes-engineer \
-  --profile /path/to/hermes/profiles/engineering \
-  --inbox /path/to/mash/inbox
+uv sync --project exporter/examples/hermes_engineer --locked
 ```
 
-It writes private snapshots under `INBOX/hermes-engineer` and prints a JSON
-report with the exported chat count and any rejected sessions. Add
-`[providers.custom]` with `roots = ["/path/to/mash/inbox"]` to Mash's
-configuration, then run `mash index --provider custom`. Use
-`--exporter hermes-engineer` to find these chats.
+Create a connector package with the manifest from [Run a pipe
+connector](#run-a-pipe-connector), setting `id = "hermes-engineer"` and
+`executable = "read-history"`. Save this as `read-history` in the same directory
+and run `chmod +x read-history`:
+
+```bash
+#!/bin/sh
+exec /path/to/mash/exporter/examples/hermes_engineer/.venv/bin/mash-hermes-engineer
+```
+
+In Mash's configuration, point the connector at a single Hermes profile:
+
+```toml
+[connectors.hermes-engineer]
+package = "/home/you/connectors/hermes-engineer"
+roots = ["/home/you/.hermes/profiles/engineering"]
+```
+
+Run `mash index --provider custom`, then list the chats with
+`mash list-chats --exporter hermes-engineer`. If you previously exported Hermes
+to the inbox, keep the same exporter ID and stop the old exporter before
+switching. Keep your old exports available for recovery.
 
 The example supports Hermes history schema 14, as used by Hermes v2026.6.5.
 It opens SQLite read-only with its live WAL and reads a consistent snapshot;
@@ -143,12 +159,11 @@ compression continuations remain linked; a parent session alone is insufficient
 to label a subagent. Gateway channel and thread facts are kept where recorded,
 and the exporter never treats a session's user as every message's author.
 
-Run the command again to include new messages or corrections with the same IDs.
-Each chat replaces its earlier snapshot atomically. An unsupported row, including
-structured multimodal content or observed-only context, leaves that chat's
-earlier export intact and makes the command exit unsuccessfully. The example
-starts no background job, fetches nothing from Slack and does not prune export
-files when a source session disappears.
+Run indexing again to include new messages or corrections with the same IDs.
+An unsupported row, including structured multimodal content or observed-only
+context, leaves that chat's earlier indexed history intact. The connector reads
+only saved local history. A session that disappears from Hermes stays in Mash
+until you forget it.
 
 ## Write your own exporter
 
@@ -158,11 +173,9 @@ In your Python project, install this checkout's `exporter` directory with
 ```python
 from mash import exporter
 
-inbox = exporter.Inbox("my-agent")
 chat = exporter.Chat(id="session-42", title="Fix checkout")
 chat.add(exporter.Message(id="m1", role="user", text="Fix checkout", parent=""))
 chat.add(exporter.Message(id="m2", role="assistant", text="Done", parent="m1"))
-inbox.write(chat, complete=True)
 ```
 
 Use the source's stable chat and message IDs. If it has no message IDs,
@@ -182,7 +195,6 @@ chat.add(exporter.ToolCall(
     id="call-1", name="shell", arguments={"command": "run tests"},
     result="Tests passed", duration_ms=120,
 ))
-inbox.write(chat, complete=True)
 ```
 
 Tool arguments and results remain viewable and available to analytics. They
@@ -218,7 +230,6 @@ chat.add(exporter.Message(
     source_message_id="123.456",
     attachments=[exporter.Attachment.external(name="screen.png", media_type="image/png")],
 ))
-inbox.write(chat, complete=True)
 ```
 
 For a session explicitly continued from another, set `ChatOrigin.continued_from`
@@ -227,66 +238,24 @@ It does not join the chats or invent missing conversation history.
 
 An external attachment keeps its name and media type; Mash does not fetch it.
 `Attachment.embedded(name=..., media_type=..., data=...)` accepts up to 4 MiB
-of bytes. `Attachment.file(name=..., media_type=..., path=...)` accepts an
-absolute `pathlib.Path`. Mash applies its configured attachment sharing and
-allowed-roots rules when it indexes either kind. Export files and retained
-attachments can contain private history; keep their directory private.
+of bytes. Mash applies its configured attachment sharing rules when it indexes
+the chat.
 
-Snapshots with provenance use inbox format 2 and require a Mash that supports
-it. For append logs that will include message provenance, pass
-`provenance=True` to `inbox.append`; a log with chat origin selects format 2
-automatically. Existing format 1 snapshots and logs remain supported. To add
-provenance to an existing format 1 log, replace it using `inbox.write` with
-the complete chat before appending with the format 2 setting.
-
-## Append a growing conversation
-
-Start a long conversation in append mode and reopen it as new events arrive:
-
-```python
-metadata = exporter.Chat(id="long-session", title="Growing chat")
-with inbox.append(metadata.id, metadata) as log:
-    if not log.contains("m1"):
-        log.add(exporter.Message(id="m1", role="user", text="Start here"))
-```
-
-Each addition publishes a complete prefix. Mash ignores an unfinished tail,
-and reopening the writer discards it. A failed write makes that handle unusable;
-reopen it and check committed IDs before continuing. Use `inbox.write` to
-correct a log or its metadata; it replaces the log atomically without creating
-a second source. A chat started as a JSON snapshot continues using `write`.
-
-`complete=True` means the export contains all known source history, even if
-the conversation is still growing. If reading the source failed or returned
-only part of it, write with `complete=False`; Mash retains the earlier good
-chat and reports the incomplete export. Missing IDs, repeated IDs, invalid
-parents and oversized data raise `exporter.InvalidChat` before writing.
+Use the same source, chat and message IDs for a growing conversation. Advertise
+the new revision and send the chat with the new messages at the end. Mash tracks
+the acknowledged history and sends only the change downstream when it can.
 
 Each exporter has its own identity namespace. Forgetting an exported chat in
 Mash is persistent: exporting it again does not bring it back. The SDK never
 reads or changes Mash credentials or contacts the service.
 
-## Inspect ingestion problems
+## Import existing inbox files
 
-After indexing, read the local report:
-
-```python
-status = inbox.status()
-if status is not None:
-    print(status.checked_at, status.files, status.rejected)
-    for problem in status.problems:
-        print(problem.file, problem.reason)
-```
-
-No report means Mash has not completed a scan for this exporter. Its timestamp
-describes that scan, not coverage of changes written later. A custom configuration
-directory can be supplied through `inbox.status(reports=...)`, naming its
-`ingestion/inbox-reports` folder. `mash status` also includes these reports.
-The dashboard's Agents page shows the same reports and lists each exporter by
-name. In Insights' Agent field, use `custom:my-agent` for one exporter, or
-`custom` for all exported agents.
-
-## Write the format from another language
+For existing inbox exports, point `[providers.custom]` at the inbox with
+`roots = ["/path/to/mash/inbox"]`, then run `mash index --provider custom`.
+`mash status` and the dashboard's Agents page show the last inbox scan and
+its file errors. In Insights' Agent field, use `custom:my-agent` for one
+exporter, or `custom` for all exported agents.
 
 The interchange accepts versions 1 and 2; version 2 adds source provenance.
 Its authoritative JSON Schemas ship with the SDK:
@@ -294,11 +263,11 @@ Its authoritative JSON Schemas ship with the SDK:
 and [append-record schema](https://github.com/mashhq/mash/blob/main/exporter/src/mash/exporter/schemas/record.json).
 Rust generates them; both readers and writers are checked against shared fixtures.
 
-Write a regular file in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
+Mash reads regular files in `INBOX/EXPORTER/NAME.json` or `NAME.jsonl`, using one
 source per chat. Exporter names are 1–64 lowercase ASCII letters, digits,
 hyphens or underscores, starting with a letter or digit. The header's exporter
 must match the directory. Symlink sources and nested directories are ignored.
-Snapshots contain `header` and `messages`; replace the whole file atomically.
+Snapshots contain `header` and `messages`.
 The header carries `version`, `exporter`, `chat` and `coverage`. Chat IDs belong
 to that exporter; message IDs belong to that chat. Neither depends on filenames
 or message order. Timestamps are Unix milliseconds. Consecutive message
@@ -308,10 +277,7 @@ with the ID of an earlier message. Tool results have role `tool` and empty
 
 An append log starts with one `header` record, then `message` and `commit`
 records. A commit names the total `messages` count, including earlier commits.
-End every record with a newline and flush it durably before reporting success.
-Mash reads only the last committed prefix; an interrupted suffix is retained
-for the writer to repair. Never change earlier records in append mode. Replace
-the source atomically to correct earlier history or chat metadata.
+Mash reads only the last committed prefix of a log.
 
 Files are limited to 256 MiB, chats to 100,000 messages, message content to
 4 MiB, and IDs to 256 UTF-8 bytes. Discovery accepts at most 128 exporters and

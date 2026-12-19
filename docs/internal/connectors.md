@@ -26,6 +26,16 @@ at a time. If the service rejects a delta, Mash can resend the verified
 snapshot from staging while later replies wait on the pipe. A connector
 without the capability receives individual read requests.
 
+The shipped Claude Code and Codex readers can keep a disposable parse cache
+for append-only JSONL files. Mash gives them a private directory under the
+local ingestion queue after they advertise `parse_cache`. The reader locks
+its cache, validates the retained prefix against the source, and associates
+the saved parse with its own executable. An unavailable or incompatible
+cache falls back to a full read. Mash opens the cache when a source with
+an acknowledged checkpoint needs rereading, so the first backfill doesn't
+write a separate parse cache. Upload checkpoints still advance on the service's
+receipt.
+
 Under `index --watch`, Mash opens a subscription with readers that advertise
 watch support in `hello`. The reader acknowledges `watch` after attaching
 filesystem notifications. A `wait_for_change` request returns one coalesced
@@ -41,7 +51,7 @@ The host maps connector identities to canonical source and chat identities. The 
 
 Ship the six reader entries through the normal installers and service artifacts. The Unix artifact fetch places the reader package beside the fetched `mash`. A Linux native rollout stages the package in the candidate's release directory, so the launch pointer selects the matching executable and readers together. Use manifest-declared migration mappings to retain existing history paths, provider IDs, source keys, chat IDs and message IDs. Disable or remove a connector without deleting already indexed history. Preserve the existing uploader and its checkpoints until worker reads prove equivalent against old and new fixtures. Move existing scans and watches to the process path before removing the in-process readers.
 
-The Python `mash.exporter` package provides a process entry point for custom readers. It keeps the chat and message models and their identity rules. Migrate existing inbox contents through a read-only import path before retiring the snapshot and append-log writers. The SDK's process entry point takes its roots and read requests through stdin and writes the same frames as other connectors.
+The Python `mash.exporter` package provides a process entry point for custom readers. It keeps the chat and message models and their identity rules. The process entry point takes roots and read requests through stdin and writes the same frames as other connectors. Mash can still index existing inbox snapshots and committed append logs from explicitly configured inbox roots. The SDK no longer writes either format.
 
 ## Supervision and measurement
 

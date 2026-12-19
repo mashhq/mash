@@ -10,7 +10,7 @@ from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, ValidationError
 
 from .codec import Sequence, decode_object, encode
 from .models import JSON, Chat
-from .validation import InvalidChat
+from .validation import Identifier, InvalidChat
 
 VERSION = 1
 FRAME = struct.Struct("<I")
@@ -26,10 +26,10 @@ class WireModel(BaseModel):
 class Source(WireModel):
     """One stable source ID and the revision returned by the source reader."""
 
-    key: str = Field(min_length=1, max_length=256)
-    revision: str = Field(min_length=1, max_length=256)
-    size_bytes: int | None = Field(default=None, ge=0)
-    activity_ns: int | None = None
+    key: Identifier
+    revision: Identifier
+    size_bytes: int | None = Field(default=None, ge=0, lt=2**63)
+    activity_ns: int | None = Field(default=None, ge=0, lt=2**63)
 
 
 class Hello(WireModel):
@@ -116,12 +116,6 @@ def _batches(chat: Chat) -> Iterator[list[bytes]]:
         records = sequence.prepare(item.records())
         sequence.accept(records)
         for record in records:
-            attachments = record.get("attachments")
-            if isinstance(attachments, list) and any(
-                isinstance(attachment, dict) and attachment.get("kind") == "file"
-                for attachment in attachments
-            ):
-                raise InvalidChat("use embedded or external attachments over the pipe")
             data = encode(record)
             if batch and (
                 size + len(data) > BATCH_BYTES or len(batch) == MAX_BATCH_ROWS

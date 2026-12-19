@@ -109,7 +109,7 @@ jobs:
         with:
           version: "0.13.15"
           python-version: "3.12"
-      - name: Check Python exporter against the Rust-owned inbox contract
+      - name: Check the Python connector SDK and legacy history fixtures
         run: |
           uv sync --project exporter --locked
           uv run --project exporter ruff check exporter

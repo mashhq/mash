@@ -346,7 +346,7 @@ file-lines *args:
 agent-guides:
     python3 tools/check_agent_guides.py
 
-# Check the independent exporter and its Rust-generated inbox schema
+# Check the Python pipe SDK and its compatibility with legacy history records
 [group('test')]
 exporter-check:
     uv sync --project exporter --locked

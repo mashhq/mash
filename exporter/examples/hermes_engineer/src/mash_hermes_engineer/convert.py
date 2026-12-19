@@ -119,7 +119,7 @@ def convert(
     rows: Iterable[Row],
     origin: Origin | None,
     parents: dict[str, Session],
-) -> tuple[exporter.Chat, int]:
+) -> exporter.Chat:
     chat = exporter.Chat(
         id=session.id,
         title=session.title,
@@ -135,13 +135,10 @@ def convert(
                 id="session:system-prompt", role="system", text=session.system_prompt
             )
         )
-    skipped = 0
     latest = session.started_at
     for row in rows:
         latest = max(latest, row.timestamp)
-        if row.role == "session_meta":
-            skipped += 1
         for event in events(row):
             chat.add(event)
     chat.updated_at = milliseconds(max(latest, session.ended_at or latest))
-    return chat, skipped
+    return chat

@@ -1,16 +1,12 @@
 import json
-from pathlib import Path
 
 import pytest
 
 from mash import exporter
+from mash.exporter.connector import _batches
 
 
-@pytest.mark.parametrize("append", [False, True])
-def test_parallel_results_keep_source_order_timestamps_and_identity(
-    tmp_path: Path, append: bool
-) -> None:
-    inbox = exporter.Inbox("reference", root=tmp_path)
+def test_parallel_results_keep_source_order_timestamps_and_identity() -> None:
     events = [
         exporter.ToolCall(id="a", name="shell", arguments={}, at=100),
         exporter.ToolCall(id="b", name="shell", arguments={}, at=101),
@@ -23,22 +19,9 @@ def test_parallel_results_keep_source_order_timestamps_and_identity(
         ),
     ]
     chat = exporter.Chat(id="parallel")
-    if append:
-        with inbox.append(chat.id, chat) as log:
-            for event in events:
-                log.add(event)
-        with inbox.append(chat.id, chat) as log:
-            assert log.contains("row-5")
-        path = next(inbox.directory.glob("*.jsonl"))
-        rows = [
-            record["message"]
-            for line in path.read_bytes().splitlines()
-            if (record := json.loads(line))["kind"] == "message"
-        ]
-    else:
-        for event in events:
-            chat.add(event)
-        rows = json.loads(inbox.write(chat, complete=True).read_bytes())["messages"]
+    for event in events:
+        chat.add(event)
+    rows = [json.loads(row) for batch in _batches(chat) for row in batch]
     assert [row["id"] for row in rows] == [
         "a:call",
         "b:call",
@@ -54,12 +37,46 @@ def test_parallel_results_keep_source_order_timestamps_and_identity(
     assert rows[2]["context"] == {"kind": "linear"}
 
 
-def test_separate_result_rejects_an_invalid_call_id_before_publication(
-    tmp_path: Path,
-) -> None:
-    inbox = exporter.Inbox("reference", root=tmp_path)
+def test_separate_result_rejects_an_invalid_call_id_before_publication() -> None:
     chat = exporter.Chat(id="invalid")
     chat.add(exporter.ToolResult(id="row", call_id="", text="output"))
     with pytest.raises(exporter.InvalidChat):
-        inbox.write(chat, complete=True)
-    assert not list(inbox.directory.glob("*.json"))
+        list(_batches(chat))
+
+
+def test_tool_execution_uses_recorded_boundaries_and_measured_duration() -> None:
+    tool = exporter.ToolCall(
+        id="run",
+        name="shell",
+        arguments={},
+        result="OK",
+        started_at=100,
+        completed_at=150,
+    )
+    rows = tool.records()
+    execution = {
+        "started_at_ms": 100,
+        "completed_at_ms": 150,
+        "duration_ms": 50,
+        "duration_source": "execution_boundaries",
+    }
+    assert rows[-1]["tools"] == {
+        "tool_results": [{"call_id": "run", "is_error": None, "execution": execution}]
+    }
+    assert rows[0]["tools"] == {
+        "tool_calls": [{"call_id": "run", "name": "shell", "input": {}}]
+    }
+    for duration in (-1, True, 2**63):
+        with pytest.raises(exporter.InvalidChat, match="duration"):
+            exporter.ToolCall(
+                id="bad", name="shell", arguments={}, duration_ms=duration
+            ).records()
+    with pytest.raises(exporter.InvalidChat, match="completion precedes start"):
+        exporter.ToolCall(
+            id="backwards",
+            name="shell",
+            arguments={},
+            duration_ms=10,
+            started_at=200,
+            completed_at=100,
+        ).records()
