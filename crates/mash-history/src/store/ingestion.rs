@@ -3,8 +3,11 @@ use crate::views::{
     materialize::Writer,
     qdrant::{NodeViews, ProjectionEvidence},
 };
-use crate::{AppError, shared::activity::Progress};
-use mash_ingest::ingestion::{Receipt, Upload};
+use crate::{AppError, history::ReceiptOrigin, shared::activity::Progress};
+use mash_ingest::{
+    certificate::{Certificate, Completeness},
+    ingestion::{Command, Receipt, Upload},
+};
 use tracing::Instrument as _;
 
 impl Store {
@@ -24,23 +27,34 @@ impl Store {
             .head_revision(identity)
             .instrument(tracing::info_span!("ingestion_head_before"))
             .await?;
-        let receipt = self.history.ingest(identity, upload).await?;
-        let revision = self
-            .head_revision(identity)
+        let (receipt, origin) = self.history.ingest_with_origin(identity, upload).await?;
+        let head = self
+            .head(identity)
             .instrument(tracing::info_span!("ingestion_head_after"))
             .await?;
+        let revision = head.as_ref().map_or(0, |head| head.revision);
         if revision != before {
             self.events.announce_all(identity, revision, false);
         }
+        let coverage = head.as_ref().and_then(|head| head.source_coverage.as_ref());
+        // Fresh staging leaves the projection input unchanged during an open scan.
+        // Replays still repair a prior publication that may have failed after commit.
+        if origin == ReceiptOrigin::Accepted
+            && revision == before
+            && coverage.is_some_and(|source| source.completeness == Completeness::Pending)
+            && matches!(
+                upload.command,
+                Command::BeginSource { .. }
+                    | Command::AppendMessages { .. }
+                    | Command::AppendAttachment { .. }
+                    | Command::AppendLineage { .. }
+            )
+        {
+            return Ok(receipt);
+        }
         // An explicitly completed empty scan has revision zero and still
         // needs a certified empty search index.
-        let initialized = revision > 0
-            || self
-                .head(identity)
-                .instrument(tracing::info_span!("ingestion_initial_coverage"))
-                .await?
-                .and_then(|head| head.source_coverage)
-                .is_some_and(|source| source.permits_views());
+        let initialized = revision > 0 || coverage.is_some_and(Certificate::permits_views);
         if initialized
             && !self
                 .views_current(identity)

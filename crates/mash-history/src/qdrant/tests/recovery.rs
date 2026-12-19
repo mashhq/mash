@@ -75,6 +75,90 @@ async fn qdrant_lost_views_is_reported_and_an_ingestion_retry_rebuilds_it() {
 }
 
 #[tokio::test]
+async fn qdrant_pending_scan_skips_fresh_staging_refresh_and_repairs_on_replay() {
+    let fixture = Fixture::new(VectorIndex::default()).await;
+    let uploads = fixture.uploads(1, "durable");
+    ingest(&fixture.server, &fixture.identity, uploads[..4].to_vec())
+        .await
+        .unwrap();
+    assert!(
+        !fixture
+            .server
+            .freshness(&fixture.identity)
+            .await
+            .unwrap()
+            .nodes[0]
+            .views_current
+    );
+
+    let staging = |sequence, index: usize| {
+        Upload::new(
+            uploads[index].instance.clone(),
+            sequence,
+            uploads[index].command.clone(),
+        )
+        .unwrap()
+    };
+    let interrupted = fixture
+        .serve(fixture.store.clone())
+        .with_views_interruption();
+    let begin = staging(5, 1);
+    let append = staging(6, 2);
+    assert_eq!(
+        interrupted
+            .ingest(&fixture.identity, &begin)
+            .await
+            .unwrap()
+            .history_revision,
+        1,
+    );
+    let receipt = interrupted
+        .ingest(&fixture.identity, &append)
+        .await
+        .unwrap();
+    assert_eq!(receipt.history_revision, 1);
+    assert!(
+        interrupted
+            .ingest(&fixture.identity, &append)
+            .await
+            .is_err(),
+        "a staging replay must attempt search recovery",
+    );
+
+    lose_views(&fixture).await;
+    let server = reconnect(&fixture).await;
+    assert!(
+        server
+            .compatible_views(&fixture.identity)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert_eq!(
+        server.ingest(&fixture.identity, &append).await.unwrap(),
+        receipt
+    );
+    let rebuilt = server
+        .compatible_views(&fixture.identity)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(rebuilt.input, Some(1));
+    assert!(!rebuilt.certified);
+
+    server
+        .ingest(&fixture.identity, &staging(7, 3))
+        .await
+        .unwrap();
+    server
+        .ingest(&fixture.identity, &staging(8, 4))
+        .await
+        .unwrap();
+    assert!(server.freshness(&fixture.identity).await.unwrap().nodes[0].views_current);
+    fixture.cleanup().await;
+}
+
+#[tokio::test]
 async fn qdrant_ingestion_commits_history_before_views_and_retry_repairs() {
     let fixture = Fixture::new(VectorIndex::default()).await;
     ingest(

@@ -34,9 +34,25 @@ mod sources;
 #[cfg(test)]
 mod tests;
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ReceiptOrigin {
+    Accepted,
+    Replayed,
+}
+
 impl HistoryStore {
-    #[tracing::instrument(name = "history_ingest", skip_all)]
     pub async fn ingest(&self, identity: &Identity, upload: &Upload) -> Result<Receipt, AppError> {
+        self.ingest_with_origin(identity, upload)
+            .await
+            .map(|(receipt, _)| receipt)
+    }
+
+    #[tracing::instrument(name = "history_ingest", skip_all)]
+    pub(crate) async fn ingest_with_origin(
+        &self,
+        identity: &Identity,
+        upload: &Upload,
+    ) -> Result<(Receipt, ReceiptOrigin), AppError> {
         let mut attempts = 0;
         loop {
             upload.validate()?;
@@ -55,7 +71,7 @@ impl HistoryStore {
                 }
                 accept(&mut transaction, identity, upload).await
             };
-            let receipt = match accepted
+            let accepted = match accepted
                 .instrument(tracing::info_span!(
                     "history_ingest_apply",
                     attempt = attempts
@@ -104,7 +120,7 @@ impl HistoryStore {
                 .await
                 .map_err(database)
                 .map_err(|error| phase(error, "commit", attempts))?;
-            return Ok(receipt);
+            return Ok(accepted);
         }
     }
 }
@@ -138,7 +154,7 @@ async fn accept(
     connection: &mut PgConnection,
     identity: &Identity,
     upload: &Upload,
-) -> Result<Receipt, AppError> {
+) -> Result<(Receipt, ReceiptOrigin), AppError> {
     let (instance, sequence, revision): (Option<String>, i64, i64) = sqlx::query_as(
         "SELECT ingestion_instance,ingestion_sequence,revision FROM mash.machines WHERE group_id=$1 AND node_id=$2",
     ).bind(&identity.group_id).bind(&identity.node_id).fetch_one(&mut *connection).await.map_err(database)?;
@@ -159,7 +175,7 @@ async fn accept(
         ).bind(&identity.group_id).bind(&identity.node_id).bind(&operation).bind(&upload.digest)
             .fetch_optional(&mut *connection).await.map_err(database)?;
         return receipt
-            .map(|receipt| receipt.0)
+            .map(|receipt| (receipt.0, ReceiptOrigin::Replayed))
             .ok_or_else(|| AppError::usage("ingestion retry differs from the accepted command"));
     }
     if sequence.checked_add(1) != Some(next) {
@@ -191,5 +207,5 @@ async fn accept(
     sqlx::query("INSERT INTO mash.ingestion_receipts(group_id,node_id,operation_id,request_digest,revision,result) VALUES($1,$2,$3,$4,$5,$6)")
         .bind(&identity.group_id).bind(&identity.node_id).bind(operation).bind(&upload.digest).bind(revision).bind(Json(&receipt))
         .execute(connection).await.map_err(database)?;
-    Ok(receipt)
+    Ok((receipt, ReceiptOrigin::Accepted))
 }
