@@ -1,4 +1,5 @@
 use super::*;
+use crate::connectors::control::{ConnectorAction, Controls};
 mod crash;
 mod current;
 use axum::{Json, Router, routing::post};
@@ -229,7 +230,6 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
     .collect();
     let (config, _) = super::super::tests::recording_service(None, false).await;
     let queue = root.path().join("queue");
-    use crate::connectors::control::{ConnectorAction, Controls};
     Controls::change(&queue, "disabled", ConnectorAction::Disable, None).unwrap();
     let result = super::super::run(
         &config,

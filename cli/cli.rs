@@ -584,6 +584,7 @@ mod tests {
                 "import",
                 "models",
                 "services",
+                "connectors",
                 "uninstall",
                 "usage",
                 "mcp",
