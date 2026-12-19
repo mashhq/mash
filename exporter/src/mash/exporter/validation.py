@@ -5,7 +5,6 @@ from typing import Annotated
 from pydantic import AfterValidator, ConfigDict, Field, TypeAdapter, ValidationError
 
 MAX_MESSAGES = 100_000
-MAX_BYTES = 256 * 1024 * 1024
 MAX_MESSAGE_BYTES = 4 * 1024 * 1024
 STRICT = ConfigDict(
     strict=True, revalidate_instances="always", hide_input_in_errors=True

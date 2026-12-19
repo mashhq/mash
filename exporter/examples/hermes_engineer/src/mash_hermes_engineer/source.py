@@ -15,7 +15,7 @@ Seconds = Annotated[float, Field(ge=0, allow_inf_nan=False)]
 
 
 class SourceError(ValueError):
-    """An unsupported or incomplete source; its earlier export must remain intact."""
+    """An unsupported or incomplete source whose last indexed history is retained."""
 
 
 class SourceModel(BaseModel):

@@ -341,7 +341,7 @@ css-budget *args:
 file-lines *args:
     python3 tools/check_file_lines.py "$@"
 
-# Check the independent exporter and its Rust-generated inbox schema
+# Check the Python pipe SDK and its compatibility with legacy history records
 [group('test')]
 exporter-check:
     uv sync --project exporter --locked

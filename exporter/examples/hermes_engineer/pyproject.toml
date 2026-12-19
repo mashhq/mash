@@ -1,7 +1,7 @@
 [project]
 name = "mash-hermes-engineer"
 version = "0.1.0"
-description = "Export one Hermes Engineer profile into Mash's agent-history inbox"
+description = "Stream one Hermes Engineer profile to Mash over the connector pipe"
 requires-python = ">=3.12"
 dependencies = ["mash-exporter", "click>=8,<9", "pydantic>=2.12,<3"]
 

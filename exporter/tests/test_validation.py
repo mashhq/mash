@@ -1,14 +1,12 @@
-"""Strict record validation preserves the writer boundary and error vocabulary."""
+"""Strict record validation keeps private payloads out of error messages."""
 
-import json
 from dataclasses import replace
-from pathlib import Path
 from typing import Any
 
 import pytest
 
 from mash import exporter
-from mash.exporter.status import read
+from mash.exporter.connector import _batches
 
 
 @pytest.mark.parametrize(
@@ -28,21 +26,17 @@ from mash.exporter.status import read
         ("model", "name\n"),
     ],
 )
-def test_invalid_message_leaves_the_previous_file_untouched(
-    tmp_path: Path, field: str, value: Any
+def test_invalid_message_keeps_private_text_out_of_errors(
+    field: str, value: Any
 ) -> None:
-    inbox = exporter.Inbox("reference", root=tmp_path)
     chat = exporter.Chat(id="chat")
     message = exporter.Message(id="a", role="user", text="private dialogue")
     chat.add(message)
-    path = inbox.write(chat, complete=True)
-    before = path.read_bytes()
-    # Keep constructing/replacing dataclasses valid; writing owns validation.
+    # Model replacement defers validation to the transport boundary.
     chat.messages[0] = replace(message, **{field: value})
     with pytest.raises(exporter.InvalidChat) as error:
-        inbox.write(chat, complete=True)
+        list(_batches(chat))
     assert "private dialogue" not in str(error.value)
-    assert path.read_bytes() == before
 
 
 @pytest.mark.parametrize(
@@ -75,66 +69,47 @@ def test_chat_metadata_is_revalidated_after_mutation(field: str, value: Any) -> 
     ],
 )
 def test_tool_inputs_are_strict_and_do_not_echo_payloads(
-    tmp_path: Path,
     changes: dict[str, Any],
 ) -> None:
     tool = exporter.ToolCall(
         id="run", name="shell", arguments={}, result="private result"
     )
-    inbox = exporter.Inbox("reference", root=tmp_path)
     chat = exporter.Chat(id="chat", messages=[replace(tool, **changes)])
     with pytest.raises(exporter.InvalidChat) as error:
-        inbox.write(chat, complete=True)
+        list(_batches(chat))
     assert "private result" not in str(error.value)
 
 
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {"checked_at": True},
-        {"files": "1"},
-        {"rejected": -1},
-        {"omitted_problems": 1.0},
-        {"problems": [{"file": True, "reason": "private report"}]},
-        {"problems": [{"file": "x", "reason": "x" * 1025}]},
-        {"problems": [{"file": "x", "reason": "bad"}] * 33},
-    ],
-)
-def test_status_rejects_malformed_typed_fields(
-    tmp_path: Path, changes: dict[str, Any]
-) -> None:
-    report = {
-        "exporter": "reference",
-        "checked_at": 0,
-        "files": 1,
-        "rejected": 0,
-        "problems": [],
-        "omitted_problems": 0,
-    }
-    path = tmp_path / "report.json"
-    path.write_text(json.dumps({**report, **changes}))
-    with pytest.raises(exporter.InvalidChat) as error:
-        read(path, "reference")
-    assert "private report" not in str(error.value)
+def test_id_derivation_distinguishes_sources_and_survives_text_edits() -> None:
+    assert exporter.derive_id("chat", "row:1") == exporter.derive_id("chat", "row:1")
+    assert exporter.derive_id("chat", "row:1") != exporter.derive_id("chat", "row:2")
+    assert exporter.derive_id("a:b", "c") != exporter.derive_id("a", "b:c")
 
 
-def test_status_accepts_additive_fields_and_keeps_public_dataclasses(
-    tmp_path: Path,
-) -> None:
-    path = tmp_path / "report.json"
-    path.write_text(
-        json.dumps(
-            {
-                "exporter": "reference",
-                "checked_at": 1,
-                "files": 1,
-                "rejected": 1,
-                "problems": [{"file": "chat", "reason": "bad", "future": True}],
-                "omitted_problems": 0,
-                "future": {"value": 1},
-            }
+def test_only_embedded_data_and_external_metadata_travel_in_attachments() -> None:
+    message = exporter.Message(
+        id="a",
+        role="user",
+        text="Files",
+        attachments=[
+            exporter.Attachment.external(name="remote.png", media_type="image/png"),
+            exporter.Attachment.embedded(
+                name="note.txt", media_type="text/plain", data=b"hi"
+            ),
+        ],
+    )
+    assert message.records()[0]["attachments"] == [
+        {"kind": "external", "name": "remote.png", "media_type": "image/png"},
+        {
+            "kind": "base64",
+            "name": "note.txt",
+            "media_type": "text/plain",
+            "data": "aGk=",
+        },
+    ]
+    with pytest.raises(exporter.InvalidChat, match="4 MiB"):
+        exporter.Attachment.embedded(
+            name="large.bin",
+            media_type="application/octet-stream",
+            data=b"x" * (4 * 1024 * 1024 + 1),
         )
-    )
-    assert read(path, "reference") == exporter.Status(
-        "reference", 1, 1, 1, (exporter.Problem("chat", "bad"),), 0
-    )

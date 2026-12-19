@@ -1,84 +1,118 @@
-"""An explicit one-shot export; no source writes, daemon or service connection."""
+"""Serve one Hermes profile's saved conversations over Mash's connector pipe."""
 
+import hashlib
 import sqlite3
+from dataclasses import dataclass
+from os import stat_result
 from pathlib import Path
 
 import click
 from mash import exporter
-from pydantic import BaseModel, Field
+from pydantic import ValidationError
 
 from . import source
 from .convert import convert
 
 
-class Failure(BaseModel):
-    session: str
-    reason: str
+@dataclass(frozen=True)
+class Revision:
+    value: str
+    activity_ns: int
+
+    def observation(self, key: str) -> exporter.Source:
+        return exporter.Source(
+            key=key, revision=self.value, activity_ns=self.activity_ns
+        )
 
 
-class Report(BaseModel):
-    exported_chats: int = 0
-    exported_records: int = 0
-    skipped_metadata_rows: int = 0
-    failures: list[Failure] = Field(default_factory=list)
+def revision(profile: Path) -> Revision:
+    database = (profile / "state.db").stat()
+    files: list[stat_result | None] = [database]
+    for path in (profile / "state.db-wal", profile / "sessions" / "sessions.json"):
+        try:
+            files.append(path.stat())
+        except FileNotFoundError:
+            files.append(None)
+    signature = tuple(
+        (stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns)
+        if stat is not None
+        else None
+        for stat in files
+    )
+    return Revision(
+        hashlib.sha256(repr(signature).encode()).hexdigest(),
+        max(stat.st_mtime_ns for stat in files if stat is not None),
+    )
 
 
-def export_profile(profile: Path, inbox: Path, name: str) -> Report:
-    origins = source.origins(profile)
-    report = Report()
-    with source.snapshot(profile) as db:
-        sessions = source.sessions(db)
-        parents = {session.id: session for session in sessions}
-        writer = exporter.Inbox(name, root=inbox)
-        for session in sessions:
-            try:
-                chat, skipped = convert(
-                    session,
-                    source.messages(db, session.id),
-                    origins.get(session.id),
-                    parents,
+def profile_root(roots: tuple[Path, ...]) -> Path:
+    if len(roots) != 1:
+        raise exporter.InvalidChat("configure exactly one Hermes profile")
+    return roots[0]
+
+
+@dataclass(frozen=True)
+class Catalog:
+    profile: Path
+    revision: Revision
+    sessions: dict[str, source.Session]
+    origins: dict[str, source.Origin]
+
+
+class Reader:
+    def __init__(self) -> None:
+        self.catalog: Catalog | None = None
+
+    def discover(self, roots: tuple[Path, ...]) -> tuple[list[exporter.Source], bool]:
+        profile = profile_root(roots)
+        self.catalog = None
+        before = revision(profile)
+        try:
+            with source.snapshot(profile) as db:
+                sessions = {session.id: session for session in source.sessions(db)}
+                origins = source.origins(profile)
+            observed = [before.observation(session) for session in sessions]
+        except (source.SourceError, sqlite3.Error, ValidationError) as error:
+            raise exporter.InvalidChat(
+                "could not read Hermes session metadata"
+            ) from error
+        if revision(profile) != before:
+            return [], False
+        self.catalog = Catalog(profile, before, sessions, origins)
+        return observed, True
+
+    def read(
+        self, roots: tuple[Path, ...], offered: exporter.Source
+    ) -> tuple[exporter.Source, exporter.Chat | None]:
+        profile = profile_root(roots)
+        before = revision(profile)
+        actual = before.observation(offered.key)
+        if actual != offered:
+            return actual, None
+        catalog = self.catalog
+        if (
+            catalog is None
+            or catalog.profile != profile
+            or catalog.revision != before
+            or offered.key not in catalog.sessions
+        ):
+            raise exporter.InvalidChat("read a Hermes session from the current scan")
+        try:
+            with source.snapshot(profile) as db:
+                chat = convert(
+                    catalog.sessions[offered.key],
+                    source.messages(db, offered.key),
+                    catalog.origins.get(offered.key),
+                    catalog.sessions,
                 )
-                writer.write(chat, complete=True)
-            except source.SourceError as error:
-                report.failures.append(Failure(session=session.id, reason=str(error)))
-                continue
-            except exporter.InvalidChat:
-                # Validation errors may include source text. Keep the report
-                # useful without copying conversation bodies into logs.
-                report.failures.append(
-                    Failure(
-                        session=session.id, reason="chat violates the inbox contract"
-                    )
-                )
-                continue
-            report.exported_chats += 1
-            report.exported_records += len(chat.messages)
-            report.skipped_metadata_rows += skipped
-    return report
+        except (source.SourceError, sqlite3.Error, ValidationError) as error:
+            raise exporter.InvalidChat("could not read this Hermes session") from error
+        after = revision(profile)
+        return after.observation(offered.key), chat if after == before else None
 
 
 @click.command()
-@click.option(
-    "--profile",
-    type=click.Path(path_type=Path, exists=True, file_okay=False),
-    required=True,
-    help="The one Hermes profile containing state.db and sessions/.",
-)
-@click.option(
-    "--inbox",
-    type=click.Path(path_type=Path, file_okay=False),
-    required=True,
-    help="Mash's inbox root; the exporter gets its own child directory.",
-)
-@click.option("--name", default="hermes-engineer", show_default=True)
-def main(profile: Path, inbox: Path, name: str) -> None:
-    """Export Hermes Engineer's saved conversations; Mash indexes them separately."""
-    try:
-        report = export_profile(profile, inbox, name)
-    except (OSError, sqlite3.Error, source.SourceError, exporter.InvalidChat) as error:
-        raise click.ClickException(
-            "export could not read its source or write its inbox"
-        ) from error
-    click.echo(report.model_dump_json())
-    if report.failures:
-        raise click.exceptions.Exit(1)
+def main() -> None:
+    """Read Hermes history using the roots provided by Mash over stdin."""
+    reader = Reader()
+    exporter.serve(reader.discover, reader.read)
