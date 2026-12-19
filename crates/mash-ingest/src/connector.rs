@@ -8,6 +8,7 @@ use std::io::{self, Read, Write};
 use std::path::PathBuf;
 
 pub const VERSION: u16 = 1;
+pub const MAX_PARALLEL_READS: usize = 16;
 
 // Some history formats include single large tool results. The length is
 // checked before allocating, even when the pipe is controlled by a connector.
@@ -33,11 +34,22 @@ pub enum Request {
         request_id: u64,
         source: Source,
     },
+    ReadBatch {
+        reads: Vec<PendingRead>,
+    },
     Watch {
         enabled: bool,
     },
     WaitForChange {},
     Stop {},
+}
+
+/// One reply stream within a batch. Streams are returned in request order.
+#[derive(Clone, Debug, Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct PendingRead {
+    pub request_id: u64,
+    pub source: Source,
 }
 
 #[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -103,6 +115,8 @@ pub enum Event {
     Hello {
         version: u16,
         watch: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        read_batch: bool,
     },
     Configured {},
     Source {

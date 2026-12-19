@@ -1,0 +1,180 @@
+//! Parse independent snapshots concurrently and stream each in scan order.
+use super::Reply;
+use mash_ingest::{
+    HistorySource, ParsedFile, Parser, SourceStamp,
+    connector::{self, Event, Failure, MAX_PARALLEL_READS, PendingRead, ReadOutcome, Source},
+    ingestion, parse_source_with_retries,
+};
+use mash_model::{AppError, provider::Provider};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    io::{self, Write},
+};
+
+const BATCH_ROWS: usize = 32;
+const BATCH_TEXT_BYTES: usize = 256 * 1024;
+
+pub(super) fn identity(provider: Provider, history: &HistorySource, stamp: &SourceStamp) -> Source {
+    let (size_bytes, revision) = stamp.checkpoint();
+    Source {
+        key: ingestion::Source::from_native(provider, &history.identity).key,
+        revision: revision.to_owned(),
+        size_bytes: Some(size_bytes),
+        activity_ns: Some(stamp.activity_ns.unwrap_or(stamp.modified_ns)),
+    }
+}
+
+pub(super) fn one(
+    provider: Provider,
+    source: &Source,
+    history: Option<&HistorySource>,
+    request_id: u64,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    emit(
+        provider,
+        source,
+        request_id,
+        parse(provider, source, history),
+        reply,
+    )
+}
+
+pub(super) fn batch(
+    provider: Provider,
+    reads: &[PendingRead],
+    sources: &BTreeMap<String, HistorySource>,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    let mut keys = BTreeSet::new();
+    let mut requests = BTreeSet::new();
+    if !(1..=MAX_PARALLEL_READS).contains(&reads.len())
+        || reads
+            .iter()
+            .any(|read| !keys.insert(&read.source.key) || !requests.insert(read.request_id))
+    {
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidInput,
+            "invalid reader batch",
+        ));
+    }
+    std::thread::scope(|scope| {
+        let tasks = reads
+            .iter()
+            .map(|read| {
+                std::thread::Builder::new().spawn_scoped(scope, || {
+                    parse(provider, &read.source, sources.get(&read.source.key))
+                })
+            })
+            .collect::<io::Result<Vec<_>>>()?;
+        for (request, task) in reads.iter().zip(tasks) {
+            let parsed = task
+                .join()
+                .map_err(|_| io::Error::other("history reader thread failed"))?;
+            emit(provider, &request.source, request.request_id, parsed, reply)?;
+            reply.flush()?;
+        }
+        Ok(())
+    })
+}
+
+struct Prepared<'a> {
+    history: &'a HistorySource,
+    stamp: SourceStamp,
+    parsed: ParsedFile,
+}
+
+fn parse<'a>(
+    provider: Provider,
+    accepted: &Source,
+    history: Option<&'a HistorySource>,
+) -> Result<Prepared<'a>, Failure> {
+    let history = history.ok_or(Failure::SourceChanged)?;
+    let mut stamp = history.stamp().map_err(|_| Failure::ReadFailed)?;
+    if *accepted != identity(provider, history, &stamp) {
+        return Err(Failure::SourceChanged);
+    }
+    let parsed = parse_source_with_retries(history, &mut stamp, Parser::Native(provider))
+        .map_err(|_| Failure::ReadFailed)?;
+    Ok(Prepared {
+        history,
+        stamp,
+        parsed,
+    })
+}
+
+fn emit(
+    provider: Provider,
+    accepted: &Source,
+    request_id: u64,
+    prepared: Result<Prepared<'_>, Failure>,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    let Prepared {
+        history,
+        stamp,
+        parsed,
+    } = match prepared {
+        Ok(prepared) => prepared,
+        Err(failure) => return reply.failed(Some(request_id), failure),
+    };
+    let observed = identity(provider, history, &stamp);
+    if *accepted != observed || stamp.verify(&history.identity).is_err() {
+        return reply.failed(Some(request_id), Failure::SourceChanged);
+    }
+    let outcome = match parsed.chat {
+        Some(chat) => {
+            emit_chat(&chat, request_id, reply)?;
+            ReadOutcome::Complete
+        }
+        _ if parsed.malformed_records > 0 || parsed.first_record_issue.is_some() => {
+            ReadOutcome::Incomplete
+        }
+        _ => ReadOutcome::Empty,
+    };
+    reply.send(&Event::ReadFinished {
+        request_id,
+        source: observed,
+        outcome,
+        malformed_records: parsed.malformed_records,
+        first_record_issue: parsed.first_record_issue,
+    })
+}
+
+fn emit_chat(
+    chat: &mash_ingest::Chat,
+    request_id: u64,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    let metadata = ingestion::Chat::from_parsed(chat).map_err(read_error)?;
+    let mut metadata = connector::Chat::from(metadata);
+    if let Some(lineage) = &chat.claude_lineage {
+        metadata.lineage.clone_from(lineage);
+    }
+    reply.send(&Event::Chat {
+        request_id,
+        chat: Box::new(metadata),
+    })?;
+    let mut rows = Vec::new();
+    let mut text_bytes = 0;
+    for row in chat.messages.rows().map_err(read_error)? {
+        let row = row.map_err(read_error)?;
+        text_bytes += row.content.len() + row.dialogue_text.as_ref().map_or(0, String::len);
+        rows.push(row.into_owned());
+        if rows.len() == BATCH_ROWS || text_bytes >= BATCH_TEXT_BYTES {
+            reply.send(&Event::Messages {
+                request_id,
+                rows: std::mem::take(&mut rows),
+            })?;
+            text_bytes = 0;
+        }
+    }
+    if !rows.is_empty() {
+        reply.send(&Event::Messages { request_id, rows })?;
+    }
+    Ok(())
+}
+
+fn read_error(_: AppError) -> io::Error {
+    io::Error::other("could not read agent history")
+}

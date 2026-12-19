@@ -1,6 +1,11 @@
 # History connectors
 
-This is the design for [issue #458](https://github.com/mashhq/mash/issues/458). Mash distributions will install six connector packages alongside the host. A package identifies its executable, version, supported protocol and required input roots in a manifest. Mash's ingestion host selects a connector through that manifest. The same protocol and supervision apply to separately installed packages. Existing provider IDs remain part of the stored history and public API.
+Mash distributions include six reader entries in a connector package alongside
+the host. The manifest declares each reader's executable and arguments and the
+package's protocol version. Node configuration supplies the history roots.
+Separately installed packages use the same process protocol. Existing provider
+IDs remain part of stored history and the public API.
+[Issue #458](https://github.com/mashhq/mash/issues/458)
 
 ## Process and data boundaries
 
@@ -12,6 +17,14 @@ allocating its payload and checks its message type before handling it.
 Diagnostics shown to users are bounded and masked.
 
 An initial scan emits stable source keys and opaque source revisions. It ends with an explicit coverage result so that a crash or incomplete discovery cannot be interpreted as a complete scan. Each requested source read emits typed chat metadata followed by bounded message batches, then the source's final revision. The host rejects a read whose source or revision differs from the accepted read.
+
+The shipped reader advertises `read_batch` in its hello reply. Mash uses
+`[index].parallel_reads` to limit the number of sources it requests at once.
+The reader parses those sources concurrently and returns each source's
+complete reply stream in request order. Mash stages and uploads one reply
+at a time. If the service rejects a delta, Mash can resend the verified
+snapshot from staging while later replies wait on the pipe. A connector
+without the capability receives individual read requests.
 
 Under `index --watch`, Mash opens a subscription with readers that advertise
 watch support in `hello`. The reader acknowledges `watch` after attaching

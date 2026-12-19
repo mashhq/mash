@@ -3,11 +3,12 @@ use super::{Checkpoint, Process, Queue, Scan, capture, command, custom, drain, i
 use crate::{AppError, ErrorKind, config::SharedConfig};
 use mash_ingest::{
     NormalizedMessage,
-    connector::{self, ReadOutcome},
+    connector::{PendingRead, ReadOutcome},
     ingestion::{self, Command, Source},
     messages::Builder,
 };
 use mash_model::diagnostics::RecordIssue;
+use std::sync::Arc;
 
 pub(super) enum Outcome {
     Uploaded,
@@ -25,11 +26,11 @@ pub(super) async fn capture_source(
     mut queue: Queue,
     scan: &Scan,
     process: &mut Process,
-    offered: connector::Source,
+    pending: PendingRead,
     job: &Checkpoint,
     exporter: Option<&str>,
 ) -> Result<(Queue, Outcome, Warnings), AppError> {
-    let complete = read_source(process, offered.clone(), &job.source, exporter).await;
+    let complete = read_source(process, pending, &job.source, exporter).await;
     let (snapshot, warnings) = match complete {
         Ok(value) => value,
         Err(error) if error.error.kind == ErrorKind::SourceChanged => {
@@ -39,14 +40,12 @@ pub(super) async fn capture_source(
     };
     let outcome = match snapshot {
         Read::Complete(snapshot) => {
-            queue = enqueue(queue, scan, job, *snapshot, false).await?;
+            queue = enqueue(queue, scan, job, Arc::clone(&snapshot), false).await?;
             queue = drain(config, queue).await?;
             if queue.take_rejected_delta().is_some() {
-                let (read, _) = read_source(process, offered, &job.source, exporter).await?;
-                let Read::Complete(snapshot) = read else {
-                    return Err(AppError::source_changed());
-                };
-                queue = enqueue(queue, scan, job, *snapshot, true).await?;
+                // Retry from the same verified snapshot. Another request on
+                // the pipe could race outstanding replies in this batch.
+                queue = enqueue(queue, scan, job, snapshot, true).await?;
             }
             Outcome::Uploaded
         }
@@ -87,7 +86,7 @@ async fn enqueue(
     mut queue: Queue,
     scan: &Scan,
     job: &Checkpoint,
-    snapshot: capture::Snapshot,
+    snapshot: Arc<capture::Snapshot>,
     whole: bool,
 ) -> Result<Queue, AppError> {
     let id = scan.id.clone();
@@ -104,7 +103,7 @@ async fn enqueue(
             &mut queue,
             id,
             identity()?,
-            snapshot,
+            &snapshot,
             stamp,
             capture::Reading {
                 attachments: policy.attachments,
@@ -119,14 +118,14 @@ async fn enqueue(
 }
 
 enum Read {
-    Complete(Box<capture::Snapshot>),
+    Complete(Arc<capture::Snapshot>),
     Empty,
     Incomplete,
 }
 
 async fn read_source(
     process: &mut Process,
-    offered: connector::Source,
+    pending: PendingRead,
     source: &Source,
     exporter: Option<&str>,
 ) -> Result<(Read, Warnings), AppError> {
@@ -136,7 +135,7 @@ async fn read_source(
         custom: exporter.map(custom::Rows::new),
     };
     let (snapshot, stage) = process
-        .read(offered, stage, |stage, chat, rows| {
+        .receive_read(pending, stage, |stage, chat, rows| {
             let chat_id = stage.custom.as_ref().map(|_| chat.id.clone());
             stage.push(chat_id, rows)
         })
@@ -170,7 +169,7 @@ async fn read_source(
             let enrichment = chat
                 .enrichment
                 .ok_or_else(|| AppError::usage("reader did not supply chat provenance"))?;
-            Read::Complete(Box::new(capture::Snapshot {
+            Read::Complete(Arc::new(capture::Snapshot {
                 source: source.clone(),
                 metadata: ingestion::Chat {
                     id: chat.id,

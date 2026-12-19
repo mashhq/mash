@@ -122,7 +122,7 @@ async fn delivery_scan_reuses_acknowledged_sources_and_replays_changed_policy() 
 /// `protocol` (or nothing, for `None`). With `reject_deltas` it rejects
 /// every commit of a source begun as a delta, as one whose base it no longer
 /// holds.
-async fn recording_service(
+pub(super) async fn recording_service(
     protocol: Option<u32>,
     reject_deltas: bool,
 ) -> (SharedConfig, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {

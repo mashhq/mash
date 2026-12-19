@@ -3,7 +3,7 @@
 use crate::AppError;
 use mash_ingest::{
     NormalizedMessage,
-    connector::{self, Chat, Event, Failure, ReadOutcome, Request, Source},
+    connector::{self, Chat, Event, Failure, PendingRead, ReadOutcome, Request, Source},
 };
 use std::{
     collections::BTreeSet,
@@ -31,6 +31,7 @@ pub struct Process {
     buffer: Vec<u8>,
     sequence: u64,
     watch: bool,
+    read_batch: bool,
 }
 
 pub struct Discovery {
@@ -71,6 +72,7 @@ impl Process {
             buffer: Vec::new(),
             sequence: 0,
             watch: false,
+            read_batch: false,
         };
         timeout(STARTUP, process.configure(roots, authoritative))
             .await
@@ -90,6 +92,7 @@ impl Process {
         let Event::Hello {
             version: connector::VERSION,
             watch,
+            read_batch,
         } = self.receive().await?
         else {
             return Err(AppError::configuration(
@@ -97,6 +100,7 @@ impl Process {
             ));
         };
         self.watch = watch;
+        self.read_batch = read_batch;
         self.send(&Request::Configure {
             roots,
             authoritative,
@@ -106,6 +110,14 @@ impl Process {
             Event::Configured {} => Ok(()),
             Event::Failed { reason, .. } => Err(failed(reason)),
             _ => Err(protocol_error()),
+        }
+    }
+
+    pub fn read_width(&self, requested: usize) -> usize {
+        if self.read_batch {
+            requested.clamp(1, connector::MAX_PARALLEL_READS)
+        } else {
+            1
         }
     }
 
@@ -171,12 +183,47 @@ impl Process {
         }
     }
 
+    #[tracing::instrument(name = "connector_read_batch", skip_all, fields(sources = sources.len()))]
+    pub async fn start_reads(
+        &mut self,
+        sources: Vec<Source>,
+    ) -> Result<Vec<PendingRead>, AppError> {
+        if sources.len() > self.read_width(connector::MAX_PARALLEL_READS) {
+            return Err(protocol_error());
+        }
+        let mut reads = Vec::with_capacity(sources.len());
+        for source in sources {
+            validate_source(&source)?;
+            reads.push(PendingRead {
+                request_id: self.next_request()?,
+                source,
+            });
+        }
+        match reads.as_slice() {
+            [] => {}
+            [read] => {
+                self.send(&Request::Read {
+                    request_id: read.request_id,
+                    source: read.source.clone(),
+                })
+                .await?;
+            }
+            _ => {
+                self.send(&Request::ReadBatch {
+                    reads: reads.clone(),
+                })
+                .await?;
+            }
+        }
+        Ok(reads)
+    }
+
     /// `stage` must only write disposable local staging. The caller may use
     /// staged records after a matching, complete snapshot has been returned.
     #[tracing::instrument(name = "connector_read", skip_all)]
-    pub async fn read<S, F>(
+    pub async fn receive_read<S, F>(
         &mut self,
-        source: Source,
+        read: PendingRead,
         mut staged: S,
         mut stage: impl FnMut(S, &Chat, Vec<NormalizedMessage>) -> F + Send,
     ) -> Result<(Snapshot, S), AppError>
@@ -184,13 +231,7 @@ impl Process {
         S: Send,
         F: Future<Output = Result<S, AppError>> + Send,
     {
-        validate_source(&source)?;
-        let request_id = self.next_request()?;
-        self.send(&Request::Read {
-            request_id,
-            source: source.clone(),
-        })
-        .await?;
+        let PendingRead { request_id, source } = read;
         let mut chat = None;
         loop {
             match self.receive().await? {

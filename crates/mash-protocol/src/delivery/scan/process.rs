@@ -58,8 +58,6 @@ pub(super) async fn run(
         .sources
         .sort_by_key(|source| std::cmp::Reverse(source.activity_ns));
     let initial_keys = keys(&discovered.sources);
-    let mut complete = discovered.complete;
-    let mut progress = progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
     queue = command(
         queue,
         Command::StartScan {
@@ -73,60 +71,15 @@ pub(super) async fn run(
     )
     .await?;
     queue = drain(config, queue).await?;
-    let mut observed = Vec::new();
-    for offered in discovered.sources {
-        let (source, stamp) = stamp(provider, exporter, &scan, &offered)?;
-        let job = Checkpoint { source, stamp };
-        let activity_known = offered.activity_ns.is_some() || exporter.is_none();
-        let (returned, decision) = decision(queue, &scan, &job, activity_known).await?;
-        queue = returned;
-        match decision {
-            Decision::Skip => {}
-            Decision::Unchanged => {
-                summary.scanned_sources += 1;
-                summary.unchanged_sources += 1;
-                if scan.batched {
-                    observed.push(Observation {
-                        source: job.source,
-                        stamp: job.stamp,
-                    });
-                    if observed.len() == MAX_OBSERVATIONS {
-                        queue = observe(queue, &scan.id, std::mem::take(&mut observed)).await?;
-                    }
-                } else {
-                    queue = command(
-                        queue,
-                        Command::ObserveSource {
-                            scan: scan.id.clone(),
-                            source: job.source,
-                            stamp: job.stamp,
-                        },
-                    )
-                    .await?;
-                    queue = drain(config, queue).await?;
-                }
-            }
-            Decision::Read => {
-                summary.scanned_sources += 1;
-                let (returned, outcome, warnings) =
-                    capture_source(config, queue, &scan, &mut process, offered, &job, exporter)
-                        .await?;
-                queue = returned;
-                summary.malformed_records += warnings.malformed;
-                if let Some(issue) = warnings.first_record_issue {
-                    summary.record_diagnostics.record(issue);
-                }
-                match outcome {
-                    Outcome::Uploaded => summary.uploaded_sources += 1,
-                    Outcome::Rejected => {
-                        summary.rejected_sources += 1;
-                        complete = false;
-                    }
-                }
-            }
-        }
-        progress.advance();
+    let (returned, observed, mut complete) = Delivery {
+        config,
+        scan: &scan,
+        provider,
+        exporter,
     }
+    .deliver(queue, &mut process, discovered, summary)
+    .await?;
+    queue = returned;
     if authoritative && complete {
         let final_state = process.scan(sessions).await?;
         complete = final_state.complete && keys(&final_state.sources) == initial_keys;
@@ -193,34 +146,158 @@ fn stamp(
     ))
 }
 
-enum Decision {
-    Skip,
-    Unchanged,
-    Read,
+struct Delivery<'a> {
+    config: &'a SharedConfig,
+    scan: &'a Scan,
+    provider: Provider,
+    exporter: Option<&'a str>,
 }
 
-async fn decision(
-    queue: Queue,
-    scan: &Scan,
-    job: &Checkpoint,
-    activity_known: bool,
-) -> Result<(Queue, Decision), AppError> {
-    let job = job.clone();
-    let cutoff = scan.cutoff;
-    let reread = scan.policy.reread;
-    let recipe = scan.recipe.clone();
-    crate::blocking(move || {
-        let decision = if activity_known
-            && cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)
-            && !queue.needs_reinterpretation(&job.source, &recipe)?
-        {
-            Decision::Skip
-        } else if !reread && queue.checkpoint_matches(&job.source, &job.stamp)? {
-            Decision::Unchanged
+impl Delivery<'_> {
+    async fn deliver(
+        &self,
+        mut queue: Queue,
+        process: &mut Process,
+        discovered: crate::connectors::Discovery,
+        summary: &mut Summary,
+    ) -> Result<(Queue, Vec<Observation>, bool), AppError> {
+        let width = process.read_width(self.scan.policy.parallel_reads);
+        let mut complete = discovered.complete;
+        let mut progress =
+            progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
+        let mut sources = discovered.sources.into_iter();
+        let mut observed = Vec::new();
+        while !sources.as_slice().is_empty() {
+            let window = sources.by_ref().take(width).collect();
+            let (returned, planned) = self.plan(queue, window).await?;
+            queue = returned;
+            let mut reads = process.start_reads(planned.reads).await?.into_iter();
+            for action in planned.actions {
+                match action {
+                    Action::Skip => {}
+                    Action::Observe(job) => {
+                        summary.scanned_sources += 1;
+                        summary.unchanged_sources += 1;
+                        queue = self.observe(queue, job, &mut observed).await?;
+                    }
+                    Action::Read(job) => {
+                        let pending = reads
+                            .next()
+                            .ok_or_else(|| AppError::internal("missing planned connector read"))?;
+                        let (returned, outcome, warnings) = capture_source(
+                            self.config,
+                            queue,
+                            self.scan,
+                            process,
+                            pending,
+                            &job,
+                            self.exporter,
+                        )
+                        .await?;
+                        queue = returned;
+                        summary.scanned_sources += 1;
+                        summary.malformed_records += warnings.malformed;
+                        if let Some(issue) = warnings.first_record_issue {
+                            summary.record_diagnostics.record(issue);
+                        }
+                        match outcome {
+                            Outcome::Uploaded => summary.uploaded_sources += 1,
+                            Outcome::Rejected => {
+                                summary.rejected_sources += 1;
+                                complete = false;
+                            }
+                        }
+                    }
+                }
+                progress.advance();
+            }
+        }
+        Ok((queue, observed, complete))
+    }
+
+    async fn plan(
+        &self,
+        queue: Queue,
+        offered: Vec<connector::Source>,
+    ) -> Result<(Queue, Window), AppError> {
+        let scan = self.scan;
+        let mut jobs = Vec::with_capacity(offered.len());
+        for source in offered {
+            let (identity, stamp) = stamp(self.provider, self.exporter, scan, &source)?;
+            jobs.push((
+                Checkpoint {
+                    source: identity,
+                    stamp,
+                },
+                source,
+            ));
+        }
+        let cutoff = scan.cutoff;
+        let reread = scan.policy.reread;
+        let recipe = scan.recipe.clone();
+        let custom = self.exporter.is_some();
+        crate::blocking(move || {
+            let mut window = Window {
+                actions: Vec::with_capacity(jobs.len()),
+                reads: Vec::new(),
+            };
+            for (job, source) in jobs {
+                let activity_known = source.activity_ns.is_some() || !custom;
+                let action = if activity_known
+                    && cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)
+                    && !queue.needs_reinterpretation(&job.source, &recipe)?
+                {
+                    Action::Skip
+                } else if !reread && queue.checkpoint_matches(&job.source, &job.stamp)? {
+                    Action::Observe(job)
+                } else {
+                    window.reads.push(source);
+                    Action::Read(job)
+                };
+                window.actions.push(action);
+            }
+            Ok((queue, window))
+        })
+        .await
+    }
+
+    async fn observe(
+        &self,
+        mut queue: Queue,
+        job: Checkpoint,
+        observed: &mut Vec<Observation>,
+    ) -> Result<Queue, AppError> {
+        if self.scan.batched {
+            observed.push(Observation {
+                source: job.source,
+                stamp: job.stamp,
+            });
+            if observed.len() == MAX_OBSERVATIONS {
+                queue = observe(queue, &self.scan.id, std::mem::take(observed)).await?;
+            }
+            Ok(queue)
         } else {
-            Decision::Read
-        };
-        Ok((queue, decision))
-    })
-    .await
+            queue = command(
+                queue,
+                Command::ObserveSource {
+                    scan: self.scan.id.clone(),
+                    source: job.source,
+                    stamp: job.stamp,
+                },
+            )
+            .await?;
+            drain(self.config, queue).await
+        }
+    }
+}
+
+struct Window {
+    actions: Vec<Action>,
+    reads: Vec<connector::Source>,
+}
+
+enum Action {
+    Skip,
+    Observe(Checkpoint),
+    Read(Checkpoint),
 }
