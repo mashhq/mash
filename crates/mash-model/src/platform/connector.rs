@@ -13,7 +13,7 @@ mod sandbox;
 mod windows;
 #[cfg(any(target_os = "linux", target_os = "macos"))]
 pub use group::Child;
-pub use sandbox::{Mounts, Sandbox};
+pub use sandbox::{Mounts, Sandbox, Scratch};
 #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
 pub use tokio::process::Child;
 #[cfg(windows)]

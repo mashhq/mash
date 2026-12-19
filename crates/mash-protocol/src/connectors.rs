@@ -42,6 +42,7 @@ pub struct Process {
     mode: Mode,
     parse_cache: ParseCache,
     mounts: Mounts,
+    scratch: platform_process::Scratch,
 }
 
 #[derive(PartialEq, Eq)]
@@ -97,7 +98,7 @@ impl Process {
                 "connector executable must be an absolute path",
             ));
         }
-        let command = mounts
+        let (command, scratch) = mounts
             .command(program, args)
             .map_err(|error| AppError::configuration(error.to_string()))?;
         let Spawned {
@@ -123,6 +124,7 @@ impl Process {
             },
             parse_cache: ParseCache::Unsupported,
             mounts,
+            scratch,
         };
         let configuration = match retired_exporters {
             Some(retired_exporters) => Request::ConfigureInbox {
@@ -178,7 +180,7 @@ impl Process {
         &mut self,
         directory: PathBuf,
     ) -> Result<(), AppError> {
-        let directory = self.mounts.parse_cache_directory(directory);
+        let directory = self.scratch.parse_cache_directory(directory);
         self.send(&Request::SetParseCache { directory }).await?;
         match self.receive().await? {
             Event::ParseCacheConfigured { enabled } => {

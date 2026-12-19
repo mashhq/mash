@@ -7,28 +7,31 @@ use std::{
 };
 use tokio::process::Command;
 
+#[cfg(target_os = "macos")]
+mod macos;
+
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub struct Sandbox {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     package: PathBuf,
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "macos"))]
     runtime_paths: Vec<PathBuf>,
 }
 
 impl Sandbox {
     pub fn new(package: PathBuf, runtime_paths: Vec<PathBuf>) -> Self {
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         let _ = (package, runtime_paths);
         Self {
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             package,
-            #[cfg(target_os = "linux")]
+            #[cfg(any(target_os = "linux", target_os = "macos"))]
             runtime_paths,
         }
     }
 
     pub fn mounts(&self, roots: &[PathBuf]) -> io::Result<Mounts> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             std::iter::once(self.package.as_path())
                 .chain(self.runtime_paths.iter().chain(roots).map(PathBuf::as_path))
@@ -36,14 +39,14 @@ impl Sandbox {
                 .collect::<Result<Vec<_>, _>>()
                 .map(Mounts)
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             let _ = roots;
             Ok(Mounts::default())
         }
     }
     pub fn watch_paths(&self, roots: &[PathBuf]) -> Vec<PathBuf> {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "macos"))]
         {
             std::iter::once(&self.package)
                 .chain(self.runtime_paths.iter().chain(roots))
@@ -53,7 +56,7 @@ impl Sandbox {
                 })
                 .collect()
         }
-        #[cfg(not(target_os = "linux"))]
+        #[cfg(not(any(target_os = "linux", target_os = "macos")))]
         {
             let _ = roots;
             Vec::new()
@@ -64,17 +67,23 @@ impl Sandbox {
 /// A change of mount identity requires a new process. A bind mount to a
 /// file keeps the old inode when its producer atomically replaces the file.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Mounts(#[cfg(target_os = "linux")] Vec<Mount>);
+pub struct Mounts(#[cfg(any(target_os = "linux", target_os = "macos"))] Vec<Mount>);
+
+/// Keep a launch's writable directory until the child and its pipes are dropped.
+#[derive(Default)]
+pub struct Scratch {
+    cache: Option<PathBuf>,
+    #[cfg(target_os = "macos")]
+    _directory: Option<tempfile::TempDir>,
+}
+
+impl Scratch {
+    pub fn parse_cache_directory(&self, directory: PathBuf) -> PathBuf {
+        self.cache.clone().unwrap_or(directory)
+    }
+}
 
 impl Mounts {
-    pub fn parse_cache_directory(&self, directory: PathBuf) -> PathBuf {
-        #[cfg(target_os = "linux")]
-        if !self.0.is_empty() {
-            return Path::new(SCRATCH).join("parse-cache");
-        }
-        directory
-    }
-
     pub fn exit_reason(&self, status: ExitStatus) -> String {
         #[cfg(target_os = "linux")]
         if !self.0.is_empty() && status.code() == Some(128 + rustix::process::Signal::XCPU.as_raw())
@@ -86,14 +95,23 @@ impl Mounts {
         super::exit_reason(status)
     }
 
-    pub fn command(&self, program: &Path, args: &[OsString]) -> io::Result<Command> {
+    pub fn command(&self, program: &Path, args: &[OsString]) -> io::Result<(Command, Scratch)> {
         #[cfg(target_os = "linux")]
         if !self.0.is_empty() {
-            return self.linux_command(program, args);
+            return self.linux_command(program, args).map(|command| {
+                let scratch = Scratch {
+                    cache: Some(Path::new(SCRATCH).join("parse-cache")),
+                };
+                (command, scratch)
+            });
+        }
+        #[cfg(target_os = "macos")]
+        if !self.0.is_empty() {
+            return macos::command(&self.0, program, args);
         }
         let mut command = super::command(program);
         command.args(args);
-        Ok(command)
+        Ok((command, Scratch::default()))
     }
 }
 
@@ -173,22 +191,24 @@ impl Mounts {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Mount {
     destination: PathBuf,
     source: Option<Source>,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Source {
     path: PathBuf,
     device: u64,
     inode: u64,
+    #[cfg(target_os = "macos")]
+    directory: bool,
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 impl Mount {
     fn resolve(destination: &Path) -> io::Result<Self> {
         check_path(destination)?;
@@ -207,6 +227,8 @@ impl Mount {
                     path,
                     device: metadata.dev(),
                     inode: metadata.ino(),
+                    #[cfg(target_os = "macos")]
+                    directory: metadata.is_dir(),
                 })
             }
             Err(error) if error.kind() == io::ErrorKind::NotFound => None,
@@ -219,7 +241,7 @@ impl Mount {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "macos"))]
 fn check_path(path: &Path) -> io::Result<()> {
     use std::path::Component;
 

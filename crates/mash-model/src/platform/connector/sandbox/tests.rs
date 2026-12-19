@@ -26,7 +26,7 @@ import socket
 import sys
 import tempfile
 
-package, history, runtime, forbidden, namespace, port, cache = sys.argv[1:]
+package, history, runtime, forbidden, namespace, port = sys.argv[1:]
 for directory in [package, history, runtime]:
     path = Path(directory) / "visible"
     assert path.read_text() == "fixture"
@@ -42,7 +42,7 @@ assert not (Path(history) / "alias").exists()
 assert not (Path("/proc/1/root") / forbidden.lstrip("/")).exists()
 with tempfile.TemporaryFile() as scratch:
     scratch.write(b"temporary")
-cache = Path(cache)
+cache = Path(os.environ["TMPDIR"]) / "parse-cache"
 cache.mkdir()
 (cache / "fixture").write_text("private parse state")
 assert os.readlink("/proc/self/ns/net") != namespace
@@ -68,13 +68,15 @@ with socket.socket() as connection:
         private.into_os_string(),
         host_namespace.into_os_string(),
         OsString::from(port.to_string()),
-        mounts
-            .parse_cache_directory(host_cache.clone())
-            .into_os_string(),
     ];
-    let output = mounts
+    let (mut command, scratch) = mounts
         .command(Path::new("/usr/bin/python3"), &arguments)
-        .unwrap()
+        .unwrap();
+    assert_eq!(
+        scratch.parse_cache_directory(host_cache.clone()),
+        Path::new(SCRATCH).join("parse-cache")
+    );
+    let output = command
         .stderr(std::process::Stdio::piped())
         .output()
         .await
@@ -114,7 +116,7 @@ async fn dropping_a_sandboxed_connector_stops_its_descendants() {
         OsString::from("-c"),
         OsString::from("sleep 120 & printf 'ready\\n'; wait"),
     ];
-    let command = mounts.command(Path::new("/bin/sh"), &arguments).unwrap();
+    let (command, _scratch) = mounts.command(Path::new("/bin/sh"), &arguments).unwrap();
     let super::super::Spawned { child, output, .. } = super::super::spawn(command).unwrap();
     let mut stdout = BufReader::new(output);
     let mut ready = String::new();
