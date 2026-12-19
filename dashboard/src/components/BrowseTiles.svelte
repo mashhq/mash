@@ -13,6 +13,7 @@ import { statusOptions } from "../lib/status";
 import type { Agent } from "../lib/types";
 import AgentCard from "./AgentCard.svelte";
 import AgentSetupList from "./AgentSetupList.svelte";
+import ConnectorReports from "./ConnectorReports.svelte";
 import ExporterReports from "./ExporterReports.svelte";
 import MachineCard from "./MachineCard.svelte";
 import QueryError from "./QueryError.svelte";
@@ -134,6 +135,7 @@ function plural(count: number, word: string): string {
       <AgentCard {...card} total={chats.length} setting={setting(card.agent)} {now} busy={indexing} onindex={settings.data?.editable ? (on) => setIndexed(card.agent, on) : undefined} />
     {/each}
   </div>
+  <ConnectorReports />
   <ExporterReports />
   {#if own && reachable}
     <AgentSetupList machineId={own} enabled title="Agent setup on {own}" note="Connection lets an agent search Mash; the plugin and skill teach it when to." />

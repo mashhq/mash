@@ -115,6 +115,8 @@ impl ViewResponse {
 #[derive(Debug, Serialize, schemars::JsonSchema)]
 pub struct StatusResponse {
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub(in crate::core) connectors: Vec<crate::core::inspection::connectors::ConnectorStatus>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub(in crate::core) exporters: Vec<mash_ingest::inbox::Report>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub(in crate::core) exporter_error: Option<String>,

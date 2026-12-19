@@ -20,6 +20,7 @@ use tokio::{
 pub mod manifest;
 mod output;
 pub mod pool;
+pub mod report;
 
 const STARTUP: Duration = Duration::from_secs(10);
 const STALL: Duration = Duration::from_secs(60);

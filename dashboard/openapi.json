@@ -6155,6 +6155,113 @@
         ],
         "type": "string"
       },
+      "ConnectorScanReport": {
+        "properties": {
+          "checked_at": {
+            "format": "int64",
+            "type": "integer"
+          },
+          "last_read_at": {
+            "format": "int64",
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "scan": {
+            "$ref": "#/components/schemas/ConnectorScanState"
+          }
+        },
+        "required": [
+          "checked_at",
+          "scan"
+        ],
+        "type": "object"
+      },
+      "ConnectorScanState": {
+        "oneOf": [
+          {
+            "properties": {
+              "state": {
+                "const": "complete",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "state": {
+                "const": "incomplete",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state"
+            ],
+            "type": "object"
+          },
+          {
+            "properties": {
+              "reason": {
+                "type": "string"
+              },
+              "state": {
+                "const": "failed",
+                "type": "string"
+              }
+            },
+            "required": [
+              "state",
+              "reason"
+            ],
+            "type": "object"
+          }
+        ]
+      },
+      "ConnectorStatus": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "package_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "report": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConnectorScanReport"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "report_error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "roots": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "roots"
+        ],
+        "type": "object"
+      },
       "ConsoleCall": {
         "properties": {
           "arguments": {
@@ -19264,6 +19371,12 @@
           },
           "configuration": {
             "$ref": "#/components/schemas/ConfigurationStatus"
+          },
+          "connectors": {
+            "items": {
+              "$ref": "#/components/schemas/ConnectorStatus"
+            },
+            "type": "array"
           },
           "coverage": {
             "anyOf": [

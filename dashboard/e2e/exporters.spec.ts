@@ -34,6 +34,21 @@ for (const phone of [false, true]) {
                 records: { enabled: true },
                 redaction: { output: true, publication: true },
               },
+              connectors: [
+                {
+                  id: "codex",
+                  roots: ["/fixture/codex"],
+                  package_error: null,
+                  report_error: null,
+                  report: {
+                    checked_at: 1700000100,
+                    last_read_at: 1700000000,
+                    scan: repaired
+                      ? { state: "complete" }
+                      : { state: "failed", reason: "connector process exited" },
+                  },
+                },
+              ],
               exporters: [
                 {
                   exporter: "reference",
@@ -74,6 +89,12 @@ for (const phone of [false, true]) {
         return fixture.fulfill({ status: 404 });
       });
       await page.goto("/#/agents");
+      const connectors = page.getByRole("region", { name: "History connectors on this machine" });
+      await expect(connectors.getByText("/fixture/codex")).toBeVisible();
+      await expect(connectors.getByText("connector process exited")).toBeVisible();
+      await expect(
+        connectors.getByText("Last successful source read", { exact: false }),
+      ).toBeVisible();
       await expect(page.getByRole("link", { name: "reference", exact: true })).toBeVisible();
       await expect(page.getByRole("link", { name: "other", exact: true })).toBeVisible();
       await expect(page.getByText("2 files checked · 1 rejected")).toBeVisible();
@@ -88,6 +109,7 @@ for (const phone of [false, true]) {
       });
       repaired = true;
       await page.getByRole("button", { name: "Check again" }).click();
+      await expect(connectors.getByText("connector process exited")).toHaveCount(0);
       await expect(page.getByText("2 files checked · 0 rejected")).toBeVisible();
       await expect(
         page.getByText("inbox history is incomplete; the earlier chat is retained", {

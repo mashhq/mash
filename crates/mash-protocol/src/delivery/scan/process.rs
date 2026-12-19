@@ -4,7 +4,7 @@ use super::{Checkpoint, Queue, Scan, Summary, capture, command, identity, observ
 use crate::{
     AppError,
     config::{LegacyInbox, SharedConfig},
-    connectors::{Discovery, Process, ScanError, manifest::Connector, pool::Lease},
+    connectors::{Discovery, Process, ScanError, manifest::Connector, pool::Lease, report},
     provider::Provider,
     shared::client::ingestion::drain,
 };
@@ -31,6 +31,35 @@ pub(super) struct PassConfig<'a> {
 }
 
 pub(super) async fn run(
+    config: &SharedConfig,
+    queue: Queue,
+    connector: &Connector,
+    pass: PassConfig<'_>,
+    summary: &mut Summary,
+) -> Result<Queue, AppError> {
+    let incomplete = summary.incomplete_scans;
+    let failures = summary.connector_failures.len();
+    let uploaded = summary.uploaded_sources;
+    let queue = scan(config, queue, connector, pass, summary).await?;
+    let state = match summary.connector_failures.get(failures) {
+        Some(failure) => report::Scan::Failed {
+            reason: failure.reason.chars().take(1024).collect(),
+        },
+        None if summary.incomplete_scans > incomplete => report::Scan::Incomplete,
+        None => report::Scan::Complete,
+    };
+    let read = summary.uploaded_sources > uploaded;
+    let id = connector.id.clone();
+    crate::blocking(move || {
+        if let Err(error) = report::record(&queue.directory, &id, state, read) {
+            tracing::warn!(connector = %id, kind = ?error.error.kind, "could not save connector report");
+        }
+        Ok(queue)
+    })
+    .await
+}
+
+async fn scan(
     config: &SharedConfig,
     mut queue: Queue,
     connector: &Connector,

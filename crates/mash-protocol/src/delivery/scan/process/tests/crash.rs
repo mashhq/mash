@@ -52,6 +52,11 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
     assert_eq!(first.incomplete_scans, 1);
     assert_eq!(first.connector_failures[0].connector, "claude-code");
     assert_eq!(fs::read(native.join("requests")).unwrap(), expected);
+    let failed = report::inspect(&directory, "claude-code").unwrap().unwrap();
+    assert!(matches!(failed.scan, report::Scan::Failed { .. }));
+    assert!(failed.last_read_at.is_some());
+    let healthy = report::inspect(&directory, "reference").unwrap().unwrap();
+    assert!(matches!(healthy.scan, report::Scan::Complete));
 
     recovering_reader(&native);
     let second = run_scan(
@@ -68,6 +73,10 @@ async fn a_crash_mid_snapshot_leaves_its_checkpoint_and_other_connectors_continu
     assert_eq!((second.uploaded_sources, second.unchanged_sources), (1, 2));
     assert_eq!(second.incomplete_scans, 0);
     assert!(second.connector_failures.is_empty());
+    let resumed = report::inspect(&directory, "claude-code").unwrap().unwrap();
+    assert!(matches!(resumed.scan, report::Scan::Complete));
+    let unchanged = report::inspect(&directory, "reference").unwrap().unwrap();
+    assert_eq!(unchanged.last_read_at, healthy.last_read_at);
 }
 
 fn kill_after_first_reply(native: &Path) -> Vec<u8> {
