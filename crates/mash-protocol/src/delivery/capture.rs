@@ -44,30 +44,31 @@ pub fn enqueue(
         lineage: chat.claude_lineage.unwrap_or_default(),
         messages: chat.messages,
     };
-    enqueue_snapshot(queue, scan, attempt, snapshot, stamp, reading)
+    enqueue_snapshot(queue, scan, attempt, &snapshot, stamp, reading)
 }
 
 pub(super) fn enqueue_snapshot(
     queue: &mut Queue,
     scan: String,
     attempt: String,
-    snapshot: Snapshot,
+    snapshot: &Snapshot,
     stamp: Stamp,
     reading: Reading,
 ) -> Result<(), AppError> {
     let Snapshot {
         source,
-        mut metadata,
+        metadata,
         lineage,
         messages,
     } = snapshot;
+    let mut metadata = metadata.clone();
     mask_metadata(&mut metadata, reading.policy);
     let eligible = base::eligible(source.provider);
     // Read the prepared source once to find how much of the acknowledged
     // base it still begins with; only what follows is sent.
     let (start, tail) = match reading.base.as_ref().filter(|_| eligible) {
         Some(acknowledged) => {
-            let chain = chain(queue, &source, &messages, &attempt, &reading)?;
+            let chain = chain(queue, source, messages, &attempt, &reading)?;
             match acknowledged.continues(&chain) {
                 Some((messages, value)) => {
                     let position = usize::try_from(messages)
@@ -93,7 +94,7 @@ pub(super) fn enqueue_snapshot(
         reading.base.as_ref().and_then(|base| base.lineage.as_ref()),
     ) {
         (Some(start), Some(acknowledged)) if !lineage.is_empty() => {
-            match base::lineage_delta(acknowledged, &lineage) {
+            match base::lineage_delta(acknowledged, lineage) {
                 Some((changed, digest)) => {
                     start.lineage = Some(digest);
                     changed
@@ -103,7 +104,7 @@ pub(super) fn enqueue_snapshot(
         }
         _ => lineage.clone(),
     };
-    let kept = (eligible && !lineage.is_empty()).then_some(lineage);
+    let kept = (eligible && !lineage.is_empty()).then(|| lineage.clone());
     let skip = usize::try_from(tail.messages)
         .map_err(|_| AppError::internal("source base is out of range"))?;
     let delta = start.is_some();
@@ -119,7 +120,7 @@ pub(super) fn enqueue_snapshot(
         header: Some(header),
         attempt,
         lineage: sent.into_iter(),
-        rows: messages.into_rows()?,
+        rows: messages.rows()?,
         skip,
         attachments: reading.attachments,
         policy: reading.policy,
@@ -133,7 +134,10 @@ pub(super) fn enqueue_snapshot(
     let provider = source.provider;
     queue.seal(
         &mut capture,
-        Some(&Checkpoint { source, stamp }),
+        Some(&Checkpoint {
+            source: source.clone(),
+            stamp,
+        }),
         |capture| Sealed {
             base: capture
                 .tail
@@ -193,11 +197,11 @@ fn chain(
     Ok(chain)
 }
 
-struct Capture {
+struct Capture<'a> {
     header: Option<Command>,
     attempt: String,
     lineage: std::collections::btree_map::IntoIter<String, Option<String>>,
-    rows: mash_ingest::messages::OwnedRows,
+    rows: mash_ingest::messages::Rows<'a>,
     /// Leading messages the service already holds.
     skip: usize,
     attachments: attachments::Configuration,
@@ -210,7 +214,7 @@ struct Capture {
     tail: Option<Tail>,
 }
 
-impl Capture {
+impl Capture<'_> {
     fn next_command(&mut self) -> Result<Option<Command>, AppError> {
         if let Some(command) = self.pending.pop_front().or_else(|| self.header.take()) {
             return Ok(Some(command));
@@ -238,7 +242,7 @@ impl Capture {
             let Some(message) = self.rows.next() else {
                 break;
             };
-            let mut message = message?;
+            let mut message = message?.into_owned();
             self.pending.extend(prepare(
                 &mut message,
                 &self.attempt,
@@ -333,7 +337,7 @@ fn prepare(
     Ok(commands)
 }
 
-impl Iterator for Capture {
+impl Iterator for Capture<'_> {
     type Item = Result<Command, AppError>;
     fn next(&mut self) -> Option<Self::Item> {
         let command = self.next_command();

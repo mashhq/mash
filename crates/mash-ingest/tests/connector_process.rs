@@ -1,4 +1,4 @@
-use mash_ingest::connector::{self, Event, Failure, ReadOutcome, Request};
+use mash_ingest::connector::{self, Event, Failure, PendingRead, ReadOutcome, Request};
 use std::{
     fs,
     io::Write,
@@ -30,7 +30,8 @@ fn the_reader_signals_a_change_in_its_configured_history() {
         connector::receive(&mut output).unwrap(),
         Some(Event::Hello {
             version: connector::VERSION,
-            watch: true
+            watch: true,
+            ..
         })
     ));
     send(Request::Configure {
@@ -197,4 +198,92 @@ fn assert_matches_native_output(
         .map(Result::unwrap)
         .collect();
     assert_eq!(messages, expected);
+}
+
+#[test]
+fn a_stale_read_in_a_batch_does_not_interrupt_the_next_snapshot() {
+    let root = tempfile::tempdir().unwrap();
+    let history = root.path().canonicalize().unwrap();
+    for session in ["first", "second"] {
+        let row = serde_json::json!({
+            "type": "user", "sessionId": session, "uuid": session,
+            "message": {"role": "user", "content": session},
+        });
+        fs::write(history.join(format!("{session}.jsonl")), format!("{row}\n")).unwrap();
+    }
+    let mut child = Command::new(env!("CARGO_BIN_EXE_mash-agent-connector"))
+        .arg("claude-code")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let mut input = child.stdin.take().unwrap();
+    let mut output = child.stdout.take().unwrap();
+    let mut buffer = Vec::new();
+    let mut send = |request| {
+        connector::send(&mut input, &mut buffer, &request).unwrap();
+        input.flush().unwrap();
+    };
+    send(Request::Hello {
+        version: connector::VERSION,
+    });
+    send(Request::Configure {
+        roots: vec![history],
+        authoritative: true,
+    });
+    send(Request::Scan {
+        request_id: 1,
+        sessions: None,
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Hello {
+            read_batch: true,
+            ..
+        })
+    ));
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Configured {})
+    ));
+    let mut sources = Vec::new();
+    while let Some(Event::Source {
+        request_id: 1,
+        source,
+    }) = connector::receive(&mut output).unwrap()
+    {
+        sources.push(source);
+    }
+    let [mut stale, valid] = <[_; 2]>::try_from(sources).unwrap();
+    stale.revision.push('0');
+    send(Request::ReadBatch {
+        reads: vec![
+            PendingRead {
+                request_id: 2,
+                source: stale,
+            },
+            PendingRead {
+                request_id: 3,
+                source: valid.clone(),
+            },
+        ],
+    });
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Failed {
+            request_id: Some(2),
+            reason: Failure::SourceChanged
+        })
+    ));
+    assert!(matches!(
+        connector::receive(&mut output).unwrap(),
+        Some(Event::Chat { request_id: 3, .. })
+    ));
+    assert!(
+        matches!(connector::receive(&mut output).unwrap(), Some(Event::Messages { request_id: 3, rows }) if rows.len() == 1)
+    );
+    assert!(matches!(connector::receive(&mut output).unwrap(),
+        Some(Event::ReadFinished { request_id: 3, source, outcome: ReadOutcome::Complete, .. }) if source == valid));
+    send(Request::Stop {});
+    assert!(child.wait().unwrap().success());
 }

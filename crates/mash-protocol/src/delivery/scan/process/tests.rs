@@ -4,7 +4,7 @@ use mash_ingest::{
     IndexOptions,
     connector::{Event, ReadOutcome},
     inbox,
-    ingestion::{Outcome, Receipt, Upload},
+    ingestion::{self, Outcome, Receipt, Upload},
 };
 use mash_model::message_context::MessageContext;
 use std::{
@@ -26,61 +26,68 @@ fn package(path: &Path) {
         size_bytes: None,
         activity_ns: None,
     };
+    let chat = serde_json::from_value(serde_json::to_value(metadata).unwrap()).unwrap();
+    write_frames(
+        path,
+        [
+            Event::Hello {
+                version: connector::VERSION,
+                watch: false,
+                read_batch: false,
+            },
+            Event::Configured {},
+            Event::Source {
+                request_id: 1,
+                source: offered.clone(),
+            },
+            Event::ScanFinished {
+                request_id: 1,
+                complete: true,
+            },
+            Event::Chat {
+                request_id: 2,
+                chat,
+            },
+            Event::Messages {
+                request_id: 2,
+                rows: export.messages[..1].to_vec(),
+            },
+            Event::Messages {
+                request_id: 2,
+                rows: export.messages[1..].to_vec(),
+            },
+            Event::ReadFinished {
+                request_id: 2,
+                source: offered.clone(),
+                outcome: ReadOutcome::Complete,
+                malformed_records: 0,
+                first_record_issue: None,
+            },
+        ],
+    );
+    launcher(path, "reference");
+}
+
+fn write_frames(path: &Path, events: impl IntoIterator<Item = Event>) {
     let mut output = fs::File::create(path.join("frames")).unwrap();
     let mut buffer = Vec::new();
-    let chat = serde_json::from_value(serde_json::to_value(metadata).unwrap()).unwrap();
-    for event in [
-        Event::Hello {
-            version: connector::VERSION,
-            watch: false,
-        },
-        Event::Configured {},
-        Event::Source {
-            request_id: 1,
-            source: offered.clone(),
-        },
-        Event::ScanFinished {
-            request_id: 1,
-            complete: true,
-        },
-        Event::Chat {
-            request_id: 2,
-            chat,
-        },
-        Event::Messages {
-            request_id: 2,
-            rows: export.messages[..1].to_vec(),
-        },
-        Event::Messages {
-            request_id: 2,
-            rows: export.messages[1..].to_vec(),
-        },
-        Event::ReadFinished {
-            request_id: 2,
-            source: offered.clone(),
-            outcome: ReadOutcome::Complete,
-            malformed_records: 0,
-            first_record_issue: None,
-        },
-    ] {
+    for event in events {
         connector::send(&mut output, &mut buffer, &event).unwrap();
     }
     output.flush().unwrap();
+}
+
+fn launcher(path: &Path, id: &str) {
     let launcher = path.join("reader");
     fs::write(
         &launcher,
-        "#!/bin/sh\ncat \"$(dirname \"$0\")/frames\"\ncat >/dev/null\n",
+        "#!/bin/sh\nbase=$(dirname \"$0\")\ncat \"$base/frames\"\ncat >\"$base/requests\"\n",
     )
     .unwrap();
     fs::set_permissions(launcher, fs::Permissions::from_mode(0o700)).unwrap();
     fs::write(
         path.join("connectors.toml"),
-        r#"
-protocol = 1
-[[connectors]]
-id = "reference"
-executable = "reader"
-"#,
+        format!("protocol = 1\n[[connectors]]\nid = {id:?}\nexecutable = \"reader\"\n"),
     )
     .unwrap();
 }
@@ -183,4 +190,141 @@ async fn custom_pipe_preserves_sdk_chat_and_message_ids() {
     assert_eq!(rows[1].context, MessageContext::Parent { id: first });
     assert_eq!(rows[3].dialogue_text.as_deref(), Some(""));
     server.abort();
+}
+
+#[tokio::test]
+async fn rejected_delta_is_replayed_while_a_later_batch_reply_waits() {
+    let root = tempfile::tempdir().unwrap();
+    launcher(root.path(), "claude-code");
+    let bundled = crate::connectors::manifest::load(root.path()).unwrap();
+    let (config, seen) =
+        super::super::tests::recording_service(Some(mash_model::service_protocol::PROTOCOL), true)
+            .await;
+    let options = IndexOptions {
+        providers: [(Provider::ClaudeCode, vec![root.path().to_owned()])].into(),
+        roots_are_authoritative: false,
+        since_days: None,
+        reach: Reach::Everything,
+    };
+    let policy = super::super::Policy {
+        attachments: crate::attachments::Configuration::default(),
+        redaction: crate::redaction::Policy::ON,
+        reread: false,
+        parallel_reads: 2,
+    };
+    let queue = root.path().join("queue");
+    native_frames(root.path(), &[("grown", 1)]);
+    let first = super::super::run_scan(
+        &config,
+        &queue,
+        options.clone(),
+        policy.clone(),
+        None,
+        &bundled,
+        false,
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.uploaded_sources, 1);
+    seen.lock().unwrap().clear();
+
+    native_frames(root.path(), &[("grown", 2), ("next", 1)]);
+    let second = super::super::run_scan(&config, &queue, options, policy, None, &bundled, false)
+        .await
+        .unwrap();
+    assert_eq!((second.uploaded_sources, second.rejected_sources), (2, 0));
+    let sent: Vec<_> = seen
+        .lock()
+        .unwrap()
+        .iter()
+        .filter(|kind| kind.starts_with("begin") || kind.starts_with("commit"))
+        .cloned()
+        .collect();
+    assert_eq!(
+        sent,
+        [
+            "begin-delta",
+            "commit-rejected",
+            "begin-source",
+            "commit-source",
+            "begin-source",
+            "commit-source",
+        ]
+    );
+    let mut requests = fs::File::open(root.path().join("requests")).unwrap();
+    let requests: Vec<_> =
+        std::iter::from_fn(|| connector::receive(&mut requests).unwrap()).collect();
+    assert!(matches!(requests.as_slice(), [
+        connector::Request::Hello { .. }, connector::Request::Configure { .. },
+        connector::Request::Scan { .. }, connector::Request::ReadBatch { reads },
+        connector::Request::Stop {},
+    ] if reads.len() == 2));
+}
+
+fn native_frames(path: &Path, history: &[(&str, u64)]) {
+    let mut events = vec![
+        Event::Hello {
+            version: connector::VERSION,
+            watch: false,
+            read_batch: true,
+        },
+        Event::Configured {},
+    ];
+    let mut reads = Vec::new();
+    for (offset, &(session, count)) in history.iter().enumerate() {
+        let file = path.join(format!("{session}.jsonl"));
+        let mut writer = fs::File::create(&file).unwrap();
+        for id in 1..=count {
+            let parent = (id > 1).then(|| (id - 1).to_string());
+            let row = serde_json::json!({
+                "type": "user", "sessionId": session, "uuid": id.to_string(), "parentUuid": parent,
+                "message": {"role": "user", "content": id.to_string()},
+            });
+            writeln!(writer, "{row}").unwrap();
+        }
+        let chat = mash_ingest::parsers::parse_claude(&file)
+            .unwrap()
+            .chat
+            .unwrap();
+        let source = connector::Source {
+            key: Source::from_native(Provider::ClaudeCode, &chat.source).key,
+            revision: count.to_string(),
+            size_bytes: None,
+            activity_ns: Some(i64::try_from(count).unwrap()),
+        };
+        events.push(Event::Source {
+            request_id: 1,
+            source: source.clone(),
+        });
+        let request_id = offset as u64 + 2;
+        let metadata = ingestion::Chat::from_parsed(&chat).unwrap().into();
+        reads.extend([
+            Event::Chat {
+                request_id,
+                chat: Box::new(metadata),
+            },
+            Event::Messages {
+                request_id,
+                rows: chat
+                    .messages
+                    .into_rows()
+                    .unwrap()
+                    .collect::<Result<_, _>>()
+                    .unwrap(),
+            },
+            Event::ReadFinished {
+                request_id,
+                source,
+                outcome: ReadOutcome::Complete,
+                malformed_records: 0,
+                first_record_issue: None,
+            },
+        ]);
+    }
+    events.push(Event::ScanFinished {
+        request_id: 1,
+        complete: true,
+    });
+    events.extend(reads);
+    write_frames(path, events);
 }

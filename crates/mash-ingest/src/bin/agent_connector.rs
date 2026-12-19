@@ -1,11 +1,11 @@
 //! The separately shipped reader program. Each process runs one agent reader.
 
 use mash_ingest::{
-    HistorySource, Parser, SourceStamp,
-    connector::{self, Event, Failure, ReadOutcome, Request, Source},
-    discovery, ingestion, parse_source_with_retries,
+    HistorySource,
+    connector::{self, Event, Failure, Request},
+    discovery,
 };
-use mash_model::{AppError, provider::Provider};
+use mash_model::provider::Provider;
 use std::{
     collections::BTreeMap,
     io::{self, BufWriter, Read, Write},
@@ -13,8 +13,8 @@ use std::{
     process::ExitCode,
 };
 
-const BATCH_ROWS: usize = 32;
-const BATCH_TEXT_BYTES: usize = 256 * 1024;
+#[path = "agent_connector/read.rs"]
+mod read;
 #[path = "agent_connector/watch.rs"]
 mod watch;
 
@@ -63,6 +63,7 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
     reply.send(&Event::Hello {
         version: connector::VERSION,
         watch: true,
+        read_batch: true,
     })?;
     reply.flush()?;
 
@@ -99,7 +100,7 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
                 None => reply.failed(Some(request_id), Failure::InvalidConfiguration)?,
             },
             Request::Read { request_id, source } => {
-                read(
+                read::one(
                     provider,
                     &source,
                     sources.get(&source.key),
@@ -107,6 +108,7 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
                     &mut reply,
                 )?;
             }
+            Request::ReadBatch { reads } => read::batch(provider, &reads, &sources, &mut reply)?,
             Request::Watch { enabled } => {
                 let result = if enabled {
                     roots.as_ref().map_or_else(
@@ -181,7 +183,7 @@ fn scan(
             complete = false;
             continue;
         };
-        let source = identity(provider, &history, &stamp);
+        let source = read::identity(provider, &history, &stamp);
         let std::collections::btree_map::Entry::Vacant(slot) = sources.entry(source.key.clone())
         else {
             complete = false;
@@ -195,95 +197,4 @@ fn scan(
         complete,
     })?;
     Ok(sources)
-}
-
-fn identity(provider: Provider, history: &HistorySource, stamp: &SourceStamp) -> Source {
-    let (size_bytes, revision) = stamp.checkpoint();
-    Source {
-        key: ingestion::Source::from_native(provider, &history.identity).key,
-        revision: revision.to_owned(),
-        size_bytes: Some(size_bytes),
-        activity_ns: Some(stamp.activity_ns.unwrap_or(stamp.modified_ns)),
-    }
-}
-
-fn read(
-    provider: Provider,
-    accepted: &Source,
-    history: Option<&HistorySource>,
-    request_id: u64,
-    reply: &mut Reply<impl Write>,
-) -> io::Result<()> {
-    let Some(history) = history else {
-        return reply.failed(Some(request_id), Failure::SourceChanged);
-    };
-    let Ok(mut stamp) = history.stamp() else {
-        return reply.failed(Some(request_id), Failure::ReadFailed);
-    };
-    if *accepted != identity(provider, history, &stamp) {
-        return reply.failed(Some(request_id), Failure::SourceChanged);
-    }
-    let Ok(parsed) = parse_source_with_retries(history, &mut stamp, Parser::Native(provider))
-    else {
-        return reply.failed(Some(request_id), Failure::ReadFailed);
-    };
-    if *accepted != identity(provider, history, &stamp) || stamp.verify(&history.identity).is_err()
-    {
-        return reply.failed(Some(request_id), Failure::SourceChanged);
-    }
-    let outcome = match parsed.chat {
-        Some(chat) => {
-            emit_chat(&chat, request_id, reply)?;
-            ReadOutcome::Complete
-        }
-        _ if parsed.malformed_records > 0 || parsed.first_record_issue.is_some() => {
-            ReadOutcome::Incomplete
-        }
-        _ => ReadOutcome::Empty,
-    };
-    reply.send(&Event::ReadFinished {
-        request_id,
-        source: identity(provider, history, &stamp),
-        outcome,
-        malformed_records: parsed.malformed_records,
-        first_record_issue: parsed.first_record_issue,
-    })
-}
-
-fn emit_chat(
-    chat: &mash_ingest::Chat,
-    request_id: u64,
-    reply: &mut Reply<impl Write>,
-) -> io::Result<()> {
-    let metadata = ingestion::Chat::from_parsed(chat).map_err(read_error)?;
-    let mut metadata = connector::Chat::from(metadata);
-    if let Some(lineage) = &chat.claude_lineage {
-        metadata.lineage.clone_from(lineage);
-    }
-    reply.send(&Event::Chat {
-        request_id,
-        chat: Box::new(metadata),
-    })?;
-    let mut rows = Vec::new();
-    let mut text_bytes = 0;
-    for row in chat.messages.rows().map_err(read_error)? {
-        let row = row.map_err(read_error)?;
-        text_bytes += row.content.len() + row.dialogue_text.as_ref().map_or(0, String::len);
-        rows.push(row.into_owned());
-        if rows.len() == BATCH_ROWS || text_bytes >= BATCH_TEXT_BYTES {
-            reply.send(&Event::Messages {
-                request_id,
-                rows: std::mem::take(&mut rows),
-            })?;
-            text_bytes = 0;
-        }
-    }
-    if !rows.is_empty() {
-        reply.send(&Event::Messages { request_id, rows })?;
-    }
-    Ok(())
-}
-
-fn read_error(_: AppError) -> io::Error {
-    io::Error::other("could not read agent history")
 }
