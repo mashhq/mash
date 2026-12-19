@@ -26,7 +26,7 @@ import socket
 import sys
 import tempfile
 
-package, history, runtime, forbidden, namespace, port = sys.argv[1:]
+package, history, runtime, forbidden, namespace, port, cache = sys.argv[1:]
 for directory in [package, history, runtime]:
     path = Path(directory) / "visible"
     assert path.read_text() == "fixture"
@@ -42,6 +42,9 @@ assert not (Path(history) / "alias").exists()
 assert not (Path("/proc/1/root") / forbidden.lstrip("/")).exists()
 with tempfile.TemporaryFile() as scratch:
     scratch.write(b"temporary")
+cache = Path(cache)
+cache.mkdir()
+(cache / "fixture").write_text("private parse state")
 assert os.readlink("/proc/self/ns/net") != namespace
 with socket.socket() as connection:
     connection.settimeout(1)
@@ -55,6 +58,7 @@ with socket.socket() as connection:
     let mounts = Sandbox::new(package.clone(), vec![runtime.clone()])
         .mounts(std::slice::from_ref(&history))
         .unwrap();
+    let host_cache = fixture.path().join("reader-cache");
     let arguments = [
         OsString::from("-c"),
         OsString::from(script),
@@ -64,6 +68,9 @@ with socket.socket() as connection:
         private.into_os_string(),
         host_namespace.into_os_string(),
         OsString::from(port.to_string()),
+        mounts
+            .parse_cache_directory(host_cache.clone())
+            .into_os_string(),
     ];
     let output = mounts
         .command(Path::new("/usr/bin/python3"), &arguments)
@@ -77,6 +84,7 @@ with socket.socket() as connection:
         "{}",
         String::from_utf8_lossy(&output.stderr)
     );
+    assert!(!host_cache.exists());
 }
 
 #[test]

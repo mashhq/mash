@@ -172,11 +172,12 @@ impl Process {
         }
     }
 
-    /// Only the shipped readers are given a private directory for parse state.
+    /// Keep a sandboxed reader's parse state in its own scratch space.
     pub(crate) async fn configure_parse_cache(
         &mut self,
         directory: PathBuf,
     ) -> Result<(), AppError> {
+        let directory = self.mounts.parse_cache_directory(directory);
         self.send(&Request::SetParseCache { directory }).await?;
         match self.receive().await? {
             Event::ParseCacheConfigured { enabled } => {
