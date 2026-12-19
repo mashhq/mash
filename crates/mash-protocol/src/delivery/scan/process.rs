@@ -6,7 +6,7 @@ use super::{
 };
 use crate::{
     AppError,
-    config::SharedConfig,
+    config::{LegacyInbox, SharedConfig},
     connectors::{Discovery, Process, ScanError, manifest::Connector, pool::Lease},
     provider::Provider,
     shared::client::ingestion::drain,
@@ -29,6 +29,7 @@ pub(super) struct PassConfig<'a> {
     pub authoritative: bool,
     pub reach: &'a Reach,
     pub provider: Provider,
+    pub legacy_inbox: Option<&'a LegacyInbox>,
     pub scan: Scan,
 }
 
@@ -44,15 +45,19 @@ pub(super) async fn run(
         authoritative,
         reach,
         provider,
+        legacy_inbox,
         scan,
     } = pass;
-    let exporter = (provider == Provider::Custom).then_some(connector.id.as_str());
+    let custom = (provider == Provider::Custom).then_some(custom::Identity {
+        exporter: &connector.id,
+        legacy: legacy_inbox,
+    });
     let sessions = match reach {
         Reach::Sessions(sessions) => Some(sessions.clone()),
         Reach::Everything | Reach::Recent => None,
     };
     let (mut lease, mut discovered) =
-        match discover(connector, roots, authoritative, sessions.clone(), exporter).await {
+        match discover(connector, roots, authoritative, sessions.clone(), custom).await {
             Ok(opened) => opened,
             Err(error) => {
                 summary.incomplete_scans += 1;
@@ -93,7 +98,7 @@ pub(super) async fn run(
         config,
         scan: &scan,
         provider,
-        exporter,
+        custom,
     }
     .deliver(queue, &mut lease.process, discovered, summary)
     .await?;
@@ -125,7 +130,7 @@ async fn discover(
     roots: Vec<PathBuf>,
     authoritative: bool,
     sessions: Option<BTreeSet<String>>,
-    exporter: Option<&str>,
+    custom: Option<custom::Identity<'_>>,
 ) -> Result<(Lease, Discovery), AppError> {
     let mut lease = Lease::open(connector, roots, authoritative).await?;
     let discovered = match lease.process.scan(sessions).await {
@@ -140,7 +145,7 @@ async fn discover(
     if discovered
         .sources
         .iter()
-        .any(|source| !valid_identity(source, exporter))
+        .any(|source| !valid_identity(source, custom))
     {
         return Err(AppError::usage(
             "connector returned an invalid source identity",
@@ -186,42 +191,31 @@ fn keys(sources: &[connector::Source]) -> BTreeSet<String> {
     sources.iter().map(|source| source.key.clone()).collect()
 }
 
-fn valid_identity(source: &connector::Source, exporter: Option<&str>) -> bool {
-    if exporter.is_some() {
+fn valid_identity(source: &connector::Source, custom: Option<custom::Identity<'_>>) -> bool {
+    if let Some(custom) = custom {
         !source.revision.is_empty()
+            && (custom.legacy.is_none()
+                || mash_ingest::inbox::format::identifier(&source.key).is_ok())
     } else {
         source.key.len() == 64 && source.key.bytes().all(|byte| byte.is_ascii_hexdigit())
     }
 }
 
-fn stamp(
-    provider: Provider,
-    exporter: Option<&str>,
-    scan: &Scan,
-    source: &connector::Source,
-) -> Result<(Source, Stamp), AppError> {
-    let key = if let Some(exporter) = exporter {
-        custom::source_key(exporter, &source.key)
-    } else {
-        source.key.clone()
-    };
-    Ok((
-        Source { provider, key },
-        Stamp {
-            size_bytes: u64::try_from(source.size_bytes.unwrap_or_default())
-                .map_err(|_| AppError::usage("connector returned a negative source size"))?,
-            modified_ns: source.activity_ns.unwrap_or_default(),
-            fingerprint: format!("{}{}", scan.recipe, source.revision),
-            interpretation_version: mash_ingest::certificate::interpretation_version(provider),
-        },
-    ))
+fn stamp(provider: Provider, scan: &Scan, source: &connector::Source) -> Result<Stamp, AppError> {
+    Ok(Stamp {
+        size_bytes: u64::try_from(source.size_bytes.unwrap_or_default())
+            .map_err(|_| AppError::usage("connector returned a negative source size"))?,
+        modified_ns: source.activity_ns.unwrap_or_default(),
+        fingerprint: format!("{}{}", scan.recipe, source.revision),
+        interpretation_version: mash_ingest::certificate::interpretation_version(provider),
+    })
 }
 
 struct Delivery<'a> {
     config: &'a SharedConfig,
     scan: &'a Scan,
     provider: Provider,
-    exporter: Option<&'a str>,
+    custom: Option<custom::Identity<'a>>,
 }
 
 struct Delivered {
@@ -245,7 +239,7 @@ impl Delivery<'_> {
             progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
         let mut sources = discovered.sources.into_iter();
         let mut observed = Vec::new();
-        let mut configure_cache = self.exporter.is_none() && process.supports_parse_cache();
+        let mut configure_cache = self.custom.is_none() && process.supports_parse_cache();
         let failure = 'windows: loop {
             if sources.as_slice().is_empty() {
                 break None;
@@ -285,7 +279,7 @@ impl Delivery<'_> {
                             process,
                             pending,
                             &job,
-                            self.exporter,
+                            self.custom,
                         )
                         .await?;
                         queue = returned;
@@ -324,26 +318,46 @@ impl Delivery<'_> {
         let scan = self.scan;
         let mut jobs = Vec::with_capacity(offered.len());
         for source in offered {
-            let (identity, stamp) = stamp(self.provider, self.exporter, scan, &source)?;
+            let key = self
+                .custom
+                .map_or_else(|| source.key.clone(), |custom| custom.key(&source.key));
+            let previous_pipe =
+                self.custom
+                    .filter(|custom| custom.legacy.is_some())
+                    .map(|custom| Source {
+                        provider: self.provider,
+                        key: custom::source_key(custom.exporter, &source.key),
+                    });
             jobs.push((
                 Checkpoint {
-                    source: identity,
-                    stamp,
+                    source: Source {
+                        provider: self.provider,
+                        key,
+                    },
+                    stamp: stamp(self.provider, scan, &source)?,
                 },
                 source,
+                previous_pipe,
             ));
         }
         let cutoff = scan.cutoff;
         let reread = scan.policy.reread;
         let recipe = scan.recipe.clone();
-        let custom = self.exporter.is_some();
+        let custom = self.custom.is_some();
         crate::blocking(move || {
             let mut window = Window {
                 actions: Vec::with_capacity(jobs.len()),
                 reads: Vec::new(),
                 needs_parse_cache: false,
             };
-            for (job, source) in jobs {
+            for (job, source, previous_pipe) in jobs {
+                if let Some(previous) = previous_pipe
+                    && queue.checkpoint(&previous)?.is_some()
+                {
+                    return Err(AppError::configuration(
+                        "configure legacy inbox handover before the connector's first pipe import",
+                    ));
+                }
                 let activity_known = source.activity_ns.is_some() || !custom;
                 let action = if activity_known
                     && cutoff.is_some_and(|cutoff| job.stamp.modified_ns < cutoff)

@@ -9,7 +9,21 @@ mod source;
 
 pub use read::{Export, MessageValidation, decode};
 pub use report::{Problem, Report};
-pub use source::{discover, parse};
+pub use source::{discover, discover_except, parse};
+
+/// Recover a source identity written by the previous Python SDK. Keep the
+/// root's spelling because the legacy key came from the configured path.
+pub fn sdk_source_identity(
+    root: &std::path::Path,
+    exporter: &str,
+    chat_id: &str,
+    append_log: bool,
+) -> crate::SourceIdentity {
+    use sha2::{Digest, Sha256};
+    let name = hex::encode(Sha256::digest(chat_id.as_bytes()));
+    let extension = if append_log { "jsonl" } else { "json" };
+    crate::SourceIdentity::file(root.join(exporter).join(format!("{name}.{extension}")))
+}
 
 /// Read a legacy inbox source with the same stamp and append-prefix checks
 /// used before the pipe cutover.

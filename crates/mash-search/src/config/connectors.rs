@@ -10,6 +10,32 @@ use std::{
 pub struct ConfiguredConnector {
     pub package: PathBuf,
     pub roots: Vec<PathBuf>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub legacy_inbox: Option<LegacyInbox>,
+}
+
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct LegacyInbox {
+    pub root: PathBuf,
+    #[serde(default)]
+    pub format: InboxFormat,
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub formats: BTreeMap<String, InboxFormat>,
+}
+
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum InboxFormat {
+    #[default]
+    Snapshot,
+    AppendLog,
+}
+
+impl LegacyInbox {
+    pub fn format_for(&self, chat: &str) -> InboxFormat {
+        self.formats.get(chat).copied().unwrap_or(self.format)
+    }
 }
 
 pub(super) fn validate(connectors: &BTreeMap<String, ConfiguredConnector>) -> Result<(), AppError> {
@@ -28,6 +54,22 @@ pub(super) fn validate(connectors: &BTreeMap<String, ConfiguredConnector>) -> Re
             )));
         }
         validate_roots(&connector.roots, &format!("connector {id}"))?;
+        if let Some(inbox) = &connector.legacy_inbox {
+            if !inbox.root.is_absolute() {
+                return Err(AppError::configuration(format!(
+                    "connector {id} legacy inbox root must be absolute"
+                )));
+            }
+            if inbox.formats.len() > 10_000
+                || inbox.formats.keys().any(|id| {
+                    id.trim().is_empty() || id.len() > 256 || id.chars().any(char::is_control)
+                })
+            {
+                return Err(AppError::configuration(format!(
+                    "connector {id} has invalid legacy inbox chat IDs"
+                )));
+            }
+        }
     }
     Ok(())
 }

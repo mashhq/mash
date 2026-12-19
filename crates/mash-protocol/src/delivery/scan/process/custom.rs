@@ -1,12 +1,47 @@
 //! Validate custom observations before they enter the native ingestion queue.
-use crate::{AppError, attachments::Source};
+use crate::{
+    AppError,
+    attachments::Source,
+    config::{InboxFormat, LegacyInbox},
+};
 use mash_ingest::{
     NormalizedMessage,
     connector::Chat,
     enrichment,
     inbox::{MessageValidation, format},
+    ingestion,
     messages::Messages,
 };
+
+#[derive(Clone, Copy)]
+pub(super) struct Identity<'a> {
+    pub(super) exporter: &'a str,
+    pub(super) legacy: Option<&'a LegacyInbox>,
+}
+
+impl Identity<'_> {
+    pub(super) fn key(self, key: &str) -> String {
+        let Some(inbox) = self.legacy else {
+            return source_key(self.exporter, key);
+        };
+        let old = mash_ingest::inbox::sdk_source_identity(
+            &inbox.root,
+            self.exporter,
+            key,
+            inbox.format_for(key) == InboxFormat::AppendLog,
+        );
+        ingestion::Source::from_native(crate::provider::Provider::Custom, &old).key
+    }
+
+    pub(super) fn validate_chat(self, key: &str, chat: &str) -> Result<(), AppError> {
+        if self.legacy.is_some() && format::namespaced(self.exporter, key) != chat {
+            return Err(AppError::usage(
+                "a migrating connector must use the original chat ID as its source key",
+            ));
+        }
+        Ok(())
+    }
+}
 
 pub(super) fn source_key(exporter: &str, key: &str) -> String {
     let mut hash = blake3::Hasher::new();
