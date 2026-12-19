@@ -79,7 +79,7 @@ fn bytes(reader: &mut impl Read, length: u64) -> Result<Vec<u8>, AppError> {
     Ok(bytes)
 }
 
-fn record(reader: &mut impl Read, length: u64) -> Result<NormalizedMessage, AppError> {
+pub(crate) fn record(reader: &mut impl Read, length: u64) -> Result<NormalizedMessage, AppError> {
     let mut prefix = [0; 8];
     reader.read_exact(&mut prefix).map_err(AppError::io)?;
     let header_length = u64::from_le_bytes(prefix);

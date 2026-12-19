@@ -13,6 +13,8 @@ use std::{
     process::ExitCode,
 };
 
+#[path = "agent_connector/cache.rs"]
+mod cache;
 #[path = "agent_connector/read.rs"]
 mod read;
 #[path = "agent_connector/watch.rs"]
@@ -64,12 +66,21 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
         version: connector::VERSION,
         watch: true,
         read_batch: true,
+        parse_cache: cache::Cache::supported(provider),
     })?;
     reply.flush()?;
+    serve_requests(provider, input, reply)
+}
 
+fn serve_requests(
+    provider: Provider,
+    mut input: impl Read,
+    mut reply: Reply<impl Write>,
+) -> io::Result<()> {
     let mut roots = None;
     let mut sources = BTreeMap::new();
     let mut watcher = None;
+    let mut parse_cache = None;
     while let Some(request) = connector::receive(&mut input)? {
         match request {
             Request::Configure {
@@ -77,9 +88,19 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
                 authoritative,
             } => {
                 watcher = None;
+                parse_cache = None;
                 roots = Some((configured, authoritative));
                 sources.clear();
                 reply.send(&Event::Configured {})?;
+            }
+            Request::SetParseCache { directory } => {
+                drop(parse_cache.take());
+                parse_cache = roots
+                    .as_ref()
+                    .and_then(|_| cache::Cache::open(&directory, provider));
+                reply.send(&Event::ParseCacheConfigured {
+                    enabled: parse_cache.is_some(),
+                })?;
             }
             Request::Scan {
                 request_id,
@@ -105,10 +126,13 @@ fn serve(provider: Provider, mut input: impl Read, output: impl Write) -> io::Re
                     &source,
                     sources.get(&source.key),
                     request_id,
+                    parse_cache.as_ref(),
                     &mut reply,
                 )?;
             }
-            Request::ReadBatch { reads } => read::batch(provider, &reads, &sources, &mut reply)?,
+            Request::ReadBatch { reads } => {
+                read::batch(provider, &reads, &sources, parse_cache.as_ref(), &mut reply)?;
+            }
             Request::Watch { enabled } => {
                 let result = if enabled {
                     roots.as_ref().map_or_else(

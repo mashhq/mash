@@ -111,12 +111,12 @@ impl<'a> Fold<'a> {
     pub(crate) fn resume(
         path: &'a Path,
         state: State,
-        log: impl IntoIterator<Item = Logged>,
+        log: impl IntoIterator<Item = Result<Logged, AppError>>,
     ) -> Result<Self, AppError> {
         let mut messages = super::super::messages::Builder::default();
         let mut claude = Vec::new();
         for entry in log {
-            match entry {
+            match entry? {
                 Logged::Message(message) => {
                     messages.push(*message)?;
                 }

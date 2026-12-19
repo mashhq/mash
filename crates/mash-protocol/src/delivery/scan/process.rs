@@ -167,10 +167,17 @@ impl Delivery<'_> {
             progress::Sources::start(Instant::now(), discovered.sources.len() as u64);
         let mut sources = discovered.sources.into_iter();
         let mut observed = Vec::new();
+        let mut configure_cache = self.exporter.is_none() && process.supports_parse_cache();
         while !sources.as_slice().is_empty() {
             let window = sources.by_ref().take(width).collect();
-            let (returned, planned) = self.plan(queue, window).await?;
+            let (returned, planned) = self.plan(queue, window, configure_cache).await?;
             queue = returned;
+            if planned.needs_parse_cache {
+                process
+                    .configure_parse_cache(queue.directory.join("reader-cache"))
+                    .await?;
+                configure_cache = false;
+            }
             let mut reads = process.start_reads(planned.reads).await?.into_iter();
             for action in planned.actions {
                 match action {
@@ -219,6 +226,7 @@ impl Delivery<'_> {
         &self,
         queue: Queue,
         offered: Vec<connector::Source>,
+        configure_cache: bool,
     ) -> Result<(Queue, Window), AppError> {
         let scan = self.scan;
         let mut jobs = Vec::with_capacity(offered.len());
@@ -240,6 +248,7 @@ impl Delivery<'_> {
             let mut window = Window {
                 actions: Vec::with_capacity(jobs.len()),
                 reads: Vec::new(),
+                needs_parse_cache: false,
             };
             for (job, source) in jobs {
                 let activity_known = source.activity_ns.is_some() || !custom;
@@ -251,6 +260,11 @@ impl Delivery<'_> {
                 } else if !reread && queue.checkpoint_matches(&job.source, &job.stamp)? {
                     Action::Observe(job)
                 } else {
+                    if configure_cache && !window.needs_parse_cache {
+                        // Only start the cache when history is being reread.
+                        // Cold backfills avoid writing a second local copy.
+                        window.needs_parse_cache = queue.checkpoint(&job.source)?.is_some();
+                    }
                     window.reads.push(source);
                     Action::Read(job)
                 };
@@ -294,6 +308,7 @@ impl Delivery<'_> {
 struct Window {
     actions: Vec<Action>,
     reads: Vec<connector::Source>,
+    needs_parse_cache: bool,
 }
 
 enum Action {

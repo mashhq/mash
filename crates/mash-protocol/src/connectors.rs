@@ -32,6 +32,7 @@ pub struct Process {
     sequence: u64,
     watch: bool,
     read_batch: bool,
+    parse_cache: bool,
 }
 
 pub struct Discovery {
@@ -73,6 +74,7 @@ impl Process {
             sequence: 0,
             watch: false,
             read_batch: false,
+            parse_cache: false,
         };
         timeout(STARTUP, process.configure(roots, authoritative))
             .await
@@ -93,6 +95,7 @@ impl Process {
             version: connector::VERSION,
             watch,
             read_batch,
+            parse_cache,
         } = self.receive().await?
         else {
             return Err(AppError::configuration(
@@ -101,6 +104,7 @@ impl Process {
         };
         self.watch = watch;
         self.read_batch = read_batch;
+        self.parse_cache = parse_cache;
         self.send(&Request::Configure {
             roots,
             authoritative,
@@ -111,6 +115,25 @@ impl Process {
             Event::Failed { reason, .. } => Err(failed(reason)),
             _ => Err(protocol_error()),
         }
+    }
+
+    /// Only the shipped readers are given a private directory for parse state.
+    pub(crate) async fn configure_parse_cache(
+        &mut self,
+        directory: PathBuf,
+    ) -> Result<(), AppError> {
+        self.send(&Request::SetParseCache { directory }).await?;
+        match self.receive().await? {
+            Event::ParseCacheConfigured { enabled } => {
+                tracing::debug!(enabled, "configured connector parse cache");
+                Ok(())
+            }
+            _ => Err(protocol_error()),
+        }
+    }
+
+    pub(crate) const fn supports_parse_cache(&self) -> bool {
+        self.parse_cache
     }
 
     pub fn read_width(&self, requested: usize) -> usize {
