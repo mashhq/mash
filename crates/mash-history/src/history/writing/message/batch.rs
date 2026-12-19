@@ -4,6 +4,9 @@ use crate::{AppError, shared::server::Identity};
 use sqlx::{Arguments, AssertSqlSafe, PgConnection, postgres::PgArguments};
 use tracing::Instrument as _;
 
+#[cfg(test)]
+mod width_bench;
+
 const MAX_ROWS: usize = 32;
 const TARGET_BYTES: usize = 2 * 1024 * 1024;
 const ROW_PARAMETERS: usize = 19;
@@ -14,9 +17,19 @@ pub(in crate::history::writing) struct Batch {
     arguments: PgArguments,
     rows: usize,
     bytes: usize,
+    #[cfg(test)]
+    limits: Option<(usize, usize)>,
 }
 
 impl Batch {
+    fn limits(&self) -> (usize, usize) {
+        #[cfg(test)]
+        if let Some(limits) = self.limits {
+            return limits;
+        }
+        (MAX_ROWS, TARGET_BYTES)
+    }
+
     pub(in crate::history::writing) async fn insert(
         &mut self,
         connection: &mut PgConnection,
@@ -28,10 +41,11 @@ impl Batch {
         // The serialized digest input includes raw and display values. Allow
         // room for the ordinal, digests and binary parameter framing too.
         let size = size.saturating_add(512);
-        if self.rows == MAX_ROWS || self.bytes.saturating_add(size) > TARGET_BYTES {
+        let (max_rows, target_bytes) = self.limits();
+        if self.rows == max_rows || self.bytes.saturating_add(size) > target_bytes {
             Box::pin(self.flush(connection)).await?;
         }
-        if size > TARGET_BYTES {
+        if size > target_bytes {
             return Box::pin(row.insert(connection, identity, &digest, input)).await;
         }
         if self.rows == 0 {
@@ -72,8 +86,12 @@ impl Batch {
             return Ok(());
         }
         let pending = std::mem::take(self);
+        #[cfg(test)]
+        {
+            self.limits = pending.limits;
+        }
         sqlx::query_with(AssertSqlSafe(statement(pending.rows)), pending.arguments)
-            .persistent(pending.rows == MAX_ROWS)
+            .persistent(self.limits().0 == pending.rows)
             .execute(connection)
             .instrument(tracing::info_span!(
                 "history_insert_message_batch",
