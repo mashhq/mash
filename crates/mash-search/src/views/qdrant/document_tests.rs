@@ -17,7 +17,7 @@ fn document() -> Document {
         unit: SearchUnit {
             anchor: "message".into(),
             text: "needle".into(),
-            content: "needle".into(),
+            content: Some("needle".into()),
             title: Some("Title".into()),
             enrichment: None,
             sequence: 3,
@@ -46,11 +46,15 @@ fn scope() -> Scope {
 #[test]
 fn common_document_preserves_evidence_in_literal_and_ranked_search() {
     let active = BTreeSet::from(["node".into()]);
-    {
-        let literal = document_hit(&id(), document(), &active, None).unwrap();
+    for content in [Some("needle".into()), None] {
+        let mut stored = document();
+        stored.unit.content = content;
+        let value = serde_json::to_value(stored).unwrap();
+        let stored: Document = serde_json::from_value(value).unwrap();
+        let literal = document_hit(&id(), stored.clone(), &active, None).unwrap();
         let ranked = document_hit(
             &id(),
-            document(),
+            stored,
             &active,
             Some((&scope(), &Build::default(), false)),
         )
@@ -68,6 +72,13 @@ fn common_document_preserves_evidence_in_literal_and_ranked_search() {
             assert_eq!(hit.metadata.updated_at, None);
         }
     }
+}
+
+#[test]
+fn document_rejects_null_legacy_content() {
+    let mut value = serde_json::to_value(document()).unwrap();
+    value["unit"]["content"] = serde_json::Value::Null;
+    assert!(serde_json::from_value::<Document>(value).is_err());
 }
 
 #[test]
@@ -122,7 +133,7 @@ fn common_document_requires_message_content_and_chat_identity() {
     for field in ["content", "group"] {
         let mut d = document();
         match field {
-            "content" => d.unit.content = "different".into(),
+            "content" => d.unit.content = Some("different".into()),
             "group" => {
                 d.chat_id.clear();
             }

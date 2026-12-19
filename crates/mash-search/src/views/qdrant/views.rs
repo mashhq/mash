@@ -373,7 +373,8 @@ impl Documents {
                     unit: SearchUnit {
                         anchor: message.id,
                         text: message.projection.clone(),
-                        content: message.projection,
+                        // Older servers still require the duplicate field when reading this index.
+                        content: Some(message.projection),
                         sequence: message.ordinal,
                         title: None,
                         enrichment: None,
