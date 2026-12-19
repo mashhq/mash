@@ -40,6 +40,9 @@ pub enum Request {
     ReadBatch {
         reads: Vec<PendingRead>,
     },
+    ReadCurrent {
+        reads: Vec<PendingRead>,
+    },
     Watch {
         enabled: bool,
     },
@@ -125,6 +128,8 @@ pub enum Event {
         parse_cache: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         watch_push: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        read_current: bool,
     },
     Configured {},
     ParseCacheConfigured {

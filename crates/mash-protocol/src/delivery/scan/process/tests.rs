@@ -1,5 +1,6 @@
 use super::*;
 mod crash;
+mod current;
 use axum::{Json, Router, routing::post};
 use mash_ingest::{
     IndexOptions,
@@ -35,6 +36,7 @@ fn package(path: &Path) {
                 version: connector::VERSION,
                 watch: false,
                 read_batch: false,
+                read_current: false,
                 parse_cache: false,
                 watch_push: false,
             },
@@ -283,6 +285,7 @@ fn native_frames(path: &Path, history: &[(&str, u64)], cache: bool) {
             version: connector::VERSION,
             watch: false,
             read_batch: true,
+            read_current: false,
             parse_cache: true,
             watch_push: false,
         },

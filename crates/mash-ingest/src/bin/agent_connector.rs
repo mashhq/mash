@@ -69,6 +69,7 @@ fn serve(
         read_batch: true,
         parse_cache: cache::Cache::supported(provider),
         watch_push: true,
+        read_current: true,
     })?;
     reply.flush()?;
     serve_requests(provider, input, reply)
@@ -135,25 +136,29 @@ fn serve_requests(
                 )?;
             }
             Request::ReadBatch { reads } => {
-                read::batch(provider, &reads, &sources, parse_cache.as_ref(), &mut reply)?;
+                read::batch(
+                    provider,
+                    &reads,
+                    &sources,
+                    parse_cache.as_ref(),
+                    read::Revision::Exact,
+                    &mut reply,
+                )?;
+            }
+            Request::ReadCurrent { reads } => {
+                read::batch(
+                    provider,
+                    &reads,
+                    &sources,
+                    parse_cache.as_ref(),
+                    read::Revision::Current,
+                    &mut reply,
+                )?;
             }
             Request::Watch { enabled } => {
                 push = None;
-                let result = if enabled {
-                    roots.as_ref().map_or_else(
-                        || Err(io::Error::other("configure roots before watching")),
-                        |(roots, _)| watch::Subscription::start(provider, roots).map(Some),
-                    )
-                } else {
-                    Ok(None)
-                };
-                match result {
-                    Ok(subscription) => {
-                        watcher = subscription;
-                        reply.send(&Event::Watching {})?;
-                    }
-                    Err(_) => reply.failed(None, Failure::InvalidConfiguration)?,
-                }
+                let roots = roots.as_ref().map(|(paths, _)| paths.as_slice());
+                configure_watch(provider, roots, enabled, &mut watcher, &mut reply)?;
             }
             Request::WatchPush {} => {
                 watcher = None;
@@ -173,6 +178,26 @@ fn serve_requests(
         reply.flush()?;
     }
     Ok(())
+}
+
+fn configure_watch(
+    provider: Provider,
+    roots: Option<&[PathBuf]>,
+    enabled: bool,
+    watcher: &mut Option<watch::Subscription>,
+    reply: &mut Reply<impl Write>,
+) -> io::Result<()> {
+    if enabled {
+        let Some(subscription) =
+            roots.and_then(|roots| watch::Subscription::start(provider, roots).ok())
+        else {
+            return reply.failed(None, Failure::InvalidConfiguration);
+        };
+        *watcher = Some(subscription);
+    } else {
+        *watcher = None;
+    }
+    reply.send(&Event::Watching {})
 }
 
 fn configure_push(
