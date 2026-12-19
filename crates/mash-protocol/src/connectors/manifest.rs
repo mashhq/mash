@@ -10,6 +10,7 @@ use std::{
     fs,
     io::Read,
     path::{Component, Path, PathBuf},
+    time::SystemTime,
 };
 
 const MAX_MANIFEST_BYTES: u64 = 64 * 1024;
@@ -39,6 +40,14 @@ pub struct Connector {
     pub id: String,
     executable: PathBuf,
     arguments: Vec<OsString>,
+    executable_revision: ExecutableRevision,
+}
+
+#[derive(Clone, PartialEq, Eq)]
+struct ExecutableRevision {
+    length: u64,
+    modified: Option<SystemTime>,
+    created: Option<SystemTime>,
 }
 
 impl Connector {
@@ -188,7 +197,7 @@ pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
                     "connector package contains an invalid or repeated ID",
                 ));
             }
-            let executable = resolve_executable(&package, &connector.executable)?;
+            let (executable, metadata) = resolve_executable(&package, &connector.executable)?;
             Ok(Connector {
                 id: connector.id,
                 executable,
@@ -197,12 +206,17 @@ pub fn load(package: &Path) -> Result<Vec<Connector>, AppError> {
                     .into_iter()
                     .map(OsString::from)
                     .collect(),
+                executable_revision: ExecutableRevision {
+                    length: metadata.len(),
+                    modified: metadata.modified().ok(),
+                    created: metadata.created().ok(),
+                },
             })
         })
         .collect()
 }
 
-fn resolve_executable(package: &Path, path: &Path) -> Result<PathBuf, AppError> {
+fn resolve_executable(package: &Path, path: &Path) -> Result<(PathBuf, fs::Metadata), AppError> {
     if path.as_os_str().is_empty()
         || path
             .components()
@@ -220,14 +234,16 @@ fn resolve_executable(package: &Path, path: &Path) -> Result<PathBuf, AppError> 
         executable
     };
     let executable = executable.canonicalize().map_err(AppError::io)?;
-    if !executable.starts_with(package)
-        || !mash_model::platform::is_executable(&executable.metadata().map_err(AppError::io)?)
-    {
-        return Err(AppError::configuration(
-            "connector executable is outside its package or cannot be run",
-        ));
-    }
-    Ok(executable)
+    let metadata = executable
+        .starts_with(package)
+        .then(|| executable.metadata())
+        .transpose()
+        .map_err(AppError::io)?
+        .filter(mash_model::platform::is_executable)
+        .ok_or_else(|| {
+            AppError::configuration("connector executable is outside its package or cannot be run")
+        })?;
+    Ok((executable, metadata))
 }
 
 #[cfg(test)]

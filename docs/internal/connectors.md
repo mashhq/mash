@@ -9,7 +9,7 @@ IDs remain part of stored history and the public API.
 
 ## Process and data boundaries
 
-The target is one reusable child per enabled connector. The pipe to its
+The index watcher keeps one reusable child per enabled connector. The pipe to its
 standard input carries configuration and commands. Standard output carries
 frames with a four-byte little-endian length and a typed JSON payload.
 Standard error carries diagnostics. The host checks a frame's length before
@@ -43,14 +43,15 @@ an acknowledged checkpoint needs rereading, so the first backfill doesn't
 write a separate parse cache. Upload checkpoints still advance on the service's
 receipt.
 
-Under `index --watch`, Mash opens a subscription with readers that advertise
-watch support in `hello`. The reader acknowledges `watch` after attaching
-filesystem notifications. A `wait_for_change` request returns one coalesced
-signal or a negative response when its wait expires. The shipped reader waits
-up to ten seconds. Mash keeps the subscription across scans and owns
-debouncing, scheduling and periodic reconciliation. Scans currently use a
-separate reader process. A restarted subscription requests a reconciliation
-to cover writes made while it was down.
+Under `index --watch`, Mash sends `watch_push` to readers that advertise the
+capability in `hello`. The reader acknowledges the request after attaching
+filesystem notifications, then emits `changed` events on the same pipe that
+carries scan and read replies. Mash coalesces those events and owns debouncing
+and periodic reconciliation. Readers that only support scans also reuse
+their process and pick up changes during periodic reconciliation. If a reader
+loses its subscription or closes the subscribed pipe, the scheduler wakes.
+The next pass opens a new process and reconciles history against its last
+acknowledged checkpoint.
 
 The host maps connector identities to canonical source and chat identities. The host validates ancestry and attachment references, applies masking, computes deltas, and writes to the existing durable upload queue. Connector code receives no service token or database connection. Mash commits its source checkpoint after the corresponding service receipt, and can replay unacknowledged items after a restart. Outbound calls to the authenticated Mash service keep their existing protocol.
 

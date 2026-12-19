@@ -7,6 +7,7 @@ use crate::{
     ingest as history,
     provider::Provider,
 };
+use mash_protocol::connectors::pool::Spec;
 
 #[tracing::instrument(name = "index", skip_all)]
 pub(super) async fn run(
@@ -166,7 +167,7 @@ fn reads_custom(requested: &[Provider]) -> bool {
 
 pub(crate) fn watch_targets(
     request: &Request,
-) -> Result<(crate::watch::Targets, Vec<crate::watch::connectors::Spec>), AppError> {
+) -> Result<(crate::watch::Targets, Vec<Spec>), AppError> {
     let configuration = config::load(request.paths.config.as_deref())?;
     let Operation::Index(IndexRequest {
         provider,
@@ -187,20 +188,22 @@ pub(crate) fn watch_targets(
         } else {
             let connector =
                 mash_protocol::connectors::manifest::required(&bundled, provider.as_str())?;
-            planned.push(crate::watch::connectors::Spec {
+            planned.push(Spec {
                 connector: connector.clone(),
                 roots: configured_roots,
+                authoritative: options.roots_are_authoritative,
             });
         }
     }
     if reads_custom(provider) {
         for (id, configured) in &configuration.connectors {
-            planned.push(crate::watch::connectors::Spec {
+            planned.push(Spec {
                 connector: mash_protocol::connectors::manifest::configured(
                     id,
                     &configured.package,
                 )?,
                 roots: configured.roots.clone(),
+                authoritative: false,
             });
         }
     }

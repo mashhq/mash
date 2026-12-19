@@ -36,6 +36,7 @@ fn package(path: &Path) {
                 watch: false,
                 read_batch: false,
                 parse_cache: false,
+                watch_push: false,
             },
             Event::Configured {},
             Event::Source {
@@ -283,6 +284,7 @@ fn native_frames(path: &Path, history: &[(&str, u64)], cache: bool) {
             watch: false,
             read_batch: true,
             parse_cache: true,
+            watch_push: false,
         },
         Event::Configured {},
     ];

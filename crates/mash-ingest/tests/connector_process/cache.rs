@@ -48,6 +48,8 @@ fn append_resume_survives_restart_and_rechecks_the_retained_prefix() {
     );
     assert_eq!(Handle::from_path(&log).unwrap(), original_log);
     assert!(fs::metadata(&log).unwrap().len() > original_size);
+    // Holding the old log open can prevent atomic replacement on Windows.
+    drop(original_log);
 
     let edited = row("first", None, "modified prompt");
     assert_eq!(edited.len(), original.len());
@@ -56,7 +58,17 @@ fn append_resume_survives_restart_and_rechecks_the_retained_prefix() {
         read(&transcript, &cache, true),
         ["modified prompt", "later reply"]
     );
-    assert_ne!(Handle::from_path(&log).unwrap(), original_log);
+    let updated = fs::read(&log).unwrap();
+    assert!(
+        updated
+            .windows(b"modified prompt".len())
+            .any(|part| part == b"modified prompt")
+    );
+    assert!(
+        !updated
+            .windows(b"original prompt".len())
+            .any(|part| part == b"original prompt")
+    );
 }
 
 fn row(id: &str, parent: Option<&str>, content: &str) -> String {

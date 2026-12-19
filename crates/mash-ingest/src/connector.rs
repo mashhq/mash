@@ -43,6 +43,7 @@ pub enum Request {
     Watch {
         enabled: bool,
     },
+    WatchPush {},
     WaitForChange {},
     Stop {},
 }
@@ -122,6 +123,8 @@ pub enum Event {
         read_batch: bool,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         parse_cache: bool,
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        watch_push: bool,
     },
     Configured {},
     ParseCacheConfigured {
@@ -156,6 +159,8 @@ pub enum Event {
     Change {
         changed: bool,
     },
+    Changed {},
+    WatchStopped {},
     Failed {
         request_id: Option<u64>,
         reason: Failure,

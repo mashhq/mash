@@ -11,7 +11,6 @@ use tokio::time::Instant;
 use crate::AppError;
 use mash_model::file_lock::{self, FileLock};
 
-pub(crate) mod connectors;
 mod heartbeat;
 pub(crate) mod request;
 mod service;
@@ -315,8 +314,8 @@ where
         ))
     })
     .await?;
-    let mut subscriptions = connectors::Subscriptions::default();
-    subscriptions.replace(planned, &sender);
+    let mut connectors = mash_protocol::connectors::pool::Pool::new(sender.clone());
+    connectors.replace(planned);
     let mut dirty = Dirty::default();
     let mut due = Instant::now(); // Attach before the initial scan to avoid a startup gap.
     // Agent histories change for as long as an agent works, so events alone
@@ -353,13 +352,13 @@ where
                 }).await;
                 let retry = match replacement {
                     Ok((replacement, planned)) => {
-                        subscriptions.replace(planned, &sender);
+                        connectors.replace(planned);
                         let previous = std::mem::replace(&mut watcher, replacement);
                         // This pass serves every request written before it
                         // starts reading; a later one stays for the next.
                         let taken = pass_request.clone();
                         crate::blocking(move || { drop(previous); request::take(&taken); Ok(()) }).await?;
-                        match refresh().await {
+                        match connectors.during(refresh()).await {
                             Ok(retry) => retry,
                             Err(error) => { let _ = crate::write_json(&mut std::io::stderr(), &error); true }
                         }
@@ -393,7 +392,7 @@ where
             }
         }
     }
-    drop(subscriptions);
+    drop(connectors);
     // Native watcher teardown may join its thread; keep it off the async executor.
     crate::blocking(move || {
         drop(watcher);
@@ -586,7 +585,7 @@ mod tests {
             &config,
             toml::to_string(&toml::toml! {
                 version = 1
-                [providers.codex]
+                [providers.custom]
                 roots = [(root.to_str().unwrap())]
             })
             .unwrap(),

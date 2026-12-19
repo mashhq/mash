@@ -24,6 +24,44 @@ pub(super) struct Subscription {
     renew: Arc<AtomicBool>,
 }
 
+pub(super) struct Push {
+    stop: Arc<AtomicBool>,
+    wake: SyncSender<()>,
+}
+
+impl Push {
+    pub(super) fn start(
+        mut subscription: Subscription,
+        mut notify: impl FnMut(bool) -> io::Result<()> + Send + 'static,
+    ) -> io::Result<Self> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let wake = subscription.sender.clone();
+        let stopped = Arc::clone(&stop);
+        std::thread::Builder::new()
+            .name("connector-watch".into())
+            .spawn(move || {
+                while !stopped.load(Ordering::Acquire) {
+                    if let Ok(changed) = subscription.wait() {
+                        if changed && !stopped.load(Ordering::Acquire) && notify(true).is_err() {
+                            break;
+                        }
+                    } else {
+                        let _ = notify(false);
+                        break;
+                    }
+                }
+            })?;
+        Ok(Self { stop, wake })
+    }
+}
+
+impl Drop for Push {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+        let _ = self.wake.try_send(());
+    }
+}
+
 impl Subscription {
     pub(super) fn start(provider: Provider, configured: &[PathBuf]) -> io::Result<Self> {
         let cwd = std::env::current_dir()?;
