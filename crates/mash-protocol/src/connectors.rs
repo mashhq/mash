@@ -17,6 +17,7 @@ use tokio::{
     time::timeout,
 };
 
+pub mod control;
 pub mod manifest;
 mod output;
 pub mod pool;

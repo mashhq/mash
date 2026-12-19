@@ -15,6 +15,8 @@ for (const phone of [false, true]) {
     }, testInfo) => {
       const searches: string[] = [];
       let repaired = false;
+      let control = { enabled: true, generation: 0 };
+      const actions: string[] = [];
       await route(page, "**/api/**", (fixture) => {
         const url = new URL(fixture.request().url());
         if (url.pathname === "/api/chats")
@@ -26,6 +28,7 @@ for (const phone of [false, true]) {
               server: null,
               history: null,
               uploads: null,
+              watcher: { running: true },
               configuration: {
                 path: "/fixture/config.toml",
                 loaded: true,
@@ -37,6 +40,7 @@ for (const phone of [false, true]) {
               connectors: [
                 {
                   id: "codex",
+                  control,
                   roots: ["/fixture/codex"],
                   package_error: null,
                   report_error: null,
@@ -68,6 +72,26 @@ for (const phone of [false, true]) {
               ],
             },
           });
+        if (url.pathname === "/api/services/settings")
+          return fixture.fulfill({
+            json: {
+              path: "/fixture/config.toml",
+              revision: "settings",
+              editable: true,
+              agents: {},
+              memory_capture: true,
+              hide_credentials: { output: true, publication: true },
+              home_time_zone: { time_zone: "UTC", source: "machine" },
+            },
+          });
+        if (url.pathname === "/api/services/connectors") {
+          const change = fixture.request().postDataJSON();
+          expect(change.id).toBe("codex");
+          expect(change.generation).toBe(control.generation);
+          actions.push(change.action);
+          control = { enabled: change.action !== "disable", generation: control.generation + 1 };
+          return fixture.fulfill({ json: control });
+        }
         if (url.pathname === "/api/search") {
           searches.push(url.searchParams.get("agent") ?? "");
           return fixture.fulfill({
@@ -111,6 +135,14 @@ for (const phone of [false, true]) {
       await page.getByRole("button", { name: "Check again" }).click();
       await expect(connectors.getByText("connector process exited")).toHaveCount(0);
       await expect(page.getByText("2 files checked · 0 rejected")).toBeVisible();
+      const enabled = connectors.getByRole("switch", { name: "Enable codex" });
+      await enabled.click();
+      await expect(connectors.getByText("Disabled", { exact: true })).toBeVisible();
+      await expect(connectors.getByRole("button", { name: "Restart codex" })).toBeDisabled();
+      await enabled.click();
+      await expect(enabled).toBeChecked();
+      await connectors.getByRole("button", { name: "Restart codex" }).click();
+      await expect.poll(() => actions).toEqual(["disable", "enable", "restart"]);
       await expect(
         page.getByText("inbox history is incomplete; the earlier chat is retained", {
           exact: false,

@@ -23,7 +23,7 @@ Use “Mash server”, “history database”, “search index” and machine fi
 product. The dashboard is part of this migration, including setup and Insights.
 Node and server configuration is strict TOML only. Do not add JSON compatibility or conversion.
 Keep the CLI command surface limited to `init`, `index`, `search`, `list-chats`, `view`,
-`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `services start [--runtime auto|native|docker|podman]` (sets up,
+`status`, `doctor` (read-only: names what is wrong and the repair), `forget`, `query` (read-only), `export`, `import`, `models install`, `connectors enable|disable|restart ID` (controls a configured local reader), `services start [--runtime auto|native|docker|podman]` (sets up,
 upgrades and starts the Mash service on this computer, bound to loopback, with
 generated credentials kept in `~/.mash/service`. A new service on Linux and
 Apple-silicon macOS runs natively: pinned, SHA-256-verified PostgreSQL and
@@ -297,6 +297,11 @@ this to another agent.
   source parsing and watch logic in the connector programs. Preserve the six
   historical provider IDs and existing source identities at the canonical
   data boundary during upgrades.
+  Connector controls affect only configured reader IDs. The dashboard's
+  `POST /api/services/connectors` accepts a typed enable, disable or restart
+  against the connector generation it read. Require sign-in and the request's
+  own origin. Beyond loopback require a services configuration. Persist controls
+  beside the local ingestion queue and preserve source checkpoints and history.
 - Read upstream application databases without writing to them. Respect their
   WAL files and session identities. The connector host owns canonical identity,
   masking, checkpoints, mutations and publication. Keep the existing custom

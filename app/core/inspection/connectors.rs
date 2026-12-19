@@ -1,7 +1,10 @@
 //! Installed readers and their last locally observed scan.
 use crate::config::ResolvedConfig;
 use crate::provider::Provider;
-use mash_protocol::connectors::{manifest, report};
+use mash_protocol::connectors::{
+    control::{ConnectorControl, Controls},
+    manifest, report,
+};
 use std::{
     collections::BTreeMap,
     path::{Path, PathBuf},
@@ -14,10 +17,12 @@ pub struct ConnectorStatus {
     package_error: Option<String>,
     report: Option<report::Report>,
     report_error: Option<String>,
+    control: Option<ConnectorControl>,
 }
 
 pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<ConnectorStatus> {
     let shipped = manifest::bundled();
+    let controls = Controls::load(queue);
     let mut readers = BTreeMap::new();
     if let Ok(shipped) = &shipped {
         for connector in shipped {
@@ -50,6 +55,7 @@ pub(super) fn inspect(configuration: &ResolvedConfig, queue: &Path) -> Vec<Conne
                 Err(error) => (None, Some(error.error.message)),
             };
             ConnectorStatus {
+                control: controls.as_ref().ok().map(|controls| controls.get(&id)),
                 id,
                 roots,
                 package_error,

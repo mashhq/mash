@@ -13,6 +13,11 @@ pub(crate) enum Response {
         help: String,
     },
     Usage(usage::Answer),
+    Connector {
+        id: String,
+        #[serde(flatten)]
+        control: core::connector_control::ConnectorControl,
+    },
     /// The release and PostgreSQL schema supported by its history service.
     Version {
         version: &'static str,

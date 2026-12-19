@@ -42,6 +42,11 @@ On the **Agents** page, open **History connectors on this machine** to see
 each reader's configured folders and its last scan. A failed scan shows the
 error. The last successful source read stays visible when a later scan finds
 nothing new. Use `mash status` for the same information in the terminal.
+Use the connector switch to stop reading new history or resume indexing.
+**Restart** replaces that reader's process on the next watcher pass.
+These controls keep history already indexed. From the terminal, use
+`mash connectors enable ID`, `mash connectors disable ID`, or
+`mash connectors restart ID`.
 
 ## Set up Mash from the dashboard
 

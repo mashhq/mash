@@ -93,28 +93,29 @@ pub async fn run(
 async fn run_scan(
     config: &SharedConfig,
     directory: &Path,
-    options: IndexOptions,
+    mut options: IndexOptions,
     policy: Policy,
     connectors: Option<&BTreeMap<String, ConfiguredConnector>>,
     bundled: &[Connector],
     #[cfg(test)] legacy_fixture: bool,
 ) -> Result<Summary, AppError> {
-    let official = options
-        .providers
-        .keys()
-        .filter(|&&provider| provider != Provider::Custom);
-    for provider in official {
+    let controls = prepare_readers(
+        directory,
+        &mut options,
+        bundled,
         #[cfg(test)]
-        if legacy_fixture {
-            continue;
-        }
-        manifest::required(bundled, provider.as_str())?;
-    }
+        legacy_fixture,
+    )
+    .await?;
+    let active = connectors
+        .into_iter()
+        .flatten()
+        .filter(|(id, _)| controls.get(id).enabled);
     let target = super::target(config);
     let directory = directory.to_owned();
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
-    let pass_count = options.providers.len() + connectors.map_or(0, BTreeMap::len);
+    let pass_count = options.providers.len() + active.clone().count();
     let (isolated, migrated_inboxes) = prepare_custom(&queue.directory, connectors).await?;
     let retired_inboxes: BTreeSet<_> = migrated_inboxes.keys().cloned().collect();
     // A delta left over from an interrupted pass is sent whole when this
@@ -171,7 +172,7 @@ async fn run_scan(
         ))
         .await?;
     }
-    for (id, connector) in connectors.into_iter().flatten() {
+    for (id, connector) in active {
         let Some(installed) = load_for_scan(id, &connector.package, &mut summary).await else {
             continue;
         };
@@ -200,6 +201,32 @@ async fn run_scan(
         .await?;
     }
     completed(queue, summary, pass_count).await
+}
+
+async fn prepare_readers(
+    directory: &Path,
+    options: &mut IndexOptions,
+    bundled: &[Connector],
+    #[cfg(test)] legacy_fixture: bool,
+) -> Result<crate::connectors::control::Controls, AppError> {
+    let path = directory.to_owned();
+    let controls =
+        crate::blocking(move || crate::connectors::control::Controls::load(&path)).await?;
+    options
+        .providers
+        .retain(|provider, _| controls.get(provider.as_str()).enabled);
+    for provider in options
+        .providers
+        .keys()
+        .filter(|&&provider| provider != Provider::Custom)
+    {
+        #[cfg(test)]
+        if legacy_fixture {
+            continue;
+        }
+        manifest::required(bundled, provider.as_str())?;
+    }
+    Ok(controls)
 }
 
 async fn load_for_scan(id: &str, package: &Path, summary: &mut Summary) -> Option<Connector> {

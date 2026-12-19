@@ -257,6 +257,8 @@ struct List<'a> {
 #[derive(Serialize)]
 struct Status<'a> {
     installation: &'a super::installation::Summary,
+    #[serde(skip_serializing_if = "<[_]>::is_empty")]
+    connectors: &'a [super::inspection::connectors::ConnectorStatus],
     ready: bool,
     server: &'a Option<crate::config::ServerConnection>,
     history: Option<crate::shared::FreshnessSummary<'a>>,
@@ -278,6 +280,7 @@ impl<'a> From<&'a StatusResponse> for Status<'a> {
     fn from(value: &'a StatusResponse) -> Self {
         Self {
             installation: &value.installation,
+            connectors: &value.connectors,
             ready: value.ready,
             server: &value.server,
             history: value

@@ -2,6 +2,7 @@ use super::search::{SearchParams, search_operation};
 use super::{Operation, allowed_hosts, content_type};
 
 mod annotations;
+mod connectors;
 mod projects;
 mod review;
 pub(crate) mod service;

@@ -10,6 +10,7 @@ pub struct Spec {
     pub connector: Connector,
     pub roots: Vec<PathBuf>,
     pub authoritative: bool,
+    pub generation: u32,
 }
 
 type Slot = Arc<Mutex<Worker>>;
@@ -162,6 +163,7 @@ mod tests {
             connector: super::super::manifest::configured("test", path).unwrap(),
             roots: vec![path.to_owned()],
             authoritative: true,
+            generation: 0,
         };
         let (dirty, _changes) = tokio::sync::mpsc::channel(1);
         let mut pool = Pool::new(dirty);
@@ -223,6 +225,7 @@ mod tests {
             connector: super::super::manifest::configured("test", path).unwrap(),
             roots: vec![path.to_owned()],
             authoritative: true,
+            generation: 0,
         };
         let (dirty, mut changes) = tokio::sync::mpsc::channel(1);
         let mut pool = Pool::new(dirty);
@@ -248,12 +251,19 @@ mod tests {
             Some(())
         );
         let worker = Arc::downgrade(&pool.slots[0].1);
+        pool.replace(vec![Spec {
+            generation: 1,
+            ..spec.clone()
+        }]);
+        assert!(worker.upgrade().is_none());
+        let worker = Arc::downgrade(&pool.slots[0].1);
         let replacement = path.join("replacement");
         fs::write(&replacement, "#!/bin/sh\nexit 0\n").unwrap();
         fs::set_permissions(&replacement, fs::Permissions::from_mode(0o700)).unwrap();
         fs::rename(replacement, reader).unwrap();
         pool.replace(vec![Spec {
             connector: super::super::manifest::configured("test", path).unwrap(),
+            generation: 1,
             ..spec
         }]);
         assert!(worker.upgrade().is_none());

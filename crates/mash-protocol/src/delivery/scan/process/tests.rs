@@ -207,23 +207,31 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
     fs::create_dir(&broken).unwrap();
     package(&reference);
     fs::write(broken.join("connectors.toml"), "invalid manifest").unwrap();
-    let connectors = [("broken", broken), ("reference", reference)]
-        .into_iter()
-        .map(|(id, package)| {
-            (
-                id.to_owned(),
-                crate::config::ConfiguredConnector {
-                    package,
-                    roots: vec![root.path().to_owned()],
-                    legacy_inbox: None,
-                },
-            )
-        })
-        .collect();
+    let disabled = root.path().join("disabled");
+    let connectors = [
+        ("broken", broken),
+        ("disabled", disabled),
+        ("reference", reference),
+    ]
+    .into_iter()
+    .map(|(id, package)| {
+        (
+            id.to_owned(),
+            crate::config::ConfiguredConnector {
+                package,
+                roots: vec![root.path().to_owned()],
+                legacy_inbox: None,
+            },
+        )
+    })
+    .collect();
     let (config, _) = super::super::tests::recording_service(None, false).await;
+    let queue = root.path().join("queue");
+    use crate::connectors::control::{ConnectorAction, Controls};
+    Controls::change(&queue, "disabled", ConnectorAction::Disable, None).unwrap();
     let result = super::super::run(
         &config,
-        &root.path().join("queue"),
+        &queue,
         IndexOptions {
             providers: crate::provider::ProviderRoots::new(),
             roots_are_authoritative: true,
@@ -242,6 +250,7 @@ async fn an_invalid_package_does_not_prevent_later_connectors_from_indexing() {
     .unwrap();
     assert_eq!(result.uploaded_sources, 1);
     assert_eq!(result.incomplete_scans, 1);
+    assert_eq!(result.connector_failures.len(), 1);
     assert_eq!(result.connector_failures[0].connector, "broken");
     assert_eq!(
         result.connector_failures[0].reason,

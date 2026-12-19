@@ -1128,6 +1128,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/services/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Enable, disable or restart a configured connector on this machine. */
+        post: operations["postApiServicesConnectors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/services/installation": {
         parameters: {
             query?: never;
@@ -3308,6 +3325,19 @@ export interface components {
         };
         /** @enum {string} */
         ConnectionState: "unchecked" | "ready" | "unavailable";
+        /** @enum {string} */
+        ConnectorAction: "enable" | "disable" | "restart";
+        ConnectorChange: {
+            action: components["schemas"]["ConnectorAction"];
+            /** Format: uint32 */
+            generation: number;
+            id: string;
+        };
+        ConnectorControl: {
+            enabled: boolean;
+            /** Format: uint32 */
+            generation: number;
+        };
         ConnectorScanReport: {
             /** Format: int64 */
             checked_at: number;
@@ -3327,6 +3357,7 @@ export interface components {
             state: "failed";
         };
         ConnectorStatus: {
+            control?: components["schemas"]["ConnectorControl"] | null;
             id: string;
             package_error?: string | null;
             report?: components["schemas"]["ConnectorScanReport"] | null;
@@ -11455,6 +11486,65 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Settings"];
+                };
+            };
+            /** @description Failed to parse the request body as JSON */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Expected request with `Content-Type: application/json` */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description Failed to deserialize the JSON body into the target type */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            /** @description What a failed request answers with, whatever the route. */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Failure"];
+                };
+            };
+        };
+    };
+    postApiServicesConnectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConnectorChange"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectorControl"];
                 };
             };
             /** @description Failed to parse the request body as JSON */
