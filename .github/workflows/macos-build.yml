@@ -24,7 +24,8 @@ jobs:
         with:
           cache-prefix: mash
       - name: Verify native connector supervision
-        run: cargo test --locked -p mash-model --lib platform::connector::
+        run: |
+          cargo test --locked -p mash-model --lib 'platform::connector::'
       - name: Build Apple Silicon binary
         shell: bash
         run: |
