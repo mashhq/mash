@@ -15,7 +15,7 @@ import sys
 ALWAYS = frozenset({"changes", "file-lines"})
 CONDITIONAL = frozenset(
     {
-        "exporter",
+        "connector-sdk",
         "protocol",
         "dependencies",
         "lint",

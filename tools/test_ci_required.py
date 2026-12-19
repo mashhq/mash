@@ -31,12 +31,12 @@ class RequiredTests(unittest.TestCase):
         ci_required.validate(context())
         ci_required.validate(context("false"))
 
-    def test_observed_abandoned_exporter_fails(self) -> None:
+    def test_observed_abandoned_connector_sdk_fails(self) -> None:
         # Merge-group CI 50150073760 supplied abandoned although its macOS
-        # exporter API conclusion was cancelled, with no runner or steps.
+        # The connector SDK job was cancelled, with no runner or steps.
         payload = context()
-        payload["exporter"]["result"] = "abandoned"
-        with self.assertRaisesRegex(ci_required.Refused, "exporter"):
+        payload["connector-sdk"]["result"] = "abandoned"
+        with self.assertRaisesRegex(ci_required.Refused, "connector-sdk"):
             ci_required.validate(payload)
 
     def test_no_dependency_accepts_failed_or_unknown_results(self) -> None:
@@ -105,7 +105,7 @@ class RequiredTests(unittest.TestCase):
                 ci_required.validate(payload)
         for malformed in (None, [], "success", {}):
             invalid_payload: dict[str, object] = dict(context())
-            invalid_payload["exporter"] = malformed
+            invalid_payload["connector-sdk"] = malformed
             with self.assertRaises(ci_required.Refused):
                 ci_required.validate(invalid_payload)
 
@@ -127,7 +127,7 @@ class RequiredTests(unittest.TestCase):
             )
             self.assertEqual(completed.returncode, expected, completed.stderr)
         payload = context()
-        payload["exporter"]["result"] = "abandoned"
+        payload["connector-sdk"]["result"] = "abandoned"
         completed = subprocess.run(
             [sys.executable, str(Path(ci_required.__file__))],
             input=json.dumps(payload),
@@ -136,7 +136,7 @@ class RequiredTests(unittest.TestCase):
             check=False,
         )
         self.assertEqual(completed.returncode, 1)
-        self.assertIn("exporter", completed.stderr)
+        self.assertIn("connector-sdk", completed.stderr)
 
     def test_workflow_uses_the_guard_for_its_exact_dependency_set(self) -> None:
         workflow = (
