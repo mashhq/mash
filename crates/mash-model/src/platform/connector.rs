@@ -1,14 +1,48 @@
 //! Launch a history connector with inherited platform limits and private pipes.
 use std::{
+    io,
     path::Path,
     process::{ExitStatus, Stdio},
 };
-use tokio::process::Command;
+use tokio::process::{ChildStdin, ChildStdout, Command};
 
 mod sandbox;
+#[cfg(windows)]
+mod windows;
 pub use sandbox::{Mounts, Sandbox};
+#[cfg(not(windows))]
+pub use tokio::process::Child;
+#[cfg(windows)]
+pub use windows::Child;
 
 pub const PROTOCOL_VERSION: u16 = 1;
+
+pub struct Spawned {
+    pub child: Child,
+    pub input: ChildStdin,
+    pub output: ChildStdout,
+}
+
+pub fn spawn(command: Command) -> io::Result<Spawned> {
+    #[cfg(windows)]
+    let (child, input, output) = windows::spawn(command)?;
+    #[cfg(not(windows))]
+    let (child, input, output) = {
+        let mut command = command;
+        let mut child = command.spawn()?;
+        let input = child.stdin.take();
+        let output = child.stdout.take();
+        (child, input, output)
+    };
+    let (Some(input), Some(output)) = (input, output) else {
+        return Err(io::Error::other("connector process has no protocol pipes"));
+    };
+    Ok(Spawned {
+        child,
+        input,
+        output,
+    })
+}
 
 /// A connector receives configuration through its pipe. Supply only the
 /// environment needed to locate its language runtime and local temporary files.

@@ -2578,6 +2578,7 @@ dependencies = [
  "futures-util",
  "indicatif",
  "jiff 1.0.1",
+ "process-wrap",
  "proptest",
  "regex",
  "rusqlite",

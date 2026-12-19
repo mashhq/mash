@@ -137,6 +137,10 @@ five CPU seconds if it keeps running. Stricter inherited limits take
 precedence. Connector health records a CPU-limit termination when the
 operating system reports it.
 
+On Windows, Mash assigns each connector to a Job Object before the connector
+starts running. Closing that job ends the connector and its child processes,
+including when a failed scan or an expired deadline drops the connection.
+
 Package signatures establish publisher and content identity. On Linux, Mash
 starts separately installed packages with Bubblewrap in separate file, network and
 process namespaces. Its package, approved roots, explicit runtime paths and

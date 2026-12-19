@@ -73,6 +73,7 @@ Use `runtime_paths` in the node's connector configuration to grant read-only
 access to specific extra files or directories, such as a Python environment
 or SDK checkout. The connector receives only `roots` as its history inputs.
 On macOS and Windows the executable runs with your local permissions.
+On Windows, a Job Object stops the connector's child processes when Mash closes it.
 
 Reserve stdout for the protocol. Use
 `Attachment.embedded` or `Attachment.external`
