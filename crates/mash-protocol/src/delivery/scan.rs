@@ -29,6 +29,16 @@ pub struct Summary {
     pub malformed_records: u64,
     pub record_diagnostics: mash_ingest::diagnostics::Diagnostics,
     pub history_revision: u64,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub connector_failures: Vec<ConnectorFailure>,
+    #[serde(skip)]
+    first_connector_error: Option<AppError>,
+}
+
+#[derive(Debug, serde::Serialize)]
+pub struct ConnectorFailure {
+    pub connector: String,
+    pub reason: String,
 }
 
 #[derive(Clone)]
@@ -86,6 +96,7 @@ async fn run_scan(
     let mut queue = crate::blocking(move || Queue::open(&directory, &target)).await?;
     queue = drain(config, queue).await?;
     let configured = connectors.is_some_and(|connectors| !connectors.is_empty());
+    let pass_count = options.providers.len() + connectors.map_or(0, BTreeMap::len);
     let isolated = crate::blocking({
         let directory = queue.directory.clone();
         move || custom_scans(&directory, configured)
@@ -169,7 +180,7 @@ async fn run_scan(
         ))
         .await?;
     }
-    completed(queue, summary).await
+    completed(queue, summary, pass_count).await
 }
 
 fn custom_scans(directory: &Path, configured: bool) -> Result<bool, AppError> {
@@ -186,13 +197,25 @@ fn custom_scans(directory: &Path, configured: bool) -> Result<bool, AppError> {
 }
 
 /// Report only the revision acknowledged by the durable queue, then release it.
-async fn completed(queue: Queue, mut summary: Summary) -> Result<Summary, AppError> {
+async fn completed(
+    queue: Queue,
+    mut summary: Summary,
+    pass_count: usize,
+) -> Result<Summary, AppError> {
     summary.history_revision = queue.delivery.history_revision;
     crate::blocking(move || {
         drop(queue);
         Ok(())
     })
     .await?;
+    // Keep an explicit single-reader index failure as an error. When another
+    // reader completed work, return its progress together with the failures.
+    let first_error = summary.first_connector_error.take();
+    if (pass_count == 1 || summary.scanned_sources == 0)
+        && let Some(error) = first_error
+    {
+        return Err(error);
+    }
     Ok(summary)
 }
 

@@ -1,6 +1,6 @@
 //! Stage one snapshot through the connector pipe and publish it durably.
 use super::{Checkpoint, Process, Queue, Scan, capture, command, custom, drain, identity};
-use crate::{AppError, ErrorKind, config::SharedConfig};
+use crate::{AppError, ErrorKind, config::SharedConfig, connectors::ReadError};
 use mash_ingest::{
     NormalizedMessage,
     connector::{PendingRead, ReadOutcome},
@@ -13,6 +13,7 @@ use std::sync::Arc;
 pub(super) enum Outcome {
     Uploaded,
     Rejected,
+    ConnectorFailed(AppError),
 }
 
 #[derive(Default)]
@@ -33,10 +34,20 @@ pub(super) async fn capture_source(
     let complete = read_source(process, pending, &job.source, exporter).await;
     let (snapshot, warnings) = match complete {
         Ok(value) => value,
-        Err(error) if error.error.kind == ErrorKind::SourceChanged => {
+        Err(ReadError::Connector(error)) if error.error.kind == ErrorKind::SourceChanged => {
             (Read::Incomplete, Warnings::default())
         }
-        Err(error) => return Err(error),
+        Err(ReadError::Connector(error)) => {
+            return Ok((queue, Outcome::ConnectorFailed(error), Warnings::default()));
+        }
+        Err(ReadError::Staging(error)) if error.error.kind == ErrorKind::Usage => {
+            return Ok((
+                queue,
+                Outcome::ConnectorFailed(AppError::usage("connector sent invalid message rows")),
+                Warnings::default(),
+            ));
+        }
+        Err(ReadError::Staging(error)) => return Err(error),
     };
     let outcome = match snapshot {
         Read::Complete(snapshot) => {
@@ -128,7 +139,7 @@ async fn read_source(
     pending: PendingRead,
     source: &Source,
     exporter: Option<&str>,
-) -> Result<(Read, Warnings), AppError> {
+) -> Result<(Read, Warnings), ReadError> {
     let stage = Stage {
         builder: Builder::default(),
         bytes: 0,
@@ -164,11 +175,11 @@ async fn read_source(
                         },
                     ));
                 }
-                result => result?,
+                result => result.map_err(ReadError::Staging)?,
             };
-            let enrichment = chat
-                .enrichment
-                .ok_or_else(|| AppError::usage("reader did not supply chat provenance"))?;
+            let enrichment = chat.enrichment.ok_or_else(|| {
+                ReadError::Connector(AppError::usage("reader did not supply chat provenance"))
+            })?;
             Read::Complete(Arc::new(capture::Snapshot {
                 source: source.clone(),
                 metadata: ingestion::Chat {
@@ -192,7 +203,11 @@ async fn read_source(
         }
         (ReadOutcome::Empty, None) => Read::Empty,
         (ReadOutcome::Incomplete, None) => Read::Incomplete,
-        _ => return Err(AppError::usage("connector returned an invalid snapshot")),
+        _ => {
+            return Err(ReadError::Connector(AppError::usage(
+                "connector returned an invalid snapshot",
+            )));
+        }
     };
     Ok((
         read,
