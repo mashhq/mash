@@ -130,12 +130,16 @@ connector specification changes. An interrupted scan stays incomplete.
 An invalid custom package is reported in the scan result while the other
 readers continue.
 
-On Linux, each connector starts with a 4 GiB address-space ceiling and a
-30-minute CPU-time budget over the life of that process. The kernel notifies
-the process when it exhausts that budget and terminates it within another
-five CPU seconds if it keeps running. Stricter inherited limits take
-precedence. Connector health records a CPU-limit termination when the
-operating system reports it.
+On Linux and macOS, each connector starts with a 30-minute CPU-time budget over
+the life of that process. Linux also applies a 4 GiB address-space ceiling.
+The kernel notifies the process when it exhausts its CPU budget and terminates
+it within another five CPU seconds if it keeps running. Stricter inherited
+limits take precedence. Connector health records a CPU-limit termination when
+the operating system reports it.
+
+On macOS, Mash starts each connector in a private process group. When the
+connector exits or Mash drops the connection, Mash stops descendants that
+remain in that group.
 
 On Windows, Mash assigns each connector to a Job Object before the connector
 starts running. Closing that job ends the connector and its child processes,
