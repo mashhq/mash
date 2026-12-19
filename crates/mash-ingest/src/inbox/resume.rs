@@ -29,19 +29,19 @@ struct Manifest {
     messages: usize,
 }
 
-fn reader() -> String {
+fn reader(build: &str) -> String {
     format!(
         "inbox:{}:{}:{}",
         super::format::VERSION,
         crate::certificate::interpretation_version(crate::provider::Provider::Custom),
-        mash_model::build::revision()
+        build
     )
 }
 
-fn load(kept: &Kept, exporter: &str) -> Option<(Manifest, Export)> {
+fn load(kept: &Kept, exporter: &str, reader: &str) -> Option<(Manifest, Export)> {
     let bytes = durable::read(&kept.manifest, 64 * 1024).ok()?;
     let manifest: Manifest = serde_json::from_slice(&bytes).ok()?;
-    if manifest.reader != reader()
+    if manifest.reader != reader
         || jiff::Timestamp::now()
             .as_second()
             .saturating_sub(manifest.whole_at)
@@ -82,12 +82,14 @@ pub(crate) fn parse(
     path: &Path,
     stamp: &mut SourceStamp,
     kept: &Kept,
+    build: &str,
 ) -> Result<(ParsedFile, Read), AppError> {
     let exporter = source::exporter(path)?;
     if u64::try_from(stamp.size_bytes).is_ok_and(|bytes| bytes > MAX_BYTES) {
         return Err(AppError::usage("inbox file exceeds 256 MiB"));
     }
-    let loaded = load(kept, exporter);
+    let reader = reader(build);
+    let loaded = load(kept, exporter, &reader);
     let previous = loaded
         .as_ref()
         .map(|(manifest, _)| (manifest.offset, manifest.digest.as_str()));
@@ -127,7 +129,7 @@ pub(crate) fn parse(
         entries.len() as u64
     };
     let next = Manifest {
-        reader: reader(),
+        reader,
         whole_at: manifest.as_ref().map_or_else(
             || jiff::Timestamp::now().as_second(),
             |manifest| manifest.whole_at,
