@@ -12,7 +12,7 @@ use std::{
     path::{Path, PathBuf},
     time::Duration,
 };
-use tokio::{process::ChildStdin, time::timeout};
+use tokio::time::timeout;
 use tracing::Instrument as _;
 
 pub mod control;
@@ -32,7 +32,7 @@ const MAX_BATCH_ROWS: usize = 128;
 
 pub struct Process {
     child: Child,
-    input: ChildStdin,
+    input: platform_process::PipeInput,
     output: Option<output::Output>,
     buffer: Vec<u8>,
     sequence: u64,

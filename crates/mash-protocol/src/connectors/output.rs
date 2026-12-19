@@ -1,5 +1,6 @@
 //! Read watch notifications without taking ownership away from an active scan.
 use mash_ingest::connector::{self, Event};
+use mash_model::platform::connector::PipeOutput;
 use std::{
     io,
     sync::{
@@ -9,13 +10,12 @@ use std::{
 };
 use tokio::{
     io::AsyncReadExt,
-    process::ChildStdout,
     sync::mpsc::{self, Receiver, Sender},
     task::JoinHandle,
 };
 
 pub(super) enum Output {
-    Direct(ChildStdout),
+    Direct(PipeOutput),
     Watching(Relay),
 }
 
@@ -32,7 +32,7 @@ impl Drop for Relay {
 }
 
 impl Output {
-    pub(super) fn subscribe(mut stdout: ChildStdout, dirty: Sender<()>) -> Self {
+    pub(super) fn subscribe(mut stdout: PipeOutput, dirty: Sender<()>) -> Self {
         // A slow consumer applies backpressure to the connector. Keep only
         // one extra reply frame available while it processes the last one.
         let (sender, replies) = mpsc::channel(1);
@@ -93,7 +93,7 @@ impl Output {
     }
 }
 
-async fn read(stdout: &mut ChildStdout, buffer: &mut Vec<u8>) -> io::Result<Event> {
+async fn read(stdout: &mut PipeOutput, buffer: &mut Vec<u8>) -> io::Result<Event> {
     let mut prefix = [0; 4];
     stdout.read_exact(&mut prefix).await?;
     let length = connector::payload_length(prefix)?;

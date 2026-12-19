@@ -2576,6 +2576,7 @@ dependencies = [
  "clap",
  "directories",
  "futures-util",
+ "getrandom 0.4.3",
  "indicatif",
  "jiff 1.0.1",
  "process-wrap",
